@@ -398,6 +398,17 @@
       ]
     },
     {
+      "date": "2026-11-15",
+      "total_merged": 2446,
+      "total_closed": 592,
+      "categories_blocked": [],
+      "categories_boosted": [
+        "operator",
+        "sre",
+        "features"
+      ]
+    },
+    {
       "date": "2026-12-01",
       "total_merged": 2464,
       "total_closed": 594,
