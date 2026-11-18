@@ -93,6 +93,12 @@
         "count": 11,
         "added": "2026-11-25",
         "priority": "medium"
+      },
+      {
+        "pattern": "navigation_ux",
+        "count": 5,
+        "added": "2026-11-18",
+        "priority": "medium"
       }
     ]
   },
