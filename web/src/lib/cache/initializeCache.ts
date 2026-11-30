@@ -15,7 +15,7 @@ export async function initializeCache(): Promise<void> {
       }
     } catch (error: unknown) {
       // Retry migration next time; the worker can still serve and preload cache data.
-      console.warn('[Cache] Legacy storage migration failed:', error)
+      console.error('[Cache] Legacy storage migration failed:', error)
     }
 
     const seed = (window as Window & { __CACHE_SEED__?: Array<{ key: string; entry: { data: unknown; timestamp: number; version: number } }> }).__CACHE_SEED__
