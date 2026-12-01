@@ -222,11 +222,11 @@ export function CRDHealth({ config: _config }: CRDHealthProps) {
               <p className="text-xs text-muted-foreground">{t('crdHealth.crds')}</p>
             </div>
             <div className="p-2 rounded-lg bg-green-500/10 text-center">
-              <span className="text-lg font-bold text-green-400">{healthyCount}</span>
+              <span className="text-lg font-bold text-status-success">{healthyCount}</span>
               <p className="text-xs text-muted-foreground">{t('common:common.healthy')}</p>
             </div>
             <div className="p-2 rounded-lg bg-red-500/10 text-center">
-              <span className="text-lg font-bold text-red-400">{unhealthyCount}</span>
+              <span className="text-lg font-bold text-status-error">{unhealthyCount}</span>
               <p className="text-xs text-muted-foreground">{t('crdHealth.issues')}</p>
             </div>
             <div className="p-2 rounded-lg bg-blue-500/10 text-center">

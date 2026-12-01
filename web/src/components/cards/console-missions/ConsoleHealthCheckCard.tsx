@@ -236,7 +236,7 @@ Please provide:
           }}
           title={t('healthCheck.issuesTooltip', { count: totalIssues })}
         >
-          <div className="flex items-center gap-2 text-xs text-red-400">
+          <div className="flex items-center gap-2 text-xs text-status-error">
             <AlertCircle className="w-3 h-3" />
             {t('healthCheck.issuesDetected', { count: totalIssues })}
           </div>
@@ -250,8 +250,8 @@ Please provide:
         className={cn(
           'w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all mt-auto',
           runningHealthMission
-            ? 'bg-green-500/20 text-green-400 cursor-wait'
-            : 'bg-green-500/20 hover:bg-green-500/30 text-green-400'
+            ? 'bg-green-500/20 text-status-success cursor-wait'
+            : 'bg-green-500/20 hover:bg-green-500/30 text-status-success'
         )}
       >
         {runningHealthMission ? (
