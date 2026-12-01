@@ -1,5 +1,5 @@
 // demoData-exempt: presentational piece; demo data is supplied by the parent NightlyReleasePulse card.
-import { useState, useRef, useMemo } from 'react'
+import { useState, useRef, useMemo, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import {
   CheckCircle,
@@ -53,15 +53,25 @@ export function RunDot({ dot }: { dot: DotInfo }) {
     setShowPopup(true)
   }
 
+  function handleKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Escape' && showPopup) {
+      e.stopPropagation()
+      if (hideTimer.current) clearTimeout(hideTimer.current)
+      setShowPopup(false)
+    }
+  }
+
   function handleLeave() {
     hideTimer.current = setTimeout(() => setShowPopup(false), POPUP_HIDE_DELAY_MS)
   }
 
   return (
     <>
-      <div ref={dotRef} className="group relative" onMouseEnter={handleEnter} onMouseLeave={handleLeave}>
+      <div ref={dotRef} className="group relative" onMouseEnter={handleEnter} onMouseLeave={handleLeave}
+        onFocus={handleEnter} onBlur={handleLeave} onKeyDown={handleKeyDown}>
         {dot.htmlUrl && dot.htmlUrl !== '#' && !isEmpty ? (
-          <a href={sanitizeUrl(dot.htmlUrl)} target="_blank" rel="noopener noreferrer">
+          <a href={sanitizeUrl(dot.htmlUrl)} target="_blank" rel="noopener noreferrer"
+            className="block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
             <div className={cn('w-3 h-3 rounded-full transition-all', dotColor(dot.conclusion),
               'group-hover:ring-2 group-hover:ring-white/30')} />
           </a>

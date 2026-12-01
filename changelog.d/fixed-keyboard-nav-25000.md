@@ -1,0 +1,1 @@
+- Added keyboard support to `EmbedCodeDialog` (focus on open, Escape to close, focus restoration) and `RunDot` in the Nightly Release Pulse card (details popup shows on keyboard focus and closes with Escape); the other Auto-QA keyboard-navigation findings in #25000 were already compliant or false positives.

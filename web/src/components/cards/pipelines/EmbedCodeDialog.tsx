@@ -50,6 +50,26 @@ export function EmbedCodeDialog({ open, cardType, cardTitle, currentRepo, onClos
   const [repo, setRepo] = useState(currentRepo ?? '')
   const [copiedField, setCopiedField] = useState<string | null>(null)
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
+  useEffect(() => {
+    if (!open) return
+    const previouslyFocused = document.activeElement as HTMLElement | null
+    dialogRef.current?.focus()
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onCloseRef.current()
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      previouslyFocused?.focus?.()
+    }
+  }, [open])
 
   useEffect(() => {
     return () => {
@@ -107,10 +127,12 @@ export function EmbedCodeDialog({ open, cardType, cardTitle, currentRepo, onClos
       role="presentation"
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={t('embed.getEmbedCode')}
-        className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden"
+        className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden focus:outline-none"
       >
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-y-2 px-5 py-4 border-b border-border">
