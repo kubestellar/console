@@ -25,14 +25,23 @@ export function KustomizationResourcesTab({ appliedResources, resourcesLoading, 
         </div>
       ) : appliedResources && appliedResources.length > 0 ? (
         <div className="space-y-2">
-          {appliedResources.map((resource, i) => (
+          {appliedResources.map((resource, i) => {
+            const isClickable = (resource.kind === 'Pod' || resource.kind === 'Deployment') && !!resource.namespace
+            return (
             <div
               key={i}
+              {...(isClickable ? { role: 'button' as const, tabIndex: 0 } : {})}
               onClick={() => onResourceClick(resource)}
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && isClickable) {
+                  e.preventDefault()
+                  onResourceClick(resource)
+                }
+              }}
               className={cn(
                 'flex items-center justify-between p-3 rounded-lg border border-border bg-card/50',
                 (resource.kind === 'Pod' || resource.kind === 'Deployment') && resource.namespace
-                  ? 'cursor-pointer hover:bg-card/80 transition-colors'
+                  ? 'cursor-pointer hover:bg-card/80 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-400'
                   : ''
               )}
             >
@@ -54,7 +63,8 @@ export function KustomizationResourcesTab({ appliedResources, resourcesLoading, 
                 )}
               </div>
             </div>
-          ))}
+            )
+          })}
         </div>
       ) : (
         <div className="text-center py-12 text-muted-foreground">
