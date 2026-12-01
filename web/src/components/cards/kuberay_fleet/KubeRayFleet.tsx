@@ -18,25 +18,25 @@ import type { RayClusterState, RayJobStatus, RayServiceStatus } from './demoData
 // ---------------------------------------------------------------------------
 
 const CLUSTER_STATE_COLORS: Record<RayClusterState, string> = {
-  ready: 'text-green-400',
-  unhealthy: 'text-red-400',
-  suspended: 'text-yellow-400',
+  ready: 'text-status-success',
+  unhealthy: 'text-status-error',
+  suspended: 'text-status-warning',
   unknown: 'text-muted-foreground',
 }
 
 const JOB_STATUS_ICONS: Record<RayJobStatus, { Icon: typeof CheckCircle2; color: string }> = {
-  RUNNING: { Icon: PlayCircle, color: 'text-blue-400' },
-  SUCCEEDED: { Icon: CheckCircle2, color: 'text-green-400' },
-  FAILED: { Icon: XCircle, color: 'text-red-400' },
-  PENDING: { Icon: Clock, color: 'text-yellow-400' },
+  RUNNING: { Icon: PlayCircle, color: 'text-status-info' },
+  SUCCEEDED: { Icon: CheckCircle2, color: 'text-status-success' },
+  FAILED: { Icon: XCircle, color: 'text-status-error' },
+  PENDING: { Icon: Clock, color: 'text-status-warning' },
   STOPPED: { Icon: XCircle, color: 'text-muted-foreground' },
 }
 
 const SERVICE_STATUS_COLORS: Record<RayServiceStatus, string> = {
-  Running: 'text-green-400',
-  Deploying: 'text-blue-400',
-  FailedToGetOrCreateRayCluster: 'text-red-400',
-  WaitForServeDeploymentReady: 'text-yellow-400',
+  Running: 'text-status-success',
+  Deploying: 'text-status-info',
+  FailedToGetOrCreateRayCluster: 'text-status-error',
+  WaitForServeDeploymentReady: 'text-status-warning',
   Unknown: 'text-muted-foreground',
 }
 
@@ -97,7 +97,7 @@ export function KubeRayFleet() {
             {rayClusters.map(c => (
               <div key={`${c.cluster}/${c.namespace}/${c.name}`} className="flex flex-wrap items-center justify-between gap-y-2 px-2 py-1.5 rounded bg-secondary/30 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className={`w-1.5 h-1.5 rounded-full ${c.state === 'ready' ? 'bg-green-500' : c.state === 'unhealthy' ? 'bg-red-500' : 'bg-yellow-500'}`} />
+                  <div className={`w-1.5 h-1.5 rounded-full ${c.state === 'ready' ? 'bg-status-success' : c.state === 'unhealthy' ? 'bg-status-error' : 'bg-status-warning'}`} />
                   <span className="truncate font-mono">{c.name}</span>
                   <span className="text-muted-foreground truncate">@{c.cluster}</span>
                 </div>
@@ -123,7 +123,7 @@ export function KubeRayFleet() {
                 </div>
                 <div className="flex items-center gap-2 text-muted-foreground shrink-0">
                   {s.pendingUpgrade && (
-                    <span className="text-yellow-400 flex items-center gap-1">
+                    <span className="text-status-warning flex items-center gap-1">
                       <AlertTriangle className="w-3 h-3" /> upgrade pending
                     </span>
                   )}
