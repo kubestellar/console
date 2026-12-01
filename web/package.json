@@ -173,6 +173,7 @@
     "@babel/core": "^7.29.6",
     "react-router": "^8.5.3",
     "brace-expansion": "^5.0.12",
-    "@netlify/dev-utils": "3.1.1"
+    "@netlify/dev-utils": "3.1.1",
+    "glob": "^14.0.6"
   }
 }
