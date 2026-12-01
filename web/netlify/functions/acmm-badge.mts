@@ -202,7 +202,7 @@ async function fetchFromScanEndpoint(origin: string, repo: string, force = false
 function pathMatches(paths: Set<string>, pattern: string): boolean {
   if (pattern.endsWith("/")) {
     for (const path of paths) {
-      if (path.startsWith(pattern)) return true;
+      if (path.startsWith(pattern) || path === pattern.slice(0, -1) || path.includes(`/${pattern}`)) return true;
     }
     return false;
   }
