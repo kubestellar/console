@@ -34,6 +34,8 @@ vi.mock("../../../src/lib/acmm/scannableIdsByLevel", () => ({
     "acmm:security-ai-md": ["docs/security/SECURITY-AI.md"],
     "acmm:policy-as-code": [".github/workflows/policy-check.yml"],
     "acmm:merge-queue": [".github/mergify.yml"],
+    "acmm:prereq-e2e": ["e2e/"],
+    "acmm:prereq-test-suite": ["test/", "tests/", "__tests__/", "spec/"],
   },
 }));
 
@@ -179,6 +181,26 @@ describe("acmm-badge", () => {
     expect(body.message).toContain("L");
     // Should have attempted all three fetch calls
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    ["tests/e2e/example.spec.ts", ["acmm:prereq-e2e", "acmm:prereq-test-suite"]],
+    ["packages/app/spec/example.ts", ["acmm:prereq-test-suite"]],
+    ["e2e", ["acmm:prereq-e2e"]],
+    ["note2e/example.ts", []],
+  ])("matches fallback directory patterns for %s", async (path, expected) => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockRejectedValueOnce(new Error("scan timeout"))
+      .mockResolvedValueOnce({ ok: true, text: async () => JSON.stringify({ default_branch: "main" }) })
+      .mockResolvedValueOnce({ ok: true, text: async () => JSON.stringify({ tree: [{ path }] }) }));
+
+    const res = await handler(makeRequest("owner/repo"));
+    expect(res.status).toBe(200);
+    expect(mockSetJSON).toHaveBeenCalledWith(
+      "acmm-badge:scan:owner/repo",
+      expect.objectContaining({ detectedIds: expect.arrayContaining(expected) }),
+    );
+    expect(mockSetJSON.mock.calls[0][1].detectedIds).toHaveLength(expected.length);
   });
 
   // 5. All paths fail — returns "unavailable" badge with status 200
