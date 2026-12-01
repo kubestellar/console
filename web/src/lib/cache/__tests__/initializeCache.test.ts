@@ -23,7 +23,7 @@ describe('initializeCache', () => {
     vi.mocked(initCacheWorker).mockResolvedValue({ seedCache, preloadAll } as never)
     vi.mocked(migrateFromLocalStorage).mockResolvedValue(undefined)
     vi.mocked(migrateIDBToSQLite).mockResolvedValue(undefined)
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
   afterEach(() => {
@@ -45,11 +45,13 @@ describe('initializeCache', () => {
   })
 
   it('does not mark a failed migration complete and still preloads', async () => {
-    vi.mocked(migrateFromLocalStorage).mockRejectedValue(new Error('storage unavailable'))
+    const error = new Error('storage unavailable')
+    vi.mocked(migrateFromLocalStorage).mockRejectedValue(error)
 
     await initializeCache()
 
     expect(localStorage.getItem(STORAGE_KEY_SQLITE_MIGRATED)).toBeNull()
+    expect(console.error).toHaveBeenCalledWith('[Cache] Legacy storage migration failed:', error)
     expect(preloadAll).toHaveBeenCalledOnce()
     expect(initPreloadedMeta).toHaveBeenCalledWith(meta)
   })
