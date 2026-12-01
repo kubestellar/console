@@ -1,6 +1,9 @@
 import { useRef, useState, useMemo, useEffect } from "react"
 import { useFrame } from "@react-three/fiber"
-import { Sphere, Line, Text, Billboard } from "@react-three/drei"
+import { Sphere } from "@react-three/drei/core/shapes.js"
+import { Line } from "@react-three/drei/core/Line.js"
+import { Text } from "@react-three/drei/core/Text.js"
+import { Billboard } from "@react-three/drei/core/Billboard.js"
 import { Group, Vector3 } from "three"
 
 // KubeStellar theme colors

@@ -1,6 +1,7 @@
 import { Suspense, useState, useEffect } from "react"
 import { Canvas } from "@react-three/fiber"
-import { OrbitControls, PerspectiveCamera } from "@react-three/drei"
+import { OrbitControls } from "@react-three/drei/core/OrbitControls.js"
+import { PerspectiveCamera } from "@react-three/drei/core/PerspectiveCamera.js"
 import NetworkGlobe from "./NetworkGlobe"
 import GlobeLoader from "./GlobeLoader"
 import { GlobeErrorBoundary } from "./GlobeErrorBoundary"
