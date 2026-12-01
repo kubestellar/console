@@ -277,8 +277,18 @@ export function ServiceTopology({ config: _config }: ServiceTopologyProps) {
             return (
               <g
                 key={node.id}
-                className="cursor-pointer"
+                className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-400"
+                role="button"
+                tabIndex={0}
+                aria-label={node.label}
+                aria-pressed={isSelected}
                 onClick={() => setSelectedNode(isSelected ? null : node.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    setSelectedNode(isSelected ? null : node.id)
+                  }
+                }}
                 onMouseEnter={() => setHoveredNode(node.id)}
                 onMouseLeave={() => setHoveredNode(null)}
               >

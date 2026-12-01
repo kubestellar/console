@@ -1,0 +1,1 @@
+- Fixed keyboard activation (Enter/Space, focus ring) for service topology nodes in the Service Topology card (#25030).
