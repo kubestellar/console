@@ -574,7 +574,7 @@ jobs:
 
           # Tag-aware scan: JSX attributes commonly span several lines, so a
           # line-oriented grep reports labels and alt text that are present.
-          ISSUES=$(node ../scripts/aria-a11y-scan.mjs src --max 15 2>/dev/null || true)
+          ISSUES=$(node ../scripts/aria-a11y-scan.mjs src --max 15)
           if [ -n "$ISSUES" ]; then
             echo "found=true" >> "$GITHUB_OUTPUT"
             printf "%s\n" "$ISSUES" > /tmp/focus-aria.txt
