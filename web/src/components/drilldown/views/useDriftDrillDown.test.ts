@@ -2,7 +2,7 @@
  * renderHook unit tests for useDriftDrillDown (follow-up for #21968).
  *
  * Covers the data-loading hook extracted by PR #21966 in isolation from
- * DriftDrillDown.tsx / DriftDrillDown.parts.tsx — the DriftDrillDown
+ * the DriftDrillDown view components — the DriftDrillDown
  * container test only exercises this hook implicitly through RTL.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
