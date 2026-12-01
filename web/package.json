@@ -171,7 +171,7 @@
     "form-data": "^4.0.6",
     "@opentelemetry/core": "^2.10.0",
     "@babel/core": "^7.29.6",
-    "react-router": "^8.3.0",
+    "react-router": "^8.5.3",
     "brace-expansion": "^5.0.12",
     "@netlify/dev-utils": "3.1.1"
   }
