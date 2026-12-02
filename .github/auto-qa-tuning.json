@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "last_updated": "2026-12-01T03:06:18Z",
+  "last_updated": "2026-12-02T03:06:19Z",
   "rolling_window_days": 30,
   "categories": {
     "performance": {
@@ -11,25 +11,25 @@
       "last_evaluated": "2026-11-02T03:05:09Z"
     },
     "security": {
-      "merged": 137,
+      "merged": 138,
       "closed": 71,
       "acceptance_rate": 0.66,
       "status": "normal",
-      "last_evaluated": "2026-12-01T03:06:18Z"
+      "last_evaluated": "2026-12-02T03:06:19Z"
     },
     "a11y": {
-      "merged": 114,
+      "merged": 115,
       "closed": 30,
       "acceptance_rate": 0.79,
       "status": "normal",
-      "last_evaluated": "2026-11-12T03:04:52Z"
+      "last_evaluated": "2026-12-02T03:06:19Z"
     },
     "operator": {
-      "merged": 1226,
-      "closed": 284,
+      "merged": 1232,
+      "closed": 285,
       "acceptance_rate": 0.81,
       "status": "boosted",
-      "last_evaluated": "2026-12-01T03:06:18Z"
+      "last_evaluated": "2026-12-02T03:06:19Z"
     },
     "sre": {
       "merged": 696,
@@ -46,11 +46,11 @@
       "last_evaluated": "2026-11-01T03:05:16Z"
     },
     "resilience": {
-      "merged": 168,
+      "merged": 169,
       "closed": 66,
       "acceptance_rate": 0.72,
       "status": "normal",
-      "last_evaluated": "2026-11-12T03:04:52Z"
+      "last_evaluated": "2026-12-02T03:06:19Z"
     },
     "consistency": {
       "merged": 42,
@@ -97,16 +97,6 @@
     ]
   },
   "history": [
-    {
-      "date": "2026-10-15",
-      "total_merged": 2180,
-      "total_closed": 585,
-      "categories_blocked": [],
-      "categories_boosted": [
-        "sre",
-        "features"
-      ]
-    },
     {
       "date": "2026-10-16",
       "total_merged": 2192,
@@ -407,6 +397,17 @@
         "sre",
         "features"
       ]
+    },
+    {
+      "date": "2026-12-02",
+      "total_merged": 2473,
+      "total_closed": 595,
+      "categories_blocked": [],
+      "categories_boosted": [
+        "operator",
+        "sre",
+        "features"
+      ]
     }
   ],
   "rotation_weights": {
@@ -420,7 +421,7 @@
     "consistency": 1.01
   },
   "max_issues_override": 5,
-  "pr_guidance": "Keep PRs small and focused. Smaller PRs have higher acceptance rates.",
+  "pr_guidance": "Keep changes under 50 lines (size S) for best acceptance rate. Split larger fixes into multiple PRs.",
   "regression_insights": {
     "focus_overrides": [],
     "repeat_issue_patterns": [],
