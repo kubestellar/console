@@ -24,7 +24,9 @@ name: _perf regression issue (reusable)
 #       needs: perf
 #       uses: ./.github/workflows/_perf-regression-issue.yml
 #       with:
-#         result-path: web/perf-result.json
+#         # A single-file upload lands at the artifact root, so the
+#         # downloaded file is perf-result.json, not web/perf-result.json.
+#         result-path: perf-result.json
 #         signal: react-commits-navigation
 
 on:
