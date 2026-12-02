@@ -9,6 +9,7 @@ const CARDS = [
   { type: 'trestle_scan', content: '[title^="Toggle "]' },
   { type: 'namespace_monitor', content: 'button' },
   { type: 'network_utils', content: 'input' },
+  { type: 'kuberay_fleet', content: 'span.font-mono' },
 ] as const
 
 test.use({ viewport: VIEWPORT, locale: 'en-US', timezoneId: 'Europe/Paris' })

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "last_updated": "2026-11-12T03:04:52Z",
+  "last_updated": "2026-12-01T03:06:18Z",
   "rolling_window_days": 30,
   "categories": {
     "performance": {
@@ -11,11 +11,11 @@
       "last_evaluated": "2026-11-02T03:05:09Z"
     },
     "security": {
-      "merged": 136,
+      "merged": 137,
       "closed": 71,
       "acceptance_rate": 0.66,
       "status": "normal",
-      "last_evaluated": "2026-11-10T03:04:42Z"
+      "last_evaluated": "2026-12-01T03:06:18Z"
     },
     "a11y": {
       "merged": 114,
@@ -25,11 +25,11 @@
       "last_evaluated": "2026-11-12T03:04:52Z"
     },
     "operator": {
-      "merged": 1208,
-      "closed": 282,
+      "merged": 1226,
+      "closed": 284,
       "acceptance_rate": 0.81,
       "status": "boosted",
-      "last_evaluated": "2026-11-12T03:04:52Z"
+      "last_evaluated": "2026-12-01T03:06:18Z"
     },
     "sre": {
       "merged": 696,
@@ -61,53 +61,42 @@
     }
   },
   "weekly_insights": {
-    "best_pr_size": "L",
+    "best_pr_size": "S",
     "size_acceptance": {},
     "type_acceptance": {},
-    "common_rejection_reasons": [],
+    "common_rejection_reasons": [
+      "- PR #25117: Looks like @storybook/react is up-to-date now, so this is no longer needed.",
+      "- PR #25053: Superseded by #25129.",
+      "- PR #25051: Superseded by #25128.",
+      "- PR #25050: Superseded by #25130."
+    ],
     "best_change_type": "bug_fix",
-    "last_report_date": "2026-11-08"
+    "last_report_date": "2026-11-29"
   },
   "cncf_insights": {
-    "last_scan_date": "2026-11-11",
+    "last_scan_date": "2026-11-25",
     "suggested_checks": [
       {
-        "pattern": "navigation_ux",
-        "count": 13,
-        "added": "2026-11-11",
-        "priority": "medium"
-      },
-      {
         "pattern": "data_viz",
-        "count": 15,
-        "added": "2026-11-11",
+        "count": 6,
+        "added": "2026-11-25",
         "priority": "medium"
       },
       {
         "pattern": "form_ux",
-        "count": 24,
-        "added": "2026-11-11",
+        "count": 12,
+        "added": "2026-11-25",
         "priority": "medium"
       },
       {
         "pattern": "realtime_ux",
-        "count": 9,
-        "added": "2026-11-11",
+        "count": 11,
+        "added": "2026-11-25",
         "priority": "medium"
       }
     ]
   },
   "history": [
-    {
-      "date": "2026-10-14",
-      "total_merged": 2170,
-      "total_closed": 585,
-      "categories_blocked": [],
-      "categories_boosted": [
-        "sre",
-        "features"
-      ]
-    },
     {
       "date": "2026-10-15",
       "total_merged": 2180,
@@ -401,6 +390,17 @@
       "date": "2026-11-12",
       "total_merged": 2445,
       "total_closed": 592,
+      "categories_blocked": [],
+      "categories_boosted": [
+        "operator",
+        "sre",
+        "features"
+      ]
+    },
+    {
+      "date": "2026-12-01",
+      "total_merged": 2464,
+      "total_closed": 594,
       "categories_blocked": [],
       "categories_boosted": [
         "operator",

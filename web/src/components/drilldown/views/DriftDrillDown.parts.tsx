@@ -247,14 +247,22 @@ export function DriftChangesTab({
         <div className="space-y-2">
           {changes.map((change, i) => {
             const changeStyle = getChangeTypeStyle(change.changeType)
+            const isClickable = (change.kind === 'Pod' || change.kind === 'Deployment') && !!change.namespace
             return (
               <div
                 key={i}
+                {...(isClickable ? { role: 'button' as const, tabIndex: 0 } : {})}
                 onClick={() => onChangeClick(change)}
+                onKeyDown={(e) => {
+                  if ((e.key === 'Enter' || e.key === ' ') && isClickable) {
+                    e.preventDefault()
+                    onChangeClick(change)
+                  }
+                }}
                 className={cn(
                   'flex items-center justify-between p-3 rounded-lg border border-border bg-card/50',
                   (change.kind === 'Pod' || change.kind === 'Deployment') && change.namespace
-                    ? 'cursor-pointer hover:bg-card/80 transition-colors'
+                    ? 'cursor-pointer hover:bg-card/80 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-400'
                     : ''
                 )}
               >

@@ -101,10 +101,17 @@ export function CRDInstancesTab({ instances, isLoading, error, onInstanceClick }
           {instances.map((instance, i) => (
             <div
               key={i}
+              {...(instance.namespace ? { role: 'button' as const, tabIndex: 0 } : {})}
               onClick={() => instance.namespace && onInstanceClick(instance.namespace)}
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && instance.namespace) {
+                  e.preventDefault()
+                  onInstanceClick(instance.namespace)
+                }
+              }}
               className={cn(
                 'flex items-center justify-between p-3 rounded-lg border border-border bg-card/50',
-                instance.namespace && 'cursor-pointer hover:bg-card/80 transition-colors'
+                instance.namespace && 'cursor-pointer hover:bg-card/80 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-400'
               )}
             >
               <div className="flex items-center gap-3">
