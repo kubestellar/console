@@ -55,7 +55,7 @@ export function EmbedCodeDialog({ isOpen, cardType, cardTitle, currentRepo, onCl
   onCloseRef.current = onClose
 
   useEffect(() => {
-    if (!open) return
+    if (!isOpen) return
     const previouslyFocused = document.activeElement as HTMLElement | null
     dialogRef.current?.focus()
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -69,7 +69,7 @@ export function EmbedCodeDialog({ isOpen, cardType, cardTitle, currentRepo, onCl
       document.removeEventListener('keydown', handleKeyDown)
       previouslyFocused?.focus?.()
     }
-  }, [open])
+  }, [isOpen])
 
   useEffect(() => {
     return () => {
