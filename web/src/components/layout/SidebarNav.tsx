@@ -1,10 +1,12 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Plus, Search, X } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { moveFocusByKey } from '../../lib/a11y/rovingFocus'
 import { Input } from '../ui/Input'
 import { SidebarNavItemRow, type SidebarNavItemRowProps } from './sidebar/SidebarNavItemRow'
+import { getNestedParentItemIds, isNavHrefActive } from './sidebar/navActiveState'
 import type { NavSection, SidebarNavItem } from './SidebarShell.types'
 
 const PRIMARY_SECTION_INDEX = 0
@@ -59,8 +61,10 @@ export function SidebarNav({
   onAddMore,
 }: SidebarNavProps) {
   const { t } = useTranslation()
+  const { pathname } = useLocation()
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({})
   const [searchQuery, setSearchQuery] = useState('')
+  const nestedParentItemIds = useMemo(() => getNestedParentItemIds(navSections), [navSections])
 
   const toggleSection = (id: string) => {
     setCollapsedSections(prev => ({ ...prev, [id]: !prev[id] }))
@@ -83,6 +87,10 @@ export function SidebarNav({
     if (isSearching && section.items.length === 0) return null
 
     const isOpen = isSearching || !collapsedSections[section.id]
+    // A collapsed group hides its active item, so the group header carries the highlight instead.
+    const hidesActiveItem = section.collapsible && !isOpen && section.items.some(item =>
+      isNavHrefActive(pathname, item.href, nestedParentItemIds.has(item.id)),
+    )
 
     return (
       <div key={section.id}>
@@ -91,8 +99,13 @@ export function SidebarNav({
         {section.label && !isCollapsed && (
           <button
             onClick={() => section.collapsible && toggleSection(section.id)}
+            data-testid={`sidebar-${section.id}-header`}
+            data-active={hidesActiveItem || undefined}
             className={cn(
-              'w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground/60 hover:text-muted-foreground transition-colors',
+              'w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold uppercase tracking-wider transition-colors',
+              hidesActiveItem
+                ? 'rounded-lg bg-purple-500/15 text-purple-400'
+                : 'text-muted-foreground/60 hover:text-muted-foreground',
               section.collapsible && 'cursor-pointer',
               !section.collapsible && 'cursor-default',
             )}
@@ -119,6 +132,7 @@ export function SidebarNav({
                 key={item.id}
                 item={item}
                 sectionId={section.id}
+                matchExact={nestedParentItemIds.has(item.id)}
                 isCollapsed={isCollapsed}
                 canDrag={canDrag}
                 editingItemId={editingItemId}
