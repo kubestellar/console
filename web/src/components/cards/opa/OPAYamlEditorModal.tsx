@@ -1,5 +1,6 @@
 import { Copy, FileCode } from 'lucide-react'
 import { Button } from '../../ui/Button'
+import { TextArea } from '../../ui/TextArea'
 import { BaseModal } from '../../../lib/modals'
 import { copyToClipboard } from '../../../lib/clipboard'
 import type { Policy } from './types'
@@ -36,10 +37,10 @@ export function OPAYamlEditorModal({ isOpen, onClose, clusterName, editingPolicy
               Copy
             </button>
           </div>
-          <textarea
+          <TextArea
             value={yamlContent}
             onChange={(e) => onChange(e.target.value)}
-            className="w-full h-[60vh] p-3 bg-secondary/50 border border-border rounded-lg font-mono text-sm text-foreground resize-none focus:outline-hidden focus:ring-1 focus:ring-purple-500/50"
+            className="h-[60vh] p-3 bg-secondary/50 font-mono text-sm focus:ring-1 focus:ring-offset-0 focus:ring-purple-500/50"
             placeholder="# Paste or write your ConstraintTemplate and Constraint YAML here..."
             spellCheck={false}
           />
