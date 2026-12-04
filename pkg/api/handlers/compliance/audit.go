@@ -5,8 +5,8 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"github.com/kubestellar/console/pkg/api/handlers"
 	"github.com/kubestellar/console/pkg/api/handlers/auth"
+	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
 	"github.com/kubestellar/console/pkg/store"
 )
 
@@ -35,7 +35,7 @@ func NewAuditHandler(s store.Store) *AuditHandler {
 //
 // In demo mode, returns an empty JSON array.
 func (h *AuditHandler) GetAuditLog(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return c.JSON(make([]store.AuditEntry, 0))
 	}
 	if err := auth.RequireAdmin(c, h.store); err != nil {

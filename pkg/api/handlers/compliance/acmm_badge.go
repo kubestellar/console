@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/kubestellar/console/pkg/api/handlers"
+	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
 	"github.com/kubestellar/console/pkg/safego"
 	"github.com/kubestellar/console/pkg/settings"
 )
@@ -89,10 +89,10 @@ var badgeScannableIDsByLevel = map[int][]string{
 // agentInstructionFileIDs are the individual L2 instruction-file criteria
 // that form the virtual "acmm:agent-instructions" OR-group.
 var agentInstructionFileIDs = map[string]bool{
-	"acmm:claude-md":              true,
-	"acmm:copilot-instructions":   true,
-	"acmm:agents-md":              true,
-	"acmm:cursor-rules":           true,
+	"acmm:claude-md":            true,
+	"acmm:copilot-instructions": true,
+	"acmm:agents-md":            true,
+	"acmm:cursor-rules":         true,
 }
 
 // shieldsEndpointBadge is the shields.io endpoint JSON schema.
@@ -107,10 +107,10 @@ type shieldsEndpointBadge struct {
 
 // badgeCacheEntry stores a cached badge response.
 type badgeCacheEntry struct {
-	mu         sync.Mutex
-	badge      *shieldsEndpointBadge
-	cachedAt   time.Time
-	computing  bool
+	mu        sync.Mutex
+	badge     *shieldsEndpointBadge
+	cachedAt  time.Time
+	computing bool
 }
 
 // badgeCache is the global in-memory cache keyed by repo slug.
@@ -141,7 +141,7 @@ func ACMMBadgeHandler(c *fiber.Ctx) error {
 	}
 
 	// Demo mode support
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		badge := &shieldsEndpointBadge{
 			SchemaVersion: 1,
 			Label:         "ACMM",
