@@ -7,9 +7,10 @@
 
 ## Current Status
 
-**Correction (this session):** this file previously claimed `console-live-promote.yml`
-had *no* failure notification of any kind, and tracking issue
-[#23193](https://github.com/kubestellar/console/issues/23193) repeated that claim.
+**Correction (2026-09-05, issue #23193):** this file previously claimed
+`console-live-promote.yml` had *no* failure notification of any kind, and tracking
+issue [#23193](https://github.com/kubestellar/console/issues/23193) repeated that
+claim.
 That claim was **incorrect**. A dedicated alert workflow,
 `.github/workflows/console-live-promote-failure-issue.yml`, already exists (present
 on `main` since at least 2026-09-02, i.e. *before* #23193 was filed on 2026-09-05). It
@@ -34,23 +35,48 @@ workflow could hit (deploy/smoke/session only). The `live_semantic` and
 `live_browser_matrix` failures had no rollback steps. This was fixed by PR #23520
 (merged 2026-09-17). Verified on current `main` (`.github/workflows/console-live-promote.yml`):
 all four failure classes are now covered by rollback conditions:
-- Line 752: `steps.deploy_live.outcome == 'failure'` OR `steps.live_smoke.outcome == 'failure'`
-- Line 817: `steps.session_smoke.outcome == 'failure'`
-- Line 853: `steps.live_semantic.outcome == 'failure'`
-- Line 912: `steps.live_browser_matrix.outcome == 'failure'`
+- `Roll back live on deployment or auth-boundary failure`:
+  `failure() && ... (steps.deploy_live.outcome == 'failure' || steps.live_smoke.outcome == 'failure')`
+- `Roll back live on session-smoke failure`:
+  `failure() && ... steps.session_smoke.outcome == 'failure'`
+- `Roll back live on semantic-test failure`:
+  `!cancelled() && ... steps.live_semantic.outcome == 'failure'` (keyed off the
+  step outcome, not `failure()`, because the step is `continue-on-error` since #24963)
+- `Roll back live on browser-matrix failure`:
+  `failure() && ... steps.live_browser_matrix.outcome == 'failure'`
+
+The step names, not line numbers, are the stable citation: #24963 inserted the
+advisory reporting steps between them and shifted every line number in the file.
 
 For the still-open part of the original finding (`stale.yml` / "Stale Issues" has
 no equivalent alert), see `docs/runbooks/stale-workflow-no-alert.md`.
 
+**Update (2026-12-04, PR #24963): the live semantic gate is now advisory.** The
+`Run live semantic tests against selected target` step carries
+`continue-on-error: true`, so a live semantic failure no longer turns the run red:
+the run concludes `success`, a `::warning::` and a job-summary section are emitted,
+and one deduplicated tracking issue titled "Console Live Promote: live semantic
+gate failing against the live MCP backend" (hidden marker
+`console-live-promote:advisory-semantic-gate`) is created or refreshed in place by
+the workflow itself. The schedule also moved from every 12h to daily
+(`cron: '17 12 * * *'`), because a second run per day only doubles the noise while
+the gate is degraded. The rollback on a semantic failure still fires (keyed off
+the step outcome), so a failing candidate is never promoted. This implements the
+owner decision on #24937: a live MCP backend 503 is an infra signal (missing
+groundtruth reader RBAC on the CI clusters), not an application regression.
+
 ## Why This Matters
 
-`console-live-promote.yml` ("Console Live Promote") runs every 12 hours
-(`cron: '17 */12 * * *'`) and deploys the current `main` candidate to the **public**
-`console-live` environment before running live canary tests against it. On failures
-in any of the four test/deployment stages (deploy, smoke, session-smoke, semantic,
-browser-matrix), it automatically runs `helm rollback` to restore the previous release.
-The dedicated alert workflow described above ensures a failed promotion (rolled back or
-not) is also tracked in an issue, not just silently retried on the next 12h cycle.
+`console-live-promote.yml` ("Console Live Promote") runs once daily
+(`cron: '17 12 * * *'`; every 12h before #24963) and deploys the current `main`
+candidate to the **public** `console-live` environment before running live canary
+tests against it. On failures in the run-red stages (deploy, smoke, session-smoke,
+browser-matrix), it automatically runs `helm rollback` to restore the previous
+release, and a semantic failure also rolls back even though the run stays green
+(#24963). The dedicated alert workflow described above ensures a red promotion
+(rolled back or not) is also tracked in an issue, not just silently retried on the
+next daily cycle; an advisory semantic failure is tracked by the workflow's own
+deduplicated tracking issue instead (see "Detecting a Failure Today").
 
 ## Detecting a Failure Today
 
@@ -62,6 +88,22 @@ gh run list --repo kubestellar/console --workflow=console-live-promote-failure-i
 The second command shows whether the alert workflow itself ran and succeeded for a
 given promotion failure. If the alert workflow run failed or is missing for a known
 promotion failure, that (not the promotion workflow) is the gap to investigate.
+
+An **advisory** semantic failure does not appear in either list: the promote run
+concludes `success` (#24963), so `console-live-promote-failure-issue.yml` (which
+fires on `workflow_run` conclusion `failure`/`cancelled`/`timed_out` only) never
+sees it. Detect it via the workflow's own deduplicated tracking issue instead:
+
+```bash
+gh issue list --repo kubestellar/console --state open \
+  --search "Console Live Promote: live semantic gate failing in:title"
+```
+
+That issue is refreshed in place on every failing run (it carries the hidden marker
+`console-live-promote:advisory-semantic-gate`); the run's job summary also names
+whether production was rolled back. A stale advisory tracking issue whose body does
+not list the latest run URL means the "Report advisory live semantic failure" step
+itself failed — file that as a new, distinct finding.
 
 ## Recurring semantic 429/503 failures (#24736)
 
@@ -109,12 +151,25 @@ For the next scheduled runs:
 ## Escalation
 
 If a scheduled `console-live-promote.yml` run is found to have failed, check which
-step failed. For any failure class (`deploy_live`, `live_smoke`, `session_smoke`,
-`live_semantic`, or `live_browser_matrix`), check whether the automatic `helm rollback`
-succeeded (search the run log for `live-rollback.log` contents). If rollback also
-failed, treat as a P1: the public `console-live` environment may be running a broken
-candidate. If rollback succeeded, it is still a P2 — investigate why the candidate
-failed its live canary tests.
+step failed. **Run-red failure classes** (`deploy_live`, `live_smoke`,
+`session_smoke`, `live_browser_matrix`): check whether the automatic
+`helm rollback` succeeded (search the run log for `live-rollback.log` contents). If
+rollback also failed, treat as a P1: the public `console-live` environment may be
+running a broken candidate. If rollback succeeded, it is still a P2 — investigate
+why the candidate failed its live canary tests.
+
+**Advisory semantic failure class** (`live_semantic`, green run since #24963): the
+run is red-free by design; production was still rolled back when the semantic step
+failed. This is not an application-regression P2. Follow the #24937 owner decision:
+a live MCP backend 503 on `/api/mcp/{hpas,replicasets}` for `ks-console-ci-*`
+clusters is an infra signal — the known cause is the groundtruth reader
+(`deploy/testing/visual-login-groundtruth-reader.yaml`) not being applied on the CI
+clusters, which only an operator can apply (see the operator check embedded in the
+tracking issue the workflow maintains). Escalate to a P2 investigation only when
+the failure signature is NOT the backend-RBAC 503 class (for example a real UI
+invariant failure or a shell-rendering failure, which retries must not replace),
+when the rollback itself failed, or when the advisory tracking issue stops being
+refreshed after a known-failing run.
 
 Separately, confirm the alert workflow (`console-live-promote-failure-issue.yml`)
 created/updated an issue as expected; if it did not, that indicates a regression in
