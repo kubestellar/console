@@ -65,6 +65,7 @@ export function CollapsibleGuide({
     <div className="mt-2">
       <button
         onClick={onToggle}
+        aria-expanded={isOpen}
         className="flex items-center gap-1.5 text-xs text-purple-400 hover:text-purple-300 transition-colors"
       >
         {isOpen ? (
