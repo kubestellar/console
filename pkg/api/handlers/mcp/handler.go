@@ -7,11 +7,16 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"k8s.io/client-go/dynamic"
+	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
 
 	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
 	k8shandlers "github.com/kubestellar/console/pkg/api/handlers/k8s"
+	"github.com/kubestellar/console/pkg/apis/v1alpha1"
 	"github.com/kubestellar/console/pkg/k8s"
 	"github.com/kubestellar/console/pkg/mcp"
+	"github.com/kubestellar/console/pkg/models"
 	"github.com/kubestellar/console/pkg/safego"
 	"github.com/kubestellar/console/pkg/store"
 )
@@ -101,14 +106,71 @@ func (t *clusterErrorTracker) annotate(resp fiber.Map) fiber.Map {
 	return resp
 }
 
+// mcpClient is the narrow interface MCPHandlers requires from the cluster
+// layer (#25201, following the #17788 pattern landed for namespaces,
+// topology and timeline in #17813). It lists only the methods the mcp
+// subpackage calls; *k8s.MultiClusterClient satisfies it implicitly, so
+// NewMCPHandlers keeps accepting the concrete type and route wiring is
+// unchanged, while tests can substitute a simple mock.
+type mcpClient interface {
+	HealthyClusters(ctx context.Context) (healthy []k8s.ClusterInfo, offline []k8s.ClusterInfo, err error)
+	ListClusters(ctx context.Context) ([]k8s.ClusterInfo, error)
+	GetAllClusterHealth(ctx context.Context) ([]k8s.ClusterHealth, error)
+	GetClusterHealth(ctx context.Context, contextName string) (*k8s.ClusterHealth, error)
+	GetCachedHealth() map[string]*k8s.ClusterHealth
+	MarkSlow(clusterName string)
+	IsSlow(clusterName string) bool
+	GetPods(ctx context.Context, contextName, namespace string) ([]k8s.PodInfo, error)
+	GetNodes(ctx context.Context, contextName string) ([]k8s.NodeInfo, error)
+	GetEvents(ctx context.Context, contextName, namespace string, limit int, fieldSelectors ...string) ([]k8s.Event, error)
+	GetWarningEvents(ctx context.Context, contextName, namespace string, limit int) ([]k8s.Event, error)
+	FindPodIssues(ctx context.Context, contextName, namespace string) ([]k8s.PodIssue, error)
+	CheckSecurityIssues(ctx context.Context, contextName, namespace string) ([]k8s.SecurityIssue, error)
+	FindDeploymentIssues(ctx context.Context, contextName, namespace string) ([]k8s.DeploymentIssue, error)
+	GetDeployments(ctx context.Context, contextName, namespace string) ([]k8s.Deployment, error)
+	GetServices(ctx context.Context, contextName, namespace string) ([]k8s.Service, error)
+	GetJobs(ctx context.Context, contextName, namespace string) ([]k8s.Job, error)
+	GetPodLogs(ctx context.Context, contextName, namespace, podName, container string, tailLines int64) (string, error)
+	GetConfigMaps(ctx context.Context, contextName, namespace string) ([]k8s.ConfigMap, error)
+	GetSecrets(ctx context.Context, contextName, namespace string) ([]k8s.Secret, error)
+	GetServiceAccounts(ctx context.Context, contextName, namespace string) ([]k8s.ServiceAccount, error)
+	GetPVCs(ctx context.Context, contextName, namespace string) ([]k8s.PVC, error)
+	GetPVs(ctx context.Context, contextName string) ([]k8s.PV, error)
+	GetIngresses(ctx context.Context, contextName, namespace string) ([]k8s.Ingress, error)
+	GetNetworkPolicies(ctx context.Context, contextName, namespace string) ([]k8s.NetworkPolicy, error)
+	GetResourceQuotas(ctx context.Context, contextName, namespace string) ([]k8s.ResourceQuota, error)
+	GetLimitRanges(ctx context.Context, contextName, namespace string) ([]k8s.LimitRange, error)
+	GetHPAs(ctx context.Context, contextName, namespace string) ([]k8s.HPA, error)
+	GetReplicaSets(ctx context.Context, contextName, namespace string) ([]k8s.ReplicaSet, error)
+	GetStatefulSets(ctx context.Context, contextName, namespace string) ([]k8s.StatefulSet, error)
+	GetDaemonSets(ctx context.Context, contextName, namespace string) ([]k8s.DaemonSet, error)
+	GetCronJobs(ctx context.Context, contextName, namespace string) ([]k8s.CronJob, error)
+	GetFlatcarNodes(ctx context.Context, contextName string) ([]k8s.FlatcarNodeInfo, error)
+	ListWorkloads(ctx context.Context, cluster, namespace, workloadType string) (*v1alpha1.WorkloadList, error)
+	ListWorkloadsForCluster(ctx context.Context, contextName, namespace, workloadType string) ([]v1alpha1.Workload, error)
+	ListNamespacesWithDetails(ctx context.Context, contextName string) ([]models.NamespaceDetails, error)
+	GetGPUNodes(ctx context.Context, contextName string) ([]k8s.GPUNode, error)
+	GetGPUNodeHealth(ctx context.Context, contextName string) ([]k8s.GPUNodeHealthStatus, error)
+	GetGPUHealthCronJobStatus(ctx context.Context, contextName string) (*k8s.GPUHealthCronJobStatus, error)
+	GetNVIDIAOperatorStatus(ctx context.Context, contextName string) (*k8s.NVIDIAOperatorStatus, error)
+	EnsureNamespaceExists(ctx context.Context, contextName, namespace string) error
+	CreateOrUpdateResourceQuota(ctx context.Context, contextName string, spec k8s.ResourceQuotaSpec) (*k8s.ResourceQuota, error)
+	DeleteResourceQuota(ctx context.Context, contextName, namespace, name string) error
+	GetClient(contextName string) (kubernetes.Interface, error)
+	GetDynamicClient(contextName string) (dynamic.Interface, error)
+	GetRestConfig(contextName string) (*rest.Config, error)
+}
+
 // MCPHandlers handles MCP-related API endpoints
 type MCPHandlers struct {
 	bridge    *mcp.Bridge
-	k8sClient *k8s.MultiClusterClient
+	k8sClient mcpClient
 	store     store.Store
 }
 
-// NewMCPHandlers creates a new MCP handlers instance
+// NewMCPHandlers creates a new MCP handlers instance.
+// Accepts the full *k8s.MultiClusterClient at the call-site but stores it as
+// the narrow mcpClient interface so tests can substitute a simple mock.
 func NewMCPHandlers(bridge *mcp.Bridge, k8sClient *k8s.MultiClusterClient, s store.Store) *MCPHandlers {
 	return &MCPHandlers{
 		bridge:    bridge,

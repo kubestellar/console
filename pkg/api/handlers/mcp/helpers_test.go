@@ -20,7 +20,7 @@ func TestWithDemoFallback(t *testing.T) {
 		demoData := map[string]string{"status": "demo"}
 
 		app.Get("/test", func(c *fiber.Ctx) error {
-			return handler.withDemoFallback(c, "test-data", demoData, func(client *k8s.MultiClusterClient) error {
+			return handler.withDemoFallback(c, "test-data", demoData, func(client mcpClient) error {
 				return c.JSON(map[string]string{"status": "real"})
 			})
 		})
@@ -46,7 +46,7 @@ func TestWithDemoFallback(t *testing.T) {
 
 		app.Get("/test", func(c *fiber.Ctx) error {
 			c.Locals("demoMode", false)
-			return handler.withDemoFallback(c, "test-data", map[string]string{}, func(client *k8s.MultiClusterClient) error {
+			return handler.withDemoFallback(c, "test-data", map[string]string{}, func(client mcpClient) error {
 				return c.JSON(map[string]string{"status": "real"})
 			})
 		})
@@ -65,7 +65,7 @@ func TestWithDemoFallback(t *testing.T) {
 
 		app.Get("/test", func(c *fiber.Ctx) error {
 			c.Locals("demoMode", false)
-			return handler.withDemoFallback(c, "test-data", map[string]string{}, func(client *k8s.MultiClusterClient) error {
+			return handler.withDemoFallback(c, "test-data", map[string]string{}, func(client mcpClient) error {
 				assert.NotNil(t, client)
 				return c.JSON(map[string]string{"status": "real"})
 			})

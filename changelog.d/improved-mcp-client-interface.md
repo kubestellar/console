@@ -1,0 +1,1 @@
+- Extract the narrow `mcpClient` interface for the MCP handlers' cluster-client dependency, so the mcp subpackage couples to only the methods it calls instead of the 147-method `MultiClusterClient` god type.
