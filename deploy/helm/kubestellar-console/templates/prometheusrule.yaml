@@ -122,4 +122,71 @@ spec:
               (escalate, soft-lock) and is now fully locked out. Sustained
               hard-locks indicate either an active brute-force attempt or
               legitimate users stuck behind a misconfigured threshold.
+        - alert: ConsoleWatcherBackendDown
+          expr: >-
+            console_watcher_backend_healthy == 0
+          for: {{ .Values.metrics.prometheusRule.watcherBackendDownFor }}
+          labels:
+            severity: {{ .Values.metrics.prometheusRule.watcherBackendDownSeverity }}
+          annotations:
+            summary: "Watchdog reverse proxy reports the console backend as down"
+            description: >-
+              console_watcher_backend_healthy has been 0 for longer than
+              {{ .Values.metrics.prometheusRule.watcherBackendDownFor }},
+              meaning the watchdog reverse proxy (pkg/watcher) has been failing
+              its backend health polls and every user request is being served
+              the "Reconnecting..." fallback page instead of the console.
+              Check the backend container and the fallback-page counter on the
+              dashboard (console_watcher_fallbacks_served_total) for impact.
+        - alert: ConsoleStellarWatcherStalled
+          expr: >-
+            increase(console_stellar_watcher_poll_cycles_total[{{ .Values.metrics.prometheusRule.watcherStallFor }}]) == 0
+          for: {{ .Values.metrics.prometheusRule.watcherStallFor }}
+          labels:
+            severity: {{ .Values.metrics.prometheusRule.watcherStallSeverity }}
+          annotations:
+            summary: "Stellar notification watcher has stopped polling"
+            description: >-
+              console_stellar_watcher_poll_cycles_total has not increased in
+              the last {{ .Values.metrics.prometheusRule.watcherStallFor }},
+              meaning the 30s poll loop that watches cluster notifications
+              (pkg/stellar/watcher) appears to have stopped running and new
+              Kubernetes events are not reaching user notification feeds.
+              Unlike the scheduler stall alert above, this loop has no
+              per-cluster fallback, so a stall silently stops event delivery.
+        - alert: ConsoleStellarObserverStalled
+          expr: >-
+            increase(console_stellar_observer_cycles_total[{{ .Values.metrics.prometheusRule.observerStallFor }}]) == 0
+          for: {{ .Values.metrics.prometheusRule.observerStallFor }}
+          labels:
+            severity: {{ .Values.metrics.prometheusRule.observerStallSeverity }}
+          annotations:
+            summary: "Stellar proactive observer has stopped ticking"
+            description: >-
+              console_stellar_observer_cycles_total has not increased in the
+              last {{ .Values.metrics.prometheusRule.observerStallFor }},
+              meaning the 60s observer loop (pkg/stellar/observer) appears to
+              have stopped running and no auto-watches or proactive nudges are
+              being created. NOTE: when STELLAR_QUIET_START/STELLAR_QUIET_END
+              are configured the observer deliberately skips ticks during that
+              quiet window, so a firing alert that tracks the configured quiet
+              hours is expected behavior and should be silenced or scoped
+              accordingly.
+        - alert: ConsoleSelfUpgradeFailing
+          expr: >-
+            increase(console_self_upgrade_trigger_total{outcome!="success"}[{{ .Values.metrics.prometheusRule.selfUpgradeFailureFor }}]) > 0
+          for: {{ .Values.metrics.prometheusRule.selfUpgradeFailureFor }}
+          labels:
+            severity: {{ .Values.metrics.prometheusRule.selfUpgradeFailureSeverity }}
+          annotations:
+            summary: "Console self-upgrade attempts are failing"
+            description: >-
+              At least one self-upgrade trigger attempt (POST
+              /api/self-upgrade/trigger, pkg/api/handlers/ops/self_upgrade.go)
+              ended in a non-success outcome over the last
+              {{ .Values.metrics.prometheusRule.selfUpgradeFailureFor }}.
+              Repeated rbac_denied or patch_failed outcomes mean the
+              in-console upgrade path is broken and operators are silently
+              staying on an old version; check the outcome breakdown on the
+              dashboard (console_self_upgrade_trigger_total by outcome).
 {{- end }}

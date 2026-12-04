@@ -162,6 +162,14 @@ metrics:
     websocketRejectionsSeverity: warning
     authHardLockFor: 15m
     authHardLockSeverity: warning
+    watcherBackendDownFor: 5m
+    watcherBackendDownSeverity: critical
+    watcherStallFor: 15m
+    watcherStallSeverity: warning
+    observerStallFor: 30m
+    observerStallSeverity: info
+    selfUpgradeFailureFor: 30m
+    selfUpgradeFailureSeverity: warning
 
 ingress:
   enabled: false
