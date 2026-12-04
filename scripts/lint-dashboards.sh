@@ -11,31 +11,80 @@
 #   2. `promtool check rules` validates the rendered PrometheusRule for
 #      syntactically/semantically valid PromQL and rule structure.
 #   3. Every metric name referenced by a dashboard panel or alert rule is in
-#      the bounded allow-list derived from pkg/api/metrics/metrics.go. This
-#      guards against a dashboard or alert silently drifting to reference an
-#      unbounded or not-yet-registered metric.
+#      the bounded allow-list derived from every Go file that registers
+#      console_* self-metrics on the default Prometheus registry (see
+#      METRICS_GO_FILES below). This guards against a dashboard or alert
+#      silently drifting to reference an unbounded or not-yet-registered
+#      metric.
 #
 # Requires: jq, yq (mikefarah/yq), promtool, and helm — all preinstalled on
 # GitHub-hosted ubuntu-latest runners except promtool, which
 # dashboard-lint.yml installs from a pinned, checksummed release.
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# LINT_DASHBOARDS_REPO_ROOT overrides the repo root for
+# scripts/__tests__/lint-dashboards.test.sh, which runs the derivation against
+# synthetic fixture trees; never set in CI.
+REPO_ROOT="${LINT_DASHBOARDS_REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 cd "$REPO_ROOT"
 
-METRICS_GO="pkg/api/metrics/metrics.go"
+# Every Go file that registers console_* self-metrics on the default
+# Prometheus registry (the one the /metrics endpoint serves). Keep in sync
+# with the coverage table in deploy/grafana/README.md and the paths: lists
+# in .github/workflows/dashboard-lint.yml (issue #25238). The kc_* metrics
+# of the separate kc-agent process (pkg/agent/updater, pkg/agent/workers/*)
+# are deliberately absent: that binary scrapes its own endpoint, not the
+# console server's /metrics.
+METRICS_GO_FILES=(
+  "pkg/api/metrics/metrics.go"
+  "pkg/api/middleware/metrics.go"
+  "pkg/agent/providers/metrics.go"
+  "pkg/kagent/metrics.go"
+  "pkg/kagentiprovider/metrics.go"
+  "pkg/mcp/metrics.go"
+  "pkg/stellar/providers/metrics.go"
+  "pkg/watcher/metrics.go"
+)
 CHART_DIR="deploy/helm/kubestellar-console"
 DASHBOARD_GLOB="deploy/grafana/*.json"
 
 fail=0
 
-echo "== Deriving bounded metric allow-list from ${METRICS_GO} =="
-# Extract `Name: "console_..."` literals — the only metrics the backend
-# actually registers (see pkg/api/metrics/metrics.go Init()).
-mapfile -t base_metrics < <(grep -oP 'Name:\s*"\K[^"]+' "$METRICS_GO" | sort -u)
+# LINT_DASHBOARDS_DERIVE_ONLY=1 stops after the allow-list derivation and
+# prints one metric name per line to stdout. Used by
+# scripts/__tests__/lint-dashboards.test.sh to test the derivation without
+# jq/yq/helm/promtool; never set in CI.
+derive_only="${LINT_DASHBOARDS_DERIVE_ONLY:-0}"
+
+echo "== Deriving bounded metric allow-list from ${METRICS_GO_FILES[*]} =="
+# Extract `Name: "console_..."` literals from every registering file — the
+# only metrics the backend actually registers (each file's Init registers
+# on the default registry served at /metrics; pkg/watcher serves the same
+# registry via /watchdog/metrics, which the chart's ServiceMonitor also
+# scrapes).
+base_metrics=()
+for f in "${METRICS_GO_FILES[@]}"; do
+  if [ ! -f "$f" ]; then
+    echo "::error::Allow-list source ${f} does not exist — a metrics file was moved or renamed; update METRICS_GO_FILES in scripts/lint-dashboards.sh" >&2
+    fail=1
+    continue
+  fi
+  while IFS= read -r name; do
+    [ -n "$name" ] && base_metrics+=("$name")
+  done < <(grep -oP 'Name:\s*"\K[^"]+' "$f")
+done
 if [ "${#base_metrics[@]}" -eq 0 ]; then
-  echo "::error::No metric names found in ${METRICS_GO} — refusing to lint against an empty allow-list"
+  echo "::error::No metric names found in the metrics files — refusing to lint against an empty allow-list" >&2
   exit 1
+fi
+# Dedupe across files (a metric name registered in two files must not
+# produce duplicate allow-list entries). printf over an empty array would
+# emit one empty line, hence the emptiness check above.
+mapfile -t base_metrics < <(printf '%s\n' "${base_metrics[@]}" | sort -u)
+
+if [ "$derive_only" = "1" ]; then
+  printf '%s\n' "${base_metrics[@]}"
+  exit "$fail"
 fi
 
 # Build the full allow-list including histogram/summary suffixes Prometheus
@@ -65,7 +114,7 @@ check_metric_refs() {
   while IFS= read -r ref; do
     [ -z "$ref" ] && continue
     if ! is_allowed "$ref"; then
-      echo "::error::${source_label} references unbounded/unknown metric '${ref}' (not in ${METRICS_GO} allow-list)"
+      echo "::error::${source_label} references unbounded/unknown metric '${ref}' (not in the METRICS_GO_FILES allow-list)"
       fail=1
     fi
   done <<<"$found"

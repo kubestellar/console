@@ -13,6 +13,19 @@ To use one:
 2. In Grafana, import the JSON file and point the `datasource` template
    variable at that Prometheus instance.
 
+The `/metrics` endpoint serves metrics registered from several Go files, not
+just `pkg/api/metrics/metrics.go`: `pkg/api/middleware/metrics.go` (auth
+rate-limit and token-revocation), `pkg/agent/providers/metrics.go` (AI agent
+provider calls), `pkg/kagent/metrics.go` and `pkg/kagentiprovider/metrics.go`
+(kagent / kagenti calls), `pkg/mcp/metrics.go` (MCP client and tool calls),
+`pkg/stellar/providers/metrics.go` (Stellar LLM provider calls), and
+`pkg/watcher/metrics.go` (served on `/watchdog/metrics`, which the
+ServiceMonitor also scrapes). `scripts/lint-dashboards.sh` derives its
+allow-list from that same set of files, so a dashboard or alert rule may
+reference any metric they register (issue #25238). The `kc_*` metrics of the
+separate kc-agent process (`pkg/agent/updater`, `pkg/agent/workers/*`) are
+not on this endpoint and stay out of scope here.
+
 | File | Covers |
 | --- | --- |
-| `console-self-metrics-dashboard.json` | `console_http_requests_total`, `console_http_request_duration_seconds`, `console_k8s_client_requests_total`, `console_k8s_client_request_duration_seconds` bounded self-metrics (HTTP request rate, error ratio, latency percentiles, top routes, plus outbound Kubernetes API call rate and p95 latency per cluster); and the background-loop metrics `console_stellar_*`, `console_gpu_util_*`, `console_notification_*` (Stellar sweep/digest/scheduler cycle rates and action outcomes/latency, GPU utilization worker cycle rate and DCGM/alert errors, and notification delivery rate/latency by channel). Pairs with the alert rules in `deploy/helm/kubestellar-console/templates/prometheusrule.yaml` (opt-in via `metrics.prometheusRule.enabled`). |
+| `console-self-metrics-dashboard.json` | `console_http_requests_total`, `console_http_request_duration_seconds`, `console_k8s_client_requests_total`, `console_k8s_client_request_duration_seconds` bounded self-metrics (HTTP request rate, error ratio, latency percentiles, top routes, plus outbound Kubernetes API call rate and p95 latency per cluster); the background-loop metrics `console_stellar_*`, `console_gpu_util_*`, `console_notification_*` (Stellar sweep/digest/scheduler cycle rates and action outcomes/latency, GPU utilization worker cycle rate and DCGM/alert errors, and notification delivery rate/latency by channel); and the auth and AI-provider metrics `console_auth_*`, `console_agent_provider_*`, `console_stellar_provider_*` (login brute-force failure tiers and tracked-key/revocation-cache pressure, agent provider call rate by provider and outcome with p95 latency, and Stellar LLM provider call rate/latency by operation). Pairs with the alert rules in `deploy/helm/kubestellar-console/templates/prometheusrule.yaml` (opt-in via `metrics.prometheusRule.enabled`). |
