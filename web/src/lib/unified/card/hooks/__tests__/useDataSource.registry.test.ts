@@ -6,6 +6,7 @@ import {
   getRegisteredDataHooks,
   subscribeRegistryChange,
   getRegistryVersion,
+  useDataHookRegistryVersion,
 } from '../useDataSource'
 
 /**
