@@ -15,7 +15,14 @@ import (
 
 func newGPUTestApp(k8sClient *k8s.MultiClusterClient) *fiber.App {
 	app := fiber.New()
-	h := &MCPHandlers{k8sClient: k8sClient}
+	// Normalize a nil concrete client to a nil interface (same as
+	// NewMCPHandlers): a typed nil inside the interface would defeat the
+	// handler's h.k8sClient == nil guards.
+	var client mcpClient
+	if k8sClient != nil {
+		client = k8sClient
+	}
+	h := &MCPHandlers{k8sClient: client}
 
 	app.Get("/api/mcp/gpu/nodes", h.GetGPUNodes)
 	app.Get("/api/mcp/gpu/node-health", h.GetGPUNodeHealth)

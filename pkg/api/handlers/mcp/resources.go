@@ -32,7 +32,7 @@ func (h *MCPHandlers) GetConfigMaps(c *fiber.Ctx) error {
 		return err
 	}
 
-	return h.withDemoFallback(c, "configmaps", GetDemoConfigMaps(), func(client *k8s.MultiClusterClient) error {
+	return h.withDemoFallback(c, "configmaps", GetDemoConfigMaps(), func(client mcpClient) error {
 		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.ConfigMap, error) {
 			return client.GetConfigMaps(ctx, clusterName, namespace)
 		})
@@ -57,7 +57,7 @@ func (h *MCPHandlers) GetSecrets(c *fiber.Ctx) error {
 		return err
 	}
 
-	return h.withDemoFallback(c, "secrets", GetDemoSecrets(), func(client *k8s.MultiClusterClient) error {
+	return h.withDemoFallback(c, "secrets", GetDemoSecrets(), func(client mcpClient) error {
 		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.Secret, error) {
 			return client.GetSecrets(ctx, clusterName, namespace)
 		})
@@ -77,7 +77,7 @@ func (h *MCPHandlers) GetServiceAccounts(c *fiber.Ctx) error {
 		return err
 	}
 
-	return h.withDemoFallback(c, "serviceAccounts", GetDemoServiceAccounts(), func(client *k8s.MultiClusterClient) error {
+	return h.withDemoFallback(c, "serviceAccounts", GetDemoServiceAccounts(), func(client mcpClient) error {
 		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.ServiceAccount, error) {
 			return client.GetServiceAccounts(ctx, clusterName, namespace)
 		})
@@ -97,7 +97,7 @@ func (h *MCPHandlers) GetPVCs(c *fiber.Ctx) error {
 		return err
 	}
 
-	return h.withDemoFallback(c, "pvcs", GetDemoPVCs(), func(client *k8s.MultiClusterClient) error {
+	return h.withDemoFallback(c, "pvcs", GetDemoPVCs(), func(client mcpClient) error {
 		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.PVC, error) {
 			return client.GetPVCs(ctx, clusterName, namespace)
 		})
@@ -115,7 +115,7 @@ func (h *MCPHandlers) GetPVs(c *fiber.Ctx) error {
 		return err
 	}
 
-	return h.withDemoFallback(c, "pvs", GetDemoPVs(), func(client *k8s.MultiClusterClient) error {
+	return h.withDemoFallback(c, "pvs", GetDemoPVs(), func(client mcpClient) error {
 		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.PV, error) {
 			return client.GetPVs(ctx, clusterName)
 		})
@@ -135,7 +135,7 @@ func (h *MCPHandlers) GetResourceQuotas(c *fiber.Ctx) error {
 		return err
 	}
 
-	return h.withDemoFallback(c, "resourceQuotas", GetDemoResourceQuotas(), func(client *k8s.MultiClusterClient) error {
+	return h.withDemoFallback(c, "resourceQuotas", GetDemoResourceQuotas(), func(client mcpClient) error {
 		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.ResourceQuota, error) {
 			return client.GetResourceQuotas(ctx, clusterName, namespace)
 		})
@@ -155,7 +155,7 @@ func (h *MCPHandlers) GetLimitRanges(c *fiber.Ctx) error {
 		return err
 	}
 
-	return h.withDemoFallback(c, "limitRanges", GetDemoLimitRanges(), func(client *k8s.MultiClusterClient) error {
+	return h.withDemoFallback(c, "limitRanges", GetDemoLimitRanges(), func(client mcpClient) error {
 		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.LimitRange, error) {
 			return client.GetLimitRanges(ctx, clusterName, namespace)
 		})
@@ -513,7 +513,7 @@ func (h *MCPHandlers) GetFlatcarNodes(c *fiber.Ctx) error {
 		return err
 	}
 
-	return h.withDemoFallback(c, "nodes", GetDemoFlatcarNodes(), func(client *k8s.MultiClusterClient) error {
+	return h.withDemoFallback(c, "nodes", GetDemoFlatcarNodes(), func(client mcpClient) error {
 		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.FlatcarNodeInfo, error) {
 			return client.GetFlatcarNodes(ctx, clusterName)
 		})
@@ -533,7 +533,7 @@ func (h *MCPHandlers) GetIngresses(c *fiber.Ctx) error {
 		return err
 	}
 
-	return h.withDemoFallback(c, "ingresses", GetDemoIngresses(), func(client *k8s.MultiClusterClient) error {
+	return h.withDemoFallback(c, "ingresses", GetDemoIngresses(), func(client mcpClient) error {
 		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.Ingress, error) {
 			return client.GetIngresses(ctx, clusterName, namespace)
 		})
@@ -553,7 +553,7 @@ func (h *MCPHandlers) GetNetworkPolicies(c *fiber.Ctx) error {
 		return err
 	}
 
-	return h.withDemoFallback(c, "networkpolicies", GetDemoNetworkPolicies(), func(client *k8s.MultiClusterClient) error {
+	return h.withDemoFallback(c, "networkpolicies", GetDemoNetworkPolicies(), func(client mcpClient) error {
 		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.NetworkPolicy, error) {
 			return client.GetNetworkPolicies(ctx, clusterName, namespace)
 		})
