@@ -6,6 +6,7 @@ import remarkBreaks from 'remark-breaks'
 import rehypeSanitize from 'rehype-sanitize'
 import { formatTimeAgo } from '../../../lib/formatters'
 import { cn } from '../../../lib/cn'
+import { useModal } from '../../../hooks/useModal'
 import type { Components } from 'react-markdown'
 
 interface Release {
@@ -20,7 +21,10 @@ interface PreviousReleasesProps {
 }
 
 export function PreviousReleases({ releases, markdownComponents }: PreviousReleasesProps) {
-  const [showPreviousReleases, setShowPreviousReleases] = useState(false)
+  const {
+    isOpen: showPreviousReleases,
+    toggle: togglePreviousReleases,
+  } = useModal()
   const [expandedRelease, setExpandedRelease] = useState<string | null>(null)
 
   if (releases.length === 0) return null
@@ -29,7 +33,7 @@ export function PreviousReleases({ releases, markdownComponents }: PreviousRelea
     <div className="border-t border-border pt-4">
       <button
         type="button"
-        onClick={() => setShowPreviousReleases(!showPreviousReleases)}
+        onClick={togglePreviousReleases}
         className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors w-full text-left"
       >
         <ChevronDown className={cn('w-4 h-4 transition-transform', showPreviousReleases && 'rotate-180')} />

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Loader2, Check, AlertTriangle, X } from 'lucide-react'
 import type { UpdateProgress } from '../../types/updates'
 import { BANNER_DISMISS_MS } from '../../lib/constants/network'
+import { useModal } from '../../hooks/useModal'
 
 interface UpdateProgressBannerProps {
   progress: UpdateProgress | null
@@ -9,19 +10,19 @@ interface UpdateProgressBannerProps {
 }
 
 export function UpdateProgressBanner({ progress, onDismiss }: UpdateProgressBannerProps) {
-  const [visible, setVisible] = useState(false)
+  const { isOpen: visible, open: setVisibleTrue, close: setVisibleFalse } = useModal()
 
   useEffect(() => {
     if (progress && progress.status !== 'idle') {
-      setVisible(true)
+      setVisibleTrue()
     }
 
     // Auto-dismiss after success
     if (progress?.status === 'done') {
-      const timer = setTimeout(() => setVisible(false), BANNER_DISMISS_MS)
+      const timer = setTimeout(() => setVisibleFalse(), BANNER_DISMISS_MS)
       return () => clearTimeout(timer)
     }
-  }, [progress])
+  }, [progress, setVisibleTrue, setVisibleFalse])
 
   if (!visible || !progress || progress.status === 'idle') return null
 
@@ -56,7 +57,7 @@ export function UpdateProgressBanner({ progress, onDismiss }: UpdateProgressBann
 
       <button
         onClick={() => {
-          setVisible(false)
+          setVisibleFalse()
           onDismiss()
         }}
         className="p-1 hover:bg-secondary/50 rounded shrink-0 transition-colors duration-150"
