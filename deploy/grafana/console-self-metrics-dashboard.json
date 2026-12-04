@@ -1,6 +1,6 @@
 {
   "title": "KubeStellar Console — Self Metrics",
-  "description": "Recommendation-only dashboard for the console backend's bounded self-metrics (console_http_requests_total, console_http_request_duration_seconds, console_k8s_client_requests_total, console_k8s_client_request_duration_seconds, console_stellar_*, console_gpu_util_*, console_notification_*, console_websocket_connections_active, console_websocket_connects_total, console_websocket_disconnects_total, console_websocket_rejected_total, console_auth_*, console_agent_provider_*, console_stellar_provider_*) exposed at /metrics (see pkg/api/metrics, pkg/api/middleware/metrics.go, pkg/agent/providers/metrics.go, and pkg/stellar/providers/metrics.go). Import this JSON into a Grafana instance already pointed at a Prometheus that scrapes this console deployment; nothing here configures a data source or exporter automatically. No backend is confirmed for this deployment, so this file is not wired into any deployment or CI step.",
+  "description": "Recommendation-only dashboard for the console backend's bounded self-metrics (console_http_requests_total, console_http_request_duration_seconds, console_k8s_client_requests_total, console_k8s_client_request_duration_seconds, console_stellar_*, console_gpu_util_*, console_notification_*, console_websocket_connections_active, console_websocket_connects_total, console_websocket_disconnects_total, console_websocket_rejected_total, console_auth_*, console_agent_provider_*, console_stellar_provider_*, console_kagent_*, console_kagenti_*, console_mcp_*, console_watcher_*, console_self_upgrade_trigger_total) exposed at /metrics (see pkg/api/metrics, pkg/api/middleware/metrics.go, pkg/agent/providers/metrics.go, and pkg/stellar/providers/metrics.go). Import this JSON into a Grafana instance already pointed at a Prometheus that scrapes this console deployment; nothing here configures a data source or exporter automatically. No backend is confirmed for this deployment, so this file is not wired into any deployment or CI step.",
   "schemaVersion": 39,
   "version": 1,
   "editable": true,
@@ -402,6 +402,195 @@
         {
           "expr": "histogram_quantile(0.95, sum(rate(console_stellar_provider_call_duration_seconds_bucket[15m])) by (le, operation))",
           "legendFormat": "{{operation}}"
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "title": "Watcher backend health & fallback pages served",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 112 },
+      "targets": [
+        {
+          "expr": "console_watcher_backend_healthy",
+          "legendFormat": "backend healthy"
+        },
+        {
+          "expr": "sum(increase(console_watcher_fallbacks_served_total[15m]))",
+          "legendFormat": "fallbacks (15m)"
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "title": "Watcher proxy errors by reason (rate)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 112 },
+      "targets": [
+        {
+          "expr": "sum(rate(console_watcher_proxy_errors_total[15m])) by (reason)",
+          "legendFormat": "{{reason}}"
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "title": "Stellar watcher poll cycle rate & errors",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 120 },
+      "targets": [
+        {
+          "expr": "rate(console_stellar_watcher_poll_cycles_total[15m])",
+          "legendFormat": "cycles"
+        },
+        {
+          "expr": "sum(rate(console_stellar_watcher_poll_errors_total[15m])) by (error_type)",
+          "legendFormat": "errors ({{error_type}})"
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "title": "Stellar watcher poll duration (p95)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 120 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(console_stellar_watcher_poll_duration_seconds_bucket[15m])) by (le))",
+          "legendFormat": "p95"
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "title": "Stellar observer tick rate & errors",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 128 },
+      "targets": [
+        {
+          "expr": "rate(console_stellar_observer_cycles_total[15m])",
+          "legendFormat": "ticks"
+        },
+        {
+          "expr": "sum(rate(console_stellar_observer_errors_total[15m])) by (error_type)",
+          "legendFormat": "errors ({{error_type}})"
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "title": "Stellar observer tick duration (p95) & proactive outcomes",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 128 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(console_stellar_observer_cycle_duration_seconds_bucket[15m])) by (le))",
+          "legendFormat": "tick p95"
+        },
+        {
+          "expr": "rate(console_stellar_observer_auto_watches_created_total[15m])",
+          "legendFormat": "auto-watches"
+        },
+        {
+          "expr": "rate(console_stellar_observer_nudges_created_total[15m])",
+          "legendFormat": "nudges"
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "title": "kagent controller call rate by operation / result",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 136 },
+      "targets": [
+        {
+          "expr": "sum(rate(console_kagent_calls_total[15m])) by (operation, result)",
+          "legendFormat": "{{operation}} ({{result}})"
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "title": "kagent controller call latency (p95) by operation",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 136 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(console_kagent_call_duration_seconds_bucket[15m])) by (le, operation))",
+          "legendFormat": "{{operation}}"
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "title": "kagenti direct-agent call rate by operation / result",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 144 },
+      "targets": [
+        {
+          "expr": "sum(rate(console_kagenti_calls_total[15m])) by (operation, result)",
+          "legendFormat": "{{operation}} ({{result}})"
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "title": "kagenti direct-agent call latency (p95) by operation",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 144 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(console_kagenti_call_duration_seconds_bucket[15m])) by (le, operation))",
+          "legendFormat": "{{operation}}"
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "title": "MCP bridge client availability",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 152 },
+      "targets": [
+        {
+          "expr": "console_mcp_client_available",
+          "legendFormat": "{{client}}"
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "title": "MCP bridge tool call rate by client / result",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 152 },
+      "targets": [
+        {
+          "expr": "sum(rate(console_mcp_tool_calls_total[15m])) by (client, result)",
+          "legendFormat": "{{client}} ({{result}})"
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "title": "Self-upgrade trigger attempts by outcome (15m)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 160 },
+      "targets": [
+        {
+          "expr": "sum(increase(console_self_upgrade_trigger_total[15m])) by (outcome)",
+          "legendFormat": "{{outcome}}"
         }
       ]
     }
