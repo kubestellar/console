@@ -1,7 +1,7 @@
-import { useState } from 'react'
 import { Download, Clock, SkipForward, ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { MS_PER_HOUR, MS_PER_DAY } from '../../../lib/constants/time'
+import { useModal } from '../../../hooks/useModal'
 
 const SNOOZE_DURATION_1H_MS = MS_PER_HOUR
 const SNOOZE_DURATION_1D_MS = MS_PER_DAY
@@ -17,10 +17,10 @@ interface WhatsNewFooterProps {
 
 export function WhatsNewFooter({ updating, onSnooze, onSkip, onUpdate, onClose }: WhatsNewFooterProps) {
   const { t } = useTranslation()
-  const [showSnoozeMenu, setShowSnoozeMenu] = useState(false)
+  const { isOpen: showSnoozeMenu, toggle: toggleSnoozeMenu, close: closeSnoozeMenu } = useModal()
 
   const handleSnooze = (durationMs: number, label: string) => {
-    setShowSnoozeMenu(false)
+    closeSnoozeMenu()
     onSnooze(durationMs, label)
   }
 
@@ -40,7 +40,7 @@ export function WhatsNewFooter({ updating, onSnooze, onSkip, onUpdate, onClose }
         <div className="relative">
           <button
             type="button"
-            onClick={() => setShowSnoozeMenu(!showSnoozeMenu)}
+            onClick={toggleSnoozeMenu}
             className="px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
           >
             <Clock className="w-3.5 h-3.5" />

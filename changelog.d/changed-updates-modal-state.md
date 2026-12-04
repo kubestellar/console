@@ -1,0 +1,1 @@
+- Migrate the What's-new UI (`PreviousReleases`, `WhatsNewFooter`, `UpdateProgressBanner`) off local `useState(false)` visibility booleans onto the shared `useModal` hook, continuing the modal-state centralization tracked in #25072.
