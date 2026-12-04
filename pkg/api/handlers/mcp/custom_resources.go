@@ -11,6 +11,7 @@ import (
 
 	"github.com/kubestellar/console/pkg/api/handlers"
 	"github.com/kubestellar/console/pkg/api/handlers/auth"
+	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
 	"github.com/kubestellar/console/pkg/safego"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -86,13 +87,13 @@ func (h *MCPHandlers) GetCustomResources(c *fiber.Ctx) error {
 	}
 
 	// Validate GVR parameters against Kubernetes naming conventions
-	if !handlers.IsValidK8sName(group) {
+	if !httputil.IsValidK8sName(group) {
 		return c.Status(400).JSON(fiber.Map{"error": "invalid group parameter — must match DNS subdomain format"})
 	}
-	if !handlers.IsValidK8sVersion(version) {
+	if !httputil.IsValidK8sVersion(version) {
 		return c.Status(400).JSON(fiber.Map{"error": "invalid version parameter — must be alphanumeric (e.g. v1, v1beta1)"})
 	}
-	if !handlers.IsValidK8sName(resource) {
+	if !httputil.IsValidK8sName(resource) {
 		return c.Status(400).JSON(fiber.Map{"error": "invalid resource parameter — must match DNS label format"})
 	}
 
