@@ -121,7 +121,7 @@ func TestClusterErrorTracker(t *testing.T) {
 		annotated := tracker.annotate(resp)
 
 		require.Contains(t, annotated, "clusterErrors")
-		// clusterErrors is []handlers.ClusterError, not []interface{}
+		// clusterErrors is []k8shandlers.ClusterError, not []interface{}
 		assert.Len(t, annotated["clusterErrors"], 2)
 	})
 

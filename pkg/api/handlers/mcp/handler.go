@@ -8,8 +8,8 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"github.com/kubestellar/console/pkg/api/handlers"
-
+	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
+	k8shandlers "github.com/kubestellar/console/pkg/api/handlers/k8s"
 	"github.com/kubestellar/console/pkg/k8s"
 	"github.com/kubestellar/console/pkg/mcp"
 	"github.com/kubestellar/console/pkg/safego"
@@ -57,19 +57,19 @@ func WaitWithDeadline(wg *sync.WaitGroup, cancel context.CancelFunc, deadline ti
 
 // sanitizedErrorMessages maps error types to user-friendly messages that do
 // not expose internal infrastructure details (#4753).
-var sanitizedErrorMessages = handlers.SanitizedErrorMessages
+var sanitizedErrorMessages = httputil.SanitizedErrorMessages
 
 // HandleK8sError delegates to handlers.HandleK8sError for backward compatibility
 // within the mcp package.
 func HandleK8sError(c *fiber.Ctx, err error) error {
-	return handlers.HandleK8sError(c, err)
+	return httputil.HandleK8sError(c, err)
 }
 
 // clusterErrorTracker collects per-cluster failures during multi-cluster
 // fan-out operations. Thread-safe via its own mutex.
 type clusterErrorTracker struct {
 	mu     sync.Mutex
-	errors []handlers.ClusterError
+	errors []k8shandlers.ClusterError
 }
 
 func (t *clusterErrorTracker) add(cluster string, err error) {
@@ -80,7 +80,7 @@ func (t *clusterErrorTracker) add(cluster string, err error) {
 	}
 	slog.Info("[MCP] per-cluster error", "cluster", cluster, "errorType", errType, "error", err)
 	t.mu.Lock()
-	t.errors = append(t.errors, handlers.ClusterError{
+	t.errors = append(t.errors, k8shandlers.ClusterError{
 		Cluster:   cluster,
 		ErrorType: errType,
 		Message:   msg,
