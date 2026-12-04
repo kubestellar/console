@@ -4,6 +4,13 @@ import {
   getStellarState,
   getStellarNotifications,
   getStellarActions,
+  markStellarNotificationRead,
+  getStellarMissions,
+  getStellarTasks,
+  approveStellarAction,
+  rejectStellarAction,
+  askStellar,
+  getStellarDigest,
 } from '../stellar'
 import type { StellarOperationalState } from '../../types/stellar'
 
@@ -302,5 +309,216 @@ describe('Standalone wrapper functions', () => {
 
     await getStellarActions('pending', 20)
     expect(spy).toHaveBeenCalledWith('pending', 20)
+  })
+})
+
+describe('stellarApi — notification write operations', () => {
+  it('acknowledgeNotification posts to the read endpoint with an empty body', async () => {
+    mockApi.post.mockResolvedValueOnce({ data: {} })
+
+    await stellarApi.acknowledgeNotification('notif-1')
+    expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/notifications/notif-1/read', {})
+  })
+
+  it('investigateNotification posts the investigation summary', async () => {
+    const expected = { id: 'notif-1', status: 'investigating' }
+    mockApi.post.mockResolvedValueOnce({ data: expected })
+
+    const result = await stellarApi.investigateNotification('notif-1', 'checked with owner')
+    expect(result).toEqual(expected)
+    expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/notifications/notif-1/investigate', { investigationSummary: 'checked with owner' })
+  })
+
+  it('resolveNotification posts the resolution note', async () => {
+    const expected = { id: 'notif-1', status: 'resolved' }
+    mockApi.post.mockResolvedValueOnce({ data: expected })
+
+    const result = await stellarApi.resolveNotification('notif-1', 'restarted pod')
+    expect(result).toEqual(expected)
+    expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/notifications/notif-1/resolve', { resolutionNote: 'restarted pod' })
+  })
+
+  it('dismissNotification posts the dismissal reason', async () => {
+    const expected = { id: 'notif-1', status: 'dismissed' }
+    mockApi.post.mockResolvedValueOnce({ data: expected })
+
+    const result = await stellarApi.dismissNotification('notif-1', 'duplicate')
+    expect(result).toEqual(expected)
+    expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/notifications/notif-1/dismiss', { dismissalReason: 'duplicate' })
+  })
+})
+
+describe('stellarApi — task and action write operations', () => {
+  it('updateTaskStatus posts the new status', async () => {
+    mockApi.post.mockResolvedValueOnce({ data: {} })
+
+    await stellarApi.updateTaskStatus('task-1', 'done')
+    expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/tasks/task-1/status', { status: 'done' })
+  })
+
+  it('createAction posts the payload and returns the created action', async () => {
+    const expected = { id: 'action-1', status: 'pending' }
+    mockApi.post.mockResolvedValueOnce({ data: expected })
+
+    const result = await stellarApi.createAction({
+      description: 'restart deployment',
+      actionType: 'restart',
+      parameters: { name: 'api' },
+      cluster: 'cluster-1',
+    })
+    expect(result).toEqual(expected)
+    expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/actions', {
+      description: 'restart deployment',
+      actionType: 'restart',
+      parameters: { name: 'api' },
+      cluster: 'cluster-1',
+    })
+  })
+})
+
+describe('stellarApi — provider management', () => {
+  it('createProvider posts the payload and returns the config', async () => {
+    const expected = { provider: 'openai', displayName: 'OpenAI' }
+    mockApi.post.mockResolvedValueOnce({ data: expected })
+
+    const result = await stellarApi.createProvider({ provider: 'openai', displayName: 'OpenAI', apiKey: 'k', model: 'gpt' })
+    expect(result).toEqual(expected)
+    expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/providers', { provider: 'openai', displayName: 'OpenAI', apiKey: 'k', model: 'gpt' })
+  })
+
+  it('testProvider posts to the test endpoint with an empty body', async () => {
+    const expected = { available: true, latencyMs: 42 }
+    mockApi.post.mockResolvedValueOnce({ data: expected })
+
+    const result = await stellarApi.testProvider('provider-1')
+    expect(result).toEqual(expected)
+    expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/providers/provider-1/test', {})
+  })
+
+  it('deleteProvider deletes the provider endpoint', async () => {
+    mockApi.delete.mockResolvedValueOnce({ data: {} })
+
+    await stellarApi.deleteProvider('provider-1')
+    expect(mockApi.delete).toHaveBeenCalledWith('/api/stellar/providers/provider-1')
+  })
+
+  it('setDefaultProvider posts to the default endpoint with an empty body', async () => {
+    mockApi.post.mockResolvedValueOnce({ data: {} })
+
+    await stellarApi.setDefaultProvider('provider-1')
+    expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/providers/provider-1/default', {})
+  })
+})
+
+describe('stellarApi — watch operations', () => {
+  it('resolveWatch posts to the resolve endpoint with an empty body', async () => {
+    mockApi.post.mockResolvedValueOnce({ data: {} })
+
+    await stellarApi.resolveWatch('watch-1')
+    expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/watches/watch-1/resolve', {})
+  })
+
+  it('dismissWatch deletes the watch endpoint', async () => {
+    mockApi.delete.mockResolvedValueOnce({ data: {} })
+
+    await stellarApi.dismissWatch('watch-1')
+    expect(mockApi.delete).toHaveBeenCalledWith('/api/stellar/watches/watch-1')
+  })
+
+  it('snoozeWatch posts the snooze duration', async () => {
+    mockApi.post.mockResolvedValueOnce({ data: {} })
+
+    await stellarApi.snoozeWatch('watch-1', 30)
+    expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/watches/watch-1/snooze', { minutes: 30 })
+  })
+})
+
+describe('stellarApi.listSolves & listActivity', () => {
+  it('listSolves returns items on success', async () => {
+    const items = [{ id: 'solve-1' }]
+    mockApi.get.mockResolvedValueOnce({ data: { items } })
+
+    const result = await stellarApi.listSolves()
+    expect(result).toEqual(items)
+    expect(mockApi.get).toHaveBeenCalledWith('/api/stellar/solves?limit=100')
+  })
+
+  it('listSolves returns empty array on auth error', async () => {
+    mockApi.get.mockRejectedValueOnce(makeAuthError('Unauthenticated'))
+
+    expect(await stellarApi.listSolves()).toEqual([])
+  })
+
+  it('listActivity returns items on success', async () => {
+    const items = [{ id: 'activity-1' }]
+    mockApi.get.mockResolvedValueOnce({ data: { items } })
+
+    const result = await stellarApi.listActivity()
+    expect(result).toEqual(items)
+    expect(mockApi.get).toHaveBeenCalledWith('/api/stellar/activity?limit=100')
+  })
+
+  it('listActivity returns empty array on non-auth error', async () => {
+    mockApi.get.mockRejectedValueOnce(new Error('Server error'))
+
+    expect(await stellarApi.listActivity()).toEqual([])
+  })
+})
+
+describe('Remaining standalone wrapper functions', () => {
+  it('markStellarNotificationRead delegates to stellarApi.acknowledgeNotification', async () => {
+    const spy = vi.spyOn(stellarApi, 'acknowledgeNotification').mockResolvedValueOnce(undefined)
+
+    await markStellarNotificationRead('notif-1')
+    expect(spy).toHaveBeenCalledWith('notif-1')
+  })
+
+  it('getStellarMissions delegates to stellarApi.getMissions with limit', async () => {
+    const spy = vi.spyOn(stellarApi, 'getMissions').mockResolvedValueOnce([])
+
+    await getStellarMissions(15)
+    expect(spy).toHaveBeenCalledWith(15)
+  })
+
+  it('getStellarTasks delegates to stellarApi.getTasks', async () => {
+    const spy = vi.spyOn(stellarApi, 'getTasks').mockResolvedValueOnce([])
+
+    await getStellarTasks()
+    expect(spy).toHaveBeenCalledWith()
+  })
+
+  it('approveStellarAction delegates to stellarApi.approveAction', async () => {
+    const spy = vi.spyOn(stellarApi, 'approveAction').mockResolvedValueOnce({ id: 'action-1' })
+
+    await approveStellarAction('action-1', 'token')
+    expect(spy).toHaveBeenCalledWith('action-1', 'token')
+  })
+
+  it('rejectStellarAction delegates to stellarApi.rejectAction', async () => {
+    const spy = vi.spyOn(stellarApi, 'rejectAction').mockResolvedValueOnce({ id: 'action-1' })
+
+    await rejectStellarAction('action-1', 'too risky')
+    expect(spy).toHaveBeenCalledWith('action-1', 'too risky')
+  })
+
+  it('askStellar delegates to stellarApi.ask with prompt and cluster', async () => {
+    const expected = { answer: 'ok', executionId: 'e1', model: 'm', provider: 'p', providerSource: 'auto', tokens: 1, durationMs: 1 }
+    const spy = vi.spyOn(stellarApi, 'ask').mockResolvedValueOnce(expected)
+
+    await askStellar('summarize', 'cluster-1')
+    expect(spy).toHaveBeenCalledWith({ prompt: 'summarize', cluster: 'cluster-1' })
+  })
+
+  it('getStellarDigest maps the raw digest into a StellarDigest shape', async () => {
+    const spy = vi.spyOn(stellarApi, 'getDigest').mockResolvedValueOnce({ digest: 'healthy', model: 'm', provider: 'p' })
+
+    const result = await getStellarDigest()
+    expect(spy).toHaveBeenCalled()
+    expect(result.overallHealth).toBe('healthy')
+    expect(result.windowHours).toBe(24)
+    expect(result.incidents).toEqual([])
+    expect(result.changes).toEqual([])
+    expect(result.recommendedActions).toEqual([])
+    expect(typeof result.generatedAt).toBe('string')
   })
 })
