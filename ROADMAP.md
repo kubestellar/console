@@ -63,7 +63,7 @@ This milestone crystallizes the near-term roadmap items into a cohesive theme: e
 
 ### Quality & Testing
 
-- **Nightly E2E expansion** — Automated end-to-end testing across all 8 llm-d deployment guides on OpenShift. Remaining.
+- **Nightly E2E expansion** — Automated end-to-end testing across all 8 llm-d deployment guides on OpenShift. Delivered: `nightly-llmd-guides.yml` runs the 8-guide matrix on self-hosted OpenShift runners daily with per-guide status reporting; recent runs green across all guides.
 - **Marketplace v2** — Require live data hooks, unified controls, demo data, and install links for all card presets; community review process. Remaining.
 
 ### UX & Accessibility
