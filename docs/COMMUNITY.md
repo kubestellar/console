@@ -34,6 +34,38 @@ To add a topic to an upcoming community call:
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for how to submit issues, pull requests, and become a maintainer.
 
+## Contributor Ladder Reviews
+
+The Maintainer Committee reviews project contributors for advancement on the [KubeStellar Contributor Ladder](https://github.com/kubestellar/kubestellar/blob/main/GOVERNANCE-CONSOLE.md#contributor-ladder) monthly. Each cycle's outcome is recorded in this section so the review is auditable and candidates can see where they stand.
+
+### Review record format
+
+Each cycle adds one dated subsection following this template:
+
+```markdown
+### <Month Year> review
+
+Reviewed <date>, against public GitHub data.
+
+Candidates considered:
+- <login> — <contribution summary and evidence>
+
+Outcome:
+- <advancements made, or "No advancement this cycle" with the reason>
+- <pre-commitments for a future cycle, with the date they land>
+```
+
+### December 2026 review
+
+Reviewed 2026-12-04, against public GitHub data.
+
+Candidates considered:
+- **@Karibhou** — 82 merged PRs since first PR #24362 (2026-10-15), spanning sidebar fixes, component splits, and test coverage, plus issue triage (the #24983 nightly-regression diagnosis).
+
+Outcome:
+- No advancement this cycle: the Reviewer role requires Organization Membership first, and the sustained-participation criterion (3 months) lands 2027-01-15.
+- Pre-commitment: if participation holds through 2027-01-15, advance to Reviewer (OWNERS reviewers entry plus triage permissions) at the January 2027 review. Org membership nomination to start immediately via the dev mailing list.
+
 ## Governance
 
 See [GOVERNANCE.md](../GOVERNANCE.md) for the project's decision-making process, maintainer roles, and voting procedures.
