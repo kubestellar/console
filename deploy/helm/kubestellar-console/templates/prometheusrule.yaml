@@ -106,4 +106,20 @@ spec:
               (WS_MAX_CONNECTIONS) over the last 5 minutes (current rate:
               {{ "{{" }} $value | humanize {{ "}}" }}/s). Users may be unable to
               open new dashboard sessions.
+        - alert: ConsoleAuthBruteForceHardLocks
+          expr: >-
+            increase(console_auth_rate_limit_failures_total{tier="hard-lock"}[15m]) > 0
+          for: {{ .Values.metrics.prometheusRule.authHardLockFor }}
+          labels:
+            severity: {{ .Values.metrics.prometheusRule.authHardLockSeverity }}
+          annotations:
+            summary: "Console login brute-force defense has hard-locked at least one key"
+            description: >-
+              The auth rate limiter (pkg/api/middleware/ratelimit.go) has
+              recorded at least one failure tier transition to hard-lock over
+              the last {{ .Values.metrics.prometheusRule.authHardLockFor }},
+              meaning a user:IP or IP key exhausted every progressive tier
+              (escalate, soft-lock) and is now fully locked out. Sustained
+              hard-locks indicate either an active brute-force attempt or
+              legitimate users stuck behind a misconfigured threshold.
 {{- end }}

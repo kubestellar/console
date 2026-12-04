@@ -122,5 +122,22 @@ operator adopting these targets should alert on:
   on failure" step). Both already have automated issue-creation; neither
   depends on manual `gh run list` polling.
 
+**Known alert-coverage gap (deliberate, 2026-12-04):** every
+`pull_request_target` workflow failing `startup_failure` with zero jobs is
+invisible to every alert in this repository. The `workflow-failure-issue.yml`
+catch-all gates on `conclusion == 'failure'` and watches none of the
+`pull_request_target` names; the `Main Branch Broken` workflow watches
+`pull_request`-triggered gates, which stay green in this class. An arm
+extension cannot fix this: kubestellar/console-kb#3980 proved live that
+GitHub never dispatches `workflow_run` for a `startup_failure` source (the
+landed console-kb arm saw 98 of 98 source completions on 2026-12-04 and
+fired zero alerts), so a watch-list addition alone is dead on arrival. The
+viable detector is a scheduled Actions-API patrol, specified in
+kubestellar/console-kb#3980 and kubestellar/homebrew-tap#817 and pending a
+workflows-capable lane. Until it lands, detection is the manual check in
+[`runbooks/pr-target-startup-failure.md`](runbooks/pr-target-startup-failure.md);
+the incident itself is parked with the owner on #25210. No SLO row is
+proposed for this class while no detector exists to measure it.
+
 This guidance is informational only — it does not add an exporter, dashboard,
 or external data flow to this repository.
