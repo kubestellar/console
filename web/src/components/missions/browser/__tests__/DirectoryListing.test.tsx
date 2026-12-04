@@ -165,4 +165,47 @@ describe('DirectoryListing', () => {
 
     expect(screen.queryByTitle('Import mission')).not.toBeInTheDocument()
   })
+
+  it('does not nest the import button inside another button element', () => {
+    const onSelect = vi.fn()
+    const onImport = vi.fn()
+
+    const { container } = render(
+      <DirectoryListing
+        entries={mockEntries}
+        viewMode="list"
+        onSelect={onSelect}
+        onImport={onImport}
+      />
+    )
+
+    // The row is a div with role="button" so the import <button> is not a
+    // DOM descendant of another <button> (React DOM nesting violation).
+    const rows = container.querySelectorAll('div[role="button"]')
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) {
+      const nestedButtons = row.querySelectorAll('button button')
+      expect(nestedButtons).toHaveLength(0)
+      expect(row.querySelectorAll('button').length).toBeLessThanOrEqual(2)
+    }
+  })
+
+  it('calls onSelect via keyboard on the list row', async () => {
+    const user = userEvent.setup()
+    const onSelect = vi.fn()
+
+    render(
+      <DirectoryListing
+        entries={mockEntries}
+        viewMode="list"
+        onSelect={onSelect}
+      />
+    )
+
+    const row = screen.getByRole('button', { name: 'mission.yaml' })
+    row.focus()
+    await user.keyboard('{Enter}')
+
+    expect(onSelect).toHaveBeenCalledWith(mockEntries[1])
+  })
 })

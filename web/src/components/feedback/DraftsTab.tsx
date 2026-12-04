@@ -197,9 +197,14 @@ export function DraftsTab({
         {/* Recently Deleted Section */}
         {recentlyDeletedCount > 0 && (
           <div className="border-t border-border/50">
-            <button
+            <div
+              role="button"
+              tabIndex={0}
+              aria-expanded={recentlyDeletedOpen}
+              aria-label={t('drafts.recentlyDeleted', 'Recently Deleted')}
               onClick={() => setRecentlyDeletedOpen(prev => !prev)}
-              className={cn('flex w-full items-center justify-between p-2 text-muted-foreground transition-colors hover:bg-secondary/20', TOUCH_TARGET_HEIGHT_CLASS)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setRecentlyDeletedOpen(prev => !prev) } }}
+              className={cn('flex w-full items-center justify-between p-2 text-muted-foreground transition-colors hover:bg-secondary/20 cursor-pointer', TOUCH_TARGET_HEIGHT_CLASS)}
             >
               <span className="text-2xs font-medium uppercase tracking-wider flex items-center gap-1">
                 {recentlyDeletedOpen
@@ -240,7 +245,7 @@ export function DraftsTab({
                   </button>
                 )
               )}
-            </button>
+            </div>
 
             {recentlyDeletedOpen && (
               <div className="bg-secondary/10">
