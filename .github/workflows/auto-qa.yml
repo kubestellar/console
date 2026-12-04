@@ -310,15 +310,16 @@ jobs:
               continue
             fi
 
-            # Search for import/require in src/ AND netlify/functions/
-            COUNT=$(grep -rl "from ['\"]${dep}" src/ netlify/functions/ 2>/dev/null | wc -l || echo "0")
-            COUNT2=$(grep -rl "require(['\"]${dep}" src/ netlify/functions/ 2>/dev/null | wc -l || echo "0")
+            # Build and Storybook configuration can import plugins directly.
+            SEARCH_PATHS=(src/ netlify/functions/ .storybook/ *.config.*)
+            COUNT=$({ grep -rl "from ['\"]${dep}" "${SEARCH_PATHS[@]}" 2>/dev/null || true; } | wc -l)
+            COUNT2=$({ grep -rl "require(['\"]${dep}" "${SEARCH_PATHS[@]}" 2>/dev/null || true; } | wc -l)
             # Also check for dynamic import() calls
-            COUNT3=$(grep -rl "import(['\"]${dep}" src/ netlify/functions/ 2>/dev/null | wc -l || echo "0")
+            COUNT3=$({ grep -rl "import(['\"]${dep}" "${SEARCH_PATHS[@]}" 2>/dev/null || true; } | wc -l)
             TOTAL=$((COUNT + COUNT2 + COUNT3))
 
             if [ "$TOTAL" -eq 0 ]; then
-              ISSUES="${ISSUES}  - \`${dep}\` — no direct imports found in src/ or netlify/functions/\n"
+              ISSUES="${ISSUES}  - \`${dep}\` — no direct imports found in source or configuration files\n"
             fi
           done
 
@@ -571,29 +572,13 @@ jobs:
         continue-on-error: true
         run: |
           echo "Checking for interactive elements missing ARIA labels..."
-          ISSUES=""
 
-          # Find buttons without aria-label or children text
-          BUTTONS=$(grep -rn "<button" src/ --include="*.tsx" 2>/dev/null | grep -v "aria-label" | grep -v "aria-labelledby" | grep -v node_modules | head -20 || true)
-          if [ -n "$BUTTONS" ]; then
-            ISSUES="${ISSUES}### Buttons possibly missing ARIA labels\n\`\`\`\n${BUTTONS}\n\`\`\`\n\n"
-          fi
-
-          # Find icon-only buttons (button with only an icon child)
-          ICON_BUTTONS=$(grep -rn "<button.*>" src/ --include="*.tsx" 2>/dev/null | grep -i "icon\|svg" | grep -v "aria-label" | grep -v node_modules | head -10 || true)
-          if [ -n "$ICON_BUTTONS" ]; then
-            ISSUES="${ISSUES}### Icon-only buttons without ARIA labels\n\`\`\`\n${ICON_BUTTONS}\n\`\`\`\n\n"
-          fi
-
-          # Find images without alt text
-          IMAGES=$(grep -rn "<img" src/ --include="*.tsx" 2>/dev/null | grep -v 'alt=' | grep -v node_modules | head -10 || true)
-          if [ -n "$IMAGES" ]; then
-            ISSUES="${ISSUES}### Images without alt text\n\`\`\`\n${IMAGES}\n\`\`\`\n\n"
-          fi
-
+          # Tag-aware scan: JSX attributes commonly span several lines, so a
+          # line-oriented grep reports labels and alt text that are present.
+          ISSUES=$(node ../scripts/aria-a11y-scan.mjs src --max 15)
           if [ -n "$ISSUES" ]; then
             echo "found=true" >> "$GITHUB_OUTPUT"
-            printf "%b" "$ISSUES" > /tmp/focus-aria.txt
+            printf "%s\n" "$ISSUES" > /tmp/focus-aria.txt
             echo "Accessibility issues found"
           else
             echo "found=false" >> "$GITHUB_OUTPUT"
@@ -1547,23 +1532,34 @@ jobs:
             ISSUES="${ISSUES}### Hardcoded route paths\nConsider using route constants for maintainability:\n\`\`\`\n${HARDCODED_ROUTES}\n\`\`\`\n\n"
           fi
 
-          # Find links without proper handling
-          BARE_LINKS=$(grep -rn "<a href=" src/ --include="*.tsx" 2>/dev/null | \
+          # Find links without proper handling. Test files are excluded: their
+          # <a href> elements are mocks of router components, not rendered UI.
+          BARE_LINKS=$(grep -rn "<a href=" src/ --include="*.tsx" \
+            --exclude="*.test.tsx" --exclude-dir="__tests__" 2>/dev/null | \
             grep -v "node_modules\|target=\|rel=\|Link" | head -10 || true)
 
           if [ -n "$BARE_LINKS" ]; then
             ISSUES="${ISSUES}### External links without target/rel attributes\n\`\`\`\n${BARE_LINKS}\n\`\`\`\n\n"
           fi
 
-          # Find missing breadcrumb or back navigation in drill-down views
-          DRILLDOWNS=$(find src -path "*drilldown*" -name "*.tsx" -o -path "*detail*" -name "*.tsx" 2>/dev/null | head -20)
-          MISSING_NAV=""
-          for f in $DRILLDOWNS; do
-            HAS_BACK=$(grep -l "navigate\|history\|breadcrumb\|Breadcrumb\|goBack\|Back" "$f" 2>/dev/null || true)
-            if [ -z "$HAS_BACK" ]; then
-              MISSING_NAV="${MISSING_NAV}  - \`${f}\`\n"
-            fi
-          done
+          # Find missing breadcrumb or back navigation in drill-down views.
+          # Every view under src/components/drilldown/ renders inside
+          # DrillDownModal, which supplies breadcrumbs and back (pop)
+          # navigation for the whole stack, so those files are skipped while
+          # the modal still renders DrillDownBreadcrumbs. Test files are not
+          # views and are always skipped. Every candidate is checked; only the
+          # report is capped.
+          DRILLDOWN_MODAL="src/components/drilldown/DrillDownModal.tsx"
+          MODAL_PATH_FILTER="^$"
+          if grep -q "DrillDownBreadcrumbs" "$DRILLDOWN_MODAL" 2>/dev/null; then
+            MODAL_PATH_FILTER="^src/components/drilldown/"
+          fi
+          MAX_MISSING_NAV=20
+          MISSING_NAV=$(find src \( -path "*drilldown*" -o -path "*detail*" \) -name "*.tsx" \
+            ! -name "*.test.tsx" ! -path "*/__tests__/*" 2>/dev/null | \
+            grep -v "$MODAL_PATH_FILTER" | \
+            xargs -r grep -L "navigate\|history\|breadcrumb\|Breadcrumb\|goBack\|Back" 2>/dev/null | \
+            sort | head -"$MAX_MISSING_NAV" | sed 's/.*/  - `&`/' || true)
 
           if [ -n "$MISSING_NAV" ]; then
             ISSUES="${ISSUES}### Drill-down views possibly missing back navigation\n${MISSING_NAV}\n"
@@ -2104,14 +2100,27 @@ jobs:
           # Skip src/components/cards/ — all dynamic cards are wrapped by
           # DynamicCardErrorBoundary in DynamicCard.tsx, so the per-file grep
           # for "ErrorBoundary" produces false positives for registered cards.
-          COMPLEX_NO_BOUNDARY=$(for f in $(find src/components -name "*.tsx" -not -path "*/cards/*" 2>/dev/null | head -30); do
+          # Skip test files — they render components under test, not the app.
+          # A component also counts as wrapped when the parent that renders it
+          # (`<Name`) uses an ErrorBoundary, or, for `X.parts.tsx`, when the
+          # sibling `X.tsx` that composes the parts uses one (#25065).
+          BOUNDARY_PATTERN='ErrorBoundary\|error.*boundary\|componentDidCatch'
+          COMPLEX_NO_BOUNDARY=$(for f in $(find src/components -name "*.tsx" -not -path "*/cards/*" \
+              -not -path "*/__tests__/*" -not -name "*.test.tsx" -not -name "*.spec.tsx" 2>/dev/null | head -30); do
             LINES=$(wc -l < "$f" 2>/dev/null || echo "0")
-            if [ "$LINES" -gt 100 ]; then
-              HAS_BOUNDARY=$(grep -l "ErrorBoundary\|error.*boundary\|componentDidCatch" "$f" 2>/dev/null || true)
-              if [ -z "$HAS_BOUNDARY" ]; then
-                echo "  - \`$(basename "$f")\` (${LINES} lines)"
-              fi
+            [ "$LINES" -gt 100 ] || continue
+            grep -q "$BOUNDARY_PATTERN" "$f" 2>/dev/null && continue
+            case "$f" in
+              *.parts.tsx)
+                grep -q "$BOUNDARY_PATTERN" "${f%.parts.tsx}.tsx" 2>/dev/null && continue ;;
+            esac
+            name=$(basename "$f" .tsx)
+            if grep -rlE "<${name}([[:space:]/>]|$)" src/ --include="*.tsx" \
+                --exclude="*.test.tsx" --exclude="*.spec.tsx" 2>/dev/null | \
+                xargs -r grep -l "$BOUNDARY_PATTERN" 2>/dev/null | grep -q .; then
+              continue
             fi
+            echo "  - \`$(basename "$f")\` (${LINES} lines)"
           done | head -10)
 
           if [ -n "$COMPLEX_NO_BOUNDARY" ]; then
@@ -2125,8 +2134,10 @@ jobs:
           # misses them. Patterns excluded: showToast, setError, set<Name>Error,
           # setYamlContent, generateMock* fallbacks, fallback/Fallback.
           HANDLER_PATTERN='showToast|set([A-Z][a-zA-Z_]*)?Error|setYamlContent|generateMock|[Ff]allback'
+          # src/lib/logger.ts is the logging wrapper itself, not a call site.
           CONSOLE_ERROR_CANDIDATES=$(grep -rn "console\.error" src/ --include="*.tsx" --include="*.ts" 2>/dev/null | \
             grep -v "node_modules\|test\|spec" | \
+            grep -v "^src/lib/logger\.ts:" | \
             grep -v "setError\|onError\|ErrorBoundary\|throw" || true)
           CONSOLE_ERROR_ONLY=""
           while IFS= read -r entry; do
@@ -2149,8 +2160,11 @@ jobs:
           fi
 
           # Require identifiers between dots: spread/rest syntax is not property access.
+          # Collection methods on `.current` (refs initialised with useRef(new Map()),
+          # useRef([]), ...) are never undefined, so skip them (#25065).
           UNSAFE_ACCESS=$(grep -rnE '\b[[:alpha:]_$][[:alnum:]_$]*(\.[[:alpha:]_$][[:alnum:]_$]*){3,}' src/ --include="*.tsx" --exclude="*.test.tsx" --exclude="*.spec.tsx" 2>/dev/null | \
-            grep -v "node_modules\|\?\.\|&&\|import\|from\|console\|window\." | head -15 || true)
+            grep -v "node_modules\|\?\.\|&&\|import\|from\|console\|window\." | \
+            grep -vE '\.current\.(entries|values|keys|clear|delete|has|get|set|add|forEach|size|length|push|shift|splice)\b' | head -15 || true)
 
           if [ -n "$UNSAFE_ACCESS" ]; then
             COUNT=$(echo "$UNSAFE_ACCESS" | wc -l | tr -d ' ')
@@ -2727,23 +2741,9 @@ jobs:
           echo "Checking for DOM nesting and structure violations..."
           ISSUES=""
 
-          # Check for button inside button (most common violation)
-          BUTTON_NESTING=$(grep -rn "<button" src/ --include="*.tsx" 2>/dev/null | while read line; do
-            FILE=$(echo "$line" | cut -d: -f1)
-            LINE_NO=$(echo "$line" | cut -d: -f2)
-            # Get context: 20 lines after this button opening
-            CONTEXT=$(sed -n "${LINE_NO},$((LINE_NO + 20))p" "$FILE" 2>/dev/null)
-            # Check if there's another button before the closing tag
-            NESTED=$(echo "$CONTEXT" | grep -n "<button" | tail -n +2 | head -1 || true)
-            if [ -n "$NESTED" ]; then
-              RELATIVE=$(echo "$FILE" | sed 's|^src/||')
-              echo "  - \`${RELATIVE}:${LINE_NO}\` — potential nested button"
-            fi
-          done | head -10 || true)
-
-          if [ -n "$BUTTON_NESTING" ]; then
-            ISSUES="${ISSUES}### Button inside button violations\nThese cause React DOM nesting warnings:\n${BUTTON_NESTING}\n\n"
-          fi
+          # Parse JSX ancestry rather than inferring nesting from nearby lines.
+          node --test scripts/check-dom-structure.test.mjs
+          ISSUES=$(node scripts/check-dom-structure.mjs src)
 
           # Check for interactive elements inside anchor tags
           ANCHOR_NESTING=$(grep -rn "<a " src/ --include="*.tsx" 2>/dev/null | while read line; do
@@ -2760,22 +2760,6 @@ jobs:
 
           if [ -n "$ANCHOR_NESTING" ]; then
             ISSUES="${ISSUES}### Interactive elements inside anchor tags\nButtons/inputs cannot be inside <a> tags:\n${ANCHOR_NESTING}\n\n"
-          fi
-
-          # Check for div inside p (block in inline)
-          DIV_IN_P=$(grep -rn "<p[^>]*>" src/ --include="*.tsx" 2>/dev/null | while read line; do
-            FILE=$(echo "$line" | cut -d: -f1)
-            LINE_NO=$(echo "$line" | cut -d: -f2)
-            CONTEXT=$(sed -n "${LINE_NO},$((LINE_NO + 10))p" "$FILE" 2>/dev/null)
-            NESTED=$(echo "$CONTEXT" | grep -E "<div|<section|<article|<header|<footer" | head -1 || true)
-            if [ -n "$NESTED" ]; then
-              RELATIVE=$(echo "$FILE" | sed 's|^src/||')
-              echo "  - \`${RELATIVE}:${LINE_NO}\` — block element inside <p>"
-            fi
-          done | head -10 || true)
-
-          if [ -n "$DIV_IN_P" ]; then
-            ISSUES="${ISSUES}### Block elements inside paragraph tags\nDiv/section/article cannot be inside <p>:\n${DIV_IN_P}\n\n"
           fi
 
           # Check for forms inside forms
@@ -2811,38 +2795,6 @@ jobs:
             ISSUES="${ISSUES}### Table structure violations\nTable must have proper thead/tbody/tr structure:\n${TABLE_ISSUES}\n\n"
           fi
 
-          # Check for li outside ul/ol
-          LI_OUTSIDE=$(grep -rn "<li" src/ --include="*.tsx" 2>/dev/null | while read line; do
-            FILE=$(echo "$line" | cut -d: -f1)
-            LINE_NO=$(echo "$line" | cut -d: -f2)
-            # Check 10 lines before for ul/ol
-            CONTEXT=$(sed -n "$((LINE_NO > 10 ? LINE_NO - 10 : 1)),${LINE_NO}p" "$FILE" 2>/dev/null)
-            HAS_LIST=$(echo "$CONTEXT" | grep -E "<ul|<ol" || true)
-            if [ -z "$HAS_LIST" ]; then
-              RELATIVE=$(echo "$FILE" | sed 's|^src/||')
-              echo "  - \`${RELATIVE}:${LINE_NO}\` — <li> may be outside <ul>/<ol>"
-            fi
-          done | head -5 || true)
-
-          if [ -n "$LI_OUTSIDE" ]; then
-            ISSUES="${ISSUES}### List item outside list container\n<li> elements must be inside <ul> or <ol>:\n${LI_OUTSIDE}\n\n"
-          fi
-
-          # Check for heading nesting violations (h1 inside h2, etc.)
-          HEADING_NESTING=$(grep -rn "<h[1-6]" src/ --include="*.tsx" 2>/dev/null | while read line; do
-            FILE=$(echo "$line" | cut -d: -f1)
-            LINE_NO=$(echo "$line" | cut -d: -f2)
-            CONTEXT=$(sed -n "${LINE_NO},$((LINE_NO + 5))p" "$FILE" 2>/dev/null)
-            NESTED=$(echo "$CONTEXT" | grep -oE "<h[1-6]" | wc -l | tr -d ' ')
-            if [ "$NESTED" -gt 1 ]; then
-              RELATIVE=$(echo "$FILE" | sed 's|^src/||')
-              echo "  - \`${RELATIVE}:${LINE_NO}\` — nested heading elements"
-            fi
-          done | head -5 || true)
-
-          if [ -n "$HEADING_NESTING" ]; then
-            ISSUES="${ISSUES}### Nested heading elements\nHeadings (h1-h6) cannot contain other headings:\n${HEADING_NESTING}\n\n"
-          fi
 
           # Check for common onClick on non-interactive elements without role
           CLICK_NO_ROLE=$(grep -rn "onClick=" src/ --include="*.tsx" 2>/dev/null | \
@@ -2994,8 +2946,12 @@ jobs:
           echo "Checking for missing loading states..."
           ISSUES=""
 
+          # Only shipped UI: test, mock, and story fixtures are not user-facing.
+          SOURCE_FILTER=(--include="*.tsx" --exclude="*.test.tsx" --exclude="*.spec.tsx"
+            --exclude="*.stories.tsx" --exclude-dir=__tests__ --exclude-dir=__mocks__ --exclude-dir=node_modules)
+
           # Find async onClick without loading state
-          ASYNC_NO_LOADING=$(grep -rn "onClick.*async" src/ --include="*.tsx" 2>/dev/null | while read line; do
+          ASYNC_NO_LOADING=$(grep -rn "onClick.*async" src/ "${SOURCE_FILTER[@]}" 2>/dev/null | while read line; do
             FILE=$(echo "$line" | cut -d: -f1)
             LINE_NO=$(echo "$line" | cut -d: -f2)
             # Check component for loading state
@@ -3010,12 +2966,12 @@ jobs:
             ISSUES="${ISSUES}### Async handlers without loading state\nThese components have async onClick but no loading indicator:\n${ASYNC_NO_LOADING}\n\n"
           fi
 
-          # Find buttons that should have loading state
-          BUTTONS_NO_LOADING=$(grep -rn "<button.*onClick" src/ --include="*.tsx" 2>/dev/null | \
-            grep -iE "submit|save|deploy|create|delete|update|send" | \
-            while read line; do
-              FILE=$(echo "$line" | cut -d: -f1)
-              LINE_NO=$(echo "$line" | cut -d: -f2)
+          # Find buttons that should have loading state. Match action keywords
+          # against the line's code only, never its file path (a "deploy/" dir
+          # or "SavedKeys" file name does not make a Close button an action).
+          BUTTONS_NO_LOADING=$(grep -rn "<button.*onClick" src/ "${SOURCE_FILTER[@]}" 2>/dev/null | \
+            while IFS=: read -r FILE LINE_NO CODE; do
+              echo "$CODE" | grep -qiE "submit|save|deploy|create|delete|update|send" || continue
               CONTEXT=$(sed -n "$((LINE_NO > 3 ? LINE_NO - 3 : 1)),$((LINE_NO + 3))p" "$FILE" 2>/dev/null)
               HAS_DISABLED=$(echo "$CONTEXT" | grep "disabled=" || true)
               if [ -z "$HAS_DISABLED" ]; then
