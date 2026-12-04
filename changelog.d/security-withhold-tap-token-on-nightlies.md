@@ -1,0 +1,1 @@
+- Nightly releases no longer overwrite the stable kc-agent Homebrew formula: the release workflow now withholds HOMEBREW_TAP_TOKEN on nightly runs so GoReleaser skips the brew publish, keeping the stable channel on stable builds.
