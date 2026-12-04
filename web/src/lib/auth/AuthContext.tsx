@@ -7,6 +7,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef, ReactNode } from 'react'
 import { checkOAuthConfigured, checkOAuthConfiguredWithRetry } from '../api'
 import { DEMO_TOKEN_VALUE, FETCH_DEFAULT_TIMEOUT_MS, STORAGE_KEY_DEMO_MODE, STORAGE_KEY_HAS_SESSION, STORAGE_KEY_ONBOARDED } from '../constants'
+import { HTTP_TOO_MANY_REQUESTS } from '../constants/http'
 import { safeGet, safeRemove } from '../safeLocalStorage'
 import { clearStoredAuthToken, getStoredAuthToken, getStoredAuthTokenSync, setStoredAuthToken } from '../authToken'
 import { emitLogin, emitLogout, setAnalyticsUserId, setAnalyticsUserProperties, emitConversionStep, emitDeveloperSession } from '../analytics'
@@ -184,7 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const meResponse = await fetch('/api/me', {
         headers: { Authorization: `Bearer ${effectiveToken}` },
         signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS) })
-      if (meResponse.status === 429) {
+      if (meResponse.status === HTTP_TOO_MANY_REQUESTS) {
         const cachedUser = getCachedUser()
         if (cachedUser) {
           console.warn('Backend rate-limited (429), using cached user data')
