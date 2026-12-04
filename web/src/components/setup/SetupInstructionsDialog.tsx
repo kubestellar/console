@@ -1,8 +1,7 @@
 'use client'
 
-import { useState } from 'react'
 import { Rocket, ExternalLink, KeyRound, Server, Shield, Terminal } from 'lucide-react'
-import { BaseModal } from '../../lib/modals'
+import { BaseModal, useModalState } from '../../lib/modals'
 import { useTranslation } from 'react-i18next'
 import { emitInstallCommandCopied } from '../../lib/analytics'
 import { useCopiedStep } from './useCopiedStep'
@@ -21,10 +20,10 @@ interface SetupInstructionsDialogProps {
 export function SetupInstructionsDialog({ isOpen, onClose }: SetupInstructionsDialogProps) {
   const { t } = useTranslation()
   const { copiedStep, handleCopy } = useCopiedStep()
-  const [showOAuthGuide, setShowOAuthGuide] = useState(false)
-  const [showDevGuide, setShowDevGuide] = useState(false)
-  const [showK8sGuide, setShowK8sGuide] = useState(false)
-  const [showSecurity, setShowSecurity] = useState(false)
+  const oauthGuide = useModalState()
+  const devGuide = useModalState()
+  const k8sGuide = useModalState()
+  const security = useModalState()
 
   return (
     <BaseModal isOpen={isOpen} onClose={onClose} size="md">
@@ -64,8 +63,8 @@ export function SetupInstructionsDialog({ isOpen, onClose }: SetupInstructionsDi
                 />
 
                 <CollapsibleGuide
-                  isOpen={showDevGuide}
-                  onToggle={() => setShowDevGuide(!showDevGuide)}
+                  isOpen={devGuide.isOpen}
+                  onToggle={devGuide.toggle}
                   icon={Terminal}
                   label="Or run from source (requires Go, Node.js)"
                 >
@@ -73,8 +72,8 @@ export function SetupInstructionsDialog({ isOpen, onClose }: SetupInstructionsDi
                 </CollapsibleGuide>
 
                 <CollapsibleGuide
-                  isOpen={showK8sGuide}
-                  onToggle={() => setShowK8sGuide(!showK8sGuide)}
+                  isOpen={k8sGuide.isOpen}
+                  onToggle={k8sGuide.toggle}
                   icon={Server}
                   label="Or deploy to a Kubernetes cluster"
                 >
@@ -82,8 +81,8 @@ export function SetupInstructionsDialog({ isOpen, onClose }: SetupInstructionsDi
                 </CollapsibleGuide>
 
                 <CollapsibleGuide
-                  isOpen={showSecurity}
-                  onToggle={() => setShowSecurity(!showSecurity)}
+                  isOpen={security.isOpen}
+                  onToggle={security.toggle}
                   icon={Shield}
                   label="Security posture — what runs where, what leaves your machine"
                 >
@@ -91,8 +90,8 @@ export function SetupInstructionsDialog({ isOpen, onClose }: SetupInstructionsDi
                 </CollapsibleGuide>
 
                 <CollapsibleGuide
-                  isOpen={showOAuthGuide}
-                  onToggle={() => setShowOAuthGuide(!showOAuthGuide)}
+                  isOpen={oauthGuide.isOpen}
+                  onToggle={oauthGuide.toggle}
                   icon={KeyRound}
                   label="Optional: Enable GitHub OAuth login"
                 >
