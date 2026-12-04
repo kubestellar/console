@@ -232,13 +232,13 @@ export function ACMMFeedbackLoops() {
               detected={detected}
               isExpanded={isExpanded}
               isLocked={isLocked}
-              isLockPromptOpen={isLockPromptOpen}
+              isOpen={isLockPromptOpen}
               locksOverridden={locksOverridden}
               repo={repo}
               t={t}
               onToggleExpand={() => setExpandedId(isExpanded ? null : c.id)}
-              onLockPromptToggle={() => setLockPromptId(isLockPromptOpen ? null : c.id)}
-              onCloseLockPrompt={() => setLockPromptId(null)}
+              onToggleLockPrompt={() => setLockPromptId(isLockPromptOpen ? null : c.id)}
+              onClose={() => setLockPromptId(null)}
               onOverrideLocks={overrideLocks}
               onCloseExpanded={() => setExpandedId(null)}
               onLaunchOne={launchOne}
