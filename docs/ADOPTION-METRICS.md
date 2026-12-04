@@ -96,7 +96,49 @@ These metrics reflect live usage of the console across self-hosted and hosted de
 | Average cards per dashboard | Last 30 days | _TBD_ |
 | AI chat sessions initiated | Last 30 days | _TBD_ |
 
-> **GA4 event mapping.** Fields in the next two tables that carry a GA4 event column are queryable directly from the GA4 property for console.kubestellar.io; the event emitters live in `web/src/lib/analytics-events/` (`missions.ts` for missions and the knowledge base, `marketplace.ts` for marketplace installs and reviews). Dashboard Engagement fields above have no single dedicated event today and need a defined query (e.g. `page_view` on `/` plus `ksc_widget_loaded`) before they can be filled mechanically.
+> **GA4 event mapping.** Fields in the next two tables that carry a GA4 event column are queryable directly from the GA4 property for console.kubestellar.io; the event emitters live in `web/src/lib/analytics-events/` (`agent.ts` for agent connect, `missions.ts` for missions and the knowledge base, `marketplace.ts` for marketplace installs and reviews). Dashboard Engagement fields above have no single dedicated event today and need a defined query (e.g. `page_view` on `/` plus `ksc_widget_loaded`) before they can be filled mechanically. The UX Funnel table above is the same mechanism applied to per-user event sequences.
+
+### UX Funnel (landing → agent connect → first mission)
+
+The conversion funnel for the product's core path: land on the console, connect a kc-agent,
+run and complete a first mission. Each stage is a GA4 event already emitted by the frontend
+(see `web/src/lib/analytics-events/`); conversion is measured per user over a rolling window,
+not per event volume. The `ksc_*` events are custom events sent by the console's opt-in
+analytics.
+
+One caveat that shapes stage 1: analytics is consent-gated on first user interaction. The
+gtag config sets `send_page_view: false` (`analytics-providers.ts`) and the engine emits the
+first `page_view` from the `onFirstInteraction` callback (`analytics-engine.ts`), so a
+`page_view` on `/` counts a user who landed AND interacted (mousedown, keydown, scroll,
+touchstart or click), not a raw page load. All four stages therefore share the same
+engaged-only baseline, which keeps the funnel internally consistent: every `ksc_*` event
+also passes through the interaction gate. Raw (un-interacted) landing traffic is visible
+only in the hosting layer (Netlify request logs), not in GA4, so any comparison between the
+two will diverge by design.
+
+| Funnel stage | Query basis (GA4 event + parameter) | Value |
+|--------------|-------------------------------------|-------|
+| 1. Landing: users reaching the console | `page_view` on `/` (distinct users; first emitted on interaction, see caveat above) | _TBD_ |
+| 2. Agent connect: users with ≥ 1 `ksc_agent_connected` | `ksc_agent_connected` (distinct users; params `agent_version`, `cluster_count`) | _TBD_ |
+| 3. First mission started | `ksc_mission_started` (distinct users; params `mission_type`, `agent_provider`) | _TBD_ |
+| 4. First mission completed | `ksc_mission_completed` (distinct users; params `mission_type`, `duration_sec`) | _TBD_ |
+
+Derived conversion rates (fill alongside the table):
+
+| Stage transition | Definition |
+|------------------|------------|
+| Landing → Agent connect | stage 2 users / stage 1 users |
+| Agent connect → First mission | stage 3 users / stage 2 users |
+| First mission → First completion | stage 4 users / stage 3 users |
+| End-to-end | stage 4 users / stage 1 users |
+
+> **Fill mechanics.** Each stage is one GA4 exploration (or Data API `runReport`) filtered to
+> the event name, counting distinct users, over the same date range. The values are `_TBD_`
+> until someone with GA4 access fills them; the structure follows the same pattern as the
+> event-mapped tables below. `ksc_agent_disconnected` is intentionally not a funnel stage:
+> it measures churn after connect, not conversion. Drop-off diagnosis per stage uses the
+> event parameters (`cluster_count` on connect, `mission_type` on start, `duration_sec` on
+> completion) rather than additional funnel rows.
 
 ### Mission Completions
 
