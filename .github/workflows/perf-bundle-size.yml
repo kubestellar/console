@@ -54,6 +54,9 @@ jobs:
         working-directory: web
         env:
           NODE_OPTIONS: '--max-old-space-size=6144'
+          # Emit dist/chunk-modules.json (module-to-chunk mapping) so the
+          # artifact below makes bundle-size slicing evidence-driven (#25081).
+          PERF_MODULE_REPORT: '1'
         run: npm run build
 
       - name: Resolve last successful SHA
@@ -110,6 +113,19 @@ jobs:
         with:
           name: perf-result-bundle-gzip-bytes
           path: web/perf-result.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      # Module-to-chunk mapping emitted by the chunk-module-report plugin in
+      # web/vite.config.ts (PERF_MODULE_REPORT=1). Turns the next
+      # manualChunks slice into evidence-driven rule additions instead of
+      # guesswork against an opaque app-routes chunk (#25081).
+      - name: Upload chunk module mapping
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-chunk-modules
+          path: web/dist/chunk-modules.json
           if-no-files-found: warn
           retention-days: 14
 
