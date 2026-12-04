@@ -1,0 +1,1 @@
+- Fixed sidebar highlighting: a nav item whose route another item extends (such as Enterprise Home at `/enterprise` next to `/enterprise/hipaa`) no longer stays highlighted next to the page that is open, and a collapsed sidebar group now highlights its header while it hides the active page (#25193).

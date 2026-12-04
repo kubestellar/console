@@ -89,6 +89,8 @@ function getNavItemBadge(item: SidebarNavItem) {
 export interface SidebarNavItemRowProps {
   item: SidebarNavItem
   sectionId: string
+  /** Highlight only on this exact route: another nav item is nested under this one. */
+  matchExact: boolean
   isCollapsed: boolean
   canDrag: boolean
   editingItemId: string | null
@@ -112,6 +114,7 @@ export interface SidebarNavItemRowProps {
 export function SidebarNavItemRow({
   item,
   sectionId,
+  matchExact,
   isCollapsed,
   canDrag,
   editingItemId,
@@ -194,6 +197,7 @@ export function SidebarNavItemRow({
           <>
             <NavLink
               to={item.href}
+              end={matchExact}
               data-testid="sidebar-item"
               data-test-label={item.label}
               onClick={() => emitSidebarNavigated(item.href)}
