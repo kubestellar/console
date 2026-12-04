@@ -96,14 +96,30 @@ These metrics reflect live usage of the console across self-hosted and hosted de
 | Average cards per dashboard | Last 30 days | _TBD_ |
 | AI chat sessions initiated | Last 30 days | _TBD_ |
 
+> **GA4 event mapping.** Fields in the next two tables that carry a GA4 event column are queryable directly from the GA4 property for console.kubestellar.io; the event emitters live in `web/src/lib/analytics-events/` (`missions.ts` for missions and the knowledge base, `marketplace.ts` for marketplace installs and reviews). Dashboard Engagement fields above have no single dedicated event today and need a defined query (e.g. `page_view` on `/` plus `ksc_widget_loaded`) before they can be filled mechanically.
+
 ### Mission Completions
 
-| Metric | Period | Value |
-|--------|--------|-------|
-| Total missions started | Last 30 days | _TBD_ |
-| Total missions completed | Last 30 days | _TBD_ |
-| Completion rate (%) | Last 30 days | _TBD_ |
-| Most popular missions (top 5) | Last 30 days | _TBD_ |
+| Metric | Period | Value | GA4 event |
+|--------|--------|-------|-----------|
+| Total missions started | Last 30 days | _TBD_ | `ksc_mission_started` |
+| Total missions completed | Last 30 days | _TBD_ | `ksc_mission_completed` |
+| Completion rate (%) | Last 30 days | _TBD_ | derived: completed / started |
+| Most popular missions (top 5) | Last 30 days | _TBD_ | `ksc_mission_started` by `mission_type` |
+| Mission errors | Last 30 days | _TBD_ | `ksc_mission_error` (by `error_code`) |
+
+### Knowledge Base Engagement
+
+Fixers imported from [console-kb](https://github.com/kubestellar/console-kb) and the fixer browser. These events measure the KB adoption flywheel directly: how many users find and import proven fixes instead of re-prompting.
+
+| Metric | Period | Value | GA4 event |
+|--------|--------|-------|-----------|
+| Fixers viewed | Last 30 days | _TBD_ | `ksc_fixer_viewed` |
+| Fixers imported | Last 30 days | _TBD_ | `ksc_fixer_imported` |
+| Fixer import errors | Last 30 days | _TBD_ | `ksc_fixer_import_error` |
+| Fixer links copied | Last 30 days | _TBD_ | `ksc_fixer_link_copied` |
+| Top imported fixers (top 5) | Last 30 days | _TBD_ | `ksc_fixer_imported` by `title` |
+| Fixer searches run | Last 30 days | _TBD_ | `ksc_fixer_search` |
 
 ---
 
@@ -153,12 +169,21 @@ The KubeStellar Marketplace provides guided install missions for CNCF and open-s
 
 ### Preset & Mission Catalog
 
-| Metric | Value |
-|--------|-------|
-| Total marketplace presets | _TBD_ |
-| Total install missions | _TBD_ |
-| CNCF project integrations | _TBD_ |
-| Non-CNCF project integrations | _TBD_ |
+| Metric | Value | GA4 event |
+|--------|-------|-----------|
+| Total marketplace presets | _TBD_ | - (count from `registry.json`) |
+| Total install missions | _TBD_ | - (count from console-kb `fixes/index.json`) |
+| CNCF project integrations | _TBD_ | - (count from ADOPTERS.md) |
+| Non-CNCF project integrations | _TBD_ | - (count from ADOPTERS.md) |
+
+### Marketplace Engagement
+
+| Metric | Period | Value | GA4 event |
+|--------|--------|-------|-----------|
+| Marketplace installs | Last 30 days | _TBD_ | `ksc_marketplace_install` |
+| Marketplace install failures | Last 30 days | _TBD_ | `ksc_marketplace_install_failed` |
+| Marketplace items viewed | Last 30 days | _TBD_ | `ksc_marketplace_item_viewed` |
+| Marketplace reviews submitted | Last 30 days | _TBD_ | `ksc_marketplace_review_submitted` |
 
 ### Adoption by Upstream Projects
 
@@ -178,11 +203,13 @@ Projects that have endorsed or integrated KubeStellar Console missions:
 
 ### Community Contributions
 
-| Metric | Value |
-|--------|-------|
-| Community-contributed presets | _TBD_ |
-| Community-contributed missions | _TBD_ |
-| External preset downloads | _TBD_ |
+| Metric | Value | Source |
+|--------|-------|--------|
+| Community-contributed presets | _TBD_ | - (count from console-kb `fixes/index.json` `author` field, excluding generated authors) |
+| Community-contributed missions | _TBD_ | - (same count, mission files) |
+| External preset downloads | _TBD_ | - (no public source; owner-only) |
+
+> The `author` field of `fixes/index.json` distinguishes generated seed content (e.g. `KubeStellar Bot`) from community-contributed fixes. The community/generation split is the KB flywheel's health metric: it shows whether real users are turning their solved problems into shared fixes, which is the adoption behavior the knowledge base exists to create.
 
 ---
 
@@ -242,7 +269,29 @@ This document should be updated:
 Where possible, metrics should be collected via automated scripts:
 - GitHub metrics: GitHub REST/GraphQL API
 - Container pulls: Docker Hub API (`/v2/repositories/{namespace}/{name}/`)
-- GA4: Google Analytics Data API (v1)
+- GA4: Google Analytics Data API (v1), querying the `ksc_*` events listed in the GA4 event columns above
+
+### GA4 Event Inventory
+
+Every `ksc_*` event referenced in this document is emitted by the console frontend; the emitters live in `web/src/lib/analytics-events/`. When pulling numbers from the GA4 property, filter by event name and (where noted) the parameter named in the table row:
+
+| Event | Emitter file | Purpose |
+|-------|--------------|---------|
+| `ksc_mission_started` | `missions.ts` | AI mission started (`mission_type`, `agent_provider`) |
+| `ksc_mission_completed` | `missions.ts` | AI mission finished (`mission_type`, `duration_sec`) |
+| `ksc_mission_error` | `missions.ts` | Mission failed (`error_code`) |
+| `ksc_mission_rated` | `missions.ts` | User rating submitted |
+| `ksc_fixer_search` | `missions.ts` | KB fixer search started |
+| `ksc_fixer_viewed` | `missions.ts` | KB fixer detail viewed (`title`, `cncf_project`) |
+| `ksc_fixer_imported` | `missions.ts` | KB fixer imported into Console (`title`, `cncf_project`) |
+| `ksc_fixer_import_error` | `missions.ts` | KB fixer import failed (`error_count`) |
+| `ksc_fixer_link_copied` | `missions.ts` | KB fixer share link copied |
+| `ksc_marketplace_install` | `marketplace.ts` | Marketplace item installed (`item_type`, `item_name`) |
+| `ksc_marketplace_install_failed` | `marketplace.ts` | Marketplace install failed |
+| `ksc_marketplace_item_viewed` | `marketplace.ts` | Marketplace item viewed |
+| `ksc_marketplace_review_submitted` | `marketplace.ts` | Marketplace review submitted |
+
+The full emitter list (auth, cards, dashboards, settings, feedback, admin) is indexed by `web/src/lib/analytics-events/index.ts`; events not listed here have no adoption-metrics field yet and should be added to this document when one is defined.
 
 ---
 
