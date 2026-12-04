@@ -171,10 +171,17 @@ type MCPHandlers struct {
 // NewMCPHandlers creates a new MCP handlers instance.
 // Accepts the full *k8s.MultiClusterClient at the call-site but stores it as
 // the narrow mcpClient interface so tests can substitute a simple mock.
+// A nil concrete client is normalized to a nil interface: storing a typed
+// nil pointer would make `h.k8sClient == nil` false everywhere while every
+// method call still panicked, breaking the 45+ nil guards below.
 func NewMCPHandlers(bridge *mcp.Bridge, k8sClient *k8s.MultiClusterClient, s store.Store) *MCPHandlers {
+	var client mcpClient
+	if k8sClient != nil {
+		client = k8sClient
+	}
 	return &MCPHandlers{
 		bridge:    bridge,
-		k8sClient: k8sClient,
+		k8sClient: client,
 		store:     s,
 	}
 }
