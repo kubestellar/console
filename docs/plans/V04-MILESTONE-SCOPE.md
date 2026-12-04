@@ -1,10 +1,22 @@
 # v0.4 Milestone Scope — AI-Native Observability
 
-> **Status**: Planning document — open for community input  
+> **Status**: Closed out 2026-12-04; read below before using the tier table or timeline  
 > **Target**: Q3 2026 (July 1 – September 30)  
 > **Author**: strategist agent (ACMM L6)  
 > **Filed**: 2026-06-12  
-> **Related**: ROADMAP.md § v0.4, #18031, #18032, #18033, #18034, #18035, #18207
+> **Related**: ROADMAP.md § v0.4, #18031, #18032, #18033, #18034, #18035, #18207  
+
+---
+
+## Close-out (2026-12-04)
+
+**What shipped.** All seven tracked work streams (#18031–#18037) are closed as COMPLETED, and the feature code is on `main`: llm-d cards (`web/src/components/cards/llmd/`, including EPP routing and endpoint health), Drasi reactive pipelines (`web/src/components/cards/drasi/`, 23 entries), kagent lifecycle cards (`KagentAgentListCard`, `KagentStatusCard`), plus the E2E, i18n and accessibility streams.
+
+**What did not happen as planned.** No `v0.4.0` tag was cut: releases continued on the `v0.3.x` nightly line (at `v0.3.44-nightly` as of December 2026), so the features shipped inside existing versioning rather than under a milestone-numbered release. The dated timeline table below (June 30 / July 31 / August 31 / September 30 gates) is therefore historical, not prescriptive; the "How to Claim a Work Item" section points at closed issues.
+
+**Where the milestone stands now.** ROADMAP.md (refreshed 2026-12-04) marks the v0.4 core scope Delivered and defines the remaining milestone exit as the measurement and community gates: filling the adoption-metrics fields, expanding the adopters program beyond install-mission maturity, and contributor onboarding. Marketplace v2 is tracked where that work happens, in kubestellar/console-marketplace.
+
+This document is retained as the record of how the scope was tiered and why; it is not an open plan.
 
 ---
 
