@@ -891,9 +891,16 @@ jobs:
               echo "**Production was rolled back to Helm revision ${PREVIOUS_REVISION}.** The candidate was not promoted."
             fi
             echo
-            echo "Known backend-side cause: the groundtruth reader on the CI clusters lacks list on"
-            echo "\`replicasets.apps\` / \`horizontalpodautoscalers.autoscaling\` (apply"
-            echo "\`deploy/testing/visual-login-groundtruth-reader.yaml\` to each CI cluster)."
+            echo "Primary hypothesis: the parked capacity decision on kubestellar/console#24937 — the live MCP"
+            echo "backend's capacity/limiter class (size the backend, stagger the test burst, or narrow the"
+            echo "allow-list). An all-cluster simultaneous 503 burst is that signature; a per-cluster RBAC"
+            echo "gap fails one cluster at a time instead. Do not tune the limiter or the test assertions"
+            echo "per the owner decision in kubestellar/console#24736."
+            echo "Secondary verification (single-cluster failures only): \`deploy/testing/visual-login-groundtruth-reader.yaml\`"
+            echo "already grants list on replicasets/statefulsets/daemonsets (apps) and horizontalpodautoscalers"
+            echo "(autoscaling) on main (added for kubestellar/console#24242), but it is still worth checking the"
+            echo "groundtruth reader on a newly onboarded CI cluster, since a single-cluster failure is exactly"
+            echo "that signature."
           } >> "$GITHUB_STEP_SUMMARY"
 
           body="$(printf '%s\n' \
@@ -906,8 +913,20 @@ jobs:
             'This issue is refreshed in place by the workflow; it is not re-filed per run. The gate is advisory' \
             'per kubestellar/console#24937: a live MCP backend 503 is an infra signal, not an application regression.' \
             '' \
-            'Operator check: `deploy/testing/visual-login-groundtruth-reader.yaml` must be applied on every CI cluster' \
-            'the live console reads from (`kubectl --context <ctx> auth can-i list replicasets.apps --as=system:serviceaccount:default:visual-login-groundtruth-reader`).' \
+            'Primary hypothesis: the parked capacity decision on kubestellar/console#24937 — the live MCP backend' \
+            'capacity/limiter class (size the backend, stagger the test burst, or narrow the allow-list). An' \
+            'all-cluster simultaneous 503 burst is that signature; a single-cluster 503 is a different signature' \
+            '(check that cluster’s groundtruth-reader RBAC instead). Do not tune the limiter or the test' \
+            'assertions per the owner decision in kubestellar/console#24736.' \
+            '' \
+            'Signature note for future triage: all three CI clusters failing equally and simultaneously points at' \
+            'backend capacity/the limiter (#24937); a single cluster failing alone points at that cluster’s' \
+            'groundtruth-reader RBAC.' \
+            '' \
+            'Secondary verification (single-cluster failures only): `deploy/testing/visual-login-groundtruth-reader.yaml`' \
+            'already grants list on replicasets/statefulsets/daemonsets (apps) and horizontalpodautoscalers (autoscaling)' \
+            'on main (added for kubestellar/console#24242), but still check the groundtruth reader on a newly onboarded' \
+            'CI cluster (`kubectl --context <ctx> auth can-i list replicasets.apps --as=system:serviceaccount:default:visual-login-groundtruth-reader`).' \
             '' \
             '<!-- console-live-promote:advisory-semantic-gate -->')"
           existing="$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$TRACKING_TITLE\" in:title" --json number --jq '.[0].number // empty' || true)"
