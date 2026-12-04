@@ -63,8 +63,8 @@ function setup(overrides: Partial<Parameters<typeof ClusterStatsCards>[0]> = {})
     setShowGPUDetail: vi.fn(),
     ...overrides,
   }
-  render(<ClusterStatsCards {...props} />)
-  return { props }
+  const view = render(<ClusterStatsCards {...props} />)
+  return { props, unmount: view.unmount }
 }
 
 describe('ClusterStatsCards', () => {
@@ -99,11 +99,11 @@ describe('ClusterStatsCards', () => {
   })
 
   it('disables every card while loading or unreachable', () => {
-    const { unmount } = setup({ isLoading: true })
+    const view = setup({ isLoading: true })
     const buttons = screen.getAllByRole('button')
     expect(buttons).toHaveLength(3)
     for (const b of buttons) expect(b).toBeDisabled()
-    unmount()
+    view.unmount()
 
     setup({ isUnreachable: true, health: undefined, stableClusterGPUs: [], namespaceStats: [], clusterDeployments: [] })
     for (const b of screen.getAllByRole('button')) expect(b).toBeDisabled()

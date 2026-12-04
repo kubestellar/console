@@ -96,8 +96,8 @@ function setup(overrides: Partial<Parameters<typeof ClustersBeforeCards>[0]> = {
     t,
     ...overrides,
   }
-  render(<ClustersBeforeCards {...props} />)
-  return { props }
+  const view = render(<ClustersBeforeCards {...props} />)
+  return { props, unmount: view.unmount }
 }
 
 describe('ClustersBeforeCards', () => {
@@ -136,10 +136,11 @@ describe('ClustersBeforeCards', () => {
 
   it('shows the stale-kubeconfig banner with prune action only when stale contexts exist', async () => {
     const user = userEvent.setup()
-    const { props } = setup({ stats: stats({ staleContexts: 2 }) })
+    const view = setup({ stats: stats({ staleContexts: 2 }) })
     expect(screen.getByText(/2 kubeconfig contexts never connected/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Prune Kubeconfig/ }))
-    expect(props.pruneCheckKeyAndRun).toHaveBeenCalledTimes(1)
+    expect(view.props.pruneCheckKeyAndRun).toHaveBeenCalledTimes(1)
+    view.unmount()
 
     const { props: clean } = setup()
     expect(screen.queryByText(/never connected/)).not.toBeInTheDocument()

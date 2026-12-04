@@ -38,8 +38,10 @@ describe('CloudIAMSection', () => {
     const setSelectedCloudProvider = vi.fn()
     render(<CloudIAMSection selectedCloudProvider="eks" setSelectedCloudProvider={setSelectedCloudProvider} />)
 
-    const providerButtons = screen.getAllByRole('button')
-    expect(providerButtons).toHaveLength(4)
+    // 4 provider buttons plus 2 CopyButton elements (auth + register commands)
+    const allButtons = screen.getAllByRole('button')
+    expect(allButtons).toHaveLength(6)
+    const providerButtons = allButtons.slice(0, 4)
     await user.click(providerButtons[1])
     expect(setSelectedCloudProvider).toHaveBeenCalledWith('gke')
 
@@ -88,7 +90,7 @@ describe('AdvancedOptionsSection', () => {
     const textarea = screen.getByPlaceholderText('-----BEGIN CERTIFICATE-----') as HTMLTextAreaElement
     expect(textarea.value).toBe('---cert---')
     await user.type(textarea, 'x')
-    expect(setCaData).toHaveBeenCalledWith('x')
+    expect(setCaData).toHaveBeenCalledWith('---cert---x')
 
     const checkbox = screen.getByRole('checkbox') as HTMLInputElement
     expect(checkbox.checked).toBe(true)

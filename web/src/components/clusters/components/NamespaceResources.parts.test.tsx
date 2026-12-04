@@ -130,11 +130,12 @@ describe('DeploymentTreeRow', () => {
 
   it('caps the pod list and hides the toggle when a deployment has no pods', () => {
     const many = Array.from({ length: 12 }, (_, i) => pod({ name: `p-${i}` }))
-    render(
+    const view = render(
       <DeploymentTreeRow dep={dep()} depPods={many} isExpanded onToggle={vi.fn()} onDeploymentClick={vi.fn()} onPodClick={vi.fn()} />,
     )
     expect(screen.getByText('+2 more')).toBeInTheDocument()
     expect(screen.queryByText('p-11')).not.toBeInTheDocument()
+    view.unmount()
 
     const { container } = render(<DeploymentTreeRow dep={dep()} depPods={[]} isExpanded={false} onToggle={vi.fn()} onDeploymentClick={vi.fn()} onPodClick={vi.fn()} />)
     expect(screen.queryByText(/pods/)).not.toBeInTheDocument()
