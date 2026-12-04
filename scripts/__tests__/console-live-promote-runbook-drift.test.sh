@@ -1,0 +1,275 @@
+#!/bin/bash
+# scripts/__tests__/console-live-promote-runbook-drift.test.sh
+#
+# Drift tests pining docs/runbooks/console-live-promote-no-alert.md (and its
+# docs/README.md index row) to the live text of
+# .github/workflows/console-live-promote.yml and
+# .github/workflows/console-live-promote-failure-issue.yml.
+#
+# Why: PR #24963 (2026-12-04) made the live semantic gate advisory
+# (continue-on-error, daily schedule, in-workflow tracking issue) and none of
+# the runbook's claims about schedule, escalation semantics or rollback
+# citations were updated by that PR — the runbook taught the pre-#24963
+# failure model for the workflow that deploys to the public console-live
+# environment until #25224 caught it by hand. These tests fail on the PR that
+# changes the workflow without the runbook, instead of shipping stale
+# operator guidance.
+#
+# These tests verify:
+#   1. Runbook's schedule claim matches the workflow's cron line (daily).
+#   2. Runbook's schedule claim does NOT describe the pre-#24963 12h cadence.
+#   3. The live_semantic step is advisory: continue-on-error present, and the
+#      runbook says so.
+#   4. The workflow's advisory tracking-issue step and hidden marker exist,
+#      and the runbook names that marker.
+#   5. All four rollback steps exist in the workflow, each keyed to its step
+#      outcome; the semantic one uses !cancelled() not failure().
+#   6. The runbook cites the four rollback steps by NAME (stable), not by
+#      line number (drifted twice already: #24963 shifted them all).
+#   7. The alert workflow's conclusion gate (failure/cancelled/timed_out
+#      only) exists, and the runbook explains that advisory semantic
+#      failures (success conclusion) never reach it.
+#   8. The docs/README.md index row for the runbook matches the runbook's
+#      own current claims (advisory semantic gate, no stale #23336 gap).
+#   9. The runbook keeps an explicit pointer to #24937, the owner decision
+#      the advisory gate implements.
+#
+# Usage:
+#   bash scripts/__tests__/console-live-promote-runbook-drift.test.sh
+#
+# Requirements: bash 4+ (grep). No network, no test framework — same minimal
+# built-in harness as the neighboring *.test.sh suites.
+
+set -uo pipefail
+
+# ============================================================================
+# Test harness (same shape as kb-query-gap-tracker.test.sh)
+# ============================================================================
+
+TESTS_RUN=0
+TESTS_PASSED=0
+TESTS_FAILED=0
+FAILURES=""
+
+pass() {
+  TESTS_RUN=$((TESTS_RUN + 1))
+  TESTS_PASSED=$((TESTS_PASSED + 1))
+  echo "  ✓ $1"
+}
+
+fail() {
+  TESTS_RUN=$((TESTS_RUN + 1))
+  TESTS_FAILED=$((TESTS_FAILED + 1))
+  FAILURES="${FAILURES}\n  ✗ $1: $2"
+  echo "  ✗ $1"
+  echo "    → $2"
+}
+
+summary() {
+  echo ""
+  echo "──────────────────────────────────────────"
+  echo "  ${TESTS_PASSED} passed, ${TESTS_FAILED} failed (${TESTS_RUN} total)"
+  if [ "$TESTS_FAILED" -gt 0 ]; then
+    echo ""
+    echo "  Failed tests:"
+    echo -e "$FAILURES"
+  fi
+  echo "──────────────────────────────────────────"
+  [ "$TESTS_FAILED" -eq 0 ]
+}
+
+# ============================================================================
+# Locate the files under test
+# ============================================================================
+
+REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+RUNBOOK="${REPO_ROOT}/docs/runbooks/console-live-promote-no-alert.md"
+PROMOTE_YML="${REPO_ROOT}/.github/workflows/console-live-promote.yml"
+ALERT_YML="${REPO_ROOT}/.github/workflows/console-live-promote-failure-issue.yml"
+DOCS_INDEX="${REPO_ROOT}/docs/README.md"
+
+for f in "$RUNBOOK" "$PROMOTE_YML" "$ALERT_YML" "$DOCS_INDEX"; do
+  if [ ! -f "$f" ]; then
+    echo "console-live-promote-runbook-drift: missing file under test: $f" >&2
+    exit 1
+  fi
+done
+
+# ============================================================================
+# Tests
+# ============================================================================
+
+# --- 1. Schedule: runbook claim matches the workflow cron -------------------
+
+cron_line="$(grep -m1 "cron:" "$PROMOTE_YML" | sed "s/.*cron:[[:space:]]*//" | tr -d ' ')"
+rb_schedule="$(grep -c "runs once daily" "$RUNBOOK" || true)"
+
+if [ "$cron_line" = "'1712***'" ]; then
+  if [ "$rb_schedule" -ge 1 ]; then
+    pass "runbook schedule claim (daily) matches workflow cron"
+  else
+    fail "runbook schedule claim (daily) matches workflow cron" \
+      "workflow cron is daily ($cron_line) but the runbook never says 'runs once daily' — update docs/runbooks/console-live-promote-no-alert.md"
+  fi
+else
+  if [ "$rb_schedule" -ge 1 ]; then
+    fail "runbook schedule claim (daily) matches workflow cron" \
+      "runbook claims a daily schedule but the workflow cron is now $cron_line — update both the runbook's schedule wording and this test's expected cron"
+  else
+    pass "runbook does not claim a daily schedule while cron is non-daily"
+  fi
+fi
+
+# --- 2. The pre-#24963 12h cadence must not be presented as current ---------
+
+if grep -q "runs every 12 hours" "$RUNBOOK"; then
+  fail "runbook does not teach the retired 12h cadence as current" \
+    "'runs every 12 hours' still present as a present-tense claim — say 'once daily (every 12h before #24963)' instead"
+else
+  pass "runbook does not teach the retired 12h cadence as current"
+fi
+
+if grep -q "next 12h cycle" "$RUNBOOK"; then
+  fail "runbook does not teach the retired 12h cadence as current" \
+    "'next 12h cycle' still present — the retry cycle is the next daily run"
+else
+  pass "runbook does not reference a 12h retry cycle"
+fi
+
+# --- 3. live_semantic step is advisory, and the runbook says so -------------
+
+if grep -q "continue-on-error: true" "$PROMOTE_YML"; then
+  if grep -q "the live semantic gate is now advisory" "$RUNBOOK"; then
+    pass "live_semantic continue-on-error and runbook advisory claim agree"
+  else
+    fail "live_semantic continue-on-error and runbook advisory claim agree" \
+      "the workflow marks the live semantic step continue-on-error but the runbook never says the gate is advisory — see PR #24963 and issue #25224"
+  fi
+else
+  if grep -q "the live semantic gate is now advisory" "$RUNBOOK"; then
+    fail "live_semantic continue-on-error and runbook advisory claim agree" \
+      "the runbook says the gate is advisory but the workflow no longer has continue-on-error on the semantic step — re-check #24963's change and update the runbook"
+  else
+    pass "no continue-on-error in workflow and no advisory claim in runbook"
+  fi
+fi
+
+# --- 4. Advisory tracking issue step + hidden marker -------------------------
+
+if grep -q "Report advisory live semantic failure" "$PROMOTE_YML" \
+  && grep -q "console-live-promote:advisory-semantic-gate" "$PROMOTE_YML"; then
+  pass "workflow keeps the advisory tracking-issue step and marker"
+else
+  fail "workflow keeps the advisory tracking-issue step and marker" \
+    "the 'Report advisory live semantic failure' step or the 'console-live-promote:advisory-semantic-gate' marker is gone from console-live-promote.yml — the runbook's advisory detection section needs a rewrite"
+fi
+
+if grep -q "console-live-promote:advisory-semantic-gate" "$RUNBOOK"; then
+  pass "runbook names the advisory tracking-issue marker"
+else
+  fail "runbook names the advisory tracking-issue marker" \
+    "the runbook's detection section must name the hidden marker so operators can find the deduplicated tracking issue"
+fi
+
+# --- 5. All four rollback steps exist and key off step outcomes --------------
+
+rollback_steps=(
+  "Roll back live on deployment or auth-boundary failure"
+  "Roll back live on session-smoke failure"
+  "Roll back live on semantic-test failure"
+  "Roll back live on browser-matrix failure"
+)
+
+for step in "${rollback_steps[@]}"; do
+  if grep -q -- "- name: ${step}" "$PROMOTE_YML"; then
+    pass "workflow has rollback step: ${step}"
+  else
+    fail "workflow has rollback step: ${step}" \
+      "the rollback step is missing or renamed in console-live-promote.yml — update this test AND the runbook's rollback citations together"
+  fi
+done
+
+# The semantic rollback must not depend on failure(): continue-on-error
+# suppresses it. #24963 switched the condition to the step outcome.
+semantic_block="$(sed -n "/- name: Roll back live on semantic-test failure/,/run: |/p" "$PROMOTE_YML")"
+if echo "$semantic_block" | grep -q "steps.live_semantic.outcome == 'failure'"; then
+  pass "semantic rollback keys off steps.live_semantic.outcome"
+else
+  fail "semantic rollback keys off steps.live_semantic.outcome" \
+    "the semantic rollback condition no longer references steps.live_semantic.outcome — the runbook's 'keyed off the step outcome' claim needs re-checking"
+fi
+if echo "$semantic_block" | grep -q "failure() &&"; then
+  fail "semantic rollback does not use failure()" \
+    "failure() is never true for a continue-on-error step, so this rollback would be dead code"
+else
+  pass "semantic rollback does not use failure()"
+fi
+
+# --- 6. Runbook cites rollback steps by name, not by line number -------------
+
+if grep -qE "Line [0-9]+:" "$RUNBOOK"; then
+  fail "runbook cites rollback conditions by step name, not line number" \
+    "line-number citations drifted twice (#23520, #24963); cite the rollback step names, which survive step insertions"
+else
+  pass "runbook cites rollback conditions by step name, not line number"
+fi
+
+for step in "${rollback_steps[@]}"; do
+  if grep -q -- "${step}" "$RUNBOOK"; then
+    pass "runbook cites rollback step: ${step}"
+  else
+    fail "runbook cites rollback step: ${step}" \
+      "the runbook must name this rollback step so operators can find it in the workflow file"
+  fi
+done
+
+# --- 7. Alert workflow conclusion gate, and the runbook's blind-spot note -----
+
+if grep -q 'fromJSON('\''\["failure","cancelled","timed_out"\]'\'')' "$ALERT_YML"; then
+  pass "alert workflow gates on failure/cancelled/timed_out"
+else
+  fail "alert workflow gates on failure/cancelled/timed_out" \
+    "console-live-promote-failure-issue.yml's conclusion gate changed — re-check which promote conclusions reach the alert, and the runbook's blind-spot note with it"
+fi
+
+if grep -q "never.*sees it\|does not appear in either list" "$RUNBOOK"; then
+  pass "runbook documents that advisory failures bypass the alert workflow"
+else
+  fail "runbook documents that advisory failures bypass the alert workflow" \
+    "the runbook's detection section must say an advisory semantic failure (success conclusion) is invisible to console-live-promote-failure-issue.yml"
+fi
+
+# --- 8. docs/README.md index row matches the runbook -------------------------
+
+index_row="$(grep "console-live-promote-no-alert.md" "$DOCS_INDEX" || true)"
+if [ -z "$index_row" ]; then
+  fail "docs/README.md indexes the runbook" \
+    "the runbooks index row for console-live-promote-no-alert.md is missing from docs/README.md"
+else
+  pass "docs/README.md indexes the runbook"
+fi
+
+if echo "$index_row" | grep -q "rollback does not cover"; then
+  fail "index row no longer claims the fixed #23336 rollback gap" \
+    "docs/README.md still says 'automatic rollback does not cover semantic-test or browser-matrix failures' — that gap was fixed by #23520; the row must match the runbook"
+else
+  pass "index row no longer claims the fixed #23336 rollback gap"
+fi
+
+if echo "$index_row" | grep -q "advisory"; then
+  pass "index row mentions the advisory semantic gate"
+else
+  fail "index row mentions the advisory semantic gate" \
+    "docs/README.md's row must reflect the post-#24963 advisory semantic gate, or a maintainer skimming the index gets the pre-#24963 model"
+fi
+
+# --- 9. Runbook keeps the #24937 owner-decision pointer -----------------------
+
+if grep -q "#24937" "$RUNBOOK"; then
+  pass "runbook references the #24937 owner decision"
+else
+  fail "runbook references the #24937 owner decision" \
+    "the advisory gate exists because of the #24937 owner decision; the escalation section must keep that pointer so responders do not re-litigate it as a P2 application regression"
+fi
+
+summary
