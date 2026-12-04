@@ -16,11 +16,6 @@ func (s *Server) setupK8sResourceRoutes(api fiber.Router, aiLimiter fiber.Handle
 	// MCS, Gateway API, CRD, Lima, ServiceExport, admission-webhook, and
 	// topology handlers now register through the k8s domain registrar
 	// (#23725 slice 2b.6). Route order is preserved by the registrar so
-	// fiber's first-match semantics are unchanged. Config-derived deps
-	// (GitHubToken) are not used here; passing them is harmless.
-	// MCS, Gateway API, CRD, Lima, ServiceExport, admission-webhook, and
-	// topology handlers now register through the k8s domain registrar
-	// (#23725 slice 2b.6). Route order is preserved by the registrar so
 	// fiber's first-match semantics are unchanged.
 	k8shandlers.Register(api, s.k8sClient, s.hub)
 
