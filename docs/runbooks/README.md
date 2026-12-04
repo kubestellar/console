@@ -13,7 +13,7 @@ incident process.
 | Runbook | Applies to |
 |---|---|
 | [`backend-health-degraded.md`](backend-health-degraded.md) | `GET /health`, `GET /healthz`, `GET /watchdog/ready` reporting `degraded`/`not_ready` |
-| [`bot-roundtrip-failures.md`](bot-roundtrip-failures.md) | `.github/workflows/console-app-roundtrip.yml` (nightly bot-attribution check) |
+| [`bot-roundtrip-failures.md`](bot-roundtrip-failures.md) | `.github/workflows/console-app-roundtrip.yml` (nightly bot-attribution check; the failure-issue reuse branch does not append - a quiet tracking issue does not mean the check passes, see #25253) |
 | [`incident-response-automation-missing.md`](incident-response-automation-missing.md) | `docs/INCIDENT-RESPONSE.md` automation gaps |
 | [`upgrade-smoke-no-alert.md`](upgrade-smoke-no-alert.md) | `.github/workflows/upgrade-smoke.yml` (In-Place Upgrade Smoke canary) |
 | [`console-live-promote-no-alert.md`](console-live-promote-no-alert.md) | `.github/workflows/console-live-promote.yml` |
