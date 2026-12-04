@@ -11,14 +11,15 @@ When the workflow fails it opens a tracking issue labelled
 `console-app-roundtrip-failure` / `priority/critical` /
 `ai-needs-human`. That issue is the entry point for this runbook.
 
-**How the tracking issue stays current, and its known gap
+**How the tracking issue stays current
 ([#25253](https://github.com/kubestellar/console/issues/25253)):** when
-the failure step finds an already-open tracking issue, it logs
-`Issue already open: #<N>` and returns **without commenting** - the
-reuse branch is a skip, not an append. Until the workflow-file half of
-#25253 lands (exact replacement text in that issue), **a quiet tracking
-issue does not mean the check is passing**: the only live status signal
-is the workflow's own run history:
+the failure step finds an already-open tracking issue, it appends one
+dated `**Still failing** (roundtrip-failed YYYY-MM-DD)` comment per
+calendar day (deduped against the issue's 20 most recent comments, so a
+manual same-day re-run does not double-comment) and links the failing
+run for triage. The reuse branch is an append, not a skip, since the
+workflow-file half of #25253 landed. The run history command remains
+the cross-check that the append actually happened on a given day:
 
 ```bash
 gh run list --repo kubestellar/console \
@@ -26,12 +27,13 @@ gh run list --repo kubestellar/console \
   --json conclusion,createdAt,url
 ```
 
-That gap is not hypothetical: the check failed 51 consecutive daily
-runs (2026-10-15 through at least 2026-12-04; last success
-2026-10-14T06:22:39Z) while the then-open tracking issue #24337
-received zero failure comments after 2026-10-24, despite the owner's
-instruction that "subsequent failures append here" - an instruction
-that presumed an append mechanism the workflow never had.
+**Historical gap (fixed):** the append was not always there. The check
+failed 51 consecutive daily runs (2026-10-15 through 2026-12-04; last
+success 2026-10-14T06:22:39Z) while the then-open tracking issue
+#24337 received zero failure comments after 2026-10-24, despite the
+owner's instruction that "subsequent failures append here" - the reuse
+branch logged `Issue already open: #<N>` and returned without
+commenting, an append mechanism the workflow never had until #25253.
 
 ## What the workflow checks
 
@@ -210,7 +212,7 @@ filed as [#25253](https://github.com/kubestellar/console/issues/25253):
   comment on 2026-10-24T14:24:48Z and its last event (an unrelated
   label sweep) on 2026-11-07. Forty-one consecutive daily failures
   after the owner's "subsequent failures append here" instruction
-  produced zero appends, because no append path exists.
+  produced zero appends, because the reuse branch had no append path.
 - **Run-log proof**: run 47279816553 logged `Issue already open:
   #24337` at 2026-12-04T06:15:04Z and wrote nothing to the issue.
 - **What was actually broken**: per the owner's parked diagnosis on
@@ -219,7 +221,8 @@ filed as [#25253](https://github.com/kubestellar/console/issues/25253):
   (Phase 4 attribution mismatch). That fix is owner-side; this runbook
   does not retry it.
 
-Until the workflow-file half of #25253 lands, treat this streak as
-potentially ongoing: check the run history command above before
-assuming the issue's quietness means recovery, and record the current
-streak length here when extending it.
+The workflow-file half of #25253 closed the reporting gap: the reuse
+branch now appends one dated comment per calendar day, so this streak
+cannot silently recur. A quiet tracking issue again means what it
+should - no failure that day. The underlying secrets fix remains
+owner-side and parked.

@@ -6,36 +6,37 @@
 # .github/workflows/console-app-roundtrip.yml's "Create issue on failure"
 # step.
 #
-# Why: the workflow's reuse branch finds an already-open tracking issue,
-# logs "Issue already open: #<N>" and returns WITHOUT commenting (verified
-# on run 47279816553, 2026-12-04). Through the 2026-10-15..2026-12-04
-# incident, 51 consecutive daily failures produced zero appends to the
-# then-open tracking issue #24337 after the owner's 2026-10-24
-# "subsequent failures append here" instruction - the runbook then said
-# the workflow "opens (or reuses) an issue", which read as if reuse kept
-# the issue current. These tests fail if the runbook regresses to that
-# claim, or if the runbook/README stop carrying the "quiet issue does not
-# mean passing" warning while the workflow still skips.
-#
-# Two-directional by design, like the sibling drift suites: if the
-# workflow's reuse branch is ever changed to append (issue #25253's
-# workflow-file half landing), the runbook's gap warning must be updated
-# in the same change or these tests fail.
+# Why: through the 2026-10-15..2026-12-04 incident, 51 consecutive daily
+# failures produced zero appends to the then-open tracking issue #24337
+# after the owner's 2026-10-24 "subsequent failures append here"
+# instruction, because the workflow's reuse branch found the open issue,
+# logged "Issue already open: #<N>" and returned WITHOUT commenting
+# (verified on run 47279816553, 2026-12-04). The workflow-file half of
+# #25253 landed on 2026-12-04: the reuse branch now appends one dated
+# "Still failing" comment per calendar day to the open tracking issue,
+# deduped against the issue's 20 most recent comments so a manual same-day
+# re-run does not double-comment.
 #
 # These tests verify:
-#   1. The runbook exists and names the reuse-branch behavior (skip, not
-#      append) with the #25253 tracker.
-#   2. The runbook carries the live status check (run history command)
-#      as the only live signal while the gap stands.
+#   1. The runbook names the reuse-branch append behavior with the
+#      #25253 tracker (append, not skip).
+#   2. The runbook keeps the run-history command as the cross-check that
+#      the daily append actually happened.
 #   3. The runbook records the 51-day incident (last success date,
-#      41-failures-zero-appends evidence, run-log proof run id).
+#      41-failures-zero-appends evidence, run-log proof run id) as the
+#      historical gap the append fixed.
 #   4. The runbook pins the underlying parked diagnosis (secrets point
 #      at the wrong App, owner-side, do not retry).
-#   5. The runbooks README index row carries the gap warning.
-#   6. INVERSION: while the workflow's reuse branch still returns
-#      without commenting, the runbook must not claim it appends; if the
-#      branch gains a createComment call, the runbook's "does not append"
-#      claim must be updated in the same change.
+#   5. The runbooks README index row carries the append behavior with
+#      the tracker.
+#   6. The workflow's append mechanics are pinned: createComment in the
+#      reuse branch, the roundtrip-failed day tag, the bot-authored
+#      dedup check, and the 20-comment dedup window.
+#   7. INVERSION: workflow state and runbook claim must move together -
+#      if the reuse branch's createComment is ever removed again, the
+#      runbook's "a quiet tracking issue again means what it should"
+#      claim must be reverted to the skip warning in the same change,
+#      and vice versa.
 #
 # Usage:
 #   bash scripts/__tests__/bot-roundtrip-failure-issue-drift.test.sh
@@ -101,31 +102,32 @@ done
 # Tests
 # ============================================================================
 
-# --- 1. The reuse-branch gap is named with its tracker ------------------------
+# --- 1. The reuse-branch append behavior is named with its tracker ----------------
 
-if grep -q "reuse branch is a skip, not an append" "$RUNBOOK" && \
+if grep -q "The reuse branch is an append, not a skip" "$RUNBOOK" && \
    grep -q "#25253" "$RUNBOOK"; then
-  pass "runbook names the reuse-branch skip behavior with tracker #25253"
+  pass "runbook names the reuse-branch append behavior with tracker #25253"
 else
-  fail "runbook names the reuse-branch skip behavior with tracker #25253" \
-    "restore the reuse-branch gap description and its tracker - without it, a quiet tracking issue reads as recovery again"
+  fail "runbook names the reuse-branch append behavior with tracker #25253" \
+    "restore the reuse-branch append description and its tracker - without it, the 51-day silent-streak incident has no documented resolution"
 fi
 
-if grep -q "Issue already open" "$RUNBOOK"; then
-  pass "runbook quotes the reuse branch's log line"
+if grep -q "Still failing" "$RUNBOOK" && \
+   grep -q "roundtrip-failed" "$RUNBOOK"; then
+  pass "runbook names the append comment's shape (Still failing / roundtrip-failed day tag)"
 else
-  fail "runbook quotes the reuse branch's log line" \
-    "the log line 'Issue already open: #<N>' is what an operator sees in the run log; keep it so the gap is recognizable from either side"
+  fail "runbook names the append comment's shape (Still failing / roundtrip-failed day tag)" \
+    "an operator scanning the tracking issue must recognize the workflow's dated failure comments; keep the comment shape named"
 fi
 
-# --- 2. The live status check is documented -------------------------------------
+# --- 2. The run-history cross-check is documented ---------------------------------
 
-if grep -q "does not mean the check is passing" "$RUNBOOK" && \
+if grep -q "cross-check" "$RUNBOOK" && \
    grep -q -- "--workflow=console-app-roundtrip.yml" "$RUNBOOK"; then
-  pass "runbook documents the run-history check as the only live signal"
+  pass "runbook documents the run-history command as the cross-check"
 else
-  fail "runbook documents the run-history check as the only live signal" \
-    "restore the 'quiet issue does not mean passing' warning and the gh run list command - they are the only current-status method while the gap stands"
+  fail "runbook documents the run-history command as the cross-check" \
+    "restore the gh run list command - it is how an operator verifies the daily append actually happened rather than trusting quietness"
 fi
 
 # --- 3. The incident record is pinned --------------------------------------------
@@ -139,7 +141,7 @@ for fact in "2026-10-14T06:22:39Z" "47279816553" "2026-10-15"; do
   fi
 done
 
-if grep -q "zero failure comments after 2026-10-24\|produced zero appends" "$RUNBOOK"; then
+if grep -q "produced zero appends" "$RUNBOOK"; then
   pass "incident record pins the zero-appends evidence"
 else
   fail "incident record pins the zero-appends evidence" \
@@ -156,39 +158,57 @@ else
     "the secrets fix is owner-side and parked on #24337; the runbook must not read as an invitation to retry it from CI"
 fi
 
-# --- 5. The runbooks README index row carries the gap warning ----------------------
+# --- 5. The runbooks README index row carries the append behavior ------------------
 
 if grep -q "bot-roundtrip-failures.md" "$RB_INDEX" && \
    grep -q "#25253" "$RB_INDEX"; then
-  pass "runbooks README index row carries the gap warning with tracker"
+  pass "runbooks README index row carries the append behavior with tracker"
 else
-  fail "runbooks README index row carries the gap warning with tracker" \
-    "the index row must warn that a quiet tracking issue does not mean the check passes - an operator starting triage from the index otherwise repeats the stale-issue mistake"
+  fail "runbooks README index row carries the append behavior with tracker" \
+    "the index row must say what the tracking issue's comments mean now that the reuse branch appends - an operator starting triage from the index otherwise cannot tell failure comments from quiet days"
 fi
 
-# --- 6. INVERSION: workflow state and runbook claim must move together -------------
+# --- 6. The workflow's append mechanics are pinned ---------------------------------
 
-if grep -q "Issue already open" "$WORKFLOW"; then
-  # The reuse branch still exists in the workflow. It either returns without
-  # commenting (gap live) or gained a createComment call (gap fixed).
-  if grep -q "createComment" "$WORKFLOW"; then
-    if grep -q "reuse branch is a skip, not an append" "$RUNBOOK"; then
-      fail "runbook claim inverts with the workflow's reuse branch" \
-        "console-app-roundtrip.yml's reuse branch now calls createComment (the #25253 workflow-file half landed) but the runbook still says it does not append - update the runbook's gap section and this test in the same change"
-    else
-      pass "runbook no longer claims a skip while the workflow appends"
-    fi
+if grep -q "createComment" "$WORKFLOW"; then
+  pass "workflow reuse branch appends via createComment"
+else
+  fail "workflow reuse branch appends via createComment" \
+    "the reuse branch lost its createComment call - the #25253 fix regressed; restore the append or update the runbook and this test to describe the new shape"
+fi
+
+if grep -q "roundtrip-failed" "$WORKFLOW" && \
+   grep -q "todayTag" "$WORKFLOW"; then
+  pass "workflow dedups appends by the roundtrip-failed day tag"
+else
+  fail "workflow dedups appends by the roundtrip-failed day tag" \
+    "the once-per-calendar-day dedup is what keeps a manual same-day re-run from double-commenting; restore the todayTag check"
+fi
+
+if grep -q "c.user.type === 'Bot'" "$WORKFLOW" && \
+   grep -q "per_page: 20" "$WORKFLOW"; then
+  pass "workflow dedup window is bot-authored comments in the last 20"
+else
+  fail "workflow dedup window is bot-authored comments in the last 20" \
+    "the dedup must only count the workflow's own bot comments within its 20-comment window; a human comment containing the day tag must not suppress the append"
+fi
+
+# --- 7. INVERSION: workflow state and runbook claim must move together -------------
+
+if grep -q "createComment" "$WORKFLOW"; then
+  if grep -q "quiet tracking issue again means what it" "$RUNBOOK"; then
+    pass "runbook's quiet-issue claim matches the appending workflow"
   else
-    if grep -q "reuse branch is a skip, not an append" "$RUNBOOK"; then
-      pass "runbook's skip claim matches the workflow's return-without-commenting branch"
-    else
-      fail "runbook's skip claim matches the workflow's return-without-commenting branch" \
-        "the workflow's reuse branch still returns without commenting but the runbook no longer says so - restore the gap description (issue #25253)"
-    fi
+    fail "runbook's quiet-issue claim matches the appending workflow" \
+      "the workflow's reuse branch appends (createComment present) but the runbook no longer says a quiet tracking issue means no failure that day - restore the claim or re-describe the current shape (issue #25253)"
   fi
 else
-  fail "workflow still has the reuse branch under test" \
-    "console-app-roundtrip.yml no longer contains the 'Issue already open' reuse branch - the failure-reporting step was restructured; update this test and docs/runbooks/bot-roundtrip-failures.md to describe the new shape"
+  if grep -q "reuse branch is a skip, not an append" "$RUNBOOK"; then
+    pass "runbook's skip claim matches the non-commenting reuse branch"
+  else
+    fail "runbook's skip claim matches the non-commenting reuse branch" \
+      "the workflow's reuse branch returns without commenting (no createComment) but the runbook still claims appends - restore the skip warning so a quiet issue is not read as recovery (issue #25253)"
+  fi
 fi
 
 summary

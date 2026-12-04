@@ -376,11 +376,41 @@ jobs:
               labels: 'console-app-roundtrip-failure',
               per_page: 1,
             });
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const runTime = new Date().toISOString();
             if (existing.data.length > 0) {
-              console.log(`Issue already open: #${existing.data[0].number}`);
+              const num = existing.data[0].number;
+              const recent = await github.rest.issues.listComments({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: num,
+                per_page: 20,
+              });
+              // Append once per calendar day: the workflow runs daily, so every
+              // failure adds exactly one dated line to the tracking issue.
+              const todayTag = `roundtrip-failed ${runTime.slice(0, 10)}`;
+              const alreadyToday = recent.data.some(
+                (c) => c.user.type === 'Bot' && c.body.includes(todayTag),
+              );
+              if (!alreadyToday) {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: num,
+                  body: [
+                    `**Still failing** (roundtrip-failed ${runTime.slice(0, 10)})`,
+                    '',
+                    `Run: ${runUrl} — conclusion \`failure\`.`,
+                    '',
+                    'Triage per [docs/runbooks/bot-roundtrip-failures.md](../blob/main/docs/runbooks/bot-roundtrip-failures.md).',
+                    '_One comment per calendar day, by design (the tracking issue is hold-labeled; daily appends are the currency signal the owner asked for on 2026-10-24)._',
+                  ].join('\n'),
+                });
+              } else {
+                console.log(`Already reported today's failure on #${num}`);
+              }
               return;
             }
-            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
             await github.rest.issues.create({
               owner: context.repo.owner,
               repo: context.repo.repo,
