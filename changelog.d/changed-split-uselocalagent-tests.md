@@ -1,0 +1,1 @@
+- Split the 767-line `useLocalAgent.test.ts` into three focused files under 500 lines each (`useLocalAgent.test.ts` lifecycle core, `useLocalAgent.polling.test.ts` polling/degraded mode, `useLocalAgent.lifecycle.test.ts` refresh/events/singleton), preserving all 34 tests and per-file import hygiene (#25082).
