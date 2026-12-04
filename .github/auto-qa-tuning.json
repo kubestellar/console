@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "last_updated": "2026-12-01T03:06:18Z",
+  "last_updated": "2026-12-04T03:05:14Z",
   "rolling_window_days": 30,
   "categories": {
     "performance": {
@@ -25,11 +25,11 @@
       "last_evaluated": "2026-11-12T03:04:52Z"
     },
     "operator": {
-      "merged": 1226,
+      "merged": 1228,
       "closed": 284,
       "acceptance_rate": 0.81,
       "status": "boosted",
-      "last_evaluated": "2026-12-01T03:06:18Z"
+      "last_evaluated": "2026-12-04T03:05:14Z"
     },
     "sre": {
       "merged": 696,
@@ -47,10 +47,10 @@
     },
     "resilience": {
       "merged": 168,
-      "closed": 66,
-      "acceptance_rate": 0.72,
+      "closed": 70,
+      "acceptance_rate": 0.71,
       "status": "normal",
-      "last_evaluated": "2026-11-12T03:04:52Z"
+      "last_evaluated": "2026-12-04T03:05:14Z"
     },
     "consistency": {
       "merged": 42,
@@ -97,16 +97,6 @@
     ]
   },
   "history": [
-    {
-      "date": "2026-10-15",
-      "total_merged": 2180,
-      "total_closed": 585,
-      "categories_blocked": [],
-      "categories_boosted": [
-        "sre",
-        "features"
-      ]
-    },
     {
       "date": "2026-10-16",
       "total_merged": 2192,
@@ -407,6 +397,17 @@
         "sre",
         "features"
       ]
+    },
+    {
+      "date": "2026-12-04",
+      "total_merged": 2466,
+      "total_closed": 598,
+      "categories_blocked": [],
+      "categories_boosted": [
+        "operator",
+        "sre",
+        "features"
+      ]
     }
   ],
   "rotation_weights": {
@@ -416,11 +417,11 @@
     "operator": 2.0,
     "sre": 2.0,
     "features": 2.0,
-    "resilience": 1.08,
+    "resilience": 1.07,
     "consistency": 1.01
   },
   "max_issues_override": 5,
-  "pr_guidance": "Keep PRs small and focused. Smaller PRs have higher acceptance rates.",
+  "pr_guidance": "Keep changes under 50 lines (size S) for best acceptance rate. Split larger fixes into multiple PRs.",
   "regression_insights": {
     "focus_overrides": [],
     "repeat_issue_patterns": [],
