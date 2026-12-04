@@ -4,6 +4,7 @@ import istanbul from 'vite-plugin-istanbul'
 import { compression } from 'vite-plugin-compression2'
 import { execSync } from 'child_process'
 import path from 'path'
+import type { Plugin as VitePlugin, Rolldown } from 'vite'
 
 const isE2ECoverage = process.env.VITE_COVERAGE === 'true'
 
@@ -74,6 +75,36 @@ export default defineConfig(({ mode }) => ({
         return html.replace('__COMMIT_HASH__', process.env.VITE_COMMIT_HASH || getGitCommitHash())
       },
     },
+    // Emit a module-to-chunk mapping (dist/chunk-modules.json) so bundle-size
+    // work can be evidence-driven instead of guesswork: the perf workflow
+    // uploads it as an artifact, and the next manualChunks rule can be written
+    // against the actual module list of the oversized chunk (see #25081).
+    // Gated behind PERF_MODULE_REPORT=1 so local and PR builds stay unchanged.
+    process.env.PERF_MODULE_REPORT === '1' &&
+      ({
+        name: 'chunk-module-report',
+        apply: 'build',
+        generateBundle(this: Rolldown.PluginContext, _options, bundle) {
+          const report: Record<string, { fileName: string; bytes: number; modules: string[] }> = {}
+          for (const file of Object.values(bundle)) {
+            if (file.type !== 'chunk') continue
+            report[file.name] = {
+              fileName: file.fileName,
+              bytes: file.code.length,
+              modules: file.moduleIds.filter((id: string) => !id.startsWith('\0')),
+            }
+          }
+          // Sort by size descending so the biggest chunks read first.
+          const sorted = Object.fromEntries(
+            Object.entries(report).sort((a, b) => b[1].bytes - a[1].bytes)
+          )
+          this.emitFile({
+            type: 'asset',
+            fileName: 'chunk-modules.json',
+            source: JSON.stringify(sorted, null, 2),
+          })
+        },
+      }) satisfies VitePlugin,
     // Pre-compress assets at build time — avoids chunked encoding on slow networks
     compression({ algorithms: ['gzip'], exclude: [/\.(br)$/], threshold: 1024 }),
     compression({ algorithms: ['brotliCompress'], exclude: [/\.(gz)$/], threshold: 1024 }),
