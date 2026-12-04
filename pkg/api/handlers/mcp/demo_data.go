@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/kubestellar/console/pkg/api/handlers"
 	"github.com/kubestellar/console/pkg/apis/v1alpha1"
 	"github.com/kubestellar/console/pkg/k8s"
 )
@@ -368,7 +367,6 @@ func GetDemoFlatcarNodes() []k8s.FlatcarNodeInfo {
 	}
 }
 
-
 // Demo NVIDIA Operator Status
 func GetDemoNVIDIAOperatorStatus() []*k8s.NVIDIAOperatorStatus {
 	return []*k8s.NVIDIAOperatorStatus{
@@ -542,7 +540,7 @@ func GetDemoWorkloads() []v1alpha1.Workload {
 }
 
 // Demo pod network stats — realistic throughput for multi-tenancy topology
-func GetDemoPodNetworkStats() []handlers.PodNetworkStats {
+func GetDemoPodNetworkStats() []PodNetworkStats {
 	/** Realistic throughput values (bytes/sec) for demo visualization */
 	const kvEth0RxRate int64 = 10240 // 10 KB/s — KubeVirt data-plane rx
 	const kvEth0TxRate int64 = 5120  // 5 KB/s — KubeVirt data-plane tx
@@ -553,25 +551,24 @@ func GetDemoPodNetworkStats() []handlers.PodNetworkStats {
 	const k3sEth1RxRate int64 = 1280 // 1.3 KB/s — K3s control-plane rx
 	const k3sEth1TxRate int64 = 640  // 0.6 KB/s — K3s control-plane tx
 
-	return []handlers.PodNetworkStats{
+	return []PodNetworkStats{
 		{
 			PodName:   "tenant-1-vm-virt-launcher-abc12",
 			Namespace: "tenant-1-ns1",
 			Component: "kubevirt",
-			Interfaces: []handlers.InterfaceStats{
-				{Name: "eth0", RxBytes: kvEth0RxRate * handlers.NetworkStatsPollIntervalSec, TxBytes: kvEth0TxRate * handlers.NetworkStatsPollIntervalSec, RxBytesPerSec: kvEth0RxRate, TxBytesPerSec: kvEth0TxRate},
-				{Name: "eth1", RxBytes: kvEth1RxRate * handlers.NetworkStatsPollIntervalSec, TxBytes: kvEth1TxRate * handlers.NetworkStatsPollIntervalSec, RxBytesPerSec: kvEth1RxRate, TxBytesPerSec: kvEth1TxRate},
+			Interfaces: []InterfaceStats{
+				{Name: "eth0", RxBytes: kvEth0RxRate * NetworkStatsPollIntervalSec, TxBytes: kvEth0TxRate * NetworkStatsPollIntervalSec, RxBytesPerSec: kvEth0RxRate, TxBytesPerSec: kvEth0TxRate},
+				{Name: "eth1", RxBytes: kvEth1RxRate * NetworkStatsPollIntervalSec, TxBytes: kvEth1TxRate * NetworkStatsPollIntervalSec, RxBytesPerSec: kvEth1RxRate, TxBytesPerSec: kvEth1TxRate},
 			},
 		},
 		{
 			PodName:   "k3s-server-xyz89",
 			Namespace: "tenant-1-ns2",
 			Component: "k3s",
-			Interfaces: []handlers.InterfaceStats{
-				{Name: "eth0", RxBytes: k3sEth0RxRate * handlers.NetworkStatsPollIntervalSec, TxBytes: k3sEth0TxRate * handlers.NetworkStatsPollIntervalSec, RxBytesPerSec: k3sEth0RxRate, TxBytesPerSec: k3sEth0TxRate},
-				{Name: "eth1", RxBytes: k3sEth1RxRate * handlers.NetworkStatsPollIntervalSec, TxBytes: k3sEth1TxRate * handlers.NetworkStatsPollIntervalSec, RxBytesPerSec: k3sEth1RxRate, TxBytesPerSec: k3sEth1TxRate},
+			Interfaces: []InterfaceStats{
+				{Name: "eth0", RxBytes: k3sEth0RxRate * NetworkStatsPollIntervalSec, TxBytes: k3sEth0TxRate * NetworkStatsPollIntervalSec, RxBytesPerSec: k3sEth0RxRate, TxBytesPerSec: k3sEth0TxRate},
+				{Name: "eth1", RxBytes: k3sEth1RxRate * NetworkStatsPollIntervalSec, TxBytes: k3sEth1TxRate * NetworkStatsPollIntervalSec, RxBytesPerSec: k3sEth1RxRate, TxBytesPerSec: k3sEth1TxRate},
 			},
 		},
 	}
 }
-
