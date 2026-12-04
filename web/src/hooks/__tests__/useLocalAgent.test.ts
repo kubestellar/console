@@ -69,11 +69,6 @@ vi.mock('../../lib/modeTransition', () => ({
 
 // Dynamically imported after each module reset
 let useLocalAgent: typeof import('../useLocalAgent').useLocalAgent
-let reportAgentDataError: typeof import('../useLocalAgent').reportAgentDataError
-let reportAgentDataSuccess: typeof import('../useLocalAgent').reportAgentDataSuccess
-let isAgentConnected: typeof import('../useLocalAgent').isAgentConnected
-let isAgentUnavailable: typeof import('../useLocalAgent').isAgentUnavailable
-let triggerAggressiveDetection: typeof import('../useLocalAgent').triggerAggressiveDetection
 
 const POLL_INTERVAL = 5_000
 const DISCONNECTED_POLL_INTERVAL = 60_000
@@ -169,11 +164,6 @@ describe('useLocalAgent', () => {
 
     const mod = await import('../useLocalAgent')
     useLocalAgent = mod.useLocalAgent
-    reportAgentDataError = mod.reportAgentDataError
-    reportAgentDataSuccess = mod.reportAgentDataSuccess
-    isAgentConnected = mod.isAgentConnected
-    isAgentUnavailable = mod.isAgentUnavailable
-    triggerAggressiveDetection = mod.triggerAggressiveDetection
   })
 
   afterEach(() => {

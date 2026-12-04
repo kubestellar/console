@@ -70,11 +70,6 @@ vi.mock('../../lib/modeTransition', () => ({
 
 // Dynamically imported after each module reset
 let useLocalAgent: typeof import('../useLocalAgent').useLocalAgent
-let reportAgentDataError: typeof import('../useLocalAgent').reportAgentDataError
-let reportAgentDataSuccess: typeof import('../useLocalAgent').reportAgentDataSuccess
-let isAgentConnected: typeof import('../useLocalAgent').isAgentConnected
-let isAgentUnavailable: typeof import('../useLocalAgent').isAgentUnavailable
-let triggerAggressiveDetection: typeof import('../useLocalAgent').triggerAggressiveDetection
 
 const POLL_INTERVAL = 5_000
 const FAILURE_THRESHOLD = 2
@@ -129,6 +124,30 @@ async function driveToDisconnected() {
 }
 
 describe('useLocalAgent (refresh, events and singleton)', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    vi.resetModules()
+    mockEmitAgentConnected.mockClear()
+    mockEmitAgentDisconnected.mockClear()
+    mockEmitAgentProvidersDetected.mockClear()
+    mockEmitConversionStep.mockClear()
+    mockSafeGetItem.mockClear()
+    mockSafeSetItem.mockClear()
+    mockTriggerAllRefetches.mockClear()
+
+    vi.stubGlobal('fetch', vi.fn())
+
+    const mod = await import('../useLocalAgent')
+    useLocalAgent = mod.useLocalAgent
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+
   // =========================================================================
   // 10. refresh() triggers an immediate health check
   // =========================================================================

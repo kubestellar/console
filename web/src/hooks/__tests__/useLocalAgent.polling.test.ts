@@ -129,6 +129,35 @@ async function driveToDisconnected() {
 }
 
 describe('useLocalAgent (polling and degraded mode)', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    vi.resetModules()
+    mockEmitAgentConnected.mockClear()
+    mockEmitAgentDisconnected.mockClear()
+    mockEmitAgentProvidersDetected.mockClear()
+    mockEmitConversionStep.mockClear()
+    mockSafeGetItem.mockClear()
+    mockSafeSetItem.mockClear()
+    mockTriggerAllRefetches.mockClear()
+
+    vi.stubGlobal('fetch', vi.fn())
+
+    const mod = await import('../useLocalAgent')
+    useLocalAgent = mod.useLocalAgent
+    reportAgentDataError = mod.reportAgentDataError
+    reportAgentDataSuccess = mod.reportAgentDataSuccess
+    isAgentConnected = mod.isAgentConnected
+    isAgentUnavailable = mod.isAgentUnavailable
+    triggerAggressiveDetection = mod.triggerAggressiveDetection
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+
   // =========================================================================
   // 5. Polling behavior
   // =========================================================================
