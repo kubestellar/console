@@ -7,9 +7,33 @@ and verifies GitHub attributes the result to the App so the rewards
 classifier can distinguish console-submitted issues from ones opened
 directly on github.com.
 
-When the workflow fails it opens (or reuses) an issue labelled
+When the workflow fails it opens a tracking issue labelled
 `console-app-roundtrip-failure` / `priority/critical` /
 `ai-needs-human`. That issue is the entry point for this runbook.
+
+**How the tracking issue stays current
+([#25253](https://github.com/kubestellar/console/issues/25253)):** when
+the failure step finds an already-open tracking issue, it appends one
+dated `**Still failing** (roundtrip-failed YYYY-MM-DD)` comment per
+calendar day (deduped against the issue's 20 most recent comments, so a
+manual same-day re-run does not double-comment) and links the failing
+run for triage. The reuse branch is an append, not a skip, since the
+workflow-file half of #25253 landed. The run history command remains
+the cross-check that the append actually happened on a given day:
+
+```bash
+gh run list --repo kubestellar/console \
+  --workflow=console-app-roundtrip.yml --limit 5 \
+  --json conclusion,createdAt,url
+```
+
+**Historical gap (fixed):** the append was not always there. The check
+failed 51 consecutive daily runs (2026-10-15 through 2026-12-04; last
+success 2026-10-14T06:22:39Z) while the then-open tracking issue
+#24337 received zero failure comments after 2026-10-24, despite the
+owner's instruction that "subsequent failures append here" - the reuse
+branch logged `Issue already open: #<N>` and returned without
+commenting, an append mechanism the workflow never had until #25253.
 
 ## What the workflow checks
 
@@ -173,3 +197,32 @@ Once the workflow passes one full run, close the
 `console-app-roundtrip-failure` issue manually. The workflow does not
 auto-close it because a single green run is not enough evidence to
 retire a known-broken signal — wait for two consecutive greens in a row.
+
+## Incident record: 51-day silent streak (2026-10-15 onward)
+
+The reuse-branch gap above has one confirmed incident on record,
+filed as [#25253](https://github.com/kubestellar/console/issues/25253):
+
+- **Streak**: every daily run failed from 2026-10-15 through at least
+  2026-12-04 (last success 2026-10-14T06:22:39Z; 50/50 `failure` in the
+  50-run window checked on 2026-12-04, including that morning's run
+  47279816553).
+- **Silence**: the open tracking issue of the period (#24337,
+  hold-labeled and owner-parked on the secrets fix) received its last
+  comment on 2026-10-24T14:24:48Z and its last event (an unrelated
+  label sweep) on 2026-11-07. Forty-one consecutive daily failures
+  after the owner's "subsequent failures append here" instruction
+  produced zero appends, because the reuse branch had no append path.
+- **Run-log proof**: run 47279816553 logged `Issue already open:
+  #24337` at 2026-12-04T06:15:04Z and wrote nothing to the issue.
+- **What was actually broken**: per the owner's parked diagnosis on
+  #24337, the `KUBESTELLAR_CONSOLE_APP_*` repo secrets point at the
+  `hivecommons-hive` App instead of `kubestellar-console-bot`
+  (Phase 4 attribution mismatch). That fix is owner-side; this runbook
+  does not retry it.
+
+The workflow-file half of #25253 closed the reporting gap: the reuse
+branch now appends one dated comment per calendar day, so this streak
+cannot silently recur. A quiet tracking issue again means what it
+should - no failure that day. The underlying secrets fix remains
+owner-side and parked.
