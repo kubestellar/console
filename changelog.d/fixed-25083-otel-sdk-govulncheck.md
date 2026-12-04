@@ -1,0 +1,1 @@
+- Fixed the nightly `dependency-audit-test` regression: bumped `go.opentelemetry.io/otel/sdk` and the OTLP trace exporter pins from v1.45.0 to v1.47.0, which contains the fix for GO-2026-6974 (AttributeValueLengthLimit bypass via U+FFFD runes) (#25083).
