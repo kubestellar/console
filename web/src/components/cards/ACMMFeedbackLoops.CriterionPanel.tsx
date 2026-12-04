@@ -34,13 +34,13 @@ interface CriterionRowPanelProps {
   detected: boolean
   isExpanded: boolean
   isLocked: boolean
-  isLockPromptOpen: boolean
+  isOpen: boolean
   locksOverridden: boolean
   repo: string
   t: (key: string) => string
   onToggleExpand: () => void
-  onLockPromptToggle: () => void
-  onCloseLockPrompt: () => void
+  onToggleLockPrompt: () => void
+  onClose: () => void
   onOverrideLocks: () => void
   onCloseExpanded: () => void
   onLaunchOne: (c: Criterion) => void
@@ -59,13 +59,13 @@ export function CriterionRowPanel({
   detected,
   isExpanded,
   isLocked,
-  isLockPromptOpen,
+  isOpen,
   locksOverridden,
   repo,
   t,
   onToggleExpand,
-  onLockPromptToggle,
-  onCloseLockPrompt,
+  onToggleLockPrompt,
+  onClose,
   onOverrideLocks,
   onCloseExpanded,
   onLaunchOne,
@@ -164,13 +164,13 @@ export function CriterionRowPanel({
         type="button"
         onClick={() => {
           if (isLocked) {
-            onLockPromptToggle()
+            onToggleLockPrompt()
             return
           }
           onToggleExpand()
         }}
         className="w-full flex items-center gap-2 px-2 py-1.5 text-left"
-        aria-expanded={isLocked ? isLockPromptOpen : isExpanded}
+        aria-expanded={isLocked ? isOpen : isExpanded}
         title={isLocked ? `Locked — finish L${earnedLevel} first` : 'Show detection rule'}
       >
         {isLocked ? (
@@ -219,7 +219,7 @@ export function CriterionRowPanel({
           {SOURCE_LABELS[c.source]}
         </span>
       </button>
-      {isLocked && isLockPromptOpen && (
+      {isLocked && isOpen && (
         <div className="px-8 pb-2 pt-1 text-xs border-t border-border/30 flex flex-wrap items-center justify-between gap-2">
           <span className="text-muted-foreground">
             Locked — reach <span className="font-mono text-foreground">L{nextLevel}</span> first
@@ -230,7 +230,7 @@ export function CriterionRowPanel({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onCloseLockPrompt}
+              onClick={onClose}
               className="text-muted-foreground hover:text-foreground"
             >
               Stay focused
