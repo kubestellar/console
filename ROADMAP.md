@@ -2,7 +2,7 @@
 
 This document outlines the planned direction for KubeStellar Console. It is a living document and will be updated as priorities evolve based on community feedback, user needs, and ecosystem changes.
 
-**Last Updated:** 2026-09-25
+**Last Updated:** 2026-12-04
 
 ## Completed Milestones
 
@@ -55,33 +55,33 @@ This document outlines the planned direction for KubeStellar Console. It is a li
 
 This milestone crystallizes the near-term roadmap items into a cohesive theme: establishing KubeStellar Console as the canonical AI/ML workload visibility and operations layer for Kubernetes.
 
-### Core Scope
+### Core Scope — Delivered
 
-- **llm-d stack monitoring** — First-class support for llm-d inference serving: EPP routing, model endpoint health, autoscaler status, disaggregated serving topology
-- **Drasi reactive pipelines** — Real-time change-feed dashboard for Drasi continuous queries, sources, and reactions across deployment modes (drasi-server, drasi-platform, CRD-based)
-- **kagent/kagenti integration** — Full agent lifecycle management through MCP-compatible interfaces
+- **llm-d stack monitoring** — First-class support for llm-d inference serving: EPP routing, model endpoint health, autoscaler status, disaggregated serving topology. Delivered: `web/src/components/cards/llmd/` with EPP routing cards and Sparkline coverage.
+- **Drasi reactive pipelines** — Real-time change-feed dashboard for Drasi continuous queries, sources, and reactions across deployment modes (drasi-server, drasi-platform, CRD-based). Delivered: `web/src/components/cards/drasi/` reactive-graph canvas, pipeline modals, and 60+ unit tests for the graph utilities.
+- **kagent/kagenti integration** — Full agent lifecycle management through MCP-compatible interfaces. Delivered: `kagent` and `kagenti` card suites.
 
 ### Quality & Testing
 
-- **Nightly E2E expansion** — Automated end-to-end testing across all 8 llm-d deployment guides on OpenShift
-- **Marketplace v2** — Require live data hooks, unified controls, demo data, and install links for all card presets; community review process
+- **Nightly E2E expansion** — Automated end-to-end testing across all 8 llm-d deployment guides on OpenShift. Remaining.
+- **Marketplace v2** — Require live data hooks, unified controls, demo data, and install links for all card presets; community review process. Remaining.
 
 ### UX & Accessibility
 
-- **i18n completeness** — Eliminate all hardcoded English strings; prepare for community localization contributions
-- **Accessibility audit** — Replace remaining `window.confirm()` dialogs, add ARIA labels, keyboard navigation for all interactive elements
-- **GA4 UX funnel** — Measure conversion from landing to agent install to first mission; identify and fix drop-off points
-- **Component consistency** — Migrate remaining raw HTML elements to shared UI components (Button, Modal, Dialog); standardize modal visibility patterns
+- **i18n completeness** — Eliminate all hardcoded English strings; prepare for community localization contributions. Largely delivered: 9 locales shipped (`de`, `en`, `es`, `fr`, `hi`, `it`, `ja`, `pt`, `zh`) with lazy-loaded locale bundles and an i18n compliance E2E spec. Remaining work is string-coverage polish, tracked by the recurring Auto-QA i18n findings.
+- **Accessibility audit** — Replace remaining `window.confirm()` dialogs, add ARIA labels, keyboard navigation for all interactive elements. In progress: keyboard activation for card rows, drilldowns, cluster clickables, and dropdown menus landed 2026-12-01; Auto-QA ARIA and modal-safety findings track the remainder.
+- **GA4 UX funnel** — Measure conversion from landing to agent install to first mission; identify and fix drop-off points. Remaining.
+- **Component consistency** — Migrate remaining raw HTML elements to shared UI components (Button, Modal, Dialog); standardize modal visibility patterns. In progress; tracked by Auto-QA component-pattern findings.
 
 ### Community Health
 
-- **Adopters program** — Populate ADOPTERS.MD with confirmed production users; define maturity tiers (install-mission vs. production deployment)
-- **Contributor onboarding** — Establish PR triage SLA, define `ai-needs-human` escalation path, and publish contributor guide update
-- **Adoption metrics** — Replace all `TBD` fields in `docs/adoption-metrics.md` with real measurements before any CNCF application
+- **Adopters program** — Populate ADOPTERS.MD with confirmed production users; define maturity tiers (install-mission vs. production deployment). In progress: 13 adopter entries with sandbox/incubating maturity tiers; production-deployment adopters still needed.
+- **Contributor onboarding** — Establish PR triage SLA, define `ai-needs-human` escalation path, and publish contributor guide update. Remaining.
+- **Adoption metrics** — Replace all `TBD` fields in `docs/adoption-metrics.md` with real measurements before any CNCF application. Remaining: 66 `_TBD_` placeholder fields as of 2026-12-04. This is the hard gate for any CNCF incubation application.
 
-## Near-Term (Q4 2026)
+## Near-Term (Q4 2026 — Q1 2027)
 
-Focus: CNCF incubation readiness, adopters program expansion, contributor onboarding.
+Focus: close out the remaining v0.4 Quality/Testing, UX, and Community Health items above, then CNCF incubation readiness: fill the 66 `_TBD_` fields in `docs/adoption-metrics.md` with real measurements, expand the adopters program beyond install-mission maturity, and establish contributor onboarding. The v0.4 core scope (llm-d, Drasi, kagent/kagenti) is delivered; the milestone now completes when its measurement and community gates do.
 
 ## Mid-Term (Q1–Q2 2027)
 
@@ -91,7 +91,7 @@ Focus: CNCF incubation readiness, adopters program expansion, contributor onboar
 - **Helm operator** — Kubernetes operator for fleet-wide Console deployment and lifecycle management
 - **Enhanced AI missions** — AI-assisted troubleshooting missions that diagnose cluster issues and suggest remediation steps
 - **Offline/air-gapped mode** — Full Console functionality without internet connectivity for restricted environments
-- **CNCF incubation preparation** — Governance documentation, adopters program, and community growth metrics; target Q4 2026 TOC application
+- **CNCF incubation preparation** — Governance documentation, adopters program, and community growth metrics; target application after the v0.4 adoption-metrics gate closes (see Near-Term)
 - **Third-party security audit** — Engage CNCF-sponsored auditors (e.g., ADA Logics) for a formal code security audit; required gate for CNCF incubation
 - **Multi-model AI backend** — Support for multiple LLM providers (OpenAI, Ollama, vLLM) behind a unified mission interface, reducing vendor lock-in
 - **Webhook-driven card updates** — Push-based card refresh via Kubernetes webhooks instead of polling, reducing API server load on large clusters
