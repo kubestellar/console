@@ -93,9 +93,18 @@ export function MobileBrowserTabSwitcher({
       </div>
       <div className="grid gap-3">
         {tabs.map(tab => (
-          <button
+          <div
             key={tab.id}
+            role="button"
+            tabIndex={0}
+            aria-label={tab.title || t('mobileBrowser.newTab')}
             onClick={() => onSelectTab(tab.id)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onSelectTab(tab.id)
+              }
+            }}
             className={`relative rounded-xl overflow-hidden border-2 transition-colors ${
               tab.id === activeTabId
                 ? 'border-blue-500'
@@ -120,7 +129,7 @@ export function MobileBrowserTabSwitcher({
                 </span>
               )}
             </div>
-          </button>
+          </div>
         ))}
       </div>
       <button

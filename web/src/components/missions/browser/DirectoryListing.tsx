@@ -31,10 +31,19 @@ export function DirectoryListing({
     return (
       <div className="space-y-1">
         {entries.map((entry) => (
-          <button
+          <div
             key={entry.path}
+            role="button"
+            tabIndex={0}
+            aria-label={entry.name}
             onClick={() => onSelect(entry)}
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-secondary/50 transition-colors text-left"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onSelect(entry)
+              }
+            }}
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-secondary/50 transition-colors text-left cursor-pointer"
           >
             {entry.type === 'directory' ? (
               <Folder className="w-5 h-5 text-yellow-400 shrink-0" />
@@ -65,7 +74,7 @@ export function DirectoryListing({
                 <Download className="w-4 h-4" />
               </button>
             )}
-          </button>
+          </div>
         ))}
       </div>
     )
