@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"github.com/gofiber/fiber/v2"
 
-	"github.com/kubestellar/console/pkg/api/handlers"
 	"github.com/kubestellar/console/pkg/api/handlers/auth"
+	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -86,11 +86,11 @@ func StreamDemoSSE(c *fiber.Ctx, dataKey string, demoData interface{}) error {
 
 // GetPodsStream streams pods per cluster via SSE.
 func (h *MCPHandlers) GetPodsStream(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return streamDemoSSE(c, "pods", GetDemoPods())
 	}
 	if h.k8sClient == nil {
-		return handlers.ErrNoClusterAccess(c)
+		return httputil.ErrNoClusterAccess(c)
 	}
 
 	namespace := c.Query("namespace")
@@ -111,7 +111,7 @@ func (h *MCPHandlers) GetPodsStream(c *fiber.Ctx) error {
 
 // FindPodIssuesStream streams pod issues per cluster via SSE.
 func (h *MCPHandlers) FindPodIssuesStream(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return streamDemoSSE(c, "issues", GetDemoPodIssues())
 	}
 	if h.k8sClient == nil {
@@ -136,11 +136,11 @@ func (h *MCPHandlers) FindPodIssuesStream(c *fiber.Ctx) error {
 
 // GetDeploymentsStream streams deployments per cluster via SSE.
 func (h *MCPHandlers) GetDeploymentsStream(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return streamDemoSSE(c, "deployments", GetDemoDeployments())
 	}
 	if h.k8sClient == nil {
-		return handlers.ErrNoClusterAccess(c)
+		return httputil.ErrNoClusterAccess(c)
 	}
 
 	namespace := c.Query("namespace")
@@ -161,11 +161,11 @@ func (h *MCPHandlers) GetDeploymentsStream(c *fiber.Ctx) error {
 
 // GetEventsStream streams events per cluster via SSE.
 func (h *MCPHandlers) GetEventsStream(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return streamDemoSSE(c, "events", GetDemoEvents())
 	}
 	if h.k8sClient == nil {
-		return handlers.ErrNoClusterAccess(c)
+		return httputil.ErrNoClusterAccess(c)
 	}
 
 	namespace := c.Query("namespace")
@@ -193,11 +193,11 @@ func (h *MCPHandlers) GetEventsStream(c *fiber.Ctx) error {
 
 // GetServicesStream streams services per cluster via SSE.
 func (h *MCPHandlers) GetServicesStream(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return streamDemoSSE(c, "services", GetDemoServices())
 	}
 	if h.k8sClient == nil {
-		return handlers.ErrNoClusterAccess(c)
+		return httputil.ErrNoClusterAccess(c)
 	}
 
 	namespace := c.Query("namespace")
@@ -216,7 +216,7 @@ func (h *MCPHandlers) GetServicesStream(c *fiber.Ctx) error {
 
 // CheckSecurityIssuesStream streams security issues per cluster via SSE.
 func (h *MCPHandlers) CheckSecurityIssuesStream(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return streamDemoSSE(c, "issues", GetDemoSecurityIssues())
 	}
 	if h.k8sClient == nil {
@@ -241,7 +241,7 @@ func (h *MCPHandlers) CheckSecurityIssuesStream(c *fiber.Ctx) error {
 
 // FindDeploymentIssuesStream streams deployment issues per cluster via SSE.
 func (h *MCPHandlers) FindDeploymentIssuesStream(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return streamDemoSSE(c, "issues", GetDemoDeploymentIssues())
 	}
 	if h.k8sClient == nil {
@@ -266,11 +266,11 @@ func (h *MCPHandlers) FindDeploymentIssuesStream(c *fiber.Ctx) error {
 
 // GetNodesStream streams node info per cluster via SSE.
 func (h *MCPHandlers) GetNodesStream(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return streamDemoSSE(c, "nodes", GetDemoNodes())
 	}
 	if h.k8sClient == nil {
-		return handlers.ErrNoClusterAccess(c)
+		return httputil.ErrNoClusterAccess(c)
 	}
 
 	clusterFilter := c.Query("cluster")
@@ -285,11 +285,11 @@ func (h *MCPHandlers) GetNodesStream(c *fiber.Ctx) error {
 
 // GetGPUNodesStream streams GPU node info per cluster via SSE.
 func (h *MCPHandlers) GetGPUNodesStream(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return streamDemoSSE(c, "nodes", GetDemoGPUNodes())
 	}
 	if h.k8sClient == nil {
-		return handlers.ErrNoClusterAccess(c)
+		return httputil.ErrNoClusterAccess(c)
 	}
 
 	clusterFilter := c.Query("cluster")
@@ -304,11 +304,11 @@ func (h *MCPHandlers) GetGPUNodesStream(c *fiber.Ctx) error {
 
 // GetGPUNodeHealthStream streams GPU node health results per cluster via SSE.
 func (h *MCPHandlers) GetGPUNodeHealthStream(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return streamDemoSSE(c, "nodes", GetDemoGPUNodeHealth())
 	}
 	if h.k8sClient == nil {
-		return handlers.ErrNoClusterAccess(c)
+		return httputil.ErrNoClusterAccess(c)
 	}
 
 	clusterFilter := c.Query("cluster")
@@ -331,7 +331,7 @@ func (h *MCPHandlers) GetGPUNodeHealthStream(c *fiber.Ctx) error {
 //     defaultWarningEventsLimit on missing/invalid input and is clamped to
 //     maxWarningEventsLimit.
 func (h *MCPHandlers) GetWarningEventsStream(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return streamDemoSSE(c, "events", GetDemoWarningEvents())
 	}
 	if h.k8sClient == nil {
@@ -371,11 +371,11 @@ func parseWarningEventsLimit(raw string) int {
 
 // GetJobsStream streams jobs per cluster via SSE.
 func (h *MCPHandlers) GetJobsStream(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return streamDemoSSE(c, "jobs", GetDemoJobs())
 	}
 	if h.k8sClient == nil {
-		return handlers.ErrNoClusterAccess(c)
+		return httputil.ErrNoClusterAccess(c)
 	}
 
 	namespace := c.Query("namespace")
@@ -392,11 +392,11 @@ func (h *MCPHandlers) GetJobsStream(c *fiber.Ctx) error {
 
 // GetConfigMapsStream streams configmaps per cluster via SSE.
 func (h *MCPHandlers) GetConfigMapsStream(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return streamDemoSSE(c, "configmaps", GetDemoConfigMaps())
 	}
 	if h.k8sClient == nil {
-		return handlers.ErrNoClusterAccess(c)
+		return httputil.ErrNoClusterAccess(c)
 	}
 
 	namespace := c.Query("namespace")
@@ -417,11 +417,11 @@ func (h *MCPHandlers) GetSecretsStream(c *fiber.Ctx) error {
 		return err
 	}
 
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return streamDemoSSE(c, "secrets", GetDemoSecrets())
 	}
 	if h.k8sClient == nil {
-		return handlers.ErrNoClusterAccess(c)
+		return httputil.ErrNoClusterAccess(c)
 	}
 
 	namespace := c.Query("namespace")
@@ -438,11 +438,11 @@ func (h *MCPHandlers) GetSecretsStream(c *fiber.Ctx) error {
 
 // GetWorkloadsStream streams workloads per cluster via SSE.
 func (h *MCPHandlers) GetWorkloadsStream(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return streamDemoSSE(c, "workloads", GetDemoWorkloads())
 	}
 	if h.k8sClient == nil {
-		return handlers.ErrNoClusterAccess(c)
+		return httputil.ErrNoClusterAccess(c)
 	}
 
 	namespace := c.Query("namespace")
@@ -464,11 +464,11 @@ func (h *MCPHandlers) GetWorkloadsStream(c *fiber.Ctx) error {
 
 // GetNVIDIAOperatorStatusStream streams NVIDIA operator status per cluster via SSE.
 func (h *MCPHandlers) GetNVIDIAOperatorStatusStream(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return streamDemoSSE(c, "operators", GetDemoNVIDIAOperatorStatus())
 	}
 	if h.k8sClient == nil {
-		return handlers.ErrNoClusterAccess(c)
+		return httputil.ErrNoClusterAccess(c)
 	}
 
 	clusterFilter := c.Query("cluster")

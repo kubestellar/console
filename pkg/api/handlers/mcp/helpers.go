@@ -5,7 +5,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"github.com/kubestellar/console/pkg/api/handlers"
+	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
 )
 
 // withDemoFallback handles the common MCP handler boilerplate:
@@ -18,11 +18,11 @@ func (h *MCPHandlers) withDemoFallback(
 	demoData any,
 	handler func(client mcpClient) error,
 ) error {
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, demoKey, demoData)
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, demoKey, demoData)
 	}
 	if h.k8sClient == nil {
-		return handlers.ErrNoClusterAccess(c)
+		return httputil.ErrNoClusterAccess(c)
 	}
 	return handler(h.k8sClient)
 }

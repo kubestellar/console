@@ -9,7 +9,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"github.com/kubestellar/console/pkg/api/handlers"
+	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
 
 	"github.com/kubestellar/console/pkg/apis/v1alpha1"
 	"github.com/kubestellar/console/pkg/k8s"
@@ -18,8 +18,8 @@ import (
 // GetPods returns pods for a namespace/cluster
 func (h *MCPHandlers) GetPods(c *fiber.Ctx) error {
 	// Demo mode: return demo data immediately
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "pods", GetDemoPods())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "pods", GetDemoPods())
 	}
 
 	cluster := c.Query("cluster")
@@ -74,14 +74,14 @@ func (h *MCPHandlers) GetPods(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"pods": pods, "source": "k8s"})
 	}
 
-	return handlers.ErrNoClusterAccess(c)
+	return httputil.ErrNoClusterAccess(c)
 }
 
 // FindPodIssues returns pods with issues
 func (h *MCPHandlers) FindPodIssues(c *fiber.Ctx) error {
 	// Demo mode: return demo data immediately
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "issues", GetDemoPodIssues())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "issues", GetDemoPodIssues())
 	}
 
 	cluster := c.Query("cluster")
@@ -132,7 +132,7 @@ func (h *MCPHandlers) FindPodIssues(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"issues": issues, "source": "k8s"})
 	}
 
-	return handlers.ErrNoClusterAccess(c)
+	return httputil.ErrNoClusterAccess(c)
 }
 
 // FindDeploymentIssues returns deployments with issues

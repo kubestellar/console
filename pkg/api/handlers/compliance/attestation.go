@@ -14,16 +14,16 @@ package compliance
 
 import (
 	"github.com/gofiber/fiber/v2"
-	"github.com/kubestellar/console/pkg/api/handlers"
+	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
 )
 
 // ── Score signal weights (must sum to 100) ──────────────────────────────────
 
 const (
-	weightImageProvenance   = 30 // TUF trust-root compliance
-	weightWorkloadIdentity  = 25 // SPIFFE/SPIRE coverage
-	weightPolicyCompliance  = 25 // Kyverno audit pass rate
-	weightPrivilegePosture  = 20 // no privileged / hostPath containers
+	weightImageProvenance  = 30 // TUF trust-root compliance
+	weightWorkloadIdentity = 25 // SPIFFE/SPIRE coverage
+	weightPolicyCompliance = 25 // Kyverno audit pass rate
+	weightPrivilegePosture = 20 // no privileged / hostPath containers
 )
 
 // ── Response types ──────────────────────────────────────────────────────────
@@ -46,9 +46,9 @@ type NonCompliantWorkload struct {
 
 // ClusterAttestationScore holds the per-cluster attestation breakdown.
 type ClusterAttestationScore struct {
-	Cluster              string                 `json:"cluster"`
-	OverallScore         int                    `json:"overallScore"`
-	Signals              []AttestationSignal    `json:"signals"`
+	Cluster               string                 `json:"cluster"`
+	OverallScore          int                    `json:"overallScore"`
+	Signals               []AttestationSignal    `json:"signals"`
 	NonCompliantWorkloads []NonCompliantWorkload `json:"nonCompliantWorkloads"`
 }
 
@@ -72,8 +72,8 @@ func (h *AttestationHandler) RegisterPublicRoutes(r fiber.Router) {
 }
 
 func (h *AttestationHandler) getScore(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "attestation", GetDemoAttestationScores())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "attestation", GetDemoAttestationScores())
 	}
 	// TODO: replace with live signal collection when backends land.
 	return c.JSON(GetDemoAttestationScores())

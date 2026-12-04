@@ -7,7 +7,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"github.com/kubestellar/console/pkg/api/handlers"
+	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
 
 	"github.com/kubestellar/console/pkg/k8s"
 	"github.com/kubestellar/console/pkg/safego"
@@ -49,8 +49,8 @@ func finishClusterHealthWarmup() {
 // ListClusters returns all discovered clusters with health data
 func (h *MCPHandlers) ListClusters(c *fiber.Ctx) error {
 	// Demo mode: return demo data immediately without trying real clusters
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "clusters", GetDemoClusters())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "clusters", GetDemoClusters())
 	}
 
 	ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
@@ -120,7 +120,7 @@ func (h *MCPHandlers) ListClusters(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"clusters": clusters, "source": "k8s"})
 	}
 
-	return handlers.ErrNoClusterAccess(c)
+	return httputil.ErrNoClusterAccess(c)
 }
 
 // GetClusterHealth returns health for a specific cluster
@@ -131,7 +131,7 @@ func (h *MCPHandlers) GetClusterHealth(c *fiber.Ctx) error {
 	}
 
 	// Demo mode: return demo data immediately
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return c.JSON(GetDemoClusterHealth(cluster))
 	}
 
@@ -156,14 +156,14 @@ func (h *MCPHandlers) GetClusterHealth(c *fiber.Ctx) error {
 		return c.JSON(health)
 	}
 
-	return handlers.ErrNoClusterAccess(c)
+	return httputil.ErrNoClusterAccess(c)
 }
 
 // GetAllClusterHealth returns health for all clusters
 func (h *MCPHandlers) GetAllClusterHealth(c *fiber.Ctx) error {
 	// Demo mode: return demo data immediately
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "health", GetDemoAllClusterHealth())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "health", GetDemoAllClusterHealth())
 	}
 
 	// Use direct k8s client for this as it's more efficient
@@ -178,14 +178,14 @@ func (h *MCPHandlers) GetAllClusterHealth(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"health": health})
 	}
 
-	return handlers.ErrNoClusterAccess(c)
+	return httputil.ErrNoClusterAccess(c)
 }
 
 // GetNodes returns detailed node information
 func (h *MCPHandlers) GetNodes(c *fiber.Ctx) error {
 	// Demo mode: return demo data immediately
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "nodes", GetDemoNodes())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "nodes", GetDemoNodes())
 	}
 
 	cluster := c.Query("cluster")
@@ -249,14 +249,14 @@ func (h *MCPHandlers) GetNodes(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"nodes": nodes, "source": "k8s"})
 	}
 
-	return handlers.ErrNoClusterAccess(c)
+	return httputil.ErrNoClusterAccess(c)
 }
 
 // GetEvents returns events from clusters
 func (h *MCPHandlers) GetEvents(c *fiber.Ctx) error {
 	// Demo mode: return demo data immediately
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "events", GetDemoEvents())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "events", GetDemoEvents())
 	}
 
 	cluster := c.Query("cluster")
@@ -359,14 +359,14 @@ func (h *MCPHandlers) GetEvents(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"events": events, "source": "k8s", "cluster": cluster})
 	}
 
-	return handlers.ErrNoClusterAccess(c)
+	return httputil.ErrNoClusterAccess(c)
 }
 
 // GetWarningEvents returns warning events from clusters
 func (h *MCPHandlers) GetWarningEvents(c *fiber.Ctx) error {
 	// Demo mode: return demo data immediately
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "events", GetDemoWarningEvents())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "events", GetDemoWarningEvents())
 	}
 
 	cluster := c.Query("cluster")
@@ -466,14 +466,14 @@ func (h *MCPHandlers) GetWarningEvents(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"events": events, "source": "k8s", "cluster": cluster})
 	}
 
-	return handlers.ErrNoClusterAccess(c)
+	return httputil.ErrNoClusterAccess(c)
 }
 
 // CheckSecurityIssues returns security misconfigurations
 func (h *MCPHandlers) CheckSecurityIssues(c *fiber.Ctx) error {
 	// Demo mode: return demo data immediately
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "issues", GetDemoSecurityIssues())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "issues", GetDemoSecurityIssues())
 	}
 
 	cluster := c.Query("cluster")
@@ -540,7 +540,7 @@ func (h *MCPHandlers) CheckSecurityIssues(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"issues": issues, "source": "k8s"})
 	}
 
-	return handlers.ErrNoClusterAccess(c)
+	return httputil.ErrNoClusterAccess(c)
 }
 
 // GetNamespacesOverview returns namespace counts across all healthy clusters.

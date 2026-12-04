@@ -14,6 +14,7 @@ import (
 
 	"github.com/kubestellar/console/pkg/api/handlers"
 	"github.com/kubestellar/console/pkg/api/handlers/auth"
+	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
 
 	"github.com/kubestellar/console/pkg/api/audit"
 
@@ -234,7 +235,7 @@ func (h *MCPHandlers) CreateOrUpdateResourceQuota(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"resourceQuota": quota, "source": "k8s"})
 	}
 
-	return handlers.ErrNoClusterAccess(c)
+	return httputil.ErrNoClusterAccess(c)
 }
 
 // DeleteResourceQuota deletes a ResourceQuota
@@ -273,7 +274,7 @@ func (h *MCPHandlers) DeleteResourceQuota(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"deleted": true, "name": name, "namespace": namespace, "cluster": cluster})
 	}
 
-	return handlers.ErrNoClusterAccess(c)
+	return httputil.ErrNoClusterAccess(c)
 }
 
 // GetPodLogs returns logs from a pod
@@ -283,8 +284,8 @@ func (h *MCPHandlers) GetPodLogs(c *fiber.Ctx) error {
 	}
 
 	// Demo mode: return demo data immediately
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "logs", GetDemoPodLogs())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "logs", GetDemoPodLogs())
 	}
 
 	cluster := c.Query("cluster")
@@ -320,7 +321,7 @@ func (h *MCPHandlers) GetPodLogs(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"logs": logs, "source": "k8s"})
 	}
 
-	return handlers.ErrNoClusterAccess(c)
+	return httputil.ErrNoClusterAccess(c)
 }
 
 // CallToolRequest represents a request to call an MCP tool
@@ -401,8 +402,8 @@ var AllowedDeployTools = map[string]bool{
 // GetWasmCloudHosts returns wasmCloud hosts from clusters
 func (h *MCPHandlers) GetWasmCloudHosts(c *fiber.Ctx) error {
 	// Demo mode: return demo data immediately
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "hosts", GetWasmCloudHosts())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "hosts", GetWasmCloudHosts())
 	}
 
 	// For non-demo mode, we'll return an empty list for now
@@ -413,8 +414,8 @@ func (h *MCPHandlers) GetWasmCloudHosts(c *fiber.Ctx) error {
 // GetWasmCloudActors returns wasmCloud actors from clusters
 func (h *MCPHandlers) GetWasmCloudActors(c *fiber.Ctx) error {
 	// Demo mode: return demo data immediately
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "actors", GetWasmCloudActors())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "actors", GetWasmCloudActors())
 	}
 
 	// For non-demo mode, we'll return an empty list for now
@@ -597,12 +598,12 @@ func classifyComponent(labels map[string]string) string {
 // frontend can fall back to demo values.
 func (h *MCPHandlers) GetPodNetworkStats(c *fiber.Ctx) error {
 	// Demo mode: return realistic sample data immediately
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "stats", GetDemoPodNetworkStats())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "stats", GetDemoPodNetworkStats())
 	}
 
 	if h.k8sClient == nil {
-		return handlers.ErrNoClusterAccess(c)
+		return httputil.ErrNoClusterAccess(c)
 	}
 
 	clusters, _, err := h.k8sClient.HealthyClusters(c.Context())
@@ -773,7 +774,7 @@ func fetchPodInterfaceStats(
 // support which will be added in a future iteration. For now, it returns an
 // empty yaml field so the frontend can gracefully fall back to demo YAML.
 func (h *MCPHandlers) GetResourceYAML(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return c.JSON(fiber.Map{"yaml": "", "source": "demo"})
 	}
 

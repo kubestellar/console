@@ -7,12 +7,14 @@ import (
 	"testing"
 
 	"github.com/gofiber/fiber/v2"
+
+	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
 	"github.com/kubestellar/console/pkg/compliance/residency"
 )
 
 // The existing data_residency_test.go tests only exercise the non-demo
 // branches. Every DataResidencyHandler method has an IsDemoMode(c) short
-// circuit that returns via handlers.DemoResponse — a distinct branch and
+// circuit that returns via httputil.DemoResponse — a distinct branch and
 // distinct response shape ({"<key>": ..., "source": "demo"}). These tests
 // cover that branch for all 5 endpoints.
 

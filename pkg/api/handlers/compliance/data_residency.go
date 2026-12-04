@@ -2,7 +2,7 @@ package compliance
 
 import (
 	"github.com/gofiber/fiber/v2"
-	"github.com/kubestellar/console/pkg/api/handlers"
+	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
 	"github.com/kubestellar/console/pkg/compliance/residency"
 )
 
@@ -28,8 +28,8 @@ func (h *DataResidencyHandler) RegisterPublicRoutes(group fiber.Router) {
 // ListRules returns all configured residency rules.
 // GET /api/compliance/residency/rules
 func (h *DataResidencyHandler) ListRules(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "rules", h.engine.Rules())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "rules", h.engine.Rules())
 	}
 	return c.JSON(h.engine.Rules())
 }
@@ -37,7 +37,7 @@ func (h *DataResidencyHandler) ListRules(c *fiber.Ctx) error {
 // ListRegions returns all available region codes with labels.
 // GET /api/compliance/residency/regions
 func (h *DataResidencyHandler) ListRegions(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		type regionInfo struct {
 			Code  residency.Region `json:"code"`
 			Label string           `json:"label"`
@@ -47,7 +47,7 @@ func (h *DataResidencyHandler) ListRegions(c *fiber.Ctx) error {
 		for i, r := range regions {
 			result[i] = regionInfo{Code: r, Label: residency.RegionLabel(r)}
 		}
-		return handlers.DemoResponse(c, "regions", result)
+		return httputil.DemoResponse(c, "regions", result)
 	}
 
 	type regionInfo struct {
@@ -66,8 +66,8 @@ func (h *DataResidencyHandler) ListRegions(c *fiber.Ctx) error {
 // ListClusterRegions returns the cluster-to-region mapping.
 // GET /api/compliance/residency/clusters
 func (h *DataResidencyHandler) ListClusterRegions(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "clusterRegions", h.engine.ClusterRegions())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "clusterRegions", h.engine.ClusterRegions())
 	}
 	return c.JSON(h.engine.ClusterRegions())
 }
@@ -75,9 +75,9 @@ func (h *DataResidencyHandler) ListClusterRegions(c *fiber.Ctx) error {
 // ListViolations evaluates all rules and returns violations.
 // GET /api/compliance/residency/violations
 func (h *DataResidencyHandler) ListViolations(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		violations, _ := h.engine.Evaluate()
-		return handlers.DemoResponse(c, "violations", violations)
+		return httputil.DemoResponse(c, "violations", violations)
 	}
 	violations, _ := h.engine.Evaluate()
 	return c.JSON(violations)
@@ -86,8 +86,8 @@ func (h *DataResidencyHandler) ListViolations(c *fiber.Ctx) error {
 // GetSummary returns an overview of the data residency posture.
 // GET /api/compliance/residency/summary
 func (h *DataResidencyHandler) GetSummary(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "summary", h.engine.Summary())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "summary", h.engine.Summary())
 	}
 	return c.JSON(h.engine.Summary())
 }
