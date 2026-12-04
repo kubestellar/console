@@ -160,6 +160,8 @@ metrics:
     gpuDcgmErrorSeverity: warning
     websocketRejectionsFor: 10m
     websocketRejectionsSeverity: warning
+    authHardLockFor: 15m
+    authHardLockSeverity: warning
 
 ingress:
   enabled: false
