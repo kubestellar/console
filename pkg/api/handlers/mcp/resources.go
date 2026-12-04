@@ -12,7 +12,6 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"github.com/kubestellar/console/pkg/api/handlers"
 	"github.com/kubestellar/console/pkg/api/handlers/auth"
 	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
 
@@ -614,7 +613,7 @@ func (h *MCPHandlers) GetPodNetworkStats(c *fiber.Ctx) error {
 
 	var wg sync.WaitGroup
 	var mu sync.Mutex
-	allStats := make([]handlers.PodNetworkStats, 0, len(clusters)*8)
+	allStats := make([]PodNetworkStats, 0, len(clusters)*8)
 	var errTracker clusterErrorTracker
 
 	clusterCtx, clusterCancel := context.WithCancel(c.Context())
@@ -672,7 +671,7 @@ func (h *MCPHandlers) GetPodNetworkStats(c *fiber.Ctx) error {
 						continue
 					}
 
-					stat := handlers.PodNetworkStats{
+					stat := PodNetworkStats{
 						PodName:    pod.Name,
 						Namespace:  pod.Namespace,
 						Component:  component,
@@ -722,7 +721,7 @@ func fetchPodInterfaceStats(
 	ctx context.Context,
 	client kubernetes.Interface,
 	nodeName, podNamespace, podName string,
-) []handlers.InterfaceStats {
+) []InterfaceStats {
 	// Proxy request: GET /api/v1/nodes/{node}/proxy/stats/summary
 	raw, err := client.CoreV1().RESTClient().Get().
 		AbsPath(fmt.Sprintf("/api/v1/nodes/%s/proxy/stats/summary", nodeName)).
@@ -741,7 +740,7 @@ func fetchPodInterfaceStats(
 	// Find the target pod in the summary
 	for _, ps := range summary.Pods {
 		if ps.PodRef.Name == podName && ps.PodRef.Namespace == podNamespace && ps.Network != nil {
-			result := make([]handlers.InterfaceStats, 0, len(ps.Network.Interfaces))
+			result := make([]InterfaceStats, 0, len(ps.Network.Interfaces))
 			for _, iface := range ps.Network.Interfaces {
 				var rxBytes, txBytes int64
 				if iface.RxBytes != nil {
@@ -750,7 +749,7 @@ func fetchPodInterfaceStats(
 				if iface.TxBytes != nil {
 					txBytes = *iface.TxBytes
 				}
-				result = append(result, handlers.InterfaceStats{
+				result = append(result, InterfaceStats{
 					Name:    iface.Name,
 					RxBytes: rxBytes,
 					TxBytes: txBytes,
@@ -758,8 +757,8 @@ func fetchPodInterfaceStats(
 					// byte counters, not per-second rates. The frontend computes
 					// deltas between successive polls.  We provide a rough estimate
 					// here by dividing by the expected poll interval.
-					RxBytesPerSec: rxBytes / handlers.NetworkStatsPollIntervalSec,
-					TxBytesPerSec: txBytes / handlers.NetworkStatsPollIntervalSec,
+					RxBytesPerSec: rxBytes / NetworkStatsPollIntervalSec,
+					TxBytesPerSec: txBytes / NetworkStatsPollIntervalSec,
 				})
 			}
 			return result

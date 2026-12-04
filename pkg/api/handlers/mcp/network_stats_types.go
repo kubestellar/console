@@ -1,4 +1,4 @@
-package handlers
+package mcp
 
 // NetworkStatsPollIntervalSec is the expected frontend polling interval in seconds.
 // Used to estimate per-second rates from cumulative kubelet byte counters.
