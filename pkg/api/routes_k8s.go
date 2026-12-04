@@ -3,6 +3,7 @@ package api
 import (
 	"github.com/gofiber/fiber/v2"
 
+	"github.com/kubestellar/console/pkg/api/handlers"
 	k8shandlers "github.com/kubestellar/console/pkg/api/handlers/k8s"
 	"github.com/kubestellar/console/pkg/api/handlers/workloads"
 )
@@ -17,7 +18,15 @@ func (s *Server) setupK8sResourceRoutes(api fiber.Router, aiLimiter fiber.Handle
 	// topology handlers now register through the k8s domain registrar
 	// (#23725 slice 2b.6). Route order is preserved by the registrar so
 	// fiber's first-match semantics are unchanged.
-	k8shandlers.Register(api, s.k8sClient, s.hub)
+	k8shandlers.Register(api, handlers.Deps{
+		Store:               s.store,
+		Hub:                 s.hub,
+		K8sClient:           s.k8sClient,
+		PersistenceStore:    s.persistenceStore,
+		NotificationService: s.notificationService,
+		FailureTracker:      s.auth.failureTracker,
+		GitHubToken:         s.config.GitHubToken,
+	})
 
 	// Workload routes
 	workloadHandlers := workloads.NewWorkloadHandlers(s.k8sClient, s.hub, s.store)
