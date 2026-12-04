@@ -36,7 +36,9 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for how to submit issues, pull request
 
 ## Contributor Ladder Reviews
 
-The Maintainer Committee reviews project contributors for advancement on the [KubeStellar Contributor Ladder](https://github.com/kubestellar/kubestellar/blob/main/GOVERNANCE-CONSOLE.md#contributor-ladder) monthly. Each cycle's outcome is recorded in this section so the review is auditable and candidates can see where they stand.
+The Maintainer Committee reviews project contributors for advancement on the [KubeStellar Contributor Ladder](https://kubestellar.io/docs/contributing/contributor-ladder) monthly. Each cycle's outcome is recorded in this section so the review is auditable and candidates can see where they stand.
+
+The ladder criteria are maintained in [kubestellar/docs](https://github.com/kubestellar/docs/blob/main/docs/content/contributing/contributor_ladder.md) (`docs/content/contributing/contributor_ladder.md`) and rendered at the page linked above; the [governance file](https://github.com/kubestellar/kubestellar/blob/main/GOVERNANCE-CONSOLE.md#contributor-ladder) defines how this subproject applies them (Reviewer, Organization Member, and the other project-specific roles).
 
 ### Review record format
 
