@@ -128,7 +128,8 @@ describe('DeploymentTreeRow', () => {
     expect(mismatch.className).toContain('text-orange-400')
   })
 
-  it('caps the pod list and hides the toggle when a deployment has no pods', () => {
+  it('caps the pod list and renders a spacer instead of a chevron when a deployment has no pods', async () => {
+    const user = userEvent.setup()
     const many = Array.from({ length: 12 }, (_, i) => pod({ name: `p-${i}` }))
     const view = render(
       <DeploymentTreeRow dep={dep()} depPods={many} isExpanded onToggle={vi.fn()} onDeploymentClick={vi.fn()} onPodClick={vi.fn()} />,
@@ -137,9 +138,14 @@ describe('DeploymentTreeRow', () => {
     expect(screen.queryByText('p-11')).not.toBeInTheDocument()
     view.unmount()
 
-    const { container } = render(<DeploymentTreeRow dep={dep()} depPods={[]} isExpanded={false} onToggle={vi.fn()} onDeploymentClick={vi.fn()} onPodClick={vi.fn()} />)
+    const onToggle = vi.fn()
+    const { container } = render(<DeploymentTreeRow dep={dep()} depPods={[]} isExpanded={false} onToggle={onToggle} onDeploymentClick={vi.fn()} onPodClick={vi.fn()} />)
     expect(screen.queryByText(/pods/)).not.toBeInTheDocument()
-    // No pods: the toggle area renders an empty spacer instead of a chevron button
-    expect(container.querySelectorAll('button')).toHaveLength(1)
+    // No pods: the toggle button stays mounted but swaps its chevron for an empty spacer
+    const buttons = container.querySelectorAll('button')
+    expect(buttons).toHaveLength(2)
+    expect(buttons[0].querySelector('svg')).toBeNull() // spacer, not a chevron
+    await user.click(buttons[0])
+    expect(onToggle).not.toHaveBeenCalled()
   })
 })
