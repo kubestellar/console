@@ -4,8 +4,16 @@ import {
   getStellarState,
   getStellarNotifications,
   getStellarActions,
+  getStellarMissions,
+  getStellarTasks,
+  approveStellarAction,
+  rejectStellarAction,
+  askStellar,
+  markStellarNotificationRead,
+  getStellarDigest,
 } from '../stellar'
-import type { StellarOperationalState } from '../../types/stellar'
+import type { StellarAction, StellarNotification, StellarOperationalState } from '../../types/stellar'
+import type { AskResponse, UserProviderConfig } from '../stellar'
 
 // Mock the API module with hoisted mock variables to resolve reference issues
 const { mockApi } = vi.hoisted(() => ({
@@ -302,5 +310,184 @@ describe('Standalone wrapper functions', () => {
 
     await getStellarActions('pending', 20)
     expect(spy).toHaveBeenCalledWith('pending', 20)
+  })
+
+  it('getStellarMissions delegates to stellarApi.getMissions', async () => {
+    const spy = vi.spyOn(stellarApi, 'getMissions').mockResolvedValueOnce([])
+    await getStellarMissions(25)
+    expect(spy).toHaveBeenCalledWith(25)
+  })
+
+  it('getStellarTasks delegates to stellarApi.getTasks', async () => {
+    const spy = vi.spyOn(stellarApi, 'getTasks').mockResolvedValueOnce([])
+    await getStellarTasks()
+    expect(spy).toHaveBeenCalled()
+  })
+
+  it('approveStellarAction delegates to stellarApi.approveAction', async () => {
+    const spy = vi.spyOn(stellarApi, 'approveAction').mockResolvedValueOnce({} as StellarAction)
+    await approveStellarAction('action-1', 'token-1')
+    expect(spy).toHaveBeenCalledWith('action-1', 'token-1')
+  })
+
+  it('rejectStellarAction delegates to stellarApi.rejectAction', async () => {
+    const spy = vi.spyOn(stellarApi, 'rejectAction').mockResolvedValueOnce({} as StellarAction)
+    await rejectStellarAction('action-1', 'not needed')
+    expect(spy).toHaveBeenCalledWith('action-1', 'not needed')
+  })
+
+  it('askStellar delegates to stellarApi.ask with prompt and cluster', async () => {
+    const spy = vi.spyOn(stellarApi, 'ask').mockResolvedValueOnce({} as AskResponse)
+    await askStellar('summarize cluster', 'cluster-1')
+    expect(spy).toHaveBeenCalledWith({ prompt: 'summarize cluster', cluster: 'cluster-1' })
+  })
+
+  it('markStellarNotificationRead delegates to stellarApi.acknowledgeNotification', async () => {
+    const spy = vi.spyOn(stellarApi, 'acknowledgeNotification').mockResolvedValueOnce(undefined)
+    await markStellarNotificationRead('notif-1')
+    expect(spy).toHaveBeenCalledWith('notif-1')
+  })
+
+  it('getStellarDigest maps digest text onto overallHealth and stamps generatedAt/window', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-04T00:00:00Z'))
+    try {
+      const spy = vi.spyOn(stellarApi, 'getDigest').mockResolvedValueOnce({ digest: 'all clear', model: 'm1', provider: 'p1' })
+
+      const result = await getStellarDigest()
+      expect(spy).toHaveBeenCalled()
+      expect(result.overallHealth).toBe('all clear')
+      expect(result.generatedAt).toBe('2026-12-04T00:00:00.000Z')
+      expect(result.windowHours).toBe(24)
+      expect(result.incidents).toEqual([])
+      expect(result.changes).toEqual([])
+      expect(result.recommendedActions).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+// Helper to test void write endpoints: posts/deletes to an exact URL and propagates errors.
+// expectedBody defaults to the empty-object body the void POST endpoints send;
+// pass null for api.delete calls, which take no body argument at all.
+const testVoidWrite = (
+  name: string,
+  callEndpoint: () => Promise<void>,
+  expectedUrl: string,
+  mockFn: () => ReturnType<typeof vi.fn>,
+  expectedBody: Record<string, unknown> | null = {}
+) => {
+  describe(name, () => {
+    it('hits the exact endpoint on success', async () => {
+      mockFn().mockResolvedValueOnce({ data: {} })
+      await callEndpoint()
+      if (expectedBody === null) {
+        expect(mockFn()).toHaveBeenCalledWith(expectedUrl)
+      } else {
+        expect(mockFn()).toHaveBeenCalledWith(expectedUrl, expectedBody)
+      }
+    })
+
+    it('propagates errors', async () => {
+      mockFn().mockRejectedValueOnce(new Error('Write failed'))
+      await expect(callEndpoint()).rejects.toThrow('Write failed')
+    })
+  })
+}
+
+describe('stellarApi — notification lifecycle writes', () => {
+  testVoidWrite('acknowledgeNotification', () => stellarApi.acknowledgeNotification('notif-1'), '/api/stellar/notifications/notif-1/read', () => mockApi.post)
+
+  it('investigateNotification posts the investigation summary', async () => {
+    const expected = { id: 'notif-1' } as StellarNotification
+    mockApi.post.mockResolvedValueOnce({ data: expected })
+    await expect(stellarApi.investigateNotification('notif-1', 'checking kubelet')).resolves.toEqual(expected)
+    expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/notifications/notif-1/investigate', { investigationSummary: 'checking kubelet' })
+  })
+
+  it('resolveNotification posts the resolution note', async () => {
+    const expected = { id: 'notif-1' } as StellarNotification
+    mockApi.post.mockResolvedValueOnce({ data: expected })
+    await expect(stellarApi.resolveNotification('notif-1', 'restarted node')).resolves.toEqual(expected)
+    expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/notifications/notif-1/resolve', { resolutionNote: 'restarted node' })
+  })
+
+  it('dismissNotification posts the dismissal reason', async () => {
+    const expected = { id: 'notif-1' } as StellarNotification
+    mockApi.post.mockResolvedValueOnce({ data: expected })
+    await expect(stellarApi.dismissNotification('notif-1', 'stale')).resolves.toEqual(expected)
+    expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/notifications/notif-1/dismiss', { dismissalReason: 'stale' })
+  })
+})
+
+describe('stellarApi — task and action writes', () => {
+  testVoidWrite('updateTaskStatus', () => stellarApi.updateTaskStatus('task-1', 'done'), '/api/stellar/tasks/task-1/status', () => mockApi.post, { status: 'done' })
+
+  it('createAction posts the payload and returns the created action', async () => {
+    const payload = { description: 'scale up', actionType: 'scale', parameters: { replicas: 3 }, cluster: 'cluster-1' }
+    const expected = { id: 'action-9' } as StellarAction
+    mockApi.post.mockResolvedValueOnce({ data: expected })
+    await expect(stellarApi.createAction(payload)).resolves.toEqual(expected)
+    expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/actions', payload)
+  })
+})
+
+describe('stellarApi — provider management writes', () => {
+  it('createProvider posts the payload and returns the config', async () => {
+    const payload = { provider: 'openai', displayName: 'OpenAI', apiKey: 'sk-test', model: 'gpt-x', baseUrl: 'https://example.invalid' }
+    const expected = { id: 'provider-1' } as UserProviderConfig
+    mockApi.post.mockResolvedValueOnce({ data: expected })
+    await expect(stellarApi.createProvider(payload)).resolves.toEqual(expected)
+    expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/providers', payload)
+  })
+
+  it('testProvider posts to the test endpoint and returns the result', async () => {
+    const expected = { available: true, latencyMs: 42 }
+    mockApi.post.mockResolvedValueOnce({ data: expected })
+    await expect(stellarApi.testProvider('provider-1')).resolves.toEqual(expected)
+    expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/providers/provider-1/test', {})
+  })
+
+  testVoidWrite('deleteProvider', () => stellarApi.deleteProvider('provider-1'), '/api/stellar/providers/provider-1', () => mockApi.delete, null)
+
+  testVoidWrite('setDefaultProvider', () => stellarApi.setDefaultProvider('provider-1'), '/api/stellar/providers/provider-1/default', () => mockApi.post)
+})
+
+describe('stellarApi — watch writes', () => {
+  testVoidWrite('resolveWatch', () => stellarApi.resolveWatch('watch-1'), '/api/stellar/watches/watch-1/resolve', () => mockApi.post)
+
+  testVoidWrite('dismissWatch', () => stellarApi.dismissWatch('watch-1'), '/api/stellar/watches/watch-1', () => mockApi.delete, null)
+
+  it('snoozeWatch posts the snooze duration', async () => {
+    mockApi.post.mockResolvedValueOnce({ data: {} })
+    await stellarApi.snoozeWatch('watch-1', 30)
+    expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/watches/watch-1/snooze', { minutes: 30 })
+  })
+})
+
+describe('stellarApi — solves and activity reads', () => {
+  it('listSolves returns items on success', async () => {
+    const items = [{ id: 'solve-1' }]
+    mockApi.get.mockResolvedValueOnce({ data: { items } })
+    await expect(stellarApi.listSolves()).resolves.toEqual(items)
+    expect(mockApi.get).toHaveBeenCalledWith('/api/stellar/solves?limit=100')
+  })
+
+  it('listSolves returns empty array on auth error', async () => {
+    mockApi.get.mockRejectedValueOnce(makeAuthError('Unauthenticated'))
+    await expect(stellarApi.listSolves()).resolves.toEqual([])
+  })
+
+  it('listActivity returns items on success', async () => {
+    const items = [{ id: 'activity-1' }]
+    mockApi.get.mockResolvedValueOnce({ data: { items } })
+    await expect(stellarApi.listActivity(25)).resolves.toEqual(items)
+    expect(mockApi.get).toHaveBeenCalledWith('/api/stellar/activity?limit=25')
+  })
+
+  it('listActivity returns empty array on non-auth error', async () => {
+    mockApi.get.mockRejectedValueOnce(new Error('Fatal'))
+    await expect(stellarApi.listActivity()).resolves.toEqual([])
   })
 })
