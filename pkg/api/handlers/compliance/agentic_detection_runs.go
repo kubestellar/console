@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/kubestellar/console/pkg/api/handlers"
+	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
 	"github.com/kubestellar/console/pkg/client"
 )
 
@@ -90,14 +90,14 @@ type DetectionRunIssue struct {
 
 // GetDetectionRuns returns detection runs from the active detection tracking issue.
 func (h *AgenticDetectionRunsHandler) GetDetectionRuns(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "agentic-detection-runs", GetDemoDetectionRuns())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "agentic-detection-runs", GetDemoDetectionRuns())
 	}
 
 	runs, err := h.fetchDetectionRuns(c.UserContext())
 	if err != nil {
 		slog.Error("[AgenticDetectionRuns] Failed to fetch detection runs", "error", err)
-		return handlers.DemoResponse(c, "agentic-detection-runs", GetDemoDetectionRuns())
+		return httputil.DemoResponse(c, "agentic-detection-runs", GetDemoDetectionRuns())
 	}
 
 	return c.JSON(runs)

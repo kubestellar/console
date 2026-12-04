@@ -8,7 +8,6 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"github.com/kubestellar/console/pkg/api/handlers"
 	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
 	"github.com/kubestellar/console/pkg/api/handlers/mcp"
 	"github.com/kubestellar/console/pkg/safego"
@@ -26,12 +25,12 @@ func (h *GitOpsHandlers) StreamHelmReleases(c *fiber.Ctx) error {
 		}
 	}
 
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return mcp.StreamDemoSSE(c, "releases", getDemoHelmReleasesForStreaming())
 	}
 
 	if h.k8sClient == nil {
-		return handlers.ErrNoClusterAccess(c)
+		return httputil.ErrNoClusterAccess(c)
 	}
 
 	requestCtx := c.UserContext()

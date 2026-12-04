@@ -5,7 +5,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"github.com/kubestellar/console/pkg/api/handlers"
+	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
 
 	"github.com/kubestellar/console/pkg/k8s"
 )
@@ -13,8 +13,8 @@ import (
 // GetGPUNodes returns nodes with GPU resources
 func (h *MCPHandlers) GetGPUNodes(c *fiber.Ctx) error {
 	// Demo mode: return demo data immediately
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "nodes", GetDemoGPUNodes())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "nodes", GetDemoGPUNodes())
 	}
 
 	cluster := c.Query("cluster")
@@ -50,13 +50,13 @@ func (h *MCPHandlers) GetGPUNodes(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"nodes": nodes, "source": "k8s"})
 	}
 
-	return handlers.ErrNoClusterAccess(c)
+	return httputil.ErrNoClusterAccess(c)
 }
 
 // GetGPUNodeHealth returns proactive health check results for GPU nodes
 func (h *MCPHandlers) GetGPUNodeHealth(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "nodes", GetDemoGPUNodeHealth())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "nodes", GetDemoGPUNodeHealth())
 	}
 
 	cluster := c.Query("cluster")
@@ -91,12 +91,12 @@ func (h *MCPHandlers) GetGPUNodeHealth(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"nodes": nodes, "source": "k8s"})
 	}
 
-	return handlers.ErrNoClusterAccess(c)
+	return httputil.ErrNoClusterAccess(c)
 }
 
 // GetGPUHealthCronJobStatus returns the installation status of the GPU health CronJob
 func (h *MCPHandlers) GetGPUHealthCronJobStatus(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return c.JSON(fiber.Map{"status": k8s.GPUHealthCronJobStatus{CanInstall: true}})
 	}
 
@@ -109,7 +109,7 @@ func (h *MCPHandlers) GetGPUHealthCronJobStatus(c *fiber.Ctx) error {
 	}
 
 	if h.k8sClient == nil {
-		return handlers.ErrNoClusterAccess(c)
+		return httputil.ErrNoClusterAccess(c)
 	}
 
 	ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
@@ -133,7 +133,7 @@ func (h *MCPHandlers) GetGPUHealthCronJobStatus(c *fiber.Ctx) error {
 // GetGPUHealthCronJobResults returns the latest health check results from the ConfigMap.
 // This is the endpoint used by the AlertsContext to evaluate gpu_health_cronjob conditions.
 func (h *MCPHandlers) GetGPUHealthCronJobResults(c *fiber.Ctx) error {
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return c.JSON(fiber.Map{"results": []k8s.GPUHealthCheckResult{}})
 	}
 
@@ -146,7 +146,7 @@ func (h *MCPHandlers) GetGPUHealthCronJobResults(c *fiber.Ctx) error {
 	}
 
 	if h.k8sClient == nil {
-		return handlers.ErrNoClusterAccess(c)
+		return httputil.ErrNoClusterAccess(c)
 	}
 
 	ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
@@ -162,8 +162,8 @@ func (h *MCPHandlers) GetGPUHealthCronJobResults(c *fiber.Ctx) error {
 // GetNVIDIAOperatorStatus returns NVIDIA GPU and Network operator status
 func (h *MCPHandlers) GetNVIDIAOperatorStatus(c *fiber.Ctx) error {
 	// Demo mode: return demo data immediately
-	if handlers.IsDemoMode(c) {
-		return handlers.DemoResponse(c, "operators", GetDemoNVIDIAOperatorStatus())
+	if httputil.IsDemoMode(c) {
+		return httputil.DemoResponse(c, "operators", GetDemoNVIDIAOperatorStatus())
 	}
 
 	cluster := c.Query("cluster")
@@ -203,5 +203,5 @@ func (h *MCPHandlers) GetNVIDIAOperatorStatus(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"operators": []*k8s.NVIDIAOperatorStatus{status}, "source": "k8s"})
 	}
 
-	return handlers.ErrNoClusterAccess(c)
+	return httputil.ErrNoClusterAccess(c)
 }

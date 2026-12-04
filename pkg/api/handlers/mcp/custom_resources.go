@@ -9,7 +9,6 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"github.com/kubestellar/console/pkg/api/handlers"
 	"github.com/kubestellar/console/pkg/api/handlers/auth"
 	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
 	"github.com/kubestellar/console/pkg/safego"
@@ -64,7 +63,7 @@ func (h *MCPHandlers) GetCustomResources(c *fiber.Ctx) error {
 		return err
 	}
 
-	if handlers.IsDemoMode(c) {
+	if httputil.IsDemoMode(c) {
 		return c.JSON(CustomResourceResponse{Items: []CustomResourceItem{}, IsDemoData: true})
 	}
 
