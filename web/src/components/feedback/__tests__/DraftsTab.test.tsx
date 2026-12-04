@@ -273,7 +273,7 @@ describe('DraftsTab — recently deleted', () => {
       recentlyDeletedDrafts: [DELETED_DRAFT],
       recentlyDeletedCount: 1,
     })
-    await user.click(screen.getByText(/Recently Deleted \(1\)/i).closest('button')!)
+    await user.click(screen.getByRole('button', { name: /^Recently Deleted$/i }))
     expect(screen.getByText(/Restore/i)).toBeInTheDocument()
   })
 
@@ -283,8 +283,8 @@ describe('DraftsTab — recently deleted', () => {
       recentlyDeletedDrafts: [DELETED_DRAFT],
       recentlyDeletedCount: 1,
     })
-    // Expand first
-    await user.click(screen.getByText(/Recently Deleted \(1\)/i).closest('button')!)
+    // Expand first (the disclosure header is a div with role="button")
+    await user.click(screen.getByRole('button', { name: /^Recently Deleted$/i }))
     await user.click(screen.getByRole('button', { name: /restore/i }))
     expect(props.onRestoreDeletedDraft).toHaveBeenCalledWith('draft-3')
     expect(props.showToast).toHaveBeenCalledWith('Draft restored', 'success')

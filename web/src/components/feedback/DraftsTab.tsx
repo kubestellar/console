@@ -201,6 +201,7 @@ export function DraftsTab({
               role="button"
               tabIndex={0}
               aria-expanded={recentlyDeletedOpen}
+              aria-label={t('drafts.recentlyDeleted', 'Recently Deleted')}
               onClick={() => setRecentlyDeletedOpen(prev => !prev)}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setRecentlyDeletedOpen(prev => !prev) } }}
               className={cn('flex w-full items-center justify-between p-2 text-muted-foreground transition-colors hover:bg-secondary/20 cursor-pointer', TOUCH_TARGET_HEIGHT_CLASS)}

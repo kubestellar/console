@@ -83,7 +83,9 @@ async function openEmptyAllConfirmation() {
     recentlyDeletedCount: 1,
   })
 
-  await user.click(screen.getByText(/Recently Deleted \(1\)/i).closest('button')!)
+  // The disclosure header is a div with role="button" (its aria-label is
+  // "Recently Deleted"), so query it by role instead of closest('button').
+  await user.click(screen.getByRole('button', { name: /^Recently Deleted$/i }))
   await user.click(screen.getByRole('button', { name: /^Empty All$/i }))
 
   return screen.getByRole('group')
