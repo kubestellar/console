@@ -15,14 +15,10 @@ import {
   getDriftSeverityStyle,
   getChangeTypeStyle,
 } from './drift-drilldown'
-import {
-  DriftDrillDownHeader,
-  DriftTabBar,
-  DriftOverviewTab,
-  DriftChangesTab,
-  DriftDiffTab,
-  DriftAITab,
-} from './DriftDrillDown.parts'
+import { DriftDrillDownHeader, DriftTabBar } from './DriftDrillDown.layout'
+import { DriftOverviewTab } from './DriftDrillDown.overview'
+import { DriftChangesTab, DriftDiffTab } from './DriftDrillDown.changes'
+import { DriftAITab } from './DriftDrillDown.ai'
 import { useDriftDrillDown } from './useDriftDrillDown'
 
 export function DriftDrillDown({ data }: Props) {

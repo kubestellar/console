@@ -2,7 +2,7 @@ import React from 'react'
 import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { DriftChangesTab } from './DriftDrillDown.parts'
+import { DriftChangesTab } from './DriftDrillDown.changes'
 import type { DriftChange } from './drift-drilldown'
 
 describe('DriftChangesTab keyboard navigation', () => {

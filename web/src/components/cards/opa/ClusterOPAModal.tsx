@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useId, type KeyboardEvent } from 'react'
-import { Shield, ExternalLink, Plus, FileCode, LayoutTemplate, Sparkles, Copy } from 'lucide-react'
+import { Shield, ExternalLink, Plus, FileCode, LayoutTemplate, Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../ui/Button'
 import { BaseModal, useModalState } from '../../../lib/modals'
@@ -7,11 +7,11 @@ import { kubectlProxy } from '../../../lib/kubectlProxy'
 import { useToast } from '../../ui/Toast'
 import type { Policy, Violation, StartMissionFn } from './types'
 import { POLICY_TEMPLATES } from './types'
-import { copyToClipboard } from '../../../lib/clipboard'
 import { KUBECTL_MEDIUM_TIMEOUT_MS, KUBECTL_EXTENDED_TIMEOUT_MS } from '../../../lib/constants/network'
 import { OPAPoliciesTab, OPAViolationsTab } from './ClusterOPAModal.tabs'
 import { OPATemplatePickerModal, OPADeletePolicyModal } from './ClusterOPAModal.dialogs'
 import { buildCreatePolicyWithAIMission, buildEditPolicyWithAIMission } from './ClusterOPAModal.missions'
+import { OPAYamlEditorModal } from './OPAYamlEditorModal'
 
 // Tab type for ClusterOPAModal
 type OPAModalTab = 'policies' | 'violations'
@@ -357,54 +357,15 @@ Please proceed with applying this policy.`,
         onSelectTemplate={handleUseTemplate}
       />
 
-      {/* YAML Editor Modal */}
-      <BaseModal isOpen={showYamlEditor} onClose={() => setShowYamlEditor(false)} size="lg">
-        <BaseModal.Header
-          title={editingPolicy ? `Edit: ${editingPolicy.name}` : 'Create Policy'}
-          description="Edit the YAML and apply to cluster"
-          icon={FileCode}
-          onClose={() => setShowYamlEditor(false)}
-          showBack={false}
-        />
-        <BaseModal.Content className="overflow-visible">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-y-2 text-xs">
-              <span className="text-muted-foreground">YAML will be applied to: <span className="text-foreground">{clusterName}</span></span>
-              <button
-                onClick={() => copyToClipboard(yamlContent)}
-                className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <Copy className="w-3 h-3" />
-                Copy
-              </button>
-            </div>
-            <textarea
-              value={yamlContent}
-              onChange={(e) => setYamlContent(e.target.value)}
-              className="w-full h-[60vh] p-3 bg-secondary/50 border border-border rounded-lg font-mono text-sm text-foreground resize-none focus:outline-hidden focus:ring-1 focus:ring-purple-500/50"
-              placeholder="# Paste or write your ConstraintTemplate and Constraint YAML here..."
-              spellCheck={false}
-            />
-          </div>
-        </BaseModal.Content>
-        <BaseModal.Footer>
-          <Button
-            variant="ghost"
-            size="lg"
-            onClick={() => setShowYamlEditor(false)}
-          >
-            Cancel
-          </Button>
-          <div className="flex-1" />
-          <button
-            onClick={handleApplyYaml}
-            disabled={!yamlContent.trim() || yamlContent.startsWith('# Loading')}
-            className="px-4 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            Apply
-          </button>
-        </BaseModal.Footer>
-      </BaseModal>
+      <OPAYamlEditorModal
+        isOpen={showYamlEditor}
+        onClose={() => setShowYamlEditor(false)}
+        clusterName={clusterName}
+        editingPolicy={editingPolicy}
+        yamlContent={yamlContent}
+        onChange={setYamlContent}
+        onApply={handleApplyYaml}
+      />
 
       {/* Delete Confirmation Modal */}
       <OPADeletePolicyModal
