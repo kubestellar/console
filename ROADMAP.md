@@ -70,7 +70,7 @@ This milestone crystallizes the near-term roadmap items into a cohesive theme: e
 
 - **i18n completeness** — Eliminate all hardcoded English strings; prepare for community localization contributions. Largely delivered: 9 locales shipped (`de`, `en`, `es`, `fr`, `hi`, `it`, `ja`, `pt`, `zh`) with lazy-loaded locale bundles and an i18n compliance E2E spec. Remaining work is string-coverage polish, tracked by the recurring Auto-QA i18n findings.
 - **Accessibility audit** — Replace remaining `window.confirm()` dialogs, add ARIA labels, keyboard navigation for all interactive elements. In progress: keyboard activation for card rows, drilldowns, cluster clickables, and dropdown menus landed 2026-12-01; Auto-QA ARIA and modal-safety findings track the remainder.
-- **GA4 UX funnel** — Measure conversion from landing to agent install to first mission; identify and fix drop-off points. Remaining.
+- **GA4 UX funnel** — Measure conversion from landing to agent install to first mission; identify and fix drop-off points. In progress: the funnel stages, per-stage GA4 query basis, and derived conversion rates are defined in `docs/ADOPTION-METRICS.md` ("UX Funnel"); the remaining work is filling the `_TBD_` values from GA4 and acting on the drop-off points they show.
 - **Component consistency** — Migrate remaining raw HTML elements to shared UI components (Button, Modal, Dialog); standardize modal visibility patterns. In progress; tracked by Auto-QA component-pattern findings.
 
 ### Community Health
