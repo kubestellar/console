@@ -21,6 +21,9 @@ on:
       - 'scripts/__tests__/check-go-ratchet-orphans.test.sh'
       - 'scripts/check-go-ratchet-completeness.sh'
       - 'scripts/__tests__/check-go-ratchet-completeness.test.sh'
+      - 'scripts/check-g204-ledger.sh'
+      - 'scripts/__tests__/check-g204-ledger.test.sh'
+      - '.github/gosec-g204-sites.txt'
   push:
     branches: [main]
     paths:
@@ -37,6 +40,9 @@ on:
       - 'scripts/__tests__/check-go-ratchet-orphans.test.sh'
       - 'scripts/check-go-ratchet-completeness.sh'
       - 'scripts/__tests__/check-go-ratchet-completeness.test.sh'
+      - 'scripts/check-g204-ledger.sh'
+      - 'scripts/__tests__/check-g204-ledger.test.sh'
+      - '.github/gosec-g204-sites.txt'
   workflow_dispatch:
 
 # Cancel superseded runs on the same PR/branch so we don't queue stale work.
@@ -96,6 +102,28 @@ jobs:
             "$GO_PACKAGE_COVERAGE_RATCHET_FILE" \
             pkg cmd \
             --strict
+
+      - name: Check G204 exec-site ledger
+        # Fails if any non-test exec.Command / exec.CommandContext site
+        # under pkg/ cmd/ internal/ is missing from
+        # .github/gosec-g204-sites.txt, or a ledger entry has gone stale
+        # (site moved or deleted). Repo policy (kubestellar/kubestellar-mcp#1399
+        # ruling, option A; console#25269): every exec site that places a
+        # user-controlled string into a subprocess argv element must pass a
+        # named validator and be ledgered. gosec cannot see the validators
+        # (and runs only in the nightly suite); this gate makes the ledger
+        # the enforced invariant at review time.
+        run: |
+          chmod +x scripts/check-g204-ledger.sh
+          ./scripts/check-g204-ledger.sh \
+            .github/gosec-g204-sites.txt --strict
+
+      - name: Run G204 ledger behavior tests
+        # Regression suite for the ledger gate itself (ported from
+        # kubestellar-mcp#1416): listed sites pass, a new unlisted site
+        # fails, a moved line fails as missing+stale, a deleted site's
+        # entry goes stale, and _test.go/testdata sites stay excluded.
+        run: bash scripts/__tests__/check-g204-ledger.test.sh
 
       - name: Check Go coverage ratchet
         run: |

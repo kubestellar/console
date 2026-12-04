@@ -1,0 +1,94 @@
+# G204 exec-site ledger (console#25269, ruling option A on
+# kubestellar/kubestellar-mcp#1399).
+#
+# Repo-wide written policy: any handler that places a user-controlled string
+# into a subprocess argv element must pass it through a named validator
+# before it reaches exec.CommandContext, and every such exec site is
+# ledgered here.
+#
+# Format: <file>:<line> <call-name> <validator-refs>
+#   file           - repository-relative path of the exec site
+#   line           - the line carrying the exec.CommandContext / exec.Command call
+#   call-name      - the subprocess being run (git / kubectl / helm / argocd / ...)
+#   validator-refs - the named validators (or const-argv status) guarding every
+#                    user-controlled argv element at that site — what the
+#                    reviewer signed off on; gosec's G204 cannot see these
+#
+# Lines beginning with # and blank lines are ignored.
+#
+# Enforced by scripts/check-g204-ledger.sh --strict (go-test.yml). A NEW
+# exec site under pkg/ cmd/ internal/ that is not listed here fails CI
+# until a maintainer reviews it and its validators land in this file. A
+# MOVED site (line change) also fails, so entries stay pinned to real code.
+#
+# Mirrors .github/go-package-coverage-ratchet.txt's ratchet pattern and
+# kubestellar/kubestellar-mcp#1416 (the reference implementation of the
+# same ruling): unreviewed sites cannot merge silently.
+#
+# Annotation vocabulary:
+#   const-argv            - no user-controlled element; argv is entirely literals
+#   prompt-behind--       - LLM/user prompt is passed after a literal "--" flag
+#                           terminator so it cannot be parsed as a flag (CWE-88)
+#   validate<Name>        - a named validator runs on every user-controlled
+#                           element before the call (see the cited source)
+cmd/watcher/main.go:44 git const-argv (rev-parse HEAD; repo-local)
+pkg/agent/kube/discovery.go:456 minikube validateGitopsName-not-required; name from minikubeProfileNameRegexp over local minikube output, not user input
+pkg/agent/providers/provider_antigravity.go:125 antigravity const-argv (--version probe)
+pkg/agent/providers/provider_antigravity.go:180 antigravity prompt-behind-- ("-p", prompt per CWE-88 #17003)
+pkg/agent/providers/provider_antigravity.go:56 antigravity const-argv (--version probe)
+pkg/agent/providers/provider_bob.go:109 bob const-argv (--version probe)
+pkg/agent/providers/provider_bob.go:207 bob prompt-behind-- ("--", fullPrompt per CWE-88 #17003)
+pkg/agent/providers/provider_claudecode.go:241 claudecode const-argv (--version probe)
+pkg/agent/providers/provider_claudecode.go:470 claudecode prompt-behind-- (args built with "--" terminator)
+pkg/agent/providers/provider_claudecode.go:662 claudecode prompt-behind-- ("--", analysisPrompt per CWE-88 #17016)
+pkg/agent/providers/provider_codex.go:59 codex const-argv (--version probe)
+pkg/agent/providers/provider_copilotcli.go:129 gh const-argv (auth token probe)
+pkg/agent/providers/provider_copilotcli.go:269 copilotcli prompt-behind-- ("--", prompt per CWE-88)
+pkg/agent/providers/provider_copilotcli.go:64 copilotcli const-argv (--version probe)
+pkg/agent/providers/provider_geminicli.go:57 geminicli const-argv (--version probe)
+pkg/agent/providers/provider_goose.go:121 goose prompt-behind-value-flag ("-t", prompt)
+pkg/agent/providers/provider_goose.go:68 goose const-argv (--version probe)
+pkg/agent/server_argocd.go:150 argocd validateHelmK8sName(appName,cluster,namespace)
+pkg/agent/server_gitops.go:165 kubectl validateHelmK8sName(cluster,namespace)+validateGitopsPath(path)
+pkg/agent/server_gitops.go:293 kubectl validateHelmK8sName(cluster,namespace)+validateGitopsPath(path)+"--"-separator-before-manifestPath
+pkg/agent/server_gitops_clone.go:193 git validateGitopsRepoURL+validateGitopsBranchName+"--"-separator
+pkg/agent/server_gitops_clone.go:195 git validateGitopsRepoURL+"--"-separator
+pkg/agent/server_helm.go:222 helm validateHelmK8sName(release,namespace,cluster)
+pkg/agent/server_helm.go:295 helm validateHelmK8sName(release,namespace,cluster)
+pkg/agent/server_helm.go:392 helm validateHelmK8sName+validateHelmChartArg+validateHelmChartHost+validateHelmChartVersion
+pkg/agent/server_helm.go:418 helm same-validation-as-392 (values via temp-file -f, rebuilt cmd)
+pkg/agent/server_http.go:304 lsof const-argv (port from resolveBackendPort)
+pkg/agent/server_http.go:419 go const-argv (dev-mode restart)
+pkg/agent/server_http.go:427 console-binary resolveConsoleBinary (no argv elements)
+pkg/agent/server_ops_predictions.go:362 terminal-notifier const-argv-plus-server-side-strings (title/message from device tracker)
+pkg/agent/server_ops_predictions.go:388 osascript appleScript-sanitize (backslash+quote escaping, #7238)
+pkg/agent/updater/build.go:39 bash const-argv (repoPath startup-oauth.sh, #nosec annotated)
+pkg/agent/updater/build_helpers.go:110 npm const-argv (run build)
+pkg/agent/updater/build_helpers.go:137 go const-argv (build console)
+pkg/agent/updater/build_helpers.go:151 go const-argv (build kc-agent)
+pkg/agent/updater/build_helpers.go:190 generic runBuildCmd const-argv-callers (npm/go/git only, update pipeline)
+pkg/agent/updater/build_helpers.go:48 npm const-argv (cache clean)
+pkg/agent/updater/build_helpers.go:85 npm const-argv (install)
+pkg/agent/updater/build_helpers.go:96 npm const-argv (cache clean)
+pkg/agent/updater/execute.go:333 git release.TagName from GitHub API compare (semver-validated upstream)
+pkg/agent/updater/execute.go:346 git release.TagName from GitHub API compare (semver-validated upstream)
+pkg/agent/updater/git.go:22 git const-argv (status)
+pkg/agent/updater/git.go:36 git const-argv (pull)
+pkg/agent/updater/git.go:59 git const-argv (stash push)
+pkg/agent/updater/git.go:75 git const-argv (stash pop)
+pkg/agent/updater/git.go:92 git sha from git-rev-parse output (repo-local)
+pkg/agent/updater/helpers.go:159 git const-argv (rev-parse toplevel)
+pkg/agent/updater/helpers.go:173 git const-argv (rev-parse HEAD)
+pkg/agent/updater/helpers.go:213 git const-argv (fetch origin main)
+pkg/agent/updater/helpers.go:220 git const-argv (rev-parse origin/main)
+pkg/api/handlers/feedback/github_helpers.go:156 git const-argv (rev-parse HEAD)
+pkg/api/handlers/gitops/argo.go:108 helm validateK8sName(cluster,release,namespace) (helm history path)
+pkg/api/handlers/gitops/argo.go:49 helm validateK8sName(cluster,release,namespace) at handler entry
+pkg/api/handlers/gitops/handler.go:532 helm validateK8sName(cluster) at ListHelmReleases/StreamHelmReleases entry; cluster-from-kubeconfig-otherwise
+pkg/api/handlers/gitops/handler.go:633 kubectl validateK8sName(cluster) at ListKustomizations entry; cluster-from-kubeconfig-otherwise
+pkg/api/handlers/gitops/operators.go:434 kubectl validateK8sName(cluster) at ListOperators/StreamOperators entry; cluster-from-kubeconfig-otherwise
+pkg/api/handlers/gitops/subscriptions.go:246 kubectl validateK8sName(cluster) at subscriptions entry; cluster-from-kubeconfig-otherwise
+pkg/api/handlers/proxy/youtube.go:233 yt-dlp const-argv (playlistID is a repo constant; URL built by fmt)
+pkg/api/startup.go:438 git const-argv (rev-parse HEAD)
+pkg/api/startup.go:451 git const-argv (log -1)
+pkg/mcp/client.go:179 mcp-binary-path env-config-or-LookPath (bridge config; args const --mcp-server/--kubeconfig)
