@@ -320,7 +320,11 @@ jobs:
         run: goreleaser release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          # Withhold the tap token on nightly releases so GoReleaser's
+          # skip_upload check in .goreleaser.yaml skips the Homebrew
+          # publish: a nightly must not overwrite the stable
+          # Formula/kc-agent.rb (kubestellar/homebrew-tap#423).
+          HOMEBREW_TAP_TOKEN: ${{ needs.determine_version.outputs.release_type != 'nightly' && secrets.HOMEBREW_TAP_TOKEN || '' }}
           RELEASE_NAME: ${{ needs.determine_version.outputs.release_name }}
 
       - name: Attest GoReleaser binary artifacts
