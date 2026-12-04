@@ -3,8 +3,7 @@ package k8s
 import (
 	"github.com/gofiber/fiber/v2"
 
-	"github.com/kubestellar/console/pkg/api/transport"
-	k8sclient "github.com/kubestellar/console/pkg/k8s"
+	"github.com/kubestellar/console/pkg/api/handlers"
 )
 
 // Register wires the MCS, Gateway API, CRD, Lima, ServiceExport,
@@ -20,14 +19,8 @@ import (
 // and are stored on the server's background group, which is not a concern
 // this registrar carries. They stay wired directly in
 // setupK8sResourceRoutes.
-//
-// The signature is domain-local (not handlers.Registrar) because the
-// parent pkg/api/handlers package still imports this subpackage via
-// shared_types.go and demo_data.go, so this subpackage cannot import the
-// parent's Deps/Registrar types without an import cycle. Slice 2c
-// collapses all domain registrars onto a single shared signature.
-func Register(router fiber.Router, k8sClient *k8sclient.MultiClusterClient, hub *transport.Hub) {
-	mcsHandlers := NewMCSHandlers(k8sClient, hub)
+func Register(router fiber.Router, deps handlers.Deps) {
+	mcsHandlers := NewMCSHandlers(deps.K8sClient, deps.Hub)
 	router.Get("/mcs/status", mcsHandlers.GetMCSStatus)
 	router.Get("/mcs/exports", mcsHandlers.ListServiceExports)
 	router.Get("/mcs/exports/:cluster/:namespace/:name", mcsHandlers.GetServiceExport)
@@ -35,25 +28,25 @@ func Register(router fiber.Router, k8sClient *k8sclient.MultiClusterClient, hub 
 	router.Get("/mcs/imports", mcsHandlers.ListServiceImports)
 	router.Get("/mcs/imports/:cluster/:namespace/:name", mcsHandlers.GetServiceImport)
 
-	gatewayHandlers := NewGatewayHandlers(k8sClient, hub)
+	gatewayHandlers := NewGatewayHandlers(deps.K8sClient, deps.Hub)
 	router.Get("/gateway/status", gatewayHandlers.GetGatewayAPIStatus)
 	router.Get("/gateway/gateways", gatewayHandlers.ListGateways)
 	router.Get("/gateway/gateways/:cluster/:namespace/:name", gatewayHandlers.GetGateway)
 	router.Get("/gateway/httproutes", gatewayHandlers.ListHTTPRoutes)
 	router.Get("/gateway/httproutes/:cluster/:namespace/:name", gatewayHandlers.GetHTTPRoute)
 
-	crdHandlers := NewCRDHandlers(k8sClient)
+	crdHandlers := NewCRDHandlers(deps.K8sClient)
 	router.Get("/crds", crdHandlers.ListCRDs)
 
-	limaHandlers := NewLimaHandlers(k8sClient)
+	limaHandlers := NewLimaHandlers(deps.K8sClient)
 	router.Get("/lima", limaHandlers.ListLima)
 
-	svcExportHandlers := NewServiceExportHandlers(k8sClient)
+	svcExportHandlers := NewServiceExportHandlers(deps.K8sClient)
 	router.Get("/service-exports", svcExportHandlers.ListServiceExports)
 
-	webhookHandlers := NewWebhookHandlers(k8sClient)
+	webhookHandlers := NewWebhookHandlers(deps.K8sClient)
 	router.Get("/admission-webhooks", webhookHandlers.ListWebhooks)
 
-	topologyHandlers := NewTopologyHandlers(k8sClient, hub)
+	topologyHandlers := NewTopologyHandlers(deps.K8sClient, deps.Hub)
 	router.Get("/topology", topologyHandlers.GetTopology)
 }
