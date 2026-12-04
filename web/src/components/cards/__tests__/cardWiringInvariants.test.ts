@@ -63,7 +63,7 @@ const DESCRIPTOR_REGISTRY_FILE = 'cardDescriptors.registry.ts'
  * place. Covered as a group: their shared renderer satisfies both
  * invariants by construction.
  */
-const UNIFIED_RENDERER = '../../../lib/unified/card/UnifiedCard'
+const UNIFIED_RENDERER = '../../lib/unified/card/UnifiedCard'
 
 function read(filePath: string): string {
   return readFileSync(filePath, 'utf8')
@@ -207,13 +207,17 @@ function collectCardSources(): CardSource[] {
       if (!entry || entry[2].startsWith('//')) continue
       const [cardType, value] = [entry[1], entry[2].trim()]
       if (seen.has(cardType)) continue
-      seen.add(cardType)
 
       let importPath: string | undefined
       if (/^[A-Za-z_]\w*$/.test(value)) {
         importPath = lazyImports.get(value) ?? directImports.get(value)
       } else {
-        importPath = value.match(/safeLazy\(\(\)\s*=>\s*import\('([^']+)'\)/)?.[1]
+        // The inline form may carry a displayName second argument
+        // (`safeLazy(() => import('../X'), 'XContent')`); the import path is
+        // the first argument either way.
+        importPath =
+          value.match(/safeLazy\(\(\)\s*=>\s*import\('([^']+)'\),/)?.[1] ??
+          value.match(/safeLazy\(\(\)\s*=>\s*import\('([^']+)'\)\)/)?.[1]
       }
       if (!importPath) continue
 
