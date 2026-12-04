@@ -368,18 +368,25 @@ describe('Standalone wrapper functions', () => {
   })
 })
 
-// Helper to test void write endpoints: posts/deletes to an exact URL and propagates errors
+// Helper to test void write endpoints: posts/deletes to an exact URL and propagates errors.
+// expectedBody defaults to the empty-object body the void POST endpoints send;
+// pass null for api.delete calls, which take no body argument at all.
 const testVoidWrite = (
   name: string,
   callEndpoint: () => Promise<void>,
   expectedUrl: string,
-  mockFn: () => ReturnType<typeof vi.fn>
+  mockFn: () => ReturnType<typeof vi.fn>,
+  expectedBody: Record<string, unknown> | null = {}
 ) => {
   describe(name, () => {
     it('hits the exact endpoint on success', async () => {
       mockFn().mockResolvedValueOnce({ data: {} })
       await callEndpoint()
-      expect(mockFn()).toHaveBeenCalledWith(expectedUrl, {})
+      if (expectedBody === null) {
+        expect(mockFn()).toHaveBeenCalledWith(expectedUrl)
+      } else {
+        expect(mockFn()).toHaveBeenCalledWith(expectedUrl, expectedBody)
+      }
     })
 
     it('propagates errors', async () => {
@@ -415,7 +422,7 @@ describe('stellarApi — notification lifecycle writes', () => {
 })
 
 describe('stellarApi — task and action writes', () => {
-  testVoidWrite('updateTaskStatus', () => stellarApi.updateTaskStatus('task-1', 'done'), '/api/stellar/tasks/task-1/status', () => mockApi.post)
+  testVoidWrite('updateTaskStatus', () => stellarApi.updateTaskStatus('task-1', 'done'), '/api/stellar/tasks/task-1/status', () => mockApi.post, { status: 'done' })
 
   it('createAction posts the payload and returns the created action', async () => {
     const payload = { description: 'scale up', actionType: 'scale', parameters: { replicas: 3 }, cluster: 'cluster-1' }
@@ -442,7 +449,7 @@ describe('stellarApi — provider management writes', () => {
     expect(mockApi.post).toHaveBeenCalledWith('/api/stellar/providers/provider-1/test', {})
   })
 
-  testVoidWrite('deleteProvider', () => stellarApi.deleteProvider('provider-1'), '/api/stellar/providers/provider-1', () => mockApi.delete)
+  testVoidWrite('deleteProvider', () => stellarApi.deleteProvider('provider-1'), '/api/stellar/providers/provider-1', () => mockApi.delete, null)
 
   testVoidWrite('setDefaultProvider', () => stellarApi.setDefaultProvider('provider-1'), '/api/stellar/providers/provider-1/default', () => mockApi.post)
 })
@@ -450,7 +457,7 @@ describe('stellarApi — provider management writes', () => {
 describe('stellarApi — watch writes', () => {
   testVoidWrite('resolveWatch', () => stellarApi.resolveWatch('watch-1'), '/api/stellar/watches/watch-1/resolve', () => mockApi.post)
 
-  testVoidWrite('dismissWatch', () => stellarApi.dismissWatch('watch-1'), '/api/stellar/watches/watch-1', () => mockApi.delete)
+  testVoidWrite('dismissWatch', () => stellarApi.dismissWatch('watch-1'), '/api/stellar/watches/watch-1', () => mockApi.delete, null)
 
   it('snoozeWatch posts the snooze duration', async () => {
     mockApi.post.mockResolvedValueOnce({ data: {} })
