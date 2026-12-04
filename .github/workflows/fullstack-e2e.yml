@@ -109,17 +109,40 @@ jobs:
 
       - name: Install Playwright browsers
         working-directory: web
-        timeout-minutes: 10
+        # Three 10-minute attempts plus time to wait for an orphaned apt-get
+        # between attempts must fit inside the step cap.
+        timeout-minutes: 40
         run: |
-          # Retry up to 3 times with 10-minute timeout per attempt
+          readonly install_timeout_seconds=600
+          readonly dpkg_lock_wait_seconds=240
+
+          wait_for_dpkg_lock() {
+            local waited=0
+            while sudo fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do
+              if [ "$waited" -ge "$dpkg_lock_wait_seconds" ]; then
+                echo "dpkg lock is still held after ${dpkg_lock_wait_seconds}s"
+                return 1
+              fi
+              if [ "$waited" -eq 0 ]; then
+                echo "Waiting for the previous apt-get to release the dpkg lock..."
+              fi
+              sleep 10
+              waited=$((waited + 10))
+            done
+          }
+
+          # Retry up to 3 times. A timed-out npx process can leave its root
+          # apt-get child alive, so check the lock instead of sleeping for a
+          # fixed five seconds and immediately colliding with it.
           for attempt in 1 2 3; do
+            wait_for_dpkg_lock || exit 1
             echo "Attempt $attempt to install Playwright browsers..."
-            if timeout 600 npx playwright install --with-deps chromium; then
+            if timeout "$install_timeout_seconds" npx playwright install --with-deps chromium; then
               echo "Successfully installed Playwright browsers on attempt $attempt"
               exit 0
             fi
             if [ $attempt -lt 3 ]; then
-              echo "Attempt $attempt failed, retrying in 5 seconds..."
+              echo "Attempt $attempt failed, retrying after a short backoff..."
               sleep 5
             fi
           done
