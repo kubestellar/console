@@ -134,9 +134,17 @@ bash deploy.sh --github-oauth
 
 ### Enable Claude AI and pass extra Helm values
 
+Pin `image.tag` to a stable release (for example `v0.3.43`); `latest` tracks the newest published image, which can be a nightly pre-release:
+
 ```bash
 export CLAUDE_API_KEY=your-claude-key
-bash deploy.sh --set image.tag=latest --set service.type=ClusterIP
+bash deploy.sh --set image.tag=v0.3.43 --set service.type=ClusterIP
+```
+
+To pin an exact version regardless of what the chart resolves, pass the chart version too (see the [pinned chart version](#install-a-pinned-chart-version) section):
+
+```bash
+bash deploy.sh --version 0.3.43 --set image.tag=v0.3.43
 ```
 
 ### Uninstall
