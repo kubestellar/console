@@ -39,7 +39,9 @@ concurrency:
 jobs:
   fullstack-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Two worst-case install attempts can take about 28 minutes; leave room for
+    # the build, health check, smoke spec, and failure log upload.
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -109,21 +111,45 @@ jobs:
 
       - name: Install Playwright browsers
         working-directory: web
-        timeout-minutes: 10
+        # Two attempts: each can wait four minutes for dpkg and then use the
+        # ten-minute install boundary. Worst case is about 28 minutes including
+        # the backoff, so the 30-minute step cap stays below the 45-minute job.
+        timeout-minutes: 30
         run: |
-          # Retry up to 3 times with 10-minute timeout per attempt
-          for attempt in 1 2 3; do
+          readonly install_timeout_seconds=600
+          readonly dpkg_lock_wait_seconds=240
+
+          wait_for_dpkg_lock() {
+            local waited=0
+            while sudo fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do
+              if [ "$waited" -ge "$dpkg_lock_wait_seconds" ]; then
+                echo "dpkg lock is still held after ${dpkg_lock_wait_seconds}s"
+                return 1
+              fi
+              if [ "$waited" -eq 0 ]; then
+                echo "Waiting for the previous apt-get to release the dpkg lock..."
+              fi
+              sleep 10
+              waited=$((waited + 10))
+            done
+          }
+
+          # Retry once. A timed-out npx process can leave its root apt-get child
+          # alive, so check the lock instead of sleeping for a fixed five
+          # seconds and immediately colliding with it.
+          for attempt in 1 2; do
+            wait_for_dpkg_lock || exit 1
             echo "Attempt $attempt to install Playwright browsers..."
-            if timeout 600 npx playwright install --with-deps chromium; then
+            if timeout "$install_timeout_seconds" npx playwright install --with-deps chromium; then
               echo "Successfully installed Playwright browsers on attempt $attempt"
               exit 0
             fi
-            if [ $attempt -lt 3 ]; then
-              echo "Attempt $attempt failed, retrying in 5 seconds..."
+            if [ $attempt -lt 2 ]; then
+              echo "Attempt $attempt failed, retrying after a short backoff..."
               sleep 5
             fi
           done
-          echo "Failed to install Playwright browsers after 3 attempts"
+          echo "Failed to install Playwright browsers after 2 attempts"
           exit 1
 
       - name: Run full-stack smoke spec
