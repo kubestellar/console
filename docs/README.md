@@ -86,6 +86,10 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [COMMUNITY.md](COMMUNITY.md) | Community channels, engagement guidance, and project participation information. |
 | [HOMEBREW.md](HOMEBREW.md) | Explains Homebrew support status for the console and kc-agent. |
 | [RELEASING.md](RELEASING.md) | Release-process reference for maintainers packaging and publishing releases. |
+| [blog/ai-powered-multi-cluster-dashboard.md](blog/ai-powered-multi-cluster-dashboard.md) | Draft CNCF-blog article on the multi-cluster dashboard and its CNCF integrations (#18651). |
+| [blog/v040-release-announcement.md](blog/v040-release-announcement.md) | Draft release announcement for v0.4.0, the AI-native observability milestone. |
 | [cncf-insights/2026-05-27.md](cncf-insights/2026-05-27.md) | Snapshot report of CNCF landscape intelligence from 2026-05-27. |
+| [conference-proposals/kubecon-eu-2027.md](conference-proposals/kubecon-eu-2027.md) | Session-proposal draft for KubeCon + CloudNativeCon Europe 2027 (#25281). |
+| [conference-proposals/kubecon-na-2025.md](conference-proposals/kubecon-na-2025.md) | Session-proposal drafts for KubeCon + CloudNativeCon NA 2025 (#18649). |
 | [console-marketplace](https://github.com/kubestellar/console-marketplace) | Community contribution hub for dashboard exports, card presets, and themes. |
 | [security/SELF-ASSESSMENT.md](security/SELF-ASSESSMENT.md) | Project security self-assessment and related review notes. |
