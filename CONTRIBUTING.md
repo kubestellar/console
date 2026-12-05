@@ -10,7 +10,7 @@ The fastest way to file an issue or feature request is by navigating to [`/issue
 
 Looking for a first contribution? Pick the path that matches what you want to do:
 
-- **Small, scoped tasks**: browse open issues labeled [`good first issue`](https://github.com/kubestellar/console/labels/good%20first%20issue) — for example #25289 (index the blog and outreach drafts in `docs/README.md`) and #25290 (link the contributor ladder from this file). Each one is sized so a newcomer can verify the fix without deep repository context.
+- **Small, scoped tasks**: browse open issues labeled [`help wanted`](https://github.com/kubestellar/console/labels/help%20wanted) — for example #25326 (refresh the stale `docs/INVENTORY.md` card-type count) and #25317 (the advancement-request affordance). Each one is scoped so a newcomer can verify the fix without deep repository context.
 - **Documentation**: docs-only changes (any `*.md` file) are classified `tier/0-automatic` — see [Change Tiers](#change-tiers) below — and are usually among the quickest reviews in the queue. Improvements to `README.md`, `docs/`, and this file all count.
 - **Translations**: UI strings are translated through [Crowdin](#translations). Start from the English source files in `web/src/locales/en/` and translate in Crowdin rather than editing generated locale files by hand.
 - **Tests**: the [Test Contributions](#test-contributions-are-welcome) section below lists runnable test scripts and the Playwright suite; new test coverage for an existing card or handler is always welcome.
