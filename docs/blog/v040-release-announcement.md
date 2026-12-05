@@ -53,12 +53,12 @@ dashboard per component.
 
 The second suite covers
 [Drasi](https://drasi.io) change data capture: continuous queries, sources,
-and reactions, across deployment modes (drasi-server, drasi-platform, and
-CRD-based). The card suite under `web/src/components/cards/drasi/` includes a
-reactive-graph canvas that draws the pipeline topology, pipeline configuration
-modals, and 60+ unit tests around the graph utilities. Drasi adoption is
-already tracked in the adopters list with an install mission verified
-end-to-end by a Drasi maintainer.
+and reactions, across Drasi deployment modes (drasi-lib, drasi-server, and
+drasi-platform). The card suite under `web/src/components/cards/drasi/`
+includes a reactive-graph canvas that draws the pipeline topology, pipeline
+configuration modals, and 60+ unit tests around the graph utilities. Drasi
+adoption is already tracked in the adopters list with an install mission
+verified end-to-end by a Drasi maintainer.
 
 ## kagent / kagenti integration
 
