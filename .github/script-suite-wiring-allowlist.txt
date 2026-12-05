@@ -2,14 +2,20 @@
 #
 # Repo-wide policy (see scripts/check-script-suite-wiring.sh): a test suite
 # under scripts/__tests__/ is wired when a workflow under .github/workflows/
-# references the suite's own filename. A suite nothing references runs only
-# on machines of people who remember it exists.
+# references the suite's own filename AND that workflow can run on a PR that
+# changes only that suite (a pull_request trigger with no paths filter, or
+# with a paths entry matching the suite's path). A workflow without a
+# pull_request trigger (schedule/workflow_dispatch/workflow_run) runs on
+# main after merge, never at review time; a path-filtered workflow whose
+# paths exclude the suite never runs on the PR that adds it. Either way the
+# suite runs only on machines of people who remember it exists.
 #
 # 16 suites were already unwired when this ratchet landed (2026-12-05);
 # they are listed here so the check fails only on NEW unwired suites while
 # the backlog is wired under the tracking issue. A suite is "wired" exactly
-# when its own filename is referenced by any workflow under
-# .github/workflows/ - that is the checker's definition too. Format:
+# when its own filename is referenced by a workflow under
+# .github/workflows/ that a suite-only PR can reach - that is the checker's
+# definition too. Format:
 #
 #   <suite-filename> <reason / tracker>
 #
