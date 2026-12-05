@@ -6,6 +6,18 @@ The best way to contribute is by opening an issue. Bug reports, feature requests
 
 The fastest way to file an issue or feature request is by navigating to [`/issue`](http://localhost:8080/issue) in your running console (requires GitHub OAuth). You can also use [GitHub Issues](https://github.com/kubestellar/console/issues) directly. Programmatic issue creation from the console additionally requires `FEEDBACK_GITHUB_TOKEN` in `.env` — see [README.md](README.md#github-oauth) for setup.
 
+## Where to Start
+
+Looking for a first contribution? Pick the path that matches what you want to do:
+
+- **Small, scoped tasks**: browse open issues labeled [`good first issue`](https://github.com/kubestellar/console/labels/good%20first%20issue) — for example #25289 (index the blog and outreach drafts in `docs/README.md`) and #25290 (link the contributor ladder from this file). Each one is sized so a newcomer can verify the fix without deep repository context.
+- **Documentation**: docs-only changes (any `*.md` file) are classified `tier/0-automatic` — see [Change Tiers](#change-tiers) below — and are usually among the quickest reviews in the queue. Improvements to `README.md`, `docs/`, and this file all count.
+- **Translations**: UI strings are translated through [Crowdin](#translations). Start from the English source files in `web/src/locales/en/` and translate in Crowdin rather than editing generated locale files by hand.
+- **Tests**: the [Test Contributions](#test-contributions-are-welcome) section below lists runnable test scripts and the Playwright suite; new test coverage for an existing card or handler is always welcome.
+- **Cards for CNCF projects**: new monitoring cards live in [kubestellar/console-marketplace](https://github.com/kubestellar/console-marketplace), not in this repo — follow its contribution guide.
+
+New here? Open an issue first (see above) if you are unsure whether your idea fits; the `/issue` flow in a running console or [GitHub Issues](https://github.com/kubestellar/console/issues) both work.
+
 ## How Development Works
 
 This project uses both human and AI-assisted development. All PRs — regardless of origin — must pass the same quality gates before merge. See [docs/AI-QUALITY-ASSURANCE.md](docs/AI-QUALITY-ASSURANCE.md) for the full list of CI gates, quality checks, and our regression response model.
