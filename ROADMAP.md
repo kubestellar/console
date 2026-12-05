@@ -2,7 +2,7 @@
 
 This document outlines the planned direction for KubeStellar Console. It is a living document and will be updated as priorities evolve based on community feedback, user needs, and ecosystem changes.
 
-**Last Updated:** 2026-12-04
+**Last Updated:** 2026-12-05
 
 ## Completed Milestones
 
@@ -77,15 +77,15 @@ This milestone crystallizes the near-term roadmap items into a cohesive theme: e
 
 - **Adopters program** — Populate ADOPTERS.MD with confirmed production users; define maturity tiers (install-mission vs. production deployment). In progress: 13 adopter entries with sandbox/incubating maturity tiers; production-deployment adopters still needed.
 - **Contributor onboarding** — Establish PR triage SLA, define `ai-needs-human` escalation path, and publish contributor guide update. Remaining.
-- **Adoption metrics** — Replace all `TBD` fields in `docs/adoption-metrics.md` with real measurements before any CNCF application. Remaining: 66 `_TBD_` placeholder fields as of 2026-12-04. This is the hard gate for any CNCF incubation application.
+- **Adoption metrics** — Replace all `TBD` fields in `docs/adoption-metrics.md` with real measurements before any CNCF application. Remaining: 82 `_TBD_` placeholder fields as of 2026-12-05 (the count grew as the UX-funnel and GA4-event sections added tracked fields). The automatable subset is scoped in #25217 (15 public-API collectable fields plus the collector script); the rest need owner analytics access. This is the hard gate for any CNCF incubation application.
 
 ## Near-Term (Q4 2026 — Q1 2027)
 
-Focus: close out the remaining v0.4 Quality/Testing, UX, and Community Health items above, then CNCF incubation readiness: fill the 66 `_TBD_` fields in `docs/adoption-metrics.md` with real measurements, expand the adopters program beyond install-mission maturity, and establish contributor onboarding. The v0.4 core scope (llm-d, Drasi, kagent/kagenti) is delivered; the milestone now completes when its measurement and community gates do.
+Focus: cut the approved `v0.4.0` minor release (dispatch approved 2026-12-05, #25217; release-pipeline fixes #25243/#25244 ride a later v0.4.1), close out the remaining v0.4 Quality/Testing, UX, and Community Health items above, then CNCF incubation readiness: fill the `_TBD_` fields in `docs/adoption-metrics.md` with real measurements (82 as of 2026-12-05), expand the adopters program beyond install-mission maturity, and establish contributor onboarding. The v0.4 core scope (llm-d, Drasi, kagent/kagenti) is delivered; the milestone now completes when its measurement and community gates do.
 
 ## Mid-Term (Q1–Q2 2027)
 
-- **GitOps integration milestone** — First-class Flux + Argo CD support with observability parity, declarative Console configuration, and Mission Control deep links; see `docs/plans/GITOPS-INTEGRATION-RFC.md`
+- **GitOps integration milestone** — First-class Flux + Argo CD support with observability parity, declarative Console configuration, and Mission Control deep links; see `docs/plans/GITOPS-INTEGRATION-RFC.md`. Track 1 (Flux Sources completion: HelmRepository, OCIRepository, Bucket coverage plus a GitOps dashboard preset) is tracked in #25272; the RFC's `Status: proposed` flips when Track 1 lands.
 - **Multi-tenant RBAC** — Role-based access control for teams sharing a Console instance, with namespace-scoped permissions
 - **Plugin architecture** — Extensible card and mission system allowing third-party developers to build custom dashboard components
 - **Helm operator** — Kubernetes operator for fleet-wide Console deployment and lifecycle management
