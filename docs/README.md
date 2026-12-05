@@ -49,6 +49,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 
 | File | Description |
 | --- | --- |
+| [INCIDENT-RESPONSE.md](INCIDENT-RESPONSE.md) | Incident-response playbook for a red main branch: 4-hour recovery SLA, the weekly build-sheriff rotation, and the detection-to-verification workflow. |
 | [ALERT_NOTIFICATIONS.md](ALERT_NOTIFICATIONS.md) | Configures alert notification channels and delivery behavior. |
 | [SLO.md](SLO.md) | Defines SLIs and proposed SLOs for the console's health/readiness endpoints and scheduled canaries. |
 | [SUPPORT.md](SUPPORT.md) | Defines support expectations, maintenance policy, and support channels. |
