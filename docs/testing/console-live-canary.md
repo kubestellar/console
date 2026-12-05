@@ -4,7 +4,7 @@
 
 ## Operating Model
 
-- Schedule: every 12 hours.
+- Schedule: daily (`cron: '17 12 * * *'`; every 12h before #24963, which dropped the second run because the live MCP backend gate is advisory).
 - Manual trigger: available through the `Console Live Promote` workflow.
 - Image source: `CONSOLE_LIVE_IMAGE_REPOSITORY`, defaulting to `ghcr.io/kubestellar/console`.
 - Rollback policy: rollback only for deployment, HTTPS, `/api/me`, OAuth redirect, or signed-session smoke failures.
