@@ -1,0 +1,37 @@
+# docs/ index drift allowlist (docs/README.md vs the docs/ tree).
+#
+# Repo-wide policy (see scripts/check-docs-index-drift.sh, #25311): every
+# Markdown and YAML file under docs/ must have a reference in
+# docs/README.md. A doc with no row and no entry below fails CI in the PR
+# that adds it. The default failure mode is "index it" — this list is for
+# deliberate exceptions only, each with a reason, reviewed like
+# check-root-files.sh's allowlist.
+#
+# An entry whose file is deleted, or whose file gains an index row,
+# becomes stale and FAILS the check until the entry is removed — the
+# ratchet only tightens. Format:
+#
+#   <path-relative-to-docs/> <reason>
+#
+# Lines beginning with # and blank lines are ignored.
+#
+# CI fix postmortems: each docs/ci/fix-*.md and the auto-retry postmortem
+# are attached to the issue/workflow run they explain; they are incident
+# artifacts cited from their issues, not audience-index material.
+ci/auto-retry-transient-failures.md CI incident postmortem, cited from its workflow issue, not index material
+ci/fix-22401-pvc-migration-hook-timeout.md CI incident postmortem (#22401), cited from its issue
+ci/fix-22559-deploy-vllm-d-timeout.md CI incident postmortem (#22559), cited from its issue
+ci/fix-22579-build-deploy-helm-timeout.md CI incident postmortem (#22579), cited from its issue
+ci/fix-22588-hardcoded-go-version.md CI incident postmortem (#22588), cited from its issue
+ci/fix-22591-deploy-vllm-d-timeout.md CI incident postmortem (#22591), cited from its issue
+# Hive advisories: internal hive resolution notes, linked from their
+# issue trackers, not part of the human-facing docs index.
+hive-advisory-22136.md hive advisory resolution note (#22136), linked from its issue
+hive-advisory-22439.md hive advisory resolution note (#22439), linked from its issue
+hive-advisory-report.md hive advisory report generator output, linked from its issue
+# runbooks/README.md is the runbook catalog's own index (indexed in turn
+# by its rows); docs/README.md indexes runbooks individually.
+runbooks/README.md the runbook catalog's own index page; docs/README.md indexes runbooks by row, not the catalog itself
+# Tracked by open PRs (#25310 adds the canary row): remove the
+# entry below when that PR merges.
+testing/console-live-canary.md index row pending in PR #25310; remove this entry when that PR merges

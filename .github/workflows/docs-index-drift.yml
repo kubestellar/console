@@ -1,0 +1,57 @@
+name: Docs Index Drift
+
+# Source-driven drift gate for the docs/README.md index (console#25311):
+# a Markdown or YAML file under docs/ that has no index row and no
+# .github/docs-index-drift-allowlist.txt entry fails here, in the PR that
+# adds it, instead of sitting undiscoverable until a human notices.
+# Seven unindexed-doc incidents in six months (#16407, #16296, #23165,
+# #23322, #24260, #25289, #25308/#25309) were each caught by hand.
+#
+# Same wiring model as the Go ratchet suites in go-test.yml: the check
+# and its own regression suite run on the paths that can move either
+# side of the comparison.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/docs-index-drift-allowlist.txt'
+      - '.github/workflows/docs-index-drift.yml'
+      - 'scripts/check-docs-index-drift.sh'
+      - 'scripts/__tests__/docs-index-drift.test.sh'
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/docs-index-drift-allowlist.txt'
+      - '.github/workflows/docs-index-drift.yml'
+      - 'scripts/check-docs-index-drift.sh'
+      - 'scripts/__tests__/docs-index-drift.test.sh'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  docs-index-drift:
+    name: docs/README.md covers the docs/ tree
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check docs/README.md index against the docs/ tree
+        run: |
+          chmod +x scripts/check-docs-index-drift.sh
+          ./scripts/check-docs-index-drift.sh
+
+      - name: Docs index drift suite regression tests
+        # The suite's own logic guard: a new unindexed doc must fail the
+        # check, full-path matching must catch subdirectory collisions,
+        # and stale allowlist entries must fail (sandbox-based, no repo
+        # mutation).
+        run: bash scripts/__tests__/docs-index-drift.test.sh
