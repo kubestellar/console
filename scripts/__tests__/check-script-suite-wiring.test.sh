@@ -118,7 +118,8 @@ exit 0
 INNER
 cat > "$SANDBOX/.github/workflows/ci.yml" << 'INNER'
 name: CI
-on: [push]
+on:
+  pull_request:
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -245,6 +246,114 @@ else
 fi
 rm "$SANDBOX/scripts/__tests__/lint-dashboards.test.sh"
 
+# --- 7b. A suite referenced ONLY by a schedule-only workflow is UNWIRED --------------
+
+# nightly.yml references the suite by filename but has no pull_request
+# trigger: it runs on main after merge, never on the PR that adds the suite.
+cat > "$SANDBOX/scripts/__tests__/nightly-suite.test.sh" << 'INNER'
+#!/bin/bash
+exit 0
+INNER
+cat > "$SANDBOX/.github/workflows/nightly.yml" << 'INNER'
+name: Nightly
+on:
+  schedule:
+    - cron: '0 4 * * *'
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: bash scripts/__tests__/nightly-suite.test.sh
+INNER
+OUT="$(run_checker)"; RC=$?
+if [ "$RC" -eq 1 ] && echo "$OUT" | grep -q "nightly-suite.test.sh" && echo "$OUT" | grep -q "no pull_request trigger"; then
+  pass "a suite referenced only by a schedule-only workflow fails as unreachable"
+else
+  fail "schedule-only reference does not count as wiring" "got rc=$RC, output: $(echo "$OUT" | head -3 | tr '\n' ' ')"
+fi
+# ...unless it is allowlisted (backlog semantics hold for unreachable too)
+echo "nightly-suite.test.sh schedule-only home, tracked in the backlog" >> "$SANDBOX/.github/script-suite-wiring-allowlist.txt"
+OUT="$(run_checker)"; RC=$?
+if [ "$RC" -eq 0 ]; then
+  pass "an allowlisted schedule-only suite stays a backlog warning, not a failure"
+else
+  fail "allowlisted schedule-only suite warns" "got rc=$RC, output: $(echo "$OUT" | head -3 | tr '\n' ' ')"
+fi
+rm "$SANDBOX/.github/workflows/nightly.yml" "$SANDBOX/scripts/__tests__/nightly-suite.test.sh"
+grep -v "nightly-suite" "$SANDBOX/.github/script-suite-wiring-allowlist.txt" > "$SANDBOX/.github/script-suite-wiring-allowlist.txt.tmp"
+mv "$SANDBOX/.github/script-suite-wiring-allowlist.txt.tmp" "$SANDBOX/.github/script-suite-wiring-allowlist.txt"
+
+# --- 7c. A suite referenced by a path-filtered workflow that excludes it is UNWIRED --
+
+# filtered.yml has a pull_request trigger with a paths filter that does not
+# cover the suite's path: a PR changing only the suite never runs it.
+cat > "$SANDBOX/scripts/__tests__/filtered-suite.test.sh" << 'INNER'
+#!/bin/bash
+exit 0
+INNER
+cat > "$SANDBOX/.github/workflows/filtered.yml" << 'INNER'
+name: Filtered
+on:
+  pull_request:
+    paths:
+      - '**.go'
+      - 'scripts/check-filtered.sh'
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: bash scripts/__tests__/filtered-suite.test.sh
+INNER
+OUT="$(run_checker)"; RC=$?
+if [ "$RC" -eq 1 ] && echo "$OUT" | grep -q "filtered-suite.test.sh" && echo "$OUT" | grep -q "path-filters it out"; then
+  pass "a suite named in a workflow whose paths exclude it fails as unreachable"
+else
+  fail "path-filtered reference does not count as wiring" "got rc=$RC, output: $(echo "$OUT" | head -3 | tr '\n' ' ')"
+fi
+# adding the suite's own path to the filter fixes it
+sed -i "s|      - 'scripts/check-filtered.sh'|      - 'scripts/check-filtered.sh'\n      - 'scripts/__tests__/filtered-suite.test.sh'|" "$SANDBOX/.github/workflows/filtered.yml"
+OUT="$(run_checker)"; RC=$?
+if [ "$RC" -eq 0 ]; then
+  pass "adding the suite's path to the workflow's paths filter makes it reachable"
+else
+  fail "paths entry containing the suite wires it" "got rc=$RC, output: $(echo "$OUT" | head -3 | tr '\n' ' ')"
+fi
+rm "$SANDBOX/.github/workflows/filtered.yml" "$SANDBOX/scripts/__tests__/filtered-suite.test.sh"
+
+# --- 7d. Glob reachability: dir/** covers nested suites, one-star does not -------------
+
+cat > "$SANDBOX/scripts/__tests__/glob-suite.test.sh" << 'INNER'
+#!/bin/bash
+exit 0
+INNER
+cat > "$SANDBOX/.github/workflows/glob.yml" << 'INNER'
+name: Glob
+on:
+  pull_request:
+    paths:
+      - 'scripts/**'
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: bash scripts/__tests__/glob-suite.test.sh
+INNER
+OUT="$(run_checker)"; RC=$?
+if [ "$RC" -eq 0 ]; then
+  pass "a 'scripts/**' paths entry covers every suite under scripts/__tests__"
+else
+  fail "dir/** glob reaches nested suites" "got rc=$RC, output: $(echo "$OUT" | head -3 | tr '\n' ' ')"
+fi
+# swap the glob for a single star: no longer covers the nested suite
+sed -i "s|      - 'scripts/\*\*'|      - 'scripts/*'|" "$SANDBOX/.github/workflows/glob.yml"
+OUT="$(run_checker)"; RC=$?
+if [ "$RC" -eq 1 ] && echo "$OUT" | grep -q "glob-suite.test.sh"; then
+  pass "a 'scripts/*' paths entry does not reach scripts/__tests__/ (one segment only)"
+else
+  fail "one-star glob does not cross directories" "got rc=$RC, output: $(echo "$OUT" | head -3 | tr '\n' ' ')"
+fi
+rm "$SANDBOX/.github/workflows/glob.yml" "$SANDBOX/scripts/__tests__/glob-suite.test.sh"
+
 # --- 8. Missing allowlist: usage error ------------------------------------------------
 
 mv "$SANDBOX/.github/script-suite-wiring-allowlist.txt" "$SANDBOX/allowlist.hidden"
@@ -286,10 +395,10 @@ fi
 
 # --- 10. INVERSION: the checker's definition matches the allowlist header -------------
 
-if grep -q "suite's own filename" "$REAL_ALLOWLIST" && grep -q "referenced by any workflow" "$REAL_ALLOWLIST"; then
+if grep -q "suite's own filename" "$REAL_ALLOWLIST" && grep -q "referenced by a workflow" "$REAL_ALLOWLIST" && grep -q "changes only that suite" "$REAL_ALLOWLIST"; then
   pass "allowlist header states the wiring definition the checker enforces"
 else
-  fail "allowlist header states the wiring definition" "the header must keep defining wired as referenced-by-filename in a workflow so a reader of either file gets the same rule"
+  fail "allowlist header states the wiring definition" "the header must keep defining wired as referenced-by-filename in a workflow a suite-only PR can reach, so a reader of either file gets the same rule"
 fi
 
 # ============================================================================
