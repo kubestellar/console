@@ -1,4 +1,4 @@
-# `deploy.sh.sha256` Checksum Update — No Failure Alert Runbook (RESOLVED)
+# `deploy.sh.sha256` Checksum Update — No Failure Alert Runbook (RESOLVED, with one backfill repair)
 
 **Repository:** `kubestellar/console`
 **Applies to:** `.github/workflows/deploy-checksum.yml`
@@ -7,17 +7,37 @@
 
 ## Current Status
 
-**Fixed.** `deploy-checksum.yml`'s `update-checksum` job now has a
-self-contained `if: failure()` step (the same pattern used by
-`console-app-smoke.yml`) that opens/dedupes a `priority/critical`,
-`deploy-checksum-failure`-labeled issue, and the job was granted
-`issues: write` alongside the `contents: write` it already had. A failed
-checksum regeneration or push is no longer invisible outside the Actions
-tab. Tracking issue
+**Fixed, with one backfill repair (2026-12-05).** `deploy-checksum.yml`'s
+`update-checksum` job now has a self-contained `if: failure()` step (the
+same pattern used by `console-app-smoke.yml`) that opens/dedupes a
+`priority/critical`, `deploy-checksum-failure`-labeled issue, and the job
+was granted `issues: write` alongside the `contents: write` it already
+had. Tracking issue
 [#24053](https://github.com/kubestellar/console/issues/24053) is closed.
 The "Why The Catch-All Doesn't Help As-Is" and "Detecting Drift Today"
 sections below are kept for historical reference and as a manual fallback
 if the failure-alert step itself is ever suspected of not firing.
+
+**The blind spot the alert cannot cover (and the 84-day drift it left):**
+the `if: failure()` step only fires on a run that fails AFTER it exists.
+The one failure that had already happened stayed invisible: run
+34622531462 (2026-09-11, the push that landed #23281's `deploy.sh` change)
+failed with `! [rejected] main -> main (fetch first)` — a concurrent push
+to `main` won the race — and the alert step did not land until 2026-10-07
+(#24055), four weeks later. No `deploy-checksum-failure` issue was ever
+filed for it. Because the workflow is path-filtered on `deploy.sh` and
+`deploy.sh` did not change again, no subsequent run regenerated the
+checksum, and `deploy.sh.sha256` stayed pinned to the pre-#23281 script
+for 84 days (2026-09-11 to 2026-12-05) while the documented
+`curl | sha256sum -c | bash` path returned `deploy.sh: FAILED` for every
+user who tried it. Verified 2026-12-05 with the manual check in
+"Detecting Drift Today": `main`'s `deploy.sh` hashed to
+`dc7e9923...` while `deploy.sh.sha256` still recorded `5e021f2f...`.
+The repair is the runbook's own manual fix — regenerate and push
+(`sha256sum deploy.sh > deploy.sh.sha256`) — and is now guarded by
+`scripts/__tests__/deploy-checksum-drift.test.sh`, which fails whenever
+the committed `deploy.sh.sha256` stops matching the committed `deploy.sh`
+so the drift class cannot outlive a single missed run again.
 
 ## Why This Matters
 
@@ -68,6 +88,11 @@ head_branch == 'main')` clause added to the catch-all's condition.
 
 ## Detecting Drift Today
 
+The committed state is checked by
+`scripts/__tests__/deploy-checksum-drift.test.sh` (fails when
+`deploy.sh.sha256` does not match the committed `deploy.sh`), and the live
+`main` state can be checked by hand:
+
 ```bash
 curl -sSL https://raw.githubusercontent.com/kubestellar/console/main/deploy.sh | sha256sum
 cat <(curl -sSL https://raw.githubusercontent.com/kubestellar/console/main/deploy.sh.sha256)
@@ -80,6 +105,13 @@ failed run:
 gh run list --repo kubestellar/console --workflow=deploy-checksum.yml --limit 10
 ```
 
+Remember the timing blind spot when reading a green Actions tab: the
+`if: failure()` alert only covers failures from runs that started after
+2026-10-07. A failure before that date (like run 34622531462) produced no
+issue, and the drift it left persists until `deploy.sh` changes again or
+someone runs the manual check above — the Actions tab alone shows nothing
+red once the failed run scrolls out of view.
+
 ## Proposed Fix
 
 ~~Add a self-contained `if: failure()` step to `deploy-checksum.yml`'s
@@ -88,6 +120,14 @@ the job `issues: write`. This workflow lives under `.github/workflows/`,
 which this agent's token cannot push to — applying the diff requires a
 maintainer or an `ISSUES_PRS_MERGE`-tier agent.~~ Applied — see "Current
 Status" above.
+
+~~A scheduled or push-triggered committed-state drift check, so a stale
+checksum is caught even when no new `deploy-checksum.yml` run occurs to
+fail.~~ Covered in-repo by
+`scripts/__tests__/deploy-checksum-drift.test.sh` (see "Detecting Drift
+Today"); wiring that suite into a CI workflow is a one-line step addition
+for a workflows-permission lane, since it lives under
+`.github/workflows/`.
 
 ## Escalation
 
