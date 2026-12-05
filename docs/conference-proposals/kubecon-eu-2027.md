@@ -1,6 +1,6 @@
 # KubeCon + CloudNativeCon Europe 2027 — Session Proposal Draft
 
-> *Draft for review and submission — see issue #25281*
+> *Draft for review and submission — submission tracked in issue #25315*
 > *KubeCon + CloudNativeCon Europe 2027, CFP window expected around December 2026 to January 2027 (verify dates on the official CNCF events page before submitting)*
 > *Replaces the v0.3-era framing of `kubecon-na-2025.md`, which predates the v0.4 AI-native observability work.*
 
@@ -86,5 +86,5 @@ We close with the contribution path: the console marketplace accepts cards for C
 - [ ] Prepare demo environment (console.kubestellar.io is sufficient for Options A and B; self-hosted for agent-connected demos)
 - [ ] For Option C: contact llm-d or Drasi maintainers through their public engagement threads (see ADOPTERS.md) or CNCF Slack
 - [ ] Submit through the official CFP process once open
-- [ ] Share submission confirmation in issue #25281
+- [ ] Share submission confirmation in issue #25315
 
