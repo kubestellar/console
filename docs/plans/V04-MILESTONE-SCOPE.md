@@ -1,6 +1,6 @@
 # v0.4 Milestone Scope — AI-Native Observability
 
-> **Status**: Closed out 2026-12-04; read below before using the tier table or timeline  
+> **Status**: Closed out 2026-12-04 (versioning addendum 2026-12-05); read below before using the tier table or timeline  
 > **Target**: Q3 2026 (July 1 – September 30)  
 > **Author**: strategist agent (ACMM L6)  
 > **Filed**: 2026-06-12  
@@ -15,6 +15,8 @@
 **What did not happen as planned.** No `v0.4.0` tag was cut: releases continued on the `v0.3.x` nightly line (at `v0.3.44-nightly` as of December 2026), so the features shipped inside existing versioning rather than under a milestone-numbered release. The dated timeline table below (June 30 / July 31 / August 31 / September 30 gates) is therefore historical, not prescriptive; the "How to Claim a Work Item" section points at closed issues.
 
 **Where the milestone stands now.** ROADMAP.md (refreshed 2026-12-04) marks the v0.4 core scope Delivered and defines the remaining milestone exit as the measurement and community gates: filling the adoption-metrics fields, expanding the adopters program beyond install-mission maturity, and contributor onboarding. Marketplace v2 is tracked where that work happens, in kubestellar/console-marketplace.
+
+**Versioning addendum (2026-12-05).** The `v0.4.0` minor release dispatch was approved on #25217 (maintainer decision, Option A: dispatch now). When it runs, the versioning caveat above is satisfied by that dispatch rather than by the historical tags: success criterion 1 ("at least 3 llm-d dashboard cards land in a release tag, `v0.4.0` or later") is met by the cards already on `main` entering the `v0.4.0` tag, and criterion 5 ("release notes specifically call out llm-d integration") is met by the theme-led release-notes draft posted on #25217. The release-pipeline fixes still open at approval time (#25243 weekly-baseline, #25244 floating-tag gating) do not block the dispatch and ride a later `v0.4.1` per the same decision.
 
 This document is retained as the record of how the scope was tiered and why; it is not an open plan.
 
