@@ -172,6 +172,22 @@ deleted) also fails, so the backlog only shrinks. A workflow that runs the
 guards the script's own logic, which the script running in CI does not
 exercise.
 
+**Reachability (wired means reachable, not merely named):** a workflow
+reference only counts when the workflow can actually run on a PR that
+changes only that suite - a `pull_request` trigger with no `paths:` filter
+(the `pre-merge-gate.yml` shape), or with a `paths:` entry matching the
+suite's path (the `go-test.yml` shape, where each suite's filename is in
+its own trigger list). A workflow without a `pull_request` trigger
+(`schedule`/`workflow_dispatch`/`workflow_run` only) runs on `main` after
+merge, never at review time, and a path-filtered workflow whose paths
+exclude the suite never runs on the PR that adds it; either way the checker
+reports the suite as unwired and names the workflow and the reason. The
+rule exists because the first wiring spec for this ratchet had the defect
+it now catches: it wired the checker into `go-test.yml`, whose paths match
+only the checker's own files, so a PR adding a new suite would never have
+triggered the workflow that runs the checker - a gate that exists, is
+green, and never fires on the PR class it was built for.
+
 **Runner for `*.test.mjs` suites under `scripts/__tests__/`:** `node:test`
 (`node --test scripts/__tests__/<suite>.test.mjs`, from the repo root), never
 vitest. The root has no `package.json`/`node_modules` (vitest lives only in
