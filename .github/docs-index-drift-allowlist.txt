@@ -32,7 +32,4 @@ hive-advisory-report.md hive advisory report generator output, linked from its i
 # runbooks/README.md is the runbook catalog's own index (indexed in turn
 # by its rows); docs/README.md indexes runbooks individually.
 runbooks/README.md the runbook catalog's own index page; docs/README.md indexes runbooks by row, not the catalog itself
-# Tracked by open PRs (#25310 adds the canary row; the pr-target runbook
-# row is tracked by issue #25308): remove these entries when those land.
-testing/console-live-canary.md index row pending in PR #25310; remove this entry when that PR merges
 runbooks/pr-target-startup-failure.md index row tracked by issue #25308; remove this entry when that row lands
