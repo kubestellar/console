@@ -91,7 +91,7 @@ Focus: the `v0.4.0` minor release is cut (published 2026-12-05, #25217; release-
 - **Helm operator** — Kubernetes operator for fleet-wide Console deployment and lifecycle management
 - **Enhanced AI missions** — AI-assisted troubleshooting missions that diagnose cluster issues and suggest remediation steps
 - **Offline/air-gapped mode** — Full Console functionality without internet connectivity for restricted environments
-- **CNCF incubation preparation** — Governance documentation, adopters program, and community growth metrics; target application after the v0.4 adoption-metrics gate closes (see Near-Term)
+- **CNCF incubation preparation** — Governance documentation, adopters program, and community growth metrics; target application after the v0.4 adoption-metrics gate closes (see Near-Term). The criterion-by-criterion status of every incubation requirement lives in `docs/plans/CNCF-INCUBATION-READINESS.md`
 - **Third-party security audit** — Engage CNCF-sponsored auditors (e.g., ADA Logics) for a formal code security audit; required gate for CNCF incubation
 - **Multi-model AI backend** — Support for multiple LLM providers (OpenAI, Ollama, vLLM) behind a unified mission interface, reducing vendor lock-in
 - **Webhook-driven card updates** — Push-based card refresh via Kubernetes webhooks instead of polling, reducing API server load on large clusters
