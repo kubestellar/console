@@ -150,6 +150,32 @@ verifies the total floor, checks each configured package, writes a markdown
 summary, and uploads `coverage.out`, the function-level report, and the summary
 as workflow artifacts for later inspection.
 
+### Repo-Script Suite Wiring Ratchet
+
+The `scripts/__tests__/` suites (shell/mjs/python regression tests for repo
+scripts) have no shared runner: each suite is wired into CI by naming its
+filename in a workflow (go-test.yml names the G204/ratchet suites,
+main-broken.yml the build-sheriff suite, pre-merge-gate.yml the
+adoption-metrics suite). A suite nothing references runs only where someone
+remembers it exists - through 2026-12-04..05 five merged drift suites landed
+unwired that way, including the guard for the 84-day `deploy.sh.sha256`
+drift (see `docs/runbooks/deploy-checksum-no-alert.md`).
+
+`scripts/check-script-suite-wiring.sh` closes the class in-repo: it fails
+when a **new** suite under `scripts/__tests__/` is referenced by no workflow
+under `.github/workflows/`, and treats the suites that were already unwired
+when the ratchet landed as a backlog listed in
+`.github/script-suite-wiring-allowlist.txt`. Mirroring the Go ratchet's
+orphan handling, an allowlist entry whose suite has since been wired (or
+deleted) also fails, so the backlog only shrinks. A workflow that runs the
+*script* a suite tests does not count as wiring the *suite* - the suite
+guards the script's own logic, which the script running in CI does not
+exercise.
+
+Running a suite that lands after the ratchet requires either a workflow
+step naming it in the same PR, or an allowlist entry with a reason and a
+tracker so it lands under the wiring backlog.
+
 ---
 
 ## Coverage Gaps and Improvement Opportunities
