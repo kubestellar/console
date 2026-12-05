@@ -68,7 +68,11 @@ function buildIssueUrl(
     `_Mission file: \`fixes/cncf-install/install-${(mission.cncfProject || 'unknown').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json\`_`,
   ].filter(Boolean).join('\n')
 
-  const labels = ['ai-mission', 'community-improvement', section !== 'general' ? section : '']
+  // Labels must exist in the target repository (kubestellar/console-kb);
+  // GitHub silently drops nonexistent labels from the pre-filled URL, which
+  // left these issues invisible to the install-missions triage surface (#25322).
+  // Mirrors the generator's label set in console-kb (same CTA contract).
+  const labels = ['community', 'install-missions']
 
   return buildGitHubIssueUrl({
     owner: 'kubestellar',
