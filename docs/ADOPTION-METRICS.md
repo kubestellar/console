@@ -8,7 +8,23 @@ CNCF incubation requires demonstrable evidence of adoption, production usage, an
 
 > **Note:** Placeholder values are marked with `_TBD_`. Replace with actual data when available. Snapshot date should be recorded with each update.
 
-**Last updated:** _TBD_
+**Last updated:** 2026-12-05 (automatable subset via `scripts/collect-adoption-metrics.mjs`)
+
+> **Automatable vs owner-only split (#25217):** the fields reachable from
+> public APIs with no maintainer credentials are collected and dated by
+> `scripts/collect-adoption-metrics.mjs` (repo counts, contributors, 30-day
+> issue/PR counts, marketplace preset and install-mission counts, adopter
+> integration counts). The remaining `_TBD_` fields need GA4 analytics,
+> Slack, mailing-list, telemetry or registry-token access and stay with the
+> owners: GHCR pull counts (token-gated), Helm OCI pulls and unique pulling
+> IPs (not exposed by any public API), and every GA4/telemetry/community
+> channel field. The `kubestellar/console` Docker Hub row keeps its
+> placeholder for a different reason: that repository does not exist on
+> Docker Hub (the published image is `ghcr.io/kubestellar/console`), so there
+> is no public number to record. Median response/close/merge times, the
+> external-contributor share, and the new-contributor count need per-item or
+> per-author API walks and are collected by the script's own runs, not
+> hand-entered.
 
 ---
 
@@ -171,18 +187,18 @@ Fixers imported from [console-kb](https://github.com/kubestellar/console-kb) and
 
 | Metric | Value |
 |--------|-------|
-| Stars | _TBD_ |
-| Forks | _TBD_ |
-| Watchers | _TBD_ |
-| Total contributors | _TBD_ |
+| Stars | 156 |
+| Forks | 138 |
+| Watchers | 0 |
+| Total contributors | 92 |
 | New contributors (last 90 days) | _TBD_ |
 
 ### Issue Velocity
 
 | Metric | Period | Value |
 |--------|--------|-------|
-| Issues opened | Last 30 days | _TBD_ |
-| Issues closed | Last 30 days | _TBD_ |
+| Issues opened | Last 30 days | 185 |
+| Issues closed | Last 30 days | 196 |
 | Median time to first response | Last 30 days | _TBD_ |
 | Median time to close | Last 30 days | _TBD_ |
 
@@ -190,8 +206,8 @@ Fixers imported from [console-kb](https://github.com/kubestellar/console-kb) and
 
 | Metric | Period | Value |
 |--------|--------|-------|
-| PRs opened | Last 30 days | _TBD_ |
-| PRs merged | Last 30 days | _TBD_ |
+| PRs opened | Last 30 days | 269 |
+| PRs merged | Last 30 days | 256 |
 | Median time to merge | Last 30 days | _TBD_ |
 | External contributor PRs (%) | Last 30 days | _TBD_ |
 
@@ -213,10 +229,10 @@ The KubeStellar Marketplace provides guided install missions for CNCF and open-s
 
 | Metric | Value | GA4 event |
 |--------|-------|-----------|
-| Total marketplace presets | _TBD_ | - (count from `registry.json`) |
-| Total install missions | _TBD_ | - (count from console-kb `fixes/index.json`) |
-| CNCF project integrations | _TBD_ | - (count from ADOPTERS.md) |
-| Non-CNCF project integrations | _TBD_ | - (count from ADOPTERS.md) |
+| Total marketplace presets | 72 | - (count from `registry.json`) |
+| Total install missions | 276 | - (count from console-kb `fixes/index.json`) |
+| CNCF project integrations | 11 | - (count from ADOPTERS.md) |
+| Non-CNCF project integrations | 2 | - (count from ADOPTERS.md) |
 
 ### Marketplace Engagement
 

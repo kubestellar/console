@@ -60,6 +60,14 @@ jobs:
         working-directory: web
         run: npm run lint:check
 
+      - name: Repo scripts unit tests
+        # Root scripts/__tests__/*.test.mjs files are not in web/vite.config.ts's
+        # vitest include (src/, netlify/, harness/), so nothing else on a PR
+        # runs them. Run them explicitly; today this is the adoption-metrics
+        # collector's suite (#25217).
+        working-directory: web
+        run: npx vitest run ../scripts/__tests__/collect-adoption-metrics.test.mjs
+
       - name: Frontend test (gate subset)
         working-directory: web
         # Dirs excluded because they contain vi.resetModules() in beforeEach(), which resets
