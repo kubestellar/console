@@ -77,11 +77,11 @@ This milestone crystallizes the near-term roadmap items into a cohesive theme: e
 
 - **Adopters program** — Populate ADOPTERS.MD with confirmed production users; define maturity tiers (install-mission vs. production deployment). In progress: 13 adopter entries with sandbox/incubating maturity tiers; production-deployment adopters still needed.
 - **Contributor onboarding** — Establish PR triage SLA, define `ai-needs-human` escalation path, and publish contributor guide update. Remaining.
-- **Adoption metrics** — Replace all `TBD` fields in `docs/adoption-metrics.md` with real measurements before any CNCF application. Remaining: 82 `_TBD_` placeholder fields as of 2026-12-05 (the count grew as the UX-funnel and GA4-event sections added tracked fields). The automatable subset is scoped in #25217 (15 public-API collectable fields plus the collector script); the rest need owner analytics access. This is the hard gate for any CNCF incubation application.
+- **Adoption metrics** — Replace all `TBD` fields in `docs/adoption-metrics.md` with real measurements before any CNCF application. In progress: the public-API subset is collected and dated by `scripts/collect-adoption-metrics.mjs` (#25217, first snapshot 2026-12-05: 15 fields including stars, forks, contributors, 30-day issue/PR volumes, marketplace presets, install missions, adopter integrations). Remaining: 70 `_TBD_` placeholder fields as of 2026-12-05, all owner-access fields (GA4 analytics and UX funnel, community-channel counts, telemetry-derived metrics, the Kubernetes distribution matrix, and token-gated registry pull counts). This is the hard gate for any CNCF incubation application.
 
 ## Near-Term (Q4 2026 — Q1 2027)
 
-Focus: cut the approved `v0.4.0` minor release (dispatch approved 2026-12-05, #25217; release-pipeline fixes #25243/#25244 ride a later v0.4.1), close out the remaining v0.4 Quality/Testing, UX, and Community Health items above, then CNCF incubation readiness: fill the `_TBD_` fields in `docs/adoption-metrics.md` with real measurements (82 as of 2026-12-05), expand the adopters program beyond install-mission maturity, and establish contributor onboarding. The v0.4 core scope (llm-d, Drasi, kagent/kagenti) is delivered; the milestone now completes when its measurement and community gates do.
+Focus: the `v0.4.0` minor release is cut (published 2026-12-05, #25217; release-pipeline fixes #25243/#25244 ride a later `v0.4.1`), so close out the remaining v0.4 Quality/Testing, UX, and Community Health items above, then CNCF incubation readiness: fill the remaining `_TBD_` fields in `docs/adoption-metrics.md` (70 as of 2026-12-05, all owner-access fields: GA4, community channels, telemetry, and the distribution matrix - the public-API subset is now collected and dated by `scripts/collect-adoption-metrics.mjs`, #25217), expand the adopters program beyond install-mission maturity, and establish contributor onboarding. The v0.4 core scope (llm-d, Drasi, kagent/kagenti) is delivered; the milestone now completes when its measurement and community gates do.
 
 ## Mid-Term (Q1–Q2 2027)
 
@@ -91,7 +91,7 @@ Focus: cut the approved `v0.4.0` minor release (dispatch approved 2026-12-05, #2
 - **Helm operator** — Kubernetes operator for fleet-wide Console deployment and lifecycle management
 - **Enhanced AI missions** — AI-assisted troubleshooting missions that diagnose cluster issues and suggest remediation steps
 - **Offline/air-gapped mode** — Full Console functionality without internet connectivity for restricted environments
-- **CNCF incubation preparation** — Governance documentation, adopters program, and community growth metrics; target application after the v0.4 adoption-metrics gate closes (see Near-Term)
+- **CNCF incubation preparation** — Governance documentation, adopters program, and community growth metrics; target application after the v0.4 adoption-metrics gate closes (see Near-Term). The criterion-by-criterion status of every incubation requirement lives in `docs/plans/CNCF-INCUBATION-READINESS.md`
 - **Third-party security audit** — Engage CNCF-sponsored auditors (e.g., ADA Logics) for a formal code security audit; required gate for CNCF incubation
 - **Multi-model AI backend** — Support for multiple LLM providers (OpenAI, Ollama, vLLM) behind a unified mission interface, reducing vendor lock-in
 - **Webhook-driven card updates** — Push-based card refresh via Kubernetes webhooks instead of polling, reducing API server load on large clusters

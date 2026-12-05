@@ -150,6 +150,60 @@ verifies the total floor, checks each configured package, writes a markdown
 summary, and uploads `coverage.out`, the function-level report, and the summary
 as workflow artifacts for later inspection.
 
+### Repo-Script Suite Wiring Ratchet
+
+The `scripts/__tests__/` suites (shell/mjs/python regression tests for repo
+scripts) have no shared runner: each suite is wired into CI by naming its
+filename in a workflow (go-test.yml names the G204/ratchet suites,
+main-broken.yml the build-sheriff suite, pre-merge-gate.yml the
+adoption-metrics suite). A suite nothing references runs only where someone
+remembers it exists - through 2026-12-04..05 five merged drift suites landed
+unwired that way, including the guard for the 84-day `deploy.sh.sha256`
+drift (see `docs/runbooks/deploy-checksum-no-alert.md`).
+
+`scripts/check-script-suite-wiring.sh` closes the class in-repo: it fails
+when a **new** suite under `scripts/__tests__/` is referenced by no workflow
+under `.github/workflows/`, and treats the suites that were already unwired
+when the ratchet landed as a backlog listed in
+`.github/script-suite-wiring-allowlist.txt`. Mirroring the Go ratchet's
+orphan handling, an allowlist entry whose suite has since been wired (or
+deleted) also fails, so the backlog only shrinks. A workflow that runs the
+*script* a suite tests does not count as wiring the *suite* - the suite
+guards the script's own logic, which the script running in CI does not
+exercise.
+
+**Reachability (wired means reachable, not merely named):** a workflow
+reference only counts when the workflow can actually run on a PR that
+changes only that suite - a `pull_request` trigger with no `paths:` filter
+(the `pre-merge-gate.yml` shape), or with a `paths:` entry matching the
+suite's path (the `go-test.yml` shape, where each suite's filename is in
+its own trigger list). A workflow without a `pull_request` trigger
+(`schedule`/`workflow_dispatch`/`workflow_run` only) runs on `main` after
+merge, never at review time, and a path-filtered workflow whose paths
+exclude the suite never runs on the PR that adds it; either way the checker
+reports the suite as unwired and names the workflow and the reason. The
+rule exists because the first wiring spec for this ratchet had the defect
+it now catches: it wired the checker into `go-test.yml`, whose paths match
+only the checker's own files, so a PR adding a new suite would never have
+triggered the workflow that runs the checker - a gate that exists, is
+green, and never fires on the PR class it was built for.
+
+**Runner for `*.test.mjs` suites under `scripts/__tests__/`:** `node:test`
+(`node --test scripts/__tests__/<suite>.test.mjs`, from the repo root), never
+vitest. The root has no `package.json`/`node_modules` (vitest lives only in
+`web/`), and `web/vite.config.ts`'s vitest `include` globs are web-relative
+(`src/**`, `netlify/**`, `harness/**`), so a suite importing `vitest` is
+unrunnable from any clean clone - `node --test` fails with
+`ERR_MODULE_NOT_FOUND` and vitest cannot collect the file. Four suites
+landed that way before this was pinned (see #25303); commit 977f902 set the
+converting precedent for `collect-adoption-metrics.test.mjs`, and
+`web/scripts/check-refresh-spin.test.mjs` / `check-dom-structure.test.mjs`
+are the node:test shape to follow.
+
+Running a suite that lands after the ratchet requires either a workflow
+step naming it in the same PR, or an allowlist entry with a reason and a
+tracker so it lands under the wiring backlog.
+
 ---
 
 ## Coverage Gaps and Improvement Opportunities

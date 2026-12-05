@@ -220,6 +220,10 @@ You can also help without opening a PR:
 - Help other contributors by answering questions in [GitHub Issues](https://github.com/kubestellar/console/issues) or [Slack - #kubestellar-dev](https://cloud-native.slack.com/archives/C097094RZ3M).
 - Point people to existing docs, related issues, or prior discussions so maintainers can spend more time shipping fixes.
 
+### Contributor Ladder
+
+The project tracks contributor advancement on the [KubeStellar Contributor Ladder](https://kubestellar.io/docs/contributing/contributor-ladder), which defines the roles and their criteria. The Maintainer Committee reviews contributors for advancement monthly; how that review works and where each cycle's outcomes are recorded is described in the [Contributor Ladder Reviews](docs/COMMUNITY.md#contributor-ladder-reviews) section of `docs/COMMUNITY.md`.
+
 ## Getting Help
 
 - [Documentation](https://kubestellar.io/docs/console/overview/)

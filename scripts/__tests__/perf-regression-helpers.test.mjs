@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * Unit tests for scripts/lib/perf-regression-helpers.mjs
  *
@@ -7,8 +6,16 @@
  * externally-visible contract — the Markdown body layout and the
  * merge-window truncation math — is regression-tested. Before this
  * file, scripts/perf-regression-issue.mjs had zero tests.
+ *
+ * Runner: node:test, run from the repo root with
+ *   node --test scripts/__tests__/perf-regression-helpers.test.mjs
+ * The root scripts/ tree is outside web/vite.config.ts's vitest include,
+ * so vitest cannot collect it (see pre-merge-gate.yml "Repo scripts unit
+ * tests"); node --test needs no web/ install, matching how auto-qa.yml
+ * runs the other repo-script suites.
  */
-import { describe, expect, it } from 'vitest'
+import test from 'node:test'
+import assert from 'node:assert/strict'
 import {
   buildBody,
   buildMergeLog,
@@ -29,65 +36,63 @@ function scriptedGit(response) {
 
 // ── buildMergeLog ───────────────────────────────────────────────────────────
 
-describe('buildMergeLog', () => {
-  it('returns null when lastSuccessfulSha is missing', () => {
-    const git = scriptedGit({ stdout: 'unused', code: 0 })
-    expect(buildMergeLog(null, 'deadbeef', git)).toBeNull()
-    expect(git.calls).toEqual([])
-  })
+test('buildMergeLog returns null when lastSuccessfulSha is missing', () => {
+  const git = scriptedGit({ stdout: 'unused', code: 0 })
+  assert.equal(buildMergeLog(null, 'deadbeef', git), null)
+  assert.deepEqual(git.calls, [])
+})
 
-  it('returns null when headSha is missing', () => {
-    const git = scriptedGit({ stdout: 'unused', code: 0 })
-    expect(buildMergeLog('cafebabe', undefined, git)).toBeNull()
-    expect(git.calls).toEqual([])
-  })
+test('buildMergeLog returns null when headSha is missing', () => {
+  const git = scriptedGit({ stdout: 'unused', code: 0 })
+  assert.equal(buildMergeLog('cafebabe', undefined, git), null)
+  assert.deepEqual(git.calls, [])
+})
 
-  it('returns null when gitLog exits non-zero', () => {
-    const git = scriptedGit({ stdout: '', code: 128 })
-    expect(buildMergeLog('a', 'b', git)).toBeNull()
-    expect(git.calls).toEqual(['a..b'])
-  })
+test('buildMergeLog returns null when gitLog exits non-zero', () => {
+  const git = scriptedGit({ stdout: '', code: 128 })
+  assert.equal(buildMergeLog('a', 'b', git), null)
+  assert.deepEqual(git.calls, ['a..b'])
+})
 
-  it('returns null on empty stdout even when exit code is 0', () => {
-    const git = scriptedGit({ stdout: '', code: 0 })
-    expect(buildMergeLog('a', 'b', git)).toBeNull()
-  })
+test('buildMergeLog returns null on empty stdout even when exit code is 0', () => {
+  const git = scriptedGit({ stdout: '', code: 0 })
+  assert.equal(buildMergeLog('a', 'b', git), null)
+})
 
-  it('returns null when the stdout is only blank lines (no useful window)', () => {
-    // "\n\n" splits to ['', '', ''], all falsy after filter → 0 lines → null.
-    const git = scriptedGit({ stdout: '\n\n', code: 0 })
-    expect(buildMergeLog('a', 'b', git)).toBeNull()
-  })
+test('buildMergeLog returns null when the stdout is only blank lines (no useful window)', () => {
+  // "\n\n" splits to ['', '', ''], all falsy after filter → 0 lines → null.
+  const git = scriptedGit({ stdout: '\n\n', code: 0 })
+  assert.equal(buildMergeLog('a', 'b', git), null)
+})
 
-  it('joins non-empty lines verbatim when within MAX_MERGE_LOG_LINES', () => {
-    const stdout = ['- abc1 first', '- def2 second', '- ghi3 third'].join('\n')
-    const git = scriptedGit({ stdout, code: 0 })
-    expect(buildMergeLog('a', 'b', git)).toBe(stdout)
-  })
+test('buildMergeLog joins non-empty lines verbatim when within MAX_MERGE_LOG_LINES', () => {
+  const stdout = ['- abc1 first', '- def2 second', '- ghi3 third'].join('\n')
+  const git = scriptedGit({ stdout, code: 0 })
+  assert.equal(buildMergeLog('a', 'b', git), stdout)
+})
 
-  it('truncates when the merge count exceeds MAX_MERGE_LOG_LINES', () => {
-    const overshoot = 7 // arbitrary; assertion computes the "N more" tail.
-    const total = MAX_MERGE_LOG_LINES + overshoot
-    const stdoutLines = Array.from({ length: total }, (_, i) => `- sha${i} msg${i}`)
-    const git = scriptedGit({ stdout: stdoutLines.join('\n'), code: 0 })
-    const out = buildMergeLog('a', 'b', git)
-    // Kept lines: exactly MAX_MERGE_LOG_LINES of them.
-    const kept = out.split('\n').filter(l => l.startsWith('- sha'))
-    expect(kept).toHaveLength(MAX_MERGE_LOG_LINES)
-    // Truncation tail must name the exact overshoot count.
-    expect(out).toContain(`- ... (${overshoot} more commits truncated)`)
-  })
+test('buildMergeLog truncates when the merge count exceeds MAX_MERGE_LOG_LINES', () => {
+  const overshoot = 7 // arbitrary; assertion computes the "N more" tail.
+  const total = MAX_MERGE_LOG_LINES + overshoot
+  const stdoutLines = Array.from({ length: total }, (_, i) => `- sha${i} msg${i}`)
+  const git = scriptedGit({ stdout: stdoutLines.join('\n'), code: 0 })
+  const out = buildMergeLog('a', 'b', git)
+  // Kept lines: exactly MAX_MERGE_LOG_LINES of them.
+  const kept = out.split('\n').filter(l => l.startsWith('- sha'))
+  assert.equal(kept.length, MAX_MERGE_LOG_LINES)
+  // Truncation tail must name the exact overshoot count.
+  assert.ok(out.includes(`- ... (${overshoot} more commits truncated)`))
+})
 
-  it('does NOT append the truncation tail at exactly MAX_MERGE_LOG_LINES (boundary)', () => {
-    const stdoutLines = Array.from(
-      { length: MAX_MERGE_LOG_LINES },
-      (_, i) => `- sha${i} msg${i}`
-    )
-    const git = scriptedGit({ stdout: stdoutLines.join('\n'), code: 0 })
-    const out = buildMergeLog('a', 'b', git)
-    expect(out).toBe(stdoutLines.join('\n'))
-    expect(out).not.toContain('more commits truncated')
-  })
+test('buildMergeLog does NOT append the truncation tail at exactly MAX_MERGE_LOG_LINES (boundary)', () => {
+  const stdoutLines = Array.from(
+    { length: MAX_MERGE_LOG_LINES },
+    (_, i) => `- sha${i} msg${i}`
+  )
+  const git = scriptedGit({ stdout: stdoutLines.join('\n'), code: 0 })
+  const out = buildMergeLog('a', 'b', git)
+  assert.equal(out, stdoutLines.join('\n'))
+  assert.ok(!out.includes('more commits truncated'))
 })
 
 // ── buildBody ───────────────────────────────────────────────────────────────
@@ -106,68 +111,66 @@ const RESULT_BASE = {
   },
 }
 
-describe('buildBody', () => {
-  it('emits header, signal, delta computation, and standard anchors', () => {
-    const git = scriptedGit({ stdout: '', code: 0 }) // no merges → no window section
-    const body = buildBody({ ...RESULT_BASE, context: {} }, git)
-    expect(body).toContain('## LCP p95 regressed')
-    expect(body).toContain('**Signal:** `lcp-p95`')
-    expect(body).toContain('**Measured:** 4200 ms')
-    expect(body).toContain('**Budget:** 3000 ms')
-    // Delta = value - budget, matching the on-call ergonomics of the script.
-    expect(body).toContain('**Delta:** 1200 ms over budget')
-    expect(body).toContain(
-      '_Auto-filed by `scripts/perf-regression-issue.mjs`. Dedupes on title prefix._'
-    )
-  })
+test('buildBody emits header, signal, delta computation, and standard anchors', () => {
+  const git = scriptedGit({ stdout: '', code: 0 }) // no merges → no window section
+  const body = buildBody({ ...RESULT_BASE, context: {} }, git)
+  assert.ok(body.includes('## LCP p95 regressed'))
+  assert.ok(body.includes('**Signal:** `lcp-p95`'))
+  assert.ok(body.includes('**Measured:** 4200 ms'))
+  assert.ok(body.includes('**Budget:** 3000 ms'))
+  // Delta = value - budget, matching the on-call ergonomics of the script.
+  assert.ok(body.includes('**Delta:** 1200 ms over budget'))
+  assert.ok(body.includes(
+    '_Auto-filed by `scripts/perf-regression-issue.mjs`. Dedupes on title prefix._'
+  ))
+})
 
-  it('prefers runUrl over runId when both are present', () => {
-    const git = scriptedGit({ stdout: '', code: 0 })
-    const body = buildBody(
-      { ...RESULT_BASE, context: { runUrl: 'https://ex.example/1', runId: 'X' } },
-      git
-    )
-    expect(body).toContain('**Run:** https://ex.example/1')
-    expect(body).not.toContain('**Run ID:**')
-  })
+test('buildBody prefers runUrl over runId when both are present', () => {
+  const git = scriptedGit({ stdout: '', code: 0 })
+  const body = buildBody(
+    { ...RESULT_BASE, context: { runUrl: 'https://ex.example/1', runId: 'X' } },
+    git
+  )
+  assert.ok(body.includes('**Run:** https://ex.example/1'))
+  assert.ok(!body.includes('**Run ID:**'))
+})
 
-  it('falls back to runId when runUrl is absent', () => {
-    const git = scriptedGit({ stdout: '', code: 0 })
-    const body = buildBody(
-      { ...RESULT_BASE, context: { runId: 'run-9' } },
-      git
-    )
-    expect(body).toContain('**Run ID:** run-9')
-    expect(body).not.toContain('**Run:**')
-  })
+test('buildBody falls back to runId when runUrl is absent', () => {
+  const git = scriptedGit({ stdout: '', code: 0 })
+  const body = buildBody(
+    { ...RESULT_BASE, context: { runId: 'run-9' } },
+    git
+  )
+  assert.ok(body.includes('**Run ID:** run-9'))
+  assert.ok(!body.includes('**Run:**'))
+})
 
-  it('omits headSha / navigatedTo lines when their context fields are missing', () => {
-    const git = scriptedGit({ stdout: '', code: 0 })
-    const body = buildBody(
-      { ...RESULT_BASE, context: {} },
-      git
-    )
-    expect(body).not.toContain('**Head SHA:**')
-    expect(body).not.toContain('**Navigated to:**')
-  })
+test('buildBody omits headSha / navigatedTo lines when their context fields are missing', () => {
+  const git = scriptedGit({ stdout: '', code: 0 })
+  const body = buildBody(
+    { ...RESULT_BASE, context: {} },
+    git
+  )
+  assert.ok(!body.includes('**Head SHA:**'))
+  assert.ok(!body.includes('**Navigated to:**'))
+})
 
-  it('appends the "Merges since last successful run" section only when the git window is non-empty', () => {
-    const git = scriptedGit({
-      stdout: ['- abcdef1 M1', '- fedcba2 M2'].join('\n'),
-      code: 0,
-    })
-    const body = buildBody(RESULT_BASE, git)
-    // Header slices both SHAs to 7 chars.
-    expect(body).toContain(
-      '### Merges since last successful run (`1234567..deadbee`)'
-    )
-    expect(body).toContain('- abcdef1 M1')
-    expect(body).toContain('- fedcba2 M2')
+test('buildBody appends the "Merges since last successful run" section only when the git window is non-empty', () => {
+  const git = scriptedGit({
+    stdout: ['- abcdef1 M1', '- fedcba2 M2'].join('\n'),
+    code: 0,
   })
+  const body = buildBody(RESULT_BASE, git)
+  // Header slices both SHAs to 7 chars.
+  assert.ok(body.includes(
+    '### Merges since last successful run (`1234567..deadbee`)'
+  ))
+  assert.ok(body.includes('- abcdef1 M1'))
+  assert.ok(body.includes('- fedcba2 M2'))
+})
 
-  it('omits the window section when gitLog reports no merges', () => {
-    const git = scriptedGit({ stdout: '', code: 0 })
-    const body = buildBody(RESULT_BASE, git)
-    expect(body).not.toContain('Merges since last successful run')
-  })
+test('buildBody omits the window section when gitLog reports no merges', () => {
+  const git = scriptedGit({ stdout: '', code: 0 })
+  const body = buildBody(RESULT_BASE, git)
+  assert.ok(!body.includes('Merges since last successful run'))
 })
