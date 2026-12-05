@@ -1,6 +1,6 @@
 # KubeStellar Console + llm-d: Inference Serving Observability
 
-> *Partner integration guide — see issue #25282*
+> *Partner integration guide - see issue #25282*
 
 KubeStellar Console ships a first-class monitoring suite for [llm-d](https://llm-d.ai) inference serving. A community member arriving from the llm-d world can see, in one browser tab, what an llm-d deployment is doing: how the Endpoint Picker (EPP) routes requests, whether model endpoints are healthy, what the KV cache and autoscaler are doing, and how the serving hardware compares on published benchmarks. This guide documents what the console shows, what it needs to connect, and where the code lives.
 
@@ -21,7 +21,7 @@ The llm-d card suite lives under `web/src/components/cards/llmd/` and surfaces o
 | **P/D Disaggregation** | `pd_disaggregation` | Split prefill/decode serving architecture with animated token transfer between stages |
 | **AI Insights** | `llmd_ai_insights` | Optimization suggestions, warnings, and anomaly detection based on the selected stack's real state |
 | **Configurator** | `llmd_configurator` | Interactive showcase of llm-d tuning options (scheduling, disaggregation, parallelism, autoscaling) with preset configurations |
-| **Nightly E2E Status** | `nightly_e2e_status` | Pass/fail history of the eight llm-d deployment guides run nightly on OCP and GKE |
+| **Nightly E2E Status** | `nightly_e2e_status` | Pass/fail history of the nightly llm-d deployment-guide E2E runs, grouped by platform (OCP, GKE, CKS) |
 | **Hardware Leaderboard** | `hardware_leaderboard` | Sortable ranked table comparing hardware/model/config combinations on throughput, TTFT, TPOT, p99 latency |
 | **Latest Benchmark** | `benchmark_hero` | Headline metrics of the most recent benchmark run with deltas vs the previous run |
 | **Performance Explorer** | `pareto_frontier` | Pareto frontier of benchmark configurations |
@@ -46,13 +46,14 @@ No llm-d-specific credentials are needed: the console reads cluster state throug
 
 ## How the Console Finds Your Stack
 
-**Stack discovery** (`web/src/hooks/useStackDiscovery.ts`) scans connected clusters for:
+**Stack discovery** (`web/src/hooks/useStackDiscovery.ts`) runs in two phases per connected cluster. Phase 1 fetches the fast signals in parallel:
 
 - Pods carrying `llm-d.ai/role` labels (prefill / decode / both)
 - `InferencePool` CRs
-- Deployments matching llm-d name, label, or namespace patterns (broad discovery)
-- EPP and gateway services
-- Autoscaler objects (HPA, VPA, and the workload-variant autoscaler)
+- Services and gateways (for the EPP and gateway components)
+- Autoscaler objects: HPA, VPA, and `VariantAutoscaling` (the workload-variant autoscaler)
+
+Phase 2 adds broad discovery: deployments matching llm-d name, label, or namespace patterns.
 
 Each discovered stack is identified as `namespace@cluster`, carries its component list (prefill, decode, both, EPP, gateway), an overall `healthy` / `degraded` / `unhealthy` status, whether it is disaggregated (separate prefill and decode deployments), and the detected autoscaler. The **Stack Selector** at the top of the AI/ML dashboard (`web/src/components/cards/llmd/StackSelector.tsx`) picks the stack every visualization focuses on; the selection persists across sessions.
 
@@ -83,7 +84,7 @@ No llm-d cluster handy? The console runs on built-in demo data (`web/src/lib/llm
 
 ## The Eight Deployment Guides
 
-The console's CI runs eight llm-d deployment guides nightly on OpenShift runners (`.github/workflows/nightly-llmd-guides.yml`, scripts under `scripts/llmd-guides/`): basic-inference, multi-model, gateway, epp-config, autoscaler, model-mesh, custom-metrics, and workload-variant-autoscaler. The **Nightly E2E Status** card surfaces the per-guide pass/fail history, grouped by platform, so a community member can see which guide paths are currently green before following them.
+The console's CI runs eight llm-d deployment guides nightly on OpenShift runners (`.github/workflows/nightly-llmd-guides.yml`, scripts under `scripts/llmd-guides/`): basic-inference, multi-model, gateway, epp-config, autoscaler, model-mesh, custom-metrics, and workload-variant-autoscaler. The **Nightly E2E Status** card surfaces the per-guide pass/fail history from the upstream `llm-d/llm-d` nightly workflows, grouped by platform (OCP, GKE, CKS), so a community member can see which guide paths are currently green before following them.
 
 ---
 

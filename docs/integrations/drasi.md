@@ -1,6 +1,6 @@
 # KubeStellar Console + Drasi: Reactive Pipeline Observability
 
-> *Partner integration guide — see issue #25282*
+> *Partner integration guide - see issue #25282*
 
 KubeStellar Console ships a reactive-pipeline suite for [Drasi](https://drasi.io) change data capture: continuous queries, sources, and reactions, visualized as a live reactive graph. A community member arriving from the Drasi world can see their pipelines' topology, per-query live results, and stream consumption samples, in one browser tab, without writing a line of `drasi` CLI. This guide documents what the console shows, which Drasi deployment modes it supports, what it needs to connect, and where the code lives.
 
@@ -27,9 +27,9 @@ The Reactive Graph card is the deepest view. It renders your pipeline as a three
 
 Drasi ships in three deployment modes and the dashboard supports all three with the same code path (`web/src/hooks/useDrasiResources.ts`):
 
-1. **drasi-lib** — the Rust library embedded in another program. No wire protocol on its own; embedders expose it via the drasi-server REST API, so it is covered transitively by mode 2.
-2. **drasi-server** — the standalone REST server (default port 8080, routes under `/api/v1/*`, responses use a `{success, data, error}` wrapper).
-3. **drasi-platform** — the Kubernetes operator. The `drasi-api` Service in `drasi-system` exposes a REST API at `/v1/*` (different prefix from drasi-server; raw arrays/objects, no wrapper). drasi-platform has no Kubernetes CRDs, so the listing path is HTTP through the cluster's API-server service proxy, not `kubectl get`.
+1. **drasi-lib** - the Rust library embedded in another program. No wire protocol on its own; embedders expose it via the drasi-server REST API, so it is covered transitively by mode 2.
+2. **drasi-server** - the standalone REST server (default port 8080, routes under `/api/v1/*`, responses use a `{success, data, error}` wrapper).
+3. **drasi-platform** - the Kubernetes operator. The `drasi-api` Service in `drasi-system` exposes a REST API at `/v1/*` (different prefix from drasi-server; raw arrays/objects, no wrapper). drasi-platform has no Kubernetes CRDs, so the listing path is HTTP through the cluster's API-server service proxy, not `kubectl get`.
 
 Both adapters normalize to the same `DrasiResourceData` shape (sources, queries, reactions, live results), so the card is oblivious to which mode is active.
 
@@ -45,12 +45,11 @@ Both adapters normalize to the same `DrasiResourceData` shape (sources, queries,
 
 ## Connecting Your Drasi Installation
 
-Detection order (`web/src/hooks/useDrasiResources.ts`):
+Which install the card talks to is driven by the **active connection** (`web/src/hooks/useDrasiResources.ts` resolves it, `web/src/hooks/useDrasiConnections.ts` stores it):
 
-1. **Connection picker** (recommended): the Drasi card header opens a connections modal (`web/src/hooks/useDrasiConnections.ts`) where you add, edit, delete, and select named connections of either mode — `(name, mode, url|cluster)` tuples stored in localStorage. Flip between multiple Drasi installs without rebuilding.
+1. **Connection picker** (recommended): the Drasi card header opens a connections modal where you add, edit, delete, and select named connections of either mode - `(name, mode, url|cluster)` tuples kept in localStorage. Flip between multiple Drasi installs without rebuilding.
 2. **Build-time env vars**: `VITE_DRASI_SERVER_URL` (drasi-server URL) and `VITE_DRASI_PLATFORM_CLUSTER` (kubeconfig context name hosting drasi-platform). These seed the connection list on first use so existing deployments keep working.
-3. **Auto-probe**: the configured cluster contexts are probed for `drasi-api` in `drasi-system` (drasi-platform mode).
-4. **Neither configured**: the card runs on themed demo data (`DrasiDemoData.ts`), showing a realistic retail/IoT-style pipeline.
+3. **No live connection**: the card runs on themed demo data (`DrasiDemoData.ts`), showing a realistic retail/IoT-style pipeline. Fresh installs see clearly-marked "(demo)" seed connections in the modal.
 
 All traffic to drasi-server or drasi-platform goes through the console backend's reverse proxy (`/api/drasi/proxy/*`, implemented in `pkg/api/handlers/mcp/drasi_proxy.go`). For drasi-server mode the proxy validates the target host: loopback/private hosts are blocked by default and may be re-enabled only via `KC_DRASI_SERVER_ALLOWED_HOSTS` for trusted deployments. Routing through the proxy keeps the client code path identical for both modes and leaves room for auth/audit later. The proxy streams upstream responses directly, so Drasi SSE endpoints (`/api/v1/instances/.../events/stream` on drasi-server, `/v1/queries/.../events/stream` on drasi-platform) work through it unchanged.
 
@@ -69,7 +68,7 @@ No Drasi install handy? The card runs on generated demo pipelines with themed co
 | Pipeline state means `drasi` CLI calls or raw REST | Pipeline Health and Pipeline Status cards summarize it live |
 | Explaining a pipeline to someone else means drawing it | Reactive Graph renders the topology with animated flows, ready to screenshot |
 | Checking what a query currently returns means a curl + jq dance | The per-query results table derives columns from each query's own schema and refreshes live |
-| Wiring a new consumer to a reaction stream means reading Drasi docs | The stream-samples drawer shows copy-ready SSE consumers in five languages |
+| Wiring a new consumer to a reaction stream means reading Drasi docs | The stream-samples drawer shows copy-ready SSE consumers in six languages |
 | Comparing drasi-server and drasi-platform installs | The connection picker switches between installs of either mode in one click |
 
 ---
