@@ -172,6 +172,18 @@ deleted) also fails, so the backlog only shrinks. A workflow that runs the
 guards the script's own logic, which the script running in CI does not
 exercise.
 
+**Runner for `*.test.mjs` suites under `scripts/__tests__/`:** `node:test`
+(`node --test scripts/__tests__/<suite>.test.mjs`, from the repo root), never
+vitest. The root has no `package.json`/`node_modules` (vitest lives only in
+`web/`), and `web/vite.config.ts`'s vitest `include` globs are web-relative
+(`src/**`, `netlify/**`, `harness/**`), so a suite importing `vitest` is
+unrunnable from any clean clone - `node --test` fails with
+`ERR_MODULE_NOT_FOUND` and vitest cannot collect the file. Four suites
+landed that way before this was pinned (see #25303); commit 977f902 set the
+converting precedent for `collect-adoption-metrics.test.mjs`, and
+`web/scripts/check-refresh-spin.test.mjs` / `check-dom-structure.test.mjs`
+are the node:test shape to follow.
+
 Running a suite that lands after the ratchet requires either a workflow
 step naming it in the same PR, or an allowlist entry with a reason and a
 tracker so it lands under the wiring backlog.
