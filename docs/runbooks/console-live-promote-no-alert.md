@@ -78,6 +78,11 @@ release, and a semantic failure also rolls back even though the run stays green
 next daily cycle; an advisory semantic failure is tracked by the workflow's own
 deduplicated tracking issue instead (see "Detecting a Failure Today").
 
+The environment prerequisites for this workflow (the `console-live` GitHub
+environment, its required secrets and vars, OAuth and canary-account setup, and
+the issue loop the failure workflow drives) are specified in
+[`docs/testing/console-live-canary.md`](../testing/console-live-canary.md).
+
 ## Detecting a Failure Today
 
 ```bash
