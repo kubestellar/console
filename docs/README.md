@@ -34,6 +34,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [plans/GITOPS-INTEGRATION-RFC.md](plans/GITOPS-INTEGRATION-RFC.md) | Concrete mid-term RFC for Flux + Argo CD integration, declarative Console config, and Mission Control deep links. |
 | [plans/PR-TRIAGE-SLA.md](plans/PR-TRIAGE-SLA.md) | Proposed review and Auto-QA triage SLA for `ai-needs-human` PRs and issues. |
 | [plans/UNIFIED-DEMO-SKELETON-PLAN.md](plans/UNIFIED-DEMO-SKELETON-PLAN.md) | Implementation plan for the unified demo-data and loading-skeleton system. |
+| [plans/CNCF-INCUBATION-READINESS.md](plans/CNCF-INCUBATION-READINESS.md) | Criterion-by-criterion checklist of CNCF Incubating requirements with current status and trackers. |
 | [plans/planjan21.md](plans/planjan21.md) | Plan for console filtering and data-consistency improvements from January 2026. |
 | [qa/AI-UX-ISSUE-AGENT-BRIEF.md](qa/AI-UX-ISSUE-AGENT-BRIEF.md) | Operating brief for the agent that turns Playwright UX findings into issues. |
 | [qa/CONSOLE_TESTING_REPORT.md](qa/CONSOLE_TESTING_REPORT.md) | UI testing and consistency audit report for the console. |
