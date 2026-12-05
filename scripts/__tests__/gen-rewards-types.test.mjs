@@ -109,7 +109,7 @@ test('splitStructLiterals returns an empty array for a body with no struct liter
 });
 
 test('splitStructLiterals does not double-emit when depth drops in and out multiple times', () => {
-  // Three top-level literals — each parsed exactly once.
+  // Three top-level literals - each parsed exactly once.
   const body = '{a},{b},{c}';
   assert.deepEqual(splitStructLiterals(body), ['a', 'b', 'c']);
 });
@@ -145,7 +145,7 @@ test('parseStructLiteral parses a well-formed tier literal into a ts-field-keyed
 test('parseStructLiteral handles escaped double quotes inside a string field', () => {
   const body = validBody.replace('"Observer"', '"Obs \\"quoted\\" erver"');
   const parsed = parseStructLiteral(body);
-  // Escape sequences are preserved verbatim — JSON.stringify at render time
+  // Escape sequences are preserved verbatim - JSON.stringify at render time
   // re-escapes them, so the generator round-trips faithfully.
   assert.equal(parsed.name, 'Obs \\"quoted\\" erver');
 });
@@ -252,7 +252,7 @@ test('renderFile emits the GITHUB_SCORING_GENERATED const with each Points* valu
 });
 
 test('renderFile emits with a stable, deterministic ordering (renders the same twice)', () => {
-  // Guards against Map/Set iteration order regressions — if the codegen
+  // Guards against Map/Set iteration order regressions - if the codegen
   // ever became order-dependent, the drift check would flap silently.
   assert.equal(renderFile(tiers, constants), renderFile(tiers, constants));
 });
