@@ -7,6 +7,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+- **Adoption-metrics collector** - `scripts/collect-adoption-metrics.mjs` collects and dates the public-API-reachable adoption-metrics fields (#25217). Landed after the v0.4.0 tag was cut, so it rides the next release.
+
 ## [v0.4.0] - 2026-12-05
 
 The AI-native observability milestone: the AI/ML workload visibility and operations layer for Kubernetes that shipped incrementally inside the v0.3.x line now carries its own version. Theme notes on the [v0.4.0 release page](https://github.com/kubestellar/console/releases/tag/v0.4.0).
@@ -18,7 +21,6 @@ The AI-native observability milestone: the AI/ML workload visibility and operati
 - **Nightly E2E expansion** - automated end-to-end coverage across all 8 llm-d deployment guides on OpenShift (`nightly-llmd-guides.yml`).
 - **i18n** - 9 locales shipped (`de`, `en`, `es`, `fr`, `hi`, `it`, `ja`, `pt`, `zh`) with lazy-loaded bundles and an i18n compliance E2E spec.
 - **Saved Filter Sets** - snapshot all filters into named presets; merged Project Selector and Filter Panel into a single dropdown.
-- **Adoption-metrics collector** - `scripts/collect-adoption-metrics.mjs` collects and dates the public-API-reachable adoption-metrics fields (#25217).
 - **G204 exec-site ledger** - CI gate for subprocess exec sites across `pkg/`, `cmd/`, `internal/` (#25269).
 
 ### Fixed
