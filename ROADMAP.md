@@ -64,7 +64,7 @@ This milestone crystallizes the near-term roadmap items into a cohesive theme: e
 ### Quality & Testing
 
 - **Nightly E2E expansion** — Automated end-to-end testing across all 8 llm-d deployment guides on OpenShift. Delivered: `nightly-llmd-guides.yml` runs the 8-guide matrix on self-hosted OpenShift runners daily with per-guide status reporting; recent runs green across all guides.
-- **Marketplace v2** — Require live data hooks, unified controls, demo data, and install links for all card presets; community review process. In progress: the definition of done now lives where the work happens, in kubestellar/console-marketplace `docs/MARKETPLACE-V2-ACCEPTANCE.md` (per-requirement enforcement and state, tracked by console-marketplace#1079); the preset review rubric landed in that repository's CONTRIBUTING.md, and the unified-controls validator arm is its remaining open item.
+- **Marketplace v2** — Require live data hooks, unified controls, demo data, and install links for all card presets; community review process. In progress: the definition of done now lives where the work happens, in kubestellar/console-marketplace `docs/MARKETPLACE-V2-ACCEPTANCE.md` (per-requirement enforcement and state, tracked by console-marketplace#1079); the preset review rubric lives in that repository's CONTRIBUTING.md, and the unified-controls validator arm is its remaining open item.
 
 ### UX & Accessibility
 
