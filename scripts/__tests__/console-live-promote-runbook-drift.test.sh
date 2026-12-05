@@ -33,6 +33,10 @@
 #      own current claims (advisory semantic gate, no stale #23336 gap).
 #   9. The runbook keeps an explicit pointer to #24937, the owner decision
 #      the advisory gate implements.
+#  10. The failure-signature triage classifies 503s by shape (cross-route
+#      burst vs route-selective vs single-cluster), not by cluster count:
+#      runs 326/327 showed a route-selective 503 the old all-clusters rule
+#      misclassified as capacity (#25313).
 #
 # Usage:
 #   bash scripts/__tests__/console-live-promote-runbook-drift.test.sh
@@ -270,6 +274,60 @@ if grep -q "#24937" "$RUNBOOK"; then
 else
   fail "runbook references the #24937 owner decision" \
     "the advisory gate exists because of the #24937 owner decision; the escalation section must keep that pointer so responders do not re-litigate it as a P2 application regression"
+fi
+
+# --- 10. Failure-signature triage text (runs 326/327 misclassification) -------
+#
+# Why: through 2026-12-05 the workflow's signature note said "all three CI
+# clusters failing equally and simultaneously points at backend capacity/the
+# limiter" - but run 327 (47519617391) failed on exactly /api/mcp/replicasets
+# and /api/mcp/hpas across all three CI clusters while the clusters, nodes,
+# pods and namespaces pages passed in the same minutes on the same backend. A
+# limiter burst does not select exactly the two resource kinds a missing read
+# grant would block. Runs 326/327 also showed rate-limit headers near-full
+# (1870-1999 of 2000 remaining) with all 18 recovery probes classified
+# errorType=auth. The old rule therefore misclassified a route-selective RBAC
+# signature as capacity, sending triage to the wrong parked decision (#24937
+# instead of #25271). The corrected model classifies by SHAPE (cross-route vs
+# route-selective vs single-cluster), not by cluster count.
+
+if grep -q "all three CI clusters failing equally and simultaneously\|all-cluster simultaneous 503 burst" "$PROMOTE_YML"; then
+  fail "signature note classifies by cluster count, not shape" \
+    "the workflow's signature note still equates all-clusters-failing with capacity/limiter - runs 326/327 showed a route-selective 503 (replicasets/hpas only, other pages passing in the same minutes) which that rule misclassifies; classify by shape (cross-route burst vs route-selective vs single-cluster) instead, see #25313"
+else
+  pass "signature note does not classify by cluster count alone"
+fi
+
+if grep -q "route-selective" "$PROMOTE_YML" \
+  && grep -q "cross-route 503 burst" "$PROMOTE_YML"; then
+  pass "signature note names the route-selective and cross-route shapes"
+else
+  fail "signature note names the route-selective and cross-route shapes" \
+    "the tracking-issue body must tell the triager both shapes: a cross-route 503 burst points at capacity/the limiter (#24937), a route-selective 503 (all clusters, same few resource kinds, other pages passing) points at the live backend per-cluster credential path (#25271) - see #25313"
+fi
+
+if grep -q "#25271" "$PROMOTE_YML"; then
+  pass "signature note points route-selective failures at #25271"
+else
+  fail "signature note points route-selective failures at #25271" \
+    "route-selective 503 triage needs the #25271 parked owner check (backend per-cluster credential path), otherwise responders re-open the capacity decision (#24937) that already ruled this shape out - see #25313"
+fi
+
+# Both blocks (job summary and tracking-issue body) must carry the corrected
+# model; the tracking issue is the durable artifact the workflow refreshes.
+sig_blocks="$(grep -c "route-selective" "$PROMOTE_YML")"
+if [ "$sig_blocks" -ge 2 ]; then
+  pass "both the job summary and the tracking-issue body carry the corrected signature"
+else
+  fail "both the job summary and the tracking-issue body carry the corrected signature" \
+    "only ${sig_blocks} of the two advisory blocks (job summary + tracking-issue body) name the route-selective shape - a future edit to one block alone reintroduces the split-brain triage model, see #25313"
+fi
+
+if grep -q "route-selective" "$RUNBOOK"; then
+  pass "runbook triage names the route-selective shape"
+else
+  fail "runbook triage names the route-selective shape" \
+    "docs/runbooks/console-live-promote-no-alert.md must teach the same three-shape model the workflow's tracking issue teaches, or responders following the runbook misclassify route-selective 503s as capacity - see #25313"
 fi
 
 summary

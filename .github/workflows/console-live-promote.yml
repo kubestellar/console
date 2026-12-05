@@ -893,9 +893,10 @@ jobs:
             echo
             echo "Primary hypothesis: the parked capacity decision on kubestellar/console#24937 — the live MCP"
             echo "backend's capacity/limiter class (size the backend, stagger the test burst, or narrow the"
-            echo "allow-list). An all-cluster simultaneous 503 burst is that signature; a per-cluster RBAC"
-            echo "gap fails one cluster at a time instead. Do not tune the limiter or the test assertions"
-            echo "per the owner decision in kubestellar/console#24736."
+            echo "allow-list). A cross-route 503 burst across many resource kinds is that signature; a"
+            echo "route-selective 503 (all clusters, only some resource kinds such as replicasets/hpas)"
+            echo "is the per-cluster-credential RBAC signature instead - see #25271."
+            echo "Do not tune the limiter or the test assertions per the owner decision in kubestellar/console#24736."
             echo "Secondary verification (single-cluster failures only): \`deploy/testing/visual-login-groundtruth-reader.yaml\`"
             echo "already grants list on replicasets/statefulsets/daemonsets (apps) and horizontalpodautoscalers"
             echo "(autoscaling) on main (added for kubestellar/console#24242), but it is still worth checking the"
@@ -919,8 +920,10 @@ jobs:
             '(check that cluster’s groundtruth-reader RBAC instead). Do not tune the limiter or the test' \
             'assertions per the owner decision in kubestellar/console#24736.' \
             '' \
-            'Signature note for future triage: all three CI clusters failing equally and simultaneously points at' \
-            'backend capacity/the limiter (#24937); a single cluster failing alone points at that cluster’s' \
+            'Signature note for future triage: a cross-route 503 burst (many resource kinds failing at once) points at' \
+            'backend capacity/the limiter (#24937); a route-selective 503 (all clusters failing on the same few resource' \
+            'kinds, e.g. replicasets/hpas only, while other pages pass in the same minutes) points at the live backend' \
+            'per-cluster credential path (#25271); a single cluster failing alone points at that cluster’s' \
             'groundtruth-reader RBAC.' \
             '' \
             'Secondary verification (single-cluster failures only): `deploy/testing/visual-login-groundtruth-reader.yaml`' \

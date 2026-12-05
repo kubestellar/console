@@ -121,6 +121,23 @@ network-gate failure, not its infrastructure cause. The earlier shell-rendering
 failure remains a separate symptom; retries must not replace shell or groundtruth
 assertions.
 
+Distinguish the three 503 shapes before touching capacity or RBAC:
+
+- **Cross-route burst** - many resource kinds failing at once across clusters.
+  That is the capacity/limiter signature the #24937 owner decision covers.
+- **Route-selective** - all clusters failing on the same few resource kinds
+  (e.g. `/api/mcp/replicasets` and `/api/mcp/hpas` only) while other pages pass
+  in the same minutes against the same backend. That is not a capacity shape: a
+  limiter hits whatever is in flight, it does not select exactly the resource
+  kinds a missing read grant would block. Runs 326 and 327 (December 2026) both
+  showed this shape with rate-limit headers near-full (1870-1999 of 2000
+  remaining) and all 18 recovery probes classified `errorType=auth`, which
+  points at the live backend's per-cluster credential path instead - see the
+  parked owner check on #25271.
+- **Single cluster alone** - one CI cluster failing while the others pass points
+  at that cluster's groundtruth-reader RBAC
+  (`deploy/testing/visual-login-groundtruth-reader.yaml`).
+
 The live API helper retries only GET reads returning 429/503, at most three
 attempts, with exponential backoff, jitter and five-second request timeouts.
 `Retry-After` seconds and HTTP dates are respected; delays over five seconds remain
@@ -162,10 +179,14 @@ why the candidate failed its live canary tests.
 run is red-free by design; production was still rolled back when the semantic step
 failed. This is not an application-regression P2. Follow the #24937 owner decision:
 a live MCP backend 503 on `/api/mcp/{hpas,replicasets}` for `ks-console-ci-*`
-clusters is an infra signal — the known cause is the groundtruth reader
-(`deploy/testing/visual-login-groundtruth-reader.yaml`) not being applied on the CI
-clusters, which only an operator can apply (see the operator check embedded in the
-tracking issue the workflow maintains). Escalate to a P2 investigation only when
+clusters is an infra signal, not an application regression. Which infra cause
+depends on the shape (see "Recurring semantic 429/503 failures"): a cross-route
+burst is the capacity/limiter class (#24937), while the route-selective shape seen
+on runs 326 and 327 points at the live backend's per-cluster credential path -
+the parked owner check on #25271 covers it, and the groundtruth reader
+(`deploy/testing/visual-login-groundtruth-reader.yaml`) on each CI cluster is only
+an operator-applied fix (see the operator check embedded in the tracking issue the
+workflow maintains). Escalate to a P2 investigation only when
 the failure signature is NOT the backend-RBAC 503 class (for example a real UI
 invariant failure or a shell-rendering failure, which retries must not replace),
 when the rollback itself failed, or when the advisory tracking issue stops being
