@@ -1,0 +1,40 @@
+# scripts/__tests__ suite wiring allowlist (ratchet).
+#
+# Repo-wide policy (see scripts/check-script-suite-wiring.sh): a test suite
+# under scripts/__tests__/ is wired when a workflow under .github/workflows/
+# references the suite's own filename. A suite nothing references runs only
+# on machines of people who remember it exists.
+#
+# 16 suites were already unwired when this ratchet landed (2026-12-05);
+# they are listed here so the check fails only on NEW unwired suites while
+# the backlog is wired under the tracking issue. A suite is "wired" exactly
+# when its own filename is referenced by any workflow under
+# .github/workflows/ - that is the checker's definition too. Format:
+#
+#   <suite-filename> <reason / tracker>
+#
+# Lines beginning with # and blank lines are ignored. An entry whose suite
+# is later wired (or deleted) becomes stale and FAILS the check until it is
+# removed - the ratchet only tightens.
+#
+# The drift suites (bot-roundtrip, console-live-promote, deploy-checksum,
+# pr-target, dashboard-alert) landed 2026-12-04..05 unwired because their
+# authors' lane cannot push .github/workflows/**; their wiring specs are
+# filed in the tracking issue for a workflows-capable lane.
+aria-a11y-scan.test.mjs local-only by design? wire with the auto-qa a11y step (tracker)
+auto-qa-console-errors.test.py wire with auto-qa (tracker)
+bot-roundtrip-failure-issue-drift.test.sh wiring spec filed (tracker); pinned to #25254
+check-test-coverage.test.sh wire beside scripts/check-test-coverage.sh (tracker)
+console-live-promote-runbook-drift.test.sh wiring spec filed (tracker); landed by #25225
+dashboard-alert-coverage-drift.test.sh wiring spec filed (tracker); landed by #25268
+deploy-checksum-drift.test.sh wiring spec filed (#25284); landed by #25283
+gen-rewards-types.test.mjs wire beside rewards-types-drift.yml (tracker)
+kb-query-gap-tracker.test.sh wire beside kb-nightly-validation.yml (tracker)
+keyboard-a11y-scan.test.mjs wire with the auto-qa a11y step (tracker)
+lint-dashboards.test.sh wire beside scripts/lint-dashboards.sh (tracker)
+mission-executor.test.mjs wire with a scripts-tests job (tracker)
+nightly-compare.test.sh wire beside scripts/nightly-compare.sh (tracker)
+outreach-helpers.test.mjs wire with a scripts-tests job (tracker)
+perf-regression-helpers.test.mjs wire with a scripts-tests job (tracker)
+pr-target-startup-failure-runbook-drift.test.sh wiring spec filed (tracker); landed by #25241
+check-script-suite-wiring.test.sh this ratchet's own suite; wire it beside the checker step (tracker)
