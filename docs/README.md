@@ -36,6 +36,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [plans/GITOPS-INTEGRATION-RFC.md](plans/GITOPS-INTEGRATION-RFC.md) | Concrete mid-term RFC for Flux + Argo CD integration, declarative Console config, and Mission Control deep links. |
 | [plans/PR-TRIAGE-SLA.md](plans/PR-TRIAGE-SLA.md) | Proposed review and Auto-QA triage SLA for `ai-needs-human` PRs and issues. |
 | [plans/UNIFIED-DEMO-SKELETON-PLAN.md](plans/UNIFIED-DEMO-SKELETON-PLAN.md) | Implementation plan for the unified demo-data and loading-skeleton system. |
+| [plans/CNCF-INCUBATION-READINESS.md](plans/CNCF-INCUBATION-READINESS.md) | Criterion-by-criterion checklist of CNCF Incubating requirements with current status and trackers. |
 | [plans/V04-MILESTONE-SCOPE.md](plans/V04-MILESTONE-SCOPE.md) | Closed-out v0.4 milestone scope and close-out notes; read before reusing its tier table. |
 | [plans/planjan21.md](plans/planjan21.md) | Plan for console filtering and data-consistency improvements from January 2026. |
 | [qa/AI-UX-ISSUE-AGENT-BRIEF.md](qa/AI-UX-ISSUE-AGENT-BRIEF.md) | Operating brief for the agent that turns Playwright UX findings into issues. |
@@ -69,6 +70,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [runbooks/incident-response-automation-missing.md](runbooks/incident-response-automation-missing.md) | Runbook for `docs/INCIDENT-RESPONSE.md`'s automated detection (`main-broken.yml`, on-call schedule, optional Slack): how to verify it fires and what to do when it does not. |
 | [runbooks/llmd-guide-e2e-silent-failure.md](runbooks/llmd-guide-e2e-silent-failure.md) | Runbook for detecting/triaging masked guide failures in the nightly llm-d Guide E2E workflow. |
 | [runbooks/mttr-badge-no-alert.md](runbooks/mttr-badge-no-alert.md) | Runbook for detecting a silently-failing (or silently-skipped) hourly MTTR Badge workflow — no alert on scheduled failure. |
+| [runbooks/pr-target-startup-failure.md](runbooks/pr-target-startup-failure.md) | Runbook for the `pull_request_target` `startup_failure` incident class (runs created with zero jobs, 404 logs): why `workflow_run` cannot see it, the only viable detector, and the dark hold-label guard audit. |
 | [runbooks/scheduled-workflow-alert-gap-remaining.md](runbooks/scheduled-workflow-alert-gap-remaining.md) | Runbook for detecting silent failures in the 12 remaining scheduled workflows with no failure alert (perf gates, UX/e2e canaries, hygiene jobs). |
 | [runbooks/stale-workflow-no-alert.md](runbooks/stale-workflow-no-alert.md) | Runbook for detecting a silently-failing daily Stale Issues workflow (no alert on scheduled failure). |
 | [runbooks/upgrade-smoke-no-alert.md](runbooks/upgrade-smoke-no-alert.md) | Runbook for detecting a silently-failing In-Place Upgrade Smoke canary (no alert on scheduled failure). |
