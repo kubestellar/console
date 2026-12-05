@@ -62,11 +62,14 @@ jobs:
 
       - name: Repo scripts unit tests
         # Root scripts/__tests__/*.test.mjs files are not in web/vite.config.ts's
-        # vitest include (src/, netlify/, harness/), so nothing else on a PR
-        # runs them. Run them explicitly; today this is the adoption-metrics
-        # collector's suite (#25217).
-        working-directory: web
-        run: npx vitest run ../scripts/__tests__/collect-adoption-metrics.test.mjs
+        # vitest include (src/, netlify/, harness/), so vitest run from web/
+        # cannot collect them: passing the path as a CLI filter still applies
+        # the include globs, which are web-relative, so vitest exits 1 with
+        # "No test files found". Run them with node --test from the repo root
+        # instead — the same runner auto-qa.yml uses for repo-script suites
+        # (scripts/check-refresh-spin.test.mjs); it needs no web/ install.
+        # Today this is the adoption-metrics collector's suite (#25217).
+        run: node --test scripts/__tests__/collect-adoption-metrics.test.mjs
 
       - name: Frontend test (gate subset)
         working-directory: web
