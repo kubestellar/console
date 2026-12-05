@@ -39,8 +39,10 @@
 #      the flux-status-progress.md row (full-path matching).
 #   5. An allowlist entry for a deleted file fails as stale.
 #   6. An allowlisted file that becomes indexed fails as stale.
-#   7. The real allowlist parses: every entry names an existing docs/ file.
-#   8. The check fails (not crashes) when docs/ is empty of indexed files.
+#   7b. A % in a docs/ filename is printed verbatim (printf format-string
+#       guard, console#25324).
+#   8. The real allowlist parses: every entry names an existing docs/ file.
+#   9. The check fails (not crashes) when docs/ is empty of indexed files.
 #
 # Usage:
 #   bash scripts/__tests__/docs-index-drift.test.sh
@@ -253,6 +255,29 @@ if [ "$RC" -eq 1 ] && echo "$OUT" | grep -q "stale" && echo "$OUT" | grep -q "fl
 else
   fail "indexed-but-allowlisted doc is a stale entry" "got rc=$RC, output: $(echo "$OUT" | head -3 | tr '\n' ' ')"
 fi
+
+# --- 7b. Hostile filenames print VERBATIM (printf format-string guard) -------------
+
+# The unindexed-file list is printed through printf. If the filename lands
+# in the format position (printf "$UNINDEXED"), a '%' in a PR-controlled
+# docs/ filename is a printf directive: %s/%d consume nonexistent
+# arguments and mangle or drop the name, and an invalid directive
+# (%!b) aborts the listing mid-file (console#25324). The gate's guidance
+# ("add a row for each file above") must name the real path verbatim.
+cat > "$SANDBOX/docs/README.md" << 'INNER'
+# Documentation Index
+INNER
+touch "$SANDBOX/docs/inject-a%sb%dc.md" "$SANDBOX/docs/inject-%!b(MISSING).md" "$SANDBOX/docs/plain-guide.md"
+OUT="$(run_checker)"; RC=$?
+if [ "$RC" -eq 1 ] \
+  && echo "$OUT" | grep -qF 'docs/inject-a%sb%dc.md' \
+  && echo "$OUT" | grep -qF 'docs/inject-%!b(MISSING).md' \
+  && echo "$OUT" | grep -qF 'docs/plain-guide.md'; then
+  pass "a % in a docs/ filename is printed verbatim, not as a printf directive"
+else
+  fail "% filenames print verbatim" "got rc=$RC, output: $(echo "$OUT" | head -6 | tr '\n' ' ')"
+fi
+rm -f "$SANDBOX/docs/inject-a%sb%dc.md" "$SANDBOX/docs/inject-%!b(MISSING).md" "$SANDBOX/docs/plain-guide.md"
 
 # --- 8. The REAL allowlist parses against the real tree ----------------------------
 
