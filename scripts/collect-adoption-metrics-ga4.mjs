@@ -1,0 +1,734 @@
+#!/usr/bin/env node
+/**
+ * collect-adoption-metrics-ga4.mjs
+ *
+ * Populates the GA4-collectable subset of docs/ADOPTION-METRICS.md
+ * (issue #25288): the CNCF incubation gate froze at 70 `_TBD_` fields after
+ * the public-API collector (#25276) landed its 15. The largest remaining
+ * group is the one this script owns: every field the doc's own tables
+ * define a GA4 query basis for (event names and parameters, the UX funnel
+ * stages, page views, sessions, geography and traffic sources). The repo
+ * already holds credentials for exactly these queries — ga4-error-monitor.yml
+ * reads the same property hourly — but nothing had ever run them, which is
+ * why the fields were still `_TBD_`.
+ *
+ * Design rules (inherited from collect-adoption-metrics.mjs, #25217):
+ *   1. Only GA4-defined fields are touched. Every other `_TBD_` stays
+ *      `_TBD_` — the owner-only split (Slack, mailing list, GHCR pulls,
+ *      Helm OCI, self-hosted telemetry) must remain auditable.
+ *   2. Only fields this run actually measured are written; a query that
+ *      returns nothing leaves the placeholder rather than recording a
+ *      fabricated zero. A query that ERRORS skips its field group with a
+ *      warning instead of failing the run (a doc refresh must not be
+ *      held hostage by one flaky report), but --check still fails on any
+ *      unwritten GA4 field so the gap is visible.
+ *   3. The `**Last updated:**` line gains the GA4 snapshot date.
+ *
+ * GA4 Data API notes that shaped the queries:
+ *   - Hostname filter: only console.kubestellar.io traffic counts. The
+ *     emitters also fire on localhost and deploy previews; adoption
+ *     evidence must not (the error monitor filters the same way).
+ *   - Property timezone: date ranges are expressed in the property's own
+ *     timezone, matching the "Last 30 days" wording of the doc's tables.
+ *   - Custom event parameters appear as dimensions named
+ *     `customEvent:<param>` (the same convention ga4-error-monitor.yml
+ *     uses for error_category).
+ *   - Funnel stages count DISTINCT users over the window (the doc's
+ *     "per user over a rolling window, not per event volume").
+ *
+ * Usage:
+ *   node scripts/collect-adoption-metrics-ga4.mjs [--check] [--dry-run]
+ *
+ *   --check    verify the doc is current (no writes); exits 1 if GA4
+ *              fields are still unwritten or would change.
+ *   --dry-run  print the report of what would change; no writes.
+ *
+ * Environment (all required; the script exits 2 with a clear message when
+ * either is missing, so a workflow can skip gracefully):
+ *   GA4_SERVICE_ACCOUNT_KEY  Google service-account JSON with
+ *                            analytics.readonly on the property
+ *   GA4_PROPERTY_ID          GA4 property ID for console.kubestellar.io
+ */
+
+import { readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
+
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
+const REPO_ROOT = join(SCRIPT_DIR, '..')
+const DOC_PATH = join(REPO_ROOT, 'docs', 'ADOPTION-METRICS.md')
+
+const PRODUCTION_HOSTNAME = 'console.kubestellar.io'
+const PLACEHOLDER = '_TBD_'
+/** Rolling window the doc's tables specify for every GA4 row. */
+const WINDOW_DAYS = 30
+/** Top-N for the "top pages / top missions / top fixers" rows. */
+const TOP_N = 5
+/** Retry budget for transient GA4 API failures (429/5xx), exponential. */
+const MAX_RETRIES = 3
+/** HTTP codes worth retrying once; anything else is a real error. */
+const TRANSIENT_CODES = [429, 500, 502, 503]
+/** Row cap per report; GA4's own default is 10k, these windows are far
+ *  below it, and the cap keeps a runaway dimension from stalling the run. */
+const REPORT_ROW_LIMIT = 1000
+
+// ---------------------------------------------------------------------------
+// Pure query construction — testable without any network or credentials.
+// Every function below builds or reshapes GA4 Data API v1beta request or
+// response objects; the unit tests exercise exactly these.
+// ---------------------------------------------------------------------------
+
+/** ISO date (YYYY-MM-DD) `days` before `now`, in UTC. GA4 accepts these as
+ *  property-local dates; the 1-day skew at most timezone boundaries is
+ *  within the tolerance a 30-day adoption window carries. */
+export function isoDaysAgo(days, now = new Date()) {
+  const d = new Date(now.getTime() - days * 24 * 60 * 60 * 1000)
+  return d.toISOString().slice(0, 10)
+}
+
+/** The production-hostname + window filter shared by every query: only
+ *  hosted-console traffic is adoption evidence, and only the doc's rolling
+ *  window is in scope. */
+export function productionWindowFilter() {
+  return {
+    andGroup: {
+      expressions: [
+        {
+          filter: {
+            fieldName: 'hostname',
+            stringFilter: { value: PRODUCTION_HOSTNAME },
+          },
+        },
+      ],
+    },
+  }
+}
+
+/** An eventName equality filter, optionally combined with the production
+ *  hostname filter. Built as a helper because every event-based field
+ *  (funnel stages, ksc_* totals) needs the same shape. */
+export function eventFilter(eventName, { productionOnly = true } = {}) {
+  const expressions = [
+    { filter: { fieldName: 'eventName', stringFilter: { value: eventName } } },
+  ]
+  if (productionOnly) {
+    expressions.push({
+      filter: { fieldName: 'hostname', stringFilter: { value: PRODUCTION_HOSTNAME } },
+    })
+  }
+  return { andGroup: { expressions } }
+}
+
+/** A single-metric, single-dimension report body: the shape behind the
+ *  page-view, session, funnel-stage and ksc_* event-count fields. */
+export function simpleReportBody({ dimension, metric, dimensionFilter, limit = REPORT_ROW_LIMIT }) {
+  const body = {
+    dateRanges: [{ startDate: isoDaysAgo(WINDOW_DAYS), endDate: 'today' }],
+    dimensions: [{ name: dimension }],
+    metrics: [{ name: metric }],
+    limit,
+  }
+  if (dimensionFilter) body.dimensionFilter = dimensionFilter
+  return body
+}
+
+/** A report body counting distinct users for one event name (funnel
+ *  stages) or for all events on the hostname (unique visitors). */
+export function usersReportBody(eventName) {
+  const body = {
+    dateRanges: [{ startDate: isoDaysAgo(WINDOW_DAYS), endDate: 'today' }],
+    dimensions: [{ name: 'eventName' }],
+    metrics: [{ name: 'totalUsers' }],
+    dimensionFilter: eventFilter(eventName),
+    limit: REPORT_ROW_LIMIT,
+  }
+  return body
+}
+
+/** Sum one metric across every row of a runReport response. GA4 returns
+ *  metric values as strings; rows absent when the window had no traffic. */
+export function sumMetric(response, metricIndex = 0) {
+  const rows = response?.rows ?? []
+  let total = 0
+  for (const row of rows) {
+    const value = Number(row.metricValues?.[metricIndex]?.value ?? 0)
+    total += Number.isFinite(value) ? value : 0
+  }
+  return total
+}
+
+/** The first row's first metric, or null when the response has no rows
+ *  (average session duration and other single-value metrics). */
+export function firstMetric(response, metricIndex = 0) {
+  const row = response?.rows?.[0]
+  if (!row) return null
+  const raw = row.metricValues?.[metricIndex]?.value
+  const value = Number(raw)
+  return raw !== undefined && Number.isFinite(value) ? value : null
+}
+
+/** Map a runReport response's dimension/metric pairs into
+ *  [{ key, count }] sorted by count descending, capped at `limit`. Used by
+ *  the top-pages, top-missions and top-fixers rows. */
+export function rankByCount(response, { limit = TOP_N } = {}) {
+  const rows = response?.rows ?? []
+  const entries = rows.map((row) => ({
+    key: row.dimensionValues?.[0]?.value ?? '(not set)',
+    count: Number(row.metricValues?.[0]?.value ?? 0),
+  }))
+  return entries
+    .filter((e) => Number.isFinite(e.count))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit)
+}
+
+/** Render a ranked list as "a (12), b (3)" for a table cell; empty list
+ *  renders null so the field keeps its placeholder instead of a fake
+ *  empty string. */
+export function renderRankedList(entries) {
+  if (!entries || entries.length === 0) return null
+  return entries.map((e) => `${e.key} (${e.count})`).join(', ')
+}
+
+/** Percentage with one decimal, or null for a non-positive denominator —
+ *  returning 0% for an empty funnel would fabricate a conversion rate. */
+export function pct(numerator, denominator) {
+  if (!Number.isFinite(numerator) || !Number.isFinite(denominator) || denominator <= 0) {
+    return null
+  }
+  return Math.round((numerator / denominator) * 1000) / 10
+}
+
+/** Session duration in seconds rendered as "1m 42s" / "2h 05m" style,
+ *  matching how a human reads the doc. Null stays null. */
+export function renderDuration(seconds) {
+  if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return null
+  const total = Math.round(seconds)
+  const SECS_PER_MIN = 60
+  const SECS_PER_HOUR = 3600
+  if (total < SECS_PER_MIN) return `${total}s`
+  if (total < SECS_PER_HOUR) {
+    const m = Math.floor(total / SECS_PER_MIN)
+    const s = total % SECS_PER_MIN
+    return `${m}m ${String(s).padStart(2, '0')}s`
+  }
+  const h = Math.floor(total / SECS_PER_HOUR)
+  const m = Math.floor((total % SECS_PER_HOUR) / SECS_PER_MIN)
+  return `${h}h ${String(m).padStart(2, '0')}m`
+}
+
+// ---------------------------------------------------------------------------
+// Document writer — same contract as the public-API collector: only a row
+// still holding the placeholder is rewritten, so a hand-entered value is
+// never clobbered, and only measured fields land.
+// ---------------------------------------------------------------------------
+
+/** Replace the value cell of a `| Label | ... |` row matched by its first
+ *  cell. Returns { text, changed } — identical to the collector's helper,
+ *  restated here so this script stays standalone-runnable in a workflow
+ *  that checks out only scripts/ and docs/. */
+export function replaceTableRowValue(docText, rowLabel, newValue, { valueColumn = 2 } = {}) {
+  const lines = docText.split('\n')
+  let changed = false
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (!line.startsWith(`| ${rowLabel} `) && !line.startsWith(`| ${rowLabel} |`)) continue
+    const cols = line.split('|')
+    if (cols.length <= valueColumn) continue
+    if (cols[valueColumn].trim() !== PLACEHOLDER) continue
+    cols[valueColumn] = ` ${newValue} `
+    lines[i] = cols.join('|')
+    changed = true
+  }
+  return { text: lines.join('\n'), changed }
+}
+
+/** Append the GA4 arm to the `**Last updated:**` line. */
+export function setLastUpdated(docText, isoDate) {
+  const line = `**Last updated:** ${isoDate} (automatable subset via \`scripts/collect-adoption-metrics.mjs\`; GA4 fields via \`scripts/collect-adoption-metrics-ga4.mjs\`)`
+  const pattern = /^(\*\*Last updated:\*\*) .*$/m
+  return docText.replace(pattern, line)
+}
+
+/** Apply a GA4 snapshot to the doc. `snapshot` is the object
+ *  collectGa4Snapshot() returns (or a synthetic one in tests); every field
+ *  is written only when non-null, via the same row-label contract as the
+ *  public-API collector. Returns { text, changes } with the row labels. */
+export function applyGa4Snapshot(docText, snapshot) {
+  const changes = []
+  let text = docText
+
+  const write = (label, value, valueColumn, render = (v) => String(v)) => {
+    if (value === null || value === undefined) return
+    const rendered = render(value)
+    if (rendered === null || rendered === undefined) return
+    const result = replaceTableRowValue(text, label, rendered, { valueColumn })
+    if (result.changed) {
+      changes.push(label)
+      text = result.text
+    }
+  }
+
+  // Section 1: Web Analytics (GA4). Value in column 3 (Metric|Period|Value).
+  write('Page views', snapshot.webAnalytics?.pageViews, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('Unique visitors', snapshot.webAnalytics?.uniqueVisitors, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('Average session duration', snapshot.webAnalytics?.avgSessionDurationSec, 3, renderDuration)
+  write('Top pages by views', snapshot.webAnalytics?.topPages, 3, renderRankedList)
+
+  // Geography and traffic sources are TWO-column tables
+  // (Region|Visitors (%), Source|Sessions (%)) — value in column 2, unlike
+  // every other GA4 table, which carries a Period column first.
+  for (const [label, value] of Object.entries(snapshot.geography ?? {})) {
+    write(label, value, 2, (v) => `${v}%`)
+  }
+  for (const [label, value] of Object.entries(snapshot.trafficSources ?? {})) {
+    write(label, value, 2, (v) => `${v}%`)
+  }
+
+  // Section 3, Dashboard Engagement: value in column 3.
+  write('Dashboard loads', snapshot.engagement?.dashboardLoads, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('Card interactions (expand, drill-down)', snapshot.engagement?.cardInteractions, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('AI chat sessions initiated', snapshot.engagement?.aiChatSessions, 3, (v) => Number(v).toLocaleString('en-US'))
+
+  // UX Funnel stages: value in column 3 (stage|basis|Value).
+  write('1. Landing: users reaching the console', snapshot.funnel?.landing, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('2. Agent connect: users with ≥ 1 `ksc_agent_connected`', snapshot.funnel?.agentConnect, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('3. First mission started', snapshot.funnel?.missionStarted, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('4. First mission completed', snapshot.funnel?.missionCompleted, 3, (v) => Number(v).toLocaleString('en-US'))
+
+  // Mission Completions table: Metric|Period|Value|GA4 event -> column 3.
+  write('Total missions started', snapshot.missions?.started, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('Total missions completed', snapshot.missions?.completed, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('Completion rate (%)', snapshot.missions?.completionRatePct, 3, (v) => `${v}%`)
+  write('Most popular missions (top 5)', snapshot.missions?.topMissions, 3, renderRankedList)
+  write('Mission errors', snapshot.missions?.errors, 3, (v) => Number(v).toLocaleString('en-US'))
+
+  // Knowledge Base Engagement: same four-column shape.
+  write('Fixers viewed', snapshot.kb?.viewed, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('Fixers imported', snapshot.kb?.imported, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('Fixer import errors', snapshot.kb?.importErrors, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('Fixer links copied', snapshot.kb?.linksCopied, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('Top imported fixers (top 5)', snapshot.kb?.topFixers, 3, renderRankedList)
+  write('Fixer searches run', snapshot.kb?.searches, 3, (v) => Number(v).toLocaleString('en-US'))
+
+  // Marketplace Engagement: same four-column shape.
+  write('Marketplace installs', snapshot.marketplace?.installs, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('Marketplace install failures', snapshot.marketplace?.installFailures, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('Marketplace items viewed', snapshot.marketplace?.itemsViewed, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('Marketplace reviews submitted', snapshot.marketplace?.reviewsSubmitted, 3, (v) => Number(v).toLocaleString('en-US'))
+
+  text = setLastUpdated(text, snapshot.snapshotDate)
+  return { text, changes }
+}
+
+// ---------------------------------------------------------------------------
+// GA4 collection — every network-touching function lives here, injected as
+// a `runReport` callable by tests so the pure layers stay testable offline.
+// ---------------------------------------------------------------------------
+
+/** Wrap a runReport call with exponential backoff for transient failures.
+ *  The sleep is injectable so tests can collapse it to zero. */
+async function retryWithBackoff(fn, logger, sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms))) {
+  let lastError
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      return await fn()
+    } catch (err) {
+      lastError = err
+      const statusCode = err.code ?? err.status
+      if (!TRANSIENT_CODES.includes(statusCode) || attempt === MAX_RETRIES) throw err
+      const delayMs = 2 ** attempt * 1000
+      logger?.warn?.(`GA4 transient error (${statusCode}); retry ${attempt}/${MAX_RETRIES} in ${delayMs}ms`)
+      await sleepMs(delayMs)
+    }
+  }
+  throw lastError
+}
+
+/** Run one report and sum a metric across its rows; skips (returns null)
+ *  on error so one failing group never blocks the other fields. */
+async function collectSum(runReport, body, logger, label, sleepMs) {
+  try {
+    const response = await retryWithBackoff(() => runReport(body), logger, sleepMs)
+    return sumMetric(response)
+  } catch (err) {
+    logger?.warn?.(`GA4 query failed for "${label}": ${err.message} — field keeps its placeholder`)
+    return null
+  }
+}
+
+/** Run one report and read its first metric (single-value fields). */
+async function collectFirst(runReport, body, logger, label, sleepMs) {
+  try {
+    const response = await retryWithBackoff(() => runReport(body), logger, sleepMs)
+    return firstMetric(response)
+  } catch (err) {
+    logger?.warn?.(`GA4 query failed for "${label}": ${err.message} — field keeps its placeholder`)
+    return null
+  }
+}
+
+/** Run one report and rank its rows by the first metric. */
+async function collectRanked(runReport, body, logger, label, sleepMs) {
+  try {
+    const response = await retryWithBackoff(() => runReport(body), logger, sleepMs)
+    return rankByCount(response)
+  } catch (err) {
+    logger?.warn?.(`GA4 query failed for "${label}": ${err.message} — field keeps its placeholder`)
+    return null
+  }
+}
+
+/**
+ * Collect the full GA4 snapshot. `runReport(body)` must return the GA4
+ * Data API v1beta runReport response object (the real one comes from
+ * googleapis; tests pass a stub). Returns the snapshot consumed by
+ * applyGa4Snapshot; every null field means "not measured this run" and
+ * keeps its `_TBD_`.
+ */
+export async function collectGa4Snapshot(runReport, logger = console, sleepMs) {
+  const snapshot = { snapshotDate: new Date().toISOString().slice(0, 10) }
+
+  // -- Section 1: web analytics -------------------------------------------
+  // Page views on the production hostname only.
+  snapshot.webAnalytics = {
+    pageViews: await collectSum(
+      runReport,
+      simpleReportBody({ dimension: 'pagePath', metric: 'screenPageViews', dimensionFilter: productionWindowFilter() }),
+      logger,
+      'Page views',
+      sleepMs,
+    ),
+    uniqueVisitors: await collectFirst(
+      runReport,
+      { ...simpleReportBody({ dimension: 'hostname', metric: 'totalUsers', dimensionFilter: productionWindowFilter() }) },
+      logger,
+      'Unique visitors',
+      sleepMs,
+    ),
+    avgSessionDurationSec: await collectFirst(
+      runReport,
+      simpleReportBody({ dimension: 'hostname', metric: 'averageSessionDuration', dimensionFilter: productionWindowFilter() }),
+      logger,
+      'Average session duration',
+      sleepMs,
+    ),
+    topPages: await collectRanked(
+      runReport,
+      simpleReportBody({ dimension: 'pagePath', metric: 'screenPageViews', dimensionFilter: productionWindowFilter() }),
+      logger,
+      'Top pages',
+      sleepMs,
+    ),
+  }
+
+  // Geography: totalUsers share per region. GA4 has no literal
+  // "Asia-Pacific" region; countries roll up into the four doc rows via
+  // the ISO-3166 country dimension.
+  const countryResp = await (async () => {
+    try {
+      return await retryWithBackoff(
+        () =>
+          runReport(
+            simpleReportBody({ dimension: 'country', metric: 'totalUsers', dimensionFilter: productionWindowFilter() }),
+          ),
+        logger,
+        sleepMs,
+      )
+    } catch (err) {
+      logger?.warn?.(`GA4 query failed for "Geographic distribution": ${err.message}`)
+      return null
+    }
+  })()
+  snapshot.geography = countryResp ? rollupGeography(rankByCount(countryResp, { limit: 500 })) : null
+
+  // Traffic sources: session share per channel group.
+  const sourceResp = await (async () => {
+    try {
+      return await retryWithBackoff(
+        () =>
+          runReport(
+            simpleReportBody({ dimension: 'sessionDefaultChannelGroup', metric: 'sessions', dimensionFilter: productionWindowFilter() }),
+          ),
+        logger,
+        sleepMs,
+      )
+    } catch (err) {
+      logger?.warn?.(`GA4 query failed for "Traffic sources": ${err.message}`)
+      return null
+    }
+  })()
+  snapshot.trafficSources = sourceResp ? rollupTrafficSources(rankByCount(sourceResp, { limit: 100 })) : null
+
+  // -- Section 3: engagement, funnel, events --------------------------------
+  snapshot.engagement = {
+    dashboardLoads: await collectSum(
+      runReport,
+      usersReportBody('ksc_widget_loaded'),
+      logger,
+      'Dashboard loads',
+      sleepMs,
+    ),
+    cardInteractions: await collectSum(
+      runReport,
+      simpleReportBody({
+        dimension: 'eventName',
+        metric: 'eventCount',
+        dimensionFilter: {
+          andGroup: {
+            expressions: [
+              { filter: { fieldName: 'hostname', stringFilter: { value: PRODUCTION_HOSTNAME } } },
+              {
+                filter: {
+                  fieldName: 'eventName',
+                  inListFilter: { values: ['ksc_card_expanded', 'ksc_drill_down_opened'] },
+                },
+              },
+            ],
+          },
+        },
+      }),
+      logger,
+      'Card interactions',
+      sleepMs,
+    ),
+    aiChatSessions: await collectSum(
+      runReport,
+      usersReportBody('ksc_session_start'),
+      logger,
+      'AI chat sessions initiated',
+      sleepMs,
+    ),
+  }
+
+  // UX funnel: distinct users per stage event.
+  const landingUsers = await collectFirst(runReport, usersReportBody('page_view'), logger, 'Funnel stage 1 (landing)', sleepMs)
+  const agentConnectUsers = await collectFirst(runReport, usersReportBody('ksc_agent_connected'), logger, 'Funnel stage 2 (agent connect)', sleepMs)
+  const missionStartedUsers = await collectFirst(runReport, usersReportBody('ksc_mission_started'), logger, 'Funnel stage 3 (mission started)', sleepMs)
+  const missionCompletedUsers = await collectFirst(runReport, usersReportBody('ksc_mission_completed'), logger, 'Funnel stage 4 (mission completed)', sleepMs)
+  snapshot.funnel = {
+    landing: landingUsers,
+    agentConnect: agentConnectUsers,
+    missionStarted: missionStartedUsers,
+    missionCompleted: missionCompletedUsers,
+  }
+
+  // Mission completions.
+  const missionsStarted = await collectSum(runReport, eventCountBody('ksc_mission_started'), logger, 'Missions started', sleepMs)
+  const missionsCompleted = await collectSum(runReport, eventCountBody('ksc_mission_completed'), logger, 'Missions completed', sleepMs)
+  snapshot.missions = {
+    started: missionsStarted,
+    completed: missionsCompleted,
+    completionRatePct: pct(missionsCompleted, missionsStarted),
+    topMissions: await collectRanked(
+      runReport,
+      eventParamBody('ksc_mission_started', 'mission_type'),
+      logger,
+      'Top missions',
+      sleepMs,
+    ),
+    errors: await collectSum(runReport, eventCountBody('ksc_mission_error'), logger, 'Mission errors', sleepMs),
+  }
+
+  // Knowledge base engagement.
+  snapshot.kb = {
+    viewed: await collectSum(runReport, eventCountBody('ksc_fixer_viewed'), logger, 'Fixers viewed', sleepMs),
+    imported: await collectSum(runReport, eventCountBody('ksc_fixer_imported'), logger, 'Fixers imported', sleepMs),
+    importErrors: await collectSum(runReport, eventCountBody('ksc_fixer_import_error'), logger, 'Fixer import errors', sleepMs),
+    linksCopied: await collectSum(runReport, eventCountBody('ksc_fixer_link_copied'), logger, 'Fixer links copied', sleepMs),
+    topFixers: await collectRanked(
+      runReport,
+      eventParamBody('ksc_fixer_imported', 'title'),
+      logger,
+      'Top imported fixers',
+      sleepMs,
+    ),
+    searches: await collectSum(runReport, eventCountBody('ksc_fixer_search'), logger, 'Fixer searches', sleepMs),
+  }
+
+  // Marketplace engagement.
+  snapshot.marketplace = {
+    installs: await collectSum(runReport, eventCountBody('ksc_marketplace_install'), logger, 'Marketplace installs', sleepMs),
+    installFailures: await collectSum(runReport, eventCountBody('ksc_marketplace_install_failed'), logger, 'Marketplace install failures', sleepMs),
+    itemsViewed: await collectSum(runReport, eventCountBody('ksc_marketplace_item_viewed'), logger, 'Marketplace items viewed', sleepMs),
+    reviewsSubmitted: await collectSum(runReport, eventCountBody('ksc_marketplace_review_submitted'), logger, 'Marketplace reviews submitted', sleepMs),
+  }
+
+  return snapshot
+}
+
+/** eventCount report body for one event name on the production host. */
+export function eventCountBody(eventName) {
+  return {
+    dateRanges: [{ startDate: isoDaysAgo(WINDOW_DAYS), endDate: 'today' }],
+    dimensions: [{ name: 'eventName' }],
+    metrics: [{ name: 'eventCount' }],
+    dimensionFilter: eventFilter(eventName),
+    limit: REPORT_ROW_LIMIT,
+  }
+}
+
+/** Ranked-parameter report body: one event's rows broken out by a custom
+ *  event parameter (mission_type, title), for the top-N rows. */
+export function eventParamBody(eventName, paramName) {
+  return {
+    dateRanges: [{ startDate: isoDaysAgo(WINDOW_DAYS), endDate: 'today' }],
+    dimensions: [{ name: `customEvent:${paramName}` }],
+    metrics: [{ name: 'eventCount' }],
+    dimensionFilter: eventFilter(eventName),
+    limit: REPORT_ROW_LIMIT,
+  }
+}
+
+/** Roll GA4 country-level user counts into the doc's four regions and
+ *  express each as a share of total (percent, one decimal). */
+export function rollupGeography(rankedCountries) {
+  if (!rankedCountries || rankedCountries.length === 0) return null
+  // ISO-3166 alpha-2 codes grouped into the doc's four rows. The lists are
+  // the UN geoscheme membership GA4's country dimension reports.
+  const REGIONS = [
+    ['North America', ['US', 'CA', 'MX', 'BM', 'GL']],
+    ['Europe', [
+      'GB', 'DE', 'FR', 'NL', 'ES', 'IT', 'PL', 'SE', 'NO', 'DK', 'FI', 'IE',
+      'AT', 'CH', 'BE', 'PT', 'CZ', 'RO', 'HU', 'GR', 'IL', 'TR', 'UA', 'RU',
+      'BG', 'HR', 'SK', 'SI', 'RS', 'LT', 'LV', 'EE', 'IS', 'LU', 'MT', 'CY',
+    ]],
+    ['Asia-Pacific', [
+      'IN', 'CN', 'JP', 'KR', 'AU', 'NZ', 'SG', 'HK', 'TW', 'TH', 'VN', 'MY',
+      'ID', 'PH', 'PK', 'BD', 'LK', 'NP', 'KH', 'MN', 'KZ', 'UZ',
+    ]],
+  ]
+  const totals = { 'North America': 0, Europe: 0, 'Asia-Pacific': 0, Other: 0 }
+  let grand = 0
+  for (const { key, count } of rankedCountries) {
+    const region = REGIONS.find(([, codes]) => codes.includes(key))
+    const bucket = region ? region[0] : 'Other'
+    totals[bucket] += count
+    grand += count
+  }
+  if (grand <= 0) return null
+  return {
+    'North America': pct(totals['North America'], grand),
+    Europe: pct(totals.Europe, grand),
+    'Asia-Pacific': pct(totals['Asia-Pacific'], grand),
+    Other: pct(totals.Other, grand),
+  }
+}
+
+/** Roll GA4 default-channel-group session counts into the doc's four
+ *  traffic-source rows. */
+export function rollupTrafficSources(rankedChannels) {
+  if (!rankedChannels || rankedChannels.length === 0) return null
+  const GROUPS = [
+    ['Direct', ['Direct']],
+    ['Organic search', ['Organic Search']],
+    ['Referral (GitHub, CNCF)', ['Referral', 'Organic Social', 'Email']],
+    ['Social', ['Paid Social', 'Paid Search', 'Affiliates', 'Audio', 'Video', 'SMS', 'Mobile Push Notifications', 'Cross-network', '(other)']],
+  ]
+  const totals = { Direct: 0, 'Organic search': 0, 'Referral (GitHub, CNCF)': 0, Social: 0 }
+  let grand = 0
+  for (const { key, count } of rankedChannels) {
+    const group = GROUPS.find(([, channels]) => channels.includes(key))
+    const bucket = group ? group[0] : 'Social'
+    totals[bucket] += count
+    grand += count
+  }
+  if (grand <= 0) return null
+  return {
+    Direct: pct(totals.Direct, grand),
+    'Organic search': pct(totals['Organic search'], grand),
+    'Referral (GitHub, CNCF)': pct(totals['Referral (GitHub, CNCF)'], grand),
+    Social: pct(totals.Social, grand),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// CLI orchestration
+// ---------------------------------------------------------------------------
+
+function showHelpAndExit() {
+  process.stdout.write(
+    [
+      'Usage: node scripts/collect-adoption-metrics-ga4.mjs [--check] [--dry-run]',
+      '',
+      'Collects the GA4-defined adoption-metrics fields (web analytics,',
+      'engagement, UX funnel, mission/fixer/marketplace ksc_* events) and',
+      'writes them into docs/ADOPTION-METRICS.md in place. --check verifies',
+      'without writing; --dry-run prints the pending changes.',
+      '',
+      'Environment: GA4_SERVICE_ACCOUNT_KEY and GA4_PROPERTY_ID (both required).',
+      '',
+    ].join('\n'),
+  )
+  process.exit(0)
+}
+
+/** Build the googleapis runReport callable from the service-account key. */
+async function buildRunReport() {
+  const keyJson = process.env.GA4_SERVICE_ACCOUNT_KEY
+  const propertyId = process.env.GA4_PROPERTY_ID
+  if (!keyJson || !propertyId) {
+    return null
+  }
+  const { google } = await import('googleapis')
+  const credentials = JSON.parse(keyJson)
+  const auth = new google.auth.GoogleAuth({
+    credentials,
+    scopes: ['https://www.googleapis.com/auth/analytics.readonly'],
+  })
+  const analyticsData = google.analyticsdata({ version: 'v1beta', auth })
+  return (requestBody) =>
+    analyticsData.properties.runReport({
+      property: `properties/${propertyId}`,
+      requestBody,
+    }).then((res) => res.data)
+}
+
+export async function main(argv = process.argv.slice(2)) {
+  const check = argv.includes('--check')
+  const dryRun = argv.includes('--dry-run')
+  if (argv.includes('--help') || argv.includes('-h')) showHelpAndExit()
+
+  const runReport = await buildRunReport()
+  if (!runReport) {
+    process.stderr.write(
+      'GA4_SERVICE_ACCOUNT_KEY and GA4_PROPERTY_ID must both be set to collect the GA4 fields\n',
+    )
+    return 2
+  }
+
+  const snapshot = await collectGa4Snapshot(runReport)
+  const docText = readFileSync(DOC_PATH, 'utf8')
+  const { text: newText, changes } = applyGa4Snapshot(docText, snapshot)
+
+  if (check) {
+    if (changes.length > 0) {
+      process.stderr.write(
+        `docs/ADOPTION-METRICS.md GA4 fields are stale: ${changes.length} field(s) unwritten (${changes.join(', ')})\n`,
+      )
+      return 1
+    }
+    process.stdout.write('docs/ADOPTION-METRICS.md GA4 fields are current\n')
+    return 0
+  }
+
+  if (!dryRun) {
+    writeFileSync(DOC_PATH, newText)
+  }
+  process.stdout.write(
+    `GA4 snapshot ${snapshot.snapshotDate}: ${changes.length} field(s) ${dryRun ? 'would be ' : ''}updated\n` +
+      changes.map((c) => `  - ${c}`).join('\n') +
+      (changes.length > 0 ? '\n' : ''),
+  )
+  return 0
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  main().then(
+    (code) => process.exit(code),
+    (err) => {
+      process.stderr.write(`collect-adoption-metrics-ga4 failed: ${err.message}\n`)
+      process.exit(1)
+    },
+  )
+}

@@ -10,14 +10,19 @@ CNCF incubation requires demonstrable evidence of adoption, production usage, an
 
 **Last updated:** 2026-12-05 (automatable subset via `scripts/collect-adoption-metrics.mjs`)
 
-> **Automatable vs owner-only split (#25217):** the fields reachable from
-> public APIs with no maintainer credentials are collected and dated by
+> **Automatable vs owner-only split (#25217, #25288):** the fields reachable
+> from public APIs with no maintainer credentials are collected and dated by
 > `scripts/collect-adoption-metrics.mjs` (repo counts, contributors, 30-day
 > issue/PR counts, marketplace preset and install-mission counts, adopter
-> integration counts). The remaining `_TBD_` fields need GA4 analytics,
+> integration counts). The GA4-defined fields — web analytics, dashboard
+> engagement, the UX funnel stages, and every `ksc_*` event-count row this
+> document names a query basis for — are collected by
+> `scripts/collect-adoption-metrics-ga4.mjs` against the property the repo
+> already holds credentials for, scoped to `console.kubestellar.io` traffic
+> only. The remaining `_TBD_` fields need
 > Slack, mailing-list, telemetry or registry-token access and stay with the
 > owners: GHCR pull counts (token-gated), Helm OCI pulls and unique pulling
-> IPs (not exposed by any public API), and every GA4/telemetry/community
+> IPs (not exposed by any public API), and every telemetry/community
 > channel field. The `kubestellar/console` Docker Hub row keeps its
 > placeholder for a different reason: that repository does not exist on
 > Docker Hub (the published image is `ghcr.io/kubestellar/console`), so there
@@ -327,7 +332,7 @@ This document should be updated:
 Where possible, metrics should be collected via automated scripts:
 - GitHub metrics: GitHub REST/GraphQL API
 - Container pulls: Docker Hub API (`/v2/repositories/{namespace}/{name}/`)
-- GA4: Google Analytics Data API (v1), querying the `ksc_*` events listed in the GA4 event columns above
+- GA4: Google Analytics Data API (v1), querying the `ksc_*` events listed in the GA4 event columns above — implemented by `scripts/collect-adoption-metrics-ga4.mjs` (`GA4_SERVICE_ACCOUNT_KEY` + `GA4_PROPERTY_ID`, production hostname only), scheduled monthly per the Update Cadence section
 
 ### GA4 Event Inventory
 
