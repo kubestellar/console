@@ -43,3 +43,4 @@ perf-regression-helpers.test.mjs wire with a scripts-tests job (tracker)
 pr-target-startup-failure-runbook-drift.test.sh wiring spec filed (tracker); landed by #25241
 check-script-suite-wiring.test.sh this ratchet's own suite; wire it beside the checker step (tracker)
 collect-adoption-metrics-ga4.test.mjs wiring spec filed (#25288); run beside the public-API collector's suite in pre-merge-gate.yml when the workflows lane lands the GA4 collector's step
+api-surface-parity.test.sh wiring needs a .github/workflows edit this lane cannot push; exact workflow text in #25347

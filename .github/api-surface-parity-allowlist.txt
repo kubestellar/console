@@ -1,0 +1,57 @@
+# API surface parity allowlist (netlify.toml redirects vs Go handlers).
+#
+# Repo-wide policy (see scripts/check-api-surface-parity.sh, #25347): an
+# /api path the Netlify redirect table serves must have a Go handler too,
+# because local dev (start-dev.sh) proxies /api to the Go server while
+# production runs on Netlify. A Netlify-only path means the surface splits
+# between environments. The default failure mode is "add the missing
+# twin"; this list records the deliberate exceptions, each with a reason,
+# reviewed like check-root-files.sh's and docs-index-drift's allowlists.
+# Entries whose path gains a Go twin (or stops being a netlify redirect)
+# fail as stale - the ratchet only tightens.
+
+# --- Identity / SIEM / ERM / incidents / threat-intel dashboards (#25347) ---
+# Demo-only by design today: static payloads in the .mts functions; the
+# nine Enterprise dashboards render them in production and hard-error in
+# local dev. Tracked as the split-brain finding's accepted interim state
+# until Go twins land (or the dashboards gain the cards' demo fallback).
+/api/identity/oidc/providers demo-only enterprise dashboard payload (#25347)
+/api/identity/oidc/sessions demo-only enterprise dashboard payload (#25347)
+/api/identity/oidc/summary demo-only enterprise dashboard payload (#25347)
+/api/identity/rbac/bindings demo-only enterprise dashboard payload (#25347)
+/api/identity/rbac/findings demo-only enterprise dashboard payload (#25347)
+/api/identity/rbac/summary demo-only enterprise dashboard payload (#25347)
+/api/identity/sessions/active demo-only enterprise dashboard payload (#25347)
+/api/identity/sessions/policies demo-only enterprise dashboard payload (#25347)
+/api/identity/sessions/summary demo-only enterprise dashboard payload (#25347)
+/api/v1/compliance/erm/risk-appetite/kris demo-only enterprise dashboard payload (#25347)
+/api/v1/compliance/erm/risk-appetite/summary demo-only enterprise dashboard payload (#25347)
+/api/v1/compliance/erm/risk-appetite/thresholds demo-only enterprise dashboard payload (#25347)
+/api/v1/compliance/erm/risk-matrix/heatmap demo-only enterprise dashboard payload (#25347)
+/api/v1/compliance/erm/risk-matrix/risks demo-only enterprise dashboard payload (#25347)
+/api/v1/compliance/erm/risk-matrix/summary demo-only enterprise dashboard payload (#25347)
+/api/v1/compliance/erm/risk-register/categories demo-only enterprise dashboard payload (#25347)
+/api/v1/compliance/erm/risk-register/risks demo-only enterprise dashboard payload (#25347)
+/api/v1/compliance/erm/risk-register/summary demo-only enterprise dashboard payload (#25347)
+/api/v1/compliance/incidents demo-only enterprise dashboard payload (#25347)
+/api/v1/compliance/incidents/metrics demo-only enterprise dashboard payload (#25347)
+/api/v1/compliance/incidents/playbooks demo-only enterprise dashboard payload (#25347)
+/api/v1/compliance/siem/alerts demo-only enterprise dashboard payload (#25347)
+/api/v1/compliance/siem/events demo-only enterprise dashboard payload (#25347)
+/api/v1/compliance/siem/summary demo-only enterprise dashboard payload (#25347)
+/api/v1/compliance/threat-intel/feeds demo-only enterprise dashboard payload (#25347)
+/api/v1/compliance/threat-intel/iocs demo-only enterprise dashboard payload (#25347)
+/api/v1/compliance/threat-intel/summary demo-only enterprise dashboard payload (#25347)
+
+# --- External-consumer / aggregator endpoints (no in-app frontend caller) ---
+/api/affiliate/clicks external badge/click endpoint, no app surface (#25347)
+/api/analytics-accm external collector endpoint, no app surface (#25347)
+/api/analytics-dashboard external dashboard aggregator, no app surface (#25347)
+/api/avatar/:id external avatar image proxy, no app surface (#25347)
+/api/cncf-icon/:project external CNCF icon proxy, no app surface (#25347)
+/api/feedback-app external feedback widget endpoint, no app surface (#25347)
+/api/nps external survey endpoint, no app surface (#25347)
+/api/rewards/badge/* external badge image, no app surface (#25347)
+/api/rewards/bonus external bonus endpoint, no app surface (#25347)
+/api/youtube/thumbnail/* external thumbnail proxy, no app surface (#25347)
+/api/issue-stats external badge endpoint, no app surface (#25347)
