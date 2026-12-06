@@ -1,1 +1,0 @@
-- Converted the four `scripts/__tests__` vitest suites (`aria-a11y-scan`, `keyboard-a11y-scan`, `gen-rewards-types`, `perf-regression-helpers`) to `node:test` so they finally run: the repo root has no `package.json`/`node_modules` and web's vitest include globs are web-relative, so a root suite importing `vitest` was unrunnable from any clean clone (#25303).

@@ -1,3 +1,0 @@
-- Fixed the remaining React DOM nesting violations reported by the DOM structure scan: the mission browser's list rows (`DirectoryListing`), the mobile browser's tab cards (`MobileBrowserTabSwitcher`), and the feedback drafts' "Recently Deleted" disclosure header (`DraftsTab`) no longer nest a `<button>` inside another `<button>`. Each row is now a `div` with `role="button"`, `tabIndex` and keyboard activation, matching the pattern already used by the drafts list rows, so the inner close/import/confirm buttons remain real buttons.
-
-The "Recently Deleted" disclosure header now also carries an explicit `aria-label` so screen readers announce the toggle by name (instead of reading its entire contents), and the affected tests query it by role.

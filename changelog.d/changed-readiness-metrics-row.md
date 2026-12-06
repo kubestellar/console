@@ -1,1 +1,0 @@
--   `docs/plans/CNCF-INCUBATION-READINESS.md` adoption-metrics row and critical path now record the landed GA4 collector and emitters, the still-missing monthly workflow, and the adopter campaign's template-landed/threads-unposted split, so the checklist matches the reopened trackers (#25288, #25280).

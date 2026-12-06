@@ -1,1 +1,0 @@
-- Fixed keyboard activation (Enter/Space, focus ring) for clickable rows in the CRD instances, drift changes, and Kustomization resources drilldown tabs (#25030).

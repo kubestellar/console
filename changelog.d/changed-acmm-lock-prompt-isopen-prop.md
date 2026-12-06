@@ -1,1 +1,0 @@
-- Renamed the ACMM criterion lock-prompt visibility props to the standard convention: `CriterionRowPanel` now takes `isOpen` / `onToggleLockPrompt` / `onClose` instead of `isLockPromptOpen` / `onLockPromptToggle` / `onCloseLockPrompt`, matching the `isOpen` visibility-prop shape the embed dialog refactor established.

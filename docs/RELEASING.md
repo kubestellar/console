@@ -55,6 +55,18 @@ To trigger a release manually:
 
 ## Release Artifacts
 
+### Changelog
+
+Every PR ships its change as one Markdown fragment under [`changelog.d/`](../changelog.d/) named `<category>-<slug>.md` (`added-`, `changed-`, `fixed-`, `improved-`, `removed-`, `security-`; `improved-` folds under Fixed and `removed-` under Changed, the subsections CHANGELOG.md uses). The fragments are the changelog-of-record between releases: nothing else records them, so a release runner folds them into the `## [Unreleased]` section of `CHANGELOG.md` before cutting the release:
+
+```bash
+node scripts/assemble-changelog.mjs --dry-run   # preview the fold (categories, counts, per-file actions)
+node scripts/assemble-changelog.mjs             # fold into [Unreleased] and delete the consumed fragments
+git add CHANGELOG.md changelog.d/ && git commit # commit the fold in the same change
+```
+
+The script fails naming the file on a fragment that is empty or has no recognized prefix, skips a bullet whose text already exists under `[Unreleased]` (so a re-run after a partial fold is safe), and `--check` exits non-zero while any fragment is unconsumed. After the fold, promote the whole `[Unreleased]` section to the new version heading (`## [vX.Y.Z] - YYYY-MM-DD`) and move its compare link, the same move the v0.4.0 and v0.4.1 sections record. The assembler's contract is pinned by `scripts/__tests__/assemble-changelog.test.mjs` (issue #25362).
+
 ### Binary Distributions
 
 GoReleaser creates binaries for:
