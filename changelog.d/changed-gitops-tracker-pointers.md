@@ -1,0 +1,1 @@
+-   Pointed the GitOps docs at the live trackers: `ROADMAP.md`, the RFC status line and Phase 0 note, and the Track 2 contract header cited #25341 as the implementation tracker, but #25341 closed when its Phase 0 deliverable (#25370) merged; the reconciler is tracked in #25377 and Track 3 in #25379.

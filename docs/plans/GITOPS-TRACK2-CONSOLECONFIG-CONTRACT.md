@@ -2,7 +2,7 @@
 
 > Status: Phase 0 deliverable (schema and contract; no reconciler yet)
 > RFC: [GITOPS-INTEGRATION-RFC.md](./GITOPS-INTEGRATION-RFC.md) Track 2
-> Tracker: #25341
+> Tracker: #25377 (implementation; Phase 0 scope was #25341, closed by #25370)
 > Schema: [`deploy/crds/console.kubestellar.io_consoleconfigurations.yaml`](../../deploy/crds/console.kubestellar.io_consoleconfigurations.yaml)
 
 ---
