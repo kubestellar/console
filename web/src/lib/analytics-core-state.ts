@@ -19,6 +19,39 @@ export let gtagMeasurementId = DEFAULT_GTAG_MEASUREMENT_ID
 export let umamiWebsiteId = DEFAULT_UMAMI_WEBSITE_ID
 export let realMeasurementId = ''
 
+/**
+ * Listeners waiting for userHasInteracted to flip true. Events that fire
+ * before the first interaction (mount-time load events like
+ * ksc_dashboard_loaded) are dropped by send()'s interaction gate with no
+ * re-fire later; a component that needs such an event to survive a direct
+ * landing subscribes here and emits from the callback. runInteractionListeners
+ * is called by onFirstInteraction right after the gate opens.
+ */
+let interactionListeners: Array<() => void> = []
+
+export function subscribeToInteraction(listener: () => void): () => void {
+  if (userHasInteracted) {
+    listener()
+    return () => {}
+  }
+  interactionListeners.push(listener)
+  return () => {
+    interactionListeners = interactionListeners.filter(remaining => remaining !== listener)
+  }
+}
+
+export function runInteractionListeners() {
+  const listeners = interactionListeners
+  interactionListeners = []
+  for (const listener of listeners) {
+    try {
+      listener()
+    } catch {
+      // A listener failure must never break the interaction gate flow
+    }
+  }
+}
+
 export function setMeasurementId(nextMeasurementId: string) {
   measurementId = nextMeasurementId
 }
@@ -84,6 +117,7 @@ export function resetAnalyticsCoreState() {
   userId = ''
   initialized = false
   userHasInteracted = false
+  interactionListeners = []
   analyticsScriptsLoaded = false
   pendingRecoveryEvent = null
   sessionEngaged = false

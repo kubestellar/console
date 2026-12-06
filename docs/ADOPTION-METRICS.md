@@ -353,8 +353,8 @@ Every `ksc_*` event referenced in this document is emitted by the console fronte
 | `ksc_marketplace_install_failed` | `marketplace.ts` | Marketplace install failed |
 | `ksc_marketplace_item_viewed` | `marketplace.ts` | Marketplace item viewed |
 | `ksc_marketplace_review_submitted` | `marketplace.ts` | Marketplace review submitted |
-| `ksc_dashboard_loaded` | `dashboard.ts` | Console dashboard rendered (`dashboard_id`, `card_count`, `is_custom`); one per load |
-| `ksc_chat_session_started` | `agent.ts` | AI chat conversation initiated (`surface`, `provider`); one per conversation |
+| `ksc_dashboard_loaded` | `dashboard.ts` | Console dashboard rendered (`dashboard_id`, `card_count`, `is_custom`); one per load, held until the analytics interaction gate opens so direct landings count |
+| `ksc_chat_session_started` | `agent.ts` | AI chat conversation initiated (`surface`, `provider`); one per conversation. `provider` is the provider in use on the Stellar panel; the card chats have no provider selection and send the placeholder `card` |
 
 The full emitter list (auth, cards, dashboards, settings, feedback, admin) is indexed by `web/src/lib/analytics-events/index.ts`; events not listed here have no adoption-metrics field yet and should be added to this document when one is defined.
 

@@ -64,6 +64,7 @@ vi.mock('./CardGrid', () => ({ CardGrid: () => <div data-testid="card-grid" /> }
 
 import { CustomDashboard } from './CustomDashboard'
 import { emitDashboardLoaded } from '../../../lib/analytics'
+import { runInteractionListeners, setUserHasInteracted } from '../../../lib/analytics-core-state'
 
 const baseDashboardData = {
   dashboard: { name: 'My Dashboard' },
@@ -102,6 +103,7 @@ const baseDashboardData = {
 describe('CustomDashboard Component', () => {
   beforeEach(() => {
     vi.mocked(emitDashboardLoaded).mockClear()
+    setUserHasInteracted(false)
   })
 
   it('exports CustomDashboard component', () => {
@@ -120,7 +122,7 @@ describe('CustomDashboard Component', () => {
     expect(emitDashboardLoaded).not.toHaveBeenCalled()
   })
 
-  it('emits ksc_dashboard_loaded once the custom dashboard settles, flagged custom', () => {
+  it('emits ksc_dashboard_loaded once the custom dashboard settles and the gate opens, flagged custom', () => {
     useDashboardData.mockReturnValue({
       ...baseDashboardData,
       cards: [
@@ -132,6 +134,12 @@ describe('CustomDashboard Component', () => {
     render(<MemoryRouter><CustomDashboard /></MemoryRouter>)
 
     expect(screen.getByTestId('card-grid')).toBeVisible()
+    // Settled but pre-interaction (a direct landing on the route): the
+    // event is held, not dropped.
+    expect(emitDashboardLoaded).not.toHaveBeenCalled()
+
+    setUserHasInteracted(true)
+    runInteractionListeners()
     expect(emitDashboardLoaded).toHaveBeenCalledTimes(1)
     expect(emitDashboardLoaded).toHaveBeenCalledWith('custom-dash-1', 2, true)
   })

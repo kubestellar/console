@@ -36,6 +36,7 @@ const mockReplaceUserProperties = vi.fn()
 const mockMergeUserProperties = vi.fn()
 const mockResetAnalyticsCoreState = vi.fn()
 const mockConsumeRecoveryEvent = vi.fn().mockReturnValue(null)
+const mockRunInteractionListeners = vi.fn()
 const MOCK_INTERACTION_GATE_EVENTS = ['mousedown', 'keydown', 'scroll']
 const MOCK_DEFAULT_PROXY_MEASUREMENT_ID = 'G-PROXY-TEST'
 
@@ -59,6 +60,7 @@ vi.mock('../analytics-core-state', () => ({
   mergeUserProperties: (...args: unknown[]) => mockMergeUserProperties(...args),
   resetAnalyticsCoreState: () => mockResetAnalyticsCoreState(),
   consumePendingRecoveryEvent: () => mockConsumeRecoveryEvent(),
+  runInteractionListeners: () => mockRunInteractionListeners(),
   syncAnalyticsUserId: vi.fn(),
   syncAnalyticsUserProperties: vi.fn(),
 }))
@@ -215,6 +217,27 @@ describe('initAnalytics', () => {
     for (const evt of MOCK_INTERACTION_GATE_EVENTS) {
       expect(registeredEvents).toContain(evt)
     }
+  })
+
+  it('releases held pre-interaction listeners when the gate opens', async () => {
+    // A mount-time event (e.g. ksc_dashboard_loaded on a direct landing)
+    // subscribes before the first interaction; opening the gate must run
+    // the held listeners so the event is not silently dropped.
+    mockInitialized = false
+    mockUserHasInteracted = false
+    mockAnalyticsScriptsLoaded = true
+    const { initAnalytics } = await freshImport()
+    initAnalytics()
+
+    mockRunInteractionListeners.mockClear()
+    document.dispatchEvent(new Event('mousedown'))
+    expect(mockSetUserHasInteracted).toHaveBeenCalledWith(true)
+    expect(mockRunInteractionListeners).toHaveBeenCalledTimes(1)
+
+    // A second interaction must not re-release the (already drained) queue.
+    mockRunInteractionListeners.mockClear()
+    document.dispatchEvent(new Event('mousedown'))
+    expect(mockRunInteractionListeners).not.toHaveBeenCalled()
   })
 
   it('calls replaceUserProperties with deployment type and demo_mode', async () => {

@@ -1,9 +1,8 @@
-import { useEffect, useRef } from 'react'
 import { useParams, useLocation } from 'react-router-dom'
 import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSidebarConfig } from '../../../hooks/useSidebarConfig'
-import { emitDashboardLoaded } from '../../../lib/analytics'
+import { useDashboardLoadedTracking } from '../useDashboardLoadedTracking'
 import { AddCardModal } from '../AddCardModal'
 import { ConfigureCardModal } from '../ConfigureCardModal'
 import { CardRecommendations } from '../CardRecommendations'
@@ -89,16 +88,12 @@ export function CustomDashboard() {
   // ksc_dashboard_loaded: one event per custom-dashboard render, the same
   // contract DashboardView applies to the main dashboard (route param id,
   // prefixed custom- to match pathToDashboardId's derivation for the
-  // duration event, fired once until the dashboard id changes).
-  const loadedDashboardRef = useRef<string | null>(null)
+  // duration event, fired once until the dashboard id changes). The custom
+  // dashboard starts loading with cards empty, so its skeleton phase ends
+  // exactly when the fetched cards land — the settled card count.
   const customDashboardId = `custom-${id ?? ''}`
   const hasRenderedContent = !(isLoading && cards.length === 0)
-  useEffect(() => {
-    if (!hasRenderedContent) return
-    if (loadedDashboardRef.current === customDashboardId) return
-    loadedDashboardRef.current = customDashboardId
-    emitDashboardLoaded(customDashboardId, cards.length, true)
-  }, [hasRenderedContent, customDashboardId, cards.length])
+  useDashboardLoadedTracking(customDashboardId, hasRenderedContent, cards.length, true)
 
   // Loading skeleton
   if (isLoading && cards.length === 0) {
