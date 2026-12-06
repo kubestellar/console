@@ -7,8 +7,30 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [v0.4.1] - 2026-12-06
+
+First weekly stable after the v0.4.0 milestone. The release pipeline's weekly baseline was still unresolved at cut time (#25243), so the GitHub release notes list only the one commit that landed between the nightly tag and the weekly run; the tag range `v0.4.0...v0.4.1` actually carries the 34 commits below, which is what this section records.
+
 ### Added
-- **Adoption-metrics collector** - `scripts/collect-adoption-metrics.mjs` collects and dates the public-API-reachable adoption-metrics fields (#25217). Landed after the v0.4.0 tag was cut, so it rides the next release.
+- **Adoption-metrics collector** - `scripts/collect-adoption-metrics.mjs` collects and dates the public-API-reachable adoption-metrics fields (#25217), plus the GA4 field-group collector arm (#25328).
+- **Suite-wiring ratchet for `scripts/__tests__`** - counts a suite wired only when its workflow can actually reach it (#25293, #25318).
+- **Source-driven drift gate for the `docs/README.md` index** (#25312) and a constant printf format for drift-gate file lists (#25325).
+- **CNCF incubation readiness checklist** - criterion-by-criterion state with trackers (`docs/plans/CNCF-INCUBATION-READINESS.md`, #25305).
+- **KubeCon Europe 2027 proposal draft** on the v0.4.0 feature set (#25286) with its live submission checklist tracker (#25316).
+- **v0.4.0 release announcement blog draft** (#25279).
+- README Community section (#25330).
+
+### Changed
+- Removed the dead mission-executor and outreach-helpers script modules (#25295).
+- Auto-QA tuning config updates (daily/weekly feedback).
+
+### Fixed
+- Raised the web minimatch override floor to `^11.0.10` for four open advisories (#25329).
+- Repinned the stale `deploy.sh.sha256` checksum and gated it with a drift test (#25283), and updated the deploy pin examples to the v0.4.0 stable release (#25277).
+- Ported the 4 unrunnable vitest suites to `node:test` (#25306) and dropped the two stale suite-wiring allowlist entries (#25302).
+- Corrected the console-live-canary schedule claim and indexed its guide (#25310), and indexed the blog and conference-proposal drafts in `docs/README.md` (#25291).
+- Fixed Drasi deployment modes in the v0.4.0 announcement.
+- Roadmap v0.4 close-out fact refresh (#25274) and the dispatch addendum (#25275).
 
 ## [v0.4.0] - 2026-12-05
 
@@ -84,7 +106,8 @@ The AI-native observability milestone: the AI/ML workload visibility and operati
 ### Security
 - Added fork guards to multiple `pull_request_target` and related workflows.
 
-[Unreleased]: https://github.com/kubestellar/console/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/kubestellar/console/compare/v0.4.1...HEAD
+[v0.4.1]: https://github.com/kubestellar/console/releases/tag/v0.4.1
 [v0.4.0]: https://github.com/kubestellar/console/releases/tag/v0.4.0
 [v0.3.29]: https://github.com/kubestellar/console/releases/tag/v0.3.29
 [v0.3.28]: https://github.com/kubestellar/console/releases/tag/v0.3.28
