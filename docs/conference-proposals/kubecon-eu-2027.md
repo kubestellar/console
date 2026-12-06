@@ -1,7 +1,7 @@
 # KubeCon + CloudNativeCon Europe 2027 — Session Proposal Draft
 
 > *Draft for review and submission — submission tracked in issue #25315*
-> *KubeCon + CloudNativeCon Europe 2027, CFP window expected around December 2026 to January 2027 (verify dates on the official CNCF events page before submitting)*
+> *KubeCon + CloudNativeCon Europe 2027, Barcelona, 15-18 March 2027. The main-program CFP closed 11 October 2026 at 23:59 CEST (notifications 7 December 2026, schedule announcement 9 December 2026), so this draft's realistic targets are the KubeCon NA 2027 main program (CFP not yet open) or a co-located event with a live window — verified against events.linuxfoundation.org/kubecon-cloudnativecon-europe/program/cfp/ on 2026-12-06.*
 > *Replaces the v0.3-era framing of `kubecon-na-2025.md`, which predates the v0.4 AI-native observability work.*
 
 ---
@@ -80,11 +80,11 @@ We close with the contribution path: the console marketplace accepts cards for C
 
 ## Submission Checklist
 
-- [ ] Verify the official KubeCon Europe 2027 CFP dates and submission URL on the CNCF events page
+- [x] Verify the official KubeCon Europe 2027 CFP dates and submission URL on the CNCF events page — done 2026-12-06: the main-program CFP **closed 11 October 2026** (notifications 7 December 2026, schedule 9 December 2026). The only co-located CFP still open at verification time was OpenShellCon (opened 4 December 2026, closes 4 January 2027 at 23:59 CET). Next main-program window: KubeCon NA 2027, CFP not yet open.
 - [ ] Select primary abstract (Option A recommended)
 - [ ] Identify and confirm speaker(s)
 - [ ] Prepare demo environment (console.kubestellar.io is sufficient for Options A and B; self-hosted for agent-connected demos)
 - [ ] For Option C: contact llm-d or Drasi maintainers through their public engagement threads (see ADOPTERS.md) or CNCF Slack
-- [ ] Submit through the official CFP process once open
+- [ ] Submit through the official CFP process once a window is open (see the verification note above for which windows remain)
 - [ ] Share submission confirmation in issue #25315
 
