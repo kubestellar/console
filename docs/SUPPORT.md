@@ -34,9 +34,11 @@ Security vulnerabilities should be reported per [SECURITY.md](../SECURITY.md). T
 |-----------|-------------------|
 | **Kubernetes** | 1.28+ |
 | **OpenShift** | 4.14+ |
-| **Go** | 1.25+ |
-| **Node.js** | 20 LTS+ |
+| **Go** | 1.26.11+ |
+| **Node.js** | 22.22.2+ (22.x), 24.15.0+ (24.x), or 26+ |
 | **Browsers** | Latest 2 versions of Chrome, Firefox, Safari, Edge |
+
+The Go version comes from the `go` line in [`go.mod`](../go.mod), and the Node.js versions from the prerequisites in [CONTRIBUTING.md](../CONTRIBUTING.md). Check those files when they change.
 
 ## Getting Help
 
