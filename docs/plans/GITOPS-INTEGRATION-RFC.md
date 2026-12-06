@@ -1,6 +1,6 @@
 # GitOps Integration RFC
 
-> Status: proposed
+> Status: accepted-with-scope (Track 1 delivered by #25340; Track 2 Phase 0 schema and contract delivered, tracked by #25341; Tracks 2 implementation and 3 pending)
 > Horizon: Mid-term (Q3–Q4 2026)
 > Related issue: #16437
 
@@ -81,6 +81,17 @@ Phase 1 should use a Kubernetes-native representation with one of these options:
 2. **Fallback:** versioned ConfigMap schema if CRD rollout cost proves too high.
 
 The CRD path is preferred because it supports validation, status, future expansion, and clearer operator UX.
+
+**Phase 0 decision (2026-12-06): the CRD.** The schema lives at
+`deploy/crds/console.kubestellar.io_consoleconfigurations.yaml` and its reconciliation
+contract (precedence rules, secret rejection, read-only RBAC) at
+[docs/plans/GITOPS-TRACK2-CONSOLECONFIG-CONTRACT.md](./GITOPS-TRACK2-CONSOLECONFIG-CONTRACT.md),
+tracked by #25341. The reasoning beyond the RFC's own preference: structural-schema
+validation makes a bad declaration fail at apply time, the status subresource gives
+rejected fields a visible home, and the repo already ships three
+`console.kubestellar.io` CRDs through the Helm chart this one joins. The reconciler and
+API routes are Track 2's implementation half and remain to be built against that
+contract.
 
 #### Key constraints
 
