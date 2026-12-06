@@ -25,13 +25,13 @@ In this talk, we will walk through:
 
 - The architecture: a cache-first card system (SQLite WASM in a Web Worker plus stale-while-revalidate) that aggregates multi-cluster state without hammering cluster API servers, and a card model where every third-party integration is a self-contained React component with demo-data fallback
 - The AI mission system: guided installs defined as versioned kc-mission-v1 documents that an LLM-backed local agent can execute against a real cluster, including error recovery and verification
-- What "tested nightly" means for a project like this: an end-to-end matrix that runs all eight llm-d deployment guides on OpenShift every night, with per-guide status reporting
+- What "tested nightly" means for a project like this: a nightly 8-guide matrix on OpenShift with per-guide status reporting, where one guide (workload-variant-autoscaler) is exercised end-to-end and the other seven run scaffold-level checks while their full implementations mature — an honest look at incremental test coverage, not a finished matrix
 - The demo: the released v0.4.0 product, evaluated zero-install at console.kubestellar.io, then connected to real clusters via the local agent
 
 **What attendees will take away:**
 - A reusable pattern for cache-first multi-cluster observability UIs that treat each data source as a composable card
 - A concrete design for agent-operated installs: missions as versioned YAML, verification as part of the workflow, not an afterthought
-- How a nightly eight-guide E2E matrix changes what a demo can promise, because the demo path is the tested path
+- How a nightly E2E matrix (one guide exercised end-to-end, seven maturing at scaffold level) changes what a demo can promise, because the demo path is the tested path
 - How to contribute a card for their own CNCF project through the console marketplace
 
 ### Session Format
@@ -69,7 +69,7 @@ Lightning talk, 5 minutes
 
 ### Abstract (under 600 words)
 
-A serving project and a console project, one workflow. The serving side explains disaggregated inference and what operators need to see; the console side shows the same systems rendered as cards: EPP routing, endpoint health, autoscaler status, KV-cache behavior, hardware leaderboards. Both halves are already in a numbered release and verified by a nightly eight-guide E2E matrix, so the demo is the tested path, not a rehearsal branch.
+A serving project and a console project, one workflow. The serving side explains disaggregated inference and what operators need to see; the console side shows the same systems rendered as cards: EPP routing, endpoint health, autoscaler status, KV-cache behavior, hardware leaderboards. Both halves are already in a numbered release, backed by a nightly E2E matrix whose depth is reported per guide (the workload-variant-autoscaler guide end-to-end, the rest at scaffold level while they mature), so the demo claims only what the tests actually verify.
 
 We close with the contribution path: the console marketplace accepts cards for CNCF projects, and the install-mission system gives every project a guided on-ramp.
 
