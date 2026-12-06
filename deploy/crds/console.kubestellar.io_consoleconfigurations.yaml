@@ -1,0 +1,266 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: consoleconfigurations.console.kubestellar.io
+  labels:
+    app.kubernetes.io/part-of: kubestellar-console
+  annotations:
+    console.kubestellar.io/track: gitops-rfc-track-2
+spec:
+  group: console.kubestellar.io
+  names:
+    kind: ConsoleConfiguration
+    listKind: ConsoleConfigurationList
+    plural: consoleconfigurations
+    singular: consoleconfiguration
+    shortNames:
+      - consoleconfig
+  scope: Cluster
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Dashboards
+          type: integer
+          jsonPath: .status.appliedDashboardCount
+        - name: Presets
+          type: integer
+          jsonPath: .status.appliedPresetCount
+        - name: Last Applied
+          type: date
+          jsonPath: .status.lastApplied
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          description: >-
+            ConsoleConfiguration declares cluster-wide Console defaults (dashboard
+            layouts, card presets, safe global settings) that a platform team manages
+            through GitOps. GitOps Integration RFC Track 2 (docs/plans/GITOPS-INTEGRATION-RFC.md):
+            cluster-wide defaults must never overwrite per-user preferences, and secrets
+            stay out of the declarative surface entirely.
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              type: object
+              description: >-
+                Desired cluster-wide Console configuration. Every field is a default:
+                a value a user has chosen locally (browser settings, per-dashboard
+                layout edits) always wins over the value declared here.
+              properties:
+                dashboards:
+                  type: array
+                  description: >-
+                    Default dashboard layouts. Each entry is keyed by the dashboard id
+                    the Console already uses (web/src/config/dashboards/) and carries the
+                    same placement shape the per-browser localStorage layout persists
+                    (web/src/lib/dashboards/dashboardCardStorage.ts), so the reconciler
+                    applies declarations through the existing layout-loading path
+                    rather than a parallel UI surface. A user who edits that dashboard's
+                    layout keeps their edit; the declaration changes only the stock
+                    default a fresh browser sees.
+                  items:
+                    type: object
+                    required:
+                      - id
+                      - cards
+                    properties:
+                      id:
+                        type: string
+                        description: Dashboard id, matching a UnifiedDashboardConfig id (e.g. "gitops")
+                        minLength: 1
+                        maxLength: 63
+                        pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+                      cards:
+                        type: array
+                        description: Default card placements for this dashboard
+                        items:
+                          type: object
+                          required:
+                            - id
+                            - cardType
+                            - position
+                          properties:
+                            id:
+                              type: string
+                              description: Unique placement id within the dashboard
+                              minLength: 1
+                            cardType:
+                              type: string
+                              description: Card type, referencing a UnifiedCardConfig type (e.g. "flux_status")
+                              minLength: 1
+                            title:
+                              type: string
+                              description: Optional title override for this placement
+                            config:
+                              type: object
+                              description: Optional instance-specific card config overrides
+                              x-kubernetes-preserve-unknown-fields: true
+                            position:
+                              type: object
+                              required:
+                                - w
+                                - h
+                              properties:
+                                w:
+                                  type: integer
+                                  description: Width in grid columns (3-12)
+                                  minimum: 3
+                                  maximum: 12
+                                h:
+                                  type: integer
+                                  description: Height in grid rows
+                                  minimum: 1
+                                  maximum: 12
+                                x:
+                                  type: integer
+                                  description: Optional X grid coordinate
+                                  minimum: 0
+                                y:
+                                  type: integer
+                                  description: Optional Y grid coordinate
+                                  minimum: 0
+                      storageKeyOverride:
+                        type: string
+                        description: Optional override of the per-browser storage key this default targets
+                presets:
+                  type: array
+                  description: >-
+                    Card presets enabled for every user of this Console instance. Each
+                    entry names a marketplace preset id (kubestellar/console-marketplace
+                    registry) and whether it is enabled or pinned as a default install.
+                    Presets not listed here keep the instance's current enablement state,
+                    so a declaration can add presets without disabling unlisted ones.
+                  items:
+                    type: object
+                    required:
+                      - id
+                      - enabled
+                    properties:
+                      id:
+                        type: string
+                        description: Marketplace preset id from the console-marketplace registry
+                        minLength: 1
+                      enabled:
+                        type: boolean
+                        description: Whether the preset is available to users of this instance
+                      pinned:
+                        type: boolean
+                        description: >-
+                          When true, the preset is offered as a default dashboard template
+                          for users who have not chosen one yet.
+                settings:
+                  type: object
+                  description: >-
+                    Safe global settings defaults. Only non-sensitive, non-secret fields
+                    belong here; the reconciler MUST reject (not ignore) any secret-shaped
+                    field. The shape mirrors the browser-visible subset of AllSettings
+                    (web/src/lib/settingsTypes.ts); per-user values always win.
+                  properties:
+                    theme:
+                      type: string
+                      description: Default UI theme id
+                    aiMode:
+                      type: string
+                      description: Default AI assistant mode
+                    defaultDashboard:
+                      type: string
+                      description: Dashboard id a first-visit user lands on
+                    tourCompleted:
+                      type: boolean
+                      description: Whether the first-visit tour is skipped by default
+                    refreshIntervalSeconds:
+                      type: integer
+                      description: Default card refresh interval
+                      minimum: 5
+                      maximum: 3600
+                  x-kubernetes-preserve-unknown-fields: false
+                missionControl:
+                  type: object
+                  description: >-
+                    Mission Control defaults related to GitOps navigation and grouping
+                    (RFC Track 2 initial scope). Read-only navigation hints; missions
+                    themselves are never declared here.
+                  properties:
+                    groupByController:
+                      type: boolean
+                      description: Group mission targets by their GitOps controller (Argo CD / Flux)
+                    showSyncState:
+                      type: boolean
+                      description: Show GitOps sync state badges on mission target lists
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  description: Reconciliation phase (Pending, Applied, Failed)
+                  enum:
+                    - Pending
+                    - Applied
+                    - Failed
+                conditions:
+                  type: array
+                  description: Standard conditions array; the reconciler records why a declaration was rejected or partially applied
+                  items:
+                    type: object
+                    required:
+                      - type
+                      - status
+                      - reason
+                      - lastTransitionTime
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - "True"
+                          - "False"
+                          - Unknown
+                      reason:
+                        type: string
+                      message:
+                        type: string
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
+                appliedDashboardCount:
+                  type: integer
+                  description: Number of dashboard defaults last applied
+                appliedPresetCount:
+                  type: integer
+                  description: Number of preset entries last applied
+                rejectedFields:
+                  type: array
+                  description: Spec paths the reconciler rejected (secret-shaped fields, unknown settings keys), each with the reason - rejects are visible, never silent
+                  items:
+                    type: object
+                    required:
+                      - path
+                      - reason
+                    properties:
+                      path:
+                        type: string
+                      reason:
+                        type: string
+                lastApplied:
+                  type: string
+                  format: date-time
+                  description: Last time the declaration was applied
+                observedGeneration:
+                  type: integer
+                  format: int64
+                  description: The generation observed by the controller
