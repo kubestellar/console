@@ -127,4 +127,14 @@ describe('FluxStatus', () => {
 
     expect(screen.getByText('fluxStatus.demo')).toBeTruthy()
   })
+
+  it('renders a kind chip per source item since the Sources section mixes kinds (#25272)', () => {
+    setup({ data: FLUX_DEMO_DATA })
+    render(<FluxStatus />)
+
+    expect(screen.getAllByText('GitRepository').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('HelmRepository').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('OCIRepository').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Bucket').length).toBeGreaterThan(0)
+  })
 })

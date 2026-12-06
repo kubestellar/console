@@ -68,19 +68,47 @@ export const gitopsDashboardConfig: UnifiedDashboardConfig = {
     },
     {
       id: 'gitops-3',
-      cardType: 'event_stream',
+      cardType: 'flux_status',
+      title: 'Flux CD',
       position: { w: 6, h: 4, x: 0, y: 3 },
     },
     {
       id: 'gitops-4',
+      cardType: 'argocd_applications',
+      title: 'ArgoCD Applications',
+      position: { w: 6, h: 4, x: 6, y: 3 },
+    },
+    {
+      id: 'gitops-5',
+      cardType: 'argocd_sync_status',
+      title: 'ArgoCD Sync Status',
+      position: { w: 6, h: 3, x: 0, y: 7 },
+    },
+    {
+      id: 'gitops-6',
+      cardType: 'argocd_health',
+      title: 'ArgoCD Health',
+      position: { w: 6, h: 3, x: 6, y: 7 },
+    },
+    {
+      id: 'gitops-7',
+      cardType: 'event_stream',
+      position: { w: 6, h: 4, x: 0, y: 10 },
+    },
+    {
+      id: 'gitops-8',
       cardType: 'events_timeline',
-      position: { w: 6, h: 3, x: 6, y: 3 },
+      position: { w: 6, h: 3, x: 6, y: 10 },
     },
   ],
 
   availableCardTypes: [
     'deployment_status',
     'gitops_drift',
+    'flux_status',
+    'argocd_applications',
+    'argocd_sync_status',
+    'argocd_health',
     'event_stream',
     'events_timeline',
   ],
@@ -92,7 +120,9 @@ export const gitopsDashboardConfig: UnifiedDashboardConfig = {
     addCard: true,
   },
 
-  storageKey: 'kubestellar-unified-gitops-dashboard',
+  // Reset the saved layout key so the GitOps dashboard picks up the new
+  // Flux + ArgoCD default cards; previously persisted layouts predate them.
+  storageKey: 'kubestellar-unified-gitops-dashboard-v2',
 }
 
 export default gitopsDashboardConfig

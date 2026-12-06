@@ -4,11 +4,22 @@ import { areOptionalPollersSuppressed, FETCH_DEFAULT_TIMEOUT_MS } from '../../..
 import { authFetch } from '../../../lib/api'
 import {
   FLUX_DEMO_DATA,
+  type FluxResourceKind,
   type FluxResourceStatus,
   type FluxStatusData,
 } from './demoData'
 
 const CACHE_KEY = 'flux-status'
+
+/**
+ * Flux source API versions as Flux v1 emits them (source.toolkit.fluxcd.io):
+ * GitRepository, HelmRepository, and Bucket are GA at v1; OCIRepository
+ * graduated later and is served at v1beta2.
+ */
+const FLUX_SOURCE_API_VERSION_V1 = 'v1'
+const FLUX_SOURCE_API_VERSION_V1BETA2 = 'v1beta2'
+
+const FLUX_SOURCE_GROUP = 'source.toolkit.fluxcd.io'
 
 const INITIAL_DATA: FluxStatusData = {
   health: 'not-installed',
@@ -127,34 +138,62 @@ async function fetchJson<T>(
   }
 }
 
-async function fetchGitRepositories(): Promise<FetchResult<FluxResourceStatus[]>> {
+/**
+ * Fetches one Flux Source kind over the generic custom-resources endpoint.
+ * All Source kinds (GitRepository, HelmRepository, OCIRepository, Bucket)
+ * share the Ready condition and artifact-revision status shape, so they share
+ * one mapping. A 404 means the CRD is not installed on any cluster, which is
+ * an empty list, not a failure.
+ */
+function fetchSourceKind(
+  kind: FluxResourceKind,
+  resource: string,
+  version: string,
+): Promise<FetchResult<FluxResourceStatus[]>> {
   const params = new URLSearchParams({
-    group: 'source.toolkit.fluxcd.io',
-    version: 'v1',
-    resource: 'gitrepositories',
+    group: FLUX_SOURCE_GROUP,
+    version,
+    resource,
   })
 
-  const result = await fetchJson<CustomResourceResponse>(
-    `/api/mcp/custom-resources?${params.toString()}`,
-    { treat404AsEmpty: true },
-  )
+  const url = `/api/mcp/custom-resources?${params.toString()}`
 
-  const items = result.data?.items || []
-  return {
-    failed: result.failed,
-    data: items.map(item => {
-      const condition = getReadyCondition(item.status)
+  return fetchJson<CustomResourceResponse>(url, { treat404AsEmpty: true }).then(
+    result => {
+      const items = result.data?.items || []
       return {
-        kind: 'GitRepository',
-        name: item.name,
-        namespace: item.namespace || 'default',
-        cluster: item.cluster || 'default',
-        ready: condition.ready,
-        reason: condition.reason,
-        revision: getGitRevision(item.status),
-      } satisfies FluxResourceStatus
-    }),
-  }
+        failed: result.failed,
+        data: items.map(item => {
+          const condition = getReadyCondition(item.status)
+          return {
+            kind,
+            name: item.name,
+            namespace: item.namespace || 'default',
+            cluster: item.cluster || 'default',
+            ready: condition.ready,
+            reason: condition.reason,
+            revision: getGitRevision(item.status),
+          } satisfies FluxResourceStatus
+        }),
+      }
+    },
+  )
+}
+
+function fetchGitRepositories(): Promise<FetchResult<FluxResourceStatus[]>> {
+  return fetchSourceKind('GitRepository', 'gitrepositories', FLUX_SOURCE_API_VERSION_V1)
+}
+
+function fetchHelmRepositories(): Promise<FetchResult<FluxResourceStatus[]>> {
+  return fetchSourceKind('HelmRepository', 'helmrepositories', FLUX_SOURCE_API_VERSION_V1)
+}
+
+function fetchOCIRepositories(): Promise<FetchResult<FluxResourceStatus[]>> {
+  return fetchSourceKind('OCIRepository', 'ocirepositories', FLUX_SOURCE_API_VERSION_V1BETA2)
+}
+
+function fetchBuckets(): Promise<FetchResult<FluxResourceStatus[]>> {
+  return fetchSourceKind('Bucket', 'buckets', FLUX_SOURCE_API_VERSION_V1)
 }
 
 async function fetchKustomizations(): Promise<FetchResult<FluxResourceStatus[]>> {
@@ -233,17 +272,31 @@ async function fetchFluxStatus(): Promise<FluxStatusData> {
     return INITIAL_DATA
   }
 
-  const [sourceResult, kustomizationResult, helmResult] = await Promise.all([
+  const [
+    gitResult,
+    helmRepoResult,
+    ociResult,
+    bucketResult,
+    kustomizationResult,
+    helmResult,
+  ] = await Promise.all([
     fetchGitRepositories(),
+    fetchHelmRepositories(),
+    fetchOCIRepositories(),
+    fetchBuckets(),
     fetchKustomizations(),
     fetchHelmReleases(),
   ])
 
-  if (sourceResult.failed && kustomizationResult.failed && helmResult.failed) {
+  const sourceResults = [gitResult, helmRepoResult, ociResult, bucketResult]
+  const sources = sourceResults.flatMap(result => result.data)
+  const allSourcesFailed = sourceResults.every(result => result.failed)
+
+  if (allSourcesFailed && kustomizationResult.failed && helmResult.failed) {
     throw new Error('Unable to fetch Flux status')
   }
 
-  return buildFluxStatus(sourceResult.data, kustomizationResult.data, helmResult.data)
+  return buildFluxStatus(sources, kustomizationResult.data, helmResult.data)
 }
 
 export interface UseFluxStatusResult {
@@ -297,4 +350,8 @@ export const __testables = {
   getGitRevision,
   isHelmReleaseReady,
   buildFluxStatus,
+  fetchGitRepositories,
+  fetchHelmRepositories,
+  fetchOCIRepositories,
+  fetchBuckets,
 }

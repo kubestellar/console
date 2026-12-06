@@ -7,6 +7,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+- Flux Status card now covers all four Flux Source kinds (HelmRepository, OCIRepository, Bucket join GitRepository) with readiness, reason, and revision/freshness, and the default GitOps dashboard preset now groups the Flux and ArgoCD cards (#25272).
+
 ### Fixed
 - Keep namespace deletion confirmation open and prevent repeat submissions while a deletion is pending.
 - Keep cluster-group creation open with a pending state until saving completes, and allow retry after a failed CR creation.

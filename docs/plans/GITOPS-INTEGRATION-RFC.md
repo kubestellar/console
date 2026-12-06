@@ -1,8 +1,9 @@
 # GitOps Integration RFC
 
-> Status: proposed
+> Status: accepted-with-scope (Track 1 observability parity delivered; Tracks 2–3 pending)
 > Horizon: Mid-term (Q3–Q4 2026)
 > Related issue: #16437
+> Delivery tracking: #25272 (Track 1 — Flux Sources completion + default GitOps dashboard preset)
 
 ## Problem statement
 
@@ -56,6 +57,8 @@ Build first-class observability for the primary GitOps resources operators care 
 - HelmReleases: release status, upgrade failures, drift indicators, chart/source linkage.
 - Sources: GitRepository, HelmRepository, OCIRepository, Bucket readiness and freshness.
 
+> **Delivered** (#25272): all four Source kinds, Kustomizations, and HelmReleases surface in the `flux_status` card with readiness, reason, and revision/freshness; a default GitOps dashboard preset groups the Flux and ArgoCD cards. Kustomization dependency chains and HelmRelease drift indicators remain Phase 1 polish items.
+
 #### Implementation direction
 
 - Normalize controller-specific objects into a shared Console-facing GitOps status shape.
@@ -107,7 +110,7 @@ This is where the Console differentiates from a passive dashboard. Operators sho
 | Phase | Target window | Outcome |
 | --- | --- | --- |
 | 0. Discovery and schema alignment | Q3 2026 start | Finalize normalized GitOps resource model, RBAC requirements, and CRD vs ConfigMap decision. |
-| 1. Observability parity | Q3 2026 | Ship Flux + Argo CD cards and drill-down parity for core resource types. |
+| 1. Observability parity | Q3 2026 | Ship Flux + Argo CD cards and drill-down parity for core resource types. **Delivered scope** (#25272): Flux card covers all four Source kinds + Kustomizations + HelmReleases; default GitOps dashboard preset groups Flux + ArgoCD cards. |
 | 2. Declarative Console bootstrap | Q3–Q4 2026 | Ship GitOps-managed Console configuration for dashboards, presets, and safe global settings. |
 | 3. Mission Control integration | Q4 2026 | Add ApplicationSet and Flux deep links, grouped rollout context, and guided GitOps missions. |
 | 4. GA hardening | Q4 2026 | Documentation, demo coverage, security review, adoption evidence, and upgrade guidance. |

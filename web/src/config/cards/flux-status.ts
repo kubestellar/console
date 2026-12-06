@@ -27,7 +27,7 @@ export const fluxStatusConfig: UnifiedCardConfig = {
   emptyState: {
     icon: 'GitBranch',
     title: 'Flux not detected',
-    message: 'No Flux GitRepository, Kustomization, or HelmRelease resources found.',
+    message: 'No Flux Source (GitRepository, HelmRepository, OCIRepository, Bucket), Kustomization, or HelmRelease resources found.',
     variant: 'info',
   },
   loadingState: {
