@@ -68,8 +68,11 @@ jobs:
         # "No test files found". Run them with node --test from the repo root
         # instead — the same runner auto-qa.yml uses for repo-script suites
         # (scripts/check-refresh-spin.test.mjs); it needs no web/ install.
-        # Today this is the adoption-metrics collector's suite (#25217).
-        run: node --test scripts/__tests__/collect-adoption-metrics.test.mjs
+        # Today this is the adoption-metrics collector's suite (#25217)
+        # and the ACCM-history builder's suite (#25343).
+        run: |
+          node --test scripts/__tests__/collect-adoption-metrics.test.mjs
+          node --test scripts/__tests__/build-accm-history.test.mjs
 
       - name: Frontend test (gate subset)
         working-directory: web

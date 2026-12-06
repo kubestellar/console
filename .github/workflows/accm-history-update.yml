@@ -64,7 +64,20 @@ jobs:
               console.error("ERROR: weeklyActivity missing or empty");
               process.exit(1);
             }
-            console.log(`OK: ${d.weeklyActivity.length} weeks, ${d.contributorGrowth.total} contributors`);
+            // A fully-zero ciPassRates means the workflow-name lookup in
+            // fetchCIWorkflowRuns silently failed (the unpaged
+            // actions/workflows list returns only the first 30 workflows;
+            // both target names sit beyond page 1). The chart then renders
+            // no data while the run stays green — do not let that pass.
+            const ci = Array.isArray(d.ciPassRates) ? d.ciPassRates : [];
+            const anyRuns = ci.some((w) =>
+              (w.coverage && w.coverage.total > 0) ||
+              (w.nightly && w.nightly.total > 0));
+            if (!anyRuns) {
+              console.error("ERROR: ciPassRates has zero runs in every week — the CI workflow lookup failed");
+              process.exit(1);
+            }
+            console.log(`OK: ${d.weeklyActivity.length} weeks, ${d.contributorGrowth.total} contributors, CI pass-rate data present`);
           '
 
       - name: Update gist
