@@ -69,6 +69,8 @@ const MARKETPLACE_TO_CARD_TYPE: Record<string, string> = {
   'cncf-chaos-mesh': 'chaos_mesh_status',
   'cncf-wasmcloud': 'wasmcloud_status',
   'cncf-volcano': 'volcano_status',
+  'cncf-cilium': 'cilium_status',
+  'cncf-nats': 'nats_status',
 }
 
 function reconcileImplementedCards(items: MarketplaceItem[]): MarketplaceItem[] {

@@ -140,6 +140,30 @@ describe('mergeRegistryItems', () => {
     expect(result[0].status).toBe('help-wanted')
   })
 
+  it('reconciles cncf-nats and cncf-cilium, whose cards are registered but were missing from the map', () => {
+    // Regression: nats_status and cilium_status are registered card types
+    // (cardRegistry.observability.ts / cardDescriptors.registry.ts), but their
+    // registry ids were never added to MARKETPLACE_TO_CARD_TYPE, so a
+    // help-wanted registry entry for them stayed help-wanted even though the
+    // card renders. isCardTypeRegistered is mocked true to pin the map lookup
+    // as the only failing half.
+    vi.mocked(isCardTypeRegistered).mockReturnValue(true)
+    const registry: MarketplaceRegistry = {
+      version: '1',
+      updatedAt: '2024-01-01',
+      items: [
+        makeItem({ id: 'cncf-nats', status: 'help-wanted', tags: ['help-wanted', 'cncf'] }),
+        makeItem({ id: 'cncf-cilium', status: 'help-wanted', tags: ['help-wanted', 'cncf'] }),
+      ],
+    }
+    const result = mergeRegistryItems(registry)
+    expect(result.map(i => i.id)).toEqual(['cncf-nats', 'cncf-cilium'])
+    expect(result[0].status).toBe('available')
+    expect(result[0].tags).not.toContain('help-wanted')
+    expect(result[1].status).toBe('available')
+    expect(result[1].tags).not.toContain('help-wanted')
+  })
+
   it('handles empty items array with presets', () => {
     const preset = makeItem({ id: 'p1', type: 'card-preset' })
     const registry: MarketplaceRegistry = {
