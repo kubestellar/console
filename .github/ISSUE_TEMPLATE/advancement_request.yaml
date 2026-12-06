@@ -1,0 +1,77 @@
+name: Contributor Ladder Advancement Request
+description: Request advancement on the KubeStellar Console Contributor Ladder (Organization Member or Reviewer)
+title: "advancement: "
+labels:
+  - community
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is the "open an issue" path the governance file describes for
+        requesting advancement ("Contributors may request advancement by
+        opening an issue or contacting a Maintainer directly",
+        GOVERNANCE-CONSOLE.md, Contributor Ladder section).
+
+        The Maintainer Committee reviews contributors monthly; each cycle's
+        outcome is recorded in the
+        [Contributor Ladder Reviews](https://github.com/kubestellar/console/blob/main/docs/COMMUNITY.md#contributor-ladder-reviews)
+        section of docs/COMMUNITY.md. Filing this issue puts your request in
+        front of that review; it does not bypass it.
+
+        Not sure whether you qualify? File it anyway and let the committee
+        tell you what is missing - the worst outcome is a concrete gap list
+        for next cycle.
+
+  - type: dropdown
+    id: role
+    attributes:
+      label: Role requested
+      description: |
+        Project-specific roles are defined in GOVERNANCE-CONSOLE.md
+        (Contributor Ladder section).
+      options:
+        - Organization Member
+        - Reviewer
+    validations:
+      required: true
+
+  - type: textarea
+    id: contributions
+    attributes:
+      label: Sustained contribution evidence
+      description: |
+        List your contributions with dates or a date range (merged PRs,
+        issues triaged, reviews given, docs written). Link what you can.
+        The committee checks public GitHub data, so links save them time
+        and make your case concrete.
+      placeholder: |
+        - 14 merged PRs from 2026-06-19 to 2026-07-16 (docs, governance,
+          EPP health card, llm-d endpoint monitoring) - PRs #NNNNN, #NNNNN, ...
+        - Triaged N issues, including the #NNNNN nightly-regression diagnosis
+        - Reviews on PRs #NNNNN, #NNNNN
+    validations:
+      required: true
+
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Which ladder criteria do you believe you meet?
+      description: |
+        For Organization Member: sustained contributions recognized by the
+        Maintainer Committee (GOVERNANCE-CONSOLE.md). For Reviewer: expertise
+        in one or more areas of the codebase, Organization Member first.
+        Say which areas you know and where your reviews or PRs show it.
+      placeholder: |
+        Organization Member: contributing since <date>, sustained across
+        <areas>. Reviewer areas: <e.g. web/src/components/cards/,
+        pkg/api/handlers/>.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else the committee should know
+      description: Optional - mentoring relationships, availability, areas you want to grow into.
+    validations:
+      required: false

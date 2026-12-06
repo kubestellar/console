@@ -222,7 +222,7 @@ You can also help without opening a PR:
 
 ### Contributor Ladder
 
-The project tracks contributor advancement on the [KubeStellar Contributor Ladder](https://kubestellar.io/docs/contributing/contributor-ladder), which defines the roles and their criteria. The Maintainer Committee reviews contributors for advancement monthly; how that review works and where each cycle's outcomes are recorded is described in the [Contributor Ladder Reviews](docs/COMMUNITY.md#contributor-ladder-reviews) section of `docs/COMMUNITY.md`.
+The project tracks contributor advancement on the [KubeStellar Contributor Ladder](https://kubestellar.io/docs/contributing/contributor-ladder), which defines the roles and their criteria. The Maintainer Committee reviews contributors for advancement monthly; how that review works and where each cycle's outcomes are recorded is described in the [Contributor Ladder Reviews](docs/COMMUNITY.md#contributor-ladder-reviews) section of `docs/COMMUNITY.md`. To put yourself forward, open an issue with the [advancement request template](https://github.com/kubestellar/console/issues/new?template=advancement_request.yaml) or contact a Maintainer directly - the two paths the governance file names.
 
 ## Getting Help
 
