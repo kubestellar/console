@@ -148,31 +148,37 @@ export async function fetchRecentIssues(token: string): Promise<IssueItem[]> {
   });
 }
 
+/**
+ * Resolve a workflow id by exact (case-insensitive) name across every page
+ * of the repository's workflow list (#25343): GitHub's default page size
+ * for the actions/workflows listing is 30 and this repo holds 114
+ * workflows, so both CI_WORKFLOWS entries sit beyond page 1 — a lookup
+ * that read only the unpaged first page never matched, and the CI
+ * pass-rate chart rendered no data while every fetch stayed "green".
+ * Returns null when the name is on no page, so a renamed or deleted
+ * workflow is distinguishable from "found with zero runs".
+ */
+export async function findWorkflowByName(
+  workflowName: string,
+  token: string,
+): Promise<{ id: number; name: string } | null> {
+  const workflows = await fetchPaginated(
+    `${GITHUB_API}/repos/${REPO}/actions/workflows`,
+    token,
+    (body) => (body.workflows || []) as Array<{ id: number; name: string }>,
+  );
+  const workflow = workflows.find(
+    (w) => w.name.toLowerCase() === workflowName.toLowerCase(),
+  );
+  return workflow ?? null;
+}
+
 /** Fetch workflow runs for a named workflow */
 export async function fetchWorkflowRuns(
   workflowName: string,
   token: string,
 ): Promise<WorkflowRunItem[]> {
-  const listUrl = `${GITHUB_API}/repos/${REPO}/actions/workflows`;
-  const headers: Record<string, string> = {
-    Accept: "application/vnd.github.v3+json",
-  };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-
-  const listRes = await fetch(listUrl, {
-    headers,
-    signal: AbortSignal.timeout(API_TIMEOUT_MS),
-  });
-  if (!listRes.ok) return [];
-
-  const listData = await readCappedJson<Record<string, unknown>>(listRes);
-  const workflows = (listData.workflows || []) as Array<{
-    id: number;
-    name: string;
-  }>;
-  const workflow = workflows.find(
-    (w) => w.name.toLowerCase() === workflowName.toLowerCase(),
-  );
+  const workflow = await findWorkflowByName(workflowName, token);
   if (!workflow) return [];
 
   const since = new Date();
