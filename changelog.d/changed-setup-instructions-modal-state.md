@@ -1,1 +1,0 @@
-- Migrated `SetupInstructionsDialog`'s four inline `useState(false)` guide booleans to the shared `useModalState` hook from `lib/modals`, and added `aria-expanded` to the `CollapsibleGuide` disclosure button so screen readers announce guide state; behavior is unchanged (#25072).

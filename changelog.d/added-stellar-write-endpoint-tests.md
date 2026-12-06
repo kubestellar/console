@@ -1,1 +1,0 @@
-- Add unit tests for the untested `stellarApi` write endpoints and standalone wrappers in `web/src/services/stellar.ts`, lifting `services/**` function coverage above the 60% merged-coverage floor that gates CI.

@@ -1,1 +1,0 @@
-- Fixed the KubeCon EU 2027 proposal draft's submission pointers: both the header note and the final checklist item referenced issue #25281, which closed when the draft merged, so the submission confirmation had no live tracker. Both now point at #25315, the parked submission tracker for the CFP window.
