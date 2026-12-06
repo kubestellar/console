@@ -236,7 +236,7 @@ The KubeStellar Marketplace provides guided install missions for CNCF and open-s
 |--------|-------|-----------|
 | Total marketplace presets | 72 | - (count from `registry.json`) |
 | Total install missions | 276 | - (count from console-kb `fixes/index.json`) |
-| CNCF project integrations | 11 | - (count from ADOPTERS.md) |
+| CNCF project integrations | 12 | - (count from ADOPTERS.md) |
 | Non-CNCF project integrations | 2 | - (count from ADOPTERS.md) |
 
 ### Marketplace Engagement
@@ -261,6 +261,7 @@ Projects that have endorsed or integrated KubeStellar Console missions:
 | Submariner | Sandbox | [submariner-io/submariner#3907](https://github.com/submariner-io/submariner/issues/3907) | Endorsed |
 | Microcks | Sandbox | [microcks/community#125](https://github.com/microcks/community/pull/125) | Contributed |
 | kcp | Sandbox | [kcp-dev/kcp#3923](https://github.com/kcp-dev/kcp/issues/3923) | Engaged |
+| Knative | Graduated | [knative/serving#16475](https://github.com/knative/serving/issues/16475) | Engaged |
 
 > See [ADOPTERS.md](../ADOPTERS.md) for the full adopter list.
 
