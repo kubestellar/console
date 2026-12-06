@@ -44,3 +44,4 @@ pr-target-startup-failure-runbook-drift.test.sh wiring spec filed (tracker); lan
 check-script-suite-wiring.test.sh this ratchet's own suite; wire it beside the checker step (tracker)
 collect-adoption-metrics-ga4.test.mjs wiring spec filed (#25288); run beside the public-API collector's suite in pre-merge-gate.yml when the workflows lane lands the GA4 collector's step
 npx-pin-regression.test.sh wiring spec filed (tracker); pin suite for the unpinned-npx class (#25319), wire beside duplication-check.yml or in pre-merge-gate.yml when a workflows-capable lane lands it
+build-accm-history.test.mjs wiring spec filed (#25343); run beside the other node --test scripts suites in pre-merge-gate.yml "Repo scripts unit tests" when the workflows lane lands it
