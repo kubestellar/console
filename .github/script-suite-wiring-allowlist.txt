@@ -45,3 +45,4 @@ check-script-suite-wiring.test.sh this ratchet's own suite; wire it beside the c
 collect-adoption-metrics-ga4.test.mjs wiring spec filed (#25288); run beside the public-API collector's suite in pre-merge-gate.yml when the workflows lane lands the GA4 collector's step
 npx-pin-regression.test.sh wiring spec filed (tracker); pin suite for the unpinned-npx class (#25319), wire beside duplication-check.yml or in pre-merge-gate.yml when a workflows-capable lane lands it
 lib_md_escape.test.sh runs with the go-test.yml ratchet suites once its go-test.yml step lands (its SUT sources the lib those suites' checkers source); tracked in #25337 with the renderer-boundary fix that introduced it
+consoleconfiguration-crd-contract.test.mjs wiring spec filed (tracker): same pre-merge-gate.yml step as assemble-changelog.test.mjs; adding suite filenames to that workflow needs the workflows lane.
