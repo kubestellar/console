@@ -17,6 +17,10 @@
 
 set -euo pipefail
 
+# Shared markdown escaper for the $GITHUB_STEP_SUMMARY renderer below:
+# MISSING packages interpolate PR-controlled directory paths (console#25337).
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib_md_escape.sh"
+
 STRICT="${STRICT:-0}"
 ARGS=()
 for arg in "$@"; do
@@ -86,7 +90,12 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     echo ""
     echo "**${MISSING_COUNT}** Go package(s) with non-test code are missing from \`${THRESHOLD_FILE}\`:"
     echo ""
-    printf '%s' "$MISSING" | sed 's/^/- `/; s/$/`/'
+    # Each entry escaped at the renderer boundary (console#25337): package
+    # paths are PR-controlled directory names.
+    while IFS= read -r entry; do
+      [ -z "$entry" ] && continue
+      printf '%s\n' "- \`$(md_escape_field "$entry")\`"
+    done <<< "$MISSING"
   } >> "$GITHUB_STEP_SUMMARY"
 fi
 

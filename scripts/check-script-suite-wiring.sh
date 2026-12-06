@@ -62,6 +62,10 @@
 
 set -euo pipefail
 
+# Shared markdown escaper for the $GITHUB_STEP_SUMMARY renderer below:
+# suite filenames are PR-controlled (console#25337).
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib_md_escape.sh"
+
 STRICT="${STRICT:-0}"
 for arg in "$@"; do
   case "$arg" in
@@ -309,13 +313,26 @@ if [ "$EXIT_CODE" -eq 0 ]; then
 fi
 
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ "$((UNWIRED_NEW_COUNT + UNWIRED_ALLOWED_COUNT + UNREACHABLE_COUNT + STALE_ALLOWED_COUNT))" -gt 0 ]; then
+  # render_bullets <accumulated-lines> <prefix>: one escaped bullet per
+  # line. Suite filenames are PR-controlled, and a name carrying a
+  # backtick or bracket breaks out of the code-span wrapper the raw sed
+  # form put around each entry, planting live link syntax on the run
+  # Summary page (console#25337). Counts and headings stay raw: only the
+  # PR-controlled fields pass through md_escape_field.
+  render_bullets() {
+    local lines="$1" entry
+    while IFS= read -r entry; do
+      [ -z "$entry" ] && continue
+      printf '%s\n' "- \`$(md_escape_field "$entry")\`"
+    done <<< "$lines"
+  }
   {
     echo "## Script-suite wiring"
     echo ""
-    [ "$UNWIRED_NEW_COUNT" -gt 0 ] && { echo "**New unwired suite(s): ${UNWIRED_NEW_COUNT}**"; printf '%s' "$UNWIRED_NEW" | sed 's/^/- `/; s/$/`/'; echo ""; }
-    [ "$UNREACHABLE_COUNT" -gt 0 ] && { echo "Referenced but unreachable on a suite-only PR: **${UNREACHABLE_COUNT}**"; printf '%s' "$UNREACHABLE" | sed 's/^/- `/; s/$/`/'; echo ""; }
-    [ "$UNWIRED_ALLOWED_COUNT" -gt 0 ] && { echo "Allowlisted but still unwired: **${UNWIRED_ALLOWED_COUNT}**"; printf '%s' "$UNWIRED_ALLOWED" | sed 's/^/- `/; s/$/`/'; echo ""; }
-    [ "$STALE_ALLOWED_COUNT" -gt 0 ] && { echo "Stale allowlist entr(ies): **${STALE_ALLOWED_COUNT}**"; printf '%s' "$STALE_ALLOWED" | sort -u | sed 's/^/- `/; s/$/`/'; echo ""; }
+    [ "$UNWIRED_NEW_COUNT" -gt 0 ] && { echo "**New unwired suite(s): ${UNWIRED_NEW_COUNT}**"; render_bullets "$UNWIRED_NEW"; echo ""; }
+    [ "$UNREACHABLE_COUNT" -gt 0 ] && { echo "Referenced but unreachable on a suite-only PR: **${UNREACHABLE_COUNT}**"; render_bullets "$UNREACHABLE"; echo ""; }
+    [ "$UNWIRED_ALLOWED_COUNT" -gt 0 ] && { echo "Allowlisted but still unwired: **${UNWIRED_ALLOWED_COUNT}**"; render_bullets "$UNWIRED_ALLOWED"; echo ""; }
+    [ "$STALE_ALLOWED_COUNT" -gt 0 ] && { echo "Stale allowlist entr(ies): **${STALE_ALLOWED_COUNT}**"; render_bullets "$(printf '%s' "$STALE_ALLOWED" | sort -u)"; echo ""; }
   } >> "$GITHUB_STEP_SUMMARY"
 fi
 

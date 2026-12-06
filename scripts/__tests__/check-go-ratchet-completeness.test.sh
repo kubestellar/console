@@ -113,6 +113,32 @@ else
   fail "missing file" "exit=$EXIT output:\n$OUTPUT"
 fi
 
+# Case 6: hostile package directory name cannot plant live markdown in the
+# step summary. A dir name carrying backtick/bracket/paren/angle-bracket
+# bytes is a legal git path, and the completeness report renders package
+# paths into $GITHUB_STEP_SUMMARY; the renderer must escape them
+# (console#25337) so the Summary page shows the literal path.
+H="$WORK/hostile"
+mkdir -p "$H/scripts" "$H/pkg"
+cp "$SUT" "$H/scripts/check-go-ratchet-completeness.sh"
+cp "${SCRIPT_DIR}/lib_md_escape.sh" "$H/scripts/lib_md_escape.sh"
+EVIL='weird`[n](evil.example)<b>'
+mkdir -p "$H/pkg/$EVIL"
+echo "package p" > "$H/pkg/$EVIL/a.go"
+echo "# empty" > "$H/ratchet.txt"
+set +e
+OUTPUT=$(cd "$H" && GITHUB_STEP_SUMMARY="$H/summary.md" bash scripts/check-go-ratchet-completeness.sh --strict ratchet.txt pkg 2>&1)
+EXIT=$?
+set -e
+SUMMARY="$(cat "$H/summary.md" 2>/dev/null || true)"
+if [ "$EXIT" -eq 1 ] \
+  && grep -q "weird&#96;&#91;n&#93;(evil.example)&lt;b&gt;" <<< "$SUMMARY" \
+  && ! grep -qF '`[n]' <<< "$SUMMARY"; then
+  pass "hostile package dir name renders escaped (no live link syntax in the summary)"
+else
+  fail "hostile dir escaped in summary" "exit=$EXIT summary:\n$SUMMARY"
+fi
+
 echo ""
 echo "──────────────────────────────────────────"
 echo "  ${TESTS_PASSED} passed, ${TESTS_FAILED} failed (${TESTS_RUN} total)"
