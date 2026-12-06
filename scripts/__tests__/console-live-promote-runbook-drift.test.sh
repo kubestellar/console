@@ -330,4 +330,48 @@ else
     "docs/runbooks/console-live-promote-no-alert.md must teach the same three-shape model the workflow's tracking issue teaches, or responders following the runbook misclassify route-selective 503s as capacity - see #25313"
 fi
 
+
+# --- 11. Evidence-artifact pointer and stale-tracker fix (run 328, #25367) ----
+#
+# Why: through 2026-12-06 the runbook told triagers to "distinguish [503s] using
+# response bodies, traces and server logs" but never said WHERE the bodies live.
+# They are already captured per attempt in the run's evidence artifact
+# (console-live-promote-evidence.zip -> web/test-results/reports/live-routes.json,
+# kind live-api-transient-recovery, endpoints[].attempts[].bodyExcerpt), and on
+# runs 326/327/328 every body was auth-classified ("Authentication to cluster
+# failed"), which is the strongest discriminator against the capacity hypothesis.
+# Separately, the route-selective bullet and the escalation section both cited
+# only runs 326 and 327 after run 328 (47649200853) confirmed the identical
+# signature a third consecutive time, and item 3 of the follow-up list still
+# said "keep #24736 open" though #24736 closed on 2026-11-03 - the runbook was
+# teaching a dead tracker as the escalation target.
+
+if grep -q "live-api-transient-recovery" "$RUNBOOK" && grep -q "bodyExcerpt" "$RUNBOOK"; then
+  pass "runbook points at the recovery-probe body evidence"
+else
+  fail "runbook points at the recovery-probe body evidence" \
+    "docs/runbooks/console-live-promote-no-alert.md must tell triagers WHERE the 503 response bodies live (the evidence artifact's live-routes.json, kind live-api-transient-recovery, endpoints[].attempts[].bodyExcerpt) - the 'distinguish using response bodies' advice had no pointer to the captured bodies, see #25367"
+fi
+
+if grep -q "47649200853" "$RUNBOOK"; then
+  pass "runbook records run 328 in the route-selective evidence"
+else
+  fail "runbook records run 328 in the route-selective evidence" \
+    "run 328 (47649200853, 2026-12-06) confirmed the identical route-selective signature a third consecutive time; the runbook still cites only runs 326/327 - the evidence line is one run stale, see #25367"
+fi
+
+if grep -q "post-rollback pod" "$RUNBOOK"; then
+  pass "runbook warns the captured live pod is the post-rollback pod"
+else
+  fail "runbook warns the captured live pod is the post-rollback pod" \
+    "the diagnostics capture step runs after the rollback step, so live-pod-logs.log is the REPLACEMENT pod's log, not the pod that served the failing requests (verified on run 328: captured pod starts 6s after the rollback began) - a triager reading the pod logs for the 503 cause finds nothing and may conclude wrongly, see #25367"
+fi
+
+if grep -qi "keep #24736 open" "$RUNBOOK"; then
+  fail "runbook no longer teaches the closed #24736 as an open tracker" \
+    "#24736 closed on 2026-11-03; the follow-up list must point at the live trackers (#25271 and the advisory tracking issue) instead"
+else
+  pass "runbook no longer teaches the closed #24736 as an open tracker"
+fi
+
 summary
