@@ -1,0 +1,68 @@
+name: Issue Labels Drift
+
+# Pre-filled issue-URL label gate (console#25365): every `labels=`
+# parameter in a pre-filled GitHub issues/new URL (and every labels
+# array passed to buildGitHubIssueUrl) must name a label that exists
+# in the target repository. GitHub drops unknown labels from
+# pre-filled URLs silently, so the issue arrives uncategorized and
+# invisible to the triage view the label was chosen for - four
+# independent introductions in nine months (#25322, criterion-feedback
+# since #8284, area/widgets since #14873, new-mission since #25218),
+# and the one-off fixes shipped negative-list tests that cannot catch
+# the next instance.
+#
+# The PR-time check is offline and deterministic: it compares web/src
+# label literals against the committed
+# .github/issue-labels-allowlist.txt. The LIVE half of the contract
+# (does each allowlisted label still exist in its target repository?)
+# is the scheduled issue-labels-allowlist-refresh.yml workflow.
+#
+# Same wiring model as docs-index-drift.yml: the check and its own
+# regression suite run on the paths that can move either side of the
+# comparison.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'web/src/**'
+      - '.github/issue-labels-allowlist.txt'
+      - '.github/workflows/issue-labels-drift.yml'
+      - 'scripts/check-issue-labels.sh'
+      - 'scripts/__tests__/issue-labels.test.sh'
+  push:
+    branches: [main]
+    paths:
+      - 'web/src/**'
+      - '.github/issue-labels-allowlist.txt'
+      - '.github/workflows/issue-labels-drift.yml'
+      - 'scripts/check-issue-labels.sh'
+      - 'scripts/__tests__/issue-labels.test.sh'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  issue-labels:
+    name: pre-filled issue URLs name labels that exist
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check pre-filled issue-URL labels against the allowlist
+        run: |
+          chmod +x scripts/check-issue-labels.sh
+          ./scripts/check-issue-labels.sh
+
+      - name: Issue labels suite regression tests
+        # The suite's own logic guard: a new nonexistent label must
+        # fail the check, URL-encoded values must decode, stale
+        # allowlist entries must fail, and a dynamic labels slot must
+        # be reported rather than skipped (sandbox-based, no repo
+        # mutation).
+        run: bash scripts/__tests__/issue-labels.test.sh
