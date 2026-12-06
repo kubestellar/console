@@ -182,7 +182,7 @@ The AI-native observability milestone: the AI/ML workload visibility and operati
 - **llm-d stack monitoring** - first-class support for llm-d inference serving: EPP routing cards, model endpoint health, autoscaler status, and disaggregated serving topology (`web/src/components/cards/llmd/`).
 - **Drasi reactive pipelines** - real-time change-feed dashboard for Drasi continuous queries, sources, and reactions across deployment modes, with a reactive-graph canvas (`web/src/components/cards/drasi/`).
 - **kagent/kagenti integration** - full agent lifecycle management through MCP-compatible interfaces (`KagentAgentListCard`, `KagentStatusCard`).
-- **Nightly E2E expansion** - automated end-to-end coverage across all 8 llm-d deployment guides on OpenShift (`nightly-llmd-guides.yml`).
+- **Nightly E2E expansion** - nightly runs of the 8-guide llm-d matrix on OpenShift (`nightly-llmd-guides.yml`) with per-guide status reporting; `workload-variant-autoscaler` end-to-end, the other 7 guides scaffold-level (cluster-access validation) pending full implementations (`scripts/llmd-guides/README.md`).
 - **i18n** - 9 locales shipped (`de`, `en`, `es`, `fr`, `hi`, `it`, `ja`, `pt`, `zh`) with lazy-loaded bundles and an i18n compliance E2E spec.
 - **Saved Filter Sets** - snapshot all filters into named presets; merged Project Selector and Filter Panel into a single dropdown.
 - **G204 exec-site ledger** - CI gate for subprocess exec sites across `pkg/`, `cmd/`, `internal/` (#25269).
