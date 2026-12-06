@@ -251,6 +251,59 @@ else
   fail "generates success markdown when no gaps" "report should show success message"
 fi
 
+# ---------- Test 10: Hostile filename cannot plant live markdown in the report ----------
+
+# The report this script writes is a PR-controlled markdown surface: the
+# workflow cats it into $GITHUB_STEP_SUMMARY and posts it as a PR comment
+# (test-coverage-check.yml), and the gap tables interpolate the new file's
+# PR-controlled name and its derivation. A filename carrying backtick,
+# bracket, angle-bracket or pipe bytes is a legal git path and used to
+# break out of the code-span wrappers in both cells of the posted row
+# (console#25337), the same class the five gate renderers were fixed for.
+# This case copies the SUT and lib_md_escape.sh into a sandbox repo so the
+# renderer boundary under test is the script's own, and asserts the
+# hostile name renders as inert entities with no live link syntax.
+HOSTILE_SANDBOX="$(mktemp -d "${TMPDIR:-/tmp}/cov-hostile-XXXXXX")"
+mkdir -p "$HOSTILE_SANDBOX/scripts" \
+         "$HOSTILE_SANDBOX/web/src/hooks/__tests__" \
+         "$HOSTILE_SANDBOX/web/src/components/cards/__tests__"
+cp "$SUT" "$HOSTILE_SANDBOX/scripts/check-test-coverage.sh"
+cp "${SCRIPT_DIR}/lib_md_escape.sh" "$HOSTILE_SANDBOX/scripts/lib_md_escape.sh"
+echo "// placeholder" > "$HOSTILE_SANDBOX/web/src/hooks/.gitkeep"
+echo "// placeholder" > "$HOSTILE_SANDBOX/web/src/components/cards/.gitkeep"
+EVIL_COMPONENT='evil`[n](evil.example)<b>.tsx'
+EVIL_HOOK='useP|ipe.ts'
+HOSTILE_REPORT="$HOSTILE_SANDBOX/report.md"
+(
+  cd "$HOSTILE_SANDBOX" || exit 99
+  git init -q .
+  git config user.email "test@test.com"
+  git config user.name "Test"
+  git add .
+  git commit -q -m "init"
+  git branch -M main
+  printf 'export function Evil() {}\n' > "web/src/components/cards/$EVIL_COMPONENT"
+  printf 'export function usePipe() {}\n' > "web/src/hooks/$EVIL_HOOK"
+  git add .
+  git commit -q -m "add hostile names"
+  # Point the renderer's fixed report path at the sandbox so this test
+  # reads its own report rather than the shared /tmp file other tests use.
+  sed "s|REPORT=\"/tmp/test-coverage-gaps.md\"|REPORT=\"$HOSTILE_REPORT\"|" \
+    scripts/check-test-coverage.sh > scripts/check-test-coverage-local.sh
+  bash scripts/check-test-coverage-local.sh "HEAD~1" > /dev/null 2>&1
+)
+if [ -f "$HOSTILE_REPORT" ] \
+   && grep -q 'evil&#96;&#91;n&#93;(evil.example)&lt;b&gt;.tsx' "$HOSTILE_REPORT" \
+   && grep -q 'useP\\|ipe' "$HOSTILE_REPORT" \
+   && ! grep -qF '`[n]' "$HOSTILE_REPORT" \
+   && ! grep -qF '<b>' "$HOSTILE_REPORT" \
+   && [ "$(grep -c '^|' "$HOSTILE_REPORT")" -ge 4 ]; then
+  pass "hostile filename renders escaped in the report (no live link syntax, table rows intact)"
+else
+  fail "hostile filename escaped in report" "report:\n$(cat "$HOSTILE_REPORT" 2>/dev/null)"
+fi
+rm -rf "$HOSTILE_SANDBOX"
+
 # ============================================================================
 # Summary
 # ============================================================================

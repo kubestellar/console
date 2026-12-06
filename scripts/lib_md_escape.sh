@@ -17,8 +17,15 @@
 #   Print <string> as inert markdown content: `& < > ` [ ]` become HTML
 #   entities (which render as the literal characters on GitHub, so the
 #   reader still sees the original text) and `|` becomes \| so a table
-#   cell cannot break the row layout. sed is used rather than bash
-#   ${var//pat/repl}: a literal & in a pattern replacement is special
+#   cell cannot break the row layout. `\` becomes \\ first: GFM reads
+#   backslash as an escape for the character that follows it, so a raw
+#   backslash immediately before the pipe rule's output (`\` + `|`) would
+#   render as a literal backslash followed by an UNescaped pipe and split
+#   a table cell in two (layout corruption, not injection — brackets and
+#   angles are entity-escaped either way). Doubling the backslash first
+#   makes GFM consume one and render the other, so every table-cell
+#   consumer of the helper keeps the row intact. sed is used rather than
+#   bash ${var//pat/repl}: a literal & in a pattern replacement is special
 #   under bash 5.2's patsub_replacement (it reuses the matched text), and
 #   the entity replacements all contain & (the same note
 #   kubestellar/homebrew-tap's lib_emit_summary.sh documents).
@@ -34,6 +41,7 @@
 
 md_escape_field() {
   printf '%s' "$1" | sed \
+    -e 's/\\/\\\\/g' \
     -e 's/&/\&amp;/g' \
     -e 's/</\&lt;/g' \
     -e 's/>/\&gt;/g' \
