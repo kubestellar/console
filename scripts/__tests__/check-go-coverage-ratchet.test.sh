@@ -82,4 +82,37 @@ else
   fail "fails when an enforced package is absent from the coverprofile" "exit=$EXIT_CODE output=$OUTPUT"
 fi
 
+# A hostile ratchet entry cannot plant live markdown in the step summary.
+# Ratchet entries are PR-editable text, and the report renders each package
+# path into a $GITHUB_STEP_SUMMARY table row; the renderer must escape it
+# (console#25337) so the Summary page shows the literal path.
+HOSTILE="$(mktemp -d)"
+mkdir -p "$HOSTILE/scripts"
+cp "$SUT" "$HOSTILE/scripts/check-go-coverage-ratchet.sh"
+cp "${SCRIPT_DIR}/lib_md_escape.sh" "$HOSTILE/scripts/lib_md_escape.sh"
+EVIL='weird`[n](evil.example)<b>'
+cat > "$HOSTILE/total.txt" <<'EOF'
+0
+EOF
+cat > "$HOSTILE/pkg-th.txt" <<HOSTILE_EOF
+$EVIL 80.0
+HOSTILE_EOF
+cat > "$HOSTILE/cover.out" <<HOSTILE_COV
+mode: set
+github.com/kubestellar/console/$EVIL/a.go:1.10,2.0 1 1
+HOSTILE_COV
+set +e
+OUTPUT=$(cd "$HOSTILE" && GITHUB_STEP_SUMMARY="$HOSTILE/summary.md" bash scripts/check-go-coverage-ratchet.sh cover.out total.txt pkg-th.txt 2>&1)
+EXIT=$?
+set -e
+SUMMARY="$(cat "$HOSTILE/summary.md" 2>/dev/null || true)"
+if [ "$EXIT" -eq 0 ] \
+  && grep -q "weird&#96;&#91;n&#93;(evil.example)&lt;b&gt;" <<< "$SUMMARY" \
+  && ! grep -qF '`[n]' <<< "$SUMMARY"; then
+  pass "hostile ratchet entry renders escaped in the summary table (no live link syntax)"
+else
+  fail "hostile ratchet entry escapes in summary" "exit=$EXIT summary:\n$SUMMARY"
+fi
+rm -rf "$HOSTILE"
+
 summary
