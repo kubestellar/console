@@ -553,6 +553,14 @@ export KUBECONFIG=~/.kube/config
 
 For more examples and detailed setup instructions, see the [Getting Started](#local-install-self-host) and [GitHub Authentication](#github-authentication) sections above.
 
+## Community
+
+- **Slack**: [#kubestellar-dev](https://cloud-native.slack.com/channels/kubestellar-dev) on CNCF Slack — development discussion, questions, help
+- **Mailing list**: [kubestellar-dev@googlegroups.com](https://groups.google.com/g/kubestellar-dev) — announcements, governance votes, design proposals
+- **Community meetings**: bi-weekly call open to all participants — calendar, agendas, and notes at [kubestellar.io/docs/community/meetings](https://kubestellar.io/docs/community/meetings)
+- **GitHub Discussions**: [kubestellar/console/discussions](https://github.com/kubestellar/console/discussions) — open-ended discussion, Q&A
+- **Contributing**: see [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow, and [docs/COMMUNITY.md](docs/COMMUNITY.md) for the full channel list, ladder reviews, and governance
+
 ## License
 
 Apache License 2.0 — see [LICENSE](LICENSE).
