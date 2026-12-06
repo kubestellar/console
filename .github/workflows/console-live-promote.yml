@@ -915,9 +915,9 @@ jobs:
             'per kubestellar/console#24937: a live MCP backend 503 is an infra signal, not an application regression.' \
             '' \
             'Primary hypothesis: the parked capacity decision on kubestellar/console#24937 — the live MCP backend' \
-            'capacity/limiter class (size the backend, stagger the test burst, or narrow the allow-list). An' \
-            'all-cluster simultaneous 503 burst is that signature; a single-cluster 503 is a different signature' \
-            '(check that cluster’s groundtruth-reader RBAC instead). Do not tune the limiter or the test' \
+            'capacity/limiter class (size the backend, stagger the test burst, or narrow the allow-list) — but only' \
+            'for a cross-route 503 burst; see the signature note below before assigning capacity, because a' \
+            'route-selective or single-cluster 503 points elsewhere. Do not tune the limiter or the test' \
             'assertions per the owner decision in kubestellar/console#24736.' \
             '' \
             'Signature note for future triage: a cross-route 503 burst (many resource kinds failing at once) points at' \
