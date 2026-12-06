@@ -50,6 +50,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 
 | File | Description |
 | --- | --- |
+| [INCIDENT-RESPONSE.md](INCIDENT-RESPONSE.md) | Incident-response playbook for a red main branch: 4-hour recovery SLA, the weekly build-sheriff rotation, and the detection-to-verification workflow. |
 | [ALERT_NOTIFICATIONS.md](ALERT_NOTIFICATIONS.md) | Configures alert notification channels and delivery behavior. |
 | [SLO.md](SLO.md) | Defines SLIs and proposed SLOs for the console's health/readiness endpoints and scheduled canaries. |
 | [SUPPORT.md](SUPPORT.md) | Defines support expectations, maintenance policy, and support channels. |
@@ -78,6 +79,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [security/SECURITY-MODEL.md](security/SECURITY-MODEL.md) | Explains the security model, air-gapped deployment posture, and local/self-hosted LLM paths. |
 | [stellar/architecture.md](stellar/architecture.md) | Architecture notes for the Stellar persistent AI operations assistant. |
 | [stellar/crds-v1alpha1.yaml](stellar/crds-v1alpha1.yaml) | Reference CRD manifest for Stellar v1alpha1 resources. |
+| [testing/console-live-canary.md](testing/console-live-canary.md) | Operating guide for the console-live regression target: required GitHub environment, secrets, and vars; OAuth and canary-account setup; issue loop. |
 | [troubleshooting.md](troubleshooting.md) | Common troubleshooting steps for install, auth, and runtime issues. |
 
 ## For contributors
