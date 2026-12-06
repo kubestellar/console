@@ -56,8 +56,10 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [SUPPORT.md](SUPPORT.md) | Defines support expectations, maintenance policy, and support channels. |
 | [deploy.md](deploy.md) | Full `deploy.sh` reference with flags, environment variables, and examples. |
 | [integrations/argocd.md](integrations/argocd.md) | Integration guide for running the console with Argo CD workflows. |
+| [integrations/drasi.md](integrations/drasi.md) | Integration guide for the Drasi reactive-pipeline card suite, connection modes, and code pointers. |
 | [integrations/flux.md](integrations/flux.md) | Partner-facing integration guide for the console's Flux GitOps observability coverage (#18689). |
 | [integrations/kagenti-tool-integration.md](integrations/kagenti-tool-integration.md) | Explains Kagenti tool integration and cluster context injection. |
+| [integrations/llm-d.md](integrations/llm-d.md) | Integration guide for the llm-d inference-serving monitoring suite, data sources, and code pointers. |
 | [kagenti-deployment-guide.md](kagenti-deployment-guide.md) | Deployment guide for Kagenti controller and agent topologies. |
 | [kagenti-tools.md](kagenti-tools.md) | Overview of Kagenti tool integration and supported tooling. |
 | [runbooks/acmm-level-monitor-no-alert.md](runbooks/acmm-level-monitor-no-alert.md) | Runbook for the ACMM Level Monitor's two gaps: badge-endpoint outages misreported as false code regressions, and no failure alert if the job itself errors. |
