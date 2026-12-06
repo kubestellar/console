@@ -10,6 +10,7 @@ import { gitopsDashboardConfig } from '../gitops'
 import { helmDashboardConfig } from '../helm'
 import { operatorsDashboardConfig } from '../operators'
 import { ciCdDashboardConfig } from '../ci-cd'
+import { getCardComponent } from '../../../components/cards/cardRegistry'
 
 const deploymentDashboards = [
   { name: 'deploy', config: deployDashboardConfig },
@@ -61,5 +62,38 @@ describe('Deployments & GitOps dashboard configs', () => {
       expect(card.position.w).toBeGreaterThan(0)
       expect(card.position.h).toBeGreaterThan(0)
     })
+  })
+})
+
+describe('GitOps dashboard preset (RFC Track 1, #25272)', () => {
+  it('groups the Flux and ArgoCD cards as defaults', () => {
+    const cardTypes = gitopsDashboardConfig.cards.map(c => c.cardType)
+    expect(cardTypes).toContain('flux_status')
+    expect(cardTypes).toContain('argocd_applications')
+    expect(cardTypes).toContain('argocd_sync_status')
+    expect(cardTypes).toContain('argocd_health')
+  })
+
+  it('keeps the deployment and drift cards as defaults', () => {
+    const cardTypes = gitopsDashboardConfig.cards.map(c => c.cardType)
+    expect(cardTypes).toContain('deployment_status')
+    expect(cardTypes).toContain('gitops_drift')
+  })
+
+  it('offers the Flux and ArgoCD cards in availableCardTypes', () => {
+    const available = gitopsDashboardConfig.availableCardTypes ?? []
+    expect(available).toContain('flux_status')
+    expect(available).toContain('argocd_applications')
+    expect(available).toContain('argocd_sync_status')
+    expect(available).toContain('argocd_health')
+  })
+
+  it('references only card types the registry serves', () => {
+    for (const card of gitopsDashboardConfig.cards) {
+      expect(getCardComponent(card.cardType)).toBeDefined()
+    }
+    for (const t of gitopsDashboardConfig.availableCardTypes ?? []) {
+      expect(getCardComponent(t)).toBeDefined()
+    }
   })
 })
