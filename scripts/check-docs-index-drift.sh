@@ -65,18 +65,18 @@ while IFS= read -r doc; do
   if printf '%s\n' "$ALLOWED" | grep -qxF -- "$doc"; then
     continue
   fi
-  UNINDEXED="${UNINDEXED}${doc}\n"
+  UNINDEXED="${UNINDEXED}${doc}"$'\n'
 done <<< "$ALL_DOCS"
 
 STALE_ALLOWLIST=""
 while IFS= read -r entry; do
   [ -z "$entry" ] && continue
   if [ ! -f "$DOCS_DIR/$entry" ]; then
-    STALE_ALLOWLIST="${STALE_ALLOWLIST}${entry} (file deleted)\n"
+    STALE_ALLOWLIST="${STALE_ALLOWLIST}${entry} (file deleted)"$'\n'
     continue
   fi
   if grep -qF -- "$entry" "$INDEX"; then
-    STALE_ALLOWLIST="${STALE_ALLOWLIST}${entry} (now indexed)\n"
+    STALE_ALLOWLIST="${STALE_ALLOWLIST}${entry} (now indexed)"$'\n'
   fi
 done <<< "$ALLOWED"
 
@@ -84,7 +84,11 @@ RC=0
 if [ -n "$UNINDEXED" ]; then
   RC=1
   echo "docs-index-drift: files under docs/ with no docs/README.md index row:" >&2
-  printf "$UNINDEXED" | sed 's|^|  - docs/|' >&2
+  # Constant format string: $UNINDEXED accumulates docs/ filenames, which a
+  # PR controls, and a '%' in a filename is a printf directive in the
+  # format position (console#25324). '%s' passes the accumulated lines
+  # through verbatim, the same form check-script-suite-wiring.sh uses.
+  printf '%s' "$UNINDEXED" | sed 's|^|  - docs/|' >&2
   cat >&2 <<EOF
 
   docs/README.md says it covers the Markdown and YAML documentation files
@@ -97,7 +101,9 @@ fi
 if [ -n "$STALE_ALLOWLIST" ]; then
   RC=1
   echo "docs-index-drift: stale entries in $ALLOWLIST_DISPLAY (ratchet only tightens):" >&2
-  printf "$STALE_ALLOWLIST" | sed 's|^|  - |' >&2
+  # Constant format string for the same reason as $UNINDEXED above: allowlist
+  # entries are PR-controlled text (console#25324).
+  printf '%s' "$STALE_ALLOWLIST" | sed 's|^|  - |' >&2
   echo "  Remove the stale entries so the allowlist keeps tracking real gaps." >&2
 fi
 
