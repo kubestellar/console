@@ -1,6 +1,6 @@
 # CNCF Incubation Readiness
 
-> **Status**: Active checklist — refreshed 2026-12-05
+> **Status**: Active checklist — refreshed 2026-12-06
 > **Scope**: KubeStellar Console (a subproject of KubeStellar, CNCF Sandbox) applying for CNCF Incubating
 > **Source of criteria**: the CNCF TOC's incubation application template (`cncf/toc`, `.github/ISSUE_TEMPLATE/template-incubation-application.md`) and the [adopter definition FAQ](https://github.com/cncf/toc/blob/main/FAQ.md)
 > **Purpose**: one place that answers, criterion by criterion, where Console stands today, what evidence exists, and which issue tracks the remaining work. This is the durable successor to the closed tracker #4072, updated for post-v0.4.0 reality.
@@ -60,7 +60,7 @@ The application should not be filed while any **required** row is ⚠️ without
 
 | Criterion | Status | Evidence / tracker |
 | --- | --- | --- |
-| Production-quality usage metrics where applicable | 🟡 | `docs/ADOPTION-METRICS.md`: 15 public-API fields collected and dated by `scripts/collect-adoption-metrics.mjs` (first snapshot 2026-12-05); 70 `_TBD_` fields remain, all owner-access (GA4, community channels, telemetry, distribution matrix, token-gated registry counts). Trackers: #25288 (GA4 collector arm + monthly schedule) |
+| Production-quality usage metrics where applicable | 🟡 | `docs/ADOPTION-METRICS.md`: 15 public-API fields collected and dated by `scripts/collect-adoption-metrics.mjs` (first snapshot 2026-12-05); the GA4 collector arm (`scripts/collect-adoption-metrics-ga4.mjs`, #25328) and the Dashboard Engagement emitters (#25356) have landed, but no workflow runs the collector, so every GA4-defined field is still `_TBD_`. 71 `_TBD_` fields remain: the GA4-defined ones (unblockable by the monthly workflow #25288's folded spec carries) plus the owner-access ones (community channels, telemetry, distribution matrix, token-gated registry counts). Trackers: #25288 (monthly schedule + first run) |
 
 ## Engineering principles (required)
 
@@ -86,8 +86,8 @@ The application should not be filed while any **required** row is ⚠️ without
 The binding gates in dependency order:
 
 1. **Maintainer bench** (#25304) — currently at risk on six required governance criteria at once; every other governance row resolves through it.
-2. **Adopter depth** (#25280) — the tier tables must carry ≥3 independent adopters using Console (not install missions), and 5-7 interview candidates must exist before due diligence.
-3. **Adoption metrics fill** (#25288) — the GA4 and owner-access fields, plus the monthly refresh schedule.
+2. **Adopter depth** (#25280) — the follow-up template and thread table landed (#25285); the posting on the 11 engagement threads is a human action and has not happened, so the tier tables are still empty. They must carry ≥3 independent adopters using Console (not install missions), and 5-7 interview candidates must exist before due diligence.
+3. **Adoption metrics fill** (#25288) — the monthly workflow that runs the landed GA4 collector (spec folded in that tracker; needs a workflows-capable lane), its first run, and the owner-access fields.
 4. **Third-party security audit** (#25297) — owner action to request; scheduled quarters ahead, so it must be requested before the other gates close, not after.
 5. **Contributor onboarding** (#25234) — the SLA automation the RFC specifies.
 
