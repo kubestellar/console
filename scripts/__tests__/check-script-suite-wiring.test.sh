@@ -133,6 +133,9 @@ cat > "$SANDBOX/.github/script-suite-wiring-allowlist.txt" << 'INNER'
 backlog-suite.test.sh sandbox backlog entry
 INNER
 cp "$CHECKER" "$SANDBOX/scripts/check-script-suite-wiring.sh"
+# The checker sources its shared markdown escaper from its own directory
+# (renderer boundary fix, console#25337), so the sandbox needs the lib too.
+cp "${REPO_ROOT}/scripts/lib_md_escape.sh" "$SANDBOX/scripts/lib_md_escape.sh"
 
 run_checker() {
   ( cd "$SANDBOX" && bash "$SANDBOX/scripts/check-script-suite-wiring.sh" "$@" 2>&1 )
@@ -400,6 +403,29 @@ if grep -q "suite's own filename" "$REAL_ALLOWLIST" && grep -q "referenced by a 
 else
   fail "allowlist header states the wiring definition" "the header must keep defining wired as referenced-by-filename in a workflow a suite-only PR can reach, so a reader of either file gets the same rule"
 fi
+
+# --- 11. A hostile suite filename cannot plant live markdown in the step summary ------
+# A filename carrying backtick/bracket/paren/angle-bracket bytes is a legal
+# git path, and the wiring checker renders suite filenames into
+# $GITHUB_STEP_SUMMARY. The renderer must escape them (console#25337) so the
+# Summary page shows the literal filename instead of a live link.
+HOSTILE="$(mktemp -d)"
+mkdir -p "$HOSTILE/scripts/__tests__" "$HOSTILE/.github/workflows"
+cp "$CHECKER" "$HOSTILE/scripts/check-script-suite-wiring.sh"
+cp "${REPO_ROOT}/scripts/lib_md_escape.sh" "$HOSTILE/scripts/lib_md_escape.sh"
+: > "$HOSTILE/.github/script-suite-wiring-allowlist.txt"
+EVIL='evil`[n](evil.example)<b>.test.sh'
+printf '#!/bin/bash\nexit 0\n' > "$HOSTILE/scripts/__tests__/$EVIL"
+OUT="$(cd "$HOSTILE" && GITHUB_STEP_SUMMARY="$HOSTILE/summary.md" bash scripts/check-script-suite-wiring.sh 2>&1)"; RC=$?
+SUMMARY="$(cat "$HOSTILE/summary.md" 2>/dev/null || true)"
+if [ "$RC" -eq 1 ] \
+  && grep -q 'evil&#96;&#91;n&#93;(evil.example)&lt;b&gt;.test.sh' <<< "$SUMMARY" \
+  && ! grep -qF '`[n]' <<< "$SUMMARY"; then
+  pass "hostile suite filename renders escaped (no live link syntax in the summary)"
+else
+  fail "hostile suite filename renders escaped" "rc=$RC summary=$SUMMARY"
+fi
+rm -rf "$HOSTILE"
 
 # ============================================================================
 summary
