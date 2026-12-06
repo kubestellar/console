@@ -65,13 +65,14 @@
     "size_acceptance": {},
     "type_acceptance": {},
     "common_rejection_reasons": [
-      "- PR #25117: Looks like @storybook/react is up-to-date now, so this is no longer needed.",
-      "- PR #25053: Superseded by #25129.",
-      "- PR #25051: Superseded by #25128.",
-      "- PR #25050: Superseded by #25130."
+      "- PR #25194: Closing as superseded by #25203 (auto-qa tuning config update, 2026-12-04). All four open tuning PRs edit .github/auto-qa-tuning.json from the same base and conflict pairwise, so only the newest can merge. The cncf_insights refresh in this PR (last_scan_date 2026-12-02, navigation_ux check) is not carried in #25203's diff, so the CNCF-intelligence lane should re-run after #25203 merges to land its next scan on top.",
+      "- PR #25192: Closing as superseded by #25203 (auto-qa tuning config update, daily feedback, 2026-12-04). Both PRs update the same .github/auto-qa-tuning.json from the same base and conflict with each other; #25203 is the newer daily snapshot (newer category stats, 2026-12-04 history entry, same pr_guidance change) and includes everything from this update that still applies.",
+      "- PR #25131: Closing as superseded: this daily tuning run has been overtaken by the 2026-12-02 tuning updates (#25192, #25194) which include the accumulated feedback. The stalled stage/070-fixing state was never re-kicked; the newer runs are the live ones.",
+      "- PR #25130: Superseded by #25174.",
+      "- PR #25129: Superseded by #25175."
     ],
     "best_change_type": "bug_fix",
-    "last_report_date": "2026-11-29"
+    "last_report_date": "2026-12-06"
   },
   "cncf_insights": {
     "last_scan_date": "2026-11-25",
