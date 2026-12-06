@@ -23,7 +23,9 @@
 #       nonexistent label (area/widgets, criterion-feedback,
 #       ai-mission, community-improvement, new-mission) is named in
 #       the failure output. (Red-first landing: flip to "passes" once
-#       the literals are fixed or the labels are created.)
+#       the literals are fixed or the labels are created. Until the
+#       workflow wiring lands from a workflows-capable lane, this
+#       suite is the runnable half of the gate.)
 #   2.  Sandbox clean state: a label-bearing URL whose labels are all
 #       allowlisted exits 0.
 #   3.  Class L: a URL naming an unlisted label fails and the label
