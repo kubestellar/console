@@ -58,6 +58,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [integrations/argocd.md](integrations/argocd.md) | Integration guide for running the console with Argo CD workflows. |
 | [integrations/drasi.md](integrations/drasi.md) | Integration guide for the Drasi reactive-pipeline card suite, connection modes, and code pointers. |
 | [integrations/flux.md](integrations/flux.md) | Partner-facing integration guide for the console's Flux GitOps observability coverage (#18689). |
+| [integrations/kagent.md](integrations/kagent.md) | Partner-facing integration guide for the kagent agent-fleet card suite, the kagent.dev CRDs it reads, and code pointers. |
 | [integrations/kagenti-tool-integration.md](integrations/kagenti-tool-integration.md) | Explains Kagenti tool integration and cluster context injection. |
 | [integrations/llm-d.md](integrations/llm-d.md) | Integration guide for the llm-d inference-serving monitoring suite, data sources, and code pointers. |
 | [kagenti-deployment-guide.md](kagenti-deployment-guide.md) | Deployment guide for Kagenti controller and agent topologies. |
