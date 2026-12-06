@@ -10,6 +10,11 @@
 
 set -euo pipefail
 
+# Shared markdown escaper for the REPORT_ROWS table renderer below: the
+# Scope column interpolates package paths read from the PR-editable
+# per-package ratchet file (console#25337).
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib_md_escape.sh"
+
 if [ "$#" -lt 2 ] || [ "$#" -gt 4 ]; then
   echo "Usage: $0 <coverprofile> <total-threshold-file> [package-threshold-file] [report-file]" >&2
   exit 1
@@ -50,7 +55,10 @@ append_row() {
 
   current_display=$(format_coverage_cell "$2")
   required_display=$(format_coverage_cell "$3")
-  REPORT_ROWS+="| $1 | ${current_display} | ${required_display} | $4 |"$'\n'
+  # Scope ($1) escaped at the renderer boundary (console#25337): package
+  # paths are PR-editable text and a raw pipe/backtick/bracket in one
+  # would break the table row or plant live link syntax in the summary.
+  REPORT_ROWS+="| $(md_escape_field "$1") | ${current_display} | ${required_display} | $4 |"$'\n'
 }
 
 coverage_from_profile() {

@@ -28,6 +28,11 @@
 
 set -euo pipefail
 
+# Shared markdown escaper for the $GITHUB_STEP_SUMMARY renderer below:
+# ORPHANS entries are read straight from the PR-editable ratchet file
+# (console#25337).
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib_md_escape.sh"
+
 STRICT="${STRICT:-0}"
 ARGS=()
 for arg in "$@"; do
@@ -102,7 +107,12 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     echo ""
     echo "**${ORPHAN_COUNT}** package(s) listed in \`${THRESHOLD_FILE}\` no longer exist under \`${ROOTS[*]}\`:"
     echo ""
-    printf '%s' "$ORPHANS" | sed 's/^/- `/; s/$/`/'
+    # Each entry escaped at the renderer boundary (console#25337): ratchet
+    # entries are PR-editable text.
+    while IFS= read -r entry; do
+      [ -z "$entry" ] && continue
+      printf '%s\n' "- \`$(md_escape_field "$entry")\`"
+    done <<< "$ORPHANS"
     echo ""
     echo "Delete these lines from \`${THRESHOLD_FILE}\` in the same PR that removed the package."
   } >> "$GITHUB_STEP_SUMMARY"

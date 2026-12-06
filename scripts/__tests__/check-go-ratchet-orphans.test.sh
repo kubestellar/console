@@ -156,6 +156,33 @@ else
   fail "step summary" "exit=$EXIT summary:\n$(cat "$SUMMARY_FILE" 2>/dev/null)"
 fi
 
+# Case 8: a hostile ratchet entry cannot plant live markdown in the step
+# summary. Ratchet entries are PR-editable text, and the orphan report
+# renders them into $GITHUB_STEP_SUMMARY; the renderer must escape them
+# (console#25337) so the Summary page shows the literal entry.
+HOSTILE="$WORK/hostile"
+mkdir -p "$HOSTILE/scripts" "$HOSTILE/pkg"
+cp "$SUT" "$HOSTILE/scripts/check-go-ratchet-orphans.sh"
+cp "${SCRIPT_DIR}/lib_md_escape.sh" "$HOSTILE/scripts/lib_md_escape.sh"
+echo "package real" > "$HOSTILE/pkg/real.go"
+EVIL='weird`[n](evil.example)<b>'
+cat > "$HOSTILE/ratchet.txt" <<HOSTILE_EOF
+pkg/real 80.0
+$EVIL 80.0
+HOSTILE_EOF
+set +e
+OUTPUT=$(cd "$HOSTILE" && GITHUB_STEP_SUMMARY="$HOSTILE/summary.md" bash scripts/check-go-ratchet-orphans.sh ratchet.txt pkg 2>&1)
+EXIT=$?
+set -e
+SUMMARY="$(cat "$HOSTILE/summary.md" 2>/dev/null || true)"
+if [ "$EXIT" -eq 0 ] \
+   && grep -q "weird&#96;&#91;n&#93;(evil.example)&lt;b&gt;" <<< "$SUMMARY" \
+   && ! grep -qF '`[n]' <<< "$SUMMARY"; then
+  pass "hostile ratchet entry renders escaped (no live link syntax in the summary)"
+else
+  fail "hostile entry escaped in summary" "exit=$EXIT summary:\n$SUMMARY"
+fi
+
 echo ""
 echo "──────────────────────────────────────────"
 echo "  ${TESTS_PASSED} passed, ${TESTS_FAILED} failed (${TESTS_RUN} total)"
