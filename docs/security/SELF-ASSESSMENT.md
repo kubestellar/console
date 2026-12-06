@@ -4,6 +4,8 @@ This document follows the [CNCF TAG-Security self-assessment template](https://g
 
 > **Scope:** This assessment covers **[kubestellar/console](https://github.com/kubestellar/console)** only — the multi-cluster Kubernetes dashboard and its local agent (`kc-agent`). It does **not** cover [KubeStellar Core](https://github.com/kubestellar/kubestellar), the multi-cluster orchestration control plane. Console is a standalone project that connects to any Kubernetes cluster via standard kubeconfig; it does not depend on KubeStellar Core to function.
 
+> **Assessment scope refresh (2026-12):** this document was reviewed by TAG-Security in April 2026, before the v0.4 "AI-Native Observability" surface landed. The December 2026 refresh adds the v0.4 actors and trust boundaries (Drasi connections, the kagenti A2A client, llm-d EPP cards) and the Google Analytics 4 data flow to the Data Storage Summary, so the assessment covers the feature set a third-party audit would examine today. The TAG-Security review predates this scope; its structural findings still apply.
+
 ## Table of Contents
 
 - [Metadata](#metadata)
@@ -24,7 +26,7 @@ This document follows the [CNCF TAG-Security self-assessment template](https://g
 | **Software** | [KubeStellar Console](https://github.com/kubestellar/console) |
 | **Security Provider** | No — Console is a user-facing dashboard, not a security tool |
 | **Languages** | Go (backend), TypeScript/React (frontend) |
-| **SBOM** | Not currently generated; planned via GoReleaser in future releases |
+| **SBOM** | Not generated today: no release SBOM artifact ships with the stable or nightly channels and the release pipeline has no SBOM step. The OpenSSF Best Practices badge (Silver, 100%) documents the current supply-chain posture; an SBOM remains future work and is tracked as a supply-chain hardening item, not an imminent release feature |
 
 ## Overview
 
@@ -46,6 +48,9 @@ KubeStellar Console is an AI-powered multi-cluster Kubernetes dashboard that pro
 | **AI Provider** | External service (Claude, OpenAI, or Gemini) that processes natural language queries via MCP |
 | **Kubernetes API** | Target clusters accessed via kubeconfig contexts |
 | **Netlify Functions** | Serverless backend for the hosted console.kubestellar.io deployment |
+| **Drasi Server (user-configured)** | External Drasi change-feed server the user connects to through the Drasi card suite's connections modal (a user-entered `(name, mode, url)` tuple); Console reads query, source, and reaction state from it and never writes |
+| **kagent/kagenti Controller (user-configured)** | External agent controller the kagenti card suite connects to (`status`, `list_agents`, `discover`, `invoke` operations through the A2A client); reached only when the user configures the endpoint |
+| **Google Analytics 4** | Third-party analytics property for the hosted console.kubestellar.io deployment; receives the `ksc_*` UI events and coarse session metrics described in the Data Storage Summary |
 
 ### Actions
 
@@ -56,6 +61,9 @@ KubeStellar Console is an AI-powered multi-cluster Kubernetes dashboard that pro
 | AI chat query | Console User → AI Provider | Ask natural language questions about cluster state |
 | Connect clusters | kc-agent | Discover and tunnel local kubeconfig contexts to hosted Console |
 | Authenticate | Console User | Sign in via GitHub OAuth 2.0 |
+| Connect a Drasi server | Console User → Drasi Server | Enter an external Drasi endpoint in the connections modal and read its change-feed state (read-only; the connection tuple persists to localStorage) |
+| Invoke a kagenti agent | Console User → kagent/kagenti Controller | Discover, list, and invoke agents on a user-configured controller through the A2A client |
+| Browse llm-d routing state | Console User | View EPP routing, model endpoint health, and autoscaler cards sourced from the connected cluster's llm-d resources |
 
 ### Goals
 
@@ -123,6 +131,11 @@ KubeStellar Console does not currently hold formal compliance certifications. Th
 | **Branch Protection** | Main branch protected; CI must pass before merge |
 | **Post-Merge Verification** | Automated Playwright E2E tests run against the deployed production site after each merge, targeted by issue labels and changed file paths |
 
+
+### Analytics Privacy Stance
+
+The hosted deployment collects anonymous usage telemetry through Google Analytics 4, gated by a user-facing opt-out (`ksc_analytics_opted_out` / `ksc_analytics_opted_in` events record the choice itself; opting out clears the `_ga` and `_ksc` cookies and the client/session identifiers from localStorage). Transport is a first-party proxy, not a direct browser call to google-analytics.com: the browser posts base64-encoded payloads to `/t/g/collect` (a Netlify function that rewrites a decoy measurement ID - visible in the source, pointed at a non-existent property - to the real one held in a Netlify environment variable, forwards the user IP for GA4's geolocation, and rate-limits at 500 requests per hour per client). What GA4 receives is limited to UI events and coarse session metrics (the `ksc_*` event set, page views, session duration, geography, traffic source); what it never receives is cluster resource data, kubeconfig material, credentials, or free-text AI chat content. Self-hosted deployments do not report to the Console project's GA4 property (the real measurement ID is a hosted-deployment secret). The event inventory and its GA4 query bases are documented in `docs/ADOPTION-METRICS.md`, whose GA4 section records the consent-gate caveat: funnel stage 1 counts engaged users only.
+
 ### Communication Channels
 
 | Channel | Address |
@@ -169,6 +182,9 @@ graph TB
     OpsStdio["ks-ops MCP"]
     DeployStdio["ks-deploy MCP"]
     AI["AI API"]
+    Drasi["Drasi Server (user-configured)"]
+    Kagenti["kagenti Controller (user-configured)"]
+    GA4["Google Analytics 4"]
 
     User -- invokes --> CLI
     Browser -- OAuth --> Backend
@@ -187,6 +203,9 @@ graph TB
     CLI -- MCP --> Agent
     Backend -- chat --> AI
     CLI -- prompt --> AI
+    Browser -- reads state --> Drasi
+    Browser -- A2A calls --> Kagenti
+    Browser -- "ksc_* events via first-party proxy" --> GA4
 ```
 
 KubeStellar Console supports two deployment modes with different security boundaries:
@@ -243,7 +262,7 @@ Self-Hosted Mode (localhost:8080)
 
 ### Data Storage Summary
 
-The following table details all data persisted by KubeStellar Console, both server-side and client-side:
+The following table details all data persisted by KubeStellar Console, server-side, client-side, and - for the hosted deployment - the one third-party analytics flow (Google Analytics 4, the final row):
 
 | Storage | Type | What is Stored | Location | Retention |
 |---------|------|----------------|----------|-----------|
@@ -253,6 +272,7 @@ The following table details all data persisted by KubeStellar Console, both serv
 | **Frontend IndexedDB** | Browser DB | Same as OPFS (fallback when OPFS unavailable) | Browser IndexedDB: `kc_cache` | Until browser cache cleared |
 | **localStorage** | Browser KV | User preferences, theme, AI settings, UI state | Browser localStorage | Until browser data cleared |
 | **In-memory SSE cache** | Process memory | Short-lived Kubernetes API responses | Server memory | 15-second TTL; lost on restart |
+| **Google Analytics 4 (hosted deployment only)** | Third-party analytics, via the first-party `/t/g/collect` Netlify proxy (decoy measurement ID rewritten server-side to the real one; user IP forwarded for geolocation; 500 req/h rate limit) | Page views, unique visitors (client ID), session duration, geography and traffic-source shares, and the `ksc_*` UI events emitted by `web/src/lib/analytics-events/` (card expanded, drill-down opened, agent connect, mission and knowledge-base actions, marketplace install/review, settings and feedback interactions). No cluster resource data, no kubeconfig material, no credentials, and no free-text query content are sent: the events carry event names, timestamps, and coarse UI context only | Google Analytics property for console.kubestellar.io | Until the user opts out (the opt-out clears the `_ga`/`_ksc` cookies and the client/session identifiers from localStorage) or per the GA4 property's data-retention setting |
 
 **Key points:**
 
@@ -265,7 +285,8 @@ The following table details all data persisted by KubeStellar Console, both serv
 
 1. **AI provider data flow** — Queries sent to external AI providers (Claude, OpenAI, Gemini) may include cluster resource names and metadata (namespace names, pod names, event messages). Users should be aware that AI chat queries are processed by third-party services subject to those providers' data handling policies.
 2. **Demo mode** — Unauthenticated demo mode uses synthetic data only; no cluster access is possible without authentication.
-3. **kc-agent trust model** — The kc-agent runs with the user's local permissions. A compromised kc-agent could access any cluster the user has kubeconfig access to. This is mitigated by the agent binding to `127.0.0.1` only (not accessible from the network) and running as a user-space process (not a privileged daemon).
+3. **v0.4 external card connections** — The Drasi connections modal and the kagenti A2A client connect to user-configured external endpoints. Those endpoints receive only the requests the user initiates through the cards (read-only Drasi state queries; agent discover/list/invoke), and the connection tuples (name, mode, URL) persist to the browser's localStorage, never to the server. A user-entered URL is user trust, not project infrastructure: the endpoints' own security posture is outside this assessment's scope, the same way AI provider endpoints are (see item 1).
+4. **kc-agent trust model** — The kc-agent runs with the user's local permissions. A compromised kc-agent could access any cluster the user has kubeconfig access to. This is mitigated by the agent binding to `127.0.0.1` only (not accessible from the network) and running as a user-space process (not a privileged daemon).
 
 ### Related Security Documentation
 
