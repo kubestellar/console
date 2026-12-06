@@ -63,7 +63,7 @@ This milestone crystallizes the near-term roadmap items into a cohesive theme: e
 
 ### Quality & Testing
 
-- **Nightly E2E expansion** — Automated end-to-end testing across all 8 llm-d deployment guides on OpenShift. Delivered: `nightly-llmd-guides.yml` runs the 8-guide matrix on self-hosted OpenShift runners daily with per-guide status reporting; recent runs green across all guides.
+- **Nightly E2E expansion** — Nightly verification for the 8 llm-d deployment guides on OpenShift. Delivered: `nightly-llmd-guides.yml` runs the 8-guide matrix on self-hosted OpenShift runners daily with per-guide status reporting. Coverage depth is uneven and tracked honestly here: `workload-variant-autoscaler` runs end-to-end (deploy, reconciliation, scaling verification); the other 7 guides run scaffold-level checks (cluster-access validation, `scripts/llmd-guides/README.md` marks them Scaffold) pending full implementations. Green runs mean all scripts passed at their current depth, not that all 8 guides are end-to-end verified.
 - **Marketplace v2** — Require live data hooks, unified controls, demo data, and install links for all card presets; community review process. Remaining.
 
 ### UX & Accessibility

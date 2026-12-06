@@ -1,7 +1,7 @@
 # KubeCon + CloudNativeCon Europe 2027 — Session Proposal Draft
 
 > *Draft for review and submission — submission tracked in issue #25315*
-> *KubeCon + CloudNativeCon Europe 2027, CFP window expected around December 2026 to January 2027 (verify dates on the official CNCF events page before submitting)*
+> *KubeCon + CloudNativeCon Europe 2027, Barcelona, 15-18 March 2027. The main-program CFP closed 11 October 2026 at 23:59 CEST (notifications 7 December 2026, schedule announcement 9 December 2026), so this draft's realistic targets are the KubeCon NA 2027 main program (CFP not yet open) or a co-located event with a live window — verified against events.linuxfoundation.org/kubecon-cloudnativecon-europe/program/cfp/ on 2026-12-06.*
 > *Replaces the v0.3-era framing of `kubecon-na-2025.md`, which predates the v0.4 AI-native observability work.*
 
 ---
@@ -25,13 +25,13 @@ In this talk, we will walk through:
 
 - The architecture: a cache-first card system (SQLite WASM in a Web Worker plus stale-while-revalidate) that aggregates multi-cluster state without hammering cluster API servers, and a card model where every third-party integration is a self-contained React component with demo-data fallback
 - The AI mission system: guided installs defined as versioned kc-mission-v1 documents that an LLM-backed local agent can execute against a real cluster, including error recovery and verification
-- What "tested nightly" means for a project like this: an end-to-end matrix that runs all eight llm-d deployment guides on OpenShift every night, with per-guide status reporting
+- What "tested nightly" means for a project like this: a nightly 8-guide matrix on OpenShift with per-guide status reporting, where one guide (workload-variant-autoscaler) is exercised end-to-end and the other seven run scaffold-level checks while their full implementations mature — an honest look at incremental test coverage, not a finished matrix
 - The demo: the released v0.4.0 product, evaluated zero-install at console.kubestellar.io, then connected to real clusters via the local agent
 
 **What attendees will take away:**
 - A reusable pattern for cache-first multi-cluster observability UIs that treat each data source as a composable card
 - A concrete design for agent-operated installs: missions as versioned YAML, verification as part of the workflow, not an afterthought
-- How a nightly eight-guide E2E matrix changes what a demo can promise, because the demo path is the tested path
+- How a nightly E2E matrix (one guide exercised end-to-end, seven maturing at scaffold level) changes what a demo can promise, because the demo path is the tested path
 - How to contribute a card for their own CNCF project through the console marketplace
 
 ### Session Format
@@ -69,7 +69,7 @@ Lightning talk, 5 minutes
 
 ### Abstract (under 600 words)
 
-A serving project and a console project, one workflow. The serving side explains disaggregated inference and what operators need to see; the console side shows the same systems rendered as cards: EPP routing, endpoint health, autoscaler status, KV-cache behavior, hardware leaderboards. Both halves are already in a numbered release and verified by a nightly eight-guide E2E matrix, so the demo is the tested path, not a rehearsal branch.
+A serving project and a console project, one workflow. The serving side explains disaggregated inference and what operators need to see; the console side shows the same systems rendered as cards: EPP routing, endpoint health, autoscaler status, KV-cache behavior, hardware leaderboards. Both halves are already in a numbered release, backed by a nightly E2E matrix whose depth is reported per guide (the workload-variant-autoscaler guide end-to-end, the rest at scaffold level while they mature), so the demo claims only what the tests actually verify.
 
 We close with the contribution path: the console marketplace accepts cards for CNCF projects, and the install-mission system gives every project a guided on-ramp.
 
@@ -80,11 +80,11 @@ We close with the contribution path: the console marketplace accepts cards for C
 
 ## Submission Checklist
 
-- [ ] Verify the official KubeCon Europe 2027 CFP dates and submission URL on the CNCF events page
+- [x] Verify the official KubeCon Europe 2027 CFP dates and submission URL on the CNCF events page — done 2026-12-06: the main-program CFP **closed 11 October 2026** (notifications 7 December 2026, schedule 9 December 2026). The only co-located CFP still open at verification time was OpenShellCon (opened 4 December 2026, closes 4 January 2027 at 23:59 CET). Next main-program window: KubeCon NA 2027, CFP not yet open.
 - [ ] Select primary abstract (Option A recommended)
 - [ ] Identify and confirm speaker(s)
 - [ ] Prepare demo environment (console.kubestellar.io is sufficient for Options A and B; self-hosted for agent-connected demos)
 - [ ] For Option C: contact llm-d or Drasi maintainers through their public engagement threads (see ADOPTERS.md) or CNCF Slack
-- [ ] Submit through the official CFP process once open
+- [ ] Submit through the official CFP process once a window is open (see the verification note above for which windows remain)
 - [ ] Share submission confirmation in issue #25315
 

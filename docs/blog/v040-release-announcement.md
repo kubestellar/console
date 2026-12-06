@@ -12,7 +12,9 @@ that shipped incrementally inside the v0.3.x line now carries its own version.
 The headline is a set of three new workload-visibility suites — llm-d
 inference serving, Drasi reactive pipelines, and kagent/kagenti agent
 lifecycle management — plus the quality and hardening work that surrounds
-them: nightly end-to-end coverage of the llm-d deployment guides, nine
+them: nightly verification of the llm-d deployment guides (the
+workload-variant-autoscaler guide end-to-end, the other seven at
+scaffold level), nine
 languages in the UI, and accessibility and auth-hardening improvements.
 
 ---
@@ -75,10 +77,14 @@ The v0.4 milestone carried a quality program alongside the features, and the
 release notes enumerate it:
 
 - **Nightly E2E for the llm-d guides** — `.github/workflows/nightly-llmd-guides.yml`
-  runs all eight llm-d deployment guides nightly on OpenShift runners
-  (`scripts/llmd-guides/`: basic-inference, multi-model, gateway, epp-config,
-  autoscaler, model-mesh, custom-metrics, workload-variant-autoscaler), with
-  per-guide status reporting.
+  runs the eight-guide matrix (`scripts/llmd-guides/`: basic-inference,
+  multi-model, gateway, epp-config, autoscaler, model-mesh, custom-metrics,
+  workload-variant-autoscaler) nightly on OpenShift runners, with per-guide
+  status reporting. Of the eight, `workload-variant-autoscaler` is exercised
+  end-to-end (InferenceService deploy, reconciliation, scaling verification);
+  the other seven run scaffold-level checks (cluster-access validation) while
+  their full implementations remain open, as the scripts' own headers and
+  `scripts/llmd-guides/README.md` status table record.
 - **Nine languages** — the UI ships `de`, `en`, `es`, `fr`, `hi`, `it`, `ja`,
   `pt`, and `zh` locale bundles, lazy-loaded, with an i18n compliance E2E spec
   holding the line.
