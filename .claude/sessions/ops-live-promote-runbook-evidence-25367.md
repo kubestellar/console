@@ -44,3 +44,18 @@ what the runbook teaches. No workflow files touched: the evidence capture
 ordering (diagnostics after rollback) is documented as a caveat, and changing
 the step order lives in `.github/workflows/` which this lane's token cannot
 push.
+
+## PR routing note (2026-12-06 13:42Z)
+
+hive-open-pr refused a second PR from
+`ops/live-promote-runbook-auth-error-evidence` with duplicate_reason
+"overlapping-files" against PR #25366 (the pr-target snapshot refresh, same
+author lane). The two commits touch disjoint files, but the hive's
+create-pr-duplicate-guard clusters by file-set overlap class and the guard's
+instruction is to continue in the existing PR. My commit was already based
+exactly on #25366's head (cfbf948c7), so the branch was fast-forwarded:
+pushed `ops/live-promote-runbook-auth-error-evidence` to
+`ops/pr-target-runbook-refresh-25240`; PR #25366 now carries both commits
+(2 commits, head b955562256), and its body was updated to describe both.
+Issue #25367 stays the tracker for the second commit ("closes #25367" added
+to the PR body alongside the original #25240 doc-half note).
