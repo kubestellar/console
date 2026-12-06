@@ -1,1 +1,0 @@
-Define the GA4 UX funnel (landing -> agent connect -> first mission -> first completion) in docs/ADOPTION-METRICS.md with per-stage GA4 query bases and derived conversion rates, including the consent-gate caveat that stage 1 counts engaged users only, and mark the roadmap item in progress with the fill-and-act remainder.
