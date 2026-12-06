@@ -42,4 +42,5 @@ nightly-compare.test.sh wire beside scripts/nightly-compare.sh (tracker)
 perf-regression-helpers.test.mjs wire with a scripts-tests job (tracker)
 pr-target-startup-failure-runbook-drift.test.sh wiring spec filed (tracker); landed by #25241
 check-script-suite-wiring.test.sh this ratchet's own suite; wire it beside the checker step (tracker)
+collect-adoption-metrics-ga4.test.mjs wiring spec filed (#25288); run beside the public-API collector's suite in pre-merge-gate.yml when the workflows lane lands the GA4 collector's step
 lib_md_escape.test.sh runs with the go-test.yml ratchet suites once its go-test.yml step lands (its SUT sources the lib those suites' checkers source); tracked in #25337 with the renderer-boundary fix that introduced it
