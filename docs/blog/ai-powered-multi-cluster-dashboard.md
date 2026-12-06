@@ -1,6 +1,6 @@
 # Building an AI-Powered Multi-Cluster Kubernetes Dashboard with 250+ CNCF Integrations
 
-> *Draft for CNCF blog, dev.to, and kubestellar.io — see issue #18651*
+> *Draft for CNCF blog, dev.to, and kubestellar.io — filed from issue #18651 (closed; the draft is the deliverable). For the release-milestone announcement see [v040-release-announcement.md](v040-release-announcement.md); for the current conference track see the [KubeCon EU 2027 proposal](../conference-proposals/kubecon-eu-2027.md) and its submission tracker #25315.*
 
 ---
 
