@@ -236,6 +236,14 @@ describe('useSidebarConfig', () => {
     expect(Array.isArray(DISCOVERABLE_DASHBOARDS)).toBe(true)
     expect(DISCOVERABLE_DASHBOARDS.length).toBeGreaterThan(0)
   })
+  it('includes the Drasi dashboard in DISCOVERABLE_DASHBOARDS so it can be promoted into the sidebar', () => {
+    // The /drasi route works (AppRoutes.tsx) but the dashboard is unreachable
+    // from the navbar unless listed here; see docs/integrations/drasi.md.
+    const drasi = DISCOVERABLE_DASHBOARDS.find(d => d.id === 'drasi')
+    expect(drasi).toBeDefined()
+    expect(drasi!.href).toBe('/drasi')
+    expect(drasi!.icon).toBeTruthy()
+  })
   it('exports PROTECTED_SIDEBAR_IDS', () => {
     expect(Array.isArray(PROTECTED_SIDEBAR_IDS)).toBe(true)
     expect(PROTECTED_SIDEBAR_IDS).toContain('dashboard')
