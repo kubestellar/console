@@ -186,11 +186,12 @@ Docs updates are always welcome — README improvements, setup fixes, walkthroug
 
 ### Translations
 
-We manage UI translations through [Crowdin](https://crowdin.com/). The repo's [`crowdin.yml`](crowdin.yml) syncs source strings from `web/src/locales/en/*.json` into the per-language locale files under `web/src/locales/`.
+The UI ships with eight translated locales (de, es, fr, hi, it, ja, pt, zh) under `web/src/locales/`, but the sync pipeline is currently **paused**: the last "New Crowdin updates" PR merged on 2026-03-04 (#1603), and the translated files cover about 56.1% of the English source keys. The console falls back to English (`fallbackLng: 'en'`) for the rest.
 
-- If you want to translate existing strings, start with the English source files in `web/src/locales/en/common.json`, `web/src/locales/en/cards.json`, `web/src/locales/en/errors.json`, and `web/src/locales/en/status.json`.
-- Use Crowdin to translate strings for your language rather than editing generated locale files by hand.
-- If you find missing, unclear, or outdated English source text, open an issue or PR against the relevant `locales/en/*.json` file so translators have a clean source string to work from.
+- The live half of the translation path today is improving the **English source strings**: `web/src/locales/en/common.json`, `web/src/locales/en/cards.json`, `web/src/locales/en/errors.json`, and `web/src/locales/en/status.json`. If you find missing, unclear, or outdated English source text, open an issue or PR against the relevant `locales/en/*.json` file so translators have a clean source string to work from.
+- The Crowdin project URL is not published in this repository. Before starting a large translation effort, ask in [#kubestellar-dev on Slack](https://cloud-native.slack.com/archives/C097094RZ3M) whether the sync has been revived.
+
+If the Crowdin sync is revived, this section should be updated to point at the project again.
 
 ### Design and UX Contributions
 
