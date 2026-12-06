@@ -115,14 +115,20 @@ Per-run evidence: every run (green or red) uploads
 (`web/test-results/reports/live-routes.json`, kind
 `live-api-transient-recovery`: per-endpoint attempt statuses, response bodies,
 `Retry-After` and rate-limit headers), the groundtruth comparison
-(`groundtruth.json`), the step-summary diagnostics (`live-site.json`), and the
+(`groundtruth.json`), the step-summary diagnostics (`live-site.json`), the
+groundtruth RBAC pre-flight probe table
+(`_temp/console-live/diagnostics/groundtruth-rbac-preflight.log`), and the
 live/canary pod logs (`_temp/console-live/diagnostics/`). One caveat when reading
 the live pod logs from a rolled-back run: the diagnostics step runs AFTER the
 rollback step, so the captured live pod is the post-rollback pod; the pod that
 served the failing requests was replaced by the rollback (verified on run 328,
 where the captured live pod starts 6 seconds after the rollback began). The
-recovery-probe record is therefore the primary backend-side evidence, not the
-pod logs.
+workflow's `Capture pre-rollback serving pod logs` step closes that gap when the
+semantic gate fails: it tails the serving pod BEFORE the rollback runs and
+uploads it as `_temp/console-live/diagnostics/live-pod-logs-pre-rollback.log` —
+read that file, not `live-pod-logs.log`, for the pod-side view of the 503s. The
+recovery-probe record remains the primary backend-side evidence, with the RBAC
+pre-flight table (below) as the authorization verdict.
 
 ## Recurring semantic 429/503 failures (#24736)
 
@@ -196,6 +202,42 @@ For the next scheduled runs:
    failures with the exact endpoint, cluster, status history, Retry-After and
    timestamp rather than filing another unrelated one-off fix.
 
+### Groundtruth RBAC pre-flight (the workflow's own authorization verdict)
+
+The `Pre-flight groundtruth RBAC check on CI clusters` step runs on every promote
+(after the semantic tests, before the rollback) and answers the capacity-vs-RBAC
+question with the exact identity that serves the failing routes: it uses the same
+groundtruth kubeconfig the workflow mounts into the live backend as
+`kc-live-kubeconfig`, so `kubectl auth can-i list <resource>` issues a
+SelfSubjectAccessReview as the backend's own identity — no impersonation, no
+owner credential. It probes `list` on
+`{deployments,replicasets,statefulsets,daemonsets}.apps` and
+`horizontalpodautoscalers.autoscaling` for every context in
+`LIVE_CLUSTER_CONTEXTS` and writes the full table to
+`_temp/console-live/diagnostics/groundtruth-rbac-preflight.log` in the evidence
+artifact, plus a `GROUNDTRUTH_RBAC_PREFLIGHT` one-line verdict the tracking issue
+quotes:
+
+- **`rbac-gaps`** — the identity itself lacks `list` on the named resource kinds.
+  Combined with a route-selective 503 shape this confirms the RBAC signature:
+  re-apply `deploy/testing/visual-login-groundtruth-reader.yaml` to the named
+  clusters (the manifest has granted all five kinds since #24529; nothing applies
+  it to the CI clusters automatically, which is how the run-326/327/328 drift
+  persisted). The step also emits a per-denial `::warning::` in the run log.
+- **`clean`** — the identity can list every probed kind, which rules the
+  per-cluster RBAC hypothesis OUT for the mounted kubeconfig: a route-selective
+  503 with a clean pre-flight points at the backend's per-cluster client
+  construction (the credential path itself, e.g. token/impersonation on the
+  per-cluster client) rather than authorization, and a cross-route burst remains
+  the capacity/limiter class (#24937).
+- **`skipped` / `not-run`** — `LIVE_CLUSTER_CONTEXTS` was empty, or the step
+  itself failed (it is `continue-on-error`); fall back to reading the
+  recovery-probe bodies.
+
+The step never fails the run and never mutates cluster state: it is read-only
+(`auth can-i` on the workflow's own identity) and runs before the rollback so it
+is captured while the candidate pod is still the serving pod.
+
 ## Escalation
 
 If a scheduled `console-live-promote.yml` run is found to have failed, check which
@@ -217,7 +259,11 @@ on runs 326, 327 and 328 points at the live backend's per-cluster credential pat
 the parked owner check on #25271 covers it, and the groundtruth reader
 (`deploy/testing/visual-login-groundtruth-reader.yaml`) on each CI cluster is only
 an operator-applied fix (see the operator check embedded in the tracking issue the
-workflow maintains). Escalate to a P2 investigation only when
+workflow maintains). Before escalating, read the run's RBAC pre-flight verdict
+(quoted in the tracking issue as "Groundtruth RBAC pre-flight"): `rbac-gaps` turns
+the owner check into a concrete re-apply of the manifest on the named clusters,
+while `clean` shifts the question to the backend's per-cluster client construction.
+Escalate to a P2 investigation only when
 the failure signature is NOT the backend-RBAC 503 class (for example a real UI
 invariant failure or a shell-rendering failure, which retries must not replace),
 when the rollback itself failed, or when the advisory tracking issue stops being
