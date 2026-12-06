@@ -50,6 +50,19 @@ export function emitDashboardViewed(dashboardId: string, durationMs: number) {
   send('ksc_dashboard_viewed', { dashboard_id: dashboardId, duration_ms: durationMs })
 }
 
+// ── Dashboard Load ───────────────────────────────────────────
+// One event per dashboard render (the skeleton clearing), not per
+// route-leave like ksc_dashboard_viewed and not per refresh. Sums to the
+// "Dashboard loads" adoption-metrics row; its card_count parameter
+// averages to "Average cards per dashboard" over the same window.
+export function emitDashboardLoaded(dashboardId: string, cardCount: number, isCustom: boolean) {
+  send('ksc_dashboard_loaded', {
+    dashboard_id: dashboardId,
+    card_count: cardCount,
+    is_custom: isCustom ? 'true' : 'false',
+  })
+}
+
 // ── Dashboard Utilities ─────────────
 
 export function emitDataExported(exportType: string, resourceType?: string) {

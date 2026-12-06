@@ -88,6 +88,7 @@ import {
   emitDashboardImported,
   emitDashboardExported,
   emitDashboardViewed,
+  emitDashboardLoaded,
   emitDataExported,
   emitSnoozed,
   emitUnsnoozed,
@@ -574,6 +575,24 @@ describe('analytics-events/dashboard', () => {
     expect(mockSend).toHaveBeenCalledWith('ksc_dashboard_viewed', {
       dashboard_id: 'dash-1',
       duration_ms: 5000,
+    })
+  })
+
+  it('emitDashboardLoaded sends dashboard_id, card_count and is_custom', () => {
+    emitDashboardLoaded('main', 12, false)
+    expect(mockSend).toHaveBeenCalledWith('ksc_dashboard_loaded', {
+      dashboard_id: 'main',
+      card_count: 12,
+      is_custom: 'false',
+    })
+  })
+
+  it('emitDashboardLoaded flags custom dashboards', () => {
+    emitDashboardLoaded('custom-abc', 3, true)
+    expect(mockSend).toHaveBeenCalledWith('ksc_dashboard_loaded', {
+      dashboard_id: 'custom-abc',
+      card_count: 3,
+      is_custom: 'true',
     })
   })
 

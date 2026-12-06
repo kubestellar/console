@@ -117,7 +117,7 @@ These metrics reflect live usage of the console across self-hosted and hosted de
 | Average cards per dashboard | Last 30 days | _TBD_ |
 | AI chat sessions initiated | Last 30 days | _TBD_ |
 
-> **GA4 event mapping.** Fields in the next two tables that carry a GA4 event column are queryable directly from the GA4 property for console.kubestellar.io; the event emitters live in `web/src/lib/analytics-events/` (`agent.ts` for agent connect, `missions.ts` for missions and the knowledge base, `marketplace.ts` for marketplace installs and reviews). Of the Dashboard Engagement fields above, `scripts/collect-adoption-metrics-ga4.mjs` fills Card interactions from `ksc_card_expanded` + `ksc_drill_down_opened`; the other three stay `_TBD_` because no event measures them — Dashboard loads has no emitter (`ksc_dashboard_viewed` fires on route-leave duration flush and `ksc_widget_loaded` belongs to the standalone `/widget` MiniDashboard, not the console dashboard), and neither AI chat sessions nor Average cards per dashboard has an event at all. They become mechanical once a matching `ksc_*` emitter lands in `web/src/lib/analytics-events/`. The UX Funnel table above is the same mechanism applied to per-user event sequences.
+> **GA4 event mapping.** Fields in the next two tables that carry a GA4 event column are queryable directly from the GA4 property for console.kubestellar.io; the event emitters live in `web/src/lib/analytics-events/` (`agent.ts` for agent connect and AI chat sessions, `missions.ts` for missions and the knowledge base, `marketplace.ts` for marketplace installs and reviews). Of the Dashboard Engagement fields above, `scripts/collect-adoption-metrics-ga4.mjs` fills Card interactions from `ksc_card_expanded` + `ksc_drill_down_opened`, Dashboard loads from `ksc_dashboard_loaded` (one event per dashboard render, carrying `card_count`), Average cards per dashboard from the event-count-weighted mean of that same `card_count`, and AI chat sessions initiated from `ksc_chat_session_started` (one event per conversation, fired on its first user message). Until the emitters' first full window in the property, these rows keep `_TBD_` — the collector writes only what a query actually measured. The UX Funnel table above is the same mechanism applied to per-user event sequences.
 
 ### UX Funnel (landing → agent connect → first mission)
 
@@ -353,6 +353,8 @@ Every `ksc_*` event referenced in this document is emitted by the console fronte
 | `ksc_marketplace_install_failed` | `marketplace.ts` | Marketplace install failed |
 | `ksc_marketplace_item_viewed` | `marketplace.ts` | Marketplace item viewed |
 | `ksc_marketplace_review_submitted` | `marketplace.ts` | Marketplace review submitted |
+| `ksc_dashboard_loaded` | `dashboard.ts` | Console dashboard rendered (`dashboard_id`, `card_count`, `is_custom`); one per load, held until the analytics interaction gate opens so direct landings count |
+| `ksc_chat_session_started` | `agent.ts` | AI chat conversation initiated (`surface`, `provider`); one per conversation. `provider` is the provider in use on the Stellar panel; the card chats have no provider selection and send the placeholder `card` |
 
 The full emitter list (auth, cards, dashboards, settings, feedback, admin) is indexed by `web/src/lib/analytics-events/index.ts`; events not listed here have no adoption-metrics field yet and should be added to this document when one is defined.
 

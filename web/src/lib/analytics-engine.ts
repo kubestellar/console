@@ -25,6 +25,7 @@ import {
   setPageId,
   setUmamiWebsiteId,
   setUserHasInteracted,
+  runInteractionListeners,
   setUserId,
   umamiWebsiteId,
   userHasInteracted,
@@ -78,6 +79,12 @@ function onFirstInteraction() {
     send('ksc_conversion_step', { step_number: 1, step_name: 'discovery', deployment_type: deploymentType })
     send('page_view', { page_path: window.location.pathname, ksc_demo_mode: isDemoMode() ? 'true' : 'false' })
   }
+
+  // Release events that fired before the gate opened (mount-time load
+  // events such as ksc_dashboard_loaded, held by their emitters until now
+  // so a direct landing on a dashboard route still counts). Runs after the
+  // session-opening events so the held load lands in a consistent order.
+  runInteractionListeners()
 }
 
 export function initAnalytics() {

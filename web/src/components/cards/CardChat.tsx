@@ -7,6 +7,7 @@ import { useToast } from '../ui/Toast'
 import { UI_FEEDBACK_TIMEOUT_MS } from '../../lib/constants/network'
 import { copyToClipboard } from '../../lib/clipboard'
 import { useDemoMode } from '../../hooks/useDemoMode'
+import { emitChatSessionStarted } from '../../lib/analytics'
 import { Skeleton } from '../ui/Skeleton'
 import { Button } from '../ui/Button'
 import { TextArea } from '../ui/TextArea'
@@ -150,6 +151,8 @@ export function CardChat({
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // Whether this modal session already fired its session-started event.
+  const chatSessionEmittedRef = useRef(false)
 
   const quickPrompts = QUICK_PROMPTS[cardType] || QUICK_PROMPTS.default
 
@@ -174,6 +177,14 @@ export function CardChat({
     const userMessage = input.trim()
     setInput('')
     setIsLoading(true)
+
+    // ksc_chat_session_started: one event per card-chat conversation, on
+    // its first user message of this modal session (closing the modal
+    // unmounts the component and starts a fresh session).
+    if (!chatSessionEmittedRef.current) {
+      chatSessionEmittedRef.current = true
+      emitChatSessionStarted(`card:${cardType}`, 'card')
+    }
 
     try {
       const response = await onSendMessage(userMessage)

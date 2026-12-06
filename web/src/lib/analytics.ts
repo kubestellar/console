@@ -150,6 +150,9 @@ export {
   emitClusterInventory,
   emitAgentProvidersDetected,
 
+  // AI Chat Sessions
+  emitChatSessionStarted,
+
   // API Key
   emitApiKeyConfigured,
   emitApiKeyRemoved,
@@ -282,6 +285,9 @@ export {
 
   // Dashboard Duration
   emitDashboardViewed,
+
+  // Dashboard Load
+  emitDashboardLoaded,
 
   // Feature Hints
   emitFeatureHintShown,
