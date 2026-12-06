@@ -89,6 +89,27 @@ else
   fail "pipe escaped" "got: $OUT"
 fi
 
+# --- a backslash before a pipe cannot undo the pipe rule ------------------------
+
+# GFM reads `\` as escaping the next character, so md_escape_field's old
+# chain (pipe rule last, backslash never escaped) turned `a\|b` into
+# `a\\|b`, which renders as a literal backslash followed by an UNescaped
+# pipe — the table row still splits. The backslash rule must run first so
+# the escaped form keeps every consumer's row intact (console#25337).
+OUT="$(md_escape_field 'a\|b')"
+if [ "$OUT" = 'a\\\|b' ]; then
+  pass "backslash-pipe becomes \\\\ then \\| so GFM renders both literally"
+else
+  fail "backslash before pipe escaped" "got: $OUT"
+fi
+
+OUT="$(md_escape_field 'back\slash')"
+if [ "$OUT" = 'back\\slash' ]; then
+  pass "a lone backslash becomes \\\\ so it cannot escape a following byte"
+else
+  fail "lone backslash escaped" "got: $OUT"
+fi
+
 # --- the escaped form carries no live syntax -----------------------------------
 
 OUT="$(md_escape_field 'evil`[n](evil.example)<b>')"
@@ -125,7 +146,7 @@ fi
 
 # --- the renderers' bullet shape round-trips -----------------------------------
 
-# The five renderers wrap each entry as `- \`$(md_escape_field "$entry")\``.
+# The renderers wrap each entry as `- \`$(md_escape_field "$entry")\``.
 # Assert that wrapper shape cannot be broken out of by a hostile entry.
 ENTRY='evil`[n](evil.example)<b>.test.sh'
 BULLET="- \`$(md_escape_field "$ENTRY")\`"

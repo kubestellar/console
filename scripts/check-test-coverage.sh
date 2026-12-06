@@ -20,6 +20,14 @@
 
 set -euo pipefail
 
+# Shared markdown escaper for the report renderer below (console#25337):
+# the gap tables interpolate PR-controlled filenames and their
+# derivations, and the workflow cats this report into
+# $GITHUB_STEP_SUMMARY and posts it as a PR comment, where a name
+# carrying backtick/bracket/pipe bytes would otherwise render as live
+# link syntax or split the table row.
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib_md_escape.sh"
+
 BASE_REF="${1:-origin/main}"
 REPORT="/tmp/test-coverage-gaps.md"
 REPO_ROOT="$(git rev-parse --show-toplevel)"
@@ -138,7 +146,9 @@ TOTAL=$(( ${#HOOK_GAPS[@]} + ${#COMPONENT_GAPS[@]} ))
         base=$(basename "$f")
         base="${base%.tsx}"
         base="${base%.ts}"
-        echo "| \`${f}\` | \`web/src/hooks/__tests__/${base}.test.ts\` |"
+        # Both cells escaped at the renderer boundary (console#25337): the
+        # filename and its derivation are PR-controlled text.
+        echo "| \`$(md_escape_field "$f")\` | \`web/src/hooks/__tests__/$(md_escape_field "$base").test.ts\` |"
       done
       echo ""
       echo "<details><summary>Hook test template</summary>"
@@ -169,7 +179,9 @@ TOTAL=$(( ${#HOOK_GAPS[@]} + ${#COMPONENT_GAPS[@]} ))
         base=$(basename "$f")
         base="${base%.tsx}"
         base="${base%.ts}"
-        echo "| \`${f}\` | \`${dir}/__tests__/${base}.test.tsx\` |"
+        # Both cells escaped at the renderer boundary (console#25337): the
+        # filename and its derivation are PR-controlled text.
+        echo "| \`$(md_escape_field "$f")\` | \`${dir}/__tests__/$(md_escape_field "$base").test.tsx\` |"
       done
       echo ""
     fi
