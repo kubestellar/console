@@ -1,0 +1,36 @@
+# Pre-filled issue-URL label allowlist (console#25365).
+#
+# Repo-wide policy (see scripts/check-issue-labels.sh): every `labels=`
+# parameter in a pre-filled GitHub `issues/new` URL, and every
+# label-array passed to buildGitHubIssueUrl / its `labels:` option in
+# web/src, must name labels that EXIST in the target repository. GitHub
+# drops unknown labels from pre-filled URLs silently, so the issue
+# arrives uncategorized and invisible to the triage view the label was
+# chosen for - the class behind #25322 (console-kb: ai-mission,
+# community-improvement), the ACMM feedback loop (criterion-feedback,
+# since 2026-04-16/#8284), the Übersicht widget generators
+# (area/widgets, since 2026-05-19/#14873) and the SubmitToKB dialog
+# (new-mission + mission class, since 2026-12-04/#25218).
+#
+# This file is the offline, deterministic source of truth for each
+# target repository's label set. It is refreshed by the scheduled
+# issue-labels-allowlist-refresh.yml workflow (weekly): an entry whose
+# label no longer exists in the target repository fails that refresh,
+# and the fix is to drop the entry here - the ratchet only tightens.
+#
+# Format:
+#
+#   <target-repo (owner/name)> <label>
+#
+# One label per line, sorted by repo then label. Lines beginning with #
+# and blank lines are ignored.
+#
+# Live state as of 2026-12-06, verified with gh api
+# repos/<repo>/labels --paginate against the target repositories.
+
+kubestellar/console acmm
+kubestellar/console bonus-points
+kubestellar/console kind/bug
+kubestellar/console kind/feature
+kubestellar/console-kb community
+kubestellar/console-kb install-missions
