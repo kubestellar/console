@@ -330,4 +330,145 @@ else
     "docs/runbooks/console-live-promote-no-alert.md must teach the same three-shape model the workflow's tracking issue teaches, or responders following the runbook misclassify route-selective 503s as capacity - see #25313"
 fi
 
+
+# --- 11. Evidence-artifact pointer and stale-tracker fix (run 328, #25367) ----
+#
+# Why: through 2026-12-06 the runbook told triagers to "distinguish [503s] using
+# response bodies, traces and server logs" but never said WHERE the bodies live.
+# They are already captured per attempt in the run's evidence artifact
+# (console-live-promote-evidence.zip -> web/test-results/reports/live-routes.json,
+# kind live-api-transient-recovery, endpoints[].attempts[].bodyExcerpt), and on
+# runs 326/327/328 every body was auth-classified ("Authentication to cluster
+# failed"), which is the strongest discriminator against the capacity hypothesis.
+# Separately, the route-selective bullet and the escalation section both cited
+# only runs 326 and 327 after run 328 (47649200853) confirmed the identical
+# signature a third consecutive time, and item 3 of the follow-up list still
+# said "keep #24736 open" though #24736 closed on 2026-11-03 - the runbook was
+# teaching a dead tracker as the escalation target.
+
+if grep -q "live-api-transient-recovery" "$RUNBOOK" && grep -q "bodyExcerpt" "$RUNBOOK"; then
+  pass "runbook points at the recovery-probe body evidence"
+else
+  fail "runbook points at the recovery-probe body evidence" \
+    "docs/runbooks/console-live-promote-no-alert.md must tell triagers WHERE the 503 response bodies live (the evidence artifact's live-routes.json, kind live-api-transient-recovery, endpoints[].attempts[].bodyExcerpt) - the 'distinguish using response bodies' advice had no pointer to the captured bodies, see #25367"
+fi
+
+if grep -q "47649200853" "$RUNBOOK"; then
+  pass "runbook records run 328 in the route-selective evidence"
+else
+  fail "runbook records run 328 in the route-selective evidence" \
+    "run 328 (47649200853, 2026-12-06) confirmed the identical route-selective signature a third consecutive time; the runbook still cites only runs 326/327 - the evidence line is one run stale, see #25367"
+fi
+
+if grep -q "post-rollback pod" "$RUNBOOK"; then
+  pass "runbook warns the captured live pod is the post-rollback pod"
+else
+  fail "runbook warns the captured live pod is the post-rollback pod" \
+    "the diagnostics capture step runs after the rollback step, so live-pod-logs.log is the REPLACEMENT pod's log, not the pod that served the failing requests (verified on run 328: captured pod starts 6s after the rollback began) - a triager reading the pod logs for the 503 cause finds nothing and may conclude wrongly, see #25367"
+fi
+
+if grep -qi "keep #24736 open" "$RUNBOOK"; then
+  fail "runbook no longer teaches the closed #24736 as an open tracker" \
+    "#24736 closed on 2026-11-03; the follow-up list must point at the live trackers (#25271 and the advisory tracking issue) instead"
+else
+  pass "runbook no longer teaches the closed #24736 as an open tracker"
+fi
+
+
+# --- 12. Groundtruth RBAC pre-flight step and pre-rollback log capture ---------
+#
+# Why: runs 326/327/328 showed the same route-selective 503 (replicasets/hpas
+# denied, deployments passing) and every triage of it ended at the parked owner
+# check on #25271 because the workflow itself could not distinguish "the
+# identity lacks the grant" from "the backend cannot use it". The pre-flight
+# step answers that from inside the workflow: it probes `kubectl auth can-i
+# list` for the /deployments-page resource kinds with the SAME kubeconfig the
+# live backend mounts (kc-live-kubeconfig, written from KUBECONFIG_B64 in
+# 'Prepare live secrets'), so the SelfSubjectAccessReview runs as the serving
+# identity. Its verdict must also reach the tracking issue, or the next triager
+# re-derives the capacity-vs-RBAC question by hand. And the serving pod's logs
+# must be captured BEFORE the semantic rollback replaces the pod, or the
+# post-rollback caveat (item 11) keeps being the only guidance.
+
+if grep -q -- "- name: Pre-flight groundtruth RBAC check on CI clusters" "$PROMOTE_YML"; then
+  pass "workflow has the groundtruth RBAC pre-flight step"
+else
+  fail "workflow has the groundtruth RBAC pre-flight step" \
+    "the step that settles capacity-vs-RBAC with the backend's own kubeconfig is missing from console-live-promote.yml - without it every route-selective 503 re-parks on the owner check (#25271), see #25367"
+fi
+
+# The pre-flight must run with the groundtruth kubeconfig (the identity the
+# live backend serves as), not the deploy kubeconfig, and never fail the run.
+preflight_block="$(sed -n "/- name: Pre-flight groundtruth RBAC check on CI clusters/,/- name: Roll back live on semantic-test failure/p" "$PROMOTE_YML")"
+if echo "$preflight_block" | grep -q "groundtruth-kubeconfig.outputs.path" \
+  && echo "$preflight_block" | grep -q "continue-on-error: true"; then
+  pass "pre-flight uses the groundtruth kubeconfig and never fails the run"
+else
+  fail "pre-flight uses the groundtruth kubeconfig and never fails the run" \
+    "the pre-flight must set KUBECONFIG from steps.groundtruth-kubeconfig.outputs.path (the identity the live backend mounts as kc-live-kubeconfig - probing with the deploy kubeconfig answers a different identity's question) and stay continue-on-error, see #25367"
+fi
+
+# The pre-flight must probe the five /deployments-page kinds; apps/deployments
+# is the passing control that makes a split verdict meaningful.
+if echo "$preflight_block" | grep -q "apps/deployments" \
+  && echo "$preflight_block" | grep -q "apps/replicasets" \
+  && echo "$preflight_block" | grep -q "apps/statefulsets" \
+  && echo "$preflight_block" | grep -q "apps/daemonsets" \
+  && echo "$preflight_block" | grep -q "autoscaling/horizontalpodautoscalers"; then
+  pass "pre-flight probes all five /deployments-page resource kinds"
+else
+  fail "pre-flight probes all five /deployments-page resource kinds" \
+    "the probe set must include apps/{deployments,replicasets,statefulsets,daemonsets} and autoscaling/horizontalpodautoscalers - deployments is the passing control whose split against replicasets/hpas IS the RBAC signature, see #25367"
+fi
+
+# The verdict must be quoted in the tracking issue the workflow refreshes.
+if echo "$preflight_block" | grep -q "GROUNDTRUTH_RBAC_PREFLIGHT"; then
+  pass "pre-flight exports the GROUNDTRUTH_RBAC_PREFLIGHT verdict"
+else
+  fail "pre-flight exports the GROUNDTRUTH_RBAC_PREFLIGHT verdict" \
+    "the pre-flight's one-line verdict (rbac-gaps/clean/skipped) must reach GITHUB_ENV so the advisory tracking issue quotes it, see #25367"
+fi
+report_block="$(sed -n "/- name: Report advisory live semantic failure/,/- name: Cool down before browser matrix/p" "$PROMOTE_YML")"
+if echo "$report_block" | grep -q "GROUNDTRUTH_RBAC_PREFLIGHT"; then
+  pass "tracking-issue report quotes the pre-flight verdict"
+else
+  fail "tracking-issue report quotes the pre-flight verdict" \
+    "the 'Report advisory live semantic failure' step must surface the pre-flight verdict in the job summary and the tracking-issue body, or the workflow's own authorization answer never reaches the triager, see #25367"
+fi
+
+# The serving pod's logs must be captured before the semantic rollback.
+if grep -q -- "- name: Capture pre-rollback serving pod logs" "$PROMOTE_YML" \
+  && grep -q "live-pod-logs-pre-rollback.log" "$PROMOTE_YML"; then
+  pass "workflow captures pre-rollback serving pod logs"
+else
+  fail "workflow captures pre-rollback serving pod logs" \
+    "a step must tail the live pod BEFORE 'Roll back live on semantic-test failure' replaces it and upload the result as diagnostics/live-pod-logs-pre-rollback.log - the post-rollback diagnostics step captures the replacement pod by construction (item 11), see #25367"
+fi
+# And the capture step must run before the rollback step in file order.
+preflight_line="$(grep -n -- "- name: Capture pre-rollback serving pod logs" "$PROMOTE_YML" | cut -d: -f1)"
+rollback_line="$(grep -n -- "- name: Roll back live on semantic-test failure" "$PROMOTE_YML" | cut -d: -f1)"
+if [ -n "$preflight_line" ] && [ -n "$rollback_line" ] && [ "$preflight_line" -lt "$rollback_line" ]; then
+  pass "pre-rollback capture step precedes the semantic rollback step"
+else
+  fail "pre-rollback capture step precedes the semantic rollback step" \
+    "the capture step is after the rollback step in the workflow file, so it tails the replacement pod - the same defect the run-328 evidence showed, see #25367"
+fi
+
+# The runbook must teach the pre-flight and its verdicts.
+if grep -q "Groundtruth RBAC pre-flight" "$RUNBOOK" \
+  && grep -q "groundtruth-rbac-preflight.log" "$RUNBOOK" \
+  && grep -q "rbac-gaps" "$RUNBOOK"; then
+  pass "runbook documents the groundtruth RBAC pre-flight and its verdicts"
+else
+  fail "runbook documents the groundtruth RBAC pre-flight and its verdicts" \
+    "docs/runbooks/console-live-promote-no-alert.md must teach the pre-flight step, where its probe table lives (diagnostics/groundtruth-rbac-preflight.log) and what rbac-gaps vs clean means for triage, see #25367"
+fi
+
+if grep -q "live-pod-logs-pre-rollback.log" "$RUNBOOK"; then
+  pass "runbook points at the pre-rollback pod log file"
+else
+  fail "runbook points at the pre-rollback pod log file" \
+    "the runbook's post-rollback caveat must be paired with the pre-rollback capture's filename so triagers read the right log, see #25367"
+fi
+
 summary

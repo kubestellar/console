@@ -21,25 +21,46 @@ CI triage, not this class.
 
 ## Current Status
 
-**Ongoing incident (as of 2026-12-04).** Since 2026-12-02 23:27:52 UTC, every
-`pull_request_target` run in this repository has concluded `startup_failure`
-and none has succeeded. Verified counts:
+**Ongoing incident (as of 2026-12-06, ~84 hours in).** Since 2026-12-02
+23:27:52 UTC, every `pull_request_target` run in this repository has
+concluded `startup_failure` and none has succeeded. Verified counts at the
+2026-12-06 ~12:10 UTC refresh (per-workflow Actions API pagination back to
+the onset; each count is every `pull_request_target` run of that workflow
+since onset, all concluding `startup_failure`):
 
 | Workflow | `pull_request_target` runs since onset | Result |
 |---|---|---|
-| Hold Issue Guard | 339 (last 1200 runs sampled) | 100% `startup_failure` |
-| Bug Fix Forensics, Tier Classifier, Greetings, Hive Interactive, New Contributor PR Gate, PR AI Coding Notice | all runs since onset | 100% `startup_failure` |
+| Hold Issue Guard | 1077 | 100% `startup_failure` |
+| Tier Classifier | 148 | 100% `startup_failure` |
+| Bug Fix Forensics | 115 | 100% `startup_failure` |
+| Greetings | 89 | 100% `startup_failure` |
+| New Contributor PR Gate | 89 | 100% `startup_failure` |
+| PR AI Coding Notice | 89 | 100% `startup_failure` |
+| Hive Interactive | 35 | 100% `startup_failure` |
+| AI Fix with Copilot, Copilot PR Automation | 0 since onset (last ran 2026-05) | not affected: no runs in the window |
+
+Per-day `Hold Issue Guard` failures: 9 on Dec 2 (post-onset), 1 on Dec 3,
+583 on Dec 4, 326 on Dec 5, 158 on Dec 6 through the 11:26 UTC verification
+(newest: runs
+[47643814860](https://github.com/kubestellar/console/actions/runs/47643814860)/[47643815708](https://github.com/kubestellar/console/actions/runs/47643815708)
+at 11:26:21-22Z on `telemetry/dashboard-engagement-emitters`, both verified
+zero-jobs). The counts above are a snapshot: this section records the
+per-workflow totals at each refresh so the growth rate stays visible - the
+original Dec-4 snapshot (188 runs across 7 workflows) had grown ~9x by
+Dec 6. Refresh the table from the same queries when touching this section.
 
 The last `pull_request_target` success anywhere in the repository was
-2026-12-02 05:08:02 UTC, before the onset. Human PRs are affected identically
-to bot PRs. The same condition is live org-wide in every kubestellar
-repository checked (kubestellar/docs, kubestellar/console-kb,
+2026-12-02 05:03:34 UTC (Hold Issue Guard, before the onset). Human PRs are
+affected identically to bot PRs. The same condition is live org-wide in
+every kubestellar repository checked (kubestellar/docs, kubestellar/console-kb,
 kubestellar/kubestellar-mcp, kubestellar/console-marketplace,
-kubestellar/homebrew-tap) at a 100% failure rate on 2026-12-04, each repo's
-last success predating the event by more than a day. Root-cause investigation
-is parked with the owner on #25210 (org-level Actions settings are not
-readable by this hive's tokens; nothing in any repository's files changed in
-the onset window).
+kubestellar/homebrew-tap) at a 100% failure rate through 2026-12-06, each
+repo's last success predating the onset (docs 2026-12-01T18:30Z,
+kubestellar-mcp 2026-12-01T00:50Z, console-marketplace 2026-12-01T06:28Z,
+console-kb 2026-12-02T06:02Z, homebrew-tap 2026-11-30T07:49Z). Root-cause
+investigation is parked with the owner on #25210 (org-level Actions settings
+are not readable by this hive's tokens; nothing in any repository's files
+changed in the onset window).
 
 ## Why This Class Is Dangerous
 
@@ -121,8 +142,10 @@ strongest signal that the cause is not repo-local.
 ## Recovery
 
 This class has historically self-recovered (the 2026-11-09 and early
-2026-12-04 bursts in kubestellar/console-kb did). When runs start creating
-jobs again:
+2026-12-04 bursts in kubestellar/console-kb did; this incident passed the
+3.5-day mark on 2026-12-06 without recovering, so "wait it out" stopped
+being a strategy - the Dec-4 30-hour precedent is not an upper bound). When
+runs start creating jobs again:
 
 1. Verify the next `pull_request_target` run on a real PR concludes with jobs
    (any conclusion with `total_count > 0` means the class is over).

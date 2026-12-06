@@ -7,12 +7,13 @@
 #
 # Why: the pull_request_target startup_failure incident class was live in
 # this repository from 2026-12-02 23:27 UTC (Hold Issue Guard — the hold-label
-# safety control — dark on every PR event, 339+ runs, zero alert coverage)
-# with no runbook, no index row and no SLO gap entry. The class also has two
-# provably-dead proposed remedies that keep being re-proposed; the runbook
-# pins the constraint so a future editor cannot silently reintroduce them.
-# These tests fail if the runbook, the index row or the SLO entry is deleted
-# or stops carrying the load-bearing claims.
+# safety control — dark on every PR event, 1642+ runs by the 2026-12-06
+# refresh, zero alert coverage) with no runbook, no index row and no SLO gap
+# entry. The class also has two provably-dead proposed remedies that keep
+# being re-proposed; the runbook pins the constraint so a future editor
+# cannot silently reintroduce them. These tests fail if the runbook, the
+# index row or the SLO entry is deleted or stops carrying the load-bearing
+# claims.
 #
 # These tests verify:
 #   1. The runbook exists and its Applies-to covers every
@@ -207,6 +208,43 @@ if grep -q "Do not edit any workflow file" "$RUNBOOK"; then
 else
   fail "runbook triage forbids editing workflow files during a burst" \
     "restore the do-not-edit rule — churning workflow files during a platform-side burst adds a real breakage"
+fi
+
+# --- 6b. The Current Status snapshot carries its refresh date and totals --------
+
+# The incident counts are a snapshot that must be dated to be useful: the
+# original Dec-4 table (188 runs) sat unchanged while the real count grew
+# ~9x by Dec 6, and a reader sizing the outage from an undated table sees a
+# two-day incident where the measured reality is 3.5 days. The snapshot must
+# name its verification date and the per-workflow totals it measured.
+
+if grep -q "as of 2026-12-06" "$RUNBOOK" && \
+   grep -q "| Hold Issue Guard | 1077 |" "$RUNBOOK"; then
+  pass "Current Status snapshot is dated 2026-12-06 and carries the 1077-run Hold Issue Guard total"
+else
+  fail "Current Status snapshot is dated 2026-12-06 and carries the 1077-run Hold Issue Guard total" \
+    "the Current Status table must name its verification date and the measured totals - an undated or reverted count table is the exact drift this section exists to prevent; refresh it from the Actions API queries in Detection"
+fi
+
+if grep -q "1077" "$RUNBOOK" && grep -q "9 on Dec 2" "$RUNBOOK"; then
+  pass "runbook carries the per-day Hold Issue Guard breakdown for the Dec 2-6 window"
+else
+  fail "runbook carries the per-day Hold Issue Guard breakdown for the Dec 2-6 window" \
+    "the per-day breakdown (9/1/583/326/158 across Dec 2-6) is what makes the growth rate visible - restore it or replace it with a fresher measured breakdown"
+fi
+
+if grep -q "2026-12-02 05:03:34 UTC (Hold Issue Guard" "$RUNBOOK"; then
+  pass "last-success claim is pinned to its workflow and timestamp"
+else
+  fail "last-success claim is pinned to its workflow and timestamp" \
+    "the last success was Hold Issue Guard at 2026-12-02 05:03:34 UTC - an unpinned or shifted last-success claim breaks the outage-window math"
+fi
+
+if grep -q "3.5-day mark on 2026-12-06" "$RUNBOOK"; then
+  pass "Recovery records that the wait-it-out precedent was exceeded"
+else
+  fail "Recovery records that the wait-it-out precedent was exceeded" \
+    "the 30-hour Dec-4 self-recovery is not an upper bound - a reader of Recovery alone would keep waiting past the measured 3.5 days"
 fi
 
 # --- 7. The owner-parked tracker is named --------------------------------------
