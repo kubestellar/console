@@ -34,6 +34,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [CENTRALIZATION_GUIDE.md](CENTRALIZATION_GUIDE.md) | Patterns for using centralized utilities instead of repeating common code patterns. |
 | [plans/PLUGIN-ARCHITECTURE-RFC.md](plans/PLUGIN-ARCHITECTURE-RFC.md) | RFC defining plugin scope, extension points, security constraints, and phased rollout. |
 | [plans/GITOPS-INTEGRATION-RFC.md](plans/GITOPS-INTEGRATION-RFC.md) | Concrete mid-term RFC for Flux + Argo CD integration, declarative Console config, and Mission Control deep links. |
+| [plans/GITOPS-TRACK2-CONSOLECONFIG-CONTRACT.md](plans/GITOPS-TRACK2-CONSOLECONFIG-CONTRACT.md) | Track 2's `ConsoleConfiguration` CRD schema decision and reconciliation contract (precedence, secret rejection, read RBAC). |
 | [plans/PR-TRIAGE-SLA.md](plans/PR-TRIAGE-SLA.md) | Proposed review and Auto-QA triage SLA for `ai-needs-human` PRs and issues. |
 | [plans/UNIFIED-DEMO-SKELETON-PLAN.md](plans/UNIFIED-DEMO-SKELETON-PLAN.md) | Implementation plan for the unified demo-data and loading-skeleton system. |
 | [plans/CNCF-INCUBATION-READINESS.md](plans/CNCF-INCUBATION-READINESS.md) | Criterion-by-criterion checklist of CNCF Incubating requirements with current status and trackers. |
