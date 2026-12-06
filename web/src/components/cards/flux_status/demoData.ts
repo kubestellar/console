@@ -1,4 +1,10 @@
-export type FluxResourceKind = 'GitRepository' | 'Kustomization' | 'HelmRelease'
+export type FluxResourceKind =
+  | 'GitRepository'
+  | 'HelmRepository'
+  | 'OCIRepository'
+  | 'Bucket'
+  | 'Kustomization'
+  | 'HelmRelease'
 
 export interface FluxResourceStatus {
   kind: FluxResourceKind
@@ -53,6 +59,34 @@ const demoSources: FluxResourceStatus[] = [
     reason: 'AuthenticationFailed',
     revision: 'main@sha1:6c8d2f1',
     lastUpdated: new Date(NOW - (55 * MINUTE_MS)).toISOString(),
+  },
+  {
+    kind: 'HelmRepository',
+    name: 'bitnami',
+    namespace: 'flux-system',
+    cluster: 'dev-us-east',
+    ready: true,
+    revision: 'sha256:4b1c8e6d',
+    lastUpdated: new Date(NOW - (11 * MINUTE_MS)).toISOString(),
+  },
+  {
+    kind: 'OCIRepository',
+    name: 'podinfo-oci',
+    namespace: 'flux-system',
+    cluster: 'dev-us-east',
+    ready: true,
+    revision: 'sha256:9c4f7a1e@v6.6.2',
+    lastUpdated: new Date(NOW - (3 * MINUTE_MS)).toISOString(),
+  },
+  {
+    kind: 'Bucket',
+    name: 'terraform-state',
+    namespace: 'flux-system',
+    cluster: 'prod-us-central',
+    ready: false,
+    reason: 'BucketOperationFailed',
+    revision: 'sha256:2e7b5c93',
+    lastUpdated: new Date(NOW - (2 * HOUR_MS)).toISOString(),
   },
 ]
 
@@ -111,7 +145,7 @@ const demoHelmReleases: FluxResourceStatus[] = [
 
 export const FLUX_DEMO_DATA: FluxStatusData = {
   health: 'degraded',
-  sources: { total: 2, ready: 1, notReady: 1 },
+  sources: { total: 5, ready: 3, notReady: 2 },
   kustomizations: { total: 3, ready: 2, notReady: 1 },
   helmReleases: { total: 2, ready: 1, notReady: 1 },
   resources: {

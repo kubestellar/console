@@ -79,7 +79,14 @@ describe('FLUX_DEMO_DATA', () => {
     })
 
     it('each source has required fields', () => {
-      const validKinds: FluxResourceKind[] = ['GitRepository', 'Kustomization', 'HelmRelease']
+      const validKinds: FluxResourceKind[] = [
+        'GitRepository',
+        'HelmRepository',
+        'OCIRepository',
+        'Bucket',
+        'Kustomization',
+        'HelmRelease',
+      ]
       for (const src of FLUX_DEMO_DATA.resources.sources) {
         expect(validKinds).toContain(src.kind)
         expect(typeof src.name).toBe('string')
@@ -96,6 +103,14 @@ describe('FLUX_DEMO_DATA', () => {
           expect(typeof src.reason).toBe('string')
         }
       }
+    })
+
+    it('covers all four Flux Source kinds (#25272)', () => {
+      const kinds = new Set(FLUX_DEMO_DATA.resources.sources.map(s => s.kind))
+      expect(kinds.has('GitRepository')).toBe(true)
+      expect(kinds.has('HelmRepository')).toBe(true)
+      expect(kinds.has('OCIRepository')).toBe(true)
+      expect(kinds.has('Bucket')).toBe(true)
     })
   })
 
