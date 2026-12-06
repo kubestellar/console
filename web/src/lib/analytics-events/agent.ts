@@ -56,6 +56,16 @@ export function emitAgentProvidersDetected(providers: ProviderSummary[]) {
   })
 }
 
+// ── AI Chat Sessions ────────────────────────────────────────────────
+// One event per chat conversation: the first user message after the
+// conversation starts (a page load with empty history, or the user
+// clearing it). Sums to the "AI chat sessions initiated" adoption-metrics
+// row. A session means the user actually initiated a chat, so the event
+// fires on the first message rather than on the panel rendering.
+export function emitChatSessionStarted(surface: string, provider: string) {
+  send('ksc_chat_session_started', { surface, provider })
+}
+
 // ── Agent Configuration ─────────────────────────────────────────────
 
 export function emitApiKeyConfigured(provider: string) {

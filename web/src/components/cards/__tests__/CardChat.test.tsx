@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CardChat, ChatMessage } from '../CardChat'
+import { emitChatSessionStarted } from '../../../lib/analytics'
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -22,6 +23,10 @@ vi.mock('../../ui/Toast', () => ({
 
 vi.mock('../../../lib/clipboard', () => ({
   copyToClipboard: vi.fn(),
+}))
+
+vi.mock('../../../lib/analytics', () => ({
+  emitChatSessionStarted: vi.fn(),
 }))
 
 let mockIsDemoMode = false
@@ -279,6 +284,22 @@ describe('CardChat', () => {
       const footerButtons = screen.getByTestId('modal-footer').querySelectorAll('button')
       await user.click(footerButtons[footerButtons.length - 1])
       expect(defaultProps.onSendMessage).toHaveBeenCalledWith('hello world')
+    })
+
+    it('emits ksc_chat_session_started once per conversation, on its first message', async () => {
+      defaultProps.onSendMessage.mockResolvedValue(makeMessage())
+      renderChat()
+      const textarea = screen.getByRole('textbox')
+      await user.type(textarea, 'first question')
+      const footerButtons = screen.getByTestId('modal-footer').querySelectorAll('button')
+      await user.click(footerButtons[footerButtons.length - 1])
+      expect(emitChatSessionStarted).toHaveBeenCalledTimes(1)
+      expect(emitChatSessionStarted).toHaveBeenCalledWith('card:cluster_health', 'card')
+
+      // A second message in the same conversation must not re-fire it.
+      await user.type(textarea, 'follow-up question')
+      await user.click(footerButtons[footerButtons.length - 1])
+      expect(emitChatSessionStarted).toHaveBeenCalledTimes(1)
     })
 
     it('clears input after sending', async () => {
