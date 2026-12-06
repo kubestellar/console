@@ -27,6 +27,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [ai/work.md](ai/work.md) | Captures AI-related work items and planning notes. |
 | [components/ActiveAlerts.md](components/ActiveAlerts.md) | Component reference for the Active Alerts dashboard card. |
 | [components/ClusterHealth.md](components/ClusterHealth.md) | Component reference for the Cluster Health dashboard card. |
+| [components/EPPRouting.md](components/EPPRouting.md) | Component reference for the EPP Routing card. |
 | [components/GITHUB_ACTIVITY_CARD.md](components/GITHUB_ACTIVITY_CARD.md) | Design and implementation notes for the GitHub Activity card. |
 | [components/TEMPLATE.md](components/TEMPLATE.md) | Template for writing new component documentation pages. |
 | [components/component-criteria.md](components/component-criteria.md) | Defines the criteria and review checklist for dashboard components. |
