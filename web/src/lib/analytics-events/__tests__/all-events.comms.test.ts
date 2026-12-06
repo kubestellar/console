@@ -141,6 +141,7 @@ import {
 import {
   emitAgentConnected,
   emitAgentDisconnected,
+  emitChatSessionStarted,
   emitClusterInventory,
   emitAgentProvidersDetected,
   emitApiKeyConfigured,
@@ -264,6 +265,14 @@ describe('analytics-events/feedback', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('analytics-events/agent', () => {
+  it('emitChatSessionStarted sends surface and provider', () => {
+    emitChatSessionStarted('stellar', 'kubectl')
+    expect(mockSend).toHaveBeenCalledWith('ksc_chat_session_started', {
+      surface: 'stellar',
+      provider: 'kubectl',
+    })
+  })
+
   it('emitAgentConnected sends agent_version and cluster_count', () => {
     emitAgentConnected('1.2.3', 5)
     expect(mockSend).toHaveBeenCalledWith('ksc_agent_connected', {

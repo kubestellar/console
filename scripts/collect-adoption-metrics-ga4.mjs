@@ -7,10 +7,12 @@
  * the public-API collector (#25276) landed its 15. The largest remaining
  * group is the one this script owns: every field the doc's own tables
  * define a GA4 query basis for (event names and parameters, the UX funnel
- * stages, page views, sessions, geography and traffic sources). The two
- * Dashboard Engagement rows with no emitter ("Dashboard loads", "AI chat
- * sessions initiated") are not collected — no near-miss event is
- * substituted for them. The repo
+ * stages, page views, sessions, geography and traffic sources). The three
+ * Dashboard Engagement rows whose emitters landed alongside this
+ * collection ("Dashboard loads" and "Average cards per dashboard" from
+ * ksc_dashboard_loaded, "AI chat sessions initiated" from
+ * ksc_chat_session_started) are collected from those events and no other.
+ * The repo
  * already holds credentials for exactly these queries — ga4-error-monitor.yml
  * reads the same property hourly — but nothing had ever run them, which is
  * why the fields were still `_TBD_`.
@@ -193,6 +195,27 @@ export function renderRankedList(entries) {
   return entries.map((e) => `${e.key} (${e.count})`).join(', ')
 }
 
+/** Event-count-weighted mean of a numeric custom parameter over the rows
+ *  of an eventParamBody report (each row is one param value with its event
+ *  count). Used for "Average cards per dashboard": the mean of card_count
+ *  across ksc_dashboard_loaded events, weighted by how often each value
+ *  occurred. Null when no events carry a finite value — an average over
+ *  zero events would fabricate a number. */
+export function weightedParamAverage(rows) {
+  if (!rows || rows.length === 0) return null
+  let weighted = 0
+  let total = 0
+  for (const row of rows) {
+    const value = Number(row.key)
+    if (!Number.isFinite(value) || value < 0) continue
+    const count = Number(row.count)
+    if (!Number.isFinite(count) || count <= 0) continue
+    weighted += value * count
+    total += count
+  }
+  return total > 0 ? Math.round((weighted / total) * 10) / 10 : null
+}
+
 /** Percentage with one decimal, or null for a non-positive denominator —
  *  returning 0% for an empty funnel would fabricate a conversion rate. */
 export function pct(numerator, denominator) {
@@ -288,10 +311,14 @@ export function applyGa4Snapshot(docText, snapshot) {
     write(label, value, 2, (v) => `${v}%`)
   }
 
-  // Section 3, Dashboard Engagement: value in column 3. "Dashboard loads"
-  // and "AI chat sessions initiated" stay _TBD_: no emitter exists for them
-  // (see the note in collectGa4Snapshot), so nothing is written here.
+  // Section 3, Dashboard Engagement: value in column 3. All four rows are
+  // collected now: card interactions from the two interaction events, and
+  // the other three from ksc_dashboard_loaded / ksc_chat_session_started
+  // (see the note in collectGa4Snapshot for the emitter history).
   write('Card interactions (expand, drill-down)', snapshot.engagement?.cardInteractions, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('Dashboard loads', snapshot.engagement?.dashboardLoads, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('Average cards per dashboard', snapshot.engagement?.avgCardsPerDashboard, 3, (v) => String(v))
+  write('AI chat sessions initiated', snapshot.engagement?.chatSessions, 3, (v) => Number(v).toLocaleString('en-US'))
 
   // UX Funnel stages: value in column 3 (stage|basis|Value).
   write('1. Landing: users reaching the console', snapshot.funnel?.landing, 3, (v) => Number(v).toLocaleString('en-US'))
@@ -382,6 +409,18 @@ async function collectRanked(runReport, body, logger, label, sleepMs) {
   }
 }
 
+/** Run one parameter report and average its numeric param value weighted
+ *  by event count (see weightedParamAverage). */
+async function collectParamAverage(runReport, body, logger, label, sleepMs) {
+  try {
+    const response = await retryWithBackoff(() => runReport(body), logger, sleepMs)
+    return weightedParamAverage(rankByCount(response, { limit: REPORT_ROW_LIMIT }))
+  } catch (err) {
+    logger?.warn?.(`GA4 query failed for "${label}": ${err.message} — field keeps its placeholder`)
+    return null
+  }
+}
+
 /**
  * Collect the full GA4 snapshot. `runReport(body)` must return the GA4
  * Data API v1beta runReport response object (the real one comes from
@@ -464,14 +503,14 @@ export async function collectGa4Snapshot(runReport, logger = console, sleepMs) {
   snapshot.trafficSources = sourceResp ? rollupTrafficSources(rankByCount(sourceResp, { limit: 100 })) : null
 
   // -- Section 3: engagement, funnel, events --------------------------------
-  // "Dashboard loads" and "AI chat sessions initiated" are deliberately NOT
-  // collected: the console dashboard emits no load event (ksc_dashboard_viewed
-  // fires on route-leave duration flush, useAppSideEffects.tsx, and
-  // ksc_widget_loaded belongs to the standalone /widget MiniDashboard), and
-  // the AI chat UI (ChatPanel.tsx) emits no GA4 event at all. Querying a
-  // near-miss event (ksc_widget_loaded / ksc_session_start, a per-session
-  // install-method heartbeat) would misname what the row counts in CNCF
-  // incubation evidence; both rows keep _TBD_ until emitters exist.
+  // Dashboard loads / Average cards per dashboard come from
+  // ksc_dashboard_loaded (one event per dashboard render, carrying
+  // card_count); AI chat sessions from ksc_chat_session_started (one event
+  // per conversation, fired on its first user message). Both emitters
+  // landed in the same change as this collection; before them these rows
+  // had no measurable basis (ksc_dashboard_viewed counts route-leave
+  // flushes, ksc_widget_loaded belongs to the standalone /widget
+  // MiniDashboard, and the chat UIs emitted nothing).
   snapshot.engagement = {
     cardInteractions: await collectSum(
       runReport,
@@ -494,6 +533,27 @@ export async function collectGa4Snapshot(runReport, logger = console, sleepMs) {
       }),
       logger,
       'Card interactions',
+      sleepMs,
+    ),
+    dashboardLoads: await collectSum(
+      runReport,
+      eventCountBody('ksc_dashboard_loaded'),
+      logger,
+      'Dashboard loads',
+      sleepMs,
+    ),
+    avgCardsPerDashboard: await collectParamAverage(
+      runReport,
+      eventParamBody('ksc_dashboard_loaded', 'card_count'),
+      logger,
+      'Average cards per dashboard',
+      sleepMs,
+    ),
+    chatSessions: await collectSum(
+      runReport,
+      eventCountBody('ksc_chat_session_started'),
+      logger,
+      'AI chat sessions',
       sleepMs,
     ),
   }

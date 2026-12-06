@@ -32,6 +32,7 @@ import {
   renderRankedList,
   renderDuration,
   pct,
+  weightedParamAverage,
   rollupGeography,
   rollupTrafficSources,
   replaceTableRowValue,
@@ -239,6 +240,7 @@ const metricsDoc = [
   '|--------|--------|-------|',
   '| Dashboard loads | Last 30 days | _TBD_ |',
   '| Card interactions (expand, drill-down) | Last 30 days | _TBD_ |',
+  '| Average cards per dashboard | Last 30 days | _TBD_ |',
   '| AI chat sessions initiated | Last 30 days | _TBD_ |',
   '',
   '| Funnel stage | Query basis (GA4 event + parameter) | Value |',
@@ -310,7 +312,7 @@ const fullSnapshot = {
   },
   geography: { 'North America': 50, Europe: 30, 'Asia-Pacific': 15, Other: 5 },
   trafficSources: { Direct: 40, 'Organic search': 35, 'Referral (GitHub, CNCF)': 15, Social: 10 },
-  engagement: { cardInteractions: 4100 },
+  engagement: { cardInteractions: 4100, dashboardLoads: 8300, avgCardsPerDashboard: 6.4, chatSessions: 210 },
   funnel: { landing: 2100, agentConnect: 300, missionStarted: 120, missionCompleted: 60 },
   missions: {
     started: 400,
@@ -342,6 +344,9 @@ test('applyGa4Snapshot writes every GA4-defined field', () => {
     'Direct',
     'Organic search',
     'Card interactions (expand, drill-down)',
+    'Dashboard loads',
+    'Average cards per dashboard',
+    'AI chat sessions initiated',
     '1. Landing: users reaching the console',
     '2. Agent connect: users with ≥ 1 `ksc_agent_connected`',
     '3. First mission started',
@@ -378,7 +383,7 @@ test('applyGa4Snapshot skips unmeasured fields instead of writing n/a', () => {
     ...fullSnapshot,
     webAnalytics: { pageViews: 12345, uniqueVisitors: null, avgSessionDurationSec: null, topPages: null },
     geography: null,
-    engagement: { cardInteractions: null },
+    engagement: { cardInteractions: null, dashboardLoads: null, avgCardsPerDashboard: null, chatSessions: null },
   }
   const { text, changes } = applyGa4Snapshot(metricsDoc, partial)
   assert.ok(changes.includes('Page views'))
@@ -389,17 +394,54 @@ test('applyGa4Snapshot skips unmeasured fields instead of writing n/a', () => {
   assert.ok(text.includes('| Card interactions (expand, drill-down) | Last 30 days | _TBD_ |'))
 })
 
-test('applyGa4Snapshot never writes rows with no emitter, even from a stray snapshot value', () => {
-  // A stale or hand-built snapshot must not resurrect the two engagement
-  // rows whose GA4 queries were removed for measuring the wrong thing
-  // (#25328 review): the writer layer has no field for them at all.
-  const stray = { ...fullSnapshot, engagement: { dashboardLoads: 900, cardInteractions: 1, aiChatSessions: 5 } }
+test('applyGa4Snapshot never writes rows from snapshot keys the collector does not define', () => {
+  // A stale or hand-built snapshot must not fill engagement rows through
+  // misspelled keys: only the documented snapshot fields map to writers,
+  // so a stray key is silently inert.
+  const stray = { ...fullSnapshot, engagement: { cardInteractions: 4100, dashboardLoad: 900, chatSession: 5, avgCard: 7 } }
   const { text, changes } = applyGa4Snapshot(metricsDoc, stray)
   assert.ok(!changes.includes('Dashboard loads'))
+  assert.ok(!changes.includes('Average cards per dashboard'))
   assert.ok(!changes.includes('AI chat sessions initiated'))
   assert.ok(text.includes('| Dashboard loads | Last 30 days | _TBD_ |'))
   assert.ok(text.includes('| AI chat sessions initiated | Last 30 days | _TBD_ |'))
   assert.ok(changes.includes('Card interactions (expand, drill-down)'))
+})
+
+test('applyGa4Snapshot writes the three emitter-backed engagement rows', () => {
+  // ksc_dashboard_loaded / ksc_chat_session_started emitters landed with
+  // this collection: Dashboard loads (event sum), Average cards per
+  // dashboard (weighted card_count mean), AI chat sessions (event sum).
+  const snapshot = {
+    ...fullSnapshot,
+    engagement: {
+      cardInteractions: 4100,
+      dashboardLoads: 8300,
+      avgCardsPerDashboard: 6.4,
+      chatSessions: 210,
+    },
+  }
+  const { text, changes } = applyGa4Snapshot(metricsDoc, snapshot)
+  assert.ok(changes.includes('Dashboard loads'))
+  assert.ok(changes.includes('Average cards per dashboard'))
+  assert.ok(changes.includes('AI chat sessions initiated'))
+  assert.ok(text.includes('| Dashboard loads | Last 30 days | 8,300 |'))
+  assert.ok(text.includes('| Average cards per dashboard | Last 30 days | 6.4 |'))
+  assert.ok(text.includes('| AI chat sessions initiated | Last 30 days | 210 |'))
+})
+
+test('applyGa4Snapshot keeps the three engagement rows at _TBD_ when their queries failed', () => {
+  // A failed ksc_dashboard_loaded query is a null field, not a zero: the
+  // rows keep their placeholder rather than recording a fabricated
+  // measurement (the same contract as every other group).
+  const partial = { ...fullSnapshot, engagement: { cardInteractions: 4100, dashboardLoads: null, avgCardsPerDashboard: null, chatSessions: null } }
+  const { text, changes } = applyGa4Snapshot(metricsDoc, partial)
+  assert.ok(!changes.includes('Dashboard loads'))
+  assert.ok(!changes.includes('Average cards per dashboard'))
+  assert.ok(!changes.includes('AI chat sessions initiated'))
+  assert.ok(text.includes('| Dashboard loads | Last 30 days | _TBD_ |'))
+  assert.ok(text.includes('| Average cards per dashboard | Last 30 days | _TBD_ |'))
+  assert.ok(text.includes('| AI chat sessions initiated | Last 30 days | _TBD_ |'))
 })
 
 test('applyGa4Snapshot is idempotent on the same snapshot', () => {
@@ -482,24 +524,45 @@ test('collectGa4Snapshot returns 0 (measured) rather than null for a window with
   assert.equal(snapshot.missions.completionRatePct, null)
 })
 
-test('collectGa4Snapshot never queries the events that do not measure their doc row', async () => {
-  // "Dashboard loads" must not be filled from ksc_widget_loaded (the
-  // standalone /widget MiniDashboard, useMiniDashboard.ts:143) and "AI chat
-  // sessions initiated" must not be filled from ksc_session_start (a
-  // per-session install-method heartbeat from useVersionCheckCore.tsx:291,
-  // not a chat event) — both would misname what the row counts in the CNCF
-  // incubation evidence this doc exists to provide (#25328 review). The
-  // rows stay _TBD_ until real emitters exist, so their event names must
-  // never appear in any request body.
+test('collectGa4Snapshot queries the engagement rows from their own emitters, never a near-miss event', async () => {
+  // "Dashboard loads" is counted from ksc_dashboard_loaded (one event per
+  // console dashboard render) and "AI chat sessions initiated" from
+  // ksc_chat_session_started (one per conversation) — the emitters this
+  // change adds. The near-miss events stay banned: ksc_widget_loaded is
+  // the standalone /widget MiniDashboard event (useMiniDashboard.ts:143),
+  // not a console dashboard load, and ksc_session_start is a per-session
+  // install-method heartbeat (useVersionCheckCore.tsx:291), not a chat
+  // event — either would misname what the row counts in the CNCF
+  // incubation evidence this doc exists to provide (#25328 review).
   const bodies = []
   const runReport = async (body) => {
     bodies.push(body)
+    const dim = body.dimensions?.[0]?.name
+    const eventName = body.dimensionFilter?.andGroup?.expressions?.find(
+      (e) => e.filter?.fieldName === 'eventName',
+    )?.filter?.stringFilter?.value
+    if (dim === 'eventName' && eventName === 'ksc_dashboard_loaded') {
+      return ga4Response([{ dimensionValues: [{ value: eventName }], metricValues: [{ value: '8300' }] }])
+    }
+    if (dim === 'eventName' && eventName === 'ksc_chat_session_started') {
+      return ga4Response([{ dimensionValues: [{ value: eventName }], metricValues: [{ value: '210' }] }])
+    }
+    if (dim === 'customEvent:card_count') {
+      // 4000 loads with 6 cards, 2000 loads with 8 cards: mean = 6.66... -> 6.7
+      return ga4Response([
+        { dimensionValues: [{ value: '6' }], metricValues: [{ value: '4000' }] },
+        { dimensionValues: [{ value: '8' }], metricValues: [{ value: '2000' }] },
+      ])
+    }
     return ga4Response([])
   }
   const quiet = { warn: () => {} }
   const snapshot = await collectGa4Snapshot(runReport, quiet, () => Promise.resolve())
-  assert.ok(!('dashboardLoads' in snapshot.engagement), 'dashboardLoads must not be collected')
-  assert.ok(!('aiChatSessions' in snapshot.engagement), 'aiChatSessions must not be collected')
+  assert.ok('dashboardLoads' in snapshot.engagement, 'dashboardLoads is collected')
+  assert.ok('chatSessions' in snapshot.engagement, 'chatSessions is collected')
+  assert.equal(snapshot.engagement.dashboardLoads, 8300)
+  assert.equal(snapshot.engagement.chatSessions, 210)
+  assert.equal(snapshot.engagement.avgCardsPerDashboard, 6.7)
   const eventNames = bodies.flatMap((body) =>
     (body.dimensionFilter?.andGroup?.expressions ?? [])
       .map((e) => (e.filter?.fieldName === 'eventName' ? e.filter?.stringFilter?.value : null))
@@ -510,8 +573,30 @@ test('collectGa4Snapshot never queries the events that do not measure their doc 
       )
       .filter(Boolean),
   )
+  assert.ok(eventNames.includes('ksc_dashboard_loaded'), 'Dashboard loads comes from ksc_dashboard_loaded')
+  assert.ok(eventNames.includes('ksc_chat_session_started'), 'AI chat sessions comes from ksc_chat_session_started')
   assert.ok(!eventNames.includes('ksc_widget_loaded'), 'ksc_widget_loaded is the /widget MiniDashboard event, not a dashboard load')
   assert.ok(!eventNames.includes('ksc_session_start'), 'ksc_session_start is an install-method session heartbeat, not a chat event')
+})
+
+// ── weighted parameter average (Average cards per dashboard) ───────────────
+
+test('weightedParamAverage computes the event-count-weighted mean, one decimal', () => {
+  // 4000 events with card_count=6, 2000 with card_count=8:
+  // (6*4000 + 8*2000) / 6000 = 6.666... -> 6.7
+  assert.equal(weightedParamAverage([{ key: '6', count: 4000 }, { key: '8', count: 2000 }]), 6.7)
+})
+
+test('weightedParamAverage returns null over empty or non-finite rows', () => {
+  assert.equal(weightedParamAverage([]), null)
+  assert.equal(weightedParamAverage(null), null)
+  // GA4 sends "(not set)" for events that never carried the param.
+  assert.equal(weightedParamAverage([{ key: '(not set)', count: 10 }]), null)
+  assert.equal(weightedParamAverage([{ key: '6', count: 0 }]), null)
+})
+
+test('weightedParamAverage ignores negative and non-finite values rather than letting them poison the mean', () => {
+  assert.equal(weightedParamAverage([{ key: '6', count: 3 }, { key: '-4', count: 2 }, { key: 'Infinity', count: 1 }]), 6)
 })
 
 // ── doc fidelity: the real document carries every targeted row ──────────────
@@ -523,7 +608,7 @@ test('every writer row label exists in the real docs/ADOPTION-METRICS.md', async
     'Page views', 'Unique visitors', 'Average session duration', 'Top pages by views',
     'North America', 'Europe', 'Asia-Pacific', 'Other',
     'Direct', 'Organic search', 'Referral (GitHub, CNCF)', 'Social',
-    'Dashboard loads', 'Card interactions (expand, drill-down)', 'AI chat sessions initiated',
+    'Dashboard loads', 'Card interactions (expand, drill-down)', 'Average cards per dashboard', 'AI chat sessions initiated',
     '1. Landing: users reaching the console',
     '2. Agent connect: users with ≥ 1 `ksc_agent_connected`',
     '3. First mission started', '4. First mission completed',

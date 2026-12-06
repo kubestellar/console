@@ -72,6 +72,10 @@ import { useDashboardSensors } from './dashboardState.sensors'
 export function useDashboardState() {
   const [dashboard, setDashboard] = useState<DashboardData | null>(() => dashboardCache?.dashboard || null)
   const [isLoading, setIsLoading] = useState(false)
+  // True once the initial dashboard load has completed (including warm
+  // refreshes, which skip the loading skeleton): the card set shown after
+  // this point is the fetched one, not the locally seeded default.
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
   const isActiveDashboard = location.pathname === '/' || location.pathname === ''
@@ -332,6 +336,11 @@ export function useDashboardState() {
 
   const loadDashboard = useCallback(async (isBackground: boolean = false) => {
     await loadDashboardData(isBackground, { setIsLoading, setDashboard, setLocalCards, showToast, t })
+    // The initial load settles here even on a warm refresh (localCards is
+    // seeded non-empty, so isLoading never flips and the UI renders the
+    // seed set first). ksc_dashboard_loaded keys off this completion so
+    // its card_count reflects the loaded set, not the seed.
+    setHasLoadedOnce(true)
   }, [showToast, t])
 
   useEffect(() => {
@@ -562,6 +571,7 @@ export function useDashboardState() {
     isCustomized,
     isDragging,
     isFetching,
+    hasLoadedOnce,
     isLoading,
     isRefreshing,
     isWidgetExportOpen,
