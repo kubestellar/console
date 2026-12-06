@@ -19,13 +19,13 @@
 # lands - verified by mutation in #25365. This suite fails instead.
 #
 # Tests (against a sandbox copy, so the real tree is never mutated):
-#   1.  The real repo is FAILING today on purpose: every currently
-#       nonexistent label (area/widgets, criterion-feedback,
-#       ai-mission, community-improvement, new-mission) is named in
-#       the failure output. (Red-first landing: flip to "passes" once
-#       the literals are fixed or the labels are created. Until the
-#       workflow wiring lands from a workflows-capable lane, this
-#       suite is the runnable half of the gate.)
+#   1.  The real repo passes clean: the five known-dropped labels
+#       (area/widgets, criterion-feedback, ai-mission,
+#       community-improvement, new-mission) were fixed to existing
+#       labels, so a reintroduced nonexistent label fails both the
+#       checker and this test. (Until the workflow wiring lands from a
+#       workflows-capable lane, this suite is the runnable half of the
+#       gate.)
 #   2.  Sandbox clean state: a label-bearing URL whose labels are all
 #       allowlisted exits 0.
 #   3.  Class L: a URL naming an unlisted label fails and the label
@@ -155,25 +155,19 @@ echo ""
 echo "issue-labels guard (console#25365)"
 echo ""
 
-# --- 1. The REAL repo names every currently-nonexistent label -----------------
+# --- 1. The REAL repo passes clean ---------------------------------------------
 
 REAL_OUT="$( cd "$REPO_ROOT" && bash "$CHECKER" 2>&1 )"; REAL_RC=$?
-# Red-first landing state: main still ships the five known-dropped
-# labels, so the check fails and names them. When the literals are
-# fixed (or the labels created and allowlisted), flip this test to
-# expect rc=0.
-MISSING_LABELS="area/widgets criterion-feedback ai-mission community-improvement new-mission"
-ALL_NAMED=1
-for label in $MISSING_LABELS; do
-  if ! echo "$REAL_OUT" | grep -q "'$label'"; then
-    ALL_NAMED=0
-  fi
-done
-if [ "$REAL_RC" -eq 1 ] && [ "$ALL_NAMED" -eq 1 ]; then
-  pass "the real repo fails today, naming every known-dropped label (red-first; flip when fixed)"
+# Landed state: the five known-dropped labels (area/widgets,
+# criterion-feedback, ai-mission, community-improvement, new-mission)
+# were fixed to labels that exist in #25365's remainder PR, so the
+# real tree passes. The check must STAY green: a reintroduced
+# nonexistent label fails both the checker and this test.
+if [ "$REAL_RC" -eq 0 ] && echo "$REAL_OUT" | grep -q "OK"; then
+  pass "the real repo passes clean (flipped from red-first when the literals were fixed)"
 else
-  fail "the real repo names every known-dropped label" \
-    "rc=$REAL_RC all_named=$ALL_NAMED; output: $(echo "$REAL_OUT" | head -6 | tr '\n' ' ')"
+  fail "the real repo passes clean" \
+    "rc=$REAL_RC; output: $(echo "$REAL_OUT" | head -6 | tr '\n' ' ')"
 fi
 
 # --- 2. Sandbox clean state ----------------------------------------------------

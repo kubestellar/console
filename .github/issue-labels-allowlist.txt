@@ -29,7 +29,6 @@
 # repos/<repo>/labels --paginate against the target repositories.
 
 kubestellar/console acmm
-kubestellar/console bonus-points
 kubestellar/console kind/bug
 kubestellar/console kind/feature
 kubestellar/console-kb community
