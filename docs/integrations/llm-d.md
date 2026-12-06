@@ -59,7 +59,7 @@ Each discovered stack is identified as `namespace@cluster`, carries its componen
 
 **Live metrics** (`web/src/hooks/usePrometheusMetrics.ts`) poll vLLM Prometheus metrics through the kc-agent `/prometheus/query` proxy: `vllm:kv_cache_usage_perc`, `vllm:num_requests_running`, `vllm:num_requests_waiting`, token throughput, TTFT p50, and inter-token latency p50. These feed the KV-cache gauges, the flow diagram, and the P/D disaggregation views.
 
-**Benchmark data** (`web/src/hooks/useBenchmarkData.ts`) streams published benchmark reports over SSE from the backend; cards fall back to demo data when the stream is unavailable.
+**Benchmark data** (`web/src/hooks/useBenchmarkData.ts`) streams published benchmark reports over SSE from the backend, with a non-streaming REST endpoint (`/api/benchmarks/reports`) as a secondary fetch path. There is no live-to-demo fallback: in demo mode the cards render built-in demo reports, while in live mode, if both paths yield no reports, the cards show an empty/loading state rather than demo data (#3328).
 
 ---
 
