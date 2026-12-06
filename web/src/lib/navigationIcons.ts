@@ -31,6 +31,7 @@ export const NAVIGATION_ICONS: Record<string, string> = {
   'deployments': 'Layers',
   'events': 'Activity',
   'gitops': 'GitBranch',
+  'drasi': 'Zap',
   'gpu-reservations': 'Cpu',
   'karmada-ops': 'Globe',
   'helm': 'Package',
