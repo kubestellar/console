@@ -30,6 +30,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/ArgoCDApplications.md](components/ArgoCDApplications.md) | Component reference for the ArgoCD Applications (GitOps) dashboard card. |
 | [components/ClusterHealth.md](components/ClusterHealth.md) | Component reference for the Cluster Health dashboard card. |
 | [components/DrasiReactiveGraph.md](components/DrasiReactiveGraph.md) | Component reference for the Drasi Reactive Graph (Drasi suite) dashboard card. |
+| [components/EPPRouting.md](components/EPPRouting.md) | Component reference for the EPP Routing card. |
 | [components/FluxStatus.md](components/FluxStatus.md) | Component reference for the Flux Status (Flux CD GitOps suite) dashboard card. |
 | [components/GITHUB_ACTIVITY_CARD.md](components/GITHUB_ACTIVITY_CARD.md) | Design and implementation notes for the GitHub Activity card. |
 | [components/GPUOverview.md](components/GPUOverview.md) | Component reference for the GPU Overview (GPU Reservations suite) dashboard card. |
