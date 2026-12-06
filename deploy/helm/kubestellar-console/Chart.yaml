@@ -23,9 +23,9 @@ maintainers:
     url: https://github.com/clubanderson
 annotations:
   artifacthub.io/description: >-
-    Kubernetes dashboard with 30+ dashboards, 150+ monitoring cards,
-    AI-guided install missions for 186 CNCF projects, and an AI mission
-    explorer. Connects to live clusters via kubeconfig.
+    Kubernetes dashboard with 59 dashboards, 356 monitoring cards, and
+    AI-guided install missions covering 276 installers for 260 CNCF
+    projects. Connects to live clusters via kubeconfig.
   artifacthub.io/license: Apache-2.0
   artifacthub.io/links: |
     - name: Website
