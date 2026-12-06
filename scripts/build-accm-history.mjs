@@ -23,6 +23,8 @@
  * dataset fresh. See .github/workflows/accm-history-update.yml.
  */
 
+import { fileURLToPath } from "node:url";
+
 const REPO = "kubestellar/console";
 const GITHUB_API = "https://api.github.com";
 
@@ -52,18 +54,24 @@ const CI_WORKFLOWS = {
 };
 /** Maximum CI runs to fetch per workflow (paginated). */
 const MAX_CI_PAGES = 30;
+/**
+ * Page size for the workflow-list lookup. The default listing returns only
+ * the first 30 workflows and the repo has 114 — "Coverage Suite" and
+ * "Nightly Compliance & Perf" both sit beyond page 1, which is why the CI
+ * pass-rate chart showed all-zero data for months while every daily run
+ * stayed green (console#25343).
+ */
+const WORKFLOW_LIST_PER_PAGE = 100;
+/** Hard cap on workflow-list pages; 114 workflows today, so 3 pages is generous. */
+const MAX_WORKFLOW_LIST_PAGES = 10;
 
 const TOKEN = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || "";
-if (!TOKEN) {
-  console.error("ERROR: GH_TOKEN or GITHUB_TOKEN must be set");
-  process.exit(1);
-}
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-function isoWeek(date) {
+export function isoWeek(date) {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
   const dayNum = d.getUTCDay() || 7;
   d.setUTCDate(d.getUTCDate() + 4 - dayNum);
@@ -73,7 +81,7 @@ function isoWeek(date) {
 }
 
 /** All ISO week strings between two dates inclusive (in chronological order). */
-function weeksBetween(startDate, endDate) {
+export function weeksBetween(startDate, endDate) {
   const weeks = [];
   const seen = new Set();
   const cursor = new Date(startDate);
@@ -96,7 +104,7 @@ const SLICE_DAYS = 7;
 /** Yields [start, end] date pairs covering each SLICE_DAYS-day window from
  *  startDate to endDate inclusive. Each slice is small enough to stay under
  *  the 1000-result GitHub Search hard cap even on the busiest weeks. */
-function* dateSlices(startDate, endDate) {
+export function* dateSlices(startDate, endDate) {
   let cursor = new Date(startDate);
   while (cursor <= endDate) {
     const sliceStart = new Date(cursor);
@@ -109,7 +117,7 @@ function* dateSlices(startDate, endDate) {
   }
 }
 
-function ymd(d) {
+export function ymd(d) {
   return d.toISOString().split("T")[0];
 }
 
@@ -224,14 +232,17 @@ async function fetchAllIssues(startDate, endDate) {
 }
 
 async function fetchCIWorkflowRuns(workflowName) {
-  const listUrl = `${GITHUB_API}/repos/${REPO}/actions/workflows`;
-  const list = await ghFetch(listUrl);
-  const workflow = (list.workflows || []).find(
-    (w) => w.name.toLowerCase() === workflowName.toLowerCase(),
-  );
+  const workflow = await findWorkflowByName(workflowName);
   if (!workflow) {
-    process.stderr.write(`  Workflow not found: ${workflowName}\n`);
-    return [];
+    // Hard failure, not a silent empty chart: before #25343 this returned []
+    // when the name was missing from page 1 of the workflow list, the daily
+    // run stayed green, and the public gist recorded rate 0 for every week.
+    throw new Error(
+      `CI workflow "${workflowName}" not found in ${REPO} after ` +
+        `${MAX_WORKFLOW_LIST_PAGES} page(s) of the workflow list — the ` +
+        `CI pass-rate chart would be silently empty. Check the workflow ` +
+        `name (renamed? deleted?) or the workflow-list pagination.`,
+    );
   }
   const runs = [];
   for (let page = 1; page <= MAX_CI_PAGES; page++) {
@@ -250,17 +261,44 @@ async function fetchCIWorkflowRuns(workflowName) {
   }));
 }
 
+/**
+ * Find a workflow by exact (case-insensitive) name across every page of the
+ * repository's workflow list. The unpaginated listing returns only the
+ * first 30 workflows (GitHub's default per_page for this endpoint) and the
+ * repo holds 114, so both CI_WORKFLOWS entries live on later pages — the
+ * lookup that read only page 1 is the root cause of #25343.
+ *
+ * `fetchJson` is injectable so the node:test suite can drive the pagination
+ * with a synthetic >100-workflow list and no network; the default is the
+ * same `ghFetch` every other fetcher here uses.
+ */
+export async function findWorkflowByName(workflowName, fetchJson = ghFetch) {
+  const wanted = workflowName.toLowerCase();
+  for (let page = 1; page <= MAX_WORKFLOW_LIST_PAGES; page++) {
+    const listUrl =
+      `${GITHUB_API}/repos/${REPO}/actions/workflows` +
+      `?per_page=${WORKFLOW_LIST_PER_PAGE}&page=${page}`;
+    const list = await fetchJson(listUrl);
+    const workflows = list.workflows || [];
+    const match = workflows.find((w) => (w.name || "").toLowerCase() === wanted);
+    if (match) return match;
+    if (workflows.length < WORKFLOW_LIST_PER_PAGE) return null;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // Aggregation — same logic as analytics-accm.mts
 // ---------------------------------------------------------------------------
 
-function isAIContribution(labels, author) {
+export function isAIContribution(labels, author) {
   if (AI_AUTHORS.has(author)) return true;
   if (author && author.endsWith("[bot]")) return true;
   return (labels || []).some((l) => l.name === AI_LABEL);
 }
 
-function aggregateWeeklyActivity(prs, issues, weeks) {
+export function aggregateWeeklyActivity(prs, issues, weeks) {
   const buckets = new Map();
   for (const week of weeks) {
     buckets.set(week, {
@@ -320,7 +358,7 @@ function aggregateWeeklyActivity(prs, issues, weeks) {
   return weeks.map((w) => buckets.get(w));
 }
 
-function aggregateCIPassRates(coverageRuns, nightlyRuns, weeks) {
+export function aggregateCIPassRates(coverageRuns, nightlyRuns, weeks) {
   function bucket(runs) {
     const m = new Map();
     for (const w of weeks) m.set(w, { total: 0, passed: 0, rate: 0 });
@@ -343,7 +381,7 @@ function aggregateCIPassRates(coverageRuns, nightlyRuns, weeks) {
   }));
 }
 
-function aggregateContributorGrowth(prs, issues, weeks) {
+export function aggregateContributorGrowth(prs, issues, weeks) {
   const allContributors = new Set();
   const firstSeenByUser = new Map();
 
@@ -378,7 +416,7 @@ function aggregateContributorGrowth(prs, issues, weeks) {
 // Main
 // ---------------------------------------------------------------------------
 
-async function main() {
+export async function main() {
   const start = new Date(`${PROJECT_START_DATE}T00:00:00Z`);
   const end = new Date();
   const weeks = weeksBetween(start, end);
@@ -413,7 +451,17 @@ async function main() {
   process.stderr.write(`Done. ${weeks.length} weeks, ${prs.length} PRs, ${issues.length} issues, ${contributorGrowth.total} contributors.\n`);
 }
 
-main().catch((err) => {
-  console.error("FATAL:", err);
-  process.exit(1);
-});
+// Only run main() when this file is invoked directly as a script.
+// Under `import` (the node:test suite), skip execution so the pure helpers
+// above can be tested without a token or any network access — same guard
+// shape as scripts/gen-rewards-types.mjs and scripts/collect-adoption-metrics.mjs.
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  if (!TOKEN) {
+    console.error("ERROR: GH_TOKEN or GITHUB_TOKEN must be set");
+    process.exit(1);
+  }
+  main().catch((err) => {
+    console.error("FATAL:", err);
+    process.exit(1);
+  });
+}
