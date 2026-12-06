@@ -1,0 +1,1 @@
+- Fixed the marketplace runtime reconcile skipping `cncf-nats` and `cncf-cilium`: both card types (`nats_status`, `cilium_status`) are registered but their registry ids were absent from `MARKETPLACE_TO_CARD_TYPE`, so a help-wanted registry entry for either stayed flagged help-wanted in the UI even though the card renders.
