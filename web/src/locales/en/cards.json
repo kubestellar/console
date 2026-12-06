@@ -1552,6 +1552,7 @@
     "kagentiEmptyDescription": "Install the kagenti-operator to deploy AI agents on your clusters"
   },
   "kagent": {
+    "overview": "Overview",
     "agents": "Agents",
     "toolServers": "Tool Servers",
     "modelConfigs": "Model Configs",
