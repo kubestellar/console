@@ -12,13 +12,16 @@ The EPP Routing card shows the routing topology between incoming requests, the e
   - `useCardDemoState` and `useReportCardDataState` supply demo-mode state and report the card data state.
   - `usePrometheusMetrics` supplies per-pod `kvCacheUsage` and `throughputTps` values when the selected stack provides pod names.
   - `useCardExpanded` supplies the expanded-mode layout state.
+- **Rendering**: `EPPRoutingMetrics.Sparkline.tsx` renders the recent metric history shown in the selected-node detail panel.
 - **Provider Priority**: The card reads the selected stack from `StackContext`, uses the built-in demo topology only when demo mode is active and no stack is selected, and reads per-pod metrics from Prometheus when a pod mapping is available.
 
 The `LLMdStack` type comes from `useStackDiscovery`, and the selected stack instance is read from `StackContext`.
 
-## Props / Configuration
+## State / Configuration
 
-| Prop | Type | Default | Description |
+The entries below are read from context or stored in the hook's local state, not passed as React props. The exported `EPPRouting` component itself accepts no props.
+
+| Setting | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `props` | `none` | `not applicable` | The exported `EPPRouting` component accepts no props and renders `EPPRoutingContent` directly. |
 | `selectedStack` | `LLMdStack \| null` | `null` | The card reads the selected stack from `StackContext` and builds live topology nodes from that value. |
