@@ -11,6 +11,16 @@
 
 SHELL := /bin/bash
 
+# Exact version pins for CI-invoked npx fetches (duplication-check target;
+# issue #25319). There is no root package.json, so `npx --yes jscpd`
+# resolves whatever the registry serves as `latest` each run — the gate is
+# then neither reproducible against .jscpd.json's threshold nor safe from a
+# compromised or re-tagged upstream release executing in CI. The same class
+# was pinned in kubestellar/console-marketplace scripts/jscpd-ratchet.mjs
+# (JSCPD_VERSION 5.4.3). Bump deliberately, re-checking the duplication
+# report on the same commit before and after.
+JSCPD_VERSION := 5.4.3
+
 # GA4 Measurement Protocol — anonymous "make update" tracking
 # The API secret and Measurement ID are non-sensitive (client-side analytics).
 # No PII is collected; only a random client ID and the event name.
@@ -71,7 +81,7 @@ dashboard-lint:
 ## .github/workflows/duplication-check.yml (kubestellar/console#24660); run
 ## locally before a refactor PR to confirm a dedup lowers the clone count.
 duplication-check:
-	npx --yes jscpd --config .jscpd.json
+	npx --yes jscpd@$(JSCPD_VERSION) --config .jscpd.json
 
 ## check-root-hygiene: Fail if a tracked top-level file is not on the root
 ## allowlist in scripts/check-root-files.sh (stray scratch files, #24753). Not

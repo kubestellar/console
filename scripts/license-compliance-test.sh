@@ -9,7 +9,7 @@
 # Prerequisites:
 #   - Node.js and npm installed
 #   - Go installed
-#   - license-checker will be auto-installed via npx
+#   - license-checker@LICENSE_CHECKER_VERSION will be fetched via npx
 #   - go-licenses will be auto-installed if missing
 #
 # Output:
@@ -56,6 +56,15 @@ echo ""
 # Note: Use word boundaries (\b) for Unlicense to avoid matching npm's UNLICENSED
 BLOCKED_LICENSES="GPL-3.0|AGPL-3.0|AGPL-1.0|GPL-3.0-only|GPL-3.0-or-later|AGPL-3.0-only|AGPL-3.0-or-later|SSPL|BSL"
 
+# Exact version pin for the npx fetch below (issue #25319): license-checker
+# is absent from web/package-lock.json (the only lockfile), so a bare
+# `npx --yes license-checker` resolves whatever the registry serves as
+# `latest` each run and executes it in CI (nightly-test-suite.yml runs this
+# script via run-all-tests.sh). Pinning keeps the audit reproducible and
+# stops a re-tagged or compromised upstream release from running. Bump
+# deliberately and re-check the report on the same tree before and after.
+LICENSE_CHECKER_VERSION="25.0.1"
+
 NPM_STATUS="pass"
 NPM_TOTAL=0
 NPM_FLAGGED=0
@@ -73,7 +82,7 @@ if [ -d "web" ] && [ -f "web/package.json" ]; then
   cd web
   LICENSE_OUTPUT="$TMPDIR_LIC/npm-licenses.json"
 
-  npx --yes license-checker --json --production > "$LICENSE_OUTPUT" 2>/dev/null || true
+  npx --yes "license-checker@${LICENSE_CHECKER_VERSION}" --json --production > "$LICENSE_OUTPUT" 2>/dev/null || true
 
   NPM_TOTAL=$(python3 -c "
 import json
