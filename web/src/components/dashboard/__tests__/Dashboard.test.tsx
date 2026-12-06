@@ -130,7 +130,16 @@ vi.mock('../../cards/cardRegistry', () => ({
 }))
 
 vi.mock('../../../config/routes', () => ({
-  ROUTES: { CLUSTERS: '/clusters', NAMESPACES: '/namespaces', ALERTS: '/alerts' },
+  // HOME and CUSTOM_DASHBOARD are needed by pathToDashboardId, which
+  // DashboardView uses to derive the dashboard id for the
+  // ksc_dashboard_loaded analytics event.
+  ROUTES: {
+    HOME: '/',
+    CLUSTERS: '/clusters',
+    NAMESPACES: '/namespaces',
+    ALERTS: '/alerts',
+    CUSTOM_DASHBOARD: '/custom-dashboard/:id',
+  },
 }))
 
 vi.mock('../../../config/dashboards', () => ({

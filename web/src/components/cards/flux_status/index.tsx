@@ -12,10 +12,14 @@ function ResourceSection({
   title,
   icon,
   items,
+  showKind = false,
 }: {
   title: string
   icon: React.ReactNode
   items: FluxResourceStatus[]
+  /** Show the kind chip per item — used for the Sources section, which mixes
+   *  GitRepository, HelmRepository, OCIRepository, and Bucket kinds. */
+  showKind?: boolean
 }) {
   const { t } = useTranslation('cards')
 
@@ -45,6 +49,11 @@ function ResourceSection({
                     <AlertTriangle className="w-3.5 h-3.5 text-yellow-400 shrink-0" />
                   )}
                   <span className="text-xs font-medium truncate">{item.name}</span>
+                  {showKind && (
+                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-secondary shrink-0 text-muted-foreground">
+                      {item.kind}
+                    </span>
+                  )}
                 </div>
                 <span
                   className={`text-xs px-1.5 py-0.5 rounded-full shrink-0 ${
@@ -160,6 +169,7 @@ export function FluxStatus() {
           title={t('fluxStatus.sectionSources')}
           icon={<GitBranch className="w-4 h-4 text-cyan-400" />}
           items={data.resources.sources}
+          showKind
         />
         <ResourceSection
           title={t('fluxStatus.sectionKustomizations')}

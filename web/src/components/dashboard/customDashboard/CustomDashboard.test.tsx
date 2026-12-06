@@ -1,6 +1,11 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+
+vi.mock('../../../lib/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/analytics')>()),
+  emitDashboardLoaded: vi.fn(),
+}))
 
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
@@ -58,6 +63,8 @@ vi.mock('./DashboardDeleteModal', () => ({ DashboardDeleteModal: () => <div data
 vi.mock('./CardGrid', () => ({ CardGrid: () => <div data-testid="card-grid" /> }))
 
 import { CustomDashboard } from './CustomDashboard'
+import { emitDashboardLoaded } from '../../../lib/analytics'
+import { runInteractionListeners, setUserHasInteracted } from '../../../lib/analytics-core-state'
 
 const baseDashboardData = {
   dashboard: { name: 'My Dashboard' },
@@ -94,6 +101,11 @@ const baseDashboardData = {
 }
 
 describe('CustomDashboard Component', () => {
+  beforeEach(() => {
+    vi.mocked(emitDashboardLoaded).mockClear()
+    setUserHasInteracted(false)
+  })
+
   it('exports CustomDashboard component', () => {
     expect(CustomDashboard).toBeDefined()
     expect(typeof CustomDashboard).toBe('function')
@@ -106,6 +118,30 @@ describe('CustomDashboard Component', () => {
 
     expect(screen.queryByTestId('dashboard-header')).not.toBeInTheDocument()
     expect(screen.queryByTestId('card-grid')).not.toBeInTheDocument()
+    // The skeleton phase is not a dashboard load: nothing is emitted yet.
+    expect(emitDashboardLoaded).not.toHaveBeenCalled()
+  })
+
+  it('emits ksc_dashboard_loaded once the custom dashboard settles and the gate opens, flagged custom', () => {
+    useDashboardData.mockReturnValue({
+      ...baseDashboardData,
+      cards: [
+        { id: 'card-1', card_type: 'cluster_health', config: {}, position: { x: 0, y: 0, w: 4, h: 2 } },
+        { id: 'card-2', card_type: 'event_stream', config: {}, position: { x: 4, y: 0, w: 4, h: 2 } },
+      ],
+    })
+
+    render(<MemoryRouter><CustomDashboard /></MemoryRouter>)
+
+    expect(screen.getByTestId('card-grid')).toBeVisible()
+    // Settled but pre-interaction (a direct landing on the route): the
+    // event is held, not dropped.
+    expect(emitDashboardLoaded).not.toHaveBeenCalled()
+
+    setUserHasInteracted(true)
+    runInteractionListeners()
+    expect(emitDashboardLoaded).toHaveBeenCalledTimes(1)
+    expect(emitDashboardLoaded).toHaveBeenCalledWith('custom-dash-1', 2, true)
   })
 
   it('renders the dashboard header with the dashboard name once loaded', () => {

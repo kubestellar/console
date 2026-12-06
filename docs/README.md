@@ -28,12 +28,14 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/ActiveAlerts.md](components/ActiveAlerts.md) | Component reference for the Active Alerts dashboard card. |
 | [components/ClusterHealth.md](components/ClusterHealth.md) | Component reference for the Cluster Health dashboard card. |
 | [components/GITHUB_ACTIVITY_CARD.md](components/GITHUB_ACTIVITY_CARD.md) | Design and implementation notes for the GitHub Activity card. |
+| [components/KVCacheMonitor.md](components/KVCacheMonitor.md) | Component reference for the KV Cache Monitor (llm-d) dashboard card. |
 | [components/TEMPLATE.md](components/TEMPLATE.md) | Template for writing new component documentation pages. |
 | [components/component-criteria.md](components/component-criteria.md) | Defines the criteria and review checklist for dashboard components. |
 | [change-classification.md](change-classification.md) | Defines risk tiers for console changes to guide autonomous agent operations and governance boundaries. |
 | [CENTRALIZATION_GUIDE.md](CENTRALIZATION_GUIDE.md) | Patterns for using centralized utilities instead of repeating common code patterns. |
 | [plans/PLUGIN-ARCHITECTURE-RFC.md](plans/PLUGIN-ARCHITECTURE-RFC.md) | RFC defining plugin scope, extension points, security constraints, and phased rollout. |
 | [plans/GITOPS-INTEGRATION-RFC.md](plans/GITOPS-INTEGRATION-RFC.md) | Concrete mid-term RFC for Flux + Argo CD integration, declarative Console config, and Mission Control deep links. |
+| [plans/GITOPS-TRACK2-CONSOLECONFIG-CONTRACT.md](plans/GITOPS-TRACK2-CONSOLECONFIG-CONTRACT.md) | Track 2's `ConsoleConfiguration` CRD schema decision and reconciliation contract (precedence, secret rejection, read RBAC). |
 | [plans/PR-TRIAGE-SLA.md](plans/PR-TRIAGE-SLA.md) | Proposed review and Auto-QA triage SLA for `ai-needs-human` PRs and issues. |
 | [plans/UNIFIED-DEMO-SKELETON-PLAN.md](plans/UNIFIED-DEMO-SKELETON-PLAN.md) | Implementation plan for the unified demo-data and loading-skeleton system. |
 | [plans/CNCF-INCUBATION-READINESS.md](plans/CNCF-INCUBATION-READINESS.md) | Criterion-by-criterion checklist of CNCF Incubating requirements with current status and trackers. |
@@ -58,6 +60,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [integrations/argocd.md](integrations/argocd.md) | Integration guide for running the console with Argo CD workflows. |
 | [integrations/drasi.md](integrations/drasi.md) | Integration guide for the Drasi reactive-pipeline card suite, connection modes, and code pointers. |
 | [integrations/flux.md](integrations/flux.md) | Partner-facing integration guide for the console's Flux GitOps observability coverage (#18689). |
+| [integrations/kagent.md](integrations/kagent.md) | Partner-facing integration guide for the kagent agent-fleet card suite, the kagent.dev CRDs it reads, and code pointers. |
 | [integrations/kagenti-tool-integration.md](integrations/kagenti-tool-integration.md) | Explains Kagenti tool integration and cluster context injection. |
 | [integrations/llm-d.md](integrations/llm-d.md) | Integration guide for the llm-d inference-serving monitoring suite, data sources, and code pointers. |
 | [kagenti-deployment-guide.md](kagenti-deployment-guide.md) | Deployment guide for Kagenti controller and agent topologies. |
@@ -99,5 +102,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [cncf-insights/2026-05-27.md](cncf-insights/2026-05-27.md) | Snapshot report of CNCF landscape intelligence from 2026-05-27. |
 | [conference-proposals/kubecon-eu-2027.md](conference-proposals/kubecon-eu-2027.md) | Session-proposal draft for KubeCon + CloudNativeCon Europe 2027 (#25281). |
 | [conference-proposals/kubecon-na-2025.md](conference-proposals/kubecon-na-2025.md) | Session-proposal drafts for KubeCon + CloudNativeCon NA 2025 (#18649). |
+| [outreach/README.md](outreach/README.md) | Index of ready-to-paste outreach campaign templates and who may send them. |
+| [outreach/adopter-tier-followup-template.md](outreach/adopter-tier-followup-template.md) | Message template for the adopter depth-tier follow-up campaign (#25280). |
 | [console-marketplace](https://github.com/kubestellar/console-marketplace) | Community contribution hub for dashboard exports, card presets, and themes. |
 | [security/SELF-ASSESSMENT.md](security/SELF-ASSESSMENT.md) | Project security self-assessment and related review notes. |

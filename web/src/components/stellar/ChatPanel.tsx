@@ -5,6 +5,7 @@ import { ProviderSelector } from './ProviderSelector'
 import type { ProviderSession, StellarObservation } from '../../types/stellar'
 import { TextArea } from '../ui/TextArea'
 import { localAgentChat } from '../../lib/localAgentChat'
+import { emitChatSessionStarted } from '../../lib/analytics'
 import { ProactiveNudge } from './ProactiveNudge'
 import { CatchUpBanner } from './CatchUpBanner'
 import type { CatchUpState } from '../../hooks/useStellar'
@@ -65,6 +66,10 @@ export function ChatPanel({
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [localPendingAction, setLocalPendingAction] = useState<PendingAction | null>(null)
+  // Tracks whether this conversation already fired its session-started
+  // event; reset by the clear button (msgs back to welcome-only) and by
+  // remount, so the next first message starts a new session.
+  const chatSessionEmittedRef = useRef(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const textRef = useRef<HTMLTextAreaElement | null>(null)
   const abortControllerRef = useRef<AbortController | null>(null)
@@ -105,6 +110,12 @@ export function ChatPanel({
     setInput('')
     setBusy(true)
     setLocalPendingAction(null)
+    // ksc_chat_session_started: one event per conversation, on its first
+    // user message (the clear button and a fresh mount both reset it).
+    if (!chatSessionEmittedRef.current) {
+      chatSessionEmittedRef.current = true
+      emitChatSessionStarted('stellar', providerSession?.provider || 'unknown')
+    }
     const userMsg: Msg = { id: crypto.randomUUID(), role: 'user', content: prompt, ts: new Date() }
     const loadMsg: Msg = { id: crypto.randomUUID(), role: 'stellar', content: '', ts: new Date(), loading: true }
     setMsgs(prev => [...prev, userMsg, loadMsg])
@@ -226,7 +237,14 @@ export function ChatPanel({
         </span>
         <div style={FLEX_SPACER_STYLE} />
         <ProviderSelector session={providerSession} onSelect={onProviderChange} />
-        <button className="text-xs" onClick={() => setMsgs([WELCOME])} style={CLEAR_BUTTON_STYLE}>clear</button>
+        <button
+          className="text-xs"
+          onClick={() => {
+            chatSessionEmittedRef.current = false
+            setMsgs([WELCOME])
+          }}
+          style={CLEAR_BUTTON_STYLE}
+        >clear</button>
       </div>
 
       <div

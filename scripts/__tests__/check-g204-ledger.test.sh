@@ -185,6 +185,29 @@ else
   fail "missing ledger file exits 2" "rc=$RC out=$OUT"
 fi
 
+# --- hostile file name cannot plant live markdown in the step summary -----
+# A directory name carrying backtick/bracket/paren/angle-bracket bytes is a
+# legal git path, and the exec-site ledger renders file:line paths into
+# $GITHUB_STEP_SUMMARY. The renderer must escape them (console#25337) so the
+# run Summary page shows the literal path instead of a live link.
+T="$WORK/hostile"
+mkdir -p "$T/scripts" "$T/pkg"
+cp "$SUT" "$T/scripts/check-g204-ledger.sh"
+cp "${SCRIPT_DIR}/lib_md_escape.sh" "$T/scripts/lib_md_escape.sh"
+EVIL='weird`[n](evil.example)<b>'
+mkdir -p "$T/pkg/$EVIL"
+printf 'package p\nimport "os/exec"\nfunc f() { exec.Command("ls") }\n' > "$T/pkg/$EVIL/exec.go"
+printf '# empty ledger\n' > "$T/ledger.txt"
+OUT="$(cd "$T" && GITHUB_STEP_SUMMARY="$T/summary.md" bash scripts/check-g204-ledger.sh ledger.txt pkg --strict 2>&1)" && RC=0 || RC=$?
+SUMMARY="$(cat "$T/summary.md" 2>/dev/null || true)"
+if [ "$RC" = "1" ] \
+  && grep -q 'weird&#96;&#91;n&#93;(evil.example)&lt;b&gt;/exec.go:3' <<< "$SUMMARY" \
+  && ! grep -qF '`[n]' <<< "$SUMMARY"; then
+  pass "hostile directory name renders escaped (no live link syntax in the summary)"
+else
+  fail "hostile directory name renders escaped" "rc=$RC summary=$SUMMARY"
+fi
+
 echo ""
 echo "check-g204-ledger: ${TESTS_PASSED}/${TESTS_RUN} passed, ${TESTS_FAILED} failed"
 if [ "$TESTS_FAILED" -gt 0 ]; then

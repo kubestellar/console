@@ -1,6 +1,6 @@
 # KubeCon NA 2025 — Session Proposal Drafts
 
-> *Draft for review and submission — see issue #18649*
+> *Draft for review and submission — filed from issue #18649 (closed; the CFP window passed with no recorded submission). Superseded by the [KubeCon EU 2027 proposal](kubecon-eu-2027.md), whose submission is tracked in issue #25315.*
 > *KubeCon + CloudNativeCon NA 2025, Atlanta, GA, November 2025*
 > *CFP typically closes: late June / early July*
 
@@ -92,7 +92,7 @@ We'll also discuss the architectural choices — why Karmada uses a pull model f
 - [ ] Prepare demo environment (console.kubestellar.io is sufficient for Options A and B)
 - [ ] For Option C: contact Karmada maintainers via `#karmada` CNCF Slack
 - [ ] Submit at `sessionize.com/kubecon-cloudnativecon-na-2025` (URL TBC — verify official CFP URL)
-- [ ] Share submission confirmation in issue #18649
+- [x] ~~Share submission confirmation in issue #18649~~ — superseded: the EU 2027 submission is tracked in issue #25315
 
 ---
 

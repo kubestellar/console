@@ -31,6 +31,12 @@
 
 set -euo pipefail
 
+# Shared markdown escaper for the $GITHUB_STEP_SUMMARY renderer below:
+# MISSING/STALE entries interpolate PR-controlled file:line paths, which a
+# hostile directory or file name can turn into live link syntax on the run
+# Summary page (console#25337).
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib_md_escape.sh"
+
 STRICT="${STRICT:-0}"
 ARGS=()
 for arg in "$@"; do
@@ -150,10 +156,19 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     echo "**${MISSING_COUNT}** missing, **${STALE_COUNT}** stale entrie(s) in \`${LEDGER_FILE}\`:"
     echo ""
     if [ -n "$MISSING" ]; then
-      printf '%s' "$MISSING" | sed 's/^/- missing `/; s/$/`/'
+      # Each entry escaped at the renderer boundary (console#25337): the
+      # file:line path is PR-controlled, and the backtick wrapper alone
+      # does not stop a name carrying ` or [ from breaking out of it.
+      while IFS= read -r entry; do
+        [ -z "$entry" ] && continue
+        printf '%s\n' "- missing \`$(md_escape_field "$entry")\`"
+      done <<< "$MISSING"
     fi
     if [ -n "$STALE" ]; then
-      printf '%s' "$STALE" | sed 's/^/- stale `/; s/$/`/'
+      while IFS= read -r entry; do
+        [ -z "$entry" ] && continue
+        printf '%s\n' "- stale \`$(md_escape_field "$entry")\`"
+      done <<< "$STALE"
     fi
   } >> "$GITHUB_STEP_SUMMARY"
 fi

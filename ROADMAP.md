@@ -63,8 +63,8 @@ This milestone crystallizes the near-term roadmap items into a cohesive theme: e
 
 ### Quality & Testing
 
-- **Nightly E2E expansion** — Automated end-to-end testing across all 8 llm-d deployment guides on OpenShift. Delivered: `nightly-llmd-guides.yml` runs the 8-guide matrix on self-hosted OpenShift runners daily with per-guide status reporting; recent runs green across all guides.
-- **Marketplace v2** — Require live data hooks, unified controls, demo data, and install links for all card presets; community review process. Remaining.
+- **Nightly E2E expansion** — Nightly verification for the 8 llm-d deployment guides on OpenShift. Delivered: `nightly-llmd-guides.yml` runs the 8-guide matrix on self-hosted OpenShift runners daily with per-guide status reporting. Coverage depth is uneven and tracked honestly here: `workload-variant-autoscaler` runs end-to-end (deploy, reconciliation, scaling verification); the other 7 guides run scaffold-level checks (cluster-access validation, `scripts/llmd-guides/README.md` marks them Scaffold) pending full implementations. Green runs mean all scripts passed at their current depth, not that all 8 guides are end-to-end verified.
+- **Marketplace v2** — Require live data hooks, unified controls, demo data, and install links for all card presets; community review process. In progress: the definition of done now lives where the work happens, in kubestellar/console-marketplace `docs/MARKETPLACE-V2-ACCEPTANCE.md` (per-requirement enforcement and state, tracked by console-marketplace#1079); the preset review rubric lives in that repository's CONTRIBUTING.md, and the unified-controls validator arm has landed (console-marketplace#1123) with the install-links check its remaining open item.
 
 ### UX & Accessibility
 
@@ -85,7 +85,7 @@ Focus: the `v0.4.0` minor release is cut (published 2026-12-05, #25217; release-
 
 ## Mid-Term (Q1–Q2 2027)
 
-- **GitOps integration milestone** — First-class Flux + Argo CD support with observability parity, declarative Console configuration, and Mission Control deep links; see `docs/plans/GITOPS-INTEGRATION-RFC.md`. Track 1 (Flux Sources completion: HelmRepository, OCIRepository, Bucket coverage plus a GitOps dashboard preset) is tracked in #25272; the RFC's `Status: proposed` flips when Track 1 lands.
+- **GitOps integration milestone** — First-class Flux + Argo CD support with observability parity, declarative Console configuration, and Mission Control deep links; see `docs/plans/GITOPS-INTEGRATION-RFC.md`. Track 1 (Flux Sources completion plus the GitOps dashboard preset) is delivered in #25340; Track 2's `ConsoleConfiguration` schema and reconciliation contract are delivered and its implementation is tracked in #25341; Track 3 (Mission Control deep links) remains unstarted.
 - **Multi-tenant RBAC** — Role-based access control for teams sharing a Console instance, with namespace-scoped permissions
 - **Plugin architecture** — Extensible card and mission system allowing third-party developers to build custom dashboard components
 - **Helm operator** — Kubernetes operator for fleet-wide Console deployment and lifecycle management

@@ -2,7 +2,7 @@
 
 > *Partner integration guide — see issue #18689*
 
-KubeStellar Console ships a feature-complete Flux integration that surfaces the state of your GitOps stack — HelmReleases, Kustomizations, and GitRepositories — across every cluster in your kubeconfig, in a single browser tab.
+KubeStellar Console ships a feature-complete Flux integration that surfaces the state of your GitOps stack — HelmReleases, Kustomizations, and all four Source kinds (GitRepository, HelmRepository, OCIRepository, Bucket) — across every cluster in your kubeconfig, in a single browser tab.
 
 ---
 
@@ -12,7 +12,7 @@ The console's Flux integration covers three card surfaces:
 
 | Card | What It Shows |
 |------|--------------|
-| **Flux Status** (`flux_status`) | Aggregated health of all Flux-managed resources across clusters: HelmRelease sync status, Kustomization reconciliation state, GitRepository fetch health, per-cluster error counts |
+| **Flux Status** (`flux_status`) | Aggregated health of all Flux-managed resources across clusters: HelmRelease sync status, Kustomization reconciliation state, Source readiness for all four Source kinds (GitRepository, HelmRepository, OCIRepository, Bucket), per-cluster error counts |
 | **Kustomization Status** (`KustomizationStatus`) | Detailed view of every Kustomization object: last-applied revision, ready/not-ready state, source reference, reconcile interval |
 | **GitOps Drift** (`GitOpsDrift`) | Detects and surfaces drift between the desired state in Git and the live cluster state |
 
@@ -51,7 +51,7 @@ The console will discover it within seconds.
 ### 3. Add the Flux Cards to Your Dashboard
 
 1. Open `http://localhost:8080`
-2. Click **+ Add Card** in any dashboard
+2. Click **+ Add Card** in any dashboard — or open the built-in **GitOps** dashboard, which groups **Flux Status** and the ArgoCD cards as defaults
 3. Search for "Flux" — you'll see **Flux Status**, **Kustomization Status**, and **GitOps Drift**
 4. Add the cards you want; drag to rearrange
 

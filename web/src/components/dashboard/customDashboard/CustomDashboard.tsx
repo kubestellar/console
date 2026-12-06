@@ -2,6 +2,7 @@ import { useParams, useLocation } from 'react-router-dom'
 import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSidebarConfig } from '../../../hooks/useSidebarConfig'
+import { useDashboardLoadedTracking } from '../useDashboardLoadedTracking'
 import { AddCardModal } from '../AddCardModal'
 import { ConfigureCardModal } from '../ConfigureCardModal'
 import { CardRecommendations } from '../CardRecommendations'
@@ -83,6 +84,16 @@ export function CustomDashboard() {
     }
     return c.card_type
   })
+
+  // ksc_dashboard_loaded: one event per custom-dashboard render, the same
+  // contract DashboardView applies to the main dashboard (route param id,
+  // prefixed custom- to match pathToDashboardId's derivation for the
+  // duration event, fired once until the dashboard id changes). The custom
+  // dashboard starts loading with cards empty, so its skeleton phase ends
+  // exactly when the fetched cards land — the settled card count.
+  const customDashboardId = `custom-${id ?? ''}`
+  const hasRenderedContent = !(isLoading && cards.length === 0)
+  useDashboardLoadedTracking(customDashboardId, hasRenderedContent, cards.length, true)
 
   // Loading skeleton
   if (isLoading && cards.length === 0) {

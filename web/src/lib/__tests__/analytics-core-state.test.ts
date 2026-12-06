@@ -10,7 +10,7 @@
  * in the same module instance, so reading the import after calling a setter
  * observes the updated value.
  */
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import {
   DEFAULT_GTAG_MEASUREMENT_ID,
   DEFAULT_PROXY_MEASUREMENT_ID,
@@ -29,6 +29,8 @@ import {
   setGtagMeasurementId,
   setUmamiWebsiteId,
   setRealMeasurementId,
+  subscribeToInteraction,
+  runInteractionListeners,
   resetAnalyticsCoreState,
   // Import mutable bindings for assertion
   measurementId,
@@ -235,5 +237,50 @@ describe('resetAnalyticsCoreState', () => {
     expect(gtagMeasurementId).toBe(DEFAULT_GTAG_MEASUREMENT_ID)
     expect(umamiWebsiteId).toBe(DEFAULT_UMAMI_WEBSITE_ID)
     expect(realMeasurementId).toBe('')
+  })
+})
+
+describe('subscribeToInteraction / runInteractionListeners', () => {
+  it('runs the listener immediately when the gate is already open', () => {
+    setUserHasInteracted(true)
+    const listener = vi.fn()
+    subscribeToInteraction(listener)
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  it('holds the listener until runInteractionListeners fires', () => {
+    const listener = vi.fn()
+    subscribeToInteraction(listener)
+    expect(listener).not.toHaveBeenCalled()
+
+    runInteractionListeners()
+    expect(listener).toHaveBeenCalledTimes(1)
+    // The queue is drained: a second run does not re-invoke it.
+    runInteractionListeners()
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  it('unsubscribe removes a held listener before the gate opens', () => {
+    const listener = vi.fn()
+    const unsubscribe = subscribeToInteraction(listener)
+    unsubscribe()
+    runInteractionListeners()
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('a throwing listener does not break the others', () => {
+    const good = vi.fn()
+    subscribeToInteraction(() => { throw new Error('boom') })
+    subscribeToInteraction(good)
+    expect(() => runInteractionListeners()).not.toThrow()
+    expect(good).toHaveBeenCalledTimes(1)
+  })
+
+  it('resetAnalyticsCoreState clears held listeners', () => {
+    const listener = vi.fn()
+    subscribeToInteraction(listener)
+    resetAnalyticsCoreState()
+    runInteractionListeners()
+    expect(listener).not.toHaveBeenCalled()
   })
 })
