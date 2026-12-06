@@ -7,7 +7,10 @@
  * the public-API collector (#25276) landed its 15. The largest remaining
  * group is the one this script owns: every field the doc's own tables
  * define a GA4 query basis for (event names and parameters, the UX funnel
- * stages, page views, sessions, geography and traffic sources). The repo
+ * stages, page views, sessions, geography and traffic sources). The two
+ * Dashboard Engagement rows with no emitter ("Dashboard loads", "AI chat
+ * sessions initiated") are not collected — no near-miss event is
+ * substituted for them. The repo
  * already holds credentials for exactly these queries — ga4-error-monitor.yml
  * reads the same property hourly — but nothing had ever run them, which is
  * why the fields were still `_TBD_`.
@@ -285,10 +288,10 @@ export function applyGa4Snapshot(docText, snapshot) {
     write(label, value, 2, (v) => `${v}%`)
   }
 
-  // Section 3, Dashboard Engagement: value in column 3.
-  write('Dashboard loads', snapshot.engagement?.dashboardLoads, 3, (v) => Number(v).toLocaleString('en-US'))
+  // Section 3, Dashboard Engagement: value in column 3. "Dashboard loads"
+  // and "AI chat sessions initiated" stay _TBD_: no emitter exists for them
+  // (see the note in collectGa4Snapshot), so nothing is written here.
   write('Card interactions (expand, drill-down)', snapshot.engagement?.cardInteractions, 3, (v) => Number(v).toLocaleString('en-US'))
-  write('AI chat sessions initiated', snapshot.engagement?.aiChatSessions, 3, (v) => Number(v).toLocaleString('en-US'))
 
   // UX Funnel stages: value in column 3 (stage|basis|Value).
   write('1. Landing: users reaching the console', snapshot.funnel?.landing, 3, (v) => Number(v).toLocaleString('en-US'))
@@ -461,14 +464,15 @@ export async function collectGa4Snapshot(runReport, logger = console, sleepMs) {
   snapshot.trafficSources = sourceResp ? rollupTrafficSources(rankByCount(sourceResp, { limit: 100 })) : null
 
   // -- Section 3: engagement, funnel, events --------------------------------
+  // "Dashboard loads" and "AI chat sessions initiated" are deliberately NOT
+  // collected: the console dashboard emits no load event (ksc_dashboard_viewed
+  // fires on route-leave duration flush, useAppSideEffects.tsx, and
+  // ksc_widget_loaded belongs to the standalone /widget MiniDashboard), and
+  // the AI chat UI (ChatPanel.tsx) emits no GA4 event at all. Querying a
+  // near-miss event (ksc_widget_loaded / ksc_session_start, a per-session
+  // install-method heartbeat) would misname what the row counts in CNCF
+  // incubation evidence; both rows keep _TBD_ until emitters exist.
   snapshot.engagement = {
-    dashboardLoads: await collectSum(
-      runReport,
-      usersReportBody('ksc_widget_loaded'),
-      logger,
-      'Dashboard loads',
-      sleepMs,
-    ),
     cardInteractions: await collectSum(
       runReport,
       simpleReportBody({
@@ -490,13 +494,6 @@ export async function collectGa4Snapshot(runReport, logger = console, sleepMs) {
       }),
       logger,
       'Card interactions',
-      sleepMs,
-    ),
-    aiChatSessions: await collectSum(
-      runReport,
-      usersReportBody('ksc_session_start'),
-      logger,
-      'AI chat sessions initiated',
       sleepMs,
     ),
   }

@@ -310,7 +310,7 @@ const fullSnapshot = {
   },
   geography: { 'North America': 50, Europe: 30, 'Asia-Pacific': 15, Other: 5 },
   trafficSources: { Direct: 40, 'Organic search': 35, 'Referral (GitHub, CNCF)': 15, Social: 10 },
-  engagement: { dashboardLoads: 900, cardInteractions: 4100, aiChatSessions: 0 },
+  engagement: { cardInteractions: 4100 },
   funnel: { landing: 2100, agentConnect: 300, missionStarted: 120, missionCompleted: 60 },
   missions: {
     started: 400,
@@ -341,9 +341,7 @@ test('applyGa4Snapshot writes every GA4-defined field', () => {
     'Europe',
     'Direct',
     'Organic search',
-    'Dashboard loads',
     'Card interactions (expand, drill-down)',
-    'AI chat sessions initiated',
     '1. Landing: users reaching the console',
     '2. Agent connect: users with ≥ 1 `ksc_agent_connected`',
     '3. First mission started',
@@ -380,15 +378,28 @@ test('applyGa4Snapshot skips unmeasured fields instead of writing n/a', () => {
     ...fullSnapshot,
     webAnalytics: { pageViews: 12345, uniqueVisitors: null, avgSessionDurationSec: null, topPages: null },
     geography: null,
-    engagement: { dashboardLoads: null, cardInteractions: null, aiChatSessions: null },
+    engagement: { cardInteractions: null },
   }
   const { text, changes } = applyGa4Snapshot(metricsDoc, partial)
   assert.ok(changes.includes('Page views'))
   assert.ok(!changes.includes('Unique visitors'))
   assert.ok(!changes.includes('North America'))
-  assert.ok(!changes.includes('Dashboard loads'))
+  assert.ok(!changes.includes('Card interactions (expand, drill-down)'))
   assert.ok(text.includes('| Unique visitors | Last 30 days | _TBD_ |'))
+  assert.ok(text.includes('| Card interactions (expand, drill-down) | Last 30 days | _TBD_ |'))
+})
+
+test('applyGa4Snapshot never writes rows with no emitter, even from a stray snapshot value', () => {
+  // A stale or hand-built snapshot must not resurrect the two engagement
+  // rows whose GA4 queries were removed for measuring the wrong thing
+  // (#25328 review): the writer layer has no field for them at all.
+  const stray = { ...fullSnapshot, engagement: { dashboardLoads: 900, cardInteractions: 1, aiChatSessions: 5 } }
+  const { text, changes } = applyGa4Snapshot(metricsDoc, stray)
+  assert.ok(!changes.includes('Dashboard loads'))
+  assert.ok(!changes.includes('AI chat sessions initiated'))
   assert.ok(text.includes('| Dashboard loads | Last 30 days | _TBD_ |'))
+  assert.ok(text.includes('| AI chat sessions initiated | Last 30 days | _TBD_ |'))
+  assert.ok(changes.includes('Card interactions (expand, drill-down)'))
 })
 
 test('applyGa4Snapshot is idempotent on the same snapshot', () => {
@@ -469,6 +480,38 @@ test('collectGa4Snapshot returns 0 (measured) rather than null for a window with
   assert.equal(snapshot.webAnalytics.pageViews, 0)
   assert.equal(snapshot.missions.started, 0)
   assert.equal(snapshot.missions.completionRatePct, null)
+})
+
+test('collectGa4Snapshot never queries the events that do not measure their doc row', async () => {
+  // "Dashboard loads" must not be filled from ksc_widget_loaded (the
+  // standalone /widget MiniDashboard, useMiniDashboard.ts:143) and "AI chat
+  // sessions initiated" must not be filled from ksc_session_start (a
+  // per-session install-method heartbeat from useVersionCheckCore.tsx:291,
+  // not a chat event) — both would misname what the row counts in the CNCF
+  // incubation evidence this doc exists to provide (#25328 review). The
+  // rows stay _TBD_ until real emitters exist, so their event names must
+  // never appear in any request body.
+  const bodies = []
+  const runReport = async (body) => {
+    bodies.push(body)
+    return ga4Response([])
+  }
+  const quiet = { warn: () => {} }
+  const snapshot = await collectGa4Snapshot(runReport, quiet, () => Promise.resolve())
+  assert.ok(!('dashboardLoads' in snapshot.engagement), 'dashboardLoads must not be collected')
+  assert.ok(!('aiChatSessions' in snapshot.engagement), 'aiChatSessions must not be collected')
+  const eventNames = bodies.flatMap((body) =>
+    (body.dimensionFilter?.andGroup?.expressions ?? [])
+      .map((e) => (e.filter?.fieldName === 'eventName' ? e.filter?.stringFilter?.value : null))
+      .concat(
+        (body.dimensionFilter?.andGroup?.expressions ?? []).flatMap((e) =>
+          e.filter?.inListFilter?.values ?? [],
+        ),
+      )
+      .filter(Boolean),
+  )
+  assert.ok(!eventNames.includes('ksc_widget_loaded'), 'ksc_widget_loaded is the /widget MiniDashboard event, not a dashboard load')
+  assert.ok(!eventNames.includes('ksc_session_start'), 'ksc_session_start is an install-method session heartbeat, not a chat event')
 })
 
 // ── doc fidelity: the real document carries every targeted row ──────────────

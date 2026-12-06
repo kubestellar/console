@@ -14,12 +14,12 @@ CNCF incubation requires demonstrable evidence of adoption, production usage, an
 > from public APIs with no maintainer credentials are collected and dated by
 > `scripts/collect-adoption-metrics.mjs` (repo counts, contributors, 30-day
 > issue/PR counts, marketplace preset and install-mission counts, adopter
-> integration counts). The GA4-defined fields — web analytics, dashboard
-> engagement, the UX funnel stages, and every `ksc_*` event-count row this
-> document names a query basis for — are collected by
-> `scripts/collect-adoption-metrics-ga4.mjs` against the property the repo
-> already holds credentials for, scoped to `console.kubestellar.io` traffic
-> only. The remaining `_TBD_` fields need
+> integration counts). The GA4-defined fields — web analytics, the
+> card-interaction row of dashboard engagement, the UX funnel stages, and
+> every `ksc_*` event-count row this document names a query basis for — are
+> collected by `scripts/collect-adoption-metrics-ga4.mjs` against the
+> property the repo already holds credentials for, scoped to
+> `console.kubestellar.io` traffic only. The remaining `_TBD_` fields need
 > Slack, mailing-list, telemetry or registry-token access and stay with the
 > owners: GHCR pull counts (token-gated), Helm OCI pulls and unique pulling
 > IPs (not exposed by any public API), and every telemetry/community
@@ -117,7 +117,7 @@ These metrics reflect live usage of the console across self-hosted and hosted de
 | Average cards per dashboard | Last 30 days | _TBD_ |
 | AI chat sessions initiated | Last 30 days | _TBD_ |
 
-> **GA4 event mapping.** Fields in the next two tables that carry a GA4 event column are queryable directly from the GA4 property for console.kubestellar.io; the event emitters live in `web/src/lib/analytics-events/` (`agent.ts` for agent connect, `missions.ts` for missions and the knowledge base, `marketplace.ts` for marketplace installs and reviews). Dashboard Engagement fields above have no single dedicated event today and need a defined query (e.g. `page_view` on `/` plus `ksc_widget_loaded`) before they can be filled mechanically. The UX Funnel table above is the same mechanism applied to per-user event sequences.
+> **GA4 event mapping.** Fields in the next two tables that carry a GA4 event column are queryable directly from the GA4 property for console.kubestellar.io; the event emitters live in `web/src/lib/analytics-events/` (`agent.ts` for agent connect, `missions.ts` for missions and the knowledge base, `marketplace.ts` for marketplace installs and reviews). Of the Dashboard Engagement fields above, `scripts/collect-adoption-metrics-ga4.mjs` fills Card interactions from `ksc_card_expanded` + `ksc_drill_down_opened`; the other three stay `_TBD_` because no event measures them — Dashboard loads has no emitter (`ksc_dashboard_viewed` fires on route-leave duration flush and `ksc_widget_loaded` belongs to the standalone `/widget` MiniDashboard, not the console dashboard), and neither AI chat sessions nor Average cards per dashboard has an event at all. They become mechanical once a matching `ksc_*` emitter lands in `web/src/lib/analytics-events/`. The UX Funnel table above is the same mechanism applied to per-user event sequences.
 
 ### UX Funnel (landing → agent connect → first mission)
 
