@@ -1,0 +1,59 @@
+name: API Surface Parity
+
+# Static drift gate for the two backends the console runs on
+# (console#25347): the Go server in local dev and Netlify Functions in
+# production. A netlify.toml-served /api path with no Go handler (or a
+# redirect to a missing function, or a stale allowlist entry) fails here,
+# in the PR that introduces it, instead of surfacing as an Enterprise
+# dashboard that hard-errors in local dev while rendering in production.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'netlify.toml'
+      - 'web/netlify/functions/**'
+      - 'pkg/**'
+      - 'cmd/**'
+      - 'web/src/**'
+      - '.github/api-surface-parity-allowlist.txt'
+      - '.github/script-suite-wiring-allowlist.txt'
+      - '.github/workflows/api-surface-parity.yml'
+      - 'scripts/check-api-surface-parity.sh'
+      - 'scripts/__tests__/api-surface-parity.test.sh'
+  push:
+    branches: [main]
+    paths:
+      - 'netlify.toml'
+      - 'web/netlify/functions/**'
+      - 'pkg/**'
+      - 'cmd/**'
+      - 'web/src/**'
+      - '.github/api-surface-parity-allowlist.txt'
+      - '.github/script-suite-wiring-allowlist.txt'
+      - '.github/workflows/api-surface-parity.yml'
+      - 'scripts/check-api-surface-parity.sh'
+      - 'scripts/__tests__/api-surface-parity.test.sh'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  api-surface-parity:
+    name: netlify.toml /api paths have Go twins or allowlist entries
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the Netlify/Go API surface parity
+        run: |
+          chmod +x scripts/check-api-surface-parity.sh
+          ./scripts/check-api-surface-parity.sh
+
+      - name: API surface parity suite regression tests
+        run: bash scripts/__tests__/api-surface-parity.test.sh
