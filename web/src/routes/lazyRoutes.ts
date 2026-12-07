@@ -112,6 +112,7 @@ export const Deploy = safeLazy(() => import('../components/deploy/Deploy'), 'Dep
 export const AIML = safeLazy(() => import('../components/aiml/AIML'), 'AIML')
 export const AIAgents = safeLazy(() => import('../components/aiagents/AIAgents'), 'AIAgents')
 export const LLMdBenchmarks = safeLazy(() => import('../components/llmd-benchmarks/LLMdBenchmarks'), 'LLMdBenchmarks')
+export const LLMdMonitoring = safeLazy(() => import('../components/llmd-monitoring/LLMdMonitoring'), 'LLMdMonitoring')
 export const ClusterAdmin = safeLazy(() => import('../components/cluster-admin/ClusterAdmin'), 'ClusterAdmin')
 export const CICD = safeLazy(() => import('../components/cicd/CICD'), 'CICD')
 export const Insights = safeLazy(() => import('../components/insights/Insights'), 'Insights')

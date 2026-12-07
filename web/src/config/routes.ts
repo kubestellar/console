@@ -83,6 +83,7 @@ export const ROUTES = {
   CI_CD: '/ci-cd',
   KARMADA_OPS: '/karmada-ops',
   LLM_D_BENCHMARKS: '/llm-d-benchmarks',
+  LLM_D_MONITORING: '/llm-d-monitoring',
   INSIGHTS: '/insights',
 
   // Persona dashboards

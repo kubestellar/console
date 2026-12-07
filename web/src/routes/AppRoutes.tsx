@@ -52,7 +52,7 @@ import {
   DataCompliance, GPUReservations, KarmadaOps, Nodes, Deployments,
   Services, Operators, HelmReleases, Logs, Pods,
   UserManagementPage, TeamManagementPage, NamespaceManager, Arcade, Deploy, AIML, AIAgents,
-  LLMdBenchmarks, ClusterAdmin, CICD, Insights, MultiTenancy, Drasi,
+  LLMdBenchmarks, LLMdMonitoring, ClusterAdmin, CICD, Insights, MultiTenancy, Drasi,
   ACMM, Marketplace, Quantum, StellarPage, AuditPage, MiniDashboard, EmbedCard, Welcome,
   FromLens, FromHeadlamp, FromHolmesGPT, FeatureInspektorGadget,
   FeatureKagent, WhiteLabel, UnifiedCardTest, UnifiedStatsTest,
@@ -250,6 +250,7 @@ function FullDashboardApp({ liveLocation }: { liveLocation: Location }) {
           <Route path={ROUTES.AI_ML} element={<SuspenseRoute><AIML /></SuspenseRoute>} />
           <Route path={ROUTES.AI_AGENTS} element={<SuspenseRoute><AIAgents /></SuspenseRoute>} />
           <Route path={ROUTES.LLM_D_BENCHMARKS} element={<SuspenseRoute><LLMdBenchmarks /></SuspenseRoute>} />
+          <Route path={ROUTES.LLM_D_MONITORING} element={<SuspenseRoute><LLMdMonitoring /></SuspenseRoute>} />
           <Route path={ROUTES.CLUSTER_ADMIN} element={<SuspenseRoute><ClusterAdmin /></SuspenseRoute>} />
           <Route path={ROUTES.CI_CD} element={<SuspenseRoute><CICD /></SuspenseRoute>} />
           <Route path={ROUTES.INSIGHTS} element={<SuspenseRoute><Insights /></SuspenseRoute>} />
