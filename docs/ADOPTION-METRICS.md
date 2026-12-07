@@ -124,7 +124,7 @@ These metrics reflect live usage of the console across self-hosted and hosted de
 | Average cards per dashboard | Last 30 days | _TBD_ |
 | AI chat sessions initiated | Last 30 days | _TBD_ |
 
-> **GA4 event mapping.** Fields in the next two tables that carry a GA4 event column are queryable directly from the GA4 property for console.kubestellar.io; the event emitters live in `web/src/lib/analytics-events/` (`agent.ts` for agent connect and AI chat sessions, `missions.ts` for missions and the knowledge base, `marketplace.ts` for marketplace installs and reviews). Of the Dashboard Engagement fields above, `scripts/collect-adoption-metrics-ga4.mjs` fills Card interactions from `ksc_card_expanded` + `ksc_drill_down_opened`, Dashboard loads from `ksc_dashboard_loaded` (one event per dashboard render, carrying `card_count`), Average cards per dashboard from the event-count-weighted mean of that same `card_count`, and AI chat sessions initiated from `ksc_chat_session_started` (one event per conversation, fired on its first user message). These rows keep `_TBD_` until a collection run actually measures them — the collector writes only what a query actually measured, and no run has ever executed (see the Cadence status note below the Update Cadence section and #25288). The UX Funnel table above is the same mechanism applied to per-user event sequences.
+> **GA4 event mapping.** Fields in the next two tables that carry a GA4 event column are queryable directly from the GA4 property for console.kubestellar.io; the event emitters live in `web/src/lib/analytics-events/` (`agent.ts` for agent connect and AI chat sessions, `missions.ts` for missions and the knowledge base, `marketplace.ts` for marketplace installs and reviews, `engagement.ts` for the adopter nudge and post-connect actions). Of the Dashboard Engagement fields above, `scripts/collect-adoption-metrics-ga4.mjs` fills Card interactions from `ksc_card_expanded` + `ksc_drill_down_opened`, Dashboard loads from `ksc_dashboard_loaded` (one event per dashboard render, carrying `card_count`), Average cards per dashboard from the event-count-weighted mean of that same `card_count`, and AI chat sessions initiated from `ksc_chat_session_started` (one event per conversation, fired on its first user message). These rows keep `_TBD_` until a collection run actually measures them — the collector writes only what a query actually measured, and no run has ever executed (see the Cadence status note below the Update Cadence section and #25288). The UX Funnel table above is the same mechanism applied to per-user event sequences.
 
 ### UX Funnel (landing → agent connect → first mission)
 
@@ -167,6 +167,16 @@ Derived conversion rates (fill alongside the table):
 > it measures churn after connect, not conversion. Drop-off diagnosis per stage uses the
 > event parameters (`cluster_count` on connect, `mission_type` on start, `duration_sec` on
 > completion) rather than additional funnel rows.
+
+### Adopter Nudge Engagement
+
+The in-product adoption ask: after 3 days with kc-agent connected, self-hosted users see the Adopter Nudge prompting them to add their organization to ADOPTERS.md. It is the project's only in-product adoption ask, and it is self-hosted only by design (`isNetlifyDeployment` suppresses it on the hosted demo), so the GA4 property sees these events only from self-hosted traffic.
+
+| Metric | Period | Value | GA4 event |
+|--------|--------|-------|-----------|
+| Adopter nudge shown | Last 30 days | _TBD_ | `ksc_adopter_nudge_shown` |
+| Adopter nudge actioned (add org) | Last 30 days | _TBD_ | `ksc_adopter_nudge_actioned` (param `action: add_org`) |
+| Nudge conversion rate (%) | Last 30 days | _TBD_ | derived: actioned / shown |
 
 ### Mission Completions
 
