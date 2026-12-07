@@ -1,0 +1,1 @@
+Pointed the adopter-depth campaign's tracker references (#25476 replaces the preparation-tracker #25280) in the CNCF incubation readiness checklist, the outreach index, and the follow-up template; corrected the engagement-thread count to 12 in the readiness critical path.
