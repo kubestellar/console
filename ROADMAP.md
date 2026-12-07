@@ -76,7 +76,7 @@ This milestone crystallizes the near-term roadmap items into a cohesive theme: e
 ### Community Health
 
 - **Adopters program** — Populate ADOPTERS.MD with confirmed production users; define maturity tiers (install-mission vs. production deployment). In progress: 13 adopter entries with sandbox/incubating maturity tiers; production-deployment adopters still needed.
-- **Contributor onboarding** — Establish PR triage SLA, define `ai-needs-human` escalation path, and publish contributor guide update. Remaining.
+- **Contributor onboarding** — Establish PR triage SLA, define `ai-needs-human` escalation path, and publish contributor guide update. In progress: the good-first-issue queue is seeded (four scoped open issues carry the label) and CONTRIBUTING.md's Where to Start section now links that label query instead of naming individual issues (#25391), so the entry point cannot go stale; the advancement-request issue template landed (#25390). Remaining: the PR triage SLA's automation, tracked in #25234.
 - **Adoption metrics** — Replace all `TBD` fields in `docs/adoption-metrics.md` with real measurements before any CNCF application. In progress: the public-API subset is collected and dated by `scripts/collect-adoption-metrics.mjs` (#25217, first snapshot 2026-12-05: 15 fields including stars, forks, contributors, 30-day issue/PR volumes, marketplace presets, install missions, adopter integrations). Remaining: 70 `_TBD_` placeholder fields as of 2026-12-05, all owner-access fields (GA4 analytics and UX funnel, community-channel counts, telemetry-derived metrics, the Kubernetes distribution matrix, and token-gated registry pull counts). This is the hard gate for any CNCF incubation application.
 
 ## Near-Term (Q4 2026 — Q1 2027)
