@@ -4,9 +4,11 @@
  * Covers:
  * - NIGHTLY_WORKFLOWS: structure, required fields, valid enum values
  * - generateDemoNightlyData: shape, passRate, trend, latestConclusion,
- *   in_progress handling, CKS empty runs
+ *   in_progress handling, per-platform patterns
  * - computePassRate (via generated data): only completed runs count
  * - computeTrend (via generated data): up/down/steady from patterns
+ * - refreshed fleet pin (issue #25473): the monitored workflow files match
+ *   the 2026-12-07 verified fleet and none of the deleted June-2026 names
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
@@ -143,13 +145,13 @@ describe('generateDemoNightlyData', () => {
     }
   })
 
-  it('CKS entries with no known pattern have all-success runs', () => {
+  it('CKS entries with all-success patterns have all-success runs', () => {
     const data = generateDemoNightlyData()
-    const cksWVA = data.find(d => d.platform === 'CKS' && d.guide === 'WVA')
-    // CKS WVA has a DEMO_PATTERN entry
-    expect(cksWVA).toBeDefined()
-    // Other CKS entries fall back to all-success
-    const cksOther = data.filter(d => d.platform === 'CKS' && d.guide !== 'WVA' && d.acronym !== 'PD' && d.acronym !== 'WEP')
+    const cksTPC = data.find(d => d.platform === 'CKS' && d.acronym === 'TPC')
+    // CKS Tiered Prefix Cache has an all-success DEMO_PATTERN entry
+    expect(cksTPC).toBeDefined()
+    // Other CKS entries with all-success patterns fall back to all-success
+    const cksOther = data.filter(d => d.platform === 'CKS' && d.acronym !== 'PD' && d.acronym !== 'WEP')
     for (const entry of cksOther) {
       for (const run of entry.runs) {
         if (run.status === 'completed') {
@@ -201,9 +203,9 @@ describe('generateDemoNightlyData', () => {
 // ── computeTrend via known DEMO_PATTERNS ──────────────────────────────────
 
 describe('computeTrend via known patterns', () => {
-  it('OCP PD Disaggregation (all-success) has steady trend', () => {
+  it('GKE PD Disaggregation (all-success) has steady trend', () => {
     const data = generateDemoNightlyData()
-    const entry = data.find(d => d.platform === 'OCP' && d.acronym === 'PD')
+    const entry = data.find(d => d.platform === 'GKE' && d.acronym === 'PD')
     expect(entry).toBeDefined()
     // All-success: recent pass = 1.0, older pass = 1.0 → steady
     expect(entry!.trend).toBe('steady')
@@ -214,6 +216,58 @@ describe('computeTrend via known patterns', () => {
     const trends = new Set(data.map(d => d.trend))
     for (const t of trends) {
       expect(['up', 'down', 'steady']).toContain(t)
+    }
+  })
+})
+
+// ── refreshed fleet pin (issue #25473) ─────────────────────────────────────
+// The monitored fleet was refreshed on 2026-12-07 after every entry in the
+// previous list was deleted upstream (last runs June 2026). Pin the refreshed
+// workflow file names so a silent revert to the dead names fails here.
+
+describe('refreshed fleet pin', () => {
+  const EXPECTED_FLEET = [
+    'nightly-e2e-optimized-baseline-gke-acc-gpu-vllm-x.yaml',
+    'nightly-e2e-pd-disaggregation-gke-acc-gpu-vllm-x.yaml',
+    'nightly-e2e-wide-ep-gke-acc-gpu-vllm-x.yaml',
+    'nightly-e2e-precise-prefix-cache-routing-gke-acc-gpu-vllm-x.yaml',
+    'nightly-e2e-predicted-latency-routing-gke-acc-gpu-vllm-x.yaml',
+    'nightly-e2e-workload-autoscaling-keda-epp-gke-acc-gpu-vllm-x.yaml',
+    'nightly-e2e-flow-control-gke-acc-gpu-vllm-x.yaml',
+    'nightly-e2e-pod-snapshot-gke-acc-gpu-vllm-x.yaml',
+    'nightly-e2e-multimodal-serving-aggregation-gke-acc-gpu-vllm-x.yaml',
+    'nightly-e2e-tiered-prefix-cache-cpu-offloading-ocp.yaml',
+    'nightly-e2e-optimized-baseline-cks-acc-gpu-vllm-x.yaml',
+    'nightly-e2e-pd-disaggregation-cks-acc-gpu-vllm-x.yaml',
+    'nightly-e2e-wide-ep-cks-acc-gpu-vllm-x.yaml',
+    'nightly-e2e-precise-prefix-cache-routing-cks-acc-gpu-vllm-x.yaml',
+    'nightly-e2e-tiered-prefix-cache-cks-cpu-gpu-vllm-native.yaml',
+  ]
+
+  it('every monitored workflow file is in the refreshed fleet', () => {
+    const names = NIGHTLY_WORKFLOWS.map(w => w.workflowFile)
+    expect(names.sort()).toEqual([...EXPECTED_FLEET].sort())
+  })
+
+  it('no workflow from the deleted June-2026 fleet remains', () => {
+    const deadNames = [
+      'nightly-e2e-optimized-baseline-ocp.yaml',
+      'nightly-e2e-pd-disaggregation-ocp.yaml',
+      'nightly-e2e-precise-prefix-cache-ocp.yaml',
+      'nightly-e2e-tiered-prefix-cache-ocp.yaml',
+      'nightly-e2e-wide-ep-lws-ocp.yaml',
+      'nightly-e2e-wva-ocp.yaml',
+      'nightly-e2e-optimized-baseline-gke.yaml',
+      'nightly-e2e-pd-disaggregation-gke.yaml',
+      'nightly-e2e-wide-ep-lws-gke.yaml',
+      'nightly-e2e-optimized-baseline-cks.yaml',
+      'nightly-e2e-pd-disaggregation-cks.yaml',
+      'nightly-e2e-wide-ep-lws-cks.yaml',
+      'nightly-e2e-wva-cks.yaml',
+    ]
+    const names = new Set(NIGHTLY_WORKFLOWS.map(w => w.workflowFile))
+    for (const dead of deadNames) {
+      expect(names.has(dead)).toBe(false)
     }
   })
 })

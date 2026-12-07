@@ -1,8 +1,8 @@
 /**
  * Demo data for the Nightly E2E Status card.
  *
- * Generates realistic workflow run history for all 10 nightly E2E guides
- * so the card renders correctly without a GitHub token.
+ * Generates realistic workflow run history for all 15 monitored nightly E2E
+ * guide workflows so the card renders correctly without a GitHub token.
  */
 
 import { MS_PER_MINUTE, MS_PER_HOUR, MS_PER_DAY } from '../constants/time'
@@ -62,38 +62,46 @@ const IMG_WEP = { 'llm-d-cuda-dev': 'latest', 'llm-d-routing-sidecar': 'v0.5.0' 
 const IMG_WVA = { 'llm-d-cuda-dev': 'latest', 'llm-d-workload-variant-autoscaler': 'nightly' }
 
 export const NIGHTLY_WORKFLOWS: NightlyWorkflowConfig[] = [
-  // OCP — all OCP guides run on H100 except WVA (A100) and SA (CPU)
-  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-optimized-baseline-ocp.yaml', guide: 'Optimized Baseline', acronym: 'IS', platform: 'OCP', model: 'Qwen3-32B', gpuType: 'H100', gpuCount: 2, llmdImages: IMG_CUDA_DEV },
-  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-pd-disaggregation-ocp.yaml', guide: 'PD Disaggregation', acronym: 'PD', platform: 'OCP', model: 'Qwen3-0.6B', gpuType: 'H100', gpuCount: 2, llmdImages: IMG_PD },
-  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-precise-prefix-cache-ocp.yaml', guide: 'Precise Prefix Cache', acronym: 'PPC', platform: 'OCP', model: 'Qwen3-32B', gpuType: 'H100', gpuCount: 2, llmdImages: IMG_PPC },
-  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-tiered-prefix-cache-ocp.yaml', guide: 'Tiered Prefix Cache', acronym: 'TPC', platform: 'OCP', model: 'Qwen3-0.6B', gpuType: 'H100', gpuCount: 1, llmdImages: IMG_CUDA_DEV },
-  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-wide-ep-lws-ocp.yaml', guide: 'Wide EP + LWS', acronym: 'WEP', platform: 'OCP', model: 'Qwen3-0.6B', gpuType: 'H100', gpuCount: 2, llmdImages: IMG_WEP },
-  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-wva-ocp.yaml', guide: 'WVA', acronym: 'WVA', platform: 'OCP', model: 'Llama-3.1-8B', gpuType: 'A100', gpuCount: 2, llmdImages: IMG_WVA },
-  // GKE — all GKE guides run on L4
-  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-optimized-baseline-gke.yaml', guide: 'Optimized Baseline', acronym: 'IS', platform: 'GKE', model: 'Qwen3-32B', gpuType: 'L4', gpuCount: 2, llmdImages: IMG_CUDA_DEV },
-  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-pd-disaggregation-gke.yaml', guide: 'PD Disaggregation', acronym: 'PD', platform: 'GKE', model: 'Qwen3-0.6B', gpuType: 'L4', gpuCount: 2, llmdImages: IMG_PD },
-  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-wide-ep-lws-gke.yaml', guide: 'Wide EP + LWS', acronym: 'WEP', platform: 'GKE', model: 'Qwen3-0.6B', gpuType: 'L4', gpuCount: 2, llmdImages: IMG_WEP },
-  // CKS — all CKS guides run on H100
-  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-optimized-baseline-cks.yaml', guide: 'Optimized Baseline', acronym: 'IS', platform: 'CKS', model: 'Qwen3-32B', gpuType: 'H100', gpuCount: 2, llmdImages: IMG_CUDA_DEV },
-  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-pd-disaggregation-cks.yaml', guide: 'PD Disaggregation', acronym: 'PD', platform: 'CKS', model: 'Qwen3-0.6B', gpuType: 'H100', gpuCount: 2, llmdImages: IMG_PD },
-  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-wide-ep-lws-cks.yaml', guide: 'Wide EP + LWS', acronym: 'WEP', platform: 'CKS', model: 'Qwen3-0.6B', gpuType: 'H100', gpuCount: 2, llmdImages: IMG_WEP },
-  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-wva-cks.yaml', guide: 'WVA', acronym: 'WVA', platform: 'CKS', model: 'Llama-3.1-8B', gpuType: 'H100', gpuCount: 2, llmdImages: IMG_WVA },
+  // GKE — vLLM variant of each guide family on the GKE GPU pool (H100 nodes)
+  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-optimized-baseline-gke-acc-gpu-vllm-x.yaml', guide: 'Optimized Baseline', acronym: 'IS', platform: 'GKE', model: 'Qwen/Qwen3-32B', gpuType: 'H100', gpuCount: 4, llmdImages: IMG_CUDA_DEV },
+  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-pd-disaggregation-gke-acc-gpu-vllm-x.yaml', guide: 'PD Disaggregation', acronym: 'PD', platform: 'GKE', model: 'openai/gpt-oss-120b', gpuType: 'H200', gpuCount: 5, llmdImages: IMG_PD },
+  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-wide-ep-gke-acc-gpu-vllm-x.yaml', guide: 'Wide EP', acronym: 'WEP', platform: 'GKE', model: 'deepseek-ai/DeepSeek-R1-0528', gpuType: 'H200', gpuCount: 32, llmdImages: IMG_WEP },
+  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-precise-prefix-cache-routing-gke-acc-gpu-vllm-x.yaml', guide: 'Precise Prefix Cache', acronym: 'PPC', platform: 'GKE', model: 'Qwen/Qwen3-32B', gpuType: 'H100', gpuCount: 4, llmdImages: IMG_PPC },
+  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-predicted-latency-routing-gke-acc-gpu-vllm-x.yaml', guide: 'Predicted Latency Routing', acronym: 'PLR', platform: 'GKE', model: 'Qwen/Qwen3-32B', gpuType: 'H100', gpuCount: 4, llmdImages: IMG_CUDA_DEV },
+  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-workload-autoscaling-keda-epp-gke-acc-gpu-vllm-x.yaml', guide: 'Workload Autoscaling', acronym: 'WA', platform: 'GKE', model: 'Qwen/Qwen3-32B', gpuType: 'H100', gpuCount: 4, llmdImages: IMG_WVA },
+  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-flow-control-gke-acc-gpu-vllm-x.yaml', guide: 'Flow Control', acronym: 'FC', platform: 'GKE', model: 'Qwen/Qwen3-32B', gpuType: 'H100', gpuCount: 4, llmdImages: IMG_CUDA_DEV },
+  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-pod-snapshot-gke-acc-gpu-vllm-x.yaml', guide: 'Pod Snapshot', acronym: 'PS', platform: 'GKE', model: 'Qwen/Qwen3-32B', gpuType: 'H100', gpuCount: 4, llmdImages: IMG_CUDA_DEV },
+  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-multimodal-serving-aggregation-gke-acc-gpu-vllm-x.yaml', guide: 'Multimodal Serving', acronym: 'MM', platform: 'GKE', model: 'Qwen/Qwen3-VL-32B-Instruct', gpuType: 'H200', gpuCount: 16, llmdImages: IMG_CUDA_DEV },
+  // OCP — the only OCP nightly workflow left upstream
+  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-tiered-prefix-cache-cpu-offloading-ocp.yaml', guide: 'Tiered Prefix Cache', acronym: 'TPC', platform: 'OCP', model: 'Qwen3-32B', gpuType: 'H100', gpuCount: 2, llmdImages: IMG_CUDA_DEV },
+  // CKS — vLLM variant of each guide family on the CKS (CoreWeave) GPU cluster
+  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-optimized-baseline-cks-acc-gpu-vllm-x.yaml', guide: 'Optimized Baseline', acronym: 'IS', platform: 'CKS', model: 'Qwen/Qwen3-32B', gpuType: 'H200', gpuCount: 4, llmdImages: IMG_CUDA_DEV },
+  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-pd-disaggregation-cks-acc-gpu-vllm-x.yaml', guide: 'PD Disaggregation', acronym: 'PD', platform: 'CKS', model: 'openai/gpt-oss-120b', gpuType: 'H200', gpuCount: 5, llmdImages: IMG_PD },
+  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-wide-ep-cks-acc-gpu-vllm-x.yaml', guide: 'Wide EP', acronym: 'WEP', platform: 'CKS', model: 'deepseek-ai/DeepSeek-R1-0528', gpuType: 'H200', gpuCount: 32, llmdImages: IMG_WEP },
+  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-precise-prefix-cache-routing-cks-acc-gpu-vllm-x.yaml', guide: 'Precise Prefix Cache', acronym: 'PPC', platform: 'CKS', model: 'Qwen/Qwen3-32B', gpuType: 'H200', gpuCount: 4, llmdImages: IMG_PPC },
+  { repo: 'llm-d/llm-d', workflowFile: 'nightly-e2e-tiered-prefix-cache-cks-cpu-gpu-vllm-native.yaml', guide: 'Tiered Prefix Cache', acronym: 'TPC', platform: 'CKS', model: 'Qwen/Qwen3-32B', gpuType: 'H200', gpuCount: 4, llmdImages: IMG_CUDA_DEV },
 ]
 
 // Seeded patterns per guide for deterministic demo data
 const DEMO_PATTERNS: Record<string, ('success' | 'failure' | 'in_progress')[]> = {
-  // OCP
-  'Optimized Baseline-OCP': ['success', 'success', 'failure', 'success', 'success', 'success', 'success'],
-  'PD Disaggregation-OCP': ['success', 'success', 'success', 'success', 'success', 'success', 'success'],
-  'Precise Prefix Cache-OCP': ['success', 'failure', 'success', 'success', 'success', 'failure', 'success'],
-  'Tiered Prefix Cache-OCP': ['success', 'success', 'success', 'failure', 'success', 'success', 'success'],
-  'Wide EP + LWS-OCP': ['success', 'success', 'success', 'success', 'success', 'success', 'in_progress'],
-  'WVA-OCP': ['success', 'failure', 'success', 'success', 'failure', 'success', 'success'],
-  // GKE
+  // GKE — patterns mirror the real fleet's observed run history
   'Optimized Baseline-GKE': ['success', 'success', 'success', 'success', 'success', 'success', 'success'],
-  'PD Disaggregation-GKE': ['failure', 'success', 'success', 'success', 'success', 'success', 'success'],
-  'Wide EP + LWS-GKE': ['success', 'success', 'success', 'success', 'success', 'success', 'success'],
-  // CKS — no runs yet, empty arrays
+  'PD Disaggregation-GKE': ['success', 'success', 'success', 'success', 'success', 'success', 'success'],
+  'Wide EP-GKE': ['failure', 'success', 'success', 'success', 'success', 'success', 'success'],
+  'Precise Prefix Cache-GKE': ['success', 'success', 'success', 'success', 'success', 'success', 'success'],
+  'Predicted Latency Routing-GKE': ['success', 'success', 'success', 'success', 'success', 'success', 'success'],
+  'Workload Autoscaling-GKE': ['success', 'success', 'success', 'success', 'success', 'success', 'success'],
+  'Flow Control-GKE': ['success', 'success', 'success', 'success', 'success', 'success', 'in_progress'],
+  'Pod Snapshot-GKE': ['failure', 'success', 'success', 'success', 'success', 'success', 'success'],
+  'Multimodal Serving-GKE': ['success', 'success', 'success', 'success', 'success', 'success', 'success'],
+  // OCP — the fleet's single remaining OCP workflow
+  'Tiered Prefix Cache-OCP': ['success', 'success', 'success', 'failure', 'success', 'success', 'success'],
+  // CKS
+  'Optimized Baseline-CKS': ['success', 'success', 'success', 'success', 'success', 'success', 'success'],
+  'PD Disaggregation-CKS': ['success', 'success', 'success', 'success', 'success', 'success', 'success'],
+  'Wide EP-CKS': ['failure', 'success', 'success', 'success', 'success', 'success', 'success'],
+  'Precise Prefix Cache-CKS': ['success', 'success', 'success', 'success', 'success', 'success', 'success'],
+  'Tiered Prefix Cache-CKS': ['success', 'success', 'success', 'success', 'success', 'success', 'success'],
 }
 
 function computeTrend(runs: NightlyRun[]): 'up' | 'down' | 'steady' {

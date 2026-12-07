@@ -314,3 +314,57 @@ func TestNightlyE2EHandler_MalformedJSON(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	assert.NotEmpty(t, body)
 }
+
+// TestNightlyWorkflows_RefreshedFleet pins the monitored nightly E2E workflow
+// files to the fleet verified against llm-d/llm-d on 2026-12-07 (issue
+// #25473): the previous 13 entries were all deleted upstream, so every run
+// query 404'd and the card fell back to fabricated demo history.
+func TestNightlyWorkflows_RefreshedFleet(t *testing.T) {
+	expected := map[string]bool{
+		"nightly-e2e-optimized-baseline-gke-acc-gpu-vllm-x.yaml":             true,
+		"nightly-e2e-pd-disaggregation-gke-acc-gpu-vllm-x.yaml":              true,
+		"nightly-e2e-wide-ep-gke-acc-gpu-vllm-x.yaml":                        true,
+		"nightly-e2e-precise-prefix-cache-routing-gke-acc-gpu-vllm-x.yaml":   true,
+		"nightly-e2e-predicted-latency-routing-gke-acc-gpu-vllm-x.yaml":      true,
+		"nightly-e2e-workload-autoscaling-keda-epp-gke-acc-gpu-vllm-x.yaml":  true,
+		"nightly-e2e-flow-control-gke-acc-gpu-vllm-x.yaml":                   true,
+		"nightly-e2e-pod-snapshot-gke-acc-gpu-vllm-x.yaml":                   true,
+		"nightly-e2e-multimodal-serving-aggregation-gke-acc-gpu-vllm-x.yaml": true,
+		"nightly-e2e-tiered-prefix-cache-cpu-offloading-ocp.yaml":            true,
+		"nightly-e2e-optimized-baseline-cks-acc-gpu-vllm-x.yaml":             true,
+		"nightly-e2e-pd-disaggregation-cks-acc-gpu-vllm-x.yaml":              true,
+		"nightly-e2e-wide-ep-cks-acc-gpu-vllm-x.yaml":                        true,
+		"nightly-e2e-precise-prefix-cache-routing-cks-acc-gpu-vllm-x.yaml":   true,
+		"nightly-e2e-tiered-prefix-cache-cks-cpu-gpu-vllm-native.yaml":       true,
+	}
+	got := make(map[string]bool, len(nightlyWorkflows))
+	for _, wf := range nightlyWorkflows {
+		got[wf.WorkflowFile] = true
+	}
+	assert.Equal(t, expected, got, "nightlyWorkflows must match the fleet verified on 2026-12-07; a stale entry queries a workflow deleted upstream (issue #25473)")
+}
+
+// TestNightlyWorkflows_NoDeletedFleetNames guards against a silent revert to
+// the June-2026 fleet, every entry of which is deleted upstream.
+func TestNightlyWorkflows_NoDeletedFleetNames(t *testing.T) {
+	dead := []string{
+		"nightly-e2e-optimized-baseline-ocp.yaml",
+		"nightly-e2e-pd-disaggregation-ocp.yaml",
+		"nightly-e2e-precise-prefix-cache-ocp.yaml",
+		"nightly-e2e-tiered-prefix-cache-ocp.yaml",
+		"nightly-e2e-wide-ep-lws-ocp.yaml",
+		"nightly-e2e-wva-ocp.yaml",
+		"nightly-e2e-optimized-baseline-gke.yaml",
+		"nightly-e2e-pd-disaggregation-gke.yaml",
+		"nightly-e2e-wide-ep-lws-gke.yaml",
+		"nightly-e2e-optimized-baseline-cks.yaml",
+		"nightly-e2e-pd-disaggregation-cks.yaml",
+		"nightly-e2e-wide-ep-lws-cks.yaml",
+		"nightly-e2e-wva-cks.yaml",
+	}
+	for _, d := range dead {
+		for _, wf := range nightlyWorkflows {
+			assert.NotEqual(t, d, wf.WorkflowFile, "workflow %q was deleted upstream in June 2026; monitoring it yields no runs (issue #25473)", d)
+		}
+	}
+}
