@@ -30,7 +30,7 @@ The llm-d card suite lives under `web/src/components/cards/llmd/` and surfaces o
 | **Performance Timeline** | `performance_timeline` | ISL x OSL performance heatmap |
 | **Resource Utilization** | `resource_utilization` | Experiment comparison at a selected QPS level |
 
-The monitoring cards (EPP health, endpoint health, stack overview, EPP routing, KV cache, request flow, AI insights) are grouped on the **llm-d Monitoring** dashboard layout (`web/src/config/dashboards/llmd-monitoring.ts`); the benchmark cards are grouped on the **llm-d Benchmarks** dashboard (`/llm-d-benchmarks`, in the sidebar). The serving-state cards (`llm_inference`, `llm_models`, `llmd_stack_monitor`) sit in the **Workload Detection** category of the card catalog. All cards can also be added individually to any dashboard via **+ Add Card**.
+The monitoring cards (EPP health, endpoint health, stack overview, EPP routing, KV cache, request flow, AI insights) are grouped on the **llm-d Monitoring** dashboard (`/llm-d-monitoring`, in the sidebar; layout in `web/src/config/dashboards/llmd-monitoring.ts`); the benchmark cards are grouped on the **llm-d Benchmarks** dashboard (`/llm-d-benchmarks`, in the sidebar). The serving-state cards (`llm_inference`, `llm_models`, `llmd_stack_monitor`) sit in the **Workload Detection** category of the card catalog. All cards can also be added individually to any dashboard via **+ Add Card**.
 
 ---
 
@@ -55,7 +55,7 @@ No llm-d-specific credentials are needed: the console reads cluster state throug
 
 Phase 2 adds broad discovery: deployments matching llm-d name, label, or namespace patterns.
 
-Each discovered stack is identified as `namespace@cluster`, carries its component list (prefill, decode, both, EPP, gateway), an overall `healthy` / `degraded` / `unhealthy` status, whether it is disaggregated (separate prefill and decode deployments), and the detected autoscaler. The **Stack Selector** at the top of the AI/ML dashboard (`web/src/components/cards/llmd/StackSelector.tsx`) picks the stack every visualization focuses on; the selection persists across sessions.
+Each discovered stack is identified as `namespace@cluster`, carries its component list (prefill, decode, both, EPP, gateway), an overall `healthy` / `degraded` / `unhealthy` status, whether it is disaggregated (separate prefill and decode deployments), and the detected autoscaler. The **Stack Selector** at the top of the AI/ML and llm-d Monitoring dashboards (`web/src/components/cards/llmd/StackSelector.tsx`) picks the stack every visualization focuses on; the selection persists across sessions.
 
 **Live metrics** (`web/src/hooks/usePrometheusMetrics.ts`) poll vLLM Prometheus metrics through the kc-agent `/prometheus/query` proxy: `vllm:kv_cache_usage_perc`, `vllm:num_requests_running`, `vllm:num_requests_waiting`, token throughput, TTFT p50, and inter-token latency p50. These feed the KV-cache gauges, the flow diagram, and the P/D disaggregation views.
 
