@@ -239,6 +239,32 @@ else
   fail "README.md is not a fragment" "rc=$RC; output: $(echo "$OUT" | head -3 | tr '\n' ' ')"
 fi
 
+# --- 11. A missing changelog.d/ reads as zero fragments --------------------------
+# The post-fold shape: a fold that consumes the last fragment deletes
+# the directory (git tracks no empty directory), so a fresh clone of a
+# fully folded tree has no changelog.d/. That state is release-ready
+# on the fragment axis, not a usage error (the assembler's
+# listFragments() gives ENOENT the same zero-fragments verdict).
+
+fresh_sandbox
+rm -rf "$SANDBOX/changelog.d"
+OUT="$(run_checker 'v0.4.2')"; RC=$?
+if [ "$RC" -eq 0 ] && echo "$OUT" | grep -q "release-ready"; then
+  pass "a missing changelog.d/ with a matching section exits 0 (release-ready)"
+else
+  fail "missing changelog.d/ reads as zero fragments" "rc=$RC; output: $(echo "$OUT" | head -3 | tr '\n' ' ')"
+fi
+
+# --- 12. A missing changelog.d/ still fails a sectionless tag --------------------
+
+rm -rf "$SANDBOX/changelog.d"
+OUT="$(run_checker 'v0.4.3')"; RC=$?
+if [ "$RC" -eq 1 ] && echo "$OUT" | grep -Fq "## [v0.4.3]"; then
+  pass "a missing changelog.d/ still fails a sectionless tag and names it"
+else
+  fail "missing changelog.d/ keeps class S working" "rc=$RC; output: $(echo "$OUT" | head -3 | tr '\n' ' ')"
+fi
+
 # ============================================================================
 # Real-repo smoke: the checker runs against the real tree and fails
 # on a version no section exists for. The real changelog.d/ content is

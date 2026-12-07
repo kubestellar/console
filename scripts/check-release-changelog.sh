@@ -65,17 +65,16 @@ if [ ! -f "$CHANGELOG" ]; then
   echo "check-release-changelog: CHANGELOG.md not found at ${CHANGELOG}" >&2
   exit 2
 fi
+# A missing changelog.d/ reads as zero fragments, the same verdict the
+# assembler's listFragments() gives ENOENT: a fold that consumes the
+# last fragment deletes the directory (git tracks no empty directory),
+# and that fully-folded state is release-ready on this axis, not a
+# usage error. CHANGELOG.md stays a hard requirement.
 if [ ! -d "$FRAGMENT_DIR" ]; then
-  echo "check-release-changelog: changelog.d/ not found at ${FRAGMENT_DIR}" >&2
-  exit 2
+  FRAGMENT_COUNT=0
+else
+  FRAGMENT_COUNT="$(find "$FRAGMENT_DIR" -maxdepth 1 -name '*.md' ! -name 'README.md' | wc -l | tr -d ' ')"
 fi
-
-# ============================================================================
-# Class F: unconsumed fragments
-# ============================================================================
-
-# Count fragment files: any *.md entry other than a README index.
-FRAGMENT_COUNT="$(find "$FRAGMENT_DIR" -maxdepth 1 -name '*.md' ! -name 'README.md' | wc -l | tr -d ' ')"
 
 # ============================================================================
 # Class S: the tag's section exists in CHANGELOG.md
