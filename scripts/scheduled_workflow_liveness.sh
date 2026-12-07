@@ -165,6 +165,7 @@ console-app-roundtrip.yml:Console App Roundtrip:24:36
 accm-history-update.yml:ACCM History Update:24:36
 console-live-promote.yml:Console Live Promote:24:36
 release.yml:Release:24:36
+scheduled-workflow-liveness.yml:Scheduled Workflow Liveness:24:36
 scorecard.yml:OpenSSF Scorecard:168:36
 coverage-weekly-review.yml:Weekly Coverage Review:168:36
 ga4-error-regression.yml:GA4 Error Rate Regression:168:36'

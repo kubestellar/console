@@ -1,0 +1,156 @@
+# The never-started-class detector for this repository's scheduled
+# workflows (docs/runbooks/scheduled-workflow-liveness.md, issue #25435):
+# a scheduled workflow that stops triggering entirely - GitHub's 60-day
+# repository-inactivity auto-disable, a `schedule:` block dropped in a
+# workflow refactor, or a manual disable in the Actions UI - produces no
+# run and therefore no `workflow_run` event, so every event-driven alert
+# layer in this repository (workflow-failure-issue.yml on a COMPLETED
+# run gated on conclusion == 'failure', stuck-detection.yml on
+# in_progress runs, main-broken.yml on pull_request gates) is blind to
+# the class. This patrol is the only detector for it.
+#
+# This is the workflow half of the two-half split PR #25436 established:
+# the query and output rendering landed first as the tested script half
+# (scripts/scheduled_workflow_liveness.sh, pinned by
+# scripts/__tests__/scheduled-workflow-liveness.test.sh), and this file
+# only wires that tested `check` mode - the orchestration left inline
+# here is dedup by title search against the stable title below, the same
+# shape workflow-failure-issue.yml's check step uses.
+#
+# The patrol watches itself: its own line in the script's WATCHED_SCHED
+# table means a liveness patrol that stops triggering goes late from
+# whatever run does execute. A `workflow_run` arm could never do that
+# for itself.
+#
+# Deliberately not gated on `conclusion == 'failure'`: late workflows
+# are the script's OUTPUT on a green exit code (exit 0 on both clean and
+# late); the job's own failure (a failed query, exit 1) should NOT file
+# a liveness issue - the script's stderr names the failure and the job
+# goes red, which the ordinary failure catch-all can see.
+name: Scheduled Workflow Liveness
+
+on:
+  schedule:
+    # Daily at 09:26 UTC, offset from the 05:00-08:00 UTC nightly batch
+    # (nightly-compliance 05:00, mission-control-kind-e2e 05:00, release
+    # 05:00, nightly-dast 07:00, startup-smoke 07:00, auto-qa 07:17) so
+    # the patrol does not contend with the same-window runners, and
+    # before the ga4/weekly 09:00-09:17 batch.
+    - cron: '26 9 * * *'
+  workflow_dispatch:
+
+permissions: read-all  # default read; writes scoped to job below
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  liveness:
+    permissions:
+      actions: read   # needed: query this repository's workflow runs
+      issues: write   # needed: comment on / open the late-tracking issue
+      contents: read  # needed: checkout for the check script
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check scheduled workflow liveness
+        id: liveness
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          PATROL_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        # Delegated to the tested check mode of
+        # scripts/scheduled_workflow_liveness.sh (pinned by
+        # scripts/__tests__/scheduled-workflow-liveness.test.sh): queries
+        # each watched workflow's newest run, compares its created_at age
+        # to cron period plus grace, prints one markdown line per late
+        # workflow and nothing on a clean window. Exits 0 on both clean
+        # and late output and 1 only on a failed query, so a dead check
+        # fails this job instead of reporting a false all-clear.
+        run: |
+          LATE="$(bash scripts/scheduled_workflow_liveness.sh check)"
+          if [ -n "$LATE" ]; then
+            {
+              printf '%s\n\n' "$LATE"
+              printf 'Follow the [Scheduled Workflow Liveness runbook](https://github.com/%s/blob/main/docs/runbooks/scheduled-workflow-liveness.md): confirm the stop cause before re-enabling (a maintainer may have disabled the workflow deliberately), re-enable, trigger one run, re-check.\n\n' "$REPOSITORY"
+              printf -- '---\n'
+              printf '*This issue was automatically created by the scheduled-workflow liveness workflow.*\n'
+            } > late-body.md
+            echo "late=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "late=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check for existing open issue
+        if: steps.liveness.outputs.late == 'true'
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        # Dedup against the stable title below with the same
+        # search-then-select shape workflow-failure-issue.yml's check
+        # step uses, so a persistent outage comments on one issue
+        # instead of filing one per day.
+        run: |
+          LABEL="workflow-failure"
+          SEARCH_TITLE="Scheduled workflows not running (liveness)"
+          export SEARCH_TITLE
+
+          EXISTING=$(gh issue list \
+            --repo "$REPOSITORY" \
+            --state open \
+            --label "$LABEL" \
+            --search "in:title \"${SEARCH_TITLE}\"" \
+            --json number,title \
+            --jq '.[] | select(.title == env.SEARCH_TITLE) | .number' \
+          )
+
+          if [ -n "$EXISTING" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "issue_number=$EXISTING" >> "$GITHUB_OUTPUT"
+            echo "Found existing issue #${EXISTING}"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Comment on existing issue
+        if: steps.liveness.outputs.late == 'true' && steps.check.outputs.exists == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ steps.check.outputs.issue_number }}
+        run: |
+          gh issue comment "$ISSUE_NUMBER" \
+            --repo "$REPOSITORY" \
+            --body-file "$GITHUB_WORKSPACE/late-body.md"
+
+      - name: Ensure label exists
+        if: steps.liveness.outputs.late == 'true' && steps.check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          gh label create "workflow-failure" \
+            --repo "$REPOSITORY" \
+            --description "Automated: scheduled workflow failed" \
+            --color "d93f0b" \
+            2>/dev/null || true
+
+      - name: Open new issue
+        if: steps.liveness.outputs.late == 'true' && steps.check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          TITLE="Scheduled workflows not running (liveness)"
+
+          gh issue create \
+            --repo "$REPOSITORY" \
+            --title "$TITLE" \
+            --label "workflow-failure,bug" \
+            --body-file "$GITHUB_WORKSPACE/late-body.md"

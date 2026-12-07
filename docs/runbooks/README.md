@@ -29,7 +29,7 @@ incident process.
 | [`deploy-checksum-no-alert.md`](deploy-checksum-no-alert.md) | `.github/workflows/deploy-checksum.yml` |
 | [`pr-target-startup-failure.md`](pr-target-startup-failure.md) | every `pull_request_target` workflow (Hold Issue Guard, Tier Classifier, greetings/notice automation, forensics) concluding `startup_failure` |
 | [`mc-kind-e2e-download-retry.md`](mc-kind-e2e-download-retry.md) | `.github/workflows/mission-control-kind-e2e.yml` `Install kind CLI`/`Install kubectl` failing with curl exit 35 (dropped TLS connection to a release download endpoint) |
-| [`scheduled-workflow-liveness.md`](scheduled-workflow-liveness.md) | the never-started class: a scheduled workflow that stops triggering entirely (60-day inactivity auto-disable, dropped `schedule:` block, manual Actions-UI disable) is invisible to every event-driven alert layer; manual detection via `scripts/scheduled_workflow_liveness.sh check`, workflow half pending #25435 |
+| [`scheduled-workflow-liveness.md`](scheduled-workflow-liveness.md) | the never-started class: a scheduled workflow that stops triggering entirely (60-day inactivity auto-disable, dropped `schedule:` block, manual Actions-UI disable) is invisible to every event-driven alert layer; detected by `scheduled-workflow-liveness.yml` (daily 09:26 UTC, watches itself) and manually via `scripts/scheduled_workflow_liveness.sh check` (#25435) |
 
 ## Adding a new runbook
 
