@@ -23,10 +23,14 @@
  *   3. Locales sharing an identical key set are reported as one group
  *      (the eight locales share one shape; the table says so rather
  *      than repeating a row eight times).
- *   4. --check exits 1 when any locale's missing count exceeds
- *      LOCALE_COVERAGE_FLOOR (see below); the floor starts at the
- *      current measured state so the check lands green and only
- *      tightens as translations land.
+ *   4. --check exits 1 when any locale's PRESENT-key count falls
+ *      below LOCALE_COVERAGE_FLOOR (see below); the floor starts at
+ *      the current measured state so the check lands green and only
+ *      tightens as translations land. Present — not missing — is the
+ *      floored quantity because `missing` moves with the English
+ *      reference (#25406): English-first key additions would trip a
+ *      missing floor at zero headroom, and English deletions would
+ *      silently loosen it.
  *   5. Missing keys are listed (capped) with --verbose.
  *
  * Usage:
@@ -48,13 +52,26 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = join(SCRIPT_DIR, '..')
 const LOCALES_DIR = join(REPO_ROOT, 'web', 'src', 'locales')
 
-// The floor is the worst acceptable missing-key count per locale. It
-// starts at the measured state on main at the time this landed
-// (2026-12-07: every non-English locale misses 4109 of 9375 English
-// keys) so the check is green today and only tightens: a locale that
-// regresses below the floor fails, a locale that gains translations
-// allows the floor to be lowered in the same PR.
-const LOCALE_COVERAGE_FLOOR = 4109
+// The floor is the minimum acceptable PRESENT-key count per locale —
+// the number of English reference keys the locale carries (missing =
+// reference total - present, but only `present` is floored; see
+// #25406). It starts at the measured state on main at the time this
+// landed (2026-12-07: every non-English locale carries 5266 of 9375
+// English keys) so the check is green today and only tightens:
+//
+//   - a locale that loses a key it had (present drops) fails;
+//   - a locale that gains translations (present rises) allows the
+//     floor to be raised in the same PR;
+//   - the English reference growing (a new source string lands
+//     first, the documented English-first workflow) changes NEITHER
+//     side's present count, so it stays green — a missing-count
+//     floor would have tripped on exactly that state at zero
+//     headroom (the fdbf893 class: the kagent.overview key took the
+//     measured missing count from 4108 to 4109, onto the floor);
+//   - the English reference shrinking lowers `missing` without
+//     touching any locale's present count, so it cannot loosen the
+//     ratchet either.
+const LOCALE_COVERAGE_FLOOR = 5266
 
 // How many missing keys --verbose lists per locale group.
 const MISSING_LIST_CAP = 12
@@ -178,8 +195,8 @@ for (const g of groups.sort((a, b) => b.locales.length - a.locales.length)) {
     const shown = l.missingKeys.slice(0, MISSING_LIST_CAP)
     lines.push(`    missing (first ${shown.length} of ${l.missing}): ${shown.join(', ')}`)
   }
-  if (l.missing > LOCALE_COVERAGE_FLOOR) {
-    belowFloor.push({ label, missing: l.missing })
+  if (l.present < LOCALE_COVERAGE_FLOOR) {
+    belowFloor.push({ label, present: l.present })
   }
 }
 
@@ -188,11 +205,11 @@ console.log(report)
 
 if (CHECK) {
   if (belowFloor.length > 0) {
-    console.error(`check-locale-coverage: ${belowFloor.length} locale group(s) below the coverage floor (missing > ${LOCALE_COVERAGE_FLOOR}):`)
+    console.error(`check-locale-coverage: ${belowFloor.length} locale group(s) below the coverage floor (present < ${LOCALE_COVERAGE_FLOOR}):`)
     for (const b of belowFloor) {
-      console.error(`  ${b.label}: ${b.missing} missing`)
+      console.error(`  ${b.label}: ${b.present} present`)
     }
     process.exit(1)
   }
-  console.log(`check-locale-coverage: OK - every locale group is at or above the floor (missing <= ${LOCALE_COVERAGE_FLOOR})`)
+  console.log(`check-locale-coverage: OK - every locale group is at or above the floor (present >= ${LOCALE_COVERAGE_FLOOR})`)
 }
