@@ -6,8 +6,8 @@ import { MarketplaceThumbnail } from './MarketplaceThumbnail'
 import { AuthorBadge } from './AuthorBadge'
 import { DifficultyBadge } from './DifficultyBadge'
 import { validateExternalUrl } from '../../lib/validateExternalUrl'
+import { ISSUES_URL } from './Marketplace.constants'
 
-const ISSUES_URL = 'https://github.com/kubestellar/console-marketplace/issues?q=is%3Aissue%20is%3Aopen%20field.label%3Ahelp%20wanted'
 const MAX_SKILLS = 3
 const MAX_TAGS = 3
 const MAX_THEME_COLORS = 5
