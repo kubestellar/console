@@ -1,0 +1,1 @@
+-   The adopter depth-tier follow-up template's thread table now carries Knative's engagement thread (knative/serving#16475): the row landed in ADOPTERS.md after the table was built, so the campaign's coverage list was missing the newest listed adopter.
