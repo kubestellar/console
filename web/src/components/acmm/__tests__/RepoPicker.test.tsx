@@ -11,6 +11,8 @@ vi.mock('../../ui/Toast', () => ({
 const mockSetRepo = vi.hoisted(() => vi.fn())
 const mockOpenIntro = vi.hoisted(() => vi.fn())
 const mockForceRefetch = vi.hoisted(() => vi.fn())
+/** Per-test ACMM context state — tests reassign to exercise scan states. */
+const mockACMMState = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
 
 function makeMockACMM(overrides: Record<string, unknown> = {}) {
   return {
@@ -24,6 +26,7 @@ function makeMockACMM(overrides: Record<string, unknown> = {}) {
       isLoading: false,
       isRefreshing: false,
       error: null,
+      isRepoNotAllowed: false,
       forceRefetch: mockForceRefetch,
     },
     introOpen: false,
@@ -39,7 +42,7 @@ vi.mock('../ACMMProvider', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../ACMMProvider')>()
   return {
     ...actual,
-    useACMM: () => makeMockACMM(),
+    useACMM: () => makeMockACMM(mockACMMState.current ?? undefined),
     DEFAULT_REPO: 'kubestellar/console',
     normalizeRepoInput: actual.normalizeRepoInput,
   }
@@ -65,6 +68,7 @@ function renderPicker() {
 describe('RepoPicker', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockACMMState.current = null
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: vi.fn().mockResolvedValue(undefined) },
       writable: true,
@@ -137,6 +141,42 @@ describe('RepoPicker', () => {
     await user.type(input, 'not-valid!!!')
     fireEvent.submit(input.closest('form')!)
     expect(screen.getByText(/invalid format/i)).toBeInTheDocument()
+  })
+
+  // Allowlist rejection (403): the scan API refuses repos outside the
+  // deployment's ACMM_REPOS / PIPELINE_REPOS allowlist and sends an empty
+  // reason phrase, so before this branch the info bar showed the raw
+  // "ACMM scan failed: 403" — reading like a server error, with no hint
+  // that a supported remedy exists (pick an allowed repo, or the owner
+  // extends the allowlist).
+  it('shows the allowlist message instead of the raw 403 when the scan rejects the repo', () => {
+    mockACMMState.current = {
+      repo: 'external/repo',
+      scan: {
+        ...makeMockACMM().scan,
+        error: 'ACMM scan failed: 403 ',
+        isRepoNotAllowed: true,
+      },
+    }
+    renderPicker()
+    expect(screen.getByText(/not in this deployment's scan allowlist/i)).toBeInTheDocument()
+    expect(screen.getByText(/ACMM_REPOS/i)).toBeInTheDocument()
+    // The raw status line must NOT be shown in this state.
+    expect(screen.queryByText(/ACMM scan failed: 403/i)).not.toBeInTheDocument()
+  })
+
+  it('still shows the raw scan error for non-allowlist failures', () => {
+    mockACMMState.current = {
+      repo: 'x/y',
+      scan: {
+        ...makeMockACMM().scan,
+        error: 'ACMM scan failed: 503 Service Unavailable',
+        isRepoNotAllowed: false,
+      },
+    }
+    renderPicker()
+    expect(screen.getByText(/ACMM scan failed: 503/i)).toBeInTheDocument()
+    expect(screen.queryByText(/not in this deployment's scan allowlist/i)).not.toBeInTheDocument()
   })
 
   it('shows error for empty submit', async () => {

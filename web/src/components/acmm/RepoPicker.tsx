@@ -344,6 +344,22 @@ export function RepoPicker() {
             <AlertCircle className="w-3.5 h-3.5" />
             <span>{error}</span>
           </div>
+        ) : scan.isRepoNotAllowed ? (
+          /* Allowlist rejection: the deployment permits scanning only its
+             configured repos (ACMM_REPOS / PIPELINE_REPOS, else the built-in
+             KubeStellar set). The scan API returns 403 with an empty reason
+             phrase, so without this branch the bar showed the raw
+             "ACMM scan failed: 403" — which reads like a server error, not
+             a supported limitation with a known remedy. */
+          <div className="flex items-start gap-1.5 text-yellow-400">
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {repo} is not in this deployment&apos;s scan allowlist. Only repos listed in the
+              ACMM_REPOS (or PIPELINE_REPOS) environment variable can be scanned here — the
+              KubeStellar repos are always allowed. Try a KubeStellar repo or ask the
+              deployment owner to add it.
+            </span>
+          </div>
         ) : scan.error ? (
           <div className="flex items-center gap-1.5 text-yellow-400">
             <AlertCircle className="w-3.5 h-3.5" />
