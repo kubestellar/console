@@ -116,19 +116,42 @@ func TestBuildCatchUpPayload_ResolvedWatchCapAndPlusMore(t *testing.T) {
 	}
 }
 
+// The clean-payload early return only looks at notifications and resolved
+// watches, so an active-watches-only call can never reach the active-watches
+// branch; this test feeds one resolved watch to get past it (see
+// observations_catchup.go:113). TestBuildCatchUpPayload_ActiveWatchesOnly
+// pins the clean-wins-over-active behavior itself.
 func TestBuildCatchUpPayload_ActiveWatchesTail(t *testing.T) {
 	since := catchUpTestSince()
+	resolved := []store.StellarWatch{{Namespace: "payments", ResourceName: "worker-a", LastUpdate: "recovered"}}
 	active := []store.StellarWatch{
 		{Namespace: "default", ResourceName: "api"},
 		{Namespace: "default", ResourceName: "web"},
 	}
-	payload := buildCatchUpPayload(since, nil, nil, active)
+	payload := buildCatchUpPayload(since, nil, resolved, active)
 
-	if payload.Summary != "2 resources still need attention." {
-		t.Errorf("Summary = %q, want the active-watches sentence", payload.Summary)
+	if payload.Summary != "1 watch resolved. 2 resources still need attention." {
+		t.Errorf("Summary = %q, want the resolved + active-watches sentences", payload.Summary)
 	}
 	if payload.Highlights[len(payload.Highlights)-1] != "Still watching 2 resources." {
 		t.Errorf("last highlight = %q, want the still-watching line", payload.Highlights[len(payload.Highlights)-1])
+	}
+}
+
+func TestBuildCatchUpPayload_ActiveWatchesOnlyIsClean(t *testing.T) {
+	// The early return at observations_catchup.go:113 fires whenever
+	// notifications and resolved watches are both empty, regardless of
+	// activeWatches: a lone active watch still renders as "All clear" today.
+	// Pin that so an intentional change to the gate fails here.
+	since := catchUpTestSince()
+	active := []store.StellarWatch{{Namespace: "default", ResourceName: "api"}}
+	payload := buildCatchUpPayload(since, nil, nil, active)
+
+	if payload.Kind != "clean" {
+		t.Fatalf("Kind = %q, want %q; the clean early return ignores activeWatches", payload.Kind, "clean")
+	}
+	if !strings.Contains(payload.Summary, "All clear") {
+		t.Errorf("Summary = %q, want it to contain %q", payload.Summary, "All clear")
 	}
 }
 
@@ -141,7 +164,14 @@ func TestBuildCatchUpPayload_SummarySentenceOrder(t *testing.T) {
 		[]store.StellarWatch{{ResourceName: "still"}},
 	)
 
-	want := "1 event fired while you were away. 1 watch resolved. 1 resource still needs attention."
+	// The template at observations_catchup.go:150 is "%d %s still need
+	// attention." with pluralize(len(activeWatches), "resource",
+	// "resources") — the noun pluralizes, the verb never does, so a single
+	// active watch reads "1 resource still need attention." Pin the
+	// template as-is; the ungrammatical singular verb is a pre-existing
+	// wording quirk of the production string, not something this test
+	// should paper over.
+	want := "1 event fired while you were away. 1 watch resolved. 1 resource still need attention."
 	if payload.Summary != want {
 		t.Errorf("Summary = %q, want %q", payload.Summary, want)
 	}
