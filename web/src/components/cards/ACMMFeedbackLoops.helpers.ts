@@ -96,5 +96,5 @@ export function proposeChangeUrl(c: Criterion): string {
       `**Suggested detection pattern:**\n<!-- e.g. include additional paths, switch to glob, etc. -->\n\n` +
       `**Source file:** \`${SOURCE_FILES[c.source]}\``,
   )
-  return `https://github.com/${CONSOLE_REPO}/issues/new?title=${title}&body=${body}&labels=acmm,criterion-feedback`
+  return `https://github.com/${CONSOLE_REPO}/issues/new?title=${title}&body=${body}&labels=acmm`
 }

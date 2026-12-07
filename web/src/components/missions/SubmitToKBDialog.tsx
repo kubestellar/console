@@ -129,7 +129,13 @@ export function SubmitToKBDialog({ resolution, isOpen, onClose }: SubmitToKBDial
             '---',
             '_Submitted from KubeStellar Console resolution history._',
           ].filter(Boolean).join('\n'),
-          labels: ['new-mission', missionClass],
+          // Labels must exist in the target repository (kubestellar/console-kb);
+          // GitHub silently drops nonexistent labels from the pre-filled URL
+          // (#25322 / #25365). 'new-mission' and the missionClass union values
+          // never existed there; the class is already a **Mission Class** field
+          // in the body, so no information is lost by dropping it as a label.
+          // Mirrors the sibling ImproveMissionDialog fix (#25323).
+          labels: ['community', 'install-missions'],
         })
 
         window.open(issueUrl, '_blank', 'noopener,noreferrer')
