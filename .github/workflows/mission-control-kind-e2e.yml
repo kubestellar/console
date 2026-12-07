@@ -110,12 +110,27 @@ jobs:
       # Kind + kubectl — the tools the spec uses directly via execSync
       # ------------------------------------------------------------------
 
+      # kind + kubectl come from GitHub/dl.k8s.io release downloads. Those
+      # endpoints occasionally drop a TLS connection mid-handshake (run
+      # #47753462263 failed the kubectl download with curl exit 35
+      # "TLS connect error: unexpected eof while reading" after ten straight
+      # green nightly runs). The download itself is not the thing under test,
+      # so each install retries with a fresh connection before giving up —
+      # the SHA256 pin stays the verdict that the right bytes arrived.
       - name: Install kind CLI
         # SHA256 pinned to kind v0.29.0 linux/amd64 binary (fixes #20490)
         run: |
           KIND_SHA256="c72eda46430f065fb45c5f70e7c957cc9209402ef309294821978677c8fb3284"
-          curl -sSL "https://github.com/kubernetes-sigs/kind/releases/download/${{ env.KIND_VERSION }}/kind-linux-amd64" \
-            -o /tmp/kind
+          for attempt in 1 2 3; do
+            if curl -sSL --connect-timeout 15 --retry 3 --retry-all-errors \
+              "https://github.com/kubernetes-sigs/kind/releases/download/${{ env.KIND_VERSION }}/kind-linux-amd64" \
+              -o /tmp/kind; then
+              break
+            fi
+            echo "::warning::kind download failed on attempt ${attempt}/3, retrying in 10s..."
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 10
+          done
           echo "${KIND_SHA256}  /tmp/kind" | sha256sum --check
           sudo install /tmp/kind /usr/local/bin/kind
           kind version
@@ -124,8 +139,16 @@ jobs:
         # SHA256 pinned to kubectl v1.31.4 linux/amd64 binary (fixes #20490)
         run: |
           KUBECTL_SHA256="298e19e9c6c17199011404278f0ff8168a7eca4217edad9097af577023a5620f"
-          curl -sSL "https://dl.k8s.io/release/${{ env.KUBECTL_VERSION }}/bin/linux/amd64/kubectl" \
-            -o /tmp/kubectl
+          for attempt in 1 2 3; do
+            if curl -sSL --connect-timeout 15 --retry 3 --retry-all-errors \
+              "https://dl.k8s.io/release/${{ env.KUBECTL_VERSION }}/bin/linux/amd64/kubectl" \
+              -o /tmp/kubectl; then
+              break
+            fi
+            echo "::warning::kubectl download failed on attempt ${attempt}/3, retrying in 10s..."
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 10
+          done
           echo "${KUBECTL_SHA256}  /tmp/kubectl" | sha256sum --check
           sudo install /tmp/kubectl /usr/local/bin/kubectl
           kubectl version --client
