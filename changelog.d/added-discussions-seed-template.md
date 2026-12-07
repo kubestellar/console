@@ -1,0 +1,1 @@
+- Added `docs/outreach/discussions-seed-template.md`: the two seed posts (a pinned welcome thread for General and a scope-clarifier thread for Q&A) for the GitHub Discussions channel decision tracked by #25417, so the keep decision and the channel's first content can land in one motion. Indexed from `docs/outreach/README.md` and `docs/README.md`.
