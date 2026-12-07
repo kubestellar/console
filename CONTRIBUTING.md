@@ -228,6 +228,6 @@ The project tracks contributor advancement on the [KubeStellar Contributor Ladde
 
 ## Getting Help
 
-- [Documentation](https://kubestellar.io/docs/console/overview/)
+- [Documentation](https://kubestellar.io/docs/console)
 - [Slack - #kubestellar-dev](https://cloud-native.slack.com/archives/C097094RZ3M)
 - [GitHub Issues](https://github.com/kubestellar/console/issues)
