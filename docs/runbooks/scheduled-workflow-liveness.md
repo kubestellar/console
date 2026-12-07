@@ -1,0 +1,253 @@
+# Scheduled Workflow Liveness — Never-Started Class Runbook
+
+**Repository:** `kubestellar/console`
+**Applies to:** every `schedule:`-triggered workflow under `.github/workflows/` (40 on the day this landed)
+**Tracker:** [#25435](https://github.com/kubestellar/console/issues/25435)
+
+---
+
+## Current Status
+
+**The workflow half is not landed.** The tested detector script
+(`scripts/scheduled_workflow_liveness.sh`) is in the repository, but no
+workflow runs it on a schedule yet, so it executes only where a human
+runs it by hand. The scheduled job that would run it and file a
+deduplicated issue needs a change under `.github/workflows/`, which the
+lane that wrote this could not push; the exact YAML is in the
+[workflow half](#the-workflow-half-exact-yaml-for-a-workflows-capable-lane)
+section below, and the tracker above carries it for that lane. Until it
+lands, the manual command in
+[Detecting a Failure Today](#detecting-a-failure-today) is the only
+detector for this class.
+
+## The Gap
+
+A scheduled workflow that stops triggering entirely produces no run and
+no `workflow_run` event, so every alerting layer in this repository is
+blind to the class:
+
+| Layer | Why it cannot see a never-started workflow |
+|---|---|
+| `workflow-failure-issue.yml` | triggers on `workflow_run: [completed]`, gated on `conclusion == 'failure'` — a workflow that never starts has no completed run, so no event, so no alert, ever |
+| `stuck-detection.yml` | queries runs with `status == "in_progress"` older than 6h — a never-started workflow has no in_progress run either |
+| `main-broken.yml` | watches `pull_request`-triggered gates, which stay green in this class |
+
+The same `workflow_run` constraint is already documented in
+[`docs/SLO.md`](../SLO.md)'s alert-coverage gap note for the
+`startup_failure` class; this runbook covers the same constraint applied
+to the `schedule:` trigger.
+
+The three ways a workflow enters this class, none of which emit any
+event:
+
+1. **GitHub's 60-day repository-inactivity auto-disable.** GitHub
+   disables every scheduled workflow in a repository with no activity
+   for 60 days. Console's sub-daily canaries (route-smoke hourly,
+   console-app-smoke every 30 min, upgrade-smoke 6-hourly) exist to
+   catch regressions on a cadence; losing one means every later
+   regression it would have caught ships undetected.
+2. **A `schedule:` block dropped in a workflow-file refactor.** A PR
+   that rewrites a workflow's `on:` block and loses the `schedule:`
+   entry (or breaks the cron syntax) merges green: nothing validates
+   cron cadence after merge, because nothing runs on a timer to check.
+3. **A manual disable in the Actions UI.** Anyone with write access can
+   disable a workflow; nothing in the repository observes that state.
+
+## Detecting a Failure Today
+
+```bash
+REPOSITORY=kubestellar/console bash scripts/scheduled_workflow_liveness.sh check
+```
+
+- Prints nothing when every watched scheduled workflow's newest run is
+  within its cron period plus grace — a clean window.
+- Prints one markdown line per late workflow (name, file, newest run
+  timestamp, exact age, limit math) plus a header with the detection
+  time and a link to this runbook.
+- Exits 0 on both clean and late output (late workflows are the
+  output, not the failure) and 1 only on a failed Actions API query,
+  so a broken check never reports a false all-clear.
+
+The check needs `gh` authenticated with read access to this repository
+(queries `repos/kubestellar/console/actions/workflows/<file>/runs` for
+each of the 40 watched workflows, one run per query).
+
+The watch table lives in the script
+(`WATCHED_SCHED`, one `file:name:period:grace` line per workflow, all
+40 scheduled workflows on the day this landed). The regression suite
+`scripts/__tests__/scheduled-workflow-liveness.test.sh` pins the table
+against the workflows directory in both directions: a new
+`schedule:`-bearing workflow with no watch-table line fails the suite,
+and a watch-table line naming a renamed or de-scheduled workflow fails
+it too, as does a table period that no longer matches the workflow's
+cron.
+
+## Triage
+
+1. **Confirm the workflow is really stopped, not just late.** Open the
+   workflow's Actions page from the reported line. GitHub marks an
+   auto-disabled scheduled workflow with a banner ("The scheduled
+   workflow is disabled because there hasn't been activity in the
+   repository for at least 60 days") and an Enable button; a dropped
+   `schedule:` block shows a workflow whose triggers no longer include
+   a schedule; a manual disable shows the same Enable button without
+   the banner.
+2. **Check for a deliberate disable before re-enabling.** Search the
+   issue tracker for the workflow's name; a maintainer may have
+   disabled it on purpose (cost, noise, a broken job). Re-enabling
+   over a deliberate disable recreates the problem the disable solved.
+3. **If the cause is a dropped `schedule:` block**, the fix is a
+   workflow-file PR restoring the trigger — see the gap note above for
+   how it merges green otherwise.
+4. **If the cause is the 60-day inactivity disable**, re-enabling via
+   the UI is immediate; also note that the disable fires per-repository
+   on repository activity, not workflow activity, so a busy repository
+   should not hit it (its appearance means something else is wrong —
+   check whether the repository's push activity actually stopped).
+
+## Recovery
+
+1. Re-enable the workflow (Actions UI, or `gh workflow enable <file> --repo kubestellar/console`).
+2. Trigger one run immediately (`gh workflow run <file> --repo kubestellar/console`) so the cadence restarts now, not at the next cron slot.
+3. Re-run the detection command above and confirm the workflow leaves the late list.
+4. If the workflow was stopped long enough that its checks drifted
+   (a route-smoke stopped for a week has a week of untested routes),
+   consider a follow-up run of whatever the workflow gates before
+   trusting green.
+
+## The workflow half (exact YAML for a workflows-capable lane)
+
+The detector above is deliberately the tested half of a two-half
+landing (the same shape as kubestellar/console-marketplace#1169 and
+kubestellar/kubestellar-mcp#1432): the query and the output rendering
+live in `scripts/scheduled_workflow_liveness.sh` with regression
+coverage, while the orchestration — run on a schedule, file a
+deduplicated issue on late output, watch itself — is workflow-file
+territory. Exact YAML:
+
+```yaml
+name: Scheduled Workflow Liveness
+
+on:
+  schedule:
+    # Daily at 09:26 UTC, offset from the 05:00-08:00 UTC nightly batch
+    # (nightly-compliance 05:00, mission-control-kind-e2e 05:00, release
+    # 05:00, nightly-dast 07:00, startup-smoke 07:00, auto-qa 07:17) so
+    # the patrol does not contend with the same-window runners, and
+    # before the ga4/weekly 09:00-09:17 batch.
+    - cron: '26 9 * * *'
+  workflow_dispatch:
+
+permissions: read-all  # default read; writes scoped to job below
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  liveness:
+    permissions:
+      actions: read   # needed: query this repository's workflow runs
+      issues: write   # needed: comment on / open the late-tracking issue
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check scheduled workflow liveness
+        id: liveness
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          PATROL_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          LATE="$(bash scripts/scheduled_workflow_liveness.sh check)"
+          if [ -n "$LATE" ]; then
+            {
+              printf '%s\n\n' "$LATE"
+              printf 'Follow the [Scheduled Workflow Liveness runbook](https://github.com/%s/blob/main/docs/runbooks/scheduled-workflow-liveness.md): confirm the stop cause before re-enabling (a maintainer may have disabled the workflow deliberately), re-enable, trigger one run, re-check.\n\n' "$REPOSITORY"
+              printf -- '---\n'
+              printf '*This issue was automatically created by the scheduled-workflow liveness workflow.*\n'
+            } > late-body.md
+            echo "late=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "late=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check for existing open issue
+        if: steps.liveness.outputs.late == 'true'
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITLE="Scheduled workflows not running (liveness)"
+          EXISTING=$(gh issue list --repo "$REPOSITORY" --state open \
+            --label workflow-failure --search "in:title \"${TITLE}\"" \
+            --json number,title \
+            --jq ".[] | select(.title == \"${TITLE}\") | .number")
+          if [ -n "$EXISTING" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "issue_number=$EXISTING" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Comment on existing issue
+        if: steps.check.outputs.exists == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh issue comment "$ISSUE_NUMBER" --repo "$REPOSITORY" --body-file late-body.md
+
+      - name: Open new issue
+        if: steps.check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh label create "workflow-failure" --repo "$REPOSITORY" \
+            --description "Automated: scheduled workflow failed" \
+            --color "d93f0b" 2>/dev/null || true
+          gh issue create --repo "$REPOSITORY" \
+            --title "Scheduled workflows not running (liveness)" \
+            --label "workflow-failure,bug" --body-file late-body.md
+```
+
+Design notes for the lane that lands it:
+
+- **The patrol watches itself**: when the liveness workflow is the one
+  that stopped, its own watch-table entry goes late from whatever run
+  does execute — the same self-reference the
+  console-marketplace patrol documents. A `workflow_run` arm could
+  never do that for itself; a scheduled Actions-API query has no such
+  constraint. Landing the workflow therefore requires adding its own
+  line to the script's `WATCHED_SCHED` table in the same PR
+  (`scheduled-workflow-liveness.yml:Scheduled Workflow Liveness:24:36`
+  for the daily cadence above); the suite's completeness case enforces
+  this automatically — a `schedule:`-bearing workflow file with no
+  watch-table line fails `scripts/__tests__/scheduled-workflow-liveness.test.sh`.
+- **Dedup by exact title** (`Scheduled workflows not running
+  (liveness)`) with the `workflow-failure` label, the same shape
+  `workflow-failure-issue.yml`'s check step uses, so a persistent
+  outage comments on one issue instead of filing daily duplicates.
+- **The workflow must not gate on `conclusion == 'failure'`**: late
+  workflows are the script's output on a green exit code; the job's
+  own failure (a failed query, exit 1) should NOT file a liveness
+  issue — the script's stderr names the failure and the job goes red,
+  which the ordinary workflow-failure catch-all can see if it is ever
+  added to that watch list.
+
+When this workflow lands, flip this runbook's Current Status section
+and the not-landed sentence above: the drift suite
+(`scripts/__tests__/scheduled-workflow-liveness.test.sh`, case 16)
+fails until the flip, by design, so the runbook cannot keep claiming a
+gap the workflow closed.
+
+## Escalation
+
+Sub-daily canaries (route-smoke, console-app-smoke, the perf gates,
+upgrade-smoke, the macOS canary) going late is higher urgency than the
+hygiene jobs: a missed regression window there can ship to users. The
+alert layers themselves (workflow-failure-issue.yml's own trigger,
+stuck-detection) going silent removes the failure-class coverage for
+every other workflow — treat that as an alerting outage, not hygiene.
