@@ -296,7 +296,7 @@ Enhancements:
 
 ### Prerequisites
 
-- Node.js 22+, Go 1.22+, Git
+- Node.js 22+, Go (the minimum version in `go.mod`), Git
 - AI coding agent subscription (Claude Code, Copilot, Cursor, or equivalent)
 - Basic familiarity with React, TypeScript, Playwright, and GitHub Actions
 

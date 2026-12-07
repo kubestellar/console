@@ -23,7 +23,7 @@
 ## Build failures
 
 **Symptoms:** `go build` fails with unsupported language features, frontend install/build errors mention the Node version, or dependency resolution is inconsistent.
-**Fix:** Use Go `1.22+` and Node `20+`. Prefer `npm ci` when installing from a clean checkout or CI-style environment, and use `npm install` only when you intentionally need to update `package-lock.json`.
+**Fix:** Use the toolchain floors the repository itself pins: the minimum Go version declared by the `go` directive in `go.mod`, and the Node.js releases listed in [CONTRIBUTING.md](../CONTRIBUTING.md) (CI and Netlify use Node.js 22). Prefer `npm ci` when installing from a clean checkout or CI-style environment, and use `npm install` only when you intentionally need to update `package-lock.json`. A build failure that persists on those floors with no language-feature error is a different problem - check the failing step's log before reinstalling toolchains.
 
 ## WSL2 cross-environment networking
 
