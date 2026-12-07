@@ -112,6 +112,15 @@ function tourNavReducer(state: TourNavState, action: TourNavAction): TourNavStat
   }
 }
 
+/** localStorage can throw (private browsing, blocked storage, quota) — never let that break the tour. */
+function safeStorage(op: () => string | null | void): string | null {
+  try {
+    return op() ?? null
+  } catch {
+    return null
+  }
+}
+
 export function TourProvider({ children }: { children: ReactNode }) {
   const [{ isActive, currentStepIndex, hasCompletedTour }, dispatchTourNav] = useReducer(
     tourNavReducer,
@@ -122,7 +131,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   // Check localStorage on mount and when settings are restored from file
   useEffect(() => {
     const readFromStorage = () => {
-      const completed = localStorage.getItem(STORAGE_KEY_TOUR_COMPLETED)
+      const completed = safeStorage(() => localStorage.getItem(STORAGE_KEY_TOUR_COMPLETED))
       dispatchTourNav({ type: 'setCompleted', completed: completed === 'true' })
     }
     readFromStorage()
@@ -154,7 +163,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
     } else {
       // Tour complete — single dispatch batches isActive + hasCompletedTour
       dispatchTourNav({ type: 'complete' })
-      localStorage.setItem(STORAGE_KEY_TOUR_COMPLETED, 'true')
+      safeStorage(() => localStorage.setItem(STORAGE_KEY_TOUR_COMPLETED, 'true'))
       window.dispatchEvent(new Event(SETTINGS_CHANGED_EVENT))
       emitTourCompleted(TOUR_STEPS.length)
     }
@@ -170,12 +179,12 @@ export function TourProvider({ children }: { children: ReactNode }) {
     emitTourSkipped(currentStepIndex)
     // Single dispatch batches isActive + hasCompletedTour
     dispatchTourNav({ type: 'deactivate', completed: true })
-    localStorage.setItem(STORAGE_KEY_TOUR_COMPLETED, 'true')
+    safeStorage(() => localStorage.setItem(STORAGE_KEY_TOUR_COMPLETED, 'true'))
     window.dispatchEvent(new Event(SETTINGS_CHANGED_EVENT))
   }, [currentStepIndex])
 
   const resetTour = useCallback(() => {
-    localStorage.removeItem(STORAGE_KEY_TOUR_COMPLETED)
+    safeStorage(() => localStorage.removeItem(STORAGE_KEY_TOUR_COMPLETED))
     dispatchTourNav({ type: 'setCompleted', completed: false })
     window.dispatchEvent(new Event(SETTINGS_CHANGED_EVENT))
   }, [])

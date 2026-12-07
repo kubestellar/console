@@ -211,6 +211,28 @@ describe('useTour', () => {
     expect(emitTourSkipped).toHaveBeenCalledWith(1) // skipped at step index 1
   })
 
+  // ---------- Storage failures (private browsing / blocked storage) ----------
+
+  it('does not throw on mount when localStorage.getItem throws', () => {
+    vi.spyOn(localStorage, 'getItem').mockImplementation(() => { throw new Error('denied') })
+    const { result } = renderHook(() => useTour(), { wrapper })
+    expect(result.current.hasCompletedTour).toBe(false)
+  })
+
+  it('skipTour still completes and notifies when localStorage.setItem throws', () => {
+    const changed = vi.fn()
+    window.addEventListener('kubestellar-settings-changed', changed)
+    const { result } = renderHook(() => useTour(), { wrapper })
+    act(() => { result.current.startTour() })
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('quota') })
+
+    expect(() => act(() => { result.current.skipTour() })).not.toThrow()
+    expect(result.current.isActive).toBe(false)
+    expect(result.current.hasCompletedTour).toBe(true)
+    expect(changed).toHaveBeenCalled()
+    window.removeEventListener('kubestellar-settings-changed', changed)
+  })
+
   // ---------- Tour Lifecycle: Reset ----------
 
   it('resetTour removes localStorage and sets hasCompletedTour to false', () => {
