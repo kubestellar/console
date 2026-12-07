@@ -50,6 +50,10 @@ spec:
               BACKUP_DIR="/backups"
               # Schema-only DBs are <=200KB; anything larger has real data
               MIN_DATA_SIZE=200000
+              # Quarantined corrupt-DB snapshots to keep on the data PVC
+              # (console#25422: 19 unpruned snapshots filled the 1Gi PVC to
+              # 100% and the watchdog could not write its runtime file).
+              QUARANTINE_RETENTION=3
 
               # get_file_size: portable file size using stat (GNU/BSD) or wc -c fallback
               get_file_size() {
@@ -68,6 +72,33 @@ spec:
                   mv "$DB_PATH" "$CORRUPT_PATH"
                 fi
               }
+
+              # prune_quarantined_dbs: keep only the newest
+              # $QUARANTINE_RETENTION quarantine snapshots on the data PVC.
+              # quarantine_corrupt_db renames a corrupt DB in place (same
+              # volume as the live DB), so without a bound every failed
+              # integrity check permanently consumes PVC space (#25422:
+              # 19 snapshots since 2026-08-14 held 1054MB of a 1Gi volume,
+              # filling it; kc-watcher then exited 1 on
+              # "write watcher runtime info: disk quota exceeded" before
+              # binding :8080 and the deployment crash-looped on every
+              # image). Runs unconditionally at init-container start, so
+              # the volume is reclaimed even when the current DB is
+              # healthy and restore is skipped.
+              prune_quarantined_dbs() {
+                QUARANTINE_COUNT=$(ls -1 "${DB_PATH}.corrupt."* 2>/dev/null | wc -l)
+                if [ "$QUARANTINE_COUNT" -gt "$QUARANTINE_RETENTION" ]; then
+                  PRUNE_QUARANTINE_COUNT=$((QUARANTINE_COUNT - QUARANTINE_RETENTION))
+                  # -1t: newest first, like the backup cronjob's prune
+                  ls -1t "${DB_PATH}.corrupt."* 2>/dev/null | tail -n "$PRUNE_QUARANTINE_COUNT" | while IFS= read -r stale; do
+                    rm -f "$stale"
+                    echo "Pruned quarantined snapshot: $stale"
+                  done
+                  echo "Pruned $PRUNE_QUARANTINE_COUNT quarantined snapshot(s), kept $QUARANTINE_RETENTION"
+                fi
+              }
+
+              prune_quarantined_dbs
 
               if [ -f "$DB_PATH" ]; then
                 DB_SIZE=$(get_file_size "$DB_PATH")

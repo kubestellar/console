@@ -288,6 +288,13 @@ jwt:
 database:
   type: sqlite
   sqlitePath: /app/data/console.db
+  # Quarantined corrupt-DB snapshots (console.db.corrupt.*) to keep on the
+  # data PVC. The db-restore init container moves a corrupt DB to a
+  # timestamped snapshot on the same volume; without a retention bound the
+  # snapshots accumulate until the PVC is full (#25422: 19 snapshots held
+  # 1054MB of a 1Gi volume). The init container prunes beyond this count
+  # before every startup.
+  quarantineRetentionCount: 3
 
 # Persistence for SQLite
 persistence:
