@@ -1,24 +1,22 @@
 # Scheduled Workflow Liveness — Never-Started Class Runbook
 
 **Repository:** `kubestellar/console`
-**Applies to:** every `schedule:`-triggered workflow under `.github/workflows/` (40 on the day this landed)
+**Applies to:** every `schedule:`-triggered workflow under `.github/workflows/` (41 today; 40 when the script half landed)
 **Tracker:** [#25435](https://github.com/kubestellar/console/issues/25435)
 
 ---
 
 ## Current Status
 
-**The workflow half is not landed.** The tested detector script
-(`scripts/scheduled_workflow_liveness.sh`) is in the repository, but no
-workflow runs it on a schedule yet, so it executes only where a human
-runs it by hand. The scheduled job that would run it and file a
-deduplicated issue needs a change under `.github/workflows/`, which the
-lane that wrote this could not push; the exact YAML is in the
-[workflow half](#the-workflow-half-exact-yaml-for-a-workflows-capable-lane)
-section below, and the tracker above carries it for that lane. Until it
-lands, the manual command in
-[Detecting a Failure Today](#detecting-a-failure-today) is the only
-detector for this class.
+**Both halves are landed.** The tested detector script
+(`scripts/scheduled_workflow_liveness.sh`) landed in PR #25436, and
+the scheduled job that runs it and files a deduplicated issue landed
+as `.github/workflows/scheduled-workflow-liveness.yml` (daily 09:26
+UTC, watching itself through its own `WATCHED_SCHED` line). The manual
+command in
+[Detecting a Failure Today](#detecting-a-failure-today) remains
+available for an operator who wants the check outside the cron window;
+the scheduled job is the standing detector for this class.
 
 ## The Gap
 
@@ -70,11 +68,12 @@ REPOSITORY=kubestellar/console bash scripts/scheduled_workflow_liveness.sh check
 
 The check needs `gh` authenticated with read access to this repository
 (queries `repos/kubestellar/console/actions/workflows/<file>/runs` for
-each of the 40 watched workflows, one run per query).
+each of the 41 watched workflows, one run per query).
 
 The watch table lives in the script
 (`WATCHED_SCHED`, one `file:name:period:grace` line per workflow, all
-40 scheduled workflows on the day this landed). The regression suite
+41 scheduled workflows on the day the workflow half landed, including
+the liveness workflow itself). The regression suite
 `scripts/__tests__/scheduled-workflow-liveness.test.sh` pins the table
 against the workflows directory in both directions: a new
 `schedule:`-bearing workflow with no watch-table line fails the suite,
@@ -115,7 +114,7 @@ cron.
    consider a follow-up run of whatever the workflow gates before
    trusting green.
 
-## The workflow half (exact YAML for a workflows-capable lane)
+## The workflow half (landed)
 
 The detector above is deliberately the tested half of a two-half
 landing (the same shape as kubestellar/console-marketplace#1169 and
@@ -123,7 +122,8 @@ kubestellar/kubestellar-mcp#1432): the query and the output rendering
 live in `scripts/scheduled_workflow_liveness.sh` with regression
 coverage, while the orchestration — run on a schedule, file a
 deduplicated issue on late output, watch itself — is workflow-file
-territory. Exact YAML:
+territory. It landed as `.github/workflows/scheduled-workflow-liveness.yml`
+(daily 09:26 UTC; the YAML this section carried while it was pending):
 
 ```yaml
 name: Scheduled Workflow Liveness
@@ -237,10 +237,10 @@ Design notes for the lane that lands it:
   which the ordinary workflow-failure catch-all can see if it is ever
   added to that watch list.
 
-When this workflow lands, flip this runbook's Current Status section
-and the not-landed sentence above: the drift suite
-(`scripts/__tests__/scheduled-workflow-liveness.test.sh`, case 16)
-fails until the flip, by design, so the runbook cannot keep claiming a
+When this workflow landed, this runbook's Current Status section and
+the not-landed sentence above were flipped in the same PR: the drift
+suite (`scripts/__tests__/scheduled-workflow-liveness.test.sh`, case
+16) enforces that, by design, so the runbook cannot keep claiming a
 gap the workflow closed.
 
 ## Escalation
