@@ -19,6 +19,16 @@ chart's own `values.yaml` documents for this cluster's slow block
 storage. See "Recovery" below for how to read the captured groups, and
 "Prior incident" for the failures that exposed these gaps.
 
+**Root cause of the 2026-12-07 crash loop named (issue #25411):** the
+first post-fix run's capture showed the data PVC at 100% - full of
+accumulated `console.db.corrupt.*` quarantine copies that nothing
+pruned - with the app dying on `disk quota exceeded` writing the
+kc-watcher runtime file. The quarantine path now retains only the
+newest `database.quarantineRetentionCount` (3) copies; see "Third
+incident" below. A volume that is already full still needs manual
+freeing (or a PVC grow) before the deploy can succeed.
+
+
 ---
 
 ## What This Runbook Covers
@@ -166,6 +176,57 @@ The second fix (PR referenced in #25412) removed `--atomic` entirely:
 runs the full diagnostics dump at `restarts >= 2` or on deadline, and
 only then uninstalls the failed release before any retry.
 
+### Third incident (2026-12-07, issue #25411): the data PVC filled with DB quarantines
+
+The first post-#25415 run
+([#47767487307](https://github.com/kubestellar/console/actions/runs/47767487307))
+failed with the same Helm error - but this time the new evidence capture
+named the cause in one read. The app container logs showed:
+
+```
+{"level":"ERROR","msg":"failed to prepare watcher runtime","error":"write data/kc-watcher-runtime-1307186272: disk quota exceeded"}
+```
+
+and the capacity group showed the 1Gi data PVC at **100% (0 bytes
+available)**, with the filler being **19 accumulated
+`console.db.corrupt.<timestamp>` quarantine copies (1005 MiB, written
+between 2026-08-14 and 2026-12-01)** next to a live 15MB `console.db`.
+The `db-restore` init container's `quarantine_corrupt_db()` moves a
+corrupt DB to a full-copy quarantine on every corruption event, and
+nothing ever pruned them. The crash loop itself was the *symptom*: the
+watcher, the SQLite WAL, and `entrypoint.sh`'s `log_crash` append all
+fail once the volume is full - which is also why the previous incident's
+`crash.log` went silent at 02:51:21Z.
+
+The remedy landed in two halves. The chart half (#25425, merged)
+adds quarantine retention to the db-restore init container: it prunes
+the oldest `console.db.corrupt.*` copies down to
+`database.quarantineRetentionCount` (default 3, both the helm chart and
+the kustomize base) on **every pod start, before the restore path can
+take its early exit**. That ordering matters because the incident
+volume held a *healthy* 15MB DB next to the 19 quarantines: the init
+container's "skipping restore" exit ran long before any quarantine
+would be written, so an only-on-quarantine prune could never recover
+it. The init container runs before the app container on every start,
+so the unconditional prune both recovers a volume that already filled
+and bounds future growth. The Go settings manager bounds its own
+`settings.json.corrupt.*` quarantines to 3 the same way (that loader
+writes them on its own volume with no chart-side prune path) - the
+half this incident's tracker issue #25411 kept open.
+A quarantined copy is corruption evidence, not a backup - the db-backup
+CronJob's healthy copies live on the separate `-backups` PVC - so the
+newest few are enough for diagnosis.
+
+**If the PVC is already full and the prune cannot run** (the init
+container itself fails to start, or the retained files are not
+quarantines but something else filling the volume), free space
+directly: delete the oldest `console.db.corrupt.*` copies from a
+one-off pod mounting the data PVC (the same reader-pod pattern the
+workflow's crash-log read uses), or grow the PVC. Watch for the
+`db-backup` CronJob looping at the same time (its `sqlite3 .backup`
+also fails on a full volume), which together with a silent
+`crash.log` is the full-PVC signature.
+
 ## What NOT to Do
 
 - **Do not revert the source PR on the image-crash evidence alone.**
@@ -194,6 +255,16 @@ only then uninstalls the failed release before any retry.
    status group each not-ready cycle,
 6. this runbook and its `docs/runbooks/README.md` + `docs/README.md`
    index rows stay present.
+
+`scripts/__tests__/db-quarantine-prune.test.sh` pins the chart-side
+retention remedy that landed in #25425 (the prune runs before the
+healthy-database early exit and keeps the newest
+`database.quarantineRetentionCount` quarantines). The settings-side
+retention this incident's tracker kept open is pinned by
+`pkg/settings/manager_quarantine_test.go`: the loader prunes
+`settings.json.corrupt.*` beyond 3, keeps the just-written backup even
+when it sorts among the oldest, and `Load` prunes on every corrupt-file
+reset.
 
 ## See Also
 
