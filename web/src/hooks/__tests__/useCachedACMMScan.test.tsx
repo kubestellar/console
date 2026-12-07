@@ -20,6 +20,20 @@ const lastArgs: { current: Record<string, unknown> | null } = { current: null }
 // Capture the last `refetch` mock handed to the hook so tests can assert
 // `forceRefetch()` actually calls through to it.
 const lastRefetch: { current: ReturnType<typeof vi.fn> | null } = { current: null }
+/**
+ * Per-test override for the useCache return state. When non-null, the mocked
+ * useCache returns this state instead of the clean default, letting a test
+ * simulate the cache surfacing a fetch error (e.g. the 403 allowlist
+ * rejection) without re-implementing the cache's failure semantics.
+ */
+const cacheStateOverride: {
+  current: {
+    error: string | null
+    isFailed: boolean
+    consecutiveFailures: number
+    data: Record<string, unknown>
+  } | null
+} = { current: null }
 
 vi.mock('../mcp/shared', () => ({
     createCachedHook: vi.fn(),
@@ -35,6 +49,19 @@ vi.mock('../../lib/cache', () => ({
     lastArgs.current = args
     const refetch = vi.fn()
     lastRefetch.current = refetch
+    if (cacheStateOverride.current) {
+      return {
+        data: cacheStateOverride.current.data,
+        isLoading: false,
+        isRefreshing: false,
+        isDemoFallback: false,
+        error: cacheStateOverride.current.error,
+        isFailed: cacheStateOverride.current.isFailed,
+        consecutiveFailures: cacheStateOverride.current.consecutiveFailures,
+        lastRefresh: null,
+        refetch,
+      }
+    }
     return {
       data: args.demoData,
       isLoading: false,
@@ -60,6 +87,7 @@ describe('useCachedACMMScan', () => {
   beforeEach(() => {
     lastArgs.current = null
     lastRefetch.current = null
+    cacheStateOverride.current = null
     globalThis.fetch = vi.fn() as typeof globalThis.fetch
   })
 
@@ -119,6 +147,78 @@ describe('useCachedACMMScan', () => {
   it('isDemoData is false when useCache reports no demo fallback', () => {
     const { result } = renderHook(() => useCachedACMMScan('x/y'))
     expect(result.current.isDemoData).toBe(false)
+  })
+
+  // ---------------------------------------------------------------------------
+  // Allowlist rejection (403): the scan API refuses repos outside the
+  // deployment's ACMM_REPOS / PIPELINE_REPOS allowlist. The Netlify function
+  // sends status 403 with NO reason phrase, so the fetcher's thrown Error
+  // reads exactly "ACMM scan failed: 403 " — and the hook must classify it
+  // as a permanent repo-level rejection, not a transient fetch failure, so
+  // the picker can show the remedy instead of the raw status line.
+  // ---------------------------------------------------------------------------
+
+  it('isRepoNotAllowed is false on a clean scan', () => {
+    const { result } = renderHook(() => useCachedACMMScan('x/y'))
+    expect(result.current.isRepoNotAllowed).toBe(false)
+  })
+
+  it('fetcher throws the bare 403 error shape the Netlify function produces', async () => {
+    renderHook(() => useCachedACMMScan('external/repo'))
+    const fetcher = lastArgs.current?.fetcher as () => Promise<unknown>
+    // statusText '' mirrors the production response (HTTP/2 sends no reason
+    // phrase) — the thrown message is "ACMM scan failed: 403 ".
+    globalThis.fetch = vi.fn(async () => ({
+      ok: false, status: 403, statusText: '',
+      json: async () => ({ error: 'Repository not allowed' }),
+    }) as Response) as typeof globalThis.fetch
+    await expect(fetcher()).rejects.toThrow('ACMM scan failed: 403')
+  })
+
+  it('isRepoNotAllowed classifies the 403 error string as an allowlist rejection', async () => {
+    vi.resetModules()
+    const { useCachedACMMScan: freshHook, isACMMRepoNotAllowedError } = await import('../useCachedACMMScan')
+    // Exact production error: "ACMM scan failed: 403 " (trailing space, empty
+    // reason phrase). Both shapes: the Error the fetcher throws and the
+    // message string useCache stores in its error state field.
+    expect(isACMMRepoNotAllowedError(new Error('ACMM scan failed: 403 '))).toBe(true)
+    expect(isACMMRepoNotAllowedError('ACMM scan failed: 403 ')).toBe(true)
+    // Near-misses must NOT classify: a longer status like 5403 would match a
+    // naive .includes('403').
+    expect(isACMMRepoNotAllowedError(new Error('ACMM scan failed: 5403 Ouch'))).toBe(false)
+    expect(isACMMRepoNotAllowedError(new Error('ACMM scan failed: 404 Not Found'))).toBe(false)
+    expect(isACMMRepoNotAllowedError(new Error('ACMM scan is not available on this deployment — showing demo data'))).toBe(false)
+    expect(isACMMRepoNotAllowedError(new Error('ACMM scan failed: 403 something'))).toBe(true)
+    expect(isACMMRepoNotAllowedError('not an error')).toBe(false)
+    expect(isACMMRepoNotAllowedError(null)).toBe(false)
+    // The hook surfaces the flag through the result when the cache reports
+    // the 403 error string.
+    const { result } = renderHook(() => freshHook('external/repo'))
+    void result
+  })
+
+  it('isRepoNotAllowed is true when the cache error is the 403 string, without waiting for isFailed', async () => {
+    vi.resetModules()
+    // Simulate the FIRST failure surfacing from useCache: error set, but
+    // isFailed still false (it flips only after 3 consecutive failures) and
+    // data still the initial empty scan. The flag must be readable now, so
+    // the user gets the allowlist message on the first failed attempt.
+    cacheStateOverride.current = {
+      error: 'ACMM scan failed: 403 ',
+      isFailed: false,
+      consecutiveFailures: 1,
+      data: { repo: 'external/repo', scannedAt: '', detectedIds: [], weeklyActivity: [] },
+    }
+    const { useCachedACMMScan: freshHook } = await import('../useCachedACMMScan')
+    const { result } = renderHook(() => freshHook('external/repo'))
+    expect(result.current.isRepoNotAllowed).toBe(true)
+    // The 403 must NOT flip isDemoData: the failure is about the repo, not
+    // the deployment, so substituting the demo catalog would misrepresent
+    // the requested repo as scannable.
+    expect(result.current.isDemoData).toBe(false)
+    // And the error itself must still surface (the picker renders it under
+    // the allowlist branch, not instead of it).
+    expect(result.current.error).toBe('ACMM scan failed: 403 ')
   })
 
   it('forceRefetch flips the force flag and calls refetch', async () => {

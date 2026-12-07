@@ -62,6 +62,13 @@ export interface UseACMMScanResult {
   refetch: () => Promise<void>
   /** Bypasses the server blob cache for one fetch — use for user-initiated refresh */
   forceRefetch: () => Promise<void>
+  /**
+   * True when the scan API rejected this repo with its allowlist 403 — the
+   * deployment does not permit scanning it. Distinct from a transient fetch
+   * failure (rate limit, network, timeout), which can succeed on retry.
+   * See ACMM_NOT_ALLOWED_STATUS / isACMMRepoNotAllowedError below.
+   */
+  isRepoNotAllowed: boolean
 }
 
 const DEFAULT_REPO = 'kubestellar/console'
@@ -185,6 +192,29 @@ function getDemoFallback(repo: string): boolean {
   return demoFallbackByRepo.get(repo) ?? false
 }
 
+/**
+ * HTTP status the scan API returns when the deployment's repo allowlist
+ * rejects the requested repo (`web/netlify/functions/acmm-scan/helpers.ts`
+ * `isAllowedRepo` -> `REPO_NOT_ALLOWED_ERROR`, status 403). The Netlify
+ * function sends no reason phrase, so the status code is the only signal.
+ */
+const ACMM_NOT_ALLOWED_STATUS = 403
+
+/**
+ * Classifies a scan failure as an allowlist rejection. Accepts the two
+ * shapes the failure reaches this layer as: the Error thrown by
+ * {@link fetchACMMScan} (before useCache catches it) and the message string
+ * useCache stores in its `error` state field (what the hook actually reads
+ * on re-render). This failure is permanent for the repo (retrying the same
+ * repo cannot succeed until the deployment's `ACMM_REPOS` / `PIPELINE_REPOS`
+ * allowlist changes), unlike the transient failures the retry/backoff path
+ * exists for. Exported for the RepoPicker UI and tests.
+ */
+export function isACMMRepoNotAllowedError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : typeof err === 'string' ? err : ''
+  return message.includes(`ACMM scan failed: ${ACMM_NOT_ALLOWED_STATUS} `)
+}
+
 async function fetchACMMScan(repo: string, force: boolean): Promise<ACMMScanData> {
   const qs = force ? `&force=true` : ''
   const res = await fetch(`${API_PATH}?repo=${encodeURIComponent(repo)}${qs}`, {
@@ -253,6 +283,14 @@ export function useCachedACMMScan(repo: string = DEFAULT_REPO): UseACMMScanResul
     (cacheResult.isFailed && (cacheResult.data?.detectedIds?.length ?? 0) === 0)
   const effectiveData = apiUnavailable ? demoScan(repo) : cacheResult.data
 
+  // Allowlist rejection (403): the deployment refuses to scan this repo. Read
+  // from the error string on the FIRST failure, like apiUnavailable, so the
+  // picker can show an actionable message immediately instead of the raw
+  // "ACMM scan failed: 403" with an empty reason phrase. NOT demo data: the
+  // failure is about the repo, not the deployment, so substituting the demo
+  // catalog of kubestellar/console would misrepresent the requested repo.
+  const isRepoNotAllowed = cacheResult.error !== null && isACMMRepoNotAllowedError(cacheResult.error)
+
   const detectedIds = new Set(effectiveData.detectedIds ?? [])
   const level = computeLevel(detectedIds)
   const recommendations = computeRecommendations(detectedIds, level)
@@ -278,5 +316,6 @@ export function useCachedACMMScan(repo: string = DEFAULT_REPO): UseACMMScanResul
     lastRefresh: cacheResult.lastRefresh,
     refetch: cacheResult.refetch,
     forceRefetch,
+    isRepoNotAllowed,
   }
 }

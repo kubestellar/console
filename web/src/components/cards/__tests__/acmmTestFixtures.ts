@@ -74,6 +74,7 @@ export function buildScanResult(
     lastRefresh: number | null
     repo: string
     forceRefetch: () => Promise<void>
+    isRepoNotAllowed: boolean
   }> = {},
 ): UseACMMScanResult {
   const detectedList = overrides.detectedIds ?? DEMO_DETECTED_IDS
@@ -100,6 +101,7 @@ export function buildScanResult(
     lastRefresh: overrides.lastRefresh ?? FIXTURE_LAST_REFRESH_MS,
     refetch: async () => {},
     forceRefetch: overrides.forceRefetch ?? (async () => {}),
+    isRepoNotAllowed: overrides.isRepoNotAllowed ?? false,
   }
 }
 
