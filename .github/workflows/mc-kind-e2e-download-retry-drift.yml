@@ -1,0 +1,51 @@
+name: MC Kind E2E Download Retry Drift
+
+# Drift gate for the kind/kubectl download retry loops in
+# .github/workflows/mission-control-kind-e2e.yml (console#25414):
+# nightly run #47753462263 lost a full 40-minute job to one dropped
+# TLS connection (curl exit 35) from dl.k8s.io, after the frontend and
+# both Go binaries were already built. The suite pins the retry loops,
+# the --retry/--connect-timeout flags, and the SHA256 verification in
+# both install steps, plus the runbook and index rows that document
+# them.
+#
+# Same wiring model as docs-index-drift.yml: the suite runs on the paths
+# that can move either side of what it pins.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/mission-control-kind-e2e.yml'
+      - '.github/workflows/mc-kind-e2e-download-retry-drift.yml'
+      - 'docs/runbooks/mc-kind-e2e-download-retry.md'
+      - 'docs/runbooks/README.md'
+      - 'docs/README.md'
+      - 'scripts/__tests__/mc-kind-e2e-download-retry-drift.test.sh'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/mission-control-kind-e2e.yml'
+      - '.github/workflows/mc-kind-e2e-download-retry-drift.yml'
+      - 'docs/runbooks/mc-kind-e2e-download-retry.md'
+      - 'docs/runbooks/README.md'
+      - 'docs/README.md'
+      - 'scripts/__tests__/mc-kind-e2e-download-retry-drift.test.sh'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  download-retry-drift:
+    name: mc-kind-e2e tool downloads retry
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: MC Kind E2E download retry drift suite
+        run: bash scripts/__tests__/mc-kind-e2e-download-retry-drift.test.sh
