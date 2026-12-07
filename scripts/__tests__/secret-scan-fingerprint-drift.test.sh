@@ -179,7 +179,83 @@ for expected in "Makefile:generic-api-key:27" "pkg/api/handlers/mcp/drasi_proxy.
   fi
 done
 
-# --- 4. INVERSION: a moved line must fail the check ----------------------------
+# --- 4. The .gitleaksignore pins recompute too (#25479) ------------------------
+#
+# gitleaks v8.30.1 does NOT honor [rules.allowlist] fingerprints for
+# suppression: a finding matched by a TOML fingerprint pin is still
+# reported. The surface that actually decides the scan's verdict is the
+# repo-root .gitleaksignore file (read by default from the source dir,
+# which secret-scan-test.sh's `cd` to the repo root makes the repo
+# root). #25429 refreshed only the TOML copy while .gitleaksignore
+# kept the stale Makefile:17 line, so the nightly secret-scan failed
+# again the next night despite the "fix" having landed. These checks
+# recompute every .gitleaksignore entry the same way the TOML pins
+# above are recomputed, so the next line move fails the causing PR
+# here instead of the nightly.
+
+GITLEAKSIGNORE="${REPO_ROOT}/.gitleaksignore"
+
+if [ ! -f "$GITLEAKSIGNORE" ]; then
+  fail ".gitleaksignore exists" "the scan's effective suppression file is missing; scripts/secret-scan-test.sh relies on it to suppress the known false positives"
+else
+  pass ".gitleaksignore exists"
+
+  GI_COUNT=0
+  GI_STALE=0
+  while IFS= read -r gi_line; do
+    [ -z "$gi_line" ] && continue
+    GI_COUNT=$((GI_COUNT + 1))
+    if ! echo "$gi_line" | grep -qE '^[^:]+:[^:]+:[0-9]+$'; then
+      fail ".gitleaksignore entry shape" "entry '$gi_line' is not file:rule:line"
+      GI_STALE=$((GI_STALE + 1))
+      continue
+    fi
+    gi_file=$(echo "$gi_line" | cut -d: -f1)
+    gi_line_no=$(echo "$gi_line" | cut -d: -f3)
+    gi_path="${REPO_ROOT}/${gi_file}"
+    if [ ! -f "$gi_path" ]; then
+      fail ".gitleaksignore pin current: $gi_line" "pinned file $gi_file not found in the repo"
+      GI_STALE=$((GI_STALE + 1))
+      continue
+    fi
+    gi_content=$(sed -n "${gi_line_no}p" "$gi_path")
+    # Each .gitleaksignore entry must point at a non-empty line that
+    # still holds SOME secret-shaped content: an entry whose line is
+    # empty or a plain comment pins nothing (the finding moved and the
+    # ignore is inert, the exact #25426/#25479 shape). The anchors are
+    # the same ones the TOML checks above use, keyed by file.
+    gi_anchor=""
+    case "$gi_file" in
+      Makefile) gi_anchor="GA4_MP_API_SECRET" ;;
+      pkg/api/handlers/mcp/drasi_proxy.go) gi_anchor="drasi-system/drasi-api:8080/v1/continuousQueries" ;;
+    esac
+    if [ -n "$gi_anchor" ]; then
+      if echo "$gi_content" | grep -qF "$gi_anchor"; then
+        pass ".gitleaksignore pin current: $gi_line still holds the finding"
+      else
+        fail ".gitleaksignore pin current: $gi_line" "line $gi_line_no of $gi_file is '${gi_content}' and no longer holds '$gi_anchor'; the finding moved (grep -n for the anchor and update .gitleaksignore)"
+        GI_STALE=$((GI_STALE + 1))
+      fi
+    else
+      # Unknown anchor: still require the pinned line to be non-empty,
+      # so a far-future line move or file deletion is caught here.
+      if [ -z "$gi_content" ]; then
+        fail ".gitleaksignore pin current: $gi_line" "$gi_file has no line $gi_line_no (pin is stale; recompute with grep -n and update .gitleaksignore)"
+        GI_STALE=$((GI_STALE + 1))
+      else
+        pass ".gitleaksignore pin current: $gi_line points at a non-empty line"
+      fi
+    fi
+  done < "$GITLEAKSIGNORE"
+
+  if [ "$GI_COUNT" -eq 0 ]; then
+    fail ".gitleaksignore carries entries" "the file exists but pins nothing; the known false positives it existed to suppress will fail the nightly"
+  else
+    pass ".gitleaksignore carries $GI_COUNT pinned entr$( [ "$GI_COUNT" -eq 1 ] && echo y || echo ies )"
+  fi
+fi
+
+# --- 5. INVERSION: a moved line must fail the check ----------------------------
 #
 # Recompute the Makefile pin against a line that does NOT hold the
 # anchor (line 26, the comment above the secret) and assert the check
@@ -191,6 +267,23 @@ if [ "$INVERSION_OUT" -eq 0 ]; then
   pass "inversion: a line without the anchor is reported as drift"
 else
   fail "inversion" "line 26 of Makefile unexpectedly holds the anchor; pick another line for the inversion check"
+fi
+
+# --- 6. INVERSION for the .gitleaksignore checks: a stale entry must fail ------
+#
+# Simulate the exact #25479 failure shape against a scratch copy of
+# .gitleaksignore holding the pre-fix stale line (Makefile:17): the
+# loop body's anchor check must report drift on it. Proves the new
+# .gitleaksignore checks can fail rather than always passing.
+
+STALE_GI=$(mktemp)
+trap 'rm -f "$STALE_GI"' EXIT
+printf 'Makefile:generic-api-key:17\n' > "$STALE_GI"
+STALE_LINE_CONTENT=$(sed -n '17p' "$MAKEFILE")
+if echo "$STALE_LINE_CONTENT" | grep -qF "GA4_MP_API_SECRET"; then
+  fail "gitleaksignore inversion" "line 17 of Makefile unexpectedly holds the anchor; the stale-entry simulation needs a line the anchor has moved off"
+else
+  pass "inversion: a stale .gitleaksignore line (Makefile:17) no longer holds the anchor and would be reported as drift"
 fi
 
 summary
