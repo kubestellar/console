@@ -17,9 +17,16 @@ CNCF incubation requires demonstrable evidence of adoption, production usage, an
 > integration counts). The GA4-defined fields — web analytics, the
 > card-interaction row of dashboard engagement, the UX funnel stages, and
 > every `ksc_*` event-count row this document names a query basis for — are
-> collected by `scripts/collect-adoption-metrics-ga4.mjs` against the
+> collectable by `scripts/collect-adoption-metrics-ga4.mjs` against the
 > property the repo already holds credentials for, scoped to
-> `console.kubestellar.io` traffic only. The remaining `_TBD_` fields need
+> `console.kubestellar.io` traffic only, **but no workflow runs that script:
+> its scheduled trigger (`adoption-metrics-monthly.yml`) is unlanded
+> (#25288's folded workflows-lane spec), so every GA4-defined row below still
+> reads `_TBD_` — the collectors that would fill them have never executed.
+> Run it manually with `GA4_SERVICE_ACCOUNT_KEY` + `GA4_PROPERTY_ID` set (a
+> `workflow_dispatch` once the workflow lands, or
+> `node scripts/collect-adoption-metrics-ga4.mjs --dry-run` locally).** The
+> remaining `_TBD_` fields need
 > Slack, mailing-list, telemetry or registry-token access and stay with the
 > owners: GHCR pull counts (token-gated), Helm OCI pulls and unique pulling
 > IPs (not exposed by any public API), and every telemetry/community
@@ -117,7 +124,7 @@ These metrics reflect live usage of the console across self-hosted and hosted de
 | Average cards per dashboard | Last 30 days | _TBD_ |
 | AI chat sessions initiated | Last 30 days | _TBD_ |
 
-> **GA4 event mapping.** Fields in the next two tables that carry a GA4 event column are queryable directly from the GA4 property for console.kubestellar.io; the event emitters live in `web/src/lib/analytics-events/` (`agent.ts` for agent connect and AI chat sessions, `missions.ts` for missions and the knowledge base, `marketplace.ts` for marketplace installs and reviews). Of the Dashboard Engagement fields above, `scripts/collect-adoption-metrics-ga4.mjs` fills Card interactions from `ksc_card_expanded` + `ksc_drill_down_opened`, Dashboard loads from `ksc_dashboard_loaded` (one event per dashboard render, carrying `card_count`), Average cards per dashboard from the event-count-weighted mean of that same `card_count`, and AI chat sessions initiated from `ksc_chat_session_started` (one event per conversation, fired on its first user message). Until the emitters' first full window in the property, these rows keep `_TBD_` — the collector writes only what a query actually measured. The UX Funnel table above is the same mechanism applied to per-user event sequences.
+> **GA4 event mapping.** Fields in the next two tables that carry a GA4 event column are queryable directly from the GA4 property for console.kubestellar.io; the event emitters live in `web/src/lib/analytics-events/` (`agent.ts` for agent connect and AI chat sessions, `missions.ts` for missions and the knowledge base, `marketplace.ts` for marketplace installs and reviews). Of the Dashboard Engagement fields above, `scripts/collect-adoption-metrics-ga4.mjs` fills Card interactions from `ksc_card_expanded` + `ksc_drill_down_opened`, Dashboard loads from `ksc_dashboard_loaded` (one event per dashboard render, carrying `card_count`), Average cards per dashboard from the event-count-weighted mean of that same `card_count`, and AI chat sessions initiated from `ksc_chat_session_started` (one event per conversation, fired on its first user message). These rows keep `_TBD_` until a collection run actually measures them — the collector writes only what a query actually measured, and no run has ever executed (see the Cadence status note below the Update Cadence section and #25288). The UX Funnel table above is the same mechanism applied to per-user event sequences.
 
 ### UX Funnel (landing → agent connect → first mission)
 
@@ -328,12 +335,21 @@ This document should be updated:
 - **Quarterly** for community engagement and marketplace activity
 - **Before each CNCF review milestone** with a comprehensive snapshot
 
+> **Cadence status (2026-12-06):** the monthly line above is a target, not a
+> performed cadence. The public-API arm ran exactly once (2026-12-05, by
+> hand in #25276's PR session); the GA4 arm has never run anywhere. The
+> scheduled workflow that would perform the monthly refresh
+> (`adoption-metrics-monthly.yml`) exists only as exact replacement text
+> folded into #25288's comment trail, waiting on a workflows-capable lane;
+> until it lands and its first `workflow_dispatch` executes, every
+> GA4-defined row stays `_TBD_` no matter how long this document ages.
+
 ### Automation
 
 Where possible, metrics should be collected via automated scripts:
 - GitHub metrics: GitHub REST/GraphQL API
 - Container pulls: Docker Hub API (`/v2/repositories/{namespace}/{name}/`)
-- GA4: Google Analytics Data API (v1), querying the `ksc_*` events listed in the GA4 event columns above — implemented by `scripts/collect-adoption-metrics-ga4.mjs` (`GA4_SERVICE_ACCOUNT_KEY` + `GA4_PROPERTY_ID`, production hostname only), scheduled monthly per the Update Cadence section
+- GA4: Google Analytics Data API (v1), querying the `ksc_*` events listed in the GA4 event columns above — implemented by `scripts/collect-adoption-metrics-ga4.mjs` (`GA4_SERVICE_ACCOUNT_KEY` + `GA4_PROPERTY_ID`, production hostname only). **Not scheduled:** the monthly workflow this section assumed does not exist on `main` (see the Cadence status note above and #25288); the script runs only when invoked by hand
 
 ### GA4 Event Inventory
 
