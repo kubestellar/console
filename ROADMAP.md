@@ -2,7 +2,7 @@
 
 This document outlines the planned direction for KubeStellar Console. It is a living document and will be updated as priorities evolve based on community feedback, user needs, and ecosystem changes.
 
-**Last Updated:** 2026-12-05
+**Last Updated:** 2026-12-07
 
 ## Completed Milestones
 
@@ -68,7 +68,7 @@ This milestone crystallizes the near-term roadmap items into a cohesive theme: e
 
 ### UX & Accessibility
 
-- **i18n completeness** — Eliminate all hardcoded English strings; prepare for community localization contributions. Largely delivered: 9 locales shipped (`de`, `en`, `es`, `fr`, `hi`, `it`, `ja`, `pt`, `zh`) with lazy-loaded locale bundles and an i18n compliance E2E spec. Remaining work is string-coverage polish, tracked by the recurring Auto-QA i18n findings.
+- **i18n completeness** — Eliminate all hardcoded English strings; prepare for community localization contributions. Largely delivered on the source side: 9 locales shipped (`de`, `en`, `es`, `fr`, `hi`, `it`, `ja`, `pt`, `zh`) with lazy-loaded locale bundles and an i18n compliance E2E spec, and the Auto-QA findings track remaining hardcoded strings. Measured on the translation side (#25400): every non-English locale carries 56% of the English key set (4109 of 9375 keys untranslated, the identical gap in all eight, including core UI strings), `scripts/check-locale-coverage.mjs` measures and floors it, and the Crowdin sync path has been paused since March - reviving or replacing the translation channel is the open item.
 - **Accessibility audit** — Replace remaining `window.confirm()` dialogs, add ARIA labels, keyboard navigation for all interactive elements. In progress: keyboard activation for card rows, drilldowns, cluster clickables, and dropdown menus landed 2026-12-01; Auto-QA ARIA and modal-safety findings track the remainder.
 - **GA4 UX funnel** — Measure conversion from landing to agent install to first mission; identify and fix drop-off points. In progress: the funnel stages, per-stage GA4 query basis, and derived conversion rates are defined in `docs/ADOPTION-METRICS.md` ("UX Funnel"); the remaining work is filling the `_TBD_` values from GA4 and acting on the drop-off points they show.
 - **Component consistency** — Migrate remaining raw HTML elements to shared UI components (Button, Modal, Dialog); standardize modal visibility patterns. In progress; tracked by Auto-QA component-pattern findings.
@@ -76,12 +76,12 @@ This milestone crystallizes the near-term roadmap items into a cohesive theme: e
 ### Community Health
 
 - **Adopters program** — Populate ADOPTERS.MD with confirmed production users; define maturity tiers (install-mission vs. production deployment). In progress: 13 adopter entries with sandbox/incubating maturity tiers; production-deployment adopters still needed.
-- **Contributor onboarding** — Establish PR triage SLA, define `ai-needs-human` escalation path, and publish contributor guide update. Remaining.
+- **Contributor onboarding** — Establish PR triage SLA, define `ai-needs-human` escalation path, and publish contributor guide update. In progress: the good-first-issue queue is seeded (four scoped open issues carry the label) and CONTRIBUTING.md's Where to Start section now links that label query instead of naming individual issues (#25391), so the entry point cannot go stale; the advancement-request issue template landed (#25390). Remaining: the PR triage SLA's automation, tracked in #25234.
 - **Adoption metrics** — Replace all `TBD` fields in `docs/adoption-metrics.md` with real measurements before any CNCF application. In progress: the public-API subset is collected and dated by `scripts/collect-adoption-metrics.mjs` (#25217, first snapshot 2026-12-05: 15 fields including stars, forks, contributors, 30-day issue/PR volumes, marketplace presets, install missions, adopter integrations). Remaining: 70 `_TBD_` placeholder fields as of 2026-12-05, all owner-access fields (GA4 analytics and UX funnel, community-channel counts, telemetry-derived metrics, the Kubernetes distribution matrix, and token-gated registry pull counts). This is the hard gate for any CNCF incubation application.
 
 ## Near-Term (Q4 2026 — Q1 2027)
 
-Focus: the `v0.4.0` minor release is cut (published 2026-12-05, #25217; release-pipeline fixes #25243/#25244 ride a later `v0.4.1`), so close out the remaining v0.4 Quality/Testing, UX, and Community Health items above, then CNCF incubation readiness: fill the remaining `_TBD_` fields in `docs/adoption-metrics.md` (70 as of 2026-12-05, all owner-access fields: GA4, community channels, telemetry, and the distribution matrix - the public-API subset is now collected and dated by `scripts/collect-adoption-metrics.mjs`, #25217), expand the adopters program beyond install-mission maturity, and establish contributor onboarding. The v0.4 core scope (llm-d, Drasi, kagent/kagenti) is delivered; the milestone now completes when its measurement and community gates do.
+Focus: the `v0.4.0` minor release is cut (published 2026-12-05, #25217) and the first weekly stable followed (`v0.4.1`, 2026-12-06, cut while the release-pipeline fixes were still open, so its notes record the 34-commit tag range the pipeline itself could not; the weekly-baseline and floating-tag fixes #25243/#25244 still ride a later release), so close out the remaining v0.4 Quality/Testing, UX, and Community Health items above, then CNCF incubation readiness: fill the remaining `_TBD_` fields in `docs/adoption-metrics.md` (70 as of 2026-12-05, all owner-access fields: GA4, community channels, telemetry, and the distribution matrix - the public-API subset is now collected and dated by `scripts/collect-adoption-metrics.mjs`, #25217), expand the adopters program beyond install-mission maturity, and establish contributor onboarding. The v0.4 core scope (llm-d, Drasi, kagent/kagenti) is delivered; the milestone now completes when its measurement and community gates do.
 
 ## Mid-Term (Q1–Q2 2027)
 

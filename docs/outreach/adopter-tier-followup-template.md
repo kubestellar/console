@@ -71,6 +71,7 @@ row is.
 | Submariner | https://github.com/submariner-io/submariner/issues/3907 | Endorsement thread |
 | Kmesh | https://github.com/kmesh-net/kmesh/issues/1609 | Engagement tracking thread |
 | Drasi | https://github.com/drasi-project/drasi-platform/issues/400 | Maintainer-verified mission thread |
+| Knative | https://github.com/knative/serving/issues/16475 | Maintainer-corrected mission thread (added to ADOPTERS.md after the table was built; the campaign covers every listed adopter, so this row keeps the coverage complete) |
 
 KubeStellar itself (the first row of the adopters list) and Open Cluster
 Management (whose row links the hosted install mission rather than an upstream

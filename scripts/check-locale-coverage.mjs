@@ -1,0 +1,215 @@
+#!/usr/bin/env node
+/**
+ * check-locale-coverage.mjs
+ *
+ * Measures translation-key coverage: how many of English's flattened
+ * locale keys each non-English locale carries (console#25400).
+ *
+ * Why: all eight non-English locales ship identical key sets at 56% of
+ * English (4109 of 9375 keys missing in every locale, including core UI
+ * strings like common.actions.logout), the renderer falls back to English
+ * per-key with no signal, and no existing check sees the gap -
+ * scripts/i18n-test.sh audits source for hardcoded English strings (the
+ * authoring side), not locale key coverage (the translation side). The
+ * ROADMAP's "string-coverage polish, tracked by Auto-QA i18n findings"
+ * pointed at a check that cannot see this surface.
+ *
+ * Contract:
+ *   1. English (web/src/locales/en/*.json) is the reference key set;
+ *      keys are flattened to dotted paths prefixed by the file's
+ *      namespace (cards.some.key).
+ *   2. Each non-English locale directory under web/src/locales/ is
+ *      compared against that reference: present, missing, percent.
+ *   3. Locales sharing an identical key set are reported as one group
+ *      (the eight locales share one shape; the table says so rather
+ *      than repeating a row eight times).
+ *   4. --check exits 1 when any locale's PRESENT-key count falls
+ *      below LOCALE_COVERAGE_FLOOR (see below); the floor starts at
+ *      the current measured state so the check lands green and only
+ *      tightens as translations land. Present — not missing — is the
+ *      floored quantity because `missing` moves with the English
+ *      reference (#25406): English-first key additions would trip a
+ *      missing floor at zero headroom, and English deletions would
+ *      silently loosen it.
+ *   5. Missing keys are listed (capped) with --verbose.
+ *
+ * Usage:
+ *   node scripts/check-locale-coverage.mjs [--check] [--verbose] [--markdown]
+ *
+ *   --check    fail (exit 1) when any locale is below the floor
+ *   --verbose  list the first MISSING_LIST_CAP missing keys per locale
+ *   --markdown emit the table in Markdown (for doc updates)
+ *
+ * Exit codes: 0 ok, 1 below-floor locale or malformed locale file, 2
+ * usage error.
+ */
+
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
+
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
+const REPO_ROOT = join(SCRIPT_DIR, '..')
+const LOCALES_DIR = join(REPO_ROOT, 'web', 'src', 'locales')
+
+// The floor is the minimum acceptable PRESENT-key count per locale —
+// the number of English reference keys the locale carries (missing =
+// reference total - present, but only `present` is floored; see
+// #25406). It starts at the measured state on main at the time this
+// landed (2026-12-07: every non-English locale carries 5266 of 9375
+// English keys) so the check is green today and only tightens:
+//
+//   - a locale that loses a key it had (present drops) fails;
+//   - a locale that gains translations (present rises) allows the
+//     floor to be raised in the same PR;
+//   - the English reference growing (a new source string lands
+//     first, the documented English-first workflow) changes NEITHER
+//     side's present count, so it stays green — a missing-count
+//     floor would have tripped on exactly that state at zero
+//     headroom (the fdbf893 class: the kagent.overview key took the
+//     measured missing count from 4108 to 4109, onto the floor);
+//   - the English reference shrinking lowers `missing` without
+//     touching any locale's present count, so it cannot loosen the
+//     ratchet either.
+const LOCALE_COVERAGE_FLOOR = 5266
+
+// How many missing keys --verbose lists per locale group.
+const MISSING_LIST_CAP = 12
+
+// The reference locale (fallbackLng in web/src/lib/i18n.ts).
+const REFERENCE_LOCALE = 'en'
+
+function usageError(msg) {
+  console.error(`check-locale-coverage: ${msg}`)
+  console.error('usage: node scripts/check-locale-coverage.mjs [--check] [--verbose] [--markdown]')
+  process.exit(2)
+}
+
+const args = process.argv.slice(2)
+const CHECK = args.includes('--check')
+const VERBOSE = args.includes('--verbose')
+const MARKDOWN = args.includes('--markdown')
+for (const a of args) {
+  if (!['--check', '--verbose', '--markdown'].includes(a)) {
+    usageError(`unknown argument '${a}'`)
+  }
+}
+
+function flatten(obj, prefix, out = {}) {
+  for (const [k, v] of Object.entries(obj)) {
+    const key = prefix ? `${prefix}.${k}` : k
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      flatten(v, key, out)
+    } else {
+      out[key] = v
+    }
+  }
+  return out
+}
+
+function loadLocaleKeys(locale) {
+  const dir = join(LOCALES_DIR, locale)
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json'))
+  const keys = new Set()
+  for (const f of files) {
+    let parsed
+    try {
+      parsed = JSON.parse(readFileSync(join(dir, f), 'utf8'))
+    } catch (err) {
+      console.error(`check-locale-coverage: malformed locale file web/src/locales/${locale}/${f}: ${err.message}`)
+      process.exit(1)
+    }
+    for (const k of Object.keys(flatten(parsed, f.replace(/\.json$/, '')))) {
+      keys.add(k)
+    }
+  }
+  return keys
+}
+
+// ============================================================================
+// Measure
+// ============================================================================
+
+const localeDirs = readdirSync(LOCALES_DIR).filter((d) => {
+  try {
+    return statSync(join(LOCALES_DIR, d)).isDirectory()
+  } catch {
+    return false
+  }
+})
+
+if (!localeDirs.includes(REFERENCE_LOCALE)) {
+  usageError(`reference locale '${REFERENCE_LOCALE}' not found under web/src/locales/`)
+}
+
+const referenceKeys = loadLocaleKeys(REFERENCE_LOCALE)
+const referenceCount = referenceKeys.size
+
+const locales = []
+for (const locale of localeDirs) {
+  if (locale === REFERENCE_LOCALE) continue
+  const keys = loadLocaleKeys(locale)
+  const missing = [...referenceKeys].filter((k) => !keys.has(k))
+  const extra = [...keys].filter((k) => !referenceKeys.has(k))
+  locales.push({ locale, present: keys.size - extra.length, missing: missing.length, missingKeys: missing, extra: extra.length })
+}
+
+// Group locales by identical coverage shape (same present/missing key
+// sets), so the eight-identical-locales case reads as one row.
+const groups = []
+for (const l of locales) {
+  const signature = JSON.stringify([...l.missingKeys].sort())
+  const existing = groups.find((g) => g.signature === signature)
+  if (existing) {
+    existing.locales.push(l.locale)
+  } else {
+    groups.push({ signature, locales: [l.locale], sample: l })
+  }
+}
+
+// ============================================================================
+// Report
+// ============================================================================
+
+const lines = []
+const fmtPct = (n) => `${((n / referenceCount) * 100).toFixed(1)}%`
+
+if (MARKDOWN) {
+  lines.push(`| Locale group | Locales | Keys present | Missing | Coverage |`)
+  lines.push(`| --- | --- | --- | --- | --- |`)
+  lines.push(`| ${REFERENCE_LOCALE} (reference) | - | ${referenceCount} | 0 | 100% |`)
+} else {
+  lines.push(`check-locale-coverage: reference ${REFERENCE_LOCALE} carries ${referenceCount} keys`)
+}
+
+const belowFloor = []
+for (const g of groups.sort((a, b) => b.locales.length - a.locales.length)) {
+  const l = g.sample
+  const label = g.locales.length === 1 ? l.locale : g.locales.join(', ')
+  if (MARKDOWN) {
+    lines.push(`| ${label} | ${g.locales.length} | ${l.present} | ${l.missing} | ${fmtPct(l.present)} |`)
+  } else {
+    lines.push(`  ${label}: ${l.present}/${referenceCount} present (${fmtPct(l.present)}), ${l.missing} missing${l.extra > 0 ? `, ${l.extra} extra` : ''}`)
+  }
+  if (VERBOSE && l.missing > 0) {
+    const shown = l.missingKeys.slice(0, MISSING_LIST_CAP)
+    lines.push(`    missing (first ${shown.length} of ${l.missing}): ${shown.join(', ')}`)
+  }
+  if (l.present < LOCALE_COVERAGE_FLOOR) {
+    belowFloor.push({ label, present: l.present })
+  }
+}
+
+const report = lines.join('\n')
+console.log(report)
+
+if (CHECK) {
+  if (belowFloor.length > 0) {
+    console.error(`check-locale-coverage: ${belowFloor.length} locale group(s) below the coverage floor (present < ${LOCALE_COVERAGE_FLOOR}):`)
+    for (const b of belowFloor) {
+      console.error(`  ${b.label}: ${b.present} present`)
+    }
+    process.exit(1)
+  }
+  console.log(`check-locale-coverage: OK - every locale group is at or above the floor (present >= ${LOCALE_COVERAGE_FLOOR})`)
+}

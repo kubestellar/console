@@ -1,0 +1,54 @@
+name: Build Deploy Crash Evidence Drift
+
+# Drift gate for the deploy-vllm-d crash-evidence capture in
+# .github/workflows/build-deploy.yml (console#25398/#25399): when that
+# job fails with "Deployment ... not ready", the only in-loop dump used
+# to cover the PVC-migration hook, and the atomic uninstall deleted the
+# crashing pods before the job-level diagnostics step could read them -
+# two consecutive red main runs whose incident issues carried nothing
+# but the single Helm error line. The suite pins the in-loop
+# dump_app_pod_diagnostics call (and its ordering before
+# recover_release), the --previous container-log capture, the data-PVC
+# crash.log reads, the startupProbe override, and the runbook + index
+# rows that document them.
+#
+# Same wiring model as docs-index-drift.yml: the suite runs on the paths
+# that can move either side of what it pins.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-deploy.yml'
+      - '.github/workflows/build-deploy-crash-evidence-drift.yml'
+      - 'docs/runbooks/build-deploy-crash-evidence.md'
+      - 'docs/runbooks/README.md'
+      - 'docs/README.md'
+      - 'scripts/__tests__/build-deploy-crash-evidence-drift.test.sh'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-deploy.yml'
+      - '.github/workflows/build-deploy-crash-evidence-drift.yml'
+      - 'docs/runbooks/build-deploy-crash-evidence.md'
+      - 'docs/runbooks/README.md'
+      - 'docs/README.md'
+      - 'scripts/__tests__/build-deploy-crash-evidence-drift.test.sh'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  crash-evidence-drift:
+    name: deploy-vllm-d crash evidence stays captured
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build-deploy crash evidence drift suite
+        run: bash scripts/__tests__/build-deploy-crash-evidence-drift.test.sh
