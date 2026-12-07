@@ -87,7 +87,7 @@ Focus: the `v0.4.0` minor release is cut (published 2026-12-05, #25217) and the 
 
 - **GitOps integration milestone** — First-class Flux + Argo CD support with observability parity, declarative Console configuration, and Mission Control deep links; see `docs/plans/GITOPS-INTEGRATION-RFC.md`. Track 1 (Flux Sources completion plus the GitOps dashboard preset) is delivered in #25340; Track 2's `ConsoleConfiguration` schema and reconciliation contract are delivered (#25370) and its implementation is tracked in #25377; Track 3 (Mission Control deep links) is tracked in #25379.
 - **Multi-tenant RBAC** — Role-based access control for teams sharing a Console instance, with namespace-scoped permissions
-- **Plugin architecture** — Extensible card and mission system allowing third-party developers to build custom dashboard components
+- **Plugin architecture** — Extensible card and mission system allowing third-party developers to build custom dashboard components; see `docs/plans/PLUGIN-ARCHITECTURE-RFC.md`. Phase 0 (the `v1alpha1` manifest contract and extension-surface inventory) is delivered and tracked in #25404; Phase 1 (frontend card plugin loader) is unimplemented.
 - **Helm operator** — Kubernetes operator for fleet-wide Console deployment and lifecycle management
 - **Enhanced AI missions** — AI-assisted troubleshooting missions that diagnose cluster issues and suggest remediation steps
 - **Offline/air-gapped mode** — Full Console functionality without internet connectivity for restricted environments

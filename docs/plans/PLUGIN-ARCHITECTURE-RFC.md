@@ -2,9 +2,10 @@
 
 ## Status
 
-- **Status:** Draft
+- **Status:** Phase 0 delivered (manifest contract, accepted-with-scope); Phases 1–4 unimplemented
 - **Target horizon:** Mid-term roadmap item (Q3–Q4 2026)
-- **Related issue:** [#16441](https://github.com/kubestellar/console/issues/16441)
+- **Tracker:** [#25404](https://github.com/kubestellar/console/issues/25404) (Phase 0 contract; supersedes the closed [#16441](https://github.com/kubestellar/console/issues/16441) as the live pointer)
+- **Phase 0 deliverable:** [PLUGIN-V1ALPHA1-MANIFEST-CONTRACT.md](./PLUGIN-V1ALPHA1-MANIFEST-CONTRACT.md)
 - **Related roadmap item:** `ROADMAP.md` → **Plugin architecture**
 
 ## Problem statement
