@@ -53,6 +53,16 @@ To trigger a release manually:
    - `major` - Bumps major version (X.0.0)
 5. Optionally enable **Dry run** to test without creating a release
 
+### Release Changelog Pre-flight
+
+Before triggering a `patch`/`minor`/`major` release, verify the changelog state with the pre-flight check (it fails when `changelog.d/` still carries unconsumed fragments or `CHANGELOG.md` has no section for the version being cut - the two states that produced v0.4.1's one-commit release notes):
+
+```bash
+TAG=v0.4.2 bash scripts/check-release-changelog.sh
+```
+
+Run it after the fold and promotion steps in [Changelog](#changelog) below. Both drift classes name themselves in the output: the fragment count with each file listed, and the missing section heading. The check is offline and deterministic; its contract is pinned by `scripts/__tests__/check-release-changelog.test.sh` (issue #25389). Nightly and weekly scheduled releases do not run it - their notes are channel artifacts, not the curated record.
+
 ## Release Artifacts
 
 ### Changelog
