@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sort"
 	"sync"
 	"time"
 )
@@ -24,6 +25,15 @@ const (
 	keyFileName      = ".keyfile"
 	settingsFileMode = 0600
 	settingsDirMode  = 0700
+	// settingsQuarantineRetention caps how many
+	// settings.json.corrupt.<timestamp> quarantine copies Load keeps.
+	// Quarantines are full copies of the settings file and are never
+	// pruned without this, so every corruption event leaks one copy
+	// forever on the settings volume (#25411, where the DB twin of
+	// this pattern - console.db.corrupt.* on the data PVC - filled a
+	// 1Gi PVC with 19 copies / 1054MB and crash-looped every deploy;
+	// the chart-side prune for that twin landed in #25425).
+	settingsQuarantineRetention = 3
 )
 
 // SettingsManager handles reading and writing the encrypted settings file
@@ -115,6 +125,7 @@ func (sm *SettingsManager) Load() error {
 			slog.Error("[settings] failed to back up corrupt settings file", "error", renameErr, "path", sm.settingsPath, "backup", backupPath)
 			return sm.loadErr
 		}
+		sm.pruneCorruptQuarantinesLocked(backupPath)
 		slog.Error("[settings] corrupt settings file, resetting to defaults", "error", err, "path", sm.settingsPath, "backup", backupPath)
 		sm.loadErr = nil
 		sm.settings = DefaultSettings()
@@ -196,6 +207,40 @@ func (sm *SettingsManager) Load() error {
 
 	sm.settings = &sf
 	return nil
+}
+
+// pruneCorruptQuarantinesLocked deletes the oldest
+// settings.json.corrupt.* quarantine copies beyond
+// settingsQuarantineRetention, newest kept. The just-written
+// keepBackup is always retained even when it sorts among the oldest
+// (a same-second rename can produce identical timestamp suffixes).
+// Best-effort: a prune failure is logged, never fatal, so it cannot
+// block the reset-to-defaults path that already succeeded. #25411:
+// without pruning, every corruption event leaks one full copy forever
+// (the DB twin of this pattern filled the data PVC).
+func (sm *SettingsManager) pruneCorruptQuarantinesLocked(keepBackup string) {
+	matches, err := filepath.Glob(sm.settingsPath + ".corrupt.*")
+	if err != nil {
+		slog.Error("[settings] failed to glob corrupt settings quarantines", "error", err, "path", sm.settingsPath)
+		return
+	}
+	if len(matches) <= settingsQuarantineRetention {
+		return
+	}
+	sort.Strings(matches)
+	// Oldest first: file names embed a UTC timestamp
+	// (20060102T150405Z), so lexicographic order is chronological.
+	prune := matches[:len(matches)-settingsQuarantineRetention]
+	for _, path := range prune {
+		if path == keepBackup {
+			continue
+		}
+		if err := os.Remove(path); err != nil {
+			slog.Error("[settings] failed to prune corrupt settings quarantine", "error", err, "path", path)
+			continue
+		}
+		slog.Info("[settings] pruned old corrupt settings quarantine", "path", path)
+	}
 }
 
 // Save writes the settings file to disk with secure permissions
