@@ -110,23 +110,35 @@ type NightlyE2EHandler struct {
 // nightlyWorkflows is the canonical list of nightly E2E workflows to monitor.
 // GuidePath maps to the directory under guides/ in llm-d/llm-d whose YAML files
 // contain the image references. LLMDImages is populated dynamically at runtime.
+//
+// Every entry was verified against the llm-d/llm-d repository on 2026-12-07:
+// workflow state active, a run in the last 24 hours (except the OCP entry,
+// whose last run is 2026-06-11 because the OCP fleet was consolidated to a
+// single workflow), and the GuidePath directory exists under guides/.
+// Model values come from the guide.yaml files (and, for keda-epp and the OCP
+// workflow, from the workflow's own slim-transform/config), not from the
+// workflow file names. GPUType and GPUCount are display-only strings; only
+// Repo and WorkflowFile are used in API calls.
 var nightlyWorkflows = []NightlyWorkflow{
-	// OCP — all OCP guides run on H100 except WVA (A100)
-	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-optimized-baseline-ocp.yaml", Guide: "Optimized Baseline", Acronym: "IS", Platform: "OCP", Model: "Qwen3-32B", GPUType: "H100", GPUCount: 2, GuidePath: "optimized-baseline"},
-	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-pd-disaggregation-ocp.yaml", Guide: "PD Disaggregation", Acronym: "PD", Platform: "OCP", Model: "Qwen3-0.6B", GPUType: "H100", GPUCount: 2, GuidePath: "pd-disaggregation"},
-	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-precise-prefix-cache-ocp.yaml", Guide: "Precise Prefix Cache", Acronym: "PPC", Platform: "OCP", Model: "Qwen3-32B", GPUType: "H100", GPUCount: 2, GuidePath: "precise-prefix-cache-aware"},
-	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-tiered-prefix-cache-ocp.yaml", Guide: "Tiered Prefix Cache", Acronym: "TPC", Platform: "OCP", Model: "Qwen3-0.6B", GPUType: "H100", GPUCount: 1, GuidePath: "tiered-prefix-cache"},
-	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-wide-ep-lws-ocp.yaml", Guide: "Wide EP + LWS", Acronym: "WEP", Platform: "OCP", Model: "Qwen3-0.6B", GPUType: "H100", GPUCount: 2, GuidePath: "wide-ep-lws"},
-	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-wva-ocp.yaml", Guide: "WVA", Acronym: "WVA", Platform: "OCP", Model: "Llama-3.1-8B", GPUType: "A100", GPUCount: 2, GuidePath: "workload-autoscaling"},
-	// GKE — all GKE guides run on L4
-	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-optimized-baseline-gke.yaml", Guide: "Optimized Baseline", Acronym: "IS", Platform: "GKE", Model: "Qwen3-32B", GPUType: "L4", GPUCount: 2, GuidePath: "optimized-baseline"},
-	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-pd-disaggregation-gke.yaml", Guide: "PD Disaggregation", Acronym: "PD", Platform: "GKE", Model: "Qwen3-0.6B", GPUType: "L4", GPUCount: 2, GuidePath: "pd-disaggregation"},
-	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-wide-ep-lws-gke.yaml", Guide: "Wide EP + LWS", Acronym: "WEP", Platform: "GKE", Model: "Qwen3-0.6B", GPUType: "L4", GPUCount: 2, GuidePath: "wide-ep-lws"},
-	// CKS — all CKS guides run on H100
-	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-optimized-baseline-cks.yaml", Guide: "Optimized Baseline", Acronym: "IS", Platform: "CKS", Model: "Qwen3-32B", GPUType: "H100", GPUCount: 2, GuidePath: "optimized-baseline"},
-	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-pd-disaggregation-cks.yaml", Guide: "PD Disaggregation", Acronym: "PD", Platform: "CKS", Model: "Qwen3-0.6B", GPUType: "H100", GPUCount: 2, GuidePath: "pd-disaggregation"},
-	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-wide-ep-lws-cks.yaml", Guide: "Wide EP + LWS", Acronym: "WEP", Platform: "CKS", Model: "Qwen3-0.6B", GPUType: "H100", GPUCount: 2, GuidePath: "wide-ep-lws"},
-	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-wva-cks.yaml", Guide: "WVA", Acronym: "WVA", Platform: "CKS", Model: "Llama-3.1-8B", GPUType: "H100", GPUCount: 2, GuidePath: "workload-autoscaling"},
+	// GKE — vLLM variant of each guide family on the GKE GPU pool (H100 nodes,
+	// gke-llm-d-e2e-us-east5-h100-pool)
+	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-optimized-baseline-gke-acc-gpu-vllm-x.yaml", Guide: "Optimized Baseline", Acronym: "IS", Platform: "GKE", Model: "Qwen/Qwen3-32B", GPUType: "H100", GPUCount: 4, GuidePath: "optimized-baseline"},
+	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-pd-disaggregation-gke-acc-gpu-vllm-x.yaml", Guide: "PD Disaggregation", Acronym: "PD", Platform: "GKE", Model: "openai/gpt-oss-120b", GPUType: "H200", GPUCount: 5, GuidePath: "pd-disaggregation"},
+	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-wide-ep-gke-acc-gpu-vllm-x.yaml", Guide: "Wide EP", Acronym: "WEP", Platform: "GKE", Model: "deepseek-ai/DeepSeek-R1-0528", GPUType: "H200", GPUCount: 32, GuidePath: "wide-ep"},
+	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-precise-prefix-cache-routing-gke-acc-gpu-vllm-x.yaml", Guide: "Precise Prefix Cache", Acronym: "PPC", Platform: "GKE", Model: "Qwen/Qwen3-32B", GPUType: "H100", GPUCount: 4, GuidePath: "precise-prefix-cache-routing"},
+	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-predicted-latency-routing-gke-acc-gpu-vllm-x.yaml", Guide: "Predicted Latency Routing", Acronym: "PLR", Platform: "GKE", Model: "Qwen/Qwen3-32B", GPUType: "H100", GPUCount: 4, GuidePath: "predicted-latency-routing"},
+	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-workload-autoscaling-keda-epp-gke-acc-gpu-vllm-x.yaml", Guide: "Workload Autoscaling", Acronym: "WA", Platform: "GKE", Model: "Qwen/Qwen3-32B", GPUType: "H100", GPUCount: 4, GuidePath: "workload-autoscaling/keda-epp"},
+	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-flow-control-gke-acc-gpu-vllm-x.yaml", Guide: "Flow Control", Acronym: "FC", Platform: "GKE", Model: "Qwen/Qwen3-32B", GPUType: "H100", GPUCount: 4, GuidePath: "flow-control"},
+	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-pod-snapshot-gke-acc-gpu-vllm-x.yaml", Guide: "Pod Snapshot", Acronym: "PS", Platform: "GKE", Model: "Qwen/Qwen3-32B", GPUType: "H100", GPUCount: 4, GuidePath: "pod-snapshot"},
+	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-multimodal-serving-aggregation-gke-acc-gpu-vllm-x.yaml", Guide: "Multimodal Serving", Acronym: "MM", Platform: "GKE", Model: "Qwen/Qwen3-VL-32B-Instruct", GPUType: "H200", GPUCount: 16, GuidePath: "multimodal-serving/aggregation"},
+	// OCP — the only OCP nightly workflow left upstream
+	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-tiered-prefix-cache-cpu-offloading-ocp.yaml", Guide: "Tiered Prefix Cache", Acronym: "TPC", Platform: "OCP", Model: "Qwen3-32B", GPUType: "H100", GPUCount: 2, GuidePath: "tiered-prefix-cache"},
+	// CKS — vLLM variant of each guide family on the CKS (CoreWeave) GPU cluster
+	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-optimized-baseline-cks-acc-gpu-vllm-x.yaml", Guide: "Optimized Baseline", Acronym: "IS", Platform: "CKS", Model: "Qwen/Qwen3-32B", GPUType: "H200", GPUCount: 4, GuidePath: "optimized-baseline"},
+	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-pd-disaggregation-cks-acc-gpu-vllm-x.yaml", Guide: "PD Disaggregation", Acronym: "PD", Platform: "CKS", Model: "openai/gpt-oss-120b", GPUType: "H200", GPUCount: 5, GuidePath: "pd-disaggregation"},
+	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-wide-ep-cks-acc-gpu-vllm-x.yaml", Guide: "Wide EP", Acronym: "WEP", Platform: "CKS", Model: "deepseek-ai/DeepSeek-R1-0528", GPUType: "H200", GPUCount: 32, GuidePath: "wide-ep"},
+	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-precise-prefix-cache-routing-cks-acc-gpu-vllm-x.yaml", Guide: "Precise Prefix Cache", Acronym: "PPC", Platform: "CKS", Model: "Qwen/Qwen3-32B", GPUType: "H200", GPUCount: 4, GuidePath: "precise-prefix-cache-routing"},
+	{Repo: "llm-d/llm-d", WorkflowFile: "nightly-e2e-tiered-prefix-cache-cks-cpu-gpu-vllm-native.yaml", Guide: "Tiered Prefix Cache", Acronym: "TPC", Platform: "CKS", Model: "Qwen/Qwen3-32B", GPUType: "H200", GPUCount: 4, GuidePath: "tiered-prefix-cache"},
 }
 
 // isAllowedRepo checks if a repo is in the allowlist derived from nightlyWorkflows.

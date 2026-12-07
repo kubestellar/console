@@ -92,19 +92,24 @@ export interface CacheEntry {
 type BlobStore = ReturnType<typeof getStore>;
 
 const NIGHTLY_WORKFLOWS: NightlyWorkflow[] = [
-  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-optimized-baseline-ocp.yaml", guide: "Optimized Baseline", acronym: "IS", platform: "OCP", model: "Qwen3-32B", gpuType: "H100", gpuCount: 2, guidePath: "optimized-baseline" },
-  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-pd-disaggregation-ocp.yaml", guide: "PD Disaggregation", acronym: "PD", platform: "OCP", model: "Qwen3-0.6B", gpuType: "H100", gpuCount: 2, guidePath: "pd-disaggregation" },
-  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-precise-prefix-cache-ocp.yaml", guide: "Precise Prefix Cache", acronym: "PPC", platform: "OCP", model: "Qwen3-32B", gpuType: "H100", gpuCount: 2, guidePath: "precise-prefix-cache-aware" },
-  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-tiered-prefix-cache-ocp.yaml", guide: "Tiered Prefix Cache", acronym: "TPC", platform: "OCP", model: "Qwen3-0.6B", gpuType: "H100", gpuCount: 1, guidePath: "tiered-prefix-cache" },
-  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-wide-ep-lws-ocp.yaml", guide: "Wide EP + LWS", acronym: "WEP", platform: "OCP", model: "Qwen3-0.6B", gpuType: "H100", gpuCount: 2, guidePath: "wide-ep-lws" },
-  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-wva-ocp.yaml", guide: "WVA", acronym: "WVA", platform: "OCP", model: "Llama-3.1-8B", gpuType: "A100", gpuCount: 2, guidePath: "workload-autoscaling" },
-  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-optimized-baseline-gke.yaml", guide: "Optimized Baseline", acronym: "IS", platform: "GKE", model: "Qwen3-32B", gpuType: "L4", gpuCount: 2, guidePath: "optimized-baseline" },
-  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-pd-disaggregation-gke.yaml", guide: "PD Disaggregation", acronym: "PD", platform: "GKE", model: "Qwen3-0.6B", gpuType: "L4", gpuCount: 2, guidePath: "pd-disaggregation" },
-  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-wide-ep-lws-gke.yaml", guide: "Wide EP + LWS", acronym: "WEP", platform: "GKE", model: "Qwen3-0.6B", gpuType: "L4", gpuCount: 2, guidePath: "wide-ep-lws" },
-  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-optimized-baseline-cks.yaml", guide: "Optimized Baseline", acronym: "IS", platform: "CKS", model: "Qwen3-32B", gpuType: "H100", gpuCount: 2, guidePath: "optimized-baseline" },
-  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-pd-disaggregation-cks.yaml", guide: "PD Disaggregation", acronym: "PD", platform: "CKS", model: "Qwen3-0.6B", gpuType: "H100", gpuCount: 2, guidePath: "pd-disaggregation" },
-  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-wide-ep-lws-cks.yaml", guide: "Wide EP + LWS", acronym: "WEP", platform: "CKS", model: "Qwen3-0.6B", gpuType: "H100", gpuCount: 2, guidePath: "wide-ep-lws" },
-  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-wva-cks.yaml", guide: "WVA", acronym: "WVA", platform: "CKS", model: "Llama-3.1-8B", gpuType: "H100", gpuCount: 2, guidePath: "workload-autoscaling" },
+  // GKE — vLLM variant of each guide family on the GKE GPU pool (H100 nodes)
+  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-optimized-baseline-gke-acc-gpu-vllm-x.yaml", guide: "Optimized Baseline", acronym: "IS", platform: "GKE", model: "Qwen/Qwen3-32B", gpuType: "H100", gpuCount: 4, guidePath: "optimized-baseline" },
+  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-pd-disaggregation-gke-acc-gpu-vllm-x.yaml", guide: "PD Disaggregation", acronym: "PD", platform: "GKE", model: "openai/gpt-oss-120b", gpuType: "H200", gpuCount: 5, guidePath: "pd-disaggregation" },
+  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-wide-ep-gke-acc-gpu-vllm-x.yaml", guide: "Wide EP", acronym: "WEP", platform: "GKE", model: "deepseek-ai/DeepSeek-R1-0528", gpuType: "H200", gpuCount: 32, guidePath: "wide-ep" },
+  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-precise-prefix-cache-routing-gke-acc-gpu-vllm-x.yaml", guide: "Precise Prefix Cache", acronym: "PPC", platform: "GKE", model: "Qwen/Qwen3-32B", gpuType: "H100", gpuCount: 4, guidePath: "precise-prefix-cache-routing" },
+  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-predicted-latency-routing-gke-acc-gpu-vllm-x.yaml", guide: "Predicted Latency Routing", acronym: "PLR", platform: "GKE", model: "Qwen/Qwen3-32B", gpuType: "H100", gpuCount: 4, guidePath: "predicted-latency-routing" },
+  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-workload-autoscaling-keda-epp-gke-acc-gpu-vllm-x.yaml", guide: "Workload Autoscaling", acronym: "WA", platform: "GKE", model: "Qwen/Qwen3-32B", gpuType: "H100", gpuCount: 4, guidePath: "workload-autoscaling/keda-epp" },
+  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-flow-control-gke-acc-gpu-vllm-x.yaml", guide: "Flow Control", acronym: "FC", platform: "GKE", model: "Qwen/Qwen3-32B", gpuType: "H100", gpuCount: 4, guidePath: "flow-control" },
+  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-pod-snapshot-gke-acc-gpu-vllm-x.yaml", guide: "Pod Snapshot", acronym: "PS", platform: "GKE", model: "Qwen/Qwen3-32B", gpuType: "H100", gpuCount: 4, guidePath: "pod-snapshot" },
+  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-multimodal-serving-aggregation-gke-acc-gpu-vllm-x.yaml", guide: "Multimodal Serving", acronym: "MM", platform: "GKE", model: "Qwen/Qwen3-VL-32B-Instruct", gpuType: "H200", gpuCount: 16, guidePath: "multimodal-serving/aggregation" },
+  // OCP — the only OCP nightly workflow left upstream
+  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-tiered-prefix-cache-cpu-offloading-ocp.yaml", guide: "Tiered Prefix Cache", acronym: "TPC", platform: "OCP", model: "Qwen3-32B", gpuType: "H100", gpuCount: 2, guidePath: "tiered-prefix-cache" },
+  // CKS — vLLM variant of each guide family on the CKS (CoreWeave) GPU cluster
+  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-optimized-baseline-cks-acc-gpu-vllm-x.yaml", guide: "Optimized Baseline", acronym: "IS", platform: "CKS", model: "Qwen/Qwen3-32B", gpuType: "H200", gpuCount: 4, guidePath: "optimized-baseline" },
+  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-pd-disaggregation-cks-acc-gpu-vllm-x.yaml", guide: "PD Disaggregation", acronym: "PD", platform: "CKS", model: "openai/gpt-oss-120b", gpuType: "H200", gpuCount: 5, guidePath: "pd-disaggregation" },
+  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-wide-ep-cks-acc-gpu-vllm-x.yaml", guide: "Wide EP", acronym: "WEP", platform: "CKS", model: "deepseek-ai/DeepSeek-R1-0528", gpuType: "H200", gpuCount: 32, guidePath: "wide-ep" },
+  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-precise-prefix-cache-routing-cks-acc-gpu-vllm-x.yaml", guide: "Precise Prefix Cache", acronym: "PPC", platform: "CKS", model: "Qwen/Qwen3-32B", gpuType: "H200", gpuCount: 4, guidePath: "precise-prefix-cache-routing" },
+  { repo: "llm-d/llm-d", workflowFile: "nightly-e2e-tiered-prefix-cache-cks-cpu-gpu-vllm-native.yaml", guide: "Tiered Prefix Cache", acronym: "TPC", platform: "CKS", model: "Qwen/Qwen3-32B", gpuType: "H200", gpuCount: 4, guidePath: "tiered-prefix-cache" },
 ];
 
 function computePassRate(runs: NightlyRun[]): number {
