@@ -28,6 +28,11 @@ const (
 	catchUpMaxResolvedHighlights = 2
 )
 
+// catchUpStreamDelay is how long pushCatchUpSummary sleeps before writing
+// to the SSE stream. It shadows the const so tests can shorten the
+// production 2s wait (#25394 step 3); every other behavior is identical.
+var catchUpStreamDelay = catchUpStreamEstablishDelay
+
 type catchUpPayload struct {
 	Summary    string   `json:"summary"`
 	Kind       string   `json:"kind"`
@@ -36,7 +41,7 @@ type catchUpPayload struct {
 
 func (h *Handler) pushCatchUpSummary(ctx context.Context, w *bufio.Writer, userID string, since time.Time) {
 	// Give the SSE stream time to establish before pushing the handoff.
-	time.Sleep(catchUpStreamEstablishDelay)
+	time.Sleep(catchUpStreamDelay)
 
 	notifications, _ := h.store.GetUserNotificationsSince(ctx, userID, since)
 	resolvedWatches, _ := h.store.GetWatchesSince(ctx, userID, since, "resolved")
