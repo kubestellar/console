@@ -2,7 +2,7 @@
 
 This document outlines the planned direction for KubeStellar Console. It is a living document and will be updated as priorities evolve based on community feedback, user needs, and ecosystem changes.
 
-**Last Updated:** 2026-12-05
+**Last Updated:** 2026-12-07
 
 ## Completed Milestones
 
@@ -81,7 +81,7 @@ This milestone crystallizes the near-term roadmap items into a cohesive theme: e
 
 ## Near-Term (Q4 2026 — Q1 2027)
 
-Focus: the `v0.4.0` minor release is cut (published 2026-12-05, #25217; release-pipeline fixes #25243/#25244 ride a later `v0.4.1`), so close out the remaining v0.4 Quality/Testing, UX, and Community Health items above, then CNCF incubation readiness: fill the remaining `_TBD_` fields in `docs/adoption-metrics.md` (70 as of 2026-12-05, all owner-access fields: GA4, community channels, telemetry, and the distribution matrix - the public-API subset is now collected and dated by `scripts/collect-adoption-metrics.mjs`, #25217), expand the adopters program beyond install-mission maturity, and establish contributor onboarding. The v0.4 core scope (llm-d, Drasi, kagent/kagenti) is delivered; the milestone now completes when its measurement and community gates do.
+Focus: the `v0.4.0` minor release is cut (published 2026-12-05, #25217) and the first weekly stable followed (`v0.4.1`, 2026-12-06, cut while the release-pipeline fixes were still open, so its notes record the 34-commit tag range the pipeline itself could not; the weekly-baseline and floating-tag fixes #25243/#25244 still ride a later release), so close out the remaining v0.4 Quality/Testing, UX, and Community Health items above, then CNCF incubation readiness: fill the remaining `_TBD_` fields in `docs/adoption-metrics.md` (70 as of 2026-12-05, all owner-access fields: GA4, community channels, telemetry, and the distribution matrix - the public-API subset is now collected and dated by `scripts/collect-adoption-metrics.mjs`, #25217), expand the adopters program beyond install-mission maturity, and establish contributor onboarding. The v0.4 core scope (llm-d, Drasi, kagent/kagenti) is delivered; the milestone now completes when its measurement and community gates do.
 
 ## Mid-Term (Q1–Q2 2027)
 
