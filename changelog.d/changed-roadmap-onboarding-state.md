@@ -1,0 +1,1 @@
+-   ROADMAP.md's Contributor onboarding line now records the delivered state instead of a flat "Remaining": the good-first-issue queue is seeded, Where to Start links the label query rather than naming issues that go stale (#25391), and the advancement-request template landed (#25390); the PR triage SLA automation (#25234) is the named remainder.
