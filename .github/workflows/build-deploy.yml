@@ -647,6 +647,12 @@ jobs:
             kubectl delete pods -n kc --field-selector=status.phase=Failed --force --grace-period=0 2>/dev/null || true
           }
 
+          # Sequence suffix for the one-off crash.log reader pods below:
+          # one read per failed attempt plus one in the job-level
+          # post-failure step; unique names keep a still-terminating
+          # reader from failing the next read behind 2>/dev/null || true.
+          CRASH_READER_SEQ=0
+
           # deploy_helm no longer relies on --atomic's wait for the
           # availability verdict, because the uninstall happens INSIDE
           # the failing helm command: helm's own error says "has been
@@ -787,8 +793,16 @@ jobs:
             # from a one-off pod mounting the same PVC. Best-effort only:
             # the PVC may be attached to the crashing pod (MultiAttach
             # error) or the read may hit SCC UID/permission constraints.
+            # The reader pod name carries a per-call sequence suffix: the
+            # dump runs after every failed attempt and the job-level
+            # post-failure step runs once more, and a still-terminating
+            # reader holding the fixed name makes the next `kubectl run`
+            # fail AlreadyExists, silently, behind 2>/dev/null || true
+            # (two readers 20s apart under one name were observed in run
+            # #47750325424's namespace events).
+            CRASH_READER_SEQ=$((CRASH_READER_SEQ + 1))
             echo "::group::entrypoint crash.log from the data PVC"
-            kubectl -n kc run "kc-crash-log-reader-${{ github.run_id }}" \
+            kubectl -n kc run "kc-crash-log-reader-${{ github.run_id }}-$CRASH_READER_SEQ" \
               --restart=Never --rm -i --quiet \
               --labels="team=kubestellar" \
               --image="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}" \
@@ -856,7 +870,10 @@ jobs:
           # dump_app_pod_diagnostics already captured the in-cluster
           # evidence before the uninstall.
           echo "::group::entrypoint crash.log from the data PVC"
-          kubectl -n kc run "kc-crash-log-reader-${{ github.run_id }}" \
+          # Same sequence suffix as the in-loop dump: this step runs after
+          # the final attempt's readers, which may still be terminating.
+          CRASH_READER_SEQ=$((CRASH_READER_SEQ + 1))
+          kubectl -n kc run "kc-crash-log-reader-${{ github.run_id }}-$CRASH_READER_SEQ" \
             --restart=Never --rm -i --quiet \
             --labels="team=kubestellar" \
             --image="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}" \

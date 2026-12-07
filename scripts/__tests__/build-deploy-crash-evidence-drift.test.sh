@@ -291,4 +291,29 @@ else
     "with --wait=false nothing else decides the attempt's success; the poll loop must ask the rollout"
 fi
 
+# --- 13. Crash-log reader pod names are per-call unique -------------------------------
+
+# The dump runs after every failed attempt and the job-level post-failure
+# step runs once more. All reads use the same `kubectl run` pod name, and
+# the reads can be seconds apart (run #47750325424's events show two
+# kc-crash-log-reader pods created 20s apart under the same name); a
+# still-terminating reader makes the next `kubectl run` fail AlreadyExists,
+# silently, behind the 2>/dev/null || true the dump wraps it in. The
+# sequence suffix (CRASH_READER_SEQ) keeps each read's pod name unique.
+
+READER_SEQ_USES=$(grep -c "kc-crash-log-reader-\${{ github.run_id }}-\$CRASH_READER_SEQ" "$WORKFLOW")
+if [ "$READER_SEQ_USES" -ge 2 ]; then
+  pass "crash-log reader pod names are per-call unique (${READER_SEQ_USES} reads)"
+else
+  fail "crash-log reader pod names are per-call unique" \
+    "found ${READER_SEQ_USES} sequenced reader invocations, expected at least 2 (in-loop dump + post-failure step); the fixed kc-crash-log-reader-<run> name collides with a still-terminating reader pod and the read fails silently behind 2>/dev/null || true"
+fi
+
+if grep -q "CRASH_READER_SEQ=\$((CRASH_READER_SEQ + 1))" "$WORKFLOW"; then
+  pass "reader sequence counter increments before each read"
+else
+  fail "reader sequence counter increments before each read" \
+    "without the increment every read reuses the same pod name and the collision returns"
+fi
+
 summary
