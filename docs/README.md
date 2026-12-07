@@ -28,6 +28,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [ai/work.md](ai/work.md) | Captures AI-related work items and planning notes. |
 | [components/ActiveAlerts.md](components/ActiveAlerts.md) | Component reference for the Active Alerts dashboard card. |
 | [components/ClusterHealth.md](components/ClusterHealth.md) | Component reference for the Cluster Health dashboard card. |
+| [components/DrasiReactiveGraph.md](components/DrasiReactiveGraph.md) | Component reference for the Drasi Reactive Graph (Drasi suite) dashboard card. |
 | [components/GITHUB_ACTIVITY_CARD.md](components/GITHUB_ACTIVITY_CARD.md) | Design and implementation notes for the GitHub Activity card. |
 | [components/KVCacheMonitor.md](components/KVCacheMonitor.md) | Component reference for the KV Cache Monitor (llm-d) dashboard card. |
 | [components/TEMPLATE.md](components/TEMPLATE.md) | Template for writing new component documentation pages. |
