@@ -1,1 +1,0 @@
--   Fixed the Documentation link in CONTRIBUTING.md's Getting Help section: it pointed at `https://kubestellar.io/docs/console/overview/`, which 404s on the live docs site (the section's landing page is `https://kubestellar.io/docs/console`, which redirects to `/docs/console/readme`). The same line previously went stale as #16256; this is the second fix at that line.
