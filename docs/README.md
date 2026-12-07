@@ -20,6 +20,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [AI-QUALITY-ASSURANCE.md](AI-QUALITY-ASSURANCE.md) | Explains the layered QA model used for AI-assisted development and CI feedback loops. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Summarizes the console architecture, major subsystems, and design direction. |
 | [INVENTORY.md](INVENTORY.md) | Tracks the docs-area inventory of cards, dashboards, modals, and related UI surfaces. |
+| [GPU-RESERVATIONS.md](GPU-RESERVATIONS.md) | User-facing guide to the GPU Reservations page: scheduling, capacity checks, provisioning, and utilization alerts. |
 | [TEST-COVERAGE-ARCHITECTURE.md](TEST-COVERAGE-ARCHITECTURE.md) | Documents the project's test coverage strategy and architecture. |
 | [ai-mission-proposals.md](ai-mission-proposals.md) | Research and ideation notes for possible future AI mission types. |
 | [flux-status-progress.md](flux-status-progress.md) | Implementation progress notes for the Flux status card and related validation. |
