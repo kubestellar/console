@@ -86,7 +86,9 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [runbooks/upgrade-smoke-no-alert.md](runbooks/upgrade-smoke-no-alert.md) | Runbook for detecting a silently-failing In-Place Upgrade Smoke canary (no alert on scheduled failure). |
 | [../.github/ISSUE_TEMPLATE/postmortem.yaml](../.github/ISSUE_TEMPLATE/postmortem.yaml) | Incident postmortem template for user-impacting production incidents (outages, degraded health, failed rollouts). |
 | [security/SECURITY-MODEL.md](security/SECURITY-MODEL.md) | Explains the security model, air-gapped deployment posture, and local/self-hosted LLM paths. |
-| [stellar/architecture.md](stellar/architecture.md) | Architecture notes for the Stellar persistent AI operations assistant. |
+| [stellar/architecture.md](stellar/architecture.md) | Original 2026-05 design sketch for the Stellar persistent AI operations assistant (kept for history; superseded by architecture-v2.md). |
+| [stellar/architecture-v2.md](stellar/architecture-v2.md) | As-built architecture of the Stellar subsystem: what exists, the event pipeline and its known breaks, the autonomy boundary, and security posture. |
+| [plans/STELLAR-ARCHITECTURE-REVIEW.md](plans/STELLAR-ARCHITECTURE-REVIEW.md) | Truth audit of the Stellar subsystem against its design sketch: measured footprint, verified defects (dead event ingress, threat-model gap, unenforced policy fields), strengths, and the proposed #17757 GA gate. |
 | [stellar/crds-v1alpha1.yaml](stellar/crds-v1alpha1.yaml) | Reference CRD manifest for Stellar v1alpha1 resources. |
 | [testing/console-live-canary.md](testing/console-live-canary.md) | Operating guide for the console-live regression target: required GitHub environment, secrets, and vars; OAuth and canary-account setup; issue loop. |
 | [troubleshooting.md](troubleshooting.md) | Common troubleshooting steps for install, auth, and runtime issues. |
