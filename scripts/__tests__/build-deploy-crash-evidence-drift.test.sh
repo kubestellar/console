@@ -21,15 +21,20 @@
 # opened with nothing but the single Helm error line.
 #
 # These tests verify:
-#   1. The workflow defines dump_app_pod_diagnostics and the retry loop
-#      calls it after each failed deploy_helm attempt (INVERSION:
-#      deleting the call re-opens the blind spot the runbook documents).
-#   2. The call happens before recover_release — after it the pods are
-#      already replaced, which was the whole defect.
+#   1. The workflow defines dump_app_pod_diagnostics and deploy_helm
+#      calls it while the pods still exist (INVERSION: deleting the
+#      call re-opens the blind spot the runbook documents).
+#   2. deploy_helm applies the chart with --wait=false and NOT --atomic:
+#      --atomic completes the uninstall INSIDE the failing helm command,
+#      so anything running after helm returns finds no pods (runs
+#      #47748556597/#47750325424, issue #25412). The retry loop
+#      uninstalls the failed release only AFTER the evidence dump.
 #   3. The dump captures the --previous container instance's logs (the
 #      crashed instance, not just the current one).
 #   4. The dump reads the entrypoint crash.log from the data PVC (the
-#      post-mortem path that survives pod deletion).
+#      post-mortem path that survives pod deletion), including the
+#      data-dir capacity evidence (ls/du/df) that distinguishes a full
+#      PVC from an OOM kill.
 #   5. The job-level post-failure step still reads the PVC crash.log
 #      (the PVCs survive the uninstall; helm.sh/resource-policy: keep).
 #   6. deploy_helm keeps the startupProbe.failureThreshold override — the
@@ -41,6 +46,9 @@
 #   9. The runbooks README index has a row for the runbook.
 #  10. The docs/README.md index has a row for the runbook.
 #  11. The runbook names this suite as its drift guard.
+#  12. deploy_helm polls the rollout itself and dumps LIVE pod status
+#      (restartCount/lastState) on every not-ready cycle, so the run
+#      shows the crash loop forming instead of one final Helm error.
 #
 # Usage:
 #   bash scripts/__tests__/build-deploy-crash-evidence-drift.test.sh
@@ -107,7 +115,7 @@ done
 # Tests
 # ============================================================================
 
-# --- 1. The dump function is defined and called per failed attempt -------------------
+# --- 1. The dump function is defined and called while pods exist --------------------
 
 if grep -q "dump_app_pod_diagnostics()" "$WORKFLOW"; then
   pass "workflow defines dump_app_pod_diagnostics"
@@ -116,30 +124,47 @@ else
     "without the function the deploy failure leaves only the Helm error line; restore it (see docs/runbooks/build-deploy-crash-evidence.md)"
 fi
 
-CALL_LINE=$(grep -n "dump_app_pod_diagnostics$" "$WORKFLOW" | grep -v "()" | head -1 | cut -d: -f1)
-if [ -n "$CALL_LINE" ]; then
-  pass "retry loop calls dump_app_pod_diagnostics"
+# The function must be called from INSIDE deploy_helm's rollout poll
+# loop (before any uninstall), not only after the loop. Find any call
+# line inside the deploy_helm function body (between its definition and
+# the next function definition).
+DEPLOY_START=$(grep -n "^          deploy_helm() {" "$WORKFLOW" | cut -d: -f1)
+NEXT_FUNC=$(awk -v start="$DEPLOY_START" 'NR > start && /^          [a-z_]+\(\) \{/ {print NR; exit}' "$WORKFLOW")
+IN_LOOP_CALL=$(awk -v start="$DEPLOY_START" -v end="$NEXT_FUNC" 'NR >= start && NR < end && /dump_app_pod_diagnostics$/ {print NR; exit}' "$WORKFLOW")
+if [ -n "$IN_LOOP_CALL" ]; then
+  pass "deploy_helm calls dump_app_pod_diagnostics while the pods exist"
 else
-  fail "retry loop calls dump_app_pod_diagnostics" \
-    "the function exists but the retry loop never calls it; the call must follow dump_migration_hook_diagnostics on every failed attempt"
+  fail "deploy_helm calls dump_app_pod_diagnostics while the pods exist" \
+    "a dump that runs only after helm returns is too late when helm uninstalls the release itself; the call must sit inside the rollout poll loop"
 fi
 
-# --- 2. The dump runs BEFORE recover_release in the retry loop ----------------------
+# --- 2. helm applies without --atomic; the loop uninstalls after the dump -----------
 
-if [ -n "$CALL_LINE" ]; then
-  # Find the first recover_release call after the dump call: the retry
-  # loop's recovery arm. If a recover_release line appears between the
-  # dump call and the loop end without the dump having run first, the
-  # evidence is already gone.
-  RECOVER_AFTER=$(awk -v start="$CALL_LINE" 'NR > start && /recover_release$/ {print NR; exit}' "$WORKFLOW")
-  if [ -n "$RECOVER_AFTER" ]; then
-    pass "dump_app_pod_diagnostics runs before recover_release"
-  else
-    fail "dump_app_pod_diagnostics runs before recover_release" \
-      "recover_release uninstalls and replaces the pods; the dump must run before it inside the retry loop"
-  fi
+WAIT_FALSE_IN_DEPLOY=$(awk -v start="$DEPLOY_START" -v end="$NEXT_FUNC" 'NR >= start && NR < end && /--wait=false/ {print NR; exit}' "$WORKFLOW")
+if [ -n "$WAIT_FALSE_IN_DEPLOY" ]; then
+  pass "deploy_helm applies the chart with --wait=false"
 else
-  fail "dump_app_pod_diagnostics runs before recover_release" "cannot verify ordering without the call site (test 1 failed)"
+  fail "deploy_helm applies the chart with --wait=false" \
+    "with helm's own wait the uninstall completes inside the failing helm command; the workflow must decide readiness itself"
+fi
+
+# Match --atomic/--cleanup-on-fail only on continuation lines of the
+# helm upgrade invocation (indented flag lines), not in comments.
+ATOMIC_IN_DEPLOY=$(awk -v start="$DEPLOY_START" -v end="$NEXT_FUNC" 'NR >= start && NR < end && /^ +--(atomic|cleanup-on-fail)( |$)/ {print NR}' "$WORKFLOW")
+if [ -z "$ATOMIC_IN_DEPLOY" ]; then
+  pass "deploy_helm does not use --atomic/--cleanup-on-fail"
+else
+  fail "deploy_helm does not use --atomic/--cleanup-on-fail" \
+    "--atomic deletes the pods inside the failing helm command, before any dump can read them (issue #25412)"
+fi
+
+# The retry loop's uninstall must come after the in-loop dump call.
+LOOP_UNINSTALL=$(awk -v start="$NEXT_FUNC" 'NR > start && /helm uninstall/ {print NR; exit}' "$WORKFLOW")
+if [ -n "$LOOP_UNINSTALL" ] && [ -n "$IN_LOOP_CALL" ] && [ "$IN_LOOP_CALL" -lt "$LOOP_UNINSTALL" ]; then
+  pass "retry loop uninstalls the failed release after the evidence dump"
+else
+  fail "retry loop uninstalls the failed release after the evidence dump" \
+    "the uninstall replaces the pods; it must run after dump_app_pod_diagnostics has captured them"
 fi
 
 # --- 3. The dump captures the previous (crashed) container instance ----------------
@@ -166,6 +191,21 @@ else
   fail "crash.log read uses the one-off reader pod" \
     "the crashing pod cannot be exec'd into mid-CrashLoop reliably; the PVC must be read from a one-off pod"
 fi
+
+# The reader must also capture capacity evidence: the 2026-12-07
+# incident's crash.log went silent mid-crash-loop (last line
+# WATCHDOG EXITED code=1 at 02:51:21Z, then nothing despite continued
+# BackOff events) — the signature of a full PVC, where log_crash's
+# append fails silently. ls/du/df on the mounted data dir is the only
+# way to tell that from an OOM kill next run.
+for CAPACITY_CMD in "ls -la /app/data" "du -sh /app/data" "df -h /app/data"; do
+  if grep -q -- "$CAPACITY_CMD" "$WORKFLOW"; then
+    pass "PVC reader captures capacity evidence: ${CAPACITY_CMD%% *}"
+  else
+    fail "PVC reader captures capacity evidence: ${CAPACITY_CMD%% *}" \
+      "a silent crash.log is indistinguishable from a full PVC without listing/size/capacity output from the data volume"
+  fi
+done
 
 # --- 5. The post-failure step still reads the PVC crash.log -------------------------
 
@@ -230,8 +270,25 @@ fi
 if grep -q "build-deploy-crash-evidence-drift.test.sh" "$RUNBOOK"; then
   pass "runbook names this suite as the drift guard"
 else
-  fail "runbook names this suite as the drift guard" \
+  fail "runbook names this suite as its drift guard" \
     "the runbook's Detecting Drift Today section points operators at the automated check; keep the suite named"
+fi
+
+# --- 12. deploy_helm polls the rollout and dumps live pod status --------------------
+
+LIVE_GROUP=$(awk -v start="$DEPLOY_START" -v end="$NEXT_FUNC" 'NR >= start && NR < end && /Live pod status/ {print NR; exit}' "$WORKFLOW")
+if [ -n "$LIVE_GROUP" ]; then
+  pass "deploy_helm dumps live pod status each not-ready cycle"
+else
+  fail "deploy_helm dumps live pod status each not-ready cycle" \
+    "restartCount/lastState are visible only while the pods exist; without the live group the run shows one final Helm error, not the crash loop forming"
+fi
+
+if awk -v start="$DEPLOY_START" -v end="$NEXT_FUNC" 'NR >= start && NR < end && /kubectl rollout status/ {found=1} END {exit !found}' "$WORKFLOW"; then
+  pass "deploy_helm decides readiness via kubectl rollout status"
+else
+  fail "deploy_helm decides readiness via kubectl rollout status" \
+    "with --wait=false nothing else decides the attempt's success; the poll loop must ask the rollout"
 fi
 
 summary

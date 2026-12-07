@@ -276,12 +276,12 @@ jobs:
     needs: merge
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: [self-hosted, kc, openshift]
-    # 20m was too tight: deploy_helm retries up to MAX_ATTEMPTS=2 times, each
-    # bounded by `--timeout 10m` (=20m), plus recover_release (rollback
-    # --timeout 2m / uninstall --timeout 5m) and retry sleeps in between.
-    # That worst case exceeds 20m, causing the job to be cancelled by the
-    # runner before the retry loop can finish. 45m gives that full retry
-    # pattern enough headroom to complete.
+    # 20m was too tight: deploy_helm retries up to MAX_ATTEMPTS=2 times,
+    # each bounded by a 600s rollout poll (=20m), plus the per-attempt
+    # uninstall (--timeout 5m), evidence dumps and retry sleeps in
+    # between. That worst case exceeds 20m, causing the job to be
+    # cancelled by the runner before the retry loop can finish. 45m
+    # gives that full retry pattern enough headroom to complete.
     timeout-minutes: 45
     environment: vllm-d
     concurrency:
@@ -634,17 +634,6 @@ jobs:
       # chasing an image regression that was never demonstrated.
       - name: Deploy with Helm
         run: |
-          recover_release() {
-            RELEASE_STATUS=$(helm status ${{ env.HELM_RELEASE_NAME }} -n kc -o json 2>/dev/null | jq -r '.info.status // empty' || true)
-            if [[ "$RELEASE_STATUS" == "pending-"* || "$RELEASE_STATUS" == "failed" ]]; then
-              echo "Helm release in '$RELEASE_STATUS' — rolling back to recover"
-              if ! helm rollback ${{ env.HELM_RELEASE_NAME }} -n kc --wait --timeout 2m; then
-                echo "::warning::Helm rollback failed — uninstalling to allow fresh deploy"
-                helm uninstall ${{ env.HELM_RELEASE_NAME }} -n kc --wait --timeout 5m 2>/dev/null || true
-              fi
-            fi
-          }
-
           cleanup_stuck_pods() {
             for pod in $(kubectl get pods -n kc -o json 2>/dev/null | jq -r '
               .items[]
@@ -658,8 +647,17 @@ jobs:
             kubectl delete pods -n kc --field-selector=status.phase=Failed --force --grace-period=0 2>/dev/null || true
           }
 
+          # deploy_helm no longer relies on --atomic's wait for the
+          # availability verdict, because the uninstall happens INSIDE
+          # the failing helm command: helm's own error says "has been
+          # uninstalled due to rollback-on-failure", so anything that
+          # runs after helm returns — including dump_app_pod_diagnostics
+          # — sees only "No resources found" (runs #47748556597 and
+          # #47750325424, issue #25412). Instead this applies the chart
+          # with --wait=false and polls the rollout itself, so a failing
+          # rollout is observed WHILE the pods exist.
           deploy_helm() {
-            helm upgrade --install ${{ env.HELM_RELEASE_NAME }} ./deploy/helm/kubestellar-console \
+            if ! helm upgrade --install ${{ env.HELM_RELEASE_NAME }} ./deploy/helm/kubestellar-console \
               --namespace kc \
               --set image.repository=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }} \
               --set image.tag=${{ github.sha }} \
@@ -682,9 +680,49 @@ jobs:
               --set migration.runAsGroup=null \
               --set startupProbe.failureThreshold=48 \
               --set podLabels.team=kubestellar \
-              --atomic \
-              --cleanup-on-fail \
-              --timeout 10m
+              --wait=false \
+              --timeout 10m; then
+              return 1
+            fi
+
+            # Poll the rollout while the pods exist. Helm applied the
+            # chart; "ready" is decided here, not by helm's --atomic
+            # (which would have already deleted the pods on failure).
+            ROLLOUT_DEADLINE=$((SECONDS + 600))
+            while [ "$SECONDS" -lt "$ROLLOUT_DEADLINE" ]; do
+              if kubectl rollout status deployment/kc-kubestellar-console \
+                -n kc --timeout=30s >/dev/null 2>&1; then
+                return 0
+              fi
+              # Dump LIVE evidence on every cycle where the rollout is
+              # not yet ready — containerStatuses carry restartCount and
+              # lastState the moment a container dies, which a
+              # post-helm-return dump can never see (see the comment on
+              # deploy_helm above).
+              echo "::group::Live pod status (rollout in progress, t=${SECONDS}s)"
+              kubectl -n kc get pods -l app.kubernetes.io/component=server -o wide || true
+              kubectl -n kc get pods -l app.kubernetes.io/component=server -o json 2>/dev/null \
+                | jq -r '.items[] | .metadata.name as $p | .status.containerStatuses[]? | "\($p) \(.name): ready=\(.ready) restarts=\(.restartCount) state=\(.state | keys | join(",")) lastState=\((.lastState.terminated.exitCode // "none") | tostring) reason=\(.lastState.terminated.reason // "none")"' || true
+              echo "::endgroup::"
+              # A container that has already restarted twice has
+              # crash-loop evidence on it NOW; dump full diagnostics
+              # (logs, describe, PVC crash.log) while it still exists.
+              RESTARTS=$(kubectl -n kc get pods -l app.kubernetes.io/component=server -o json 2>/dev/null \
+                | jq '[.items[] | .status.containerStatuses[]? | .restartCount] | max // 0')
+              if [ "${RESTARTS:-0}" -ge 2 ]; then
+                echo "::warning::App container crash-looping (restarts=$RESTARTS) — dumping evidence before any uninstall"
+                dump_app_pod_diagnostics
+                return 1
+              fi
+              sleep 15
+            done
+
+            # Deadline hit with rollout still not ready. The pods from
+            # this attempt still exist (--wait=false kept helm from
+            # deciding), so this dump sees them.
+            echo "::warning::Rollout did not become ready in 600s"
+            dump_app_pod_diagnostics
+            return 1
           }
 
           # Dumps the pre-upgrade PVC-migration hook Job's diagnostics.
@@ -712,16 +750,19 @@ jobs:
             echo "::endgroup::"
           }
 
-          # Dumps the crashing app pod's own crash evidence. deploy_helm runs
-          # with --atomic --cleanup-on-fail, so a failed attempt uninstalls
-          # the release and deletes the pods BEFORE the job-level
-          # "Collect diagnostics on deploy failure" step can run - that step
-          # then reports "No resources found in kc namespace" and the run's
-          # only artifacts are BackOff lines in `kubectl get events` (runs
-          # #47728257257 and #47736385298, issues #25398/#25399). Like
-          # dump_migration_hook_diagnostics, this must run immediately after
-          # the failed deploy_helm call, before recover_release uninstalls
-          # anything, and every command is best-effort (|| true).
+          # Dumps the crashing app pod's own crash evidence. Historically
+          # (runs #47728257257/#47736385298, issues #25398/#25399) the
+          # only dump ran AFTER --atomic --cleanup-on-fail had already
+          # uninstalled the release inside the failing helm command, so
+          # it reported "No resources found in kc namespace" and the
+          # run's only artifacts were BackOff lines in `kubectl get
+          # events`. Even the post-#25408 placement (immediately after
+          # the failed deploy_helm call) was still too late for the same
+          # reason (#25412: runs #47748556597/#47750325424). deploy_helm
+          # now calls this function from INSIDE its rollout poll loop,
+          # while the pods still exist. Every command is best-effort
+          # (|| true) so a diagnostics failure never masks or replaces
+          # the real deploy failure.
           dump_app_pod_diagnostics() {
             echo "::group::App pod/container status (restartCounts, lastState exit codes)"
             kubectl -n kc get pods -l app.kubernetes.io/component=server -o wide || true
@@ -751,7 +792,7 @@ jobs:
               --restart=Never --rm -i --quiet \
               --labels="team=kubestellar" \
               --image="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}" \
-              --overrides="{\"spec\":{\"containers\":[{\"name\":\"crash-log-reader\",\"image\":\"${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}\",\"command\":[\"/bin/sh\",\"-c\",\"tail -n 50 /app/data/crash.log 2>/dev/null || echo 'no crash.log on data PVC'\"],\"volumeMounts\":[{\"name\":\"data\",\"mountPath\":\"/app/data\"}],\"securityContext\":{\"runAsNonRoot\":true,\"allowPrivilegeEscalation\":false,\"capabilities\":{\"drop\":[\"ALL\"]},\"seccompProfile\":{\"type\":\"RuntimeDefault\"}}}],\"volumes\":[{\"name\":\"data\",\"persistentVolumeClaim\":{\"claimName\":\"${{ env.HELM_RELEASE_NAME }}-kubestellar-console\"}}]}}" 2>/dev/null || true
+              --overrides="{\"spec\":{\"containers\":[{\"name\":\"crash-log-reader\",\"image\":\"${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}\",\"command\":[\"/bin/sh\",\"-c\",\"echo '--- crash.log tail ---'; tail -n 50 /app/data/crash.log 2>/dev/null || echo 'no crash.log on data PVC'; echo '--- data dir listing ---'; ls -la /app/data 2>/dev/null || true; echo '--- data dir usage ---'; du -sh /app/data 2>/dev/null || true; echo '--- data volume capacity ---'; df -h /app/data 2>/dev/null || true\"],\"volumeMounts\":[{\"name\":\"data\",\"mountPath\":\"/app/data\"}],\"securityContext\":{\"runAsNonRoot\":true,\"allowPrivilegeEscalation\":false,\"capabilities\":{\"drop\":[\"ALL\"]},\"seccompProfile\":{\"type\":\"RuntimeDefault\"}}}],\"volumes\":[{\"name\":\"data\",\"persistentVolumeClaim\":{\"claimName\":\"${{ env.HELM_RELEASE_NAME }}-kubestellar-console\"}}]}}" 2>/dev/null || true
             echo "::endgroup::"
             echo "::group::Deployment describe"
             kubectl -n kc describe deployment "${{ env.HELM_RELEASE_NAME }}-kubestellar-console" || true
@@ -770,10 +811,17 @@ jobs:
             dump_migration_hook_diagnostics
             dump_app_pod_diagnostics
 
+            # deploy_helm no longer runs --atomic (see its comment), so
+            # the failed release must be uninstalled HERE — after the
+            # evidence dump, replacing the deletion --atomic used to do
+            # inside the helm command. The PVCs survive it
+            # (helm.sh/resource-policy: keep).
+            echo "::warning::Uninstalling failed release before retry/exit"
+            helm uninstall ${{ env.HELM_RELEASE_NAME }} -n kc --wait --timeout 5m 2>/dev/null || true
+
             if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
               echo "::warning::Recovering and retrying..."
               sleep 30
-              recover_release
               cleanup_stuck_pods
               sleep 10
             fi
@@ -797,21 +845,22 @@ jobs:
             kubectl logs -n kc "${pod#pod/}" --tail=100 || true
           done
           echo "::endgroup::"
-          # After --atomic --cleanup-on-fail uninstalled the release, the
-          # pods above are usually already gone. The PVCs survive
-          # (helm.sh/resource-policy: keep), and entrypoint.sh appends the
-          # crash line (which child exited, exit code) to
-          # ${DATABASE_PATH%/*}/crash.log on the data PVC - read it from a
-          # one-off pod before declaring the evidence unrecoverable.
-          # Best-effort (|| true): the PVC may be MultiAttach-blocked by
-          # a stuck pod, in which case dump_app_pod_diagnostics already
-          # captured the in-cluster evidence before the uninstall.
+          # The retry loop uninstalls the failed release after dumping
+          # evidence, so by this step the pods above are usually already
+          # gone. The PVCs survive (helm.sh/resource-policy: keep), and
+          # entrypoint.sh appends the crash line (which child exited,
+          # exit code) to ${DATABASE_PATH%/*}/crash.log on the data PVC -
+          # read it from a one-off pod before declaring the evidence
+          # unrecoverable. Best-effort (|| true): the PVC may be
+          # MultiAttach-blocked by a stuck pod, in which case
+          # dump_app_pod_diagnostics already captured the in-cluster
+          # evidence before the uninstall.
           echo "::group::entrypoint crash.log from the data PVC"
           kubectl -n kc run "kc-crash-log-reader-${{ github.run_id }}" \
             --restart=Never --rm -i --quiet \
             --labels="team=kubestellar" \
             --image="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}" \
-            --overrides="{\"spec\":{\"containers\":[{\"name\":\"crash-log-reader\",\"image\":\"${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}\",\"command\":[\"/bin/sh\",\"-c\",\"tail -n 50 /app/data/crash.log 2>/dev/null || echo 'no crash.log on data PVC'\"],\"volumeMounts\":[{\"name\":\"data\",\"mountPath\":\"/app/data\"}],\"securityContext\":{\"runAsNonRoot\":true,\"allowPrivilegeEscalation\":false,\"capabilities\":{\"drop\":[\"ALL\"]},\"seccompProfile\":{\"type\":\"RuntimeDefault\"}}}],\"volumes\":[{\"name\":\"data\",\"persistentVolumeClaim\":{\"claimName\":\"kc-kubestellar-console\"}}]}}" 2>/dev/null || true
+            --overrides="{\"spec\":{\"containers\":[{\"name\":\"crash-log-reader\",\"image\":\"${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}\",\"command\":[\"/bin/sh\",\"-c\",\"echo '--- crash.log tail ---'; tail -n 50 /app/data/crash.log 2>/dev/null || echo 'no crash.log on data PVC'; echo '--- data dir listing ---'; ls -la /app/data 2>/dev/null || true; echo '--- data dir usage ---'; du -sh /app/data 2>/dev/null || true; echo '--- data volume capacity ---'; df -h /app/data 2>/dev/null || true\"],\"volumeMounts\":[{\"name\":\"data\",\"mountPath\":\"/app/data\"}],\"securityContext\":{\"runAsNonRoot\":true,\"allowPrivilegeEscalation\":false,\"capabilities\":{\"drop\":[\"ALL\"]},\"seccompProfile\":{\"type\":\"RuntimeDefault\"}}}],\"volumes\":[{\"name\":\"data\",\"persistentVolumeClaim\":{\"claimName\":\"kc-kubestellar-console\"}}]}}" 2>/dev/null || true
           echo "::endgroup::"
           echo "::group::PVCs and their volumes (data/backup survive the uninstall)"
           kubectl -n kc get pvc -o wide || true

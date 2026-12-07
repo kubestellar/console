@@ -7,14 +7,17 @@
 
 ## Current Status
 
-**Fixed for the evidence class (2026-12-07, issues #25398/#25399):** the
-`Deploy with Helm` step now dumps the crashing app pod's own evidence
-immediately after each failed `deploy_helm` attempt, before any recovery
-step uninstalls the release. The startup budget for this target was also
-doubled (`--set startupProbe.failureThreshold=48`), matching the remedy
-the chart's own `values.yaml` documents for this cluster's slow block
+**Fixed for the evidence class (2026-12-07, issues #25398/#25399 and
+#25412):** the `Deploy with Helm` step applies the chart with
+`--wait=false` (no `--atomic`), decides readiness itself by polling
+`kubectl rollout status`, and dumps the crashing app pod's own evidence
+from *inside* that poll loop — while the pods still exist. The retry
+loop uninstalls the failed release only *after* the evidence dump. The
+startup budget for this target was also doubled
+(`--set startupProbe.failureThreshold=48`), matching the remedy the
+chart's own `values.yaml` documents for this cluster's slow block
 storage. See "Recovery" below for how to read the captured groups, and
-"Prior incident" for the failure that exposed both gaps.
+"Prior incident" for the failures that exposed these gaps.
 
 ---
 
@@ -40,17 +43,27 @@ before the evidence is deleted.
 
 ## Why the Evidence Vanishes
 
-Three deletion paths race any after-the-fact triage:
+Historically three deletion paths raced any after-the-fact triage:
 
 1. **`--atomic --cleanup-on-fail`**: a failed attempt uninstalls the
-   release, deleting the Deployment, ReplicaSets and pods.
-2. **`recover_release()`**: between attempts (and in the standalone
-   `Recover stuck Helm release` step), a failed release is rolled back,
-   then uninstalled, then re-deployed — each transition replaces the pods.
+   release, deleting the Deployment, ReplicaSets and pods — and the
+   uninstall completes *inside* the failing `helm` command, before it
+   returns. Any dump that runs after `helm` exits sees only
+   `No resources found` (#25398/#25399; and again in
+   #25412 runs #47748556597/#47750325424, where the post-return dump
+   added by the first fix still captured nothing for exactly this
+   reason).
+2. **`recover_release()`** between attempts: a failed release is rolled
+   back, then uninstalled, then re-deployed — each transition replaces
+   the pods.
 3. **The job-level `Collect diagnostics on deploy failure` step**: it
    runs only after the whole retry loop has failed, i.e. after the final
    uninstall. In runs #47728257257 and #47736385298 it printed
    `No resources found in kc namespace` for every command.
+
+`deploy_helm` therefore no longer uses `--atomic` at all: it applies the
+chart with `--wait=false`, polls `kubectl rollout status` itself, and
+dumps evidence inside that loop (see "Detecting Crash Cause Today").
 
 `helm.sh/resource-policy: keep` on the chart's PVCs means the data and
 backup PVCs survive the uninstall — the crash evidence on them does too
@@ -58,21 +71,25 @@ backup PVCs survive the uninstall — the crash evidence on them does too
 
 ## Detecting Crash Cause Today
 
-The `Deploy with Helm` step's `dump_app_pod_diagnostics` function runs
-immediately after each failed attempt (before `recover_release`), the
-same placement rule the PVC-migration hook dump follows. It emits these
-log groups:
+The `Deploy with Helm` step's `deploy_helm` function applies the chart
+with `--wait=false`, then polls `kubectl rollout status` in a loop. Each
+not-ready cycle emits a **live** pod status group, and the moment a
+container shows `restarts >= 2` (a crash loop forming), the full
+`dump_app_pod_diagnostics` runs — *before* any uninstall can delete the
+pods. It emits these log groups:
 
 | Group | What it answers |
 |---|---|
-| `App pod/container status (restartCounts, lastState exit codes)` | one line per container: `restarts=N`, `lastState=<exit code>`, `reason=<OOMKilled/Error/...>` |
+| `Live pod status (rollout in progress, t=Ns)` | one line per container every 15s poll cycle while the rollout is stuck: `restarts=N`, `state=...`, `lastState=<exit code>`, `reason=<OOMKilled/Error/...>` |
+| `App pod/container status (restartCounts, lastState exit codes)` | the same one-line summary at dump time |
 | `App pod describe (events, probes, OOM/exit reasons)` | the kubelet's own story: probe failures, kill reasons, back-off events |
 | `App container logs (current + previous instance)` | the app's stdout/stderr from both the current and the previous (crashed) container instance |
-| `entrypoint crash.log from the data PVC` | `entrypoint.sh`'s post-mortem line: which child (`BACKEND EXITED` / `WATCHDOG EXITED`) and its exit code, read via a one-off pod mounting the data PVC |
+| `entrypoint crash.log from the data PVC` | `entrypoint.sh`'s post-mortem line: which child (`BACKEND EXITED` / `WATCHDOG EXITED`) and its exit code, plus the data dir listing, size and volume capacity (`ls`/`du`/`df`) — the full-PVC signature is a crash.log that goes silent mid-crash-loop, because `log_crash`'s append fails with no space left — read via a one-off pod mounting the data PVC |
 | `Deployment describe` | probe configuration and strategy the pod ran under |
 
-The job-level `Collect diagnostics on deploy failure` step repeats the
-PVC `crash.log` read (the PVCs survive the uninstall) and lists the
+The retry loop uninstalls the failed release only *after* the dump. The
+job-level `Collect diagnostics on deploy failure` step repeats the PVC
+`crash.log` read (the PVCs survive the uninstall) and lists the
 surviving PVCs.
 
 Read them in this order: `lastState` exit code first (137 = SIGKILL,
@@ -121,6 +138,34 @@ and
 The fix (PR referenced in the issue) added `dump_app_pod_diagnostics`,
 the PVC `crash.log` reads, and the startupProbe override.
 
+### Second incident (2026-12-07, issue #25412)
+
+Runs
+[#47748556597](https://github.com/kubestellar/console/actions/runs/47748556597)
+and
+[#47750325424](https://github.com/kubestellar/console/actions/runs/47750325424)
+failed with the same Helm error, and the post-#25408 in-loop dump —
+placed immediately after the failed `deploy_helm` call — still printed
+`No resources found in kc namespace` on both attempts. The reason is
+structural, not a placement bug: `--atomic --cleanup-on-fail` completes
+the uninstall *inside* the failing `helm` command (helm's own error says
+"has been uninstalled due to rollback-on-failure"), so nothing that runs
+after `helm` returns can ever see the pods.
+
+The one evidence path that worked was the PVC `crash.log` read: it
+showed `WATCHDOG EXITED code=1` at 02:51:21Z — and then silence,
+despite namespace events showing continued `BackOff restarting failed
+container` for hours after. A crash.log that stops receiving entries
+while the container keeps dying means `log_crash`'s append is failing
+silently: the data PVC is full. That is why the reader now also dumps
+the data dir listing, size and volume capacity (`ls`/`du`/`df`).
+
+The second fix (PR referenced in #25412) removed `--atomic` entirely:
+`deploy_helm` applies with `--wait=false`, decides readiness itself via
+`kubectl rollout status`, dumps live pod status each not-ready cycle,
+runs the full diagnostics dump at `restarts >= 2` or on deadline, and
+only then uninstalls the failed release before any retry.
+
 ## What NOT to Do
 
 - **Do not revert the source PR on the image-crash evidence alone.**
@@ -135,13 +180,19 @@ the PVC `crash.log` reads, and the startupProbe override.
 
 `scripts/__tests__/build-deploy-crash-evidence-drift.test.sh` pins:
 
-1. the workflow keeps `dump_app_pod_diagnostics` and calls it in the
-   retry loop (INVERSION: removing the call re-opens the blind spot),
-2. the dump runs before `recover_release` in the retry loop,
+1. the workflow keeps `dump_app_pod_diagnostics` and `deploy_helm`
+   calls it while the pods still exist (INVERSION: removing the call
+   re-opens the blind spot),
+2. `deploy_helm` applies with `--wait=false` and *not*
+   `--atomic`/`--cleanup-on-fail`, and the retry loop's `helm uninstall`
+   runs only after the evidence dump,
 3. the `--previous` container log capture and the PVC `crash.log` read
-   stay present in both the in-loop dump and the post-failure step,
+   (including the `ls`/`du`/`df` capacity evidence) stay present in both
+   the in-loop dump and the post-failure step,
 4. the startupProbe override stays in the `deploy_helm` set list,
-5. this runbook and its `docs/runbooks/README.md` + `docs/README.md`
+5. `deploy_helm` polls `kubectl rollout status` and emits the live pod
+   status group each not-ready cycle,
+6. this runbook and its `docs/runbooks/README.md` + `docs/README.md`
    index rows stay present.
 
 ## See Also
