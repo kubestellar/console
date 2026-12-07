@@ -621,6 +621,17 @@ jobs:
       # rolls back with Deployment stuck at "Updated: 0/1"). Unsetting it
       # lets the SCC assign an in-range fsGroup, which still triggers the
       # kubelet chown of the mounted PVC.
+      #
+      # startupProbe.failureThreshold=48 doubles the startup budget from
+      # the chart default 24 * 5s = 120s to 48 * 5s = 240s. The chart's
+      # own values.yaml documents
+      # that this target (IBM VPC Block on vllm-d) can exceed the default
+      # 24 * 5s = 120s budget on slow block storage, sending otherwise
+      # healthy pods into CrashLoopBackOff ("Increase on clusters with
+      # slow storage provisioning"). #25398/#25399: the failures began
+      # with pods killed ~4m after start on BOTH the new and the
+      # previously-green image, so the budget was raised here rather than
+      # chasing an image regression that was never demonstrated.
       - name: Deploy with Helm
         run: |
           recover_release() {
@@ -669,6 +680,7 @@ jobs:
               --set podSecurityContext.fsGroup=null \
               --set migration.runAsUser=null \
               --set migration.runAsGroup=null \
+              --set startupProbe.failureThreshold=48 \
               --set podLabels.team=kubestellar \
               --atomic \
               --cleanup-on-fail \
@@ -700,6 +712,52 @@ jobs:
             echo "::endgroup::"
           }
 
+          # Dumps the crashing app pod's own crash evidence. deploy_helm runs
+          # with --atomic --cleanup-on-fail, so a failed attempt uninstalls
+          # the release and deletes the pods BEFORE the job-level
+          # "Collect diagnostics on deploy failure" step can run - that step
+          # then reports "No resources found in kc namespace" and the run's
+          # only artifacts are BackOff lines in `kubectl get events` (runs
+          # #47728257257 and #47736385298, issues #25398/#25399). Like
+          # dump_migration_hook_diagnostics, this must run immediately after
+          # the failed deploy_helm call, before recover_release uninstalls
+          # anything, and every command is best-effort (|| true).
+          dump_app_pod_diagnostics() {
+            echo "::group::App pod/container status (restartCounts, lastState exit codes)"
+            kubectl -n kc get pods -l app.kubernetes.io/component=server -o wide || true
+            kubectl -n kc get pods -l app.kubernetes.io/component=server -o json 2>/dev/null \
+              | jq -r '.items[] | .metadata.name as $p | .status.containerStatuses[]? | "\($p) \(.name): ready=\(.ready) restarts=\(.restartCount) state=\(.state | keys | join(",")) lastState=\((.lastState.terminated.exitCode // "none") | tostring) reason=\(.lastState.terminated.reason // "none")"' || true
+            echo "::endgroup::"
+            echo "::group::App pod describe (events, probes, OOM/exit reasons)"
+            for pod in $(kubectl -n kc get pods -l app.kubernetes.io/component=server -o name 2>/dev/null); do
+              kubectl -n kc describe "${pod#pod/}" || true
+            done
+            echo "::endgroup::"
+            echo "::group::App container logs (current + previous instance)"
+            for pod in $(kubectl -n kc get pods -l app.kubernetes.io/component=server -o name 2>/dev/null); do
+              kubectl -n kc logs "${pod#pod/}" --tail=100 --prefix || true
+              kubectl -n kc logs "${pod#pod/}" --previous --tail=100 --prefix 2>/dev/null || true
+            done
+            echo "::endgroup::"
+            # entrypoint.sh appends a crash.log line to
+            # ${DATABASE_PATH%/*}/crash.log on the data PVC, naming which
+            # child (backend vs watchdog) exited and with what code. The
+            # pod cannot be exec'd into mid-CrashLoop reliably, so read it
+            # from a one-off pod mounting the same PVC. Best-effort only:
+            # the PVC may be attached to the crashing pod (MultiAttach
+            # error) or the read may hit SCC UID/permission constraints.
+            echo "::group::entrypoint crash.log from the data PVC"
+            kubectl -n kc run "kc-crash-log-reader-${{ github.run_id }}" \
+              --restart=Never --rm -i --quiet \
+              --labels="team=kubestellar" \
+              --image="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}" \
+              --overrides="{\"spec\":{\"containers\":[{\"name\":\"crash-log-reader\",\"image\":\"${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}\",\"command\":[\"/bin/sh\",\"-c\",\"tail -n 50 /app/data/crash.log 2>/dev/null || echo 'no crash.log on data PVC'\"],\"volumeMounts\":[{\"name\":\"data\",\"mountPath\":\"/app/data\"}],\"securityContext\":{\"runAsNonRoot\":true,\"allowPrivilegeEscalation\":false,\"capabilities\":{\"drop\":[\"ALL\"]},\"seccompProfile\":{\"type\":\"RuntimeDefault\"}}}],\"volumes\":[{\"name\":\"data\",\"persistentVolumeClaim\":{\"claimName\":\"${{ env.HELM_RELEASE_NAME }}-kubestellar-console\"}}]}}" 2>/dev/null || true
+            echo "::endgroup::"
+            echo "::group::Deployment describe"
+            kubectl -n kc describe deployment "${{ env.HELM_RELEASE_NAME }}-kubestellar-console" || true
+            echo "::endgroup::"
+          }
+
           MAX_ATTEMPTS=2
           for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
             echo "Deploy attempt $attempt of $MAX_ATTEMPTS..."
@@ -710,6 +768,7 @@ jobs:
 
             echo "::warning::Deploy attempt $attempt failed"
             dump_migration_hook_diagnostics
+            dump_app_pod_diagnostics
 
             if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
               echo "::warning::Recovering and retrying..."
@@ -737,6 +796,25 @@ jobs:
             echo "--- ${pod} ---"
             kubectl logs -n kc "${pod#pod/}" --tail=100 || true
           done
+          echo "::endgroup::"
+          # After --atomic --cleanup-on-fail uninstalled the release, the
+          # pods above are usually already gone. The PVCs survive
+          # (helm.sh/resource-policy: keep), and entrypoint.sh appends the
+          # crash line (which child exited, exit code) to
+          # ${DATABASE_PATH%/*}/crash.log on the data PVC - read it from a
+          # one-off pod before declaring the evidence unrecoverable.
+          # Best-effort (|| true): the PVC may be MultiAttach-blocked by
+          # a stuck pod, in which case dump_app_pod_diagnostics already
+          # captured the in-cluster evidence before the uninstall.
+          echo "::group::entrypoint crash.log from the data PVC"
+          kubectl -n kc run "kc-crash-log-reader-${{ github.run_id }}" \
+            --restart=Never --rm -i --quiet \
+            --labels="team=kubestellar" \
+            --image="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}" \
+            --overrides="{\"spec\":{\"containers\":[{\"name\":\"crash-log-reader\",\"image\":\"${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}\",\"command\":[\"/bin/sh\",\"-c\",\"tail -n 50 /app/data/crash.log 2>/dev/null || echo 'no crash.log on data PVC'\"],\"volumeMounts\":[{\"name\":\"data\",\"mountPath\":\"/app/data\"}],\"securityContext\":{\"runAsNonRoot\":true,\"allowPrivilegeEscalation\":false,\"capabilities\":{\"drop\":[\"ALL\"]},\"seccompProfile\":{\"type\":\"RuntimeDefault\"}}}],\"volumes\":[{\"name\":\"data\",\"persistentVolumeClaim\":{\"claimName\":\"kc-kubestellar-console\"}}]}}" 2>/dev/null || true
+          echo "::endgroup::"
+          echo "::group::PVCs and their volumes (data/backup survive the uninstall)"
+          kubectl -n kc get pvc -o wide || true
           echo "::endgroup::"
 
       - name: Verify deployment
