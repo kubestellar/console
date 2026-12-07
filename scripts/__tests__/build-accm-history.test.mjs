@@ -28,6 +28,11 @@
  *   7. Importing the module does NOT run main() (the direct-invocation
  *      guard) and does not require a token — without the guard this
  *      suite could not exist at all.
+ *   8. ghFetch retries transient 5xx server errors (500/502/503/504)
+ *      with a bounded attempt count, and still throws on a client error
+ *      (4xx other than 403) — the 502 that killed the daily run (#25421)
+ *      must not fail the whole rebuild, while genuine errors still fail
+ *      fast.
  *
  * Runner: node:test, run from the repo root with
  *   node --test scripts/__tests__/build-accm-history.test.mjs
@@ -46,6 +51,8 @@ import {
   isoWeek,
   weeksBetween,
   dateSlices,
+  ghFetch,
+  _setServerErrorBackoffForTests,
 } from '../build-accm-history.mjs'
 
 // ---------------------------------------------------------------------------
@@ -311,4 +318,66 @@ test('importing the module does not execute main() or require a token', async ()
   const mod = await import('../build-accm-history.mjs')
   assert.equal(typeof mod.main, 'function')
   assert.equal(typeof mod.findWorkflowByName, 'function')
+})
+
+// ---------------------------------------------------------------------------
+// 9. ghFetch retries transient 5xx server errors (#25421)
+// ---------------------------------------------------------------------------
+
+// Shrink the server-error backoff so the bounded-retry test sleeps 1ms per
+// attempt instead of 5s (the production value stays 5s in the script).
+_setServerErrorBackoffForTests(1)
+
+/** Minimal Response-like object for stubbed fetches. ghFetch reads status,
+ *  headers.get, text(), and json(). */
+function stubResponse(status, body = {}) {
+  return {
+    status,
+    ok: status >= 200 && status < 300,
+    headers: { get: () => null },
+    text: async () => JSON.stringify(body),
+    json: async () => body,
+  }
+}
+
+test('ghFetch retries a transient 502 and succeeds on the next attempt (the #25421 shape)', async () => {
+  let calls = 0
+  const fetchImpl = async () => {
+    calls += 1
+    if (calls === 1) return stubResponse(502, { message: 'Server Error' })
+    return stubResponse(200, { ok: true, items: [] })
+  }
+  const out = await ghFetch('https://api.example.test/anything', 1, fetchImpl)
+  assert.equal(calls, 2, 'exactly one retry after the 502')
+  assert.deepEqual(out, { ok: true, items: [] })
+})
+
+test('ghFetch retries each of 500/502/503/504 at least once before giving up', async () => {
+  for (const status of [500, 502, 503, 504]) {
+    let calls = 0
+    const fetchImpl = async () => {
+      calls += 1
+      return stubResponse(status, { message: 'Server Error' })
+    }
+    await assert.rejects(
+      ghFetch('https://api.example.test/anything', 1, fetchImpl),
+      /after 5 retries/,
+      `status ${status} must exhaust the bounded retry budget, not throw on attempt 1`
+    )
+    assert.equal(calls, 6, `status ${status}: 6 calls = 1 initial + 5 retries`)
+  }
+})
+
+test('ghFetch still throws immediately on a non-retryable client error', async () => {
+  let calls = 0
+  const fetchImpl = async () => {
+    calls += 1
+    return stubResponse(404, { message: 'Not Found' })
+  }
+  await assert.rejects(
+    ghFetch('https://api.example.test/anything', 1, fetchImpl),
+    /GitHub API 404/,
+    'a 404 must fail fast without burning the retry budget'
+  )
+  assert.equal(calls, 1, 'no retries for a client error')
 })

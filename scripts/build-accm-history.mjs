@@ -126,10 +126,36 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-/** GitHub fetch with automatic retry on 403/429 (rate limit). Honours
- *  the X-RateLimit-Reset and Retry-After headers. */
-async function ghFetch(url, attempt = 1) {
-  const res = await fetch(url, {
+/** Transient server-side statuses worth a retry. GitHub's API occasionally
+ *  returns 500/502/503/504 (load balancer or backend hiccup); the daily
+ *  scheduled run died on exactly that once (#25421: a 502 from the search
+ *  endpoint), so these get the same bounded retry as rate limits instead
+ *  of failing the whole 47-week rebuild. */
+const RETRYABLE_SERVER_STATUSES = new Set([500, 502, 503, 504]);
+
+/** Backoff for server errors: short and fixed. Unlike rate limits there is
+ *  no Retry-After or reset header to honour; a couple of seconds is the
+ *  usual recovery window for a transient 5xx. Read via a mutable binding
+ *  so the test suite can shorten it (the bounded-retry test would
+ *  otherwise sleep 5s per attempt). */
+let serverErrorBackoffMs = 5_000;
+
+/** Test hook: shrink the server-error backoff. Not part of the script's
+ *  runtime contract; the node:test suite calls it once to keep the
+ *  exhaustion test fast. */
+export function _setServerErrorBackoffForTests(ms) {
+  serverErrorBackoffMs = ms;
+}
+
+/** GitHub fetch with automatic retry on 403/429 (rate limit; honours the
+ *  X-RateLimit-Reset and Retry-After headers) and on transient 5xx server
+ *  errors (500/502/503/504).
+ *
+ * Exported so the node:test suite can drive it with a stubbed `fetch`
+ * (the module-level TOKEN is read once at import; the injectable
+ * `fetchImpl` keeps tests hermetic without env gymnastics). */
+export async function ghFetch(url, attempt = 1, fetchImpl = fetch) {
+  const res = await fetchImpl(url, {
     headers: {
       Accept: "application/vnd.github.v3+json",
       Authorization: `Bearer ${TOKEN}`,
@@ -151,7 +177,16 @@ async function ghFetch(url, attempt = 1) {
     }
     process.stderr.write(`  rate-limited, sleeping ${Math.round(waitMs / 1000)}s (attempt ${attempt})\n`);
     await sleep(waitMs);
-    return ghFetch(url, attempt + 1);
+    return ghFetch(url, attempt + 1, fetchImpl);
+  }
+  if (RETRYABLE_SERVER_STATUSES.has(res.status)) {
+    if (attempt > 5) {
+      const body = await res.text();
+      throw new Error(`GitHub API ${res.status} after 5 retries for ${url}: ${body.slice(0, 200)}`);
+    }
+    process.stderr.write(`  server error ${res.status}, retrying in ${serverErrorBackoffMs / 1000}s (attempt ${attempt})\n`);
+    await sleep(serverErrorBackoffMs);
+    return ghFetch(url, attempt + 1, fetchImpl);
   }
   if (!res.ok) {
     const body = await res.text();
