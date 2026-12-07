@@ -1,7 +1,7 @@
 import { LayoutGrid, Puzzle, Palette } from 'lucide-react'
 import type { MarketplaceItemType } from '../../hooks/useMarketplace'
 
-export const ISSUES_URL = 'https://github.com/kubestellar/console-marketplace/issues?q=is%3Aissue%20is%3Aopen%20field.label%3Ahelp%20wanted'
+export const ISSUES_URL = 'https://github.com/kubestellar/console-marketplace/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22'
 
 export const TYPE_LABELS: Record<MarketplaceItemType, { label: string; icon: typeof LayoutGrid }> = {
   dashboard: { label: 'Dashboards', icon: LayoutGrid },

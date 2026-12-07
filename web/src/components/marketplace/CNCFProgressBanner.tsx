@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react'
 import { GraduationCap, ChevronDown, ChevronUp, HandHelping, ExternalLink } from 'lucide-react'
 import type { CNCFStats } from '../../hooks/useMarketplace'
+import { ISSUES_URL } from './Marketplace.constants'
 
 const BANNER_COLLAPSED_KEY = 'kc-cncf-banner-collapsed'
 const CONTRIBUTE_URL = 'https://github.com/kubestellar/console-marketplace'
-const ISSUES_URL = 'https://github.com/kubestellar/console-marketplace/issues?q=is%3Aissue%20is%3Aopen%20field.label%3Ahelp%20wanted'
 
 export function CNCFProgressBanner({ stats }: { stats: CNCFStats }) {
   const [collapsed, setCollapsed] = useState(() => {
