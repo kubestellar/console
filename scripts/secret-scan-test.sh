@@ -117,6 +117,12 @@ useDefault = true
 # PCI vendor IDs (15b3=Mellanox, 10de=NVIDIA) flagged as generic-api-key
 # Port numbers and URL paths in comments flagged as generic-api-key
 # GA4 Measurement Protocol API secret (non-sensitive, client-side analytics)
+# The fingerprints pin file:rule:LINE and go stale when a pinned file
+# gains or loses lines above a finding (#25426: pinning JSCPD_VERSION in
+# #25375 moved the GA4 secret from Makefile line 17 to 27 and the next
+# nightly failed). scripts/__tests__/secret-scan-fingerprint-drift.test.sh
+# recomputes each line on every run, so the next move fails the PR that
+# causes it instead of the nightly.
 [[rules]]
   id = "generic-api-key"
   description = "Generic API Key"
@@ -127,7 +133,7 @@ useDefault = true
       '''8080/v1/continuousQueries''',
     ]
     fingerprints = [
-      '''Makefile:generic-api-key:17''',
+      '''Makefile:generic-api-key:27''',
       '''pkg/api/handlers/mcp/drasi_proxy.go:generic-api-key:188''',
     ]
 TOML
