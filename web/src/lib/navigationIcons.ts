@@ -36,6 +36,7 @@ export const NAVIGATION_ICONS: Record<string, string> = {
   'karmada-ops': 'Globe',
   'helm': 'Package',
   'llm-d-benchmarks': 'TrendingUp',
+  'llm-d-monitoring': 'Activity',
   'logs': 'FileText',
   'network': 'Globe',
   'nodes': 'CircuitBoard',

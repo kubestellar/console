@@ -89,6 +89,7 @@ export const DISCOVERABLE_DASHBOARDS: SidebarItem[] = [
   { id: 'karmada-ops', name: 'Karmada Ops', icon: NAVIGATION_ICONS['karmada-ops'], href: ROUTES.KARMADA_OPS, type: 'link', order: 8 },
   { id: 'helm', name: 'Helm', icon: NAVIGATION_ICONS['helm'], href: ROUTES.HELM, type: 'link', order: 8 },
   { id: 'llm-d-benchmarks', name: 'llm-d Benchmarks', icon: NAVIGATION_ICONS['llm-d-benchmarks'], href: ROUTES.LLM_D_BENCHMARKS, type: 'link', order: 9 },
+  { id: 'llm-d-monitoring', name: 'llm-d Monitoring', icon: NAVIGATION_ICONS['llm-d-monitoring'], href: ROUTES.LLM_D_MONITORING, type: 'link', order: 9.5 },
   { id: 'logs', name: 'Logs', icon: NAVIGATION_ICONS['logs'], href: ROUTES.LOGS, type: 'link', order: 10 },
   { id: 'network', name: 'Network', icon: NAVIGATION_ICONS['network'], href: ROUTES.NETWORK, type: 'link', order: 11 },
   { id: 'nodes', name: 'Nodes', icon: NAVIGATION_ICONS['nodes'], href: ROUTES.NODES, type: 'link', order: 12 },

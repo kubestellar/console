@@ -63,6 +63,7 @@ export const ROUTE_TITLES: Record<string, string> = {
   [ROUTES.CI_CD]:                   'CI/CD',
   [ROUTES.KARMADA_OPS]:             'Karmada Ops',
   [ROUTES.LLM_D_BENCHMARKS]:        'llm-d Benchmarks',
+  [ROUTES.LLM_D_MONITORING]:        'llm-d Monitoring',
   [ROUTES.MULTI_TENANCY]:           'Multi-Tenancy',
   [ROUTES.DRASI]:                   'Drasi',
   [ROUTES.ACMM]:                    'AI Codebase Maturity',

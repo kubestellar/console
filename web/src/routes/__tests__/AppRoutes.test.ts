@@ -90,6 +90,19 @@ describe('Catch-all routes', () => {
   })
 })
 
+describe('Dashboard routes', () => {
+  it('mounts the llm-d Monitoring dashboard route beside the benchmarks route', () => {
+    // The llm-d-monitoring dashboard config declares route '/llm-d-monitoring'
+    // (web/src/config/dashboards/llmd-monitoring.ts); the mount below is what
+    // makes it reachable. Pinned per the dead-config class found in #25392.
+    const content = readAppRoutes()
+
+    expect(content).toMatch(
+      /<Route path=\{ROUTES\.LLM_D_MONITORING\} element=\{<SuspenseRoute><LLMdMonitoring \/><\/SuspenseRoute>\} \/>/
+    )
+  })
+})
+
 describe('LightweightShell routes', () => {
   it('all LightweightShell routes wrap a component', () => {
     const content = readAppRoutes()

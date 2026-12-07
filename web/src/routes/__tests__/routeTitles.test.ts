@@ -46,6 +46,10 @@ describe('ROUTE_TITLES', () => {
     expect(ROUTE_TITLES[ROUTES.INSIGHTS]).toBe('Insights')
   })
 
+  it('maps LLM_D_MONITORING to llm-d Monitoring', () => {
+    expect(ROUTE_TITLES[ROUTES.LLM_D_MONITORING]).toBe('llm-d Monitoring')
+  })
+
   it('has non-empty string values for every mapped route', () => {
     for (const [key, value] of Object.entries(ROUTE_TITLES)) {
       expect(typeof value).toBe('string')

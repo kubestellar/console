@@ -244,6 +244,15 @@ describe('useSidebarConfig', () => {
     expect(drasi!.href).toBe('/drasi')
     expect(drasi!.icon).toBeTruthy()
   })
+  it('includes the llm-d Monitoring dashboard in DISCOVERABLE_DASHBOARDS so it can be promoted into the sidebar', () => {
+    // The /llm-d-monitoring route works (AppRoutes.tsx mounts it) but the
+    // dashboard is unreachable from the navbar unless listed here; see
+    // docs/integrations/llm-d.md and the llmd-monitoring dashboard config.
+    const monitoring = DISCOVERABLE_DASHBOARDS.find(d => d.id === 'llm-d-monitoring')
+    expect(monitoring).toBeDefined()
+    expect(monitoring!.href).toBe('/llm-d-monitoring')
+    expect(monitoring!.icon).toBeTruthy()
+  })
   it('exports PROTECTED_SIDEBAR_IDS', () => {
     expect(Array.isArray(PROTECTED_SIDEBAR_IDS)).toBe(true)
     expect(PROTECTED_SIDEBAR_IDS).toContain('dashboard')
