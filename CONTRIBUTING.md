@@ -119,7 +119,7 @@ Starts backend on `:8080` and frontend on `:5174` with a mock `dev-user` account
 
 ### Review and Auto-QA Triage
 
-The project tracks proposed review and triage expectations in [docs/plans/PR-TRIAGE-SLA.md](docs/plans/PR-TRIAGE-SLA.md).
+The project tracks accepted review and triage expectations in [docs/plans/PR-TRIAGE-SLA.md](docs/plans/PR-TRIAGE-SLA.md). A daily monitor enforces them: PRs and issues labeled `ai-needs-human` receive escalating reminders (Day 1/3/7/14) and a `sla-breach` label when a tier's target is exceeded, and the ladder stops as soon as any human responds. A weekly report posts SLA adherence to the `Weekly PR Triage SLA Report` tracking issue.
 Issues or PRs labeled `ai-needs-human` need a human decision rather than more automation. For Auto-QA issues, the expected decision is to accept, defer, or close the finding so contributors know whether follow-up work, including PRs, is welcome.
 
 ### Netlify Functions parity for API changes

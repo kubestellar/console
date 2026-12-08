@@ -1,0 +1,202 @@
+name: PR Triage Report
+
+# Weekly SLA adherence report (docs/plans/PR-TRIAGE-SLA.md, issue #25234):
+# summarizes tier adherence, average time-to-first-human-response, and the
+# longest-waiting needs-human items for the past week, and posts the report
+# as a comment on a single tracking issue - the same reporting shape
+# nightly-llmd-guides.yml uses (a workflow-run summary alone is gone once
+# the run scrolls off the Actions page; a tracking-issue comment is the
+# durable artifact the RFC's "weekly triage reports" promise names).
+#
+# Read-only: this workflow measures and reports; it never comments on PRs,
+# adds labels, or changes triage state. The pr-sla-monitor.yml daily run
+# is the enforcement half.
+
+on:
+  schedule:
+    # Weekly Monday 11:13 UTC - after the 10:41 daily SLA monitor run has
+    # stamped the week's final state, before the afternoon batch.
+    - cron: '13 11 * * 1'
+  workflow_dispatch:
+
+permissions: read-all  # read-only workflow
+
+concurrency:
+  group: pr-triage-report
+  cancel-in-progress: false
+
+env:
+  # The App bot login whose comments do not count as human responses.
+  BOT_LOGIN: app/hivecommons-hive
+  # The label the RFC's escalation ladder keys on.
+  NEEDS_HUMAN_LABEL: ai-needs-human
+  # The SLA-breach label the daily monitor applies; the report counts it.
+  BREACH_LABEL: sla-breach
+  # Stable tracking-issue title; searched to find or create, so the report
+  # thread is one issue, not one per week (the scheduled-workflow-liveness
+  # dedup shape).
+  REPORT_TITLE: Weekly PR Triage SLA Report
+  REPORT_LABEL: triage-report
+
+jobs:
+  report:
+    permissions:
+      issues: write # create/find the tracking issue and comment the report
+    if: github.repository == 'kubestellar/console'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Compute and post the weekly report
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const BOT_LOGIN = process.env.BOT_LOGIN;
+            const NEEDS_HUMAN_LABEL = process.env.NEEDS_HUMAN_LABEL;
+            const BREACH_LABEL = process.env.BREACH_LABEL;
+            const REPORT_TITLE = process.env.REPORT_TITLE;
+            const REPORT_LABEL = process.env.REPORT_LABEL;
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const HOUR_MS = 60 * 60 * 1000;
+            const DAY_MS = 24 * HOUR_MS;
+
+            // Report window: the last 7 complete days.
+            const now = Date.now();
+            const windowStart = new Date(now - 7 * DAY_MS);
+
+            // ── Gather the week's merged PRs and first-human-response times ──
+            // (search API, the same endpoint mttr-badge.yml uses).
+            const SEARCH_PER_PAGE = 100;
+            const { data: searchResult } = await github.rest.search.issuesAndPullRequests({
+              q: `is:pr is:merged repo:${owner}/${repo} merged:>=${windowStart.toISOString().split('T')[0]}`,
+              sort: 'created', order: 'desc', per_page: SEARCH_PER_PAGE,
+            });
+            const mergedPrs = searchResult.items;
+            core.info(`Merged PRs in window: ${mergedPrs.length}`);
+
+            // Tier assignment mirrors pr-sla-monitor.yml's tierFor.
+            function tierFor(pr) {
+              const labels = (pr.labels || []).map(l => l.name);
+              if (labels.includes('security') || labels.includes('priority:critical-urgent')) return 1;
+              if (labels.includes(NEEDS_HUMAN_LABEL) || labels.includes('bug') ||
+                  labels.includes('documentation') || labels.includes('kind/documentation')) return 2;
+              return 3;
+            }
+            const TIER_TARGETS = { 1: 24, 2: 72, 3: 168 };
+
+            let responseHours = []; // first-human-response times for needs-human PRs
+            const tierMerged = { 1: 0, 2: 0, 3: 0 };
+            for (const pr of mergedPrs.slice(0, 100)) {
+              tierMerged[tierFor(pr)]++;
+              if ((pr.labels || []).map(l => l.name).includes(NEEDS_HUMAN_LABEL)) {
+                // First human comment on the PR.
+                const { data: comments } = await github.rest.issues.listComments({
+                  owner, repo, issue_number: pr.number, per_page: 100,
+                });
+                const human = comments.find(
+                  c => c.user.type === 'User' && c.user.login !== BOT_LOGIN);
+                if (human) {
+                  const h = (new Date(human.created_at).getTime() -
+                             new Date(pr.created_at).getTime()) / HOUR_MS;
+                  if (h >= 0) responseHours.push(h);
+                }
+              }
+            }
+            const avgResponseH = responseHours.length > 0
+              ? Math.round(responseHours.reduce((s, h) => s + h, 0) / responseHours.length) : null;
+
+            // ── Current needs-human open items: longest-waiting top 5 ──
+            const { data: openIssues } = await github.rest.issues.list({
+              owner, repo, state: 'open', labels: NEEDS_HUMAN_LABEL, per_page: 100,
+            });
+            const needsHuman = openIssues.filter(i => !i.pull_request);
+            const { data: openPrs } = await github.rest.pulls.list({
+              owner, repo, state: 'open', per_page: 100,
+            });
+            const needsHumanPrs = openPrs.filter(p =>
+              (p.labels || []).map(l => l.name).includes(NEEDS_HUMAN_LABEL));
+
+            function ageDays(item) {
+              return (now - new Date(item.created_at).getTime()) / DAY_MS;
+            }
+            const waiting = [...needsHuman, ...needsHumanPrs]
+              .sort((a, b) => ageDays(b) - ageDays(a))
+              .slice(0, 5);
+
+            // Breach count: open items currently carrying the breach label.
+            const { data: breachIssues } = await github.rest.issues.list({
+              owner, repo, state: 'open', labels: BREACH_LABEL, per_page: 100,
+            });
+            const breachCount = breachIssues.filter(i => !i.pull_request).length;
+            const { data: breachPrs } = await github.rest.search.issuesAndPullRequests({
+              q: `is:pr is:open repo:${owner}/${repo} label:${BREACH_LABEL}`,
+              per_page: 100,
+            });
+            const breachTotal = breachCount + breachPrs.data.total_count;
+
+            // ── Render ──
+            const lines = [];
+            lines.push(`## Weekly PR Triage SLA Report — ${new Date(now).toISOString().split('T')[0]}`);
+            lines.push('');
+            lines.push(`Window: ${windowStart.toISOString().split('T')[0]} → ${new Date(now).toISOString().split('T')[0]}`);
+            lines.push('');
+            lines.push('| Metric | Value |');
+            lines.push('| --- | --- |');
+            lines.push(`| PRs merged in window | ${mergedPrs.length} |`);
+            lines.push(`| — Tier 1 (critical, 24h target) | ${tierMerged[1]} |`);
+            lines.push(`| — Tier 2 (standard, 72h target) | ${tierMerged[2]} |`);
+            lines.push(`| — Tier 3 (community, 168h target) | ${tierMerged[3]} |`);
+            lines.push(`| Avg time-to-first-human-response on \`${NEEDS_HUMAN_LABEL}\` | ${avgResponseH === null ? 'n/a (none measured)' : `${avgResponseH}h`} |`);
+            lines.push(`| Open items with \`${NEEDS_HUMAN_LABEL}\` | ${needsHuman.length + needsHumanPrs.length} |`);
+            lines.push(`| Open items carrying \`${BREACH_LABEL}\` | ${breachTotal} |`);
+            lines.push('');
+            if (waiting.length > 0) {
+              lines.push('### Longest-waiting needs-human items');
+              lines.push('');
+              lines.push('| Item | Age (days) |');
+              lines.push('| --- | --- |');
+              for (const w of waiting) {
+                lines.push(`| [#${w.number} ${w.title.replace(/\|/g, '\\|')}](${w.html_url}) | ${Math.floor(ageDays(w))} |`);
+              }
+              lines.push('');
+            }
+            lines.push(`Target SLAs (RFC): Tier 1 ${TIER_TARGETS[1]}h · Tier 2 ${TIER_TARGETS[2]}h · Tier 3 ${TIER_TARGETS[3]}h. `);
+            lines.push(`Breaches are labelled daily by [pr-sla-monitor.yml](${context.serverUrl}/${owner}/${repo}/blob/main/.github/workflows/pr-sla-monitor.yml).`);
+            lines.push('');
+            lines.push('_Automated weekly report from pr-triage-report.yml. Data is read-only; no triage state was changed._');
+            const body = lines.join('\n');
+
+            // ── Find or create the tracking issue (stable title dedup) ──
+            let trackNumber = null;
+            const { data: found } = await github.rest.search.issuesAndPullRequests({
+              q: `repo:${owner}/${repo} is:issue is:open in:title "${REPORT_TITLE}"`,
+              per_page: 10,
+            });
+            const exact = found.items.find(i => i.title === REPORT_TITLE);
+            if (exact) {
+              trackNumber = exact.number;
+            } else {
+              try {
+                await github.rest.issues.getLabel({ owner, repo, name: REPORT_LABEL });
+              } catch {
+                await github.rest.issues.createLabel({
+                  owner, repo, name: REPORT_LABEL, color: '0e8a16',
+                  description: 'Weekly PR triage SLA report thread (docs/plans/PR-TRIAGE-SLA.md)',
+                });
+              }
+              const { data: created } = await github.rest.issues.create({
+                owner, repo, title: REPORT_TITLE,
+                body: `Tracking issue for the weekly PR triage SLA report (docs/plans/PR-TRIAGE-SLA.md, #25234). ` +
+                      `The report is appended as a comment every Monday by pr-triage-report.yml. This issue is a report thread only - ` +
+                      `individual breaches are labelled on their own items by the daily monitor.`,
+                labels: [REPORT_LABEL],
+              });
+              trackNumber = created.number;
+            }
+
+            await github.rest.issues.createComment({ owner, repo, issue_number: trackNumber, body });
+            await core.summary
+              .addHeading('PR Triage Report')
+              .addRaw(`Posted the weekly report to #${trackNumber}.`, true)
+              .write();
+            core.info(`Report posted to #${trackNumber}`);
