@@ -7,37 +7,37 @@
 #   Tier 3 — newly tracked (start at 0, ratchet up as tests land)
 
 # --- Tier 1: Core backend ---
-pkg/agent 48.0
-pkg/api 60.5
-pkg/k8s 68.5
+pkg/agent 54.5
+pkg/api 77.1
+pkg/k8s 77.7
 
 # --- Tier 2: Critical integrations ---
-pkg/notifications 78.5
-pkg/kagentiprovider 83.5
+pkg/notifications 91.9
+pkg/kagentiprovider 86.3
 pkg/sanitize 100.0
-pkg/store 75.1
+pkg/store 83.2
 
 # --- Tier 3: Supporting packages ---
-pkg/kagent 86.2
-pkg/mcp 67.2
+pkg/kagent 91.3
+pkg/mcp 85.5
 pkg/models 100.0
 pkg/stellar 100.0
-pkg/watcher 72.8
-pkg/settings 77.1
+pkg/watcher 75.7
+pkg/settings 86.5
 pkg/rewards 100.0
 pkg/safego 100.0
-pkg/fileutil 54.2
-pkg/api/gpuworker 46.0
+pkg/fileutil 99.0
+pkg/api/gpuworker 70.6
 
 # --- Tier 3: Previously untracked (have tests, need ratchet baseline) ---
-pkg/apis/v1alpha1 81.8
+pkg/apis/v1alpha1 90.9
 pkg/ai 100.0
-pkg/gpu 86.2
+pkg/gpu 98.9
 pkg/kb 100.0
-pkg/kb/rag 93.6
-pkg/ssrf 95.7
-pkg/services/team 83.9
-pkg/services/user 83.3
+pkg/kb/rag 97.7
+pkg/ssrf 98.0
+pkg/services/team 99.0
+pkg/services/user 99.0
 
 # --- Compliance engines (start at 0, ratchet up as evaluation tests land) ---
 pkg/compliance/fedramp 100.0
@@ -50,71 +50,71 @@ pkg/compliance/licenses 100.0
 pkg/compliance/stig 100.0
 pkg/compliance/baa 100.0
 pkg/compliance/airgap 100.0
-pkg/compliance/sod 88.5
-pkg/compliance/gxp 98.0
-pkg/compliance/changecontrol 95.3
-pkg/compliance/residency 85.5
+pkg/compliance/sod 98.1
+pkg/compliance/gxp 99.0
+pkg/compliance/changecontrol 99.0
+pkg/compliance/residency 98.4
 pkg/compliance/frameworks 100.0
 pkg/compliance/reports 100.0
 
 # --- API handlers subtree (Tier 1: HTTP surface — see #23277) ---
-pkg/api/handlers/admin 62.0
-pkg/api/handlers/auth 82.5
+pkg/api/handlers/admin 70.3
+pkg/api/handlers/auth 83.8
 pkg/api/handlers/benchmarks 65.0
-pkg/api/handlers/compliance 90.5
-pkg/api/handlers/dashboards 71.0
-pkg/api/handlers/feedback 70.0
-pkg/api/handlers/github 59.8
-pkg/api/handlers/gitops 74.5
-pkg/api/handlers/internal/httputil 99.5
-pkg/api/handlers/k8s 70.0
-pkg/api/handlers/mcp 65.5
-pkg/api/handlers/missions 74.5
-pkg/api/handlers/ops 66.0
-pkg/api/handlers/persistence 66.5
-pkg/api/handlers/proxy 64.0
-pkg/api/handlers/rewards 62.5
-pkg/api/handlers/stellar 59.0
-pkg/api/handlers/workloads 78.5
+pkg/api/handlers/compliance 91.6
+pkg/api/handlers/dashboards 72.8
+pkg/api/handlers/feedback 70.5
+pkg/api/handlers/github 79.7
+pkg/api/handlers/gitops 76.4
+pkg/api/handlers/internal/httputil 99.0
+pkg/api/handlers/k8s 71.0
+pkg/api/handlers/mcp 67.4
+pkg/api/handlers/missions 75.6
+pkg/api/handlers/ops 73.1
+pkg/api/handlers/persistence 78.2
+pkg/api/handlers/proxy 72.6
+pkg/api/handlers/rewards 63.7
+pkg/api/handlers/stellar 69.9
+pkg/api/handlers/workloads 84.4
 
 # --- API support (audit, middleware, transport, metrics) ---
-pkg/api/audit 86.0
-pkg/api/middleware 90.0
-pkg/api/transport 67.0
-pkg/api/metrics 75.0
+pkg/api/audit 87.2
+pkg/api/middleware 91.0
+pkg/api/transport 68.3
+pkg/api/metrics 86.4
 
 # --- Agent subpackages (config, federation, kube, updater, workers, ...) ---
-pkg/agent/config 97.0
-pkg/agent/federation 99.5
-pkg/agent/federation/providers 84.5
-pkg/agent/httputil 99.5
-pkg/agent/kagent 78.5
-pkg/agent/kube 71.0
-pkg/agent/procutil 87.5
-pkg/agent/prompts 60.5
-pkg/agent/providers 58.5
-pkg/agent/tokentracker 85.0
-pkg/agent/updater 75.5
-pkg/agent/workers 67.5
+pkg/agent/config 97.2
+pkg/agent/federation 99.0
+pkg/agent/federation/providers 85.9
+pkg/agent/httputil 99.0
+pkg/agent/kagent 79.8
+pkg/agent/kube 84.8
+pkg/agent/procutil 88.9
+pkg/agent/prompts 88.9
+pkg/agent/providers 58.7
+pkg/agent/tokentracker 86.2
+pkg/agent/updater 84.1
+pkg/agent/workers 70.8
 
 # --- Stellar subpackages (metrics, observer, providers, scheduler, solver, watcher) ---
-pkg/stellar/observer 83.0
-pkg/stellar/providers 90.5
-pkg/stellar/scheduler 81.0
-pkg/stellar/solver 94.0
-pkg/stellar/watcher 93.5
+pkg/stellar/observer 84.1
+pkg/stellar/providers 92.9
+pkg/stellar/scheduler 81.5
+pkg/stellar/solver 95.3
+pkg/stellar/watcher 93.8
 
 # --- Misc test-helper / migrations packages ---
 pkg/k8s/k8stest 87.5
-pkg/store/migrations 88.5
+pkg/store/migrations 89.8
 
 # --- Previously unratcheted packages (added so coverage cannot silently
 #     regress; see scripts/check-go-ratchet-completeness.sh). ---
-cmd/console 14.5
-cmd/kc-agent 16.5
-cmd/watcher 14.5
+cmd/console 22.0
+cmd/kc-agent 27.8
+cmd/watcher 22.0
 pkg/api/handlers 69.0
-pkg/api/tracing 54.0
+pkg/api/tracing 95.8
 
 # --- No-coverable-statement packages (interfaces / consts / no test entry
 #     point; check-go-coverage-ratchet.sh reports "n/a" for these instead of
@@ -123,4 +123,4 @@ pkg/agent/protocol 0.0
 pkg/client 0.0
 pkg/stellar/prompts 0.0
 pkg/test 0.0
-pkg/cryptoutil 80.0
+pkg/cryptoutil 81.0
