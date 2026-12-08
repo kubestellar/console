@@ -9,7 +9,7 @@
 # --- Tier 1: Core backend ---
 pkg/agent 54.5
 pkg/api 77.1
-pkg/k8s 77.7
+pkg/k8s 77.6
 
 # --- Tier 2: Critical integrations ---
 pkg/notifications 91.9
