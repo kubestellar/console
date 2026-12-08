@@ -1,6 +1,6 @@
 # CNCF Incubation Readiness
 
-> **Status**: Active checklist — refreshed 2026-12-07
+> **Status**: Active checklist — refreshed 2026-12-08
 > **Scope**: KubeStellar Console (a subproject of KubeStellar, CNCF Sandbox) applying for CNCF Incubating
 > **Source of criteria**: the CNCF TOC's incubation application template (`cncf/toc`, `.github/ISSUE_TEMPLATE/template-incubation-application.md`) and the [adopter definition FAQ](https://github.com/cncf/toc/blob/main/FAQ.md)
 > **Purpose**: one place that answers, criterion by criterion, where Console stands today, what evidence exists, and which issue tracks the remaining work. This is the durable successor to the closed tracker #4072, updated for post-v0.4.0 reality.
@@ -68,8 +68,8 @@ The application should not be filed while any **required** row is ⚠️ without
 | --- | --- | --- |
 | Established and documented principles | ✅ | Architecture docs, test-coverage architecture, AI quality-assurance model in `docs/` |
 | Versioning scheme, roadmap, and history of releases | ✅ | v0.4.0 released 2026-12-05; nightly/weekly/production channels documented in `docs/SUPPORT.md`; `ROADMAP.md` maintained |
-| Security: 3rd-party security audit | ⚠️ | No audit requested; two earlier trackers (#17585, #18207) closed without the request being made. Tracker: #25297 (owner action: open the CNCF audit request) |
-| Security: self-assessment current with the feature surface | 🟡 | `docs/security/SELF-ASSESSMENT.md` exists and was TAG-Security reviewed (April 2026); the v0.4 AI-native observability surface (llm-d, Drasi, kagent cards) postdates that review. Tracker: #25297 prerequisite check |
+| Security: 3rd-party security audit | ⚠️ | No audit requested; two earlier trackers (#17585, #18207) closed without the request being made. Scope inventory for the request: Go backend (`pkg/`), web frontend (`web/`), Netlify Functions (`web/netlify/functions/`), kc-agent (`pkg/agent/`), workflow surface (`.github/workflows/`), with `docs/security/SELF-ASSESSMENT.md` as the self-assessment artifact. Tracker: #25297 (owner action: open the CNCF audit request) |
+| Security: self-assessment current with the feature surface | ✅ | `docs/security/SELF-ASSESSMENT.md` refreshed 2026-12-06 (PR #25374): the December 2026 scope refresh added the v0.4 actors and trust boundaries (Drasi connections, kagenti A2A client, llm-d EPP cards) and the Google Analytics 4 data flow, so the assessment now covers the feature surface an audit would examine; the TAG-Security review (April 2026) predates this scope |
 | OpenSSF best-practices badge | ✅ | Silver (100%) — bestpractices.dev project 12343 |
 | Public builds and CI | ✅ | 12-shard coverage, nightly E2E, CodeQL, Scorecard in `.github/workflows/` |
 
