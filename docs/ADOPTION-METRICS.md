@@ -23,6 +23,10 @@ CNCF incubation requires demonstrable evidence of adoption, production usage, an
 > its scheduled trigger (`adoption-metrics-monthly.yml`) is unlanded
 > (#25288's folded workflows-lane spec), so every GA4-defined row below still
 > reads `_TBD_` — the collectors that would fill them have never executed.
+> (The collector's test suite does run in CI — `pre-merge-gate.yml`'s
+> repo-script suites step runs `scripts/__tests__/collect-adoption-metrics-ga4.test.mjs`
+> on every PR — but a passing suite pins the collector's logic, not a
+> collection run; only an executed workflow fills a `_TBD_` row.)
 > Run it manually with `GA4_SERVICE_ACCOUNT_KEY` + `GA4_PROPERTY_ID` set (a
 > `workflow_dispatch` once the workflow lands, or
 > `node scripts/collect-adoption-metrics-ga4.mjs --dry-run` locally).** The
