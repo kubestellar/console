@@ -2847,7 +2847,8 @@
   },
   "updates": {
     "loadingRecentPullRequests": "Loading recent pull requests…",
-    "updateNow": "Update now"
+    "updateNow": "Update now",
+    "remindLater": "Remind me later"
   },
   "drilldown": {
     "goBack": "Go back",

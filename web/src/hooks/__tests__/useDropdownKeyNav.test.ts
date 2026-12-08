@@ -2,8 +2,8 @@
  * Tests for useDropdownKeyNav hook.
  *
  * Validates keyboard navigation behaviour: ArrowDown/ArrowUp move focus
- * through focusable items, Escape fires the onClose callback, and
- * unrecognised keys are ignored.
+ * through focusable items, Home/End jump to the first/last item, Escape
+ * fires the onClose callback, and unrecognised keys are ignored.
  *
  * Run: npx vitest run src/hooks/__tests__/useDropdownKeyNav.test.ts
  */
@@ -262,6 +262,62 @@ describe('useDropdownKeyNav', () => {
 
       // Should jump straight to enabled1, skipping the disabled button
       expect(document.activeElement).toBe(enabled1)
+    })
+  })
+
+  // ── Home / End ─────────────────────────────────────────────────────────────
+
+  describe('Home', () => {
+    it('moves focus to the first item', () => {
+      const { container, items } = createDropdown(THREE_ITEMS)
+      items[THREE_ITEMS - 1].focus()
+
+      const { result } = renderHook(() => useDropdownKeyNav())
+      result.current(fakeKeyEvent('Home', container))
+
+      expect(document.activeElement).toBe(items[0])
+    })
+
+    it('calls preventDefault', () => {
+      const { container, items } = createDropdown(TWO_ITEMS)
+      items[1].focus()
+      const preventDefault = vi.fn()
+
+      const { result } = renderHook(() => useDropdownKeyNav())
+      result.current(fakeKeyEvent('Home', container, preventDefault))
+
+      expect(preventDefault).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe('End', () => {
+    it('moves focus to the last item', () => {
+      const { container, items } = createDropdown(THREE_ITEMS)
+      items[0].focus()
+
+      const { result } = renderHook(() => useDropdownKeyNav())
+      result.current(fakeKeyEvent('End', container))
+
+      expect(document.activeElement).toBe(items[THREE_ITEMS - 1])
+    })
+
+    it('calls preventDefault', () => {
+      const { container, items } = createDropdown(TWO_ITEMS)
+      items[0].focus()
+      const preventDefault = vi.fn()
+
+      const { result } = renderHook(() => useDropdownKeyNav())
+      result.current(fakeKeyEvent('End', container, preventDefault))
+
+      expect(preventDefault).toHaveBeenCalledOnce()
+    })
+
+    it('does not throw on an empty dropdown', () => {
+      const container = document.createElement('div')
+      document.body.appendChild(container)
+
+      const { result } = renderHook(() => useDropdownKeyNav())
+      expect(() => result.current(fakeKeyEvent('End', container))).not.toThrow()
     })
   })
 })

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, ChevronDown, Globe } from 'lucide-react'
 import { languages } from '../../lib/i18n'
+import { useDropdownKeyNav } from '../../hooks/useDropdownKeyNav'
 
 interface OrgSwitcherProps {
   activeLanguageCode: string
@@ -18,6 +19,7 @@ export function OrgSwitcher({
   languageLabel,
 }: OrgSwitcherProps) {
   const [showLanguageSubmenu, setShowLanguageSubmenu] = useState(false)
+  const languageMenuKeyNav = useDropdownKeyNav(() => setShowLanguageSubmenu(false))
 
   useEffect(() => {
     if (!isOpen) {
@@ -30,6 +32,8 @@ export function OrgSwitcher({
       <button
         type="button"
         onClick={() => setShowLanguageSubmenu(!showLanguageSubmenu)}
+        aria-haspopup="menu"
+        aria-expanded={showLanguageSubmenu}
         className="w-full flex items-center gap-3 px-2 py-1.5 text-sm hover:bg-secondary rounded-lg transition-colors"
       >
         <Globe className="w-4 h-4 text-muted-foreground" />
@@ -41,7 +45,7 @@ export function OrgSwitcher({
         <ChevronDown className={`w-3 h-3 ml-auto text-muted-foreground transition-transform ${showLanguageSubmenu ? 'rotate-180' : ''}`} />
       </button>
       {showLanguageSubmenu && (
-        <div className="mt-1 ml-6 space-y-0.5 border-l-2 border-border pl-3">
+        <div role="menu" aria-label={languageLabel} onKeyDown={languageMenuKeyNav} className="mt-1 ml-6 space-y-0.5 border-l-2 border-border pl-3">
           {languages.map((lang) => (
             <button
               type="button"

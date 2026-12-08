@@ -49,6 +49,7 @@ export function FeatureRequestButton({ showLabel = false }: FeatureRequestButton
           showLabel ? 'gap-2 px-3 py-1.5 h-9' : 'p-2 w-9 h-9 justify-center',
           summariesError ? 'text-red-400' : requestCount > 0 ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
         )}
+        aria-label={summariesError ? t('feedback.couldNotLoadStatus', { error: summariesError }) : requestCount > 0 ? t('feedback.yourRequestsCount', { count: requestCount }) : t('feedback.reportBugOrFeature')}
         title={
           summariesError
             ? t('feedback.couldNotLoadStatus', { error: summariesError })

@@ -329,6 +329,28 @@ describe('useTour', () => {
     expect(result.current.hasCompletedTour).toBe(true)
   })
 
+  it('jumps to the first step with Home and the last step with End when active', () => {
+    const { result } = renderHook(() => useTour(), { wrapper })
+
+    act(() => { result.current.startTour() })
+    expect(result.current.currentStepIndex).toBe(0)
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }))
+    })
+    expect(result.current.currentStepIndex).toBeGreaterThan(0)
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', cancelable: true }))
+    })
+    expect(result.current.currentStepIndex).toBe(result.current.totalSteps - 1)
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', cancelable: true }))
+    })
+    expect(result.current.currentStepIndex).toBe(0)
+  })
+
   it('ignores keyboard events when tour is not active', () => {
     const { result } = renderHook(() => useTour(), { wrapper })
     expect(result.current.isActive).toBe(false)
