@@ -104,14 +104,17 @@ func TestStellarPreferencesRoundTrip(t *testing.T) {
 	require.Equal(t, http.StatusOK, getResp.StatusCode)
 	var defaults map[string]any
 	require.NoError(t, json.NewDecoder(getResp.Body).Decode(&defaults))
-	assert.Equal(t, "hybrid", defaults["executionMode"])
-	assert.Equal(t, true, defaults["proactiveMode"])
+	assert.Equal(t, "auto", defaults["defaultProvider"])
+	assert.Equal(t, "UTC", defaults["timezone"])
+	// executionMode and proactiveMode were removed with the other
+	// stored-but-never-read policy fields (#25492): the preferences
+	// response must not carry fields the backend does not enforce.
+	assert.NotContains(t, defaults, "executionMode")
+	assert.NotContains(t, defaults, "proactiveMode")
 
 	updateBody := map[string]any{
 		"defaultProvider": "ollama",
-		"executionMode":   "local-only",
 		"timezone":        "Asia/Kolkata",
-		"proactiveMode":   false,
 		"pinnedClusters":  []string{"prod-a", "staging-a"},
 	}
 	raw, _ := json.Marshal(updateBody)

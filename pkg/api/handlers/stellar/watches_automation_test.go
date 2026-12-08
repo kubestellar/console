@@ -221,10 +221,16 @@ func TestAutoExecuteAction_UnsetKeepsAutoExecute(t *testing.T) {
 	h.autoExecuteAction(ctx, e, rec, "notif-kill-2")
 
 	// No k8s client is wired in this harness, so the dispatch fails and the
-	// action lands as failed - but crucially it was created as "approved"
-	// (auto-executed), not pending_approval.
+	// action's terminal status is "failed" - the same observable outcome as
+	// production dispatching against an unreachable cluster. What must NOT
+	// change with the switch unset is the arm that ran: the action was
+	// created auto-executed (approved by "stellar-auto", its ApprovedAt
+	// stamped at creation), not queued for a human.
 	actions, err := h.store.ListStellarActions(ctx, "system", "", 10, 0)
 	require.NoError(t, err)
 	require.Len(t, actions, 1)
-	assert.Equal(t, "approved", actions[0].Status, "unset kill switch must keep auto-execution (approved)")
+	assert.Equal(t, "failed", actions[0].Status, "nil k8s client in this harness: dispatch fails after creation")
+	assert.Equal(t, "stellar-auto", actions[0].ApprovedBy, "unset kill switch must keep auto-execution")
+	require.NotNil(t, actions[0].ApprovedAt, "auto-execution stamps approval at creation")
+	assert.NotEqual(t, "pending_approval", actions[0].Status)
 }

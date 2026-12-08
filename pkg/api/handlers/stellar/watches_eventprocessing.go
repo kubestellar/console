@@ -363,6 +363,13 @@ func recommendedTypeOrEmpty(r *stellar.RecommendedAction) string {
 // same issue recurs, the caller falls back to queueAutoTendAction so the user
 // gets a chance to intervene before Stellar repeats a fix that didn't hold.
 func (h *Handler) autoExecuteAction(ctx context.Context, e IncomingEvent, rec *stellar.RecommendedAction, notifID string) {
+	if autoFixDisabled() {
+		// STELLAR_DISABLE_AUTOFIX (#25493) is checked here as well as at the
+		// ProcessEvent gate so the autonomy arm cannot fire by any call path
+		// while the operator kill switch is set: demote to pending_approval.
+		h.queueAutoTendAction(ctx, e, rec, notifID)
+		return
+	}
 	if rec.Type != "RestartDeployment" {
 		// Only restart is safe to auto-execute today. Scale/Delete etc. always go
 		// through approval — wider safety review needed before adding them here.

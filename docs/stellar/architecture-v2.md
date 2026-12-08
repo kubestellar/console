@@ -52,7 +52,7 @@ Two constants plus one kill switch are the entire policy surface (`solver_autotr
 
 - `safeAutoActions` - only `RestartDeployment` may be auto-dispatched.
 - `AutoSolveCooldown` - 5 minutes between solve attempts per workload.
-- `STELLAR_DISABLE_AUTOFIX` - the operator kill switch (#25493): any of `1`/`true`/`yes`/`on` (case-insensitive) demotes every autonomy arm - the STEP 6 auto-execute becomes `pending_approval`, and the autonomous solve narrative escalates for manual resolution instead of dispatching the deterministic fix or the AI mission. Exposed in the Helm chart as `stellar.disableAutoFix`. Unset keeps autonomous behavior enabled.
+- `STELLAR_DISABLE_AUTOFIX` - the operator kill switch (#25493): any of `1`/`true`/`yes`/`on` (case-insensitive) demotes every autonomy arm - the STEP 6 auto-execute becomes `pending_approval`, the `autoExecuteAction` autonomy arm re-checks the switch itself so no call path can dispatch past it, and the autonomous solve narrative escalates for manual resolution instead of dispatching the deterministic fix or the AI mission. Exposed in the Helm chart as `stellar.disableAutoFix`. Unset keeps autonomous behavior enabled.
 
 Auto-execute conditions (`watches_eventprocessing.go` STEP 6): evaluator recommended an action AND event is non-critical AND first occurrence AND the kill switch unset (recurring or kill switch demotes to `pending_approval`). The stored-but-unread policy fields (`ProactiveMode`, `providerPolicy`, `memoryScope`, `executionMode`, `NextRunAt`, cron `Schedule`) were **removed** from the API and persistence in #25492: they formed a false control surface, and per-field enforcement is separable feature work to be re-added with its enforcement when wanted.
 
