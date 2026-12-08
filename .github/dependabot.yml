@@ -37,51 +37,6 @@ updates:
     prefix: chore(deps)
   cooldown:
     default-days: 7
-  directory: /.github/ga4-scripts
-  labels:
-  - dependencies
-  - javascript
-  open-pull-requests-limit: 5
-  package-ecosystem: npm
-  reviewers:
-  - clubanderson
-  schedule:
-    day: monday
-    interval: weekly
-- commit-message:
-    prefix: chore(deps)
-  cooldown:
-    default-days: 7
-  directory: /.github/guardrails-scripts
-  labels:
-  - dependencies
-  - javascript
-  open-pull-requests-limit: 5
-  package-ecosystem: npm
-  reviewers:
-  - clubanderson
-  schedule:
-    day: monday
-    interval: weekly
-- commit-message:
-    prefix: chore(deps)
-  cooldown:
-    default-days: 7
-  directory: /.github/kb-scripts
-  labels:
-  - dependencies
-  - javascript
-  open-pull-requests-limit: 5
-  package-ecosystem: npm
-  reviewers:
-  - clubanderson
-  schedule:
-    day: monday
-    interval: weekly
-- commit-message:
-    prefix: chore(deps)
-  cooldown:
-    default-days: 7
   directory: /
   groups:
     codeql-action:
