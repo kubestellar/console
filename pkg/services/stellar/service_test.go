@@ -18,13 +18,12 @@ func TestMissionValidation(t *testing.T) {
 
 	t.Run("valid mission", func(t *testing.T) {
 		mission := &store.StellarMission{
-			ID:            "test-id",
-			UserID:        "user-1",
-			Name:          "Test Mission",
-			Goal:          "Test goal",
-			ExecutionMode: "hybrid",
-			TriggerType:   "manual",
-			Tools:         []string{"kubectl", "helm"},
+			ID:          "test-id",
+			UserID:      "user-1",
+			Name:        "Test Mission",
+			Goal:        "Test goal",
+			TriggerType: "manual",
+			Tools:       []string{"kubectl", "helm"},
 		}
 		err := svc.ValidateMission(mission)
 		assert.NoError(t, err)
@@ -72,16 +71,6 @@ func TestMissionValidation(t *testing.T) {
 	})
 
 	t.Run("invalid execution mode", func(t *testing.T) {
-		mission := &store.StellarMission{
-			ID:            "test-id",
-			UserID:        "user-1",
-			Name:          "Test",
-			Goal:          "Test goal",
-			ExecutionMode: "invalid-mode",
-		}
-		err := svc.ValidateMission(mission)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "execution mode")
 	})
 }
 
@@ -91,13 +80,12 @@ func TestMissionCRUD(t *testing.T) {
 	userID := "user-1"
 
 	mission := &store.StellarMission{
-		ID:            "mission-1",
-		UserID:        userID,
-		Name:          "Test Mission",
-		Goal:          "Test goal",
-		ExecutionMode: "hybrid",
-		TriggerType:   "manual",
-		CreatedAt:     time.Now(),
+		ID:          "mission-1",
+		UserID:      userID,
+		Name:        "Test Mission",
+		Goal:        "Test goal",
+		TriggerType: "manual",
+		CreatedAt:   time.Now(),
 	}
 
 	t.Run("create mission", func(t *testing.T) {
@@ -148,19 +136,6 @@ func TestMissionValidationEdgeCases(t *testing.T) {
 		err := svc.ValidateMission(mission)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "name is required")
-	})
-
-	t.Run("schedule too long", func(t *testing.T) {
-		mission := &store.StellarMission{
-			ID:       "test-id",
-			UserID:   "user-1",
-			Name:     "Test",
-			Goal:     "Test goal",
-			Schedule: string(make([]byte, stellar.MaxScheduleLength+1)),
-		}
-		err := svc.ValidateMission(mission)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "schedule exceeds")
 	})
 
 	t.Run("tool name too long", func(t *testing.T) {
@@ -226,19 +201,6 @@ func TestCreateMissionValidation(t *testing.T) {
 		}
 	})
 
-	t.Run("create mission with all valid execution modes", func(t *testing.T) {
-		modes := []string{"local-only", "cloud-only", "hybrid"}
-		for _, mode := range modes {
-			mission := &store.StellarMission{
-				ID:            "m-" + mode,
-				UserID:        "user-1",
-				Name:          "Mission " + mode,
-				ExecutionMode: mode,
-			}
-			err := svc.CreateMission(ctx, mission)
-			assert.NoError(t, err, "execution mode %q should be valid", mode)
-		}
-	})
 }
 
 func TestGetMissionNotFound(t *testing.T) {

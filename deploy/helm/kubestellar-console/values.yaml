@@ -257,6 +257,14 @@ claude:
   existingSecret: ""
   existingSecretKey: claude-api-key
 
+# Stellar assistant autonomy (optional)
+# When true, sets STELLAR_DISABLE_AUTOFIX=1 so the Stellar assistant never
+# auto-executes LLM-recommended remediations: auto-executed actions are
+# demoted to pending_approval and autonomous solves escalate for manual
+# resolution. Default false keeps autonomous behavior enabled.
+stellar:
+  disableAutoFix: false
+
 # AI Mode configuration
 # Controls how aggressively the AI suggests card changes and analyzes data
 # low: Minimal token usage, AI only for explicit requests

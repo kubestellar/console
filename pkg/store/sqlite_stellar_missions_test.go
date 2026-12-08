@@ -33,8 +33,6 @@ func TestCreateStellarMission_DefaultsApplied(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, got)
 	assert.NotEmpty(t, got.TriggerType)
-	assert.NotEmpty(t, got.ProviderPolicy)
-	assert.NotEmpty(t, got.MemoryScope)
 	assert.NotNil(t, got.ToolBindings)
 }
 
@@ -151,7 +149,6 @@ func TestUpdateStellarMission_RoundTrip(t *testing.T) {
 	mission.Name = "updated-name"
 	mission.Goal = "updated goal"
 	mission.Enabled = false
-	mission.Schedule = "0 2 * * *"
 	mission.ToolBindings = []string{"grafana"}
 	require.NoError(t, s.UpdateStellarMission(ctx, mission))
 
@@ -161,7 +158,6 @@ func TestUpdateStellarMission_RoundTrip(t *testing.T) {
 	assert.Equal(t, "updated-name", got.Name)
 	assert.Equal(t, "updated goal", got.Goal)
 	assert.False(t, got.Enabled)
-	assert.Equal(t, "0 2 * * *", got.Schedule)
 	assert.Equal(t, []string{"grafana"}, got.ToolBindings)
 }
 
@@ -218,16 +214,14 @@ func TestDeleteStellarMission_WrongUserNoOp(t *testing.T) {
 	assert.NotNil(t, got)
 }
 
-func TestStellarMission_LastRunAtNextRunAt(t *testing.T) {
+func TestStellarMission_LastRunAt(t *testing.T) {
 	s := newTestStore(t)
 	lastRun := time.Now().UTC().Add(-1 * time.Hour)
-	nextRun := time.Now().UTC().Add(23 * time.Hour)
 	mission := &StellarMission{
 		UserID:    "user-1",
 		Name:      "scheduled",
 		Goal:      "goal",
 		LastRunAt: &lastRun,
-		NextRunAt: &nextRun,
 	}
 	require.NoError(t, s.CreateStellarMission(ctx, mission))
 
@@ -235,7 +229,5 @@ func TestStellarMission_LastRunAtNextRunAt(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, got)
 	require.NotNil(t, got.LastRunAt)
-	require.NotNil(t, got.NextRunAt)
 	assert.WithinDuration(t, lastRun, *got.LastRunAt, time.Second)
-	assert.WithinDuration(t, nextRun, *got.NextRunAt, time.Second)
 }

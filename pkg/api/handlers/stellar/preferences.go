@@ -22,9 +22,7 @@ func (h *Handler) GetPreferences(c *fiber.Ctx) error {
 
 type putStellarPreferencesRequest struct {
 	DefaultProvider string   `json:"defaultProvider"`
-	ExecutionMode   string   `json:"executionMode"`
 	Timezone        string   `json:"timezone"`
-	ProactiveMode   bool     `json:"proactiveMode"`
 	PinnedClusters  []string `json:"pinnedClusters"`
 }
 
@@ -42,13 +40,6 @@ func (h *Handler) UpdatePreferences(c *fiber.Ctx) error {
 	if body.DefaultProvider == "" {
 		body.DefaultProvider = stellarDefaultProviderPolicy
 	}
-	body.ExecutionMode = strings.TrimSpace(body.ExecutionMode)
-	if body.ExecutionMode == "" {
-		body.ExecutionMode = stellarDefaultExecutionMode
-	}
-	if !stellarAllowedExecutionModes[body.ExecutionMode] {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid executionMode"})
-	}
 	body.Timezone = strings.TrimSpace(body.Timezone)
 	if body.Timezone == "" {
 		body.Timezone = stellarDefaultTimezone
@@ -65,9 +56,7 @@ func (h *Handler) UpdatePreferences(c *fiber.Ctx) error {
 	if err := h.store.UpdateStellarPreferences(c.UserContext(), &store.StellarPreferences{
 		UserID:          userID,
 		DefaultProvider: body.DefaultProvider,
-		ExecutionMode:   body.ExecutionMode,
 		Timezone:        body.Timezone,
-		ProactiveMode:   body.ProactiveMode,
 		PinnedClusters:  pinned,
 	}); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to save preferences"})

@@ -13,25 +13,20 @@ import (
 
 const (
 	stellarDefaultProvider             = "auto"
-	stellarExecutionHybrid             = "hybrid"
 	stellarDefaultTimezone             = "UTC"
 	stellarDefaultTrigger              = "manual"
-	stellarDefaultScope                = "user"
 	stellarWatchInactivityTimeout      = 30 * time.Minute
 	stellarWatchAutoResolvedLastUpdate = "Automatically resolved after watch inactivity timeout"
 )
 
 func (s *SQLiteStore) GetStellarPreferences(ctx context.Context, userID string) (*StellarPreferences, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT user_id, default_provider, execution_mode, timezone, proactive_mode, pinned_clusters, updated_at FROM stellar_preferences WHERE user_id = ?`, userID)
+	row := s.db.QueryRowContext(ctx, `SELECT user_id, default_provider, timezone, pinned_clusters, updated_at FROM stellar_preferences WHERE user_id = ?`, userID)
 	var prefs StellarPreferences
-	var proactiveInt int
 	var pinnedRaw string
 	if err := row.Scan(
 		&prefs.UserID,
 		&prefs.DefaultProvider,
-		&prefs.ExecutionMode,
 		&prefs.Timezone,
-		&proactiveInt,
 		&pinnedRaw,
 		&prefs.UpdatedAt,
 	); err != nil {
@@ -39,16 +34,13 @@ func (s *SQLiteStore) GetStellarPreferences(ctx context.Context, userID string) 
 			return &StellarPreferences{
 				UserID:          userID,
 				DefaultProvider: stellarDefaultProvider,
-				ExecutionMode:   stellarExecutionHybrid,
 				Timezone:        stellarDefaultTimezone,
-				ProactiveMode:   true,
 				PinnedClusters:  []string{},
 				UpdatedAt:       time.Now().UTC(),
 			}, nil
 		}
 		return nil, fmt.Errorf("get stellar preferences for user %s: %w", userID, err)
 	}
-	prefs.ProactiveMode = proactiveInt == 1
 	if err := json.Unmarshal([]byte(pinnedRaw), &prefs.PinnedClusters); err != nil {
 		return nil, fmt.Errorf("unmarshal pinned clusters: %w", err)
 	}
@@ -57,7 +49,6 @@ func (s *SQLiteStore) GetStellarPreferences(ctx context.Context, userID string) 
 	}
 	return &prefs, nil
 }
-
 
 func (s *SQLiteStore) UpdateStellarPreferences(ctx context.Context, preferences *StellarPreferences) error {
 	pinnedClusters := preferences.PinnedClusters
@@ -69,20 +60,16 @@ func (s *SQLiteStore) UpdateStellarPreferences(ctx context.Context, preferences 
 		return fmt.Errorf("marshal pinned clusters: %w", err)
 	}
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO stellar_preferences (user_id, default_provider, execution_mode, timezone, proactive_mode, pinned_clusters, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+		`INSERT INTO stellar_preferences (user_id, default_provider, timezone, pinned_clusters, updated_at)
+		 VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
 		 ON CONFLICT(user_id) DO UPDATE SET
 			default_provider = excluded.default_provider,
-			execution_mode = excluded.execution_mode,
 			timezone = excluded.timezone,
-			proactive_mode = excluded.proactive_mode,
 			pinned_clusters = excluded.pinned_clusters,
 			updated_at = CURRENT_TIMESTAMP`,
 		preferences.UserID,
 		preferences.DefaultProvider,
-		preferences.ExecutionMode,
 		preferences.Timezone,
-		boolToInt(preferences.ProactiveMode),
 		string(pinnedJSON),
 	)
 	if err != nil {
@@ -91,14 +78,12 @@ func (s *SQLiteStore) UpdateStellarPreferences(ctx context.Context, preferences 
 	return nil
 }
 
-
 func nullableTime(t time.Time) interface{} {
 	if t.IsZero() {
 		return nil
 	}
 	return t.UTC()
 }
-
 
 func (s *SQLiteStore) CreateAuditEntry(ctx context.Context, e *StellarAuditEntry) error {
 	if e.ID == "" {
@@ -110,7 +95,6 @@ func (s *SQLiteStore) CreateAuditEntry(ctx context.Context, e *StellarAuditEntry
 	)
 	return err
 }
-
 
 func (s *SQLiteStore) GetActiveMissionIDs(ctx context.Context) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id FROM stellar_missions WHERE enabled = 1`)
@@ -129,7 +113,6 @@ func (s *SQLiteStore) GetActiveMissionIDs(ctx context.Context) ([]string, error)
 	return out, rows.Err()
 }
 
-
 func (s *SQLiteStore) UpsertUserLastSeen(ctx context.Context, userID string) error {
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO stellar_user_sessions(user_id, last_seen_at)
@@ -138,7 +121,6 @@ func (s *SQLiteStore) UpsertUserLastSeen(ctx context.Context, userID string) err
 		userID)
 	return err
 }
-
 
 func (s *SQLiteStore) GetUserLastSeen(ctx context.Context, userID string) (*time.Time, error) {
 	row := s.db.QueryRowContext(ctx,
@@ -162,7 +144,6 @@ func (s *SQLiteStore) GetUserLastSeen(ctx context.Context, userID string) (*time
 	return &t, nil
 }
 
-
 func (s *SQLiteStore) SetUserLastDigest(ctx context.Context, userID string) error {
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO stellar_user_sessions(user_id, last_seen_at, last_digest_at)
@@ -173,7 +154,6 @@ func (s *SQLiteStore) SetUserLastDigest(ctx context.Context, userID string) erro
 }
 
 // ─── Sprint 5: Watch deduplication ───────────────────────────────────────────
-
 
 func (s *SQLiteStore) ListStellarAuditLog(ctx context.Context, userID string, limit int) ([]StellarAuditEntry, error) {
 	if limit <= 0 {

@@ -15,11 +15,13 @@ import (
 //   - json.Unmarshal returning a nil slice for the literal JSON "null" value,
 //     which then triggers the ToolBindings-nil-normalization arm.
 //   - lastRunAt.Valid true → LastRunAt pointer set on returned struct.
-//   - nextRunAt.Valid true → NextRunAt pointer set on returned struct.
 //
 // We insert a mission row directly so we can control tool_bindings/*_at
 // column values without going through CreateStellarMission (which serializes
-// tool bindings to a non-null JSON array and leaves *_at NULL).
+// tool bindings to a non-null JSON array and leaves *_at NULL). The row still
+// fills the legacy schedule/provider_policy/memory_scope/next_run_at columns
+// (they remain in the table for pre-removal rows) to prove the scanner no
+// longer reads them.
 func TestScanStellarMissionRow_NullToolBindingsAndRunTimestamps(t *testing.T) {
 	s := newTestStore(t)
 	const userID = "scan-user"
@@ -48,8 +50,6 @@ func TestScanStellarMissionRow_NullToolBindingsAndRunTimestamps(t *testing.T) {
 	assert.Empty(t, got.ToolBindings)
 	require.NotNil(t, got.LastRunAt)
 	assert.WithinDuration(t, lastRun, *got.LastRunAt, time.Second)
-	require.NotNil(t, got.NextRunAt)
-	assert.WithinDuration(t, nextRun, *got.NextRunAt, time.Second)
 
 	// ListStellarMissions exercises the shared scanStellarMissionRow helper
 	// (as opposed to GetStellarMission's inlined scan), so cover that path
@@ -60,7 +60,6 @@ func TestScanStellarMissionRow_NullToolBindingsAndRunTimestamps(t *testing.T) {
 	assert.NotNil(t, missions[0].ToolBindings)
 	assert.Empty(t, missions[0].ToolBindings)
 	require.NotNil(t, missions[0].LastRunAt)
-	require.NotNil(t, missions[0].NextRunAt)
 }
 
 // TestScanStellarMissionRow_InvalidToolBindingsJSON exercises the
@@ -96,9 +95,7 @@ func TestUpdateStellarPreferences_NilPinnedClustersDefaultsToEmpty(t *testing.T)
 	err := s.UpdateStellarPreferences(ctx, &StellarPreferences{
 		UserID:          userID,
 		DefaultProvider: "ollama",
-		ExecutionMode:   "local-only",
 		Timezone:        "UTC",
-		ProactiveMode:   true,
 		PinnedClusters:  nil,
 	})
 	require.NoError(t, err)

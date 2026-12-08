@@ -136,7 +136,7 @@ func TestListMissions_ReturnsCreatedMissions(t *testing.T) {
 		UserID: userID, Name: "alpha", Goal: "watch alpha", TriggerType: "manual",
 	}))
 	require.NoError(t, sqlStore.CreateStellarMission(context.Background(), &store.StellarMission{
-		UserID: userID, Name: "beta", Goal: "watch beta", TriggerType: "cron", Schedule: "0 * * * *",
+		UserID: userID, Name: "beta", Goal: "watch beta", TriggerType: "cron",
 	}))
 
 	resp := doJSON(t, app, http.MethodGet, "/api/stellar/missions", nil)
@@ -201,8 +201,8 @@ func TestGetMission_ReturnsMission(t *testing.T) {
 
 	mission := &store.StellarMission{
 		UserID: userID, Name: "watchdog", Goal: "watch everything",
-		TriggerType: "manual", ProviderPolicy: "auto", MemoryScope: "user",
-		Enabled: true, ToolBindings: []string{"kubernetes"},
+		TriggerType: "manual",
+		Enabled:     true, ToolBindings: []string{"kubernetes"},
 	}
 	require.NoError(t, sqlStore.CreateStellarMission(context.Background(), mission))
 	require.NotEmpty(t, mission.ID)
@@ -249,14 +249,11 @@ func TestCreateMission_Success(t *testing.T) {
 	app, sqlStore, userID := newMissionsHandlerTestApp(t)
 
 	body := map[string]any{
-		"name":           "nightly-sweep",
-		"goal":           "check every namespace",
-		"schedule":       "0 3 * * *",
-		"triggerType":    "cron",
-		"providerPolicy": "hybrid-fallback",
-		"memoryScope":    "mission",
-		"enabled":        true,
-		"toolBindings":   []string{"kubernetes", "prometheus"},
+		"name":         "nightly-sweep",
+		"goal":         "check every namespace",
+		"triggerType":  "cron",
+		"enabled":      true,
+		"toolBindings": []string{"kubernetes", "prometheus"},
 	}
 	resp := doJSON(t, app, http.MethodPost, "/api/stellar/missions", body)
 	require.Equal(t, http.StatusCreated, resp.StatusCode)
@@ -266,8 +263,6 @@ func TestCreateMission_Success(t *testing.T) {
 	require.NotEmpty(t, id, "created mission should have an id")
 	assert.Equal(t, "nightly-sweep", payload["name"])
 	assert.Equal(t, "cron", payload["triggerType"])
-	assert.Equal(t, "hybrid-fallback", payload["providerPolicy"])
-	assert.Equal(t, "mission", payload["memoryScope"])
 	assert.Equal(t, true, payload["enabled"])
 
 	// Verify persisted via the store.
@@ -281,7 +276,7 @@ func TestCreateMission_Success(t *testing.T) {
 func TestCreateMission_DefaultsAppliedWhenOmitted(t *testing.T) {
 	app, _, _ := newMissionsHandlerTestApp(t)
 
-	// Only required fields — defaults for triggerType/providerPolicy/memoryScope.
+	// Only required fields — default for triggerType.
 	body := map[string]any{
 		"name": "minimal",
 		"goal": "just watch",
@@ -290,8 +285,6 @@ func TestCreateMission_DefaultsAppliedWhenOmitted(t *testing.T) {
 	require.Equal(t, http.StatusCreated, resp.StatusCode)
 	payload := decodeJSON(t, resp)
 	assert.Equal(t, "manual", payload["triggerType"])
-	assert.Equal(t, "auto", payload["providerPolicy"])
-	assert.Equal(t, "user", payload["memoryScope"])
 }
 
 func TestCreateMission_InvalidJSON(t *testing.T) {
@@ -340,17 +333,6 @@ func TestCreateMission_GoalTooLong(t *testing.T) {
 	resp := doJSON(t, app, http.MethodPost, "/api/stellar/missions", map[string]any{
 		"name": "n",
 		"goal": strings.Repeat("g", stellarMaxGoalLength+1),
-	})
-	defer resp.Body.Close()
-	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
-}
-
-func TestCreateMission_ScheduleTooLong(t *testing.T) {
-	app, _, _ := newMissionsHandlerTestApp(t)
-	resp := doJSON(t, app, http.MethodPost, "/api/stellar/missions", map[string]any{
-		"name":     "n",
-		"goal":     "g",
-		"schedule": strings.Repeat("s", stellarMaxScheduleLength+1),
 	})
 	defer resp.Body.Close()
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
@@ -425,7 +407,7 @@ func createMissionForTest(t *testing.T, sqlStore *store.SQLiteStore, userID, nam
 	t.Helper()
 	m := &store.StellarMission{
 		UserID: userID, Name: name, Goal: "original goal",
-		TriggerType: "manual", ProviderPolicy: "auto", MemoryScope: "user",
+		TriggerType: "manual",
 	}
 	require.NoError(t, sqlStore.CreateStellarMission(context.Background(), m))
 	return m
@@ -437,7 +419,7 @@ func TestUpdateMission_Success(t *testing.T) {
 
 	resp := doJSON(t, app, http.MethodPut, "/api/stellar/missions/"+m.ID, map[string]any{
 		"name": "after-update", "goal": "new goal", "triggerType": "cron",
-		"schedule": "0 4 * * *", "enabled": true,
+		"enabled": true,
 	})
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	payload := decodeJSON(t, resp)

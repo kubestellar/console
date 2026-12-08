@@ -22,9 +22,7 @@ func TestTypesCanBeInstantiated(t *testing.T) {
 				prefs := Preferences{
 					UserID:          "user-1",
 					DefaultProvider: "ollama",
-					ExecutionMode:   "manual",
 					Timezone:        "UTC",
-					ProactiveMode:   true,
 					PinnedClusters:  []string{"cluster-a"},
 					UpdatedAt:       now,
 				}
@@ -37,22 +35,18 @@ func TestTypesCanBeInstantiated(t *testing.T) {
 			name: "Mission",
 			run: func(t *testing.T) {
 				mission := Mission{
-					ID:             "mission-1",
-					UserID:         "user-1",
-					Name:           "Check rollout",
-					Goal:           "Investigate failing deployment",
-					Schedule:       "*/5 * * * *",
-					TriggerType:    "schedule",
-					ProviderPolicy: "default",
-					MemoryScope:    "cluster",
-					Enabled:        true,
-					ToolBindings:   []string{"kubectl"},
-					LastRunAt:      &now,
-					NextRunAt:      &later,
-					CreatedAt:      now,
-					UpdatedAt:      later,
+					ID:           "mission-1",
+					UserID:       "user-1",
+					Name:         "Check rollout",
+					Goal:         "Investigate failing deployment",
+					TriggerType:  "schedule",
+					Enabled:      true,
+					ToolBindings: []string{"kubectl"},
+					LastRunAt:    &now,
+					CreatedAt:    now,
+					UpdatedAt:    later,
 				}
-				if mission.ID == "" || mission.NextRunAt == nil || mission.ToolBindings[0] != "kubectl" {
+				if mission.ID == "" || mission.LastRunAt == nil || mission.ToolBindings[0] != "kubectl" {
 					t.Fatalf("unexpected mission contents: %+v", mission)
 				}
 			},
@@ -98,7 +92,6 @@ func TestTypesCanBeInstantiated(t *testing.T) {
 					Tags:        []string{"crashloop", "deployment"},
 					Importance:  5,
 					IncidentID:  "incident-1",
-					Embedding:   []byte{1, 2, 3},
 					MissionID:   "mission-1",
 					ExecutionID: "exec-1",
 					ExpiresAt:   &later,

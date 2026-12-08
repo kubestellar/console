@@ -163,3 +163,68 @@ func TestAutoCreateWatch_TouchesExistingWatchInsteadOfDuplicating(t *testing.T) 
 	require.Len(t, watches, 1, "a repeat event for the same resource must refresh, not duplicate, the watch")
 	assert.Contains(t, watches[0].LastUpdate, "second failure")
 }
+
+// ---------- autoFixDisabled (STELLAR_DISABLE_AUTOFIX kill switch, #25493) ----------
+
+func TestAutoFixDisabled_EnvValues(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		want  bool
+	}{
+		{name: "unset is enabled", value: "", want: false},
+		{name: "1 disables", value: "1", want: true},
+		{name: "true disables", value: "true", want: true},
+		{name: "TRUE disables case-insensitively", value: "TRUE", want: true},
+		{name: "yes disables", value: "yes", want: true},
+		{name: "on disables", value: "on", want: true},
+		{name: " ON with padding disables", value: " ON ", want: true},
+		{name: "0 keeps enabled", value: "0", want: false},
+		{name: "false keeps enabled", value: "false", want: false},
+		{name: "garbage keeps enabled", value: "banana", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv(stellarDisableAutoFixEnv, tt.value)
+			assert.Equal(t, tt.want, autoFixDisabled())
+		})
+	}
+}
+
+func TestAutoExecuteAction_KillSwitchQueuesForApprovalInstead(t *testing.T) {
+	// With STELLAR_DISABLE_AUTOFIX set, the auto-execute arm must demote to
+	// pending_approval instead of executing RestartDeployment immediately.
+	h := newAutomationTestHandler(t)
+	t.Setenv(stellarDisableAutoFixEnv, "true")
+	ctx := context.Background()
+	e := IncomingEvent{Cluster: "c1", Namespace: "ns1", Name: "api-server-7d4c5b9f4-abc12", Kind: "Pod", Reason: "OOMKilled"}
+	rec := &stellar.RecommendedAction{Type: "RestartDeployment", Reasoning: "restart crashlooping pod"}
+
+	h.autoExecuteAction(ctx, e, rec, "notif-kill-1")
+
+	actions, err := h.store.ListStellarActions(ctx, "system", "", 10, 0)
+	require.NoError(t, err)
+	require.Len(t, actions, 1)
+	assert.Equal(t, "pending_approval", actions[0].Status, "kill switch must demote auto-executed actions to pending_approval")
+	assert.Equal(t, "RestartDeployment", actions[0].ActionType)
+}
+
+func TestAutoExecuteAction_UnsetKeepsAutoExecute(t *testing.T) {
+	// Unset (today's default), a first-occurrence RestartDeployment is
+	// auto-executed as approved - the behavior the switch must preserve.
+	h := newAutomationTestHandler(t)
+	t.Setenv(stellarDisableAutoFixEnv, "")
+	ctx := context.Background()
+	e := IncomingEvent{Cluster: "c1", Namespace: "ns1", Name: "web-7d4c5b9f4-abc12", Kind: "Pod", Reason: "OOMKilled"}
+	rec := &stellar.RecommendedAction{Type: "RestartDeployment", Reasoning: "restart crashlooping pod"}
+
+	h.autoExecuteAction(ctx, e, rec, "notif-kill-2")
+
+	// No k8s client is wired in this harness, so the dispatch fails and the
+	// action lands as failed - but crucially it was created as "approved"
+	// (auto-executed), not pending_approval.
+	actions, err := h.store.ListStellarActions(ctx, "system", "", 10, 0)
+	require.NoError(t, err)
+	require.Len(t, actions, 1)
+	assert.Equal(t, "approved", actions[0].Status, "unset kill switch must keep auto-execution (approved)")
+}

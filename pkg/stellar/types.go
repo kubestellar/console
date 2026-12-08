@@ -4,35 +4,33 @@ import "time"
 
 // Preferences captures per-user assistant behavior and routing defaults.
 // This is the persistence anchor for "sticky assistant" behavior across
-// reconnects/restarts.
+// reconnects/restarts. Fields whose values no runtime code reads
+// (executionMode, proactiveMode) were removed (#25492): the API must not
+// promise constraints the backend does not keep.
 type Preferences struct {
 	UserID          string    `json:"userId"`
 	DefaultProvider string    `json:"defaultProvider"`
-	ExecutionMode   string    `json:"executionMode"`
 	Timezone        string    `json:"timezone"`
-	ProactiveMode   bool      `json:"proactiveMode"`
 	PinnedClusters  []string  `json:"pinnedClusters"`
 	UpdatedAt       time.Time `json:"updatedAt"`
 }
 
 // Mission stores a user-owned long-running or scheduled assistant task.
+// Fields whose values no runtime code reads (providerPolicy, memoryScope,
+// executionMode, nextRunAt, cron schedule) were removed (#25492): nothing
+// parsed or fired them, so they formed a false control surface.
 type Mission struct {
-	ID             string     `json:"id"`
-	UserID         string     `json:"userId"`
-	Name           string     `json:"name"`
-	Goal           string     `json:"goal"`
-	Schedule       string     `json:"schedule"`
-	TriggerType    string     `json:"triggerType"`
-	ProviderPolicy string     `json:"providerPolicy"`
-	MemoryScope    string     `json:"memoryScope"`
-	Enabled        bool       `json:"enabled"`
-	ExecutionMode  string     `json:"executionMode,omitempty"`
-	Tools          []string   `json:"tools,omitempty"`
-	ToolBindings   []string   `json:"toolBindings"`
-	LastRunAt      *time.Time `json:"lastRunAt,omitempty"`
-	NextRunAt      *time.Time `json:"nextRunAt,omitempty"`
-	CreatedAt      time.Time  `json:"createdAt"`
-	UpdatedAt      time.Time  `json:"updatedAt"`
+	ID           string     `json:"id"`
+	UserID       string     `json:"userId"`
+	Name         string     `json:"name"`
+	Goal         string     `json:"goal"`
+	TriggerType  string     `json:"triggerType"`
+	Enabled      bool       `json:"enabled"`
+	Tools        []string   `json:"tools,omitempty"`
+	ToolBindings []string   `json:"toolBindings"`
+	LastRunAt    *time.Time `json:"lastRunAt,omitempty"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	UpdatedAt    time.Time  `json:"updatedAt"`
 }
 
 // Execution captures one mission run (manual, scheduled, or event-driven).

@@ -13,7 +13,7 @@ func (s *SQLiteStore) ListStellarMissions(ctx context.Context, userID string, li
 	lim := resolvePageLimit(limit, defaultPageLimit)
 	off := resolvePageOffset(offset)
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, user_id, name, goal, schedule, trigger_type, provider_policy, memory_scope, enabled, tool_bindings, last_run_at, next_run_at, created_at, updated_at
+		`SELECT id, user_id, name, goal, trigger_type, enabled, tool_bindings, last_run_at, created_at, updated_at
 		 FROM stellar_missions
 		 WHERE user_id = ?
 		 ORDER BY created_at DESC, id DESC
@@ -35,10 +35,9 @@ func (s *SQLiteStore) ListStellarMissions(ctx context.Context, userID string, li
 	return results, rows.Err()
 }
 
-
 func (s *SQLiteStore) GetStellarMission(ctx context.Context, userID string, missionID string) (*StellarMission, error) {
 	row := s.db.QueryRowContext(ctx,
-		`SELECT id, user_id, name, goal, schedule, trigger_type, provider_policy, memory_scope, enabled, tool_bindings, last_run_at, next_run_at, created_at, updated_at
+		`SELECT id, user_id, name, goal, trigger_type, enabled, tool_bindings, last_run_at, created_at, updated_at
 		 FROM stellar_missions
 		 WHERE user_id = ? AND id = ?`,
 		userID, missionID)
@@ -47,20 +46,15 @@ func (s *SQLiteStore) GetStellarMission(ctx context.Context, userID string, miss
 	var enabledInt int
 	var toolBindingsRaw string
 	var lastRunAt sql.NullTime
-	var nextRunAt sql.NullTime
 	if err := row.Scan(
 		&mission.ID,
 		&mission.UserID,
 		&mission.Name,
 		&mission.Goal,
-		&mission.Schedule,
 		&mission.TriggerType,
-		&mission.ProviderPolicy,
-		&mission.MemoryScope,
 		&enabledInt,
 		&toolBindingsRaw,
 		&lastRunAt,
-		&nextRunAt,
 		&mission.CreatedAt,
 		&mission.UpdatedAt,
 	); err != nil {
@@ -79,12 +73,8 @@ func (s *SQLiteStore) GetStellarMission(ctx context.Context, userID string, miss
 	if lastRunAt.Valid {
 		mission.LastRunAt = &lastRunAt.Time
 	}
-	if nextRunAt.Valid {
-		mission.NextRunAt = &nextRunAt.Time
-	}
 	return &mission, nil
 }
-
 
 func (s *SQLiteStore) CreateStellarMission(ctx context.Context, mission *StellarMission) error {
 	if mission.ID == "" {
@@ -101,37 +91,26 @@ func (s *SQLiteStore) CreateStellarMission(ctx context.Context, mission *Stellar
 	if mission.TriggerType == "" {
 		mission.TriggerType = stellarDefaultTrigger
 	}
-	if mission.ProviderPolicy == "" {
-		mission.ProviderPolicy = stellarDefaultProvider
-	}
-	if mission.MemoryScope == "" {
-		mission.MemoryScope = stellarDefaultScope
-	}
 
 	_, err = s.db.ExecContext(ctx,
 		`INSERT INTO stellar_missions (
-			id, user_id, name, goal, schedule, trigger_type, provider_policy, memory_scope,
-			enabled, tool_bindings, last_run_at, next_run_at, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+			id, user_id, name, goal, trigger_type,
+			enabled, tool_bindings, last_run_at, created_at, updated_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
 		mission.ID,
 		mission.UserID,
 		mission.Name,
 		mission.Goal,
-		mission.Schedule,
 		mission.TriggerType,
-		mission.ProviderPolicy,
-		mission.MemoryScope,
 		boolToInt(mission.Enabled),
 		string(toolBindingsJSON),
 		mission.LastRunAt,
-		mission.NextRunAt,
 	)
 	if err != nil {
 		return fmt.Errorf("create stellar mission %s: %w", mission.ID, err)
 	}
 	return nil
 }
-
 
 func (s *SQLiteStore) UpdateStellarMission(ctx context.Context, mission *StellarMission) error {
 	toolBindings := mission.ToolBindings
@@ -144,19 +123,15 @@ func (s *SQLiteStore) UpdateStellarMission(ctx context.Context, mission *Stellar
 	}
 	_, err = s.db.ExecContext(ctx,
 		`UPDATE stellar_missions
-		 SET name = ?, goal = ?, schedule = ?, trigger_type = ?, provider_policy = ?, memory_scope = ?,
-		 	 enabled = ?, tool_bindings = ?, last_run_at = ?, next_run_at = ?, updated_at = CURRENT_TIMESTAMP
+		 SET name = ?, goal = ?, trigger_type = ?,
+		 	 enabled = ?, tool_bindings = ?, last_run_at = ?, updated_at = CURRENT_TIMESTAMP
 		 WHERE user_id = ? AND id = ?`,
 		mission.Name,
 		mission.Goal,
-		mission.Schedule,
 		mission.TriggerType,
-		mission.ProviderPolicy,
-		mission.MemoryScope,
 		boolToInt(mission.Enabled),
 		string(toolBindingsJSON),
 		mission.LastRunAt,
-		mission.NextRunAt,
 		mission.UserID,
 		mission.ID,
 	)
@@ -166,7 +141,6 @@ func (s *SQLiteStore) UpdateStellarMission(ctx context.Context, mission *Stellar
 	return nil
 }
 
-
 func (s *SQLiteStore) DeleteStellarMission(ctx context.Context, userID string, missionID string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM stellar_missions WHERE user_id = ? AND id = ?`, userID, missionID)
 	if err != nil {
@@ -175,26 +149,20 @@ func (s *SQLiteStore) DeleteStellarMission(ctx context.Context, userID string, m
 	return nil
 }
 
-
 func scanStellarMissionRow(rows *sql.Rows) (*StellarMission, error) {
 	var mission StellarMission
 	var enabledInt int
 	var toolBindingsRaw string
 	var lastRunAt sql.NullTime
-	var nextRunAt sql.NullTime
 	if err := rows.Scan(
 		&mission.ID,
 		&mission.UserID,
 		&mission.Name,
 		&mission.Goal,
-		&mission.Schedule,
 		&mission.TriggerType,
-		&mission.ProviderPolicy,
-		&mission.MemoryScope,
 		&enabledInt,
 		&toolBindingsRaw,
 		&lastRunAt,
-		&nextRunAt,
 		&mission.CreatedAt,
 		&mission.UpdatedAt,
 	); err != nil {
@@ -210,13 +178,9 @@ func scanStellarMissionRow(rows *sql.Rows) (*StellarMission, error) {
 	if lastRunAt.Valid {
 		mission.LastRunAt = &lastRunAt.Time
 	}
-	if nextRunAt.Valid {
-		mission.NextRunAt = &nextRunAt.Time
-	}
 	return &mission, nil
 }
 
 type scanner interface {
 	Scan(dest ...interface{}) error
 }
-

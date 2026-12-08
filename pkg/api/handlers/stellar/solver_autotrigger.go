@@ -210,7 +210,14 @@ func (h *Handler) autoTriggerSolve(ctx context.Context, event IncomingEvent, not
 	// On failure (or when the action isn't on the safe allowlist), we fall
 	// through to PHASE 3b (mission trigger) so the operator's connected AI
 	// agent can take a deeper look.
-	if eval != nil && eval.RecommendedAction != nil && safeAutoActions[eval.RecommendedAction.Type] && h.k8sClient != nil {
+	//
+	// STELLAR_DISABLE_AUTOFIX (#25493) skips the autonomous dispatch arms:
+	// the solve narrative still runs (investigating → root cause), but the
+	// deterministic fix is queued for human approval instead of executed,
+	// and the AI-mission broadcast below is suppressed with an escalation
+	// verdict, so observe-only mode never mutates a cluster.
+	autoFixOff := autoFixDisabled()
+	if !autoFixOff && eval != nil && eval.RecommendedAction != nil && safeAutoActions[eval.RecommendedAction.Type] && h.k8sClient != nil {
 		h.broadcastSolveProgress(notif.UserID, solve.ID, notif.ID, "solving",
 			fmt.Sprintf("Trying %s — Stellar's first-line fix.", eval.RecommendedAction.Type), 75)
 		h.logActivity(ctx, &store.StellarActivity{
@@ -308,6 +315,34 @@ func (h *Handler) autoTriggerSolve(ctx context.Context, event IncomingEvent, not
 	// Broadcast the mission trigger. The frontend bridge consumes this and
 	// drives MissionContext.startMission with the user's connected agent +
 	// LLM — same machinery as the ConsoleIssuesCard "Repair" button.
+	// Under STELLAR_DISABLE_AUTOFIX (#25493) this arm is suppressed: the
+	// solve escalates for manual resolution instead of dispatching an
+	// autonomous mission that could mutate the cluster.
+	if autoFixOff {
+		summary := "Autonomous remediation disabled via STELLAR_DISABLE_AUTOFIX. Manual resolution is still available."
+		_ = full.UpdateSolveStatus(ctx, solve.ID, "escalated", summary, "", "")
+		h.logActivity(ctx, &store.StellarActivity{
+			Kind:      "solve_escalated",
+			EventID:   notif.ID,
+			SolveID:   solve.ID,
+			Cluster:   event.Cluster,
+			Namespace: event.Namespace,
+			Workload:  workload,
+			Title:     fmt.Sprintf("Escalated: autonomous remediation disabled for %s/%s", event.Namespace, workload),
+			Detail:    summary,
+			Severity:  "warning",
+		})
+		h.broadcastSolveProgress(notif.UserID, solve.ID, notif.ID, "escalated", summary, 100)
+		h.broadcastToClients(SSEEvent{Type: "solve_complete", Data: map[string]interface{}{
+			"userId":  notif.UserID,
+			"solveId": solve.ID,
+			"eventId": notif.ID,
+			"status":  "escalated",
+			"summary": summary,
+		}})
+		return
+	}
+
 	safeEventCluster := renderUntrustedPromptData("k8s-event-cluster", event.Cluster)
 	safeEventNamespace := renderUntrustedPromptData("k8s-event-namespace", event.Namespace)
 	safeEventKind := renderUntrustedPromptData("k8s-event-kind", event.Kind)

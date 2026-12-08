@@ -39,9 +39,7 @@ func newStellarTestApp(t *testing.T) (*fiber.App, store.Store) {
 	require.NoError(t, sqlStore.UpdateStellarPreferences(context.Background(), &store.StellarPreferences{
 		UserID:          testUserID.String(),
 		DefaultProvider: "auto",
-		ExecutionMode:   "hybrid",
 		Timezone:        "UTC",
-		ProactiveMode:   true,
 		PinnedClusters:  []string{},
 	}))
 

@@ -42,7 +42,6 @@ func TestGetPreferences(t *testing.T) {
 			prefs: &store.StellarPreferences{
 				UserID:          "user-123",
 				DefaultProvider: "claude",
-				ExecutionMode:   "auto",
 			},
 			wantStatusCode: fiber.StatusOK,
 		},
@@ -86,40 +85,30 @@ func TestUpdatePreferences(t *testing.T) {
 		body           putStellarPreferencesRequest
 		wantStatusCode int
 		wantProvider   string
-		wantMode       string
+		wantTimezone   string
 	}{
 		{
 			name:   "successful update",
 			userID: "user-123",
 			body: putStellarPreferencesRequest{
 				DefaultProvider: "claude",
-				ExecutionMode:   "hybrid",
 				Timezone:        "UTC",
-				ProactiveMode:   true,
 				PinnedClusters:  []string{"cluster-1", "cluster-2"},
 			},
 			wantStatusCode: fiber.StatusOK,
 			wantProvider:   "claude",
-			wantMode:       "hybrid",
+			wantTimezone:   "UTC",
 		},
 		{
 			name:   "empty values use defaults",
 			userID: "user-123",
 			body: putStellarPreferencesRequest{
 				DefaultProvider: "",
-				ExecutionMode:   "",
+				Timezone:        "",
 			},
 			wantStatusCode: fiber.StatusOK,
 			wantProvider:   stellarDefaultProviderPolicy,
-			wantMode:       stellarDefaultExecutionMode,
-		},
-		{
-			name:   "invalid execution mode",
-			userID: "user-123",
-			body: putStellarPreferencesRequest{
-				ExecutionMode: "invalid-mode",
-			},
-			wantStatusCode: fiber.StatusBadRequest,
+			wantTimezone:   stellarDefaultTimezone,
 		},
 		{
 			name: "missing user ID",
@@ -158,7 +147,7 @@ func TestUpdatePreferences(t *testing.T) {
 
 			if tt.wantStatusCode == fiber.StatusOK && mockStore.prefs != nil {
 				assert.Equal(t, tt.wantProvider, mockStore.prefs.DefaultProvider)
-				assert.Equal(t, tt.wantMode, mockStore.prefs.ExecutionMode)
+				assert.Equal(t, tt.wantTimezone, mockStore.prefs.Timezone)
 			}
 		})
 	}

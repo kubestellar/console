@@ -16,15 +16,12 @@ import (
 
 const (
 	stellarDefaultProviderPolicy  = "auto"
-	stellarDefaultExecutionMode   = "hybrid"
 	stellarDefaultTimezone        = "UTC"
-	stellarDefaultMemoryScope     = "user"
 	stellarDefaultTriggerType     = "manual"
 	stellarDefaultListLimit       = 50
 	stellarMaxListLimit           = 200
 	stellarMaxNameLength          = 120
 	stellarMaxGoalLength          = 5000
-	stellarMaxScheduleLength      = 128
 	stellarMaxToolsPerMission     = 32
 	stellarMaxToolNameLength      = 64
 	stellarMaxPromptLength        = 5000
@@ -36,15 +33,13 @@ const (
 	stellarSystemUserID           = "system"
 
 	stellarOllamaAllowedCIDRsEnv = "STELLAR_OLLAMA_ALLOWED_CIDRS"
+	// stellarDisableAutoFixEnv is the autonomy kill switch (#25493): any
+	// of "1", "true", "yes", "on" (case-insensitive) demotes Stellar's
+	// auto-execute and autonomous-solve dispatch arms to human approval.
+	stellarDisableAutoFixEnv = "STELLAR_DISABLE_AUTOFIX"
 
 	providerDNSTimeout = 5 * time.Second
 )
-
-var stellarAllowedExecutionModes = map[string]bool{
-	"local-only": true,
-	"cloud-only": true,
-	"hybrid":     true,
-}
 
 var stellarAllowedTriggerTypes = map[string]bool{
 	"manual":             true,

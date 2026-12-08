@@ -270,6 +270,10 @@ spec:
                   key: {{ .Values.claude.existingSecretKey | default "claude-api-key" }}
                   optional: true
             {{- end }}
+            {{- if .Values.stellar.disableAutoFix }}
+            - name: STELLAR_DISABLE_AUTOFIX
+              value: "1"
+            {{- end }}
             {{- if or .Values.feedbackGithubToken.existingSecret .Values.feedbackGithubToken.token }}
             - name: FEEDBACK_GITHUB_TOKEN
               valueFrom:

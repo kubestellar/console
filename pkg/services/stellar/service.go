@@ -482,14 +482,8 @@ func (s *service) ValidateMission(mission *store.StellarMission) error {
 			return fmt.Errorf("%w: tool name exceeds %d characters", ErrInvalidInput, MaxToolNameLength)
 		}
 	}
-	if mission.ExecutionMode != "" && !AllowedExecutionModes[mission.ExecutionMode] {
-		return fmt.Errorf("%w: invalid execution mode", ErrInvalidInput)
-	}
 	if mission.TriggerType != "" && !AllowedTriggerTypes[mission.TriggerType] {
 		return fmt.Errorf("%w: invalid trigger type", ErrInvalidInput)
-	}
-	if len(mission.Schedule) > MaxScheduleLength {
-		return fmt.Errorf("%w: schedule exceeds %d characters", ErrInvalidInput, MaxScheduleLength)
 	}
 	return nil
 }
