@@ -1,7 +1,7 @@
 # Adopter depth-tier follow-up template
 
 This template supports the campaign tracked in
-[#25476](https://github.com/kubestellar/console/issues/25476): asking each
+[#25542](https://github.com/kubestellar/console/issues/25542): asking each
 listed install-mission adopter whether their engagement turned into a
 deployment, and at what depth. It is warm follow-up on threads that already
 exist, listed in the thread table below; it is not cold outreach, and no

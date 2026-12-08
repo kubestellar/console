@@ -6,7 +6,7 @@ send it; agents do not post to external repositories or channels.
 
 | Campaign | Template | Tracked by |
 | --- | --- | --- |
-| Adopter depth-tier follow-up | [adopter-tier-followup-template.md](adopter-tier-followup-template.md) | #25476 |
+| Adopter depth-tier follow-up | [adopter-tier-followup-template.md](adopter-tier-followup-template.md) | #25542 |
 | GitHub Discussions seeds | [discussions-seed-template.md](discussions-seed-template.md) | #25417 |
 
 The adopter depth-tier campaign's 12 per-thread messages, rendered from the
