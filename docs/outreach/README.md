@@ -9,5 +9,10 @@ send it; agents do not post to external repositories or channels.
 | Adopter depth-tier follow-up | [adopter-tier-followup-template.md](adopter-tier-followup-template.md) | #25476 |
 | GitHub Discussions seeds | [discussions-seed-template.md](discussions-seed-template.md) | #25417 |
 
+The adopter depth-tier campaign's 12 per-thread messages, rendered from the
+template and re-verified against each thread, are in
+[campaign-25476-messages.md](campaign-25476-messages.md); posting them on the
+external threads is a maintainer action.
+
 The tier definitions and evidence criteria referenced by these templates live
 in [ADOPTERS.md](../../ADOPTERS.md).
