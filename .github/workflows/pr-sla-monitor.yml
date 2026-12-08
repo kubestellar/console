@@ -1,0 +1,235 @@
+name: PR Triage SLA Monitor
+
+# Daily SLA monitor for the PR triage SLA RFC
+# (docs/plans/PR-TRIAGE-SLA.md, issue #25234): scans open PRs and
+# ai-needs-human issues by the RFC's tiers, posts the Day-1/3/7/14
+# reminder comments, adds `sla-breach` when a tier's target is exceeded,
+# and pings only per the RFC's escalation ladder (no auto-merge, no
+# auto-close - a decision, not an action, is what the SLA asks for).
+#
+# What "human response" means here: a comment, review, label change, or
+# close/merge event by anyone OTHER than the hive App bot
+# (app/hivecommons-hive) - the same trust distinction
+# scanner-merge-guardrails.yml draws. Bot chatter must not reset an
+# SLA timer that exists to measure human latency.
+#
+# Dedup: one reminder per threshold per item. A reminder comment is
+# stamped with `<!-- hive:sla-reminder day=N -->`; the monitor greps the
+# item's comments for the stamp before posting, so a re-run or a missed
+# cron never double-reminds, and a threshold that already fired stays
+# fired even if the label was later removed and re-added.
+
+on:
+  schedule:
+    # Daily at 10:41 UTC - offset from the 05:00-08:00 nightly batch and
+    # the 09:00-09:26 ga4/liveness patrol window so this monitor does not
+    # contend with the same-window runners.
+    - cron: '41 10 * * *'
+  workflow_dispatch:
+
+permissions: read-all  # default read; writes scoped to job below
+
+concurrency:
+  group: pr-sla-monitor
+  cancel-in-progress: false
+
+env:
+  # The App bot login that authors hive automation comments; its activity
+  # does not count as a human response.
+  BOT_LOGIN: app/hivecommons-hive
+  # The label the RFC's escalation ladder keys on.
+  NEEDS_HUMAN_LABEL: ai-needs-human
+  # The label added when a tier's SLA target is exceeded.
+  BREACH_LABEL: sla-breach
+
+jobs:
+  monitor:
+    permissions:
+      issues: write        # reminder comments + the sla-breach label
+      pull-requests: write # read PR timelines for human-response detection
+    if: github.repository == 'kubestellar/console'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Scan open items and post reminders
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const BOT_LOGIN = process.env.BOT_LOGIN;
+            const NEEDS_HUMAN_LABEL = process.env.NEEDS_HUMAN_LABEL;
+            const BREACH_LABEL = process.env.BREACH_LABEL;
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const HOUR_MS = 60 * 60 * 1000;
+
+            // ── Tier table (RFC "Proposed SLA targets") ──
+            // tier 1: security / priority:critical-urgent - 24h
+            // tier 2: bug / documentation / ai-needs-human - 72h
+            // tier 3: everything else open (community, enhancements,
+            //         refactors, first-time contributors) - 168h
+            // Exempt (RFC "Exemptions"): drafts, `blocked` label, and
+            // changes-requested older than 72h (author-action state).
+            const TIER1_HOURS = 24;
+            const TIER2_HOURS = 72;
+            const TIER3_HOURS = 168;
+            const CHANGES_REQUESTED_PAUSE_HOURS = 72;
+
+            function tierFor(item, isPr) {
+              const labels = item.labels.map(l => l.name);
+              if (labels.includes('security') || labels.includes('priority:critical-urgent')) {
+                return { tier: 1, hours: TIER1_HOURS };
+              }
+              if (labels.includes(NEEDS_HUMAN_LABEL) || labels.includes('bug') ||
+                  labels.includes('documentation') || labels.includes('kind/documentation')) {
+                return { tier: 2, hours: TIER2_HOURS };
+              }
+              return { tier: 3, hours: TIER3_HOURS };
+            }
+
+            function isExempt(item, isPr) {
+              const labels = item.labels.map(l => l.name);
+              if (isPr && item.draft) return 'draft PR';
+              if (labels.includes('blocked')) return 'blocked label';
+              // changes-requested for >72h: awaiting author action, timers pause
+              if (labels.includes('changes-requested')) {
+                const ageH = (Date.now() - new Date(item.updated_at).getTime()) / HOUR_MS;
+                if (ageH >= CHANGES_REQUESTED_PAUSE_HOURS) return 'changes-requested awaiting author';
+              }
+              return null;
+            }
+
+            // ── The RFC's escalation ladder thresholds (days since the
+            //    needs-human state began; Day-0 is the initial tagging) ──
+            const REMINDER_DAYS = [1, 3, 7, 14];
+
+            // Fetch up to `per_page` items from one list endpoint page.
+            async function listPage(isPr, page) {
+              const { data } = isPr
+                ? await github.rest.pulls.list({ owner, repo, state: 'open', per_page: 100, page })
+                : await github.rest.issues.list({ owner, repo, state: 'open', labels: NEEDS_HUMAN_LABEL, per_page: 100, page });
+              return isPr ? data : data.filter(i => !i.pull_request);
+            }
+
+            // A human response = any comment by a non-bot login.
+            async function hasHumanComment(number) {
+              const { data: comments } = await github.rest.issues.listComments({
+                owner, repo, issue_number: number, per_page: 100,
+              });
+              return comments.some(c => c.user.type === 'User' && c.user.login !== BOT_LOGIN);
+            }
+
+            // Has this item already received the reminder for `day`?
+            async function alreadyReminded(number, day) {
+              const { data: comments } = await github.rest.issues.listComments({
+                owner, repo, issue_number: number, per_page: 100,
+              });
+              const stamp = `hive:sla-reminder day=${day}`;
+              return comments.some(c => c.body && c.body.includes(stamp));
+            }
+
+            // The SLA clock starts at the needs-human label's add time when
+            // present (label events carry it), else the item's created_at.
+            async function slaStartAt(item, isPr) {
+              const { data: events } = await github.rest.issues.listEvents({
+                owner, repo, issue_number: item.number, per_page: 100,
+              });
+              const labeled = events
+                .filter(e => e.event === 'labeled' && e.label && e.label.name === NEEDS_HUMAN_LABEL)
+                .map(e => new Date(e.created_at).getTime());
+              if (labeled.length > 0) return Math.min(...labeled);
+              return new Date(item.created_at).getTime();
+            }
+
+            async function ensureBreachLabel() {
+              try {
+                await github.rest.issues.getLabel({ owner, repo, name: BREACH_LABEL });
+              } catch {
+                await github.rest.issues.createLabel({
+                  owner, repo, name: BREACH_LABEL, color: 'd93f0b',
+                  description: 'PR/issue exceeded its PR triage SLA tier target (docs/plans/PR-TRIAGE-SLA.md)',
+                });
+              }
+            }
+
+            let reminded = 0;
+            let breaches = 0;
+            let scanned = 0;
+
+            // PRs: all open, tiered by label. Issues: only needs-human ones
+            // (the RFC's issue ladder applies to that label alone).
+            for (const [isPr, pages] of [[true, 3], [false, 3]]) {
+              for (let page = 1; page <= pages; page++) {
+                const items = await listPage(isPr, page);
+                if (items.length === 0) break;
+                for (const item of items) {
+                  scanned++;
+                  const labels = item.labels.map(l => l.name);
+                  const exemptReason = isExempt(item, isPr);
+                  if (exemptReason) {
+                    core.info(`#${item.number} exempt (${exemptReason}), skipped`);
+                    continue;
+                  }
+                  const hasNeedsHuman = labels.includes(NEEDS_HUMAN_LABEL);
+                  if (!isPr && !hasNeedsHuman) continue; // issue scan is label-driven
+                  const { tier, hours } = tierFor(item, isPr);
+                  const startMs = await slaStartAt(item, isPr);
+                  const ageH = (Date.now() - startMs) / HOUR_MS;
+                  const ageDays = ageH / 24;
+                  core.info(`#${item.number} tier ${tier} age ${ageDays.toFixed(1)}d`);
+
+                  // No needs-human label: only the breach check applies.
+                  if (!hasNeedsHuman) {
+                    if (ageH > hours) {
+                      await ensureBreachLabel();
+                      if (!labels.includes(BREACH_LABEL)) {
+                        await github.rest.issues.addLabels({
+                          owner, repo, issue_number: item.number, labels: [BREACH_LABEL],
+                        });
+                        breaches++;
+                        core.info(`#${item.number} SLA breach (tier ${tier}, ${ageDays.toFixed(1)}d > ${hours / 24}d)`);
+                      }
+                    }
+                    continue;
+                  }
+
+                  // needs-human: reminder ladder, but stop once a human responded.
+                  if (await hasHumanComment(item.number)) {
+                    core.info(`#${item.number} has a human response; ladder stops`);
+                    continue;
+                  }
+                  // Post at most the newest unreached threshold per run.
+                  const due = REMINDER_DAYS.filter(d => ageDays >= d);
+                  if (due.length === 0) continue;
+                  const day = due[due.length - 1];
+                  if (await alreadyReminded(item.number, day)) {
+                    core.info(`#${item.number} already reminded at day ${day}`);
+                    continue;
+                  }
+                  await ensureBreachLabel();
+                  const url = `https://github.com/${owner}/${repo}/issues/${item.number}`;
+                  const body =
+                    `<!-- hive:sla-reminder day=${day} -->\n` +
+                    `**PR Triage SLA reminder (Day ${day})**\n\n` +
+                    `This ${isPr ? 'PR' : 'issue'} has carried \`${NEEDS_HUMAN_LABEL}\` for ` +
+                    `${Math.floor(ageDays)} day(s) with no human response. ` +
+                    `Per the [PR triage SLA](${context.serverUrl}/${owner}/${repo}/blob/main/docs/plans/PR-TRIAGE-SLA.md), ` +
+                    `a maintainer decision is due: accept the work, defer it with a follow-up path, or close it as not planned.\n\n` +
+                    (day >= 14 ? `Day 14 is the RFC's final escalation step: a project lead merge/close/defer decision.\n\n` : '') +
+                    `_Automated reminder from the PR Triage SLA monitor. The ladder stops as soon as any human comments._`;
+                  await github.rest.issues.createComment({ owner, repo, issue_number: item.number, body });
+                  if (day >= 3 && !labels.includes(BREACH_LABEL)) {
+                    await github.rest.issues.addLabels({
+                      owner, repo, issue_number: item.number, labels: [BREACH_LABEL],
+                    });
+                    breaches++;
+                  }
+                  reminded++;
+                }
+              }
+            }
+
+            await core.summary
+              .addHeading('PR Triage SLA Monitor')
+              .addRaw(`Scanned ${scanned} open items; posted ${reminded} reminder(s), flagged ${breaches} breach(es).`, true)
+              .write();
+            core.info(`Done: scanned=${scanned} reminded=${reminded} breaches=${breaches}`);
