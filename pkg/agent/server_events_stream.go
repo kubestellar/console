@@ -262,6 +262,15 @@ func (s *Server) forwardEventToStellar(event sseEventSummary) {
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
+	// The ingest route sits behind the backend's /api group middleware
+	// chain, whose CSRF guard runs BEFORE JWT auth (routes_auth.go:
+	// app.Group("/api", ..., csrfGuard, jwtAuth)). A state-changing POST
+	// without the X-Requested-With header is rejected 403 before the agent
+	// token is ever compared, so the forward must carry the same CSRF
+	// header the browser API client sends (web/src/lib/api/client.ts).
+	// Same constants as the agent's own requireCSRF guard (csrf.go), which
+	// mirrors the backend's.
+	req.Header.Set("X-Requested-With", "XMLHttpRequest")
 	// The ingest route sits behind JWT auth; the shared agent token is the
 	// credential the backend accepts for exactly this service-identity
 	// path class (#25490). Without it a path fix alone would trade a silent
