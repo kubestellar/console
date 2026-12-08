@@ -105,8 +105,26 @@ infrastructure is not.
 
 ## Detection
 
-There is no automated detection today; that is the alert-coverage gap recorded
-in [`docs/SLO.md`](../SLO.md). Until a detector lands, check manually:
+The scheduled Actions-API patrol is the automated detector (issue #25210,
+landed 2026-12-08): `.github/workflows/startup-failure-patrol.yml` runs
+daily at 08:13 UTC, queries the Actions API over a 26-hour lookback via
+the regression-tested `scripts/startup-failure-patrol.mjs` (suite:
+`scripts/__tests__/startup-failure-patrol.test.mjs`, wired into
+build-gate), and files or comments on one deduplicated burst-tracking
+issue titled "Workflow failure: pull_request_target startup_failure
+burst" (label `workflow-failure`). On a clean window it posts the
+all-clear comment the tracker's close condition waits for — the patrol
+deliberately does not close the issue itself, so ending an incident
+stays a human act. A failed query reds the patrol's own job rather than
+reporting a false all-clear. The same patrol shape runs in every sibling
+repository (console-kb, homebrew-tap, console-marketplace,
+kubestellar-mcp). Its own liveness is watched: the
+`scheduled-workflow-liveness.yml` watch table carries
+`startup-failure-patrol.yml`, so a patrol that stops triggering entirely
+pages the liveness tracker. The gap recorded in
+[`docs/SLO.md`](../SLO.md) is closed for this class.
+
+For a manual check between patrol runs (or to triage a single run):
 
 ```bash
 # Every pull_request_target run of the last day, newest first
@@ -176,13 +194,13 @@ new evidence:
 2. **Watching the `pull_request`-triggered checks**: they stay green by
    definition of the class.
 
-The only viable detector demonstrated so far is a
+The only viable detector demonstrated is a
 scheduled Actions-API patrol (a cron workflow that lists recent
 `pull_request_target` runs and files an issue when it sees a streak of
 `startup_failure` with zero jobs), specified in
-kubestellar/console-kb#3980 and kubestellar/homebrew-tap#817.
-That workflow lives under `.github/workflows/` and needs a
-workflows-capable lane or a maintainer to land.
+kubestellar/console-kb#3980 and kubestellar/homebrew-tap#817 —
+and landed in this repository as `.github/workflows/startup-failure-patrol.yml`
+(issue #25210, 2026-12-08).
 
 ## Escalation
 

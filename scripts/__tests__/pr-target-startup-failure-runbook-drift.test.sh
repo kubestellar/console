@@ -265,6 +265,53 @@ else
     "add the row to docs/runbooks/README.md — an unindexed runbook is undiscoverable during triage"
 fi
 
+# --- 10. The landed patrol is recorded (Detection + SLO) -----------------------
+
+# The patrol landed 2026-12-08 (issue #25210): the runbook's Detection
+# section must name the workflow and its script, and the SLO gap entry
+# must record the landed state instead of the pending one. A revert of
+# the patrol that leaves the runbook claiming detection would be the
+# exact silent-regression shape this suite exists to prevent.
+
+if grep -q "startup-failure-patrol.yml" "$RUNBOOK" && \
+   grep -q "startup-failure-patrol.mjs" "$RUNBOOK"; then
+  pass "runbook Detection names the landed patrol workflow and script"
+else
+  fail "runbook Detection names the landed patrol workflow and script" \
+    "the startup-failure patrol landed (.github/workflows/startup-failure-patrol.yml, issue #25210); the runbook's Detection section must record it or a reader will keep checking manually"
+fi
+
+if [ -f "${REPO_ROOT}/.github/workflows/startup-failure-patrol.yml" ]; then
+  pass "the patrol workflow file exists"
+else
+  fail "the patrol workflow file exists" \
+    "the runbook and SLO record a landed patrol but .github/workflows/startup-failure-patrol.yml is missing - a revert removed the detector while its documentation stayed"
+fi
+
+if grep -q "startup-failure-patrol.yml" "$SLO"; then
+  pass "SLO gap entry records the landed patrol"
+else
+  fail "SLO gap entry records the landed patrol" \
+    "docs/SLO.md's alert-coverage-gap entry must name the landed startup-failure-patrol.yml, not stay on the pending-lane wording"
+fi
+
+# The watch-table line: a patrol that stops triggering entirely must
+# page the liveness tracker (the never-started class the liveness
+# patrol exists for). Without the line, a deleted schedule block or a
+# 60-day auto-disable silences the only detector for this class.
+LIVENESS="${REPO_ROOT}/scripts/scheduled_workflow_liveness.sh"
+if [ -f "$LIVENESS" ]; then
+  if grep -q "startup-failure-patrol.yml:Startup Failure Patrol:" "$LIVENESS"; then
+    pass "liveness watch table carries the startup-failure patrol"
+  else
+    fail "liveness watch table carries the startup-failure patrol" \
+      "scripts/scheduled_workflow_liveness.sh's WATCHED_SCHED table must carry startup-failure-patrol.yml - a patrol that stops triggering is invisible to every event-driven alert (the #25435 class)"
+  fi
+else
+  fail "liveness watch table carries the startup-failure patrol" \
+    "scripts/scheduled_workflow_liveness.sh is missing"
+fi
+
 # --- 9. The SLO gap entry exists -------------------------------------------------
 
 if grep -q "Known alert-coverage gap" "$SLO"; then
