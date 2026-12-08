@@ -14,7 +14,6 @@ const AGENT_ICON_PATH_STYLE_8: CSSProperties = { stroke: 'var(--agent-raycast)' 
 // Kagent official mark (brand purple)
 const AGENT_ICON_PATH_STYLE_9: CSSProperties = { fill: 'var(--agent-kagent)' }
 // Kagenti container-ship icon (official logo palette)
-const AGENT_ICON_RECT_STYLE_1: CSSProperties = { fill: 'var(--agent-kagenti-deck)' }
 const AGENT_ICON_RECT_STYLE_2: CSSProperties = { fill: 'var(--agent-kagenti-violet)' }
 const AGENT_ICON_RECT_STYLE_3: CSSProperties = { fill: 'var(--agent-kagenti-teal)' }
 const AGENT_ICON_RECT_STYLE_4: CSSProperties = { fill: 'var(--agent-kagenti-amber)' }
@@ -22,6 +21,8 @@ const AGENT_ICON_RECT_STYLE_5: CSSProperties = { fill: 'var(--agent-kagenti-pink
 const AGENT_ICON_RECT_STYLE_6: CSSProperties = { fill: 'var(--agent-kagenti-green)' }
 const AGENT_ICON_PATH_STYLE_10: CSSProperties = { fill: 'var(--agent-kagenti-hull)' }
 const AGENT_ICON_PATH_STYLE_11: CSSProperties = { stroke: 'var(--agent-kagenti-wave)' }
+// Kagenti ship deck (the RECT_STYLE_1 slot is taken by the cline icon)
+const AGENT_ICON_RECT_STYLE_7: CSSProperties = { fill: 'var(--agent-kagenti-deck)' }
 const AGENT_ICON_CIRCLE_STYLE_1: CSSProperties = { fill: 'var(--agent-raycast)' }
 
 
@@ -252,7 +253,7 @@ export function AgentIcon({ provider, className = 'w-5 h-5' }: AgentIconProps) {
         <svg className={className} viewBox="0 0 24 24" fill="none">
           {/* Kagenti icon - container ship on water (from official logo) */}
           <rect x="0" y="0" width="24" height="24" rx="5" className="fill-gray-800 dark:fill-gray-900" />
-          <rect x="4" y="8" width="16" height="6" rx="1" style={AGENT_ICON_RECT_STYLE_1} />
+          <rect x="4" y="8" width="16" height="6" rx="1" style={AGENT_ICON_RECT_STYLE_7} />
           {/* Containers on deck */}
           <rect x="5" y="5" width="4" height="3" rx="0.5" style={AGENT_ICON_RECT_STYLE_2} />
           <rect x="10" y="5" width="4" height="3" rx="0.5" style={AGENT_ICON_RECT_STYLE_3} />
