@@ -1941,7 +1941,8 @@
     "checkNode": "Check Node",
     "dismissPrediction": "Dismiss Prediction",
     "aiRenderErrorTitle": "Failed to load AI response",
-    "aiRenderErrorDescription": "The AI output could not be rendered safely. Try again after refreshing the analysis."
+    "aiRenderErrorDescription": "The AI output could not be rendered safely. Try again after refreshing the analysis.",
+    "toggleFindingAria": "Toggle finding details"
   },
   "paretoFrontier": {
     "allConfigurations": "All configurations",
@@ -4971,5 +4972,8 @@
     "nodes": "Nodes",
     "tooltipCpuCores": "{{value}} cores",
     "tooltipMemoryGB": "{{value}} GB"
+  },
+  "resourceCapacity": {
+    "viewTotalsAria": "View cluster, node, pod, and GPU capacity totals"
   }
 }

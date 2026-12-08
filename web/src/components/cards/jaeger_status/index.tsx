@@ -218,7 +218,7 @@ export const JaegerStatus: React.FC<CardComponentProps> = () => {
                                 <div
                                     role="button"
                                     tabIndex={0}
-                                    aria-label={t('cards:jaegerStatus.viewCollectorAria', { name: collector.name })}
+                                    aria-label={t('jaeger.viewCollectorAria', { name: collector.name })}
                                     onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
                                     key={collector.name}
                                     onClick={() => drillToNode(collector.cluster || 'all', collector.name)}

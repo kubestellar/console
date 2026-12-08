@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { DEP_CATEGORIES, getIconForKind } from '../../../lib/resourceCategories'
 import type { MonitoredResource, ResourceCategory } from '../../../types/workloadMonitor'
 
@@ -44,6 +45,7 @@ function groupByCategory(resources: MonitoredResource[]) {
 }
 
 export function WorkloadMonitorTree({ resources, onResourceClick }: TreeProps) {
+  const { t } = useTranslation('cards')
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set(DEP_CATEGORIES.map(c => c.label)))
   const groups = groupByCategory(resources)
 
@@ -97,7 +99,7 @@ export function WorkloadMonitorTree({ resources, onResourceClick }: TreeProps) {
                     <div
                       role="button"
                       tabIndex={0}
-                      aria-label={`View resource ${resource.name}`}
+                      aria-label={t('workloadMonitor.viewResourceAria', { name: resource.name })}
                       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
                       key={resource.id}
                       className="flex items-center gap-2 py-0.5 px-1 rounded hover:bg-card/30 cursor-pointer transition-colors"
