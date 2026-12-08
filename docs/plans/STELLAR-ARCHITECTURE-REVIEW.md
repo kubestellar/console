@@ -37,7 +37,7 @@ A **single-process, SQLite-backed, per-user AI operations assistant** embedded i
 | Frontend components + libs | 57 non-test files, ~8,800 lines | `web/src/components/stellar/**` |
 | Frontend tests | 50 files | same tree, `*.test.ts(x)` |
 | Supported LLM providers | 19 (ollama, openai, anthropic, groq, openrouter, together, llamacpp, lm-studio, localai, vllm, rhaiis, ramalama, claude-desktop, google-ag, goose, codex, gemini, …) | `ProviderDefaults` in `pkg/stellar/providers/openai_compat.go` |
-| Orphaned parallel layer | 508-line `pkg/services/stellar/service.go` | see §3.6 |
+| Orphaned parallel layer | 508-line `pkg/services/stellar/service.go` — removed by #25494's PR | see §3.6 |
 
 **Component map, honest version:**
 
@@ -133,6 +133,8 @@ The auto-execute decision tree (`watches_eventprocessing.go` STEP 6) is: non-cri
 ### 3.6 A 508-line orphaned service layer - LOW (dead weight, confusion cost)
 
 `pkg/services/stellar/service.go` (plus ~1,300 lines of tests) was extracted in #17697 "so handlers delegate to this service" - and no handler ever did. Zero non-test imports exist. Worse, it duplicates the handler layer's entire constant set (`MaxListLimit`, `AllowedTriggerTypes`, …) in parallel, so every future limit change must be made twice or the copies silently diverge. Delete it or wire it; the current state taxes every contributor who greps for a constant and finds two.
+
+**Resolved (2026-12-08):** deleted, source and tests, in #25494's PR (`arch/remove-stellar-service-layer`) - deletion, not wiring, per the issue's decision; the ratchet line and this audit note were updated in the same change.
 
 ### 3.7 Dead documented env var - LOW
 
