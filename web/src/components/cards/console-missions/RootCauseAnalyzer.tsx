@@ -123,7 +123,7 @@ export function RootCauseAnalyzer({
               <div
                 role="button"
                 tabIndex={0}
-                aria-label={t('cards:consoleOfflineDetection.toggleFindingAria', { defaultValue: 'Toggle finding details' })}
+                aria-label={t('cards:consoleOfflineDetection.toggleFindingAria')}
                 aria-expanded={isExpanded}
                 onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
                 className="flex items-center gap-2 min-w-0 flex-1"

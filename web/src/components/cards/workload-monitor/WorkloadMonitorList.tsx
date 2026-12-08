@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import { CheckCircle, XCircle, AlertTriangle, HelpCircle, MinusCircle } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { getIconForKind } from '../../../lib/resourceCategories'
 import type { MonitoredResource, ResourceHealthStatus } from '../../../types/workloadMonitor'
 
@@ -37,6 +38,8 @@ const CATEGORY_BADGE: Record<string, string> = {
 }
 
 export function WorkloadMonitorList({ resources, onResourceClick }: ListProps) {
+  const { t } = useTranslation('cards')
+
   if (resources.length === 0) {
     return (
       <p className="text-sm text-muted-foreground text-center py-4">
@@ -53,7 +56,7 @@ export function WorkloadMonitorList({ resources, onResourceClick }: ListProps) {
           <div
             role="button"
             tabIndex={0}
-            aria-label={`View resource ${resource.name}`}
+            aria-label={t('workloadMonitor.viewResourceAria', { name: resource.name })}
             onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
             key={resource.id}
             className="flex items-center gap-2 py-1.5 px-2 rounded-md hover:bg-card/50 cursor-pointer transition-colors border border-transparent hover:border-border/50"
