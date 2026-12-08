@@ -21,6 +21,25 @@ import {
   type CacheEntry,
 } from "./_shared/nightly-e2e";
 
+/**
+ * No-op blob store used when Netlify Blobs is unavailable (getStore throws).
+ * Every real store call site already degrades gracefully: `get` results are
+ * read inside try/catch blocks that treat a miss as "proceed to fetch", and
+ * `set` calls only warn on failure. A store whose `get` resolves null and
+ * whose `set` resolves silently makes those paths behave exactly like a
+ * cache miss instead of 502ing the whole endpoint (#25483).
+ */
+type NightlyBlobStore = ReturnType<typeof getStore>;
+
+function createNoopStore(): NightlyBlobStore {
+  // Only the get/set slice is implemented: those are the only methods the
+  // shared module calls, and each call there is individually guarded.
+  return {
+    get: () => Promise.resolve(null),
+    set: () => Promise.resolve(),
+  } as unknown as NightlyBlobStore;
+}
+
 function jsonResponse(
   body: unknown,
   status: number,
@@ -62,7 +81,15 @@ export default async (req: Request): Promise<Response> => {
     );
   }
 
-  const store = getStore(CACHE_STORE);
+  // getStore can throw when Netlify Blobs is unavailable for the site; the
+  // endpoint then serves uncached data rather than failing outright (#25483).
+  const store = (() => {
+    try {
+      return getStore(CACHE_STORE);
+    } catch {
+      return createNoopStore();
+    }
+  })();
   let staleEntry: CacheEntry | null = null;
 
   try {
