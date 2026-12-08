@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kubestellar/console/pkg/models"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestJWTAuth(t *testing.T) {
@@ -122,6 +123,9 @@ func TestJWTAuth(t *testing.T) {
 		agentApp.Post("/api/stellar/events", handler, func(c *fiber.Ctx) error {
 			assert.Equal(t, uuid.Nil, c.Locals("userID"))
 			assert.Equal(t, AgentServiceIdentity, c.Locals("githubLogin"))
+			// The unforgeable service marker (#25551): only this branch of
+			// JWTAuth may set it; identity-keyed gates check it.
+			assert.True(t, IsAgentServiceIdentity(c), "the agent-token branch must set the service-identity marker")
 			return c.SendString("ok")
 		})
 		agentApp.Post("/api/stellar/missions", handler, func(c *fiber.Ctx) error {
@@ -163,6 +167,43 @@ func TestJWTAuth(t *testing.T) {
 		badResp, err := agentApp.Test(badReq, 5000)
 		assert.NoError(t, err)
 		assert.Equal(t, 401, badResp.StatusCode)
+	})
+
+	t.Run("User JWT Claiming The Service Identity Login Gets No Service Marker (#25551)", func(t *testing.T) {
+		// The #25551 spoof: an attacker registers the GitHub username
+		// "kc-agent-service", signs in normally, and their JWT carries
+		// github_login = AgentServiceIdentity. The parsed JWT path sets
+		// the githubLogin local from the claim, so the login string alone
+		// cannot be a gate. This pins that the JWT path never sets the
+		// agent-service marker — only the shared-token branch can.
+		claims := UserClaims{
+			UserID:      uuid.New(),
+			GitHubLogin: AgentServiceIdentity, // the spoofed claim
+			Role:        models.UserRoleViewer,
+			RegisteredClaims: jwt.RegisteredClaims{
+				ID:        uuid.NewString(),
+				IssuedAt:  jwt.NewNumericDate(time.Now()),
+				ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+			},
+		}
+		signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte("test-secret"))
+		require.NoError(t, err)
+
+		spoofApp := fiber.New()
+		spoofApp.Post("/api/stellar/events", JWTAuth("test-secret", "shared-agent-token"), func(c *fiber.Ctx) error {
+			assert.Equal(t, AgentServiceIdentity, c.Locals("githubLogin"),
+				"the JWT claim legitimately lands in the githubLogin local")
+			assert.False(t, IsAgentServiceIdentity(c),
+				"a user JWT claiming the service-identity login must NOT carry the agent-service marker")
+			return c.SendString("ok")
+		})
+
+		spoofReq := httptest.NewRequest("POST", "/api/stellar/events", nil)
+		spoofReq.Host = "localhost"
+		spoofReq.Header.Set("Authorization", "Bearer "+signed)
+		spoofResp, err := spoofApp.Test(spoofReq, 5000)
+		require.NoError(t, err)
+		assert.Equal(t, 200, spoofResp.StatusCode, "the JWT itself authenticates; the gate-level rejection is pinned in the handlers suite")
 	})
 
 	t.Run("Query Param Fallback Rejected On Non-Allowlisted Stream Path (#6585)", func(t *testing.T) {
