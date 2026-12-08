@@ -1,3 +1,5 @@
+// demoData-exempt: presentational rows; demo missions are supplied by the parent
+// Missions card via useMissionsData (useDemoMode + DEMO_MISSIONS).
 import { useState, useEffect } from 'react'
 import {
   ChevronDown,

@@ -1,3 +1,5 @@
+// demoData-exempt: presentational row; the parent ClusterHealth card supplies
+// demo clusters via getDemoClusters() and forwards isDemoData.
 import { CheckCircle, WifiOff, Cpu, Loader2, ExternalLink, AlertTriangle, KeyRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { ClusterInfo } from '../../hooks/useMCP'

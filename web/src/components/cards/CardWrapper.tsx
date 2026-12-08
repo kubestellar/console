@@ -1,3 +1,5 @@
+// demoData-exempt: card composition root; demo data is supplied by each card's
+// useCached* hook via useCache()'s demoData parameter and forwarded as isDemoData.
 import { memo, Suspense } from 'react'
 import { safeLazy } from '../../lib/safeLazy'
 import { Maximize2 } from 'lucide-react'
