@@ -135,9 +135,27 @@ var agentTokenPostPaths = map[string]struct{}{
 
 // AgentServiceIdentity is the githubLogin value stamped on requests that
 // authenticated via the shared agent token on an agentTokenPostPaths route.
-// Handlers can check for it to admit the service identity where a human's
-// editor/admin role would otherwise be required.
+// It is an audit label only: gates must key on IsAgentServiceIdentity, the
+// dedicated context local only the agent-token branch below can set (#25551).
+// A user JWT can carry ANY github_login claim — including this exact string,
+// because GitHub logins are first-come-first-served and the name is not
+// reserved — so a login-string compare is a spoofable gate.
 const AgentServiceIdentity = "kc-agent-service"
+
+// agentServiceIdentityLocal is the context-local key marking a request that
+// authenticated through the shared agent token. Unlike the githubLogin
+// local, a user JWT cannot set it: ParseJWT's claims populate userID and
+// githubLogin only, so the marker is unforgeable outside the token branch.
+const agentServiceIdentityLocal = "agentServiceAuth"
+
+// IsAgentServiceIdentity reports whether the request authenticated as the
+// kc-agent service identity via the shared agent token (#25490). Gates that
+// admit the service identity (requireEditorOrAdmin) must use this, never a
+// githubLogin string compare (#25551).
+func IsAgentServiceIdentity(c *fiber.Ctx) bool {
+	marked, ok := c.Locals(agentServiceIdentityLocal).(bool)
+	return ok && marked
+}
 
 // JWTAuth creates JWT authentication middleware.
 // Token resolution order: Authorization header -> HttpOnly cookie -> _token query param (SSE only).
@@ -280,6 +298,10 @@ func JWTAuth(secret string, agentToken ...string) fiber.Handler {
 			if _, ok := agentTokenPostPaths[c.Path()]; ok {
 				c.Locals("userID", uuid.Nil)
 				c.Locals("githubLogin", AgentServiceIdentity)
+				// Unforgeable service marker: only this branch sets it, so a
+				// user JWT whose github_login claim happens to equal
+				// AgentServiceIdentity cannot pass an identity-keyed gate (#25551).
+				c.Locals(agentServiceIdentityLocal, true)
 				return c.Next()
 			}
 		}

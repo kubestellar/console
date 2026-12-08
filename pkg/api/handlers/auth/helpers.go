@@ -151,11 +151,19 @@ func requireEditorOrAdmin(c *fiber.Ctx, s store.Store) error {
 	}
 	// The kc-agent service identity (#25490) authenticates via the shared
 	// agent token rather than a user JWT, so it has no user row to look up.
-	// Admit it explicitly: it can only reach the narrow POST ingress routes
-	// the auth middleware allow-lists for the agent token, and the events it
-	// ingests are stored under the "system" user.
-	if middleware.GetGitHubLogin(c) == middleware.AgentServiceIdentity {
+	// Admit it on the dedicated unforgeable marker the agent-token branch
+	// sets — never on the githubLogin string, which a user JWT can claim
+	// with any value including "kc-agent-service" (GitHub logins are
+	// first-come-first-served and unreserved, #25551).
+	if middleware.IsAgentServiceIdentity(c) {
 		return nil
+	}
+	// Belt and braces (#25551): a JWT whose github_login claim equals the
+	// service identity string without the agent-token marker is exactly the
+	// spoof the marker exists to stop; reject it rather than falling through
+	// to a user lookup that would 500 on the nil UUID and mask the attempt.
+	if middleware.GetGitHubLogin(c) == middleware.AgentServiceIdentity {
+		return fiber.NewError(fiber.StatusForbidden, "Service identity is reserved for agent-token authentication")
 	}
 	userID := middleware.GetUserID(c)
 	user, err := s.GetUser(c.UserContext(), userID)
