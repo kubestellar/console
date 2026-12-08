@@ -173,7 +173,8 @@ adoption-metrics-ga4.yml:Adoption Metrics GA4 Refresh:168:36
 issue-labels-allowlist-refresh.yml:Issue Labels Allowlist Refresh:168:36
 startup-failure-patrol.yml:Startup Failure Patrol:24:36
 pr-sla-monitor.yml:PR Triage SLA Monitor:24:36
-pr-triage-report.yml:PR Triage Report:168:36'
+pr-triage-report.yml:PR Triage Report:168:36
+stellar-ga-criterion1-verify.yml:Stellar GA Criterion 1 Verify:168:36'
 
     late_count=0
     while IFS=':' read -r wf_file wf_name period_h grace_h; do
