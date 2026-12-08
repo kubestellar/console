@@ -66,6 +66,12 @@ summary() {
 SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 SUT="${SCRIPT_DIR}/check-test-coverage.sh"
 
+# Per-suite dir for the reports the SUT writes (one per sandboxed test, so
+# assertions can read them after run_in_sandbox deletes its sandbox).
+SUITE_TMPDIR="$(mktemp -d "${TMPDIR:-/tmp}/cov-suite-XXXXXX")"
+SUITE_SEQ=0
+trap 'rm -rf "$SUITE_TMPDIR"' EXIT
+
 # ============================================================================
 # Helper: run a test case inside an isolated temp git repo
 #
@@ -86,8 +92,17 @@ run_in_sandbox() {
   local body
   body=$(cat)  # read heredoc from stdin
 
-  # Clean up potential existing report to prevent cross-test contamination in CI
-  rm -f /tmp/test-coverage-gaps.md
+  # Point the SUT at a suite-local report path (exported: the SUT runs as
+  # a child bash). The SUT default is the shared /tmp/test-coverage-gaps.md,
+  # which collides between concurrent checkouts on a shared runner (two
+  # builds of this repo on one host would otherwise delete and overwrite
+  # each other's report mid-run); this suite runs in the shared build-gate
+  # job, so the report lives under the suite's own mktemp dir (outliving
+  # the sandbox, since assertions read it after run_in_sandbox returns)
+  # and every report read below uses it.
+  export TEST_COVERAGE_REPORT="$SUITE_TMPDIR/report-$SUITE_SEQ.md"
+  SUITE_SEQ=$((SUITE_SEQ + 1))
+  rm -f "$TEST_COVERAGE_REPORT"
 
   # Run the test body in a subshell so cd never leaks, capturing both stdout and stderr
   OUTPUT=$(
@@ -142,7 +157,7 @@ bash "$SUT" "HEAD~1" 2>&1
 BODY
 if [ "$SANDBOX_EXIT" -eq 0 ] && echo "$OUTPUT" | grep -q "gap_count=1"; then
   # Verify the report mentions the file
-  if [ -f "/tmp/test-coverage-gaps.md" ] && grep -q "useBar" "/tmp/test-coverage-gaps.md"; then
+  if [ -f "$TEST_COVERAGE_REPORT" ] && grep -q "useBar" "$TEST_COVERAGE_REPORT"; then
     pass "reports gap_count>0 and filename when source file has no test"
   else
     fail "reports gap_count>0 and filename when source file has no test" "report does not mention useBar"
@@ -159,7 +174,7 @@ git add . && git commit -q -m "add component without test"
 bash "$SUT" "HEAD~1" 2>&1
 BODY
 if echo "$OUTPUT" | grep -q "gap_count=1"; then
-  if [ -f "/tmp/test-coverage-gaps.md" ] && grep -q "MyCard" "/tmp/test-coverage-gaps.md"; then
+  if [ -f "$TEST_COVERAGE_REPORT" ] && grep -q "MyCard" "$TEST_COVERAGE_REPORT"; then
     pass "reports component gap when new .tsx has no test"
   else
     fail "reports component gap when new .tsx has no test" "report does not mention MyCard"
@@ -231,7 +246,7 @@ echo "export function useMissing() {}" > web/src/hooks/useMissing.ts
 git add . && git commit -q -m "add missing hook"
 bash "$SUT" "HEAD~1" > /dev/null 2>&1
 BODY
-if [ -f "/tmp/test-coverage-gaps.md" ] && grep -q "Test Coverage Gaps" "/tmp/test-coverage-gaps.md" && grep -q "Suggested test location" "/tmp/test-coverage-gaps.md"; then
+if [ -f "$TEST_COVERAGE_REPORT" ] && grep -q "Test Coverage Gaps" "$TEST_COVERAGE_REPORT" && grep -q "Suggested test location" "$TEST_COVERAGE_REPORT"; then
   pass "generates valid markdown report with table headers when gaps exist"
 else
   fail "generates valid markdown report with table headers when gaps exist" "report missing expected markdown structure"
@@ -245,7 +260,7 @@ echo "test('useGood')" > web/src/hooks/__tests__/useGood.test.ts
 git add . && git commit -q -m "covered hook"
 bash "$SUT" "HEAD~1" > /dev/null 2>&1
 BODY
-if [ -f "/tmp/test-coverage-gaps.md" ] && grep -q "Test Coverage Check" "/tmp/test-coverage-gaps.md" && grep -q "All new source files" "/tmp/test-coverage-gaps.md"; then
+if [ -f "$TEST_COVERAGE_REPORT" ] && grep -q "Test Coverage Check" "$TEST_COVERAGE_REPORT" && grep -q "All new source files" "$TEST_COVERAGE_REPORT"; then
   pass "generates success markdown when no gaps"
 else
   fail "generates success markdown when no gaps" "report should show success message"
@@ -286,11 +301,10 @@ HOSTILE_REPORT="$HOSTILE_SANDBOX/report.md"
   printf 'export function usePipe() {}\n' > "web/src/hooks/$EVIL_HOOK"
   git add .
   git commit -q -m "add hostile names"
-  # Point the renderer's fixed report path at the sandbox so this test
-  # reads its own report rather than the shared /tmp file other tests use.
-  sed "s|REPORT=\"/tmp/test-coverage-gaps.md\"|REPORT=\"$HOSTILE_REPORT\"|" \
-    scripts/check-test-coverage.sh > scripts/check-test-coverage-local.sh
-  bash scripts/check-test-coverage-local.sh "HEAD~1" > /dev/null 2>&1
+  # The SUT copies the report path from the environment (TEST_COVERAGE_REPORT,
+  # inherited from run_in_sandbox above); point it at this test's own file.
+  TEST_COVERAGE_REPORT="$HOSTILE_REPORT" \
+    bash scripts/check-test-coverage.sh "HEAD~1" > /dev/null 2>&1
 )
 if [ -f "$HOSTILE_REPORT" ] \
    && grep -q 'evil&#96;&#91;n&#93;(evil.example)&lt;b&gt;.tsx' "$HOSTILE_REPORT" \

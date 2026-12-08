@@ -9,7 +9,7 @@
 #   ./scripts/check-test-coverage.sh <BASE>   # custom base ref / SHA
 #
 # Output:
-#   /tmp/test-coverage-gaps.md — markdown report (always written)
+#   $TEST_COVERAGE_REPORT (default /tmp/test-coverage-gaps.md) — markdown report (always written)
 #   stdout                      — gap_count=N  (read by the workflow)
 #   Exit code: 0 always — informational only, never blocks CI.
 #
@@ -29,7 +29,7 @@ set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib_md_escape.sh"
 
 BASE_REF="${1:-origin/main}"
-REPORT="/tmp/test-coverage-gaps.md"
+REPORT="${TEST_COVERAGE_REPORT:-/tmp/test-coverage-gaps.md}"
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 
 cd "$REPO_ROOT"
