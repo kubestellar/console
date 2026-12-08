@@ -23,6 +23,10 @@ CNCF incubation requires demonstrable evidence of adoption, production usage, an
 > its scheduled trigger (`adoption-metrics-monthly.yml`) is unlanded
 > (#25288's folded workflows-lane spec), so every GA4-defined row below still
 > reads `_TBD_` — the collectors that would fill them have never executed.
+> (The collector's test suite does run in CI — `pre-merge-gate.yml`'s
+> repo-script suites step runs `scripts/__tests__/collect-adoption-metrics-ga4.test.mjs`
+> on every PR — but a passing suite pins the collector's logic, not a
+> collection run; only an executed workflow fills a `_TBD_` row.)
 > Run it manually with `GA4_SERVICE_ACCOUNT_KEY` + `GA4_PROPERTY_ID` set (a
 > `workflow_dispatch` once the workflow lands, or
 > `node scripts/collect-adoption-metrics-ga4.mjs --dry-run` locally).** The
@@ -275,7 +279,7 @@ The KubeStellar Marketplace provides guided install missions for CNCF and open-s
 |--------|--------|-------|-----------|
 | Marketplace installs | Last 30 days | _TBD_ | `ksc_marketplace_install` |
 | Marketplace install failures | Last 30 days | _TBD_ | `ksc_marketplace_install_failed` |
-| Marketplace items viewed | Last 30 days | _TBD_ | `ksc_marketplace_item_viewed` |
+| Marketplace items viewed | Last 30 days | n/a (no emitter: the marketplace grid has no item-detail view, so no "viewed" moment exists to count; `emitMarketplaceItemViewed` is exported but unwired) | `ksc_marketplace_item_viewed` |
 | Marketplace reviews submitted | Last 30 days | _TBD_ | `ksc_marketplace_review_submitted` |
 
 ### Adoption by Upstream Projects
@@ -376,7 +380,7 @@ Where possible, metrics should be collected via automated scripts:
 
 ### GA4 Event Inventory
 
-Every `ksc_*` event referenced in this document is emitted by the console frontend; the emitters live in `web/src/lib/analytics-events/`. When pulling numbers from the GA4 property, filter by event name and (where noted) the parameter named in the table row:
+Every `ksc_*` event referenced in this document is emitted by the console frontend, with one exception named in its own row below (`ksc_marketplace_item_viewed`, whose emitter is unwired); the emitters live in `web/src/lib/analytics-events/`. When pulling numbers from the GA4 property, filter by event name and (where noted) the parameter named in the table row:
 
 | Event | Emitter file | Purpose |
 |-------|--------------|---------|
@@ -391,7 +395,7 @@ Every `ksc_*` event referenced in this document is emitted by the console fronte
 | `ksc_fixer_link_copied` | `missions.ts` | KB fixer share link copied |
 | `ksc_marketplace_install` | `marketplace.ts` | Marketplace item installed (`item_type`, `item_name`) |
 | `ksc_marketplace_install_failed` | `marketplace.ts` | Marketplace install failed |
-| `ksc_marketplace_item_viewed` | `marketplace.ts` | Marketplace item viewed |
+| `ksc_marketplace_item_viewed` | `marketplace.ts` | Marketplace item viewed (**no live emitter**): `emitMarketplaceItemViewed` has never been called from a component (the marketplace grid has no item-detail surface); queries against it return nothing and must not be read as zero engagement |
 | `ksc_marketplace_review_submitted` | `marketplace.ts` | Marketplace review submitted |
 | `ksc_dashboard_loaded` | `dashboard.ts` | Console dashboard rendered (`dashboard_id`, `card_count`, `is_custom`); one per load, held until the analytics interaction gate opens so direct landings count |
 | `ksc_chat_session_started` | `agent.ts` | AI chat conversation initiated (`surface`, `provider`); one per conversation. `provider` is the provider in use on the Stellar panel; the card chats have no provider selection and send the placeholder `card` |

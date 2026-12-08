@@ -35,8 +35,7 @@ rotation: []
 overrides: []
 
 # Used when no rotation entry covers the date. Mirrors OWNERS approvers.
+# 2026-12-08: trimmed to the active approvers per the issue #25304 ruling
+# (emeritus move); re-confirmation restores an entry here together with OWNERS.
 fallback:
   - clubanderson
-  - eeshaanSA
-  - MikeSpreitzer
-  - nupurshivani

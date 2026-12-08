@@ -85,6 +85,59 @@ jobs:
           node --test scripts/__tests__/touch-target-scan.test.mjs
           bash scripts/__tests__/knip-gate-membership.test.sh
 
+      - name: Check script-suite wiring ratchet
+        # Fails when a NEW scripts/__tests__ suite is referenced by no
+        # workflow (a suite nothing runs is a guard that guards nothing:
+        # five drift suites landed unwired 2026-12-04..05, and the class
+        # kept producing - ten more landed unwired in the two days after
+        # the ratchet itself landed, all green, none executed). This step
+        # is the enforcement point: build-gate has no paths filter, so it
+        # runs on every PR, including a suite-only PR. The unwired
+        # backlog is allowlisted and reported as a warning; a stale
+        # allowlist entry fails, so the backlog only shrinks. --strict
+        # (also failing any allowlisted-but-unwired suite) because the
+        # backlog is now empty: the allowlist cannot be repopulated
+        # without failing CI, per section C of the option-A spec.
+        run: bash scripts/check-script-suite-wiring.sh --strict
+
+      - name: Run repo-script test suites (wiring backlog)
+        # The scripts/__tests__ suites the wiring ratchet allowlisted
+        # before this step landed (console#25292 option A), run here so
+        # "allowlisted" never again means "runs only on machines of
+        # people who remember it exists". ~13s total
+        # on a 40-min job; bash/grep/find and python3 are on the runner,
+        # node --test needs no web/ install. check-test-coverage.test.sh
+        # runs here too: its SUT and suite now take the report path from
+        # $TEST_COVERAGE_REPORT (suite-local mktemp), removing the shared
+        # /tmp/test-coverage-gaps.md collision that kept it out.
+        run: |
+          bash scripts/__tests__/adoption-metrics-doc-honesty.test.sh
+          bash scripts/__tests__/bot-roundtrip-failure-issue-drift.test.sh
+          bash scripts/__tests__/console-live-promote-runbook-drift.test.sh
+          bash scripts/__tests__/dashboard-alert-coverage-drift.test.sh
+          bash scripts/__tests__/db-quarantine-prune.test.sh
+          bash scripts/__tests__/deploy-checksum-drift.test.sh
+          bash scripts/__tests__/issue-labels.test.sh
+          bash scripts/__tests__/kb-query-gap-tracker.test.sh
+          bash scripts/__tests__/lib_md_escape.test.sh
+          bash scripts/__tests__/lint-dashboards.test.sh
+          bash scripts/__tests__/nightly-compare.test.sh
+          bash scripts/__tests__/pr-target-startup-failure-runbook-drift.test.sh
+          bash scripts/__tests__/check-release-changelog.test.sh
+          bash scripts/__tests__/check-script-suite-wiring.test.sh
+          bash scripts/__tests__/check-test-coverage.test.sh
+          bash scripts/__tests__/npx-pin-regression.test.sh
+          node --test scripts/__tests__/aria-a11y-scan.test.mjs \
+                      scripts/__tests__/assemble-changelog.test.mjs \
+                      scripts/__tests__/check-locale-coverage.test.mjs \
+                      scripts/__tests__/collect-adoption-metrics-ga4.test.mjs \
+                      scripts/__tests__/consoleconfiguration-crd-contract.test.mjs \
+                      scripts/__tests__/gen-rewards-types.test.mjs \
+                      scripts/__tests__/keyboard-a11y-scan.test.mjs \
+                      scripts/__tests__/perf-regression-helpers.test.mjs
+          python3 scripts/__tests__/auto-qa-console-errors.test.py
+          python3 scripts/__tests__/check-api-list-pagination.test.py
+
       - name: Frontend test (gate subset)
         working-directory: web
         # Dirs excluded because they contain vi.resetModules() in beforeEach(), which resets

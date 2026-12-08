@@ -10,7 +10,9 @@ DO NOT REPORT SECURITY VULNERABILITIES DIRECTLY TO THESE NAMES, SEND INFORMATION
 TO [kubestellar-security-announce@googlegroups.com](mailto:kubestellar-security-announce@googlegroups.com)
 
 clubanderson<br/>
-eeshaanSA<br/>
-MikeSpreitzer<br/>
-nupurshivani<br/>
+<!-- 2026-12-08: eeshaanSA, MikeSpreitzer, and nupurshivani removed per the
+     issue #25304 ruling (option A), which keeps an emeritus maintainer in
+     SECURITY_CONTACTS only if they re-confirm; none has re-confirmed. They can
+     be re-added here on re-confirmation to the Maintainer Committee, the same
+     path that restores the OWNERS entry. -->
 <!--security-contacts-end-->
