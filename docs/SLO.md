@@ -133,11 +133,16 @@ GitHub never dispatches `workflow_run` for a `startup_failure` source (the
 landed console-kb arm saw 98 of 98 source completions on 2026-12-04 and
 fired zero alerts), so a watch-list addition alone is dead on arrival. The
 viable detector is a scheduled Actions-API patrol, specified in
-kubestellar/console-kb#3980 and kubestellar/homebrew-tap#817 and pending a
-workflows-capable lane. Until it lands, detection is the manual check in
-[`runbooks/pr-target-startup-failure.md`](runbooks/pr-target-startup-failure.md);
-the incident itself is parked with the owner on #25210. No SLO row is
-proposed for this class while no detector exists to measure it.
+kubestellar/console-kb#3980 and kubestellar/homebrew-tap#817 — and landed
+in this repository on 2026-12-08 as
+`.github/workflows/startup-failure-patrol.yml` (issue #25210): daily
+08:13 UTC, 26-hour lookback, one deduplicated burst-tracking issue, a
+clean-window all-clear comment, and a structured outcome record on every
+exit path. The gap is closed for this class; the manual check in
+[`runbooks/pr-target-startup-failure.md`](runbooks/pr-target-startup-failure.md)
+remains the between-runs audit. The incident itself is parked with the
+owner on #25210. No SLO row is proposed for this class: the patrol's
+`PATROL_SUMMARY` record (status/run_count per run) is the measurement.
 
 This guidance is informational only — it does not add an exporter, dashboard,
 or external data flow to this repository.

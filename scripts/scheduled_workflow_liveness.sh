@@ -171,6 +171,7 @@ coverage-weekly-review.yml:Weekly Coverage Review:168:36
 ga4-error-regression.yml:GA4 Error Rate Regression:168:36
 adoption-metrics-ga4.yml:Adoption Metrics GA4 Refresh:168:36
 issue-labels-allowlist-refresh.yml:Issue Labels Allowlist Refresh:168:36
+startup-failure-patrol.yml:Startup Failure Patrol:24:36
 pr-sla-monitor.yml:PR Triage SLA Monitor:24:36
 pr-triage-report.yml:PR Triage Report:168:36'
 

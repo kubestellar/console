@@ -30,6 +30,7 @@ import {
   firstMetric,
   rankByCount,
   renderRankedList,
+  mdEscapeField,
   renderDuration,
   pct,
   weightedParamAverage,
@@ -152,6 +153,56 @@ test('renderRankedList formats entries and returns null for an empty list', () =
     renderRankedList([{ key: 'deploy-workload', count: 42 }, { key: 'install-cncf', count: 3 }]),
     'deploy-workload (42), install-cncf (3)',
   )
+})
+
+test('renderRankedList escapes hostile GA4 dimension keys (#25553, red-first)', () => {
+  // The ranked-list keys are client-controlled strings (pagePath and
+  // customEvent:<param> values the browser emitters send). A hostile
+  // fixer title or crafted event parameter must render entity-escaped:
+  // no live link syntax, no raw HTML, no code-span break-out, no row
+  // split. Verified red on pristine main: the key rendered verbatim.
+  const hostile = 'evil`[x](https://evil.example)<b>|pipe'
+  const rendered = renderRankedList([{ key: hostile, count: 7 }])
+  assert.ok(!rendered.includes('[x]'), 'bracketed link text must not survive')
+  assert.ok(!rendered.includes('](https:'), 'markdown link syntax must not survive')
+  assert.ok(!rendered.includes('<b>'), 'raw HTML must not survive')
+  assert.ok(!rendered.includes('`'), 'backtick must not survive (code-span break-out)')
+  assert.ok(rendered.includes('\\|pipe'), 'a pipe is backslash-escaped so the row cannot split')
+  // The reader still sees the original characters: entities render literally.
+  assert.ok(rendered.includes('&#96;') && rendered.includes('&lt;b&gt;'), 'entity escapes present')
+  assert.equal(mdEscapeField('plain-value'), 'plain-value', 'benign keys pass through byte-identical')
+})
+
+test('mdEscapeField pins the entity table and ordering', () => {
+  assert.equal(mdEscapeField('&'), '&amp;')
+  assert.equal(mdEscapeField('<'), '&lt;')
+  assert.equal(mdEscapeField('>'), '&gt;')
+  assert.equal(mdEscapeField('`'), '&#96;')
+  assert.equal(mdEscapeField('['), '&#91;')
+  assert.equal(mdEscapeField(']'), '&#93;')
+  assert.equal(mdEscapeField('|'), '\\|')
+  // Backslash doubles first so an escaped pipe cannot be un-escaped.
+  assert.equal(mdEscapeField('\\|'), '\\\\\\|')
+  assert.equal(mdEscapeField('a&<b>[c]`d|'), 'a&amp;&lt;b&gt;&#91;c&#93;&#96;d\\|')
+})
+
+test('applyGa4Snapshot escapes hostile ranked keys into the table cell (#25553)', () => {
+  const hostile = 'evil`[x](https://evil.example)<b>'
+  const snapshot = {
+    ...fullSnapshot,
+    kb: { ...fullSnapshot.kb, topFixers: [{ key: hostile, count: 9 }] },
+  }
+  const { text, changes } = applyGa4Snapshot(metricsDoc, snapshot)
+  assert.ok(changes.includes('Top imported fixers (top 5)'))
+  const row = text.split('\n').find((l) => l.startsWith('| Top imported fixers'))
+  assert.ok(row, 'the row exists')
+  assert.ok(!row.includes('](https:'), 'no live link syntax in the committed doc')
+  assert.ok(!row.includes('<b>'), 'no raw HTML in the committed doc')
+  // The value cell is column 3 of the row (the row's trailing column is
+  // the GA4 event name, which may legitimately carry backticks).
+  const cell = row.split('|')[3] ?? ''
+  assert.ok(!cell.includes('`'), 'no backtick in the rendered value cell')
+  assert.ok(cell.includes('&#96;') && cell.includes('&lt;b&gt;'), 'entity escapes in the value cell')
 })
 
 test('renderDuration formats seconds, minutes and hours', () => {
