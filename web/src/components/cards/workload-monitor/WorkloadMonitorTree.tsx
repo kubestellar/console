@@ -97,6 +97,7 @@ export function WorkloadMonitorTree({ resources, onResourceClick }: TreeProps) {
                     <div
                       role="button"
                       tabIndex={0}
+                      aria-label={`View resource ${resource.name}`}
                       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
                       key={resource.id}
                       className="flex items-center gap-2 py-0.5 px-1 rounded hover:bg-card/30 cursor-pointer transition-colors"

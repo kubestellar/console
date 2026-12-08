@@ -163,6 +163,7 @@ export function ProgressToast({
                 </span>
                 <button
                   onClick={onDismissUpdateToast}
+                  aria-label={t('common:common.dismiss')}
                   className={cn('shrink-0 rounded p-2 hover:bg-secondary/50', TOUCH_TARGET_SIZE_CLASS)}
                 >
                   <X className="w-3 h-3" />

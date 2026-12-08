@@ -32,6 +32,7 @@ export function CardShell({ title, icon: Icon, children, onClick }: {
     <div
       role="button"
       tabIndex={0}
+      aria-label={typeof title === 'string' ? title : undefined}
       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
       className={`h-full flex flex-col ${onClick ? 'cursor-pointer hover:bg-secondary transition-colors min-h-11 min-w-11' : ''}`}
       onClick={onClick}

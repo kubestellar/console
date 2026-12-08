@@ -54,6 +54,7 @@ export function OPAPoliciesTab({
           <div
             role="button"
             tabIndex={0}
+            aria-label={t('cards:opaPolicies.editPolicyAria', { name: policy.name })}
             onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
             key={policy.name}
             onClick={() => onEditYaml(policy)}

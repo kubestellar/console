@@ -274,6 +274,7 @@ export function BuildpacksStatus({ config }: BuildpacksStatusProps) {
             <div key={`${build.cluster}-${build.namespace}-${build.name}`}
               role="button"
               tabIndex={0}
+              aria-label={t('cards:buildpacksStatus.viewBuildDetailsAria', { name: build.name })}
               onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
               onClick={() =>
                 drillToBuildpack(build.cluster || '',

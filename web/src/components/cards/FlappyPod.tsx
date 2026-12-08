@@ -310,6 +310,7 @@ export function FlappyPod(_props: CardComponentProps) {
       <div
         role="button"
         tabIndex={0}
+        aria-label="Flappy Pod game area"
         onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
         className={`flex-1 flex items-center justify-center relative ${isExpanded ? 'min-h-0' : ''}`}
         onClick={handleClick}
@@ -328,6 +329,7 @@ export function FlappyPod(_props: CardComponentProps) {
             className="absolute inset-0 bg-background/90 flex items-center justify-center rounded-lg cursor-pointer backdrop-blur-sm"
             role="button"
             tabIndex={0}
+            aria-label="Start Flappy Pod game"
             onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
             onClick={handleClick}
           >

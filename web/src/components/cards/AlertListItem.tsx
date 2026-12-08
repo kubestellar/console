@@ -183,7 +183,7 @@ export function AlertListItem({
         </div>
       </div>
 
-      {/* Quick Actions — outside the role="button" region to avoid nested interactive elements */}
+      {/* Quick Actions — outside the interactive info region to avoid nested interactive elements */}
       <div className={cn(LAYOUTS.CENTER_GAP_2, 'mt-2 pt-2 border-t border-border/30')}>
         {/* Snooze button */}
         <div className="relative" ref={snoozeRef}>

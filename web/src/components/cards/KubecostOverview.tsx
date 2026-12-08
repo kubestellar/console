@@ -140,6 +140,7 @@ export function KubecostOverview({ config: _config }: KubecostOverviewProps) {
             <div
               role="button"
               tabIndex={0}
+              aria-label={t('cards:kubecostOverview.viewRecommendationAria', { description: rec.description })}
               onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
               key={i}
               onClick={() => drillToCost('all', {

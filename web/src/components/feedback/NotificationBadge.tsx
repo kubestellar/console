@@ -64,6 +64,7 @@ export function NotificationBadge() {
     return (
       <button
         className="relative p-2 rounded-lg text-muted-foreground"
+        aria-label="Notifications"
         disabled
       >
         <Bell className="w-5 h-5" />

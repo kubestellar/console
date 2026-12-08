@@ -64,6 +64,7 @@ export function RBACListItem({ item, activeTab, isFetching, onClick }: RBACListI
     <div
       role="button"
       tabIndex={0}
+      aria-label={t('cards:namespaceRBAC.selectItemAria', { item: item.name })}
       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
       onClick={onClick}
       className={`p-3 rounded-lg bg-secondary/30 hover:bg-secondary/50 cursor-pointer transition-colors group ${isFetching ? 'opacity-50' : ''}`}

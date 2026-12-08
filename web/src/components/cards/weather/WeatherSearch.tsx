@@ -216,6 +216,7 @@ export function WeatherSearch({
                 <div
                   role="button"
                   tabIndex={0}
+                  aria-label={t('weather.loadLocationAria', { location: location.name })}
                   onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
                   key={location.id}
                   className={`flex items-center gap-2 p-2 rounded-lg transition-colors cursor-pointer ${
