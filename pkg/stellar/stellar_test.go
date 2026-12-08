@@ -98,7 +98,6 @@ func TestTypesCanBeInstantiated(t *testing.T) {
 					Tags:        []string{"crashloop", "deployment"},
 					Importance:  5,
 					IncidentID:  "incident-1",
-					Embedding:   []byte{1, 2, 3},
 					MissionID:   "mission-1",
 					ExecutionID: "exec-1",
 					ExpiresAt:   &later,
