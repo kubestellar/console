@@ -3,6 +3,10 @@ import type { ClusterContext } from '../../lib/missions/clusterContext'
 import { matchMissionsToCluster } from '../../lib/missions/matcher'
 import type { MissionExport, MissionMatch } from '../../lib/missions/types'
 import {
+  emitFixerSearchStarted,
+  emitFixerSearchCompleted,
+} from '../../lib/analytics'
+import {
   missionCache,
   getCachedRecommendations,
   setCachedRecommendations,
@@ -39,9 +43,19 @@ export function useMissionRecommendations(isOpen: boolean, clusterContext: Clust
   })
   const [tokenError] = useState<'rate_limited' | 'token_invalid' | null>(null)
   const [hasCluster, setHasCluster] = useState(false)
+  // One ksc_fixer_search / ksc_fixer_search_done pair per browser session:
+  // the scan event the adoption-metrics "Fixer searches run" row counts. The
+  // listener below can fire many times as the cache fills, so a ref keeps
+  // the pair singular (the pre-#1550 scan fired both exactly once too).
+  const searchEventFiredRef = useRef(false)
 
   useEffect(() => {
-    if (!isOpen) return
+    if (!isOpen) {
+      // MissionBrowser stays mounted while closed (it renders null), so the
+      // next open must be able to fire the search pair again.
+      searchEventFiredRef.current = false
+      return
+    }
 
     const updateRecommendations = () => {
       const allMissions = [...missionCache.fixes]
@@ -51,6 +65,12 @@ export function useMissionRecommendations(isOpen: boolean, clusterContext: Clust
           setSearchProgress({ step: 'Scanning', detail: 'Loading fixes...', found: 0, scanned: 0 })
         }
         return
+      }
+
+      if (!searchEventFiredRef.current) {
+        searchEventFiredRef.current = true
+        emitFixerSearchStarted(Boolean(clusterContextRef.current))
+        emitFixerSearchCompleted(allMissions.length, allMissions.length)
       }
 
       const cached = getCachedRecommendations(clusterContextRef.current)

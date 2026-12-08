@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook, act, waitFor } from '@testing-library/react'
+import { renderHook, act } from '@testing-library/react'
 import type { MissionExport, MissionMatch } from '../../../lib/missions/types'
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
@@ -28,6 +28,16 @@ vi.mock('../browser', () => ({
 
 vi.mock('../../../lib/missions/matcher', () => ({
   matchMissionsToCluster: mockMatchMissionsToCluster,
+}))
+
+const { mockEmitFixerSearchStarted, mockEmitFixerSearchCompleted } = vi.hoisted(() => ({
+  mockEmitFixerSearchStarted: vi.fn(),
+  mockEmitFixerSearchCompleted: vi.fn(),
+}))
+
+vi.mock('../../../lib/analytics', () => ({
+  emitFixerSearchStarted: mockEmitFixerSearchStarted,
+  emitFixerSearchCompleted: mockEmitFixerSearchCompleted,
 }))
 
 import { useMissionRecommendations } from '../useMissionRecommendations'
@@ -64,6 +74,60 @@ describe('useMissionRecommendations', () => {
     mockMissionCache.listeners = new Set()
     mockGetCachedRecommendations.mockReturnValue(null)
     mockMatchMissionsToCluster.mockReturnValue([])
+  })
+
+  // ── fixer search GA4 events (adoption-metrics "Fixer searches run") ──────
+
+  it('fires the fixer search event pair once when fixes arrive with the browser open', () => {
+    mockMissionCache.fixes = [FIXER, FIXER2]
+    mockMissionCache.fixesDone = true
+    renderHook(() => useMissionRecommendations(true, null))
+    expect(mockEmitFixerSearchStarted).toHaveBeenCalledTimes(1)
+    expect(mockEmitFixerSearchStarted).toHaveBeenCalledWith(false)
+    expect(mockEmitFixerSearchCompleted).toHaveBeenCalledTimes(1)
+    expect(mockEmitFixerSearchCompleted).toHaveBeenCalledWith(2, 2)
+  })
+
+  it('passes the cluster connection state to the search-started event', () => {
+    mockMissionCache.fixes = [FIXER]
+    const cluster = { name: 'prod-cluster', resources: [], issues: [], labels: {} } as ClusterContext
+    renderHook(() => useMissionRecommendations(true, cluster))
+    expect(mockEmitFixerSearchStarted).toHaveBeenCalledWith(true)
+  })
+
+  it('does not duplicate the pair when the cache listener fires again', () => {
+    mockMissionCache.fixes = [FIXER]
+    renderHook(() => useMissionRecommendations(true, null))
+    act(() => {
+      mockMissionCache.listeners.forEach((listener) => listener())
+    })
+    expect(mockEmitFixerSearchStarted).toHaveBeenCalledTimes(1)
+    expect(mockEmitFixerSearchCompleted).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not fire the pair while fixes are still loading', () => {
+    mockMissionCache.fixes = []
+    mockMissionCache.fixesDone = false
+    renderHook(() => useMissionRecommendations(true, null))
+    expect(mockEmitFixerSearchStarted).not.toHaveBeenCalled()
+    expect(mockEmitFixerSearchCompleted).not.toHaveBeenCalled()
+  })
+
+  it('does not fire the pair when the browser is closed', () => {
+    mockMissionCache.fixes = [FIXER]
+    renderHook(() => useMissionRecommendations(false, null))
+    expect(mockEmitFixerSearchStarted).not.toHaveBeenCalled()
+    expect(mockEmitFixerSearchCompleted).not.toHaveBeenCalled()
+  })
+
+  it('fires the pair again after a close/reopen cycle (one pair per browser session)', () => {
+    mockMissionCache.fixes = [FIXER]
+    const first = renderHook(({ open }) => useMissionRecommendations(open, null), { initialProps: { open: true } })
+    expect(mockEmitFixerSearchStarted).toHaveBeenCalledTimes(1)
+    first.rerender({ open: false })
+    first.rerender({ open: true })
+    expect(mockEmitFixerSearchStarted).toHaveBeenCalledTimes(2)
+    expect(mockEmitFixerSearchCompleted).toHaveBeenCalledTimes(2)
   })
 
   // ── isOpen=false guard ─────────────────────────────────────────────────────
