@@ -5,6 +5,20 @@ import { useDropdownKeyNav } from '../../hooks/useDropdownKeyNav'
 
 const LANGUAGE_MENU_SELECTOR = 'button:not([disabled])'
 
+/**
+ * Keys the language submenu handles itself. All of them stop propagation so
+ * the enclosing profile dropdown's roving-focus handler does not move focus
+ * out of the submenu while it is open (ArrowDown/Home/End were bubbling to
+ * it and pulling focus to the dropdown item below the submenu).
+ */
+const LANGUAGE_MENU_NAV_KEYS = new Set([
+  'ArrowDown',
+  'ArrowUp',
+  'Home',
+  'End',
+  'Escape',
+])
+
 interface OrgSwitcherProps {
   activeLanguageCode: string
   currentLanguage: (typeof languages)[number]
@@ -65,8 +79,10 @@ export function OrgSwitcher({
           aria-label={languageLabel}
           onKeyDown={(e) => {
             languageMenuKeyNav(e)
-            // Escape dismisses the submenu, not the whole profile dropdown.
-            if (e.key === 'Escape') e.stopPropagation()
+            // Keys the submenu owns must not reach the profile dropdown's
+            // own key navigation: Escape would dismiss the whole dropdown,
+            // ArrowDown/Home/End would move focus back into it.
+            if (LANGUAGE_MENU_NAV_KEYS.has(e.key)) e.stopPropagation()
           }}
           className="mt-1 ml-6 space-y-0.5 border-l-2 border-border pl-3"
         >
