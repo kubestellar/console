@@ -92,7 +92,7 @@
     "isomorphic-dompurify": "^4.9.0",
     "jose": "^6.2.16",
     "js-yaml": "^5.5.0",
-    "lucide-react": "^1.81.0",
+    "lucide-react": "^1.85.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.3",
