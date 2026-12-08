@@ -23,9 +23,11 @@
 #       (area/widgets, criterion-feedback, ai-mission,
 #       community-improvement, new-mission) were fixed to existing
 #       labels, so a reintroduced nonexistent label fails both the
-#       checker and this test. (Until the workflow wiring lands from a
-#       workflows-capable lane, this suite is the runnable half of the
-#       gate.)
+#       checker and this test. (The gate is fully wired since
+#       console#25387: issue-labels-drift.yml runs the checker and this
+#       suite on every PR touching either side of the comparison, and
+#       issue-labels-allowlist-refresh.yml keeps the allowlist honest
+#       against the live target repositories weekly.)
 #   2.  Sandbox clean state: a label-bearing URL whose labels are all
 #       allowlisted exits 0.
 #   3.  Class L: a URL naming an unlisted label fails and the label
