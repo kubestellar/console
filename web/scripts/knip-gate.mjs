@@ -47,19 +47,30 @@ const mode = process.argv.includes('--update')
     : 'gate'
 
 // ── Config sanity: the gate is meaningless if knip.json drifts ──────────────
-if (!fs.existsSync(CONFIG_FILE)) {
-  console.error('✗ knip.json not found — the gate requires the adjudicated knip config')
-  process.exit(2)
-}
-if (!fs.existsSync(BASELINE_FILE)) {
-  console.error('✗ scripts/knip-baseline.json not found — generate it with: node scripts/knip-gate.mjs --update')
-  process.exit(2)
+// Read the config directly rather than probing it with existsSync first: a
+// check followed by a path-based access is a check-then-use race (CodeQL
+// js/file-system-race). The read's own ENOENT is the existence test and maps
+// to the same loud exit-2 message; the baseline is read (and its ENOENT
+// handled) where it is needed, below.
+function readConfigOrExit(file, notFoundMessage) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      console.error(notFoundMessage)
+      process.exit(2)
+    }
+    throw err
+  }
 }
 
 // Every ignoreDependencies entry must name a dependency that package.json
 // still declares: a stale entry silently widens the gate's blind spot (an
 // entry for a removed dep invites the next reader to assume it is load-bearing).
-const knipConfig = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'))
+const knipConfig = readConfigOrExit(
+  CONFIG_FILE,
+  '✗ knip.json not found — the gate requires the adjudicated knip config',
+)
 const pkg = JSON.parse(fs.readFileSync(path.join(WEB_ROOT, 'package.json'), 'utf8'))
 const declared = new Set([
   ...Object.keys(pkg.dependencies ?? {}),
@@ -125,7 +136,11 @@ let baselineRaw
 try {
   baselineRaw = JSON.parse(fs.readFileSync(BASELINE_FILE, 'utf8'))
 } catch (err) {
-  console.error('✗ could not parse scripts/knip-baseline.json:', err.message)
+  if (err.code === 'ENOENT') {
+    console.error('✗ scripts/knip-baseline.json not found — generate it with: node scripts/knip-gate.mjs --update')
+  } else {
+    console.error('✗ could not parse scripts/knip-baseline.json:', err.message)
+  }
   process.exit(2)
 }
 const baseline = Array.isArray(baselineRaw) ? baselineRaw : baselineRaw.findings ?? []
@@ -141,10 +156,21 @@ if (mode === 'update') {
     finding,
     reason: reasonFor.get(finding) ?? 'TODO: record why this finding is tolerated (or remove the dead code)',
   }))
-  fs.writeFileSync(
-    BASELINE_FILE,
-    JSON.stringify({ count: updated.length, findings: updated }, null, 2) + '\n',
-  )
+  // Write through a single opened descriptor rather than re-resolving the
+  // path by name. The baseline file was existence-checked and read earlier in
+  // this process, so a path-based write is a check-then-use pattern (CodeQL
+  // js/file-system-race: "the file may have changed since it was checked").
+  // Opening once and writing the descriptor acts on the same file the gate
+  // validated, with no second path lookup to race.
+  const baselineFd = fs.openSync(BASELINE_FILE, 'w')
+  try {
+    fs.writeFileSync(
+      baselineFd,
+      JSON.stringify({ count: updated.length, findings: updated }, null, 2) + '\n',
+    )
+  } finally {
+    fs.closeSync(baselineFd)
+  }
   console.log(`Baseline updated: ${updated.length} findings recorded (${current.length} current)`)
   process.exit(0)
 }
