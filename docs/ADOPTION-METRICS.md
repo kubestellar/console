@@ -19,16 +19,18 @@ CNCF incubation requires demonstrable evidence of adoption, production usage, an
 > funnel stages, and every `ksc_*` event-count row this document names a
 > query basis for — are collectable by `scripts/collect-adoption-metrics-ga4.mjs`
 > against the property the repo already holds credentials for, scoped to
-> `console.kubestellar.io` traffic only, **but no workflow runs that script:
-> its scheduled trigger (`adoption-metrics-monthly.yml`) is unlanded
-> (#25288's folded workflows-lane spec), so every GA4-defined row below still
-> reads `_TBD_` — the collectors that would fill them have never executed.
-> (The collector's test suite does run in CI — `pre-merge-gate.yml`'s
+> `console.kubestellar.io` traffic only. Its scheduled trigger landed as
+> `.github/workflows/adoption-metrics-ga4.yml` (#25488): weekly Monday
+> 08:17 UTC, plus `workflow_dispatch` with a dry-run input, committing the
+> refreshed rows back to this document. GA4-defined rows read `_TBD_`
+> until the workflow's first run actually measures them — the collector
+> writes only what a query actually measured, never a fabricated zero.
+> (The collector's test suite also runs in CI — `pre-merge-gate.yml`'s
 > repo-script suites step runs `scripts/__tests__/collect-adoption-metrics-ga4.test.mjs`
 > on every PR — but a passing suite pins the collector's logic, not a
 > collection run; only an executed workflow fills a `_TBD_` row.)
-> Run it manually with `GA4_SERVICE_ACCOUNT_KEY` + `GA4_PROPERTY_ID` set (a
-> `workflow_dispatch` once the workflow lands, or
+> Run it by hand with `GA4_SERVICE_ACCOUNT_KEY` + `GA4_PROPERTY_ID` set
+> (`workflow_dispatch` on `adoption-metrics-ga4.yml`, or
 > `node scripts/collect-adoption-metrics-ga4.mjs --dry-run` locally).** The
 > remaining `_TBD_` fields need
 > Slack, mailing-list, telemetry or registry-token access and stay with the
@@ -362,21 +364,21 @@ This document should be updated:
 - **Quarterly** for community engagement and marketplace activity
 - **Before each CNCF review milestone** with a comprehensive snapshot
 
-> **Cadence status (2026-12-06):** the monthly line above is a target, not a
-> performed cadence. The public-API arm ran exactly once (2026-12-05, by
-> hand in #25276's PR session); the GA4 arm has never run anywhere. The
-> scheduled workflow that would perform the monthly refresh
-> (`adoption-metrics-monthly.yml`) exists only as exact replacement text
-> folded into #25288's comment trail, waiting on a workflows-capable lane;
-> until it lands and its first `workflow_dispatch` executes, every
-> GA4-defined row stays `_TBD_` no matter how long this document ages.
+> **Cadence status (2026-12-08):** the GA4 arm is now scheduled —
+> `.github/workflows/adoption-metrics-ga4.yml` (#25488) runs the collector
+> weekly Monday 08:17 UTC (the doc's "Last 30 days" rolling windows make a
+> weekly refresh finer-grained than the monthly target above) and commits
+> the measured rows back to this document; rows read `_TBD_` until a run
+> actually measures them. The public-API arm (`collect-adoption-metrics.mjs`)
+> still has no scheduled trigger and ran exactly once (2026-12-05, by hand
+> in #25276's PR session).
 
 ### Automation
 
 Where possible, metrics should be collected via automated scripts:
 - GitHub metrics: GitHub REST/GraphQL API
 - Container pulls: Docker Hub API (`/v2/repositories/{namespace}/{name}/`)
-- GA4: Google Analytics Data API (v1), querying the `ksc_*` events listed in the GA4 event columns above — implemented by `scripts/collect-adoption-metrics-ga4.mjs` (`GA4_SERVICE_ACCOUNT_KEY` + `GA4_PROPERTY_ID`, production hostname only). **Not scheduled:** the monthly workflow this section assumed does not exist on `main` (see the Cadence status note above and #25288); the script runs only when invoked by hand
+- GA4: Google Analytics Data API (v1), querying the `ksc_*` events listed in the GA4 event columns above — implemented by `scripts/collect-adoption-metrics-ga4.mjs` (`GA4_SERVICE_ACCOUNT_KEY` + `GA4_PROPERTY_ID`, production hostname only). **Scheduled:** `adoption-metrics-ga4.yml` runs the collector weekly Monday 08:17 UTC and on `workflow_dispatch` (dry-run input), committing the refreshed rows back to this document (see the Cadence status note above and #25488)
 
 ### GA4 Event Inventory
 

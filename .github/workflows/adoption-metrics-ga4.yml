@@ -1,0 +1,81 @@
+name: Adoption Metrics GA4 Refresh
+
+# Runs the GA4 adoption-metrics collector (scripts/collect-adoption-metrics-ga4.mjs,
+# issue #25288's collector half) that fills the GA4-defined `_TBD_` fields in
+# docs/ADOPTION-METRICS.md - the CNCF incubation evidence the doc tracks. The
+# collector is complete and tested (its suite runs in pre-merge-gate.yml), and
+# the repo already holds the credentials it needs: GA4_SERVICE_ACCOUNT_KEY and
+# GA4_PROPERTY_ID are repo secrets the hourly ga4-error-monitor.yml reads for
+# the same property. Until this workflow existed, nothing ever ran the collector,
+# so 76 fields - including the entire Adopter Nudge Engagement section, the
+# project's only in-product adoption ask - stayed unmeasured (#25488).
+#
+# Contract (pinned by scripts/__tests__/collect-adoption-metrics-ga4.test.mjs
+# and the collector's header):
+#   - measured-or-nothing: a failed query skips its field with a warning,
+#     never fabricates a zero; owner-only `_TBD_` groups stay untouched;
+#   - `--dry-run` prints the pending changes without writing (wired to the
+#     workflow_dispatch input below);
+#   - the script exits 2 when either secret is missing, so a credentials
+#     outage fails the run visibly instead of silently writing nothing.
+#
+# Weekly cadence matches the doc's "Last 30 days" rolling-window tables; the
+# cron minute is offset from the hourly monitors so the property's quota is
+# not contended.
+
+on:
+  schedule:
+    - cron: '17 8 * * 1' # Weekly Monday 08:17 UTC (offset from the hourly monitors)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (print the report, no writes)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write # commit the refreshed docs/ADOPTION-METRICS.md
+
+concurrency:
+  group: adoption-metrics-ga4
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.repository == 'kubestellar/console'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: .github/ga4-scripts/package-lock.json
+
+      - name: Install googleapis
+        run: npm ci --ignore-scripts --prefix .github/ga4-scripts
+
+      - name: Run GA4 adoption-metrics collector
+        env:
+          NODE_PATH: .github/ga4-scripts/node_modules
+          GA4_SERVICE_ACCOUNT_KEY: ${{ secrets.GA4_SERVICE_ACCOUNT_KEY }}
+          GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
+        run: node scripts/collect-adoption-metrics-ga4.mjs ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      - name: Commit refreshed metrics
+        if: ${{ !inputs.dry_run }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/ADOPTION-METRICS.md
+          if git diff --cached --quiet; then
+            echo "No GA4 field changes to commit"
+          else
+            git commit -s -m "docs(metrics): refresh the GA4 adoption-metrics snapshot"
+            git push
+          fi
