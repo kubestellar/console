@@ -1,7 +1,7 @@
 # Scheduled Workflow Liveness — Never-Started Class Runbook
 
 **Repository:** `kubestellar/console`
-**Applies to:** every `schedule:`-triggered workflow under `.github/workflows/` (41 today; 40 when the script half landed)
+**Applies to:** every `schedule:`-triggered workflow under `.github/workflows/` (42 today; 40 when the script half landed)
 **Tracker:** [#25435](https://github.com/kubestellar/console/issues/25435)
 
 ---
@@ -68,11 +68,11 @@ REPOSITORY=kubestellar/console bash scripts/scheduled_workflow_liveness.sh check
 
 The check needs `gh` authenticated with read access to this repository
 (queries `repos/kubestellar/console/actions/workflows/<file>/runs` for
-each of the 41 watched workflows, one run per query).
+each of the 42 watched workflows, one run per query).
 
 The watch table lives in the script
 (`WATCHED_SCHED`, one `file:name:period:grace` line per workflow, all
-41 scheduled workflows on the day the workflow half landed, including
+scheduled workflows on the day the workflow half landed, including
 the liveness workflow itself). The regression suite
 `scripts/__tests__/scheduled-workflow-liveness.test.sh` pins the table
 against the workflows directory in both directions: a new
