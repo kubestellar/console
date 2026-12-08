@@ -90,9 +90,11 @@ func TestForwardEventToStellar_BackendAcceptsEvent(t *testing.T) {
 	var received map[string]interface{}
 	var gotPath string
 	var gotAuth string
+	var gotCSRF string
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotPath = r.URL.Path
 		gotAuth = r.Header.Get("Authorization")
+		gotCSRF = r.Header.Get("X-Requested-With")
 		if err := json.NewDecoder(r.Body).Decode(&received); err != nil {
 			t.Errorf("backend: decode body: %v", err)
 		}
@@ -130,6 +132,15 @@ func TestForwardEventToStellar_BackendAcceptsEvent(t *testing.T) {
 	// trade the 404 loop for a 401 loop (#25490).
 	if gotAuth != "Bearer shared-agent-secret" {
 		t.Errorf("authorization: want %q got %q", "Bearer shared-agent-secret", gotAuth)
+	}
+	// The backend's /api group runs its CSRF guard BEFORE JWT auth
+	// (routes_auth.go: app.Group("/api", ..., csrfGuard, jwtAuth)), so a
+	// POST without the X-Requested-With header is rejected 403 before the
+	// agent token is ever compared. The forward must carry the same header
+	// the browser API client sends, or the repaired path would trade the
+	// historical 404 loop for a silent 403 loop (#25524).
+	if gotCSRF != "XMLHttpRequest" {
+		t.Errorf("X-Requested-With: want %q got %q", "XMLHttpRequest", gotCSRF)
 	}
 	if received["cluster"] != "prod" {
 		t.Errorf("cluster: want %q got %v", "prod", received["cluster"])
