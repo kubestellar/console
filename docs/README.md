@@ -112,6 +112,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [conference-proposals/kubecon-na-2025.md](conference-proposals/kubecon-na-2025.md) | Session-proposal drafts for KubeCon + CloudNativeCon NA 2025 (#18649). |
 | [outreach/README.md](outreach/README.md) | Index of ready-to-paste outreach campaign templates and who may send them. |
 | [outreach/adopter-tier-followup-template.md](outreach/adopter-tier-followup-template.md) | Message template for the adopter depth-tier follow-up campaign (#25280). |
+| [outreach/campaign-25476-messages.md](outreach/campaign-25476-messages.md) | The 12 rendered per-thread messages of the adopter depth-tier follow-up campaign (#25476), re-verified against each thread. |
 | [outreach/discussions-seed-template.md](outreach/discussions-seed-template.md) | Seed posts for the GitHub Discussions channel decision (#25417): the pinned welcome thread and the scope-clarifier thread. |
 | [console-marketplace](https://github.com/kubestellar/console-marketplace) | Community contribution hub for dashboard exports, card presets, and themes. |
 | [security/SELF-ASSESSMENT.md](security/SELF-ASSESSMENT.md) | Project security self-assessment and related review notes. |
