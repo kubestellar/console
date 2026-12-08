@@ -286,7 +286,12 @@ async function fetchGuideImages(
   }
 
   const guidePaths = [...new Set(NIGHTLY_WORKFLOWS.map((workflow) => workflow.guidePath).filter(Boolean) as string[])];
-  const yamlFiles = await fetchGuideYAMLFiles(token);
+  // A rejected fetch (network error, abort) must degrade to "no images", the
+  // same way an HTTP error status already does inside fetchGuideYAMLFiles and
+  // fetchBlob; otherwise one guide-path failure 502s the whole endpoint
+  // (#25483). These guards mirror the allSettled pattern fetchAll uses for
+  // the workflow-run fetches.
+  const yamlFiles = await fetchGuideYAMLFiles(token).catch(() => [] as TreeEntry[]);
   const imagesByGuide: Record<string, Record<string, string>> = Object.create(null);
 
   await Promise.all(
@@ -294,7 +299,9 @@ async function fetchGuideImages(
       const prefix = `guides/${guidePath}/`;
       const files = yamlFiles.filter((file) => file.path.startsWith(prefix));
       const images: Record<string, string> = Object.create(null);
-      const contents = await Promise.all(files.map(async (file) => fetchBlob(file.sha, token)));
+      const contents = await Promise.all(
+        files.map(async (file) => fetchBlob(file.sha, token).catch(() => "")),
+      );
 
       for (const content of contents) {
         if (!content) continue;
@@ -446,9 +453,12 @@ async function enrichRunsWithImages(
 
   const repos = [...new Set(uncachedRuns.map((entry) => entry.repo))];
   const artifactMaps = new Map<string, Map<number, number>>();
+  // fetchRepoArtifacts already degrades an HTTP error status to an empty Map;
+  // a rejected fetch (network error, abort) must degrade the same way instead
+  // of 502ing the whole endpoint (#25483).
   await Promise.all(
     repos.map(async (repo) => {
-      artifactMaps.set(repo, await fetchRepoArtifacts(repo, token));
+      artifactMaps.set(repo, await fetchRepoArtifacts(repo, token).catch(() => new Map<number, number>()));
     }),
   );
 

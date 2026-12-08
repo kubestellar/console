@@ -71,7 +71,7 @@ describe("nightly-e2e shared helpers", () => {
 
     const guides = await fetchAll("github-token", store as never);
 
-    expect(guides).toHaveLength(13);
+    expect(guides).toHaveLength(15);
     expect(guides[0]).toMatchObject({
       guide: "Optimized Baseline",
       passRate: 100,
@@ -79,7 +79,7 @@ describe("nightly-e2e shared helpers", () => {
       latestConclusion: "success",
       llmdImages: { router: "v1.2.3" },
     });
-    expect(fetchMock).toHaveBeenCalledTimes(14);
+    expect(fetchMock).toHaveBeenCalledTimes(16);
     expect(store.set).toHaveBeenCalledWith(RUN_IMAGE_CACHE_KEY, expect.stringContaining('"101":null'));
   });
 
@@ -120,5 +120,36 @@ describe("nightly-e2e shared helpers", () => {
     expect(guides[0]?.runs).toEqual([]);
     expect(guides[0]?.passRate).toBe(0);
     expect(guides[0]?.latestConclusion).toBeNull();
+  });
+
+  it("degrades rejected fetches to empty data instead of throwing (issue #25483)", async () => {
+    const store = {
+      get: vi.fn(async (key: string) => {
+        if (key === RUN_IMAGE_CACHE_KEY) return JSON.stringify({ runs: {} });
+        return null;
+      }),
+      set: vi.fn().mockResolvedValue(undefined),
+    };
+    // Every GitHub API call rejects at the network level: the workflow-runs
+    // fetches are swallowed by allSettled, and the guide-tree, blob, and
+    // artifact fetches must degrade the same way instead of rejecting the
+    // whole fetchAll promise (#25483).
+    const fetchMock = vi.fn(async () => {
+      throw new Error("network error");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const guides = await fetchAll("github-token", store as never);
+
+    expect(guides).toHaveLength(15);
+    for (const guide of guides) {
+      expect(guide.runs).toEqual([]);
+      expect(guide.passRate).toBe(0);
+      expect(guide.latestConclusion).toBeNull();
+    }
+    // Image enrichment degraded to empty maps, not a rejection.
+    for (const guide of guides) {
+      expect(guide.llmdImages).toEqual({});
+    }
   });
 });
