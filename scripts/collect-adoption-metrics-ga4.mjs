@@ -341,10 +341,12 @@ export function applyGa4Snapshot(docText, snapshot) {
   write('Top imported fixers (top 5)', snapshot.kb?.topFixers, 3, renderRankedList)
   write('Fixer searches run', snapshot.kb?.searches, 3, (v) => Number(v).toLocaleString('en-US'))
 
-  // Marketplace Engagement: same four-column shape.
+  // Marketplace Engagement: same four-column shape. 'Marketplace items
+  // viewed' is intentionally not written; see the note in
+  // collectGa4Snapshot: the event has no live emitter, so a written value
+  // (including 0) would be a fabricated measurement.
   write('Marketplace installs', snapshot.marketplace?.installs, 3, (v) => Number(v).toLocaleString('en-US'))
   write('Marketplace install failures', snapshot.marketplace?.installFailures, 3, (v) => Number(v).toLocaleString('en-US'))
-  write('Marketplace items viewed', snapshot.marketplace?.itemsViewed, 3, (v) => Number(v).toLocaleString('en-US'))
   write('Marketplace reviews submitted', snapshot.marketplace?.reviewsSubmitted, 3, (v) => Number(v).toLocaleString('en-US'))
 
   text = setLastUpdated(text, snapshot.snapshotDate)
@@ -603,11 +605,17 @@ export async function collectGa4Snapshot(runReport, logger = console, sleepMs) {
     searches: await collectSum(runReport, eventCountBody('ksc_fixer_search'), logger, 'Fixer searches', sleepMs),
   }
 
-  // Marketplace engagement.
+  // Marketplace engagement. `ksc_marketplace_item_viewed` is deliberately
+  // NOT queried: its emitter (emitMarketplaceItemViewed) has never been
+  // wired to a component (the marketplace grid has no item-detail view),
+  // so the event cannot occur in the property. sumMetric() reads an empty
+  // response as 0, and a collector-written 0 on that row would read as
+  // "nobody views items" when the truth is "nothing emits the event". The
+  // doc row carries the no-emitter note and keeps its dash; the query
+  // comes back only with an emitter to feed it.
   snapshot.marketplace = {
     installs: await collectSum(runReport, eventCountBody('ksc_marketplace_install'), logger, 'Marketplace installs', sleepMs),
     installFailures: await collectSum(runReport, eventCountBody('ksc_marketplace_install_failed'), logger, 'Marketplace install failures', sleepMs),
-    itemsViewed: await collectSum(runReport, eventCountBody('ksc_marketplace_item_viewed'), logger, 'Marketplace items viewed', sleepMs),
     reviewsSubmitted: await collectSum(runReport, eventCountBody('ksc_marketplace_review_submitted'), logger, 'Marketplace reviews submitted', sleepMs),
   }
 

@@ -329,7 +329,7 @@ const fullSnapshot = {
     topFixers: [{ key: 'fix-drasi', count: 40 }],
     searches: 150,
   },
-  marketplace: { installs: 260, installFailures: 6, itemsViewed: 1200, reviewsSubmitted: 12 },
+  marketplace: { installs: 260, installFailures: 6, reviewsSubmitted: 12 },
 }
 
 test('applyGa4Snapshot writes every GA4-defined field', () => {
@@ -617,10 +617,104 @@ test('every writer row label exists in the real docs/ADOPTION-METRICS.md', async
     'Fixers viewed', 'Fixers imported', 'Fixer import errors', 'Fixer links copied',
     'Top imported fixers (top 5)', 'Fixer searches run',
     'Marketplace installs', 'Marketplace install failures',
-    'Marketplace items viewed', 'Marketplace reviews submitted',
+    'Marketplace reviews submitted',
   ]
   for (const label of targets) {
     const row = doc.split('\n').find((l) => l.startsWith(`| ${label} `) || l.startsWith(`| ${label} |`))
     assert.ok(row, `docs/ADOPTION-METRICS.md has no row starting "| ${label} " — the collector would never find its cell`)
   }
+})
+
+// ── doc honesty: the no-emitter row must not read as a measured zero ────────
+
+test('the Marketplace items viewed row names its missing emitter rather than holding a queryable placeholder', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const doc = await readFile(new URL('../../docs/ADOPTION-METRICS.md', import.meta.url), 'utf8')
+  const row = doc.split('\n').find((l) => l.startsWith('| Marketplace items viewed '))
+  assert.ok(row, 'docs/ADOPTION-METRICS.md has no "Marketplace items viewed" row')
+  assert.ok(
+    row.includes('no emitter'),
+    `the row must say why it is not collectable (no emitter), got: ${row}`,
+  )
+  assert.ok(
+    !row.includes('_TBD_'),
+    `a _TBD_ on this row would invite a collection run to fill it; the event cannot fire, so the row carries the no-emitter note instead`,
+  )
+})
+
+test('the collector source never queries ksc_marketplace_item_viewed (its emitter is unwired)', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const src = await readFile(new URL('../collect-adoption-metrics-ga4.mjs', import.meta.url), 'utf8')
+  const occurrences = src.split('ksc_marketplace_item_viewed').length - 1
+  assert.equal(
+    occurrences, 1,
+    `ksc_marketplace_item_viewed should appear exactly once (the explanatory comment), found ${occurrences}: a query on it would write a fabricated 0 (sumMetric reads an empty response as 0) for an event no component can emit`,
+  )
+})
+
+// ── emitter liveness: every doc-named event must be emittable ───────────────
+//
+// The doc's tables name GA4 events as query bases. An event whose emitter has
+// no call site in the frontend cannot occur in the property, so a row on it
+// reads as a measurable field while every query returns empty (and sumMetric
+// renders that empty as 0). ksc_marketplace_item_viewed is the sanctioned
+// exception (its row carries the no-emitter note and the collector never
+// queries it); any OTHER doc-named event that loses its last call site fails
+// here so the next refactor cannot silently disarm a promised metric.
+
+test('every doc-named GA4 event (except the noted no-emitter one) has a live frontend call site', async () => {
+  const { readFile, readdir } = await import('node:fs/promises')
+  const path = await import('node:path')
+  const doc = await readFile(new URL('../../docs/ADOPTION-METRICS.md', import.meta.url), 'utf8')
+
+  // Events named as query bases in the doc's tables.
+  const docEvents = [...new Set([...doc.matchAll(/`ksc_[a-z0-9_]+`/g)].map((m) => m[0].slice(1, -1)))]
+
+  // Map event name -> emitter function via the analytics-events modules.
+  const eventsDir = path.dirname(new URL(import.meta.url).pathname) + '/../../web/src/lib/analytics-events'
+  const eventToSend = new Map()
+  for (const file of (await readdir(eventsDir)).filter((f) => f.endsWith('.ts') && f !== 'index.ts')) {
+    const src = await readFile(path.join(eventsDir, file), 'utf8')
+    for (const m of src.matchAll(/export function (emit\w+)\([^)]*\)[^{]*\{[\s\S]*?send\('(ksc_[a-z0-9_]+)'/g)) {
+      eventToSend.set(m[2], m[1])
+    }
+  }
+
+  // Every frontend source file, minus the emitter modules themselves, the
+  // barrel, and test files: an emitter referenced only there has no
+  // production call site.
+  const srcRoot = path.dirname(new URL(import.meta.url).pathname) + '/../../web/src'
+  const sourceFiles = []
+  const walk = async (dir) => {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) await walk(full)
+      else if (/\.(ts|tsx)$/.test(entry.name) && !entry.name.includes('.test.')) sourceFiles.push(full)
+    }
+  }
+  await walk(srcRoot)
+
+  const SANCTIONED_NO_EMITTER = new Set(['ksc_marketplace_item_viewed'])
+  const missing = []
+  for (const event of docEvents) {
+    if (SANCTIONED_NO_EMITTER.has(event)) continue
+    const fn = eventToSend.get(event)
+    if (!fn) {
+      missing.push(`${event}: no emitter function found in web/src/lib/analytics-events/`)
+      continue
+    }
+    const fnRe = new RegExp(`\\b${fn}\\b`)
+    let found = false
+    for (const file of sourceFiles) {
+      const rel = path.relative(srcRoot, file)
+      if (rel.startsWith(`lib${path.sep}analytics-events${path.sep}`) || rel === path.join('lib', 'analytics.ts')) continue
+      const src = await readFile(file, 'utf8')
+      if (fnRe.test(src)) { found = true; break }
+    }
+    if (!found) missing.push(`${event}: emitter ${fn} has no call site outside analytics-events/, analytics.ts and tests`)
+  }
+  assert.deepEqual(
+    missing, [],
+    `doc-named GA4 events that cannot fire (fix the emitter wiring or annotate the row like ksc_marketplace_item_viewed): ${missing.join('; ')}`,
+  )
 })

@@ -7,6 +7,7 @@ import {
   emitFixerImported,
   emitFixerImportError,
   emitFixerLinkCopied,
+  emitFixerBrowsed,
 } from '../../lib/analytics'
 import type {
   MissionExport,
@@ -338,6 +339,10 @@ export function useMissionContentViewer({
     setMissionContentError(null)
 
     if (node.type === 'directory') {
+      // Restores the ksc_fixer_browsed emit the #14177 state split dropped:
+      // one event per directory opened in the KB tree, with the tree path
+      // (bounded by the KB's own directory structure) as its only label.
+      emitFixerBrowsed(node.path)
       setLoading(true)
       try {
         const entries = await fetchDirectoryEntries(node, signal)
