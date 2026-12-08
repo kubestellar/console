@@ -1,0 +1,153 @@
+{
+  "count": 37,
+  "findings": [
+    {
+      "finding": "file:e2e-pipeline-test.ts",
+      "reason": "standalone manual pipeline exercise (Playwright-driven feedback-modal round trip); run by hand, not part of any bundle"
+    },
+    {
+      "finding": "file:netlify/edge-functions/seo-meta.ts",
+      "reason": "Netlify EDGE function, wired by the [[edge_functions]] table in netlify.toml (path /* -> seo-meta); knip does not read netlify.toml's edge-function table"
+    },
+    {
+      "finding": "file:src/components/agent/index.ts",
+      "reason": "superseded barrel: no importer deep-imports through it (components import members directly); retained in baseline pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/components/cards/cardRegistry.ai.ts",
+      "reason": "superseded split of the card registry: cardRegistry.index composes aiml/compliance/core/gitops/misc/multiTenancy/observability/quantum instead; these five predate the #14420-era rework and no importer remains"
+    },
+    {
+      "finding": "file:src/components/cards/cardRegistry.cluster.ts",
+      "reason": "superseded split of the card registry: cardRegistry.index composes aiml/compliance/core/gitops/misc/multiTenancy/observability/quantum instead; these five predate the #14420-era rework and no importer remains"
+    },
+    {
+      "finding": "file:src/components/cards/cardRegistry.operations.ts",
+      "reason": "superseded split of the card registry: cardRegistry.index composes aiml/compliance/core/gitops/misc/multiTenancy/observability/quantum instead; these five predate the #14420-era rework and no importer remains"
+    },
+    {
+      "finding": "file:src/components/cards/cardRegistry.platform.ts",
+      "reason": "superseded split of the card registry: cardRegistry.index composes aiml/compliance/core/gitops/misc/multiTenancy/observability/quantum instead; these five predate the #14420-era rework and no importer remains"
+    },
+    {
+      "finding": "file:src/components/cards/cardRegistry.security.ts",
+      "reason": "superseded split of the card registry: cardRegistry.index composes aiml/compliance/core/gitops/misc/multiTenancy/observability/quantum instead; these five predate the #14420-era rework and no importer remains"
+    },
+    {
+      "finding": "file:src/components/cards/cluster-resource-tree/index.ts",
+      "reason": "superseded barrel: no importer deep-imports through it (components import members directly); retained in baseline pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/components/cards/console-missions/index.ts",
+      "reason": "superseded barrel: no importer deep-imports through it (components import members directly); retained in baseline pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/components/cards/llmd/shared/PremiumGauge.tsx",
+      "reason": "unused since its landing/refactor \u2014 no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/components/cards/openfeature_status/useOpenFeatureStatus.ts",
+      "reason": "unused since its landing/refactor \u2014 no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/components/cards/pipelines/RepoInput.tsx",
+      "reason": "unused since its landing/refactor \u2014 no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/components/cards/quantum/quantum-bundle.ts",
+      "reason": "unused since its landing/refactor \u2014 no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/components/drilldown/views/ReplicaSetDrillDown.parts.tsx",
+      "reason": "orphaned '.parts' extraction: the sibling that imported it was itself removed or reworked; no importer remains"
+    },
+    {
+      "finding": "file:src/components/drilldown/views/cluster-drilldown/index.ts",
+      "reason": "superseded barrel: no importer deep-imports through it (components import members directly); retained in baseline pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/components/gpu/ScheduleSelector.tsx",
+      "reason": "unused since its landing/refactor \u2014 no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/components/gpu/useReservationFormState.ts",
+      "reason": "unused since its landing/refactor \u2014 no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/components/layout/sidebar-customizer/index.ts",
+      "reason": "superseded barrel: no importer deep-imports through it (components import members directly); retained in baseline pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/components/missions/AIUtils.parts.tsx",
+      "reason": "orphaned '.parts' extraction: the sibling that imported it was itself removed or reworked; no importer remains"
+    },
+    {
+      "finding": "file:src/components/missions/ValidationAndHandlers.parts.tsx",
+      "reason": "orphaned '.parts' extraction: the sibling that imported it was itself removed or reworked; no importer remains"
+    },
+    {
+      "finding": "file:src/components/rewards/index.ts",
+      "reason": "superseded barrel: no importer deep-imports through it (components import members directly); retained in baseline pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/components/shared/index.ts",
+      "reason": "superseded barrel: no importer deep-imports through it (components import members directly); retained in baseline pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/components/ui/Grid.tsx",
+      "reason": "unused since its landing/refactor \u2014 no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/components/ui/VStack.tsx",
+      "reason": "unused since its landing/refactor \u2014 no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/components/ui/form.ts",
+      "reason": "unused since its landing/refactor \u2014 no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/components/ui/index.ts",
+      "reason": "superseded barrel: no importer deep-imports through it (components import members directly); retained in baseline pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/components/ui/typography.ts",
+      "reason": "unused since its landing/refactor \u2014 no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/hooks/useMissions.api.ts",
+      "reason": "unused since its landing/refactor \u2014 no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/hooks/useMissions.tsx",
+      "reason": "unused since its landing/refactor \u2014 no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/lib/a11y/index.ts",
+      "reason": "superseded barrel: no importer deep-imports through it (components import members directly); retained in baseline pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/lib/dashboards/index.ts",
+      "reason": "superseded barrel: no importer deep-imports through it (components import members directly); retained in baseline pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/lib/index.ts",
+      "reason": "superseded barrel: no importer deep-imports through it (components import members directly); retained in baseline pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/lib/insights/detectors.ts",
+      "reason": "unused since its landing/refactor \u2014 no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/lib/layouts.ts",
+      "reason": "unused since its landing/refactor \u2014 no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/mocks/orbitDemoData.ts",
+      "reason": "unused since its landing/refactor \u2014 no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/types/kagenti.ts",
+      "reason": "unused since its landing/refactor \u2014 no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
+    }
+  ]
+}
