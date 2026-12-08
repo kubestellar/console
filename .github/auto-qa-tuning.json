@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "last_updated": "2026-12-07T03:05:10Z",
+  "last_updated": "2026-12-08T03:04:44Z",
   "rolling_window_days": 30,
   "categories": {
     "performance": {
@@ -25,25 +25,25 @@
       "last_evaluated": "2026-12-05T03:04:31Z"
     },
     "operator": {
-      "merged": 1296,
-      "closed": 287,
+      "merged": 1336,
+      "closed": 290,
       "acceptance_rate": 0.82,
       "status": "boosted",
-      "last_evaluated": "2026-12-07T03:05:10Z"
+      "last_evaluated": "2026-12-08T03:04:44Z"
     },
     "sre": {
-      "merged": 712,
+      "merged": 718,
       "closed": 101,
       "acceptance_rate": 0.88,
       "status": "boosted",
-      "last_evaluated": "2026-12-07T03:05:10Z"
+      "last_evaluated": "2026-12-08T03:04:44Z"
     },
     "features": {
-      "merged": 74,
+      "merged": 78,
       "closed": 10,
-      "acceptance_rate": 0.88,
+      "acceptance_rate": 0.89,
       "status": "boosted",
-      "last_evaluated": "2026-12-07T03:05:10Z"
+      "last_evaluated": "2026-12-08T03:04:44Z"
     },
     "resilience": {
       "merged": 172,
@@ -98,16 +98,6 @@
     ]
   },
   "history": [
-    {
-      "date": "2026-10-19",
-      "total_merged": 2214,
-      "total_closed": 585,
-      "categories_blocked": [],
-      "categories_boosted": [
-        "sre",
-        "features"
-      ]
-    },
     {
       "date": "2026-10-20",
       "total_merged": 2246,
@@ -406,6 +396,17 @@
       "date": "2026-12-07",
       "total_merged": 2577,
       "total_closed": 602,
+      "categories_blocked": [],
+      "categories_boosted": [
+        "operator",
+        "sre",
+        "features"
+      ]
+    },
+    {
+      "date": "2026-12-08",
+      "total_merged": 2627,
+      "total_closed": 605,
       "categories_blocked": [],
       "categories_boosted": [
         "operator",
