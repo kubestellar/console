@@ -61,7 +61,12 @@ Dormancy check (maintainers and reviewers):
 
 Outcome:
 - <advancements made, or "No advancement this cycle" with the reason>
-- <pre-commitments for a future cycle, with the date they land>
+- <pre-commitments for a future cycle, with the date they land, each with
+  an execution-record line naming who is to act, the channel, and the
+  state (sent with date, or not yet sent) - a pre-commitment whose
+  execution state is unrecorded is indistinguishable from one nobody
+  started, which is how the 2026-12-04 org-membership nomination went
+  four days with no in-repo artifact (issue #25317)>
 - <dormancy dispositions: the emeritus or removal path each flagged entry
   takes; removal under the governance file's 1-year inactivity rule stays
   as written there and is never triggered by this check>
@@ -79,6 +84,8 @@ Candidates considered:
 Outcome:
 - No advancement this cycle: the Reviewer role requires Organization Membership first, and the sustained-participation criterion (3 months) lands 2027-01-15.
 - Pre-commitment: if participation holds through 2027-01-15, advance to Reviewer (OWNERS reviewers entry plus triage permissions) at the January 2027 review. Org membership nomination to start immediately via the dev mailing list.
+
+Nomination record (added 2026-12-08, issue #25317): as of 2026-12-08, no in-repo or observable artifact records the org-membership nomination having been sent - the dev mailing list is not observable from this repository, and four days after the review no tracking line existed anywhere in it. The nomination state is therefore **unrecorded**: the maintainer who owns the pre-commitment records here (one line: sent date, sender, and the response deadline) once it is sent, or notes here that it was sent before this record landed. Until a line appears, the January 2027 review must treat the nomination as not started, and the advancement path it unblocks (Reviewer at 2027-01-15) as waiting on it.
 
 ### December 2026 addendum: emeritus move
 
