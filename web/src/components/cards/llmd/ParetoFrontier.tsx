@@ -149,7 +149,7 @@ function ParetoFrontierInternal({ config }: ParetoFrontierProps) {
     // anchor.click() can be blocked by the browser. Both paths flow
     // through downloadDataUrl which captures any exception.
     try {
-      const url = inst.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#fff' })
+      const url = inst.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#fff' }) // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
       downloadDataUrl(`pareto-${chartKey}.png`, url)
     } catch {
       // Failure is non-fatal — chart export is a nice-to-have, not
@@ -185,7 +185,7 @@ function ParetoFrontierInternal({ config }: ParetoFrontierProps) {
   // ---- Legend items (hardware only) ----
   const legendItems = [...seriesMap.keys()].map(hw => ({
       hw,
-      color: HARDWARE_COLORS[hw] ?? '#6b7280' }))
+      color: HARDWARE_COLORS[hw] ?? '#6b7280' })) // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
 
   return (
     <div className="h-full flex flex-col pt-3 px-4 pb-2">

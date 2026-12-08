@@ -41,15 +41,15 @@ export interface PowerUp {
 // Colors
 export const COLORS = {
   track: '#333',
-  trackEdge: '#ff0000',
-  grass: '#228b22',
-  player: '#3b82f6',
-  ai1: '#ef4444',
-  ai2: '#22c55e',
-  ai3: '#f59e0b',
-  boost: '#00ffff',
-  shield: '#ff00ff',
-  slow: '#ff6600' }
+  trackEdge: '#ff0000', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  grass: '#228b22', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  player: '#3b82f6', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  ai1: '#ef4444', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  ai2: '#22c55e', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  ai3: '#f59e0b', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  boost: '#00ffff', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  shield: '#ff00ff', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  slow: '#ff6600' } // ai-quality-ignore: canvas 2D / game palette needs raw colors
 
 // Kubernetes-themed kart names
 export const KART_NAMES = ['Pod Racer', 'Node Runner', 'Cluster Cruiser', 'Service Sprinter']

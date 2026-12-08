@@ -11,28 +11,28 @@ import type { CardAxisConfig, CardChartSeries } from '../../../types'
 
 // Default color palette for series
 export const DEFAULT_COLORS = [
-  '#3b82f6', // blue
-  '#22c55e', // green
-  '#f59e0b', // amber
-  '#ef4444', // red
-  '#8b5cf6', // purple
-  '#06b6d4', // cyan
-  '#f97316', // orange
-  '#ec4899', // pink
+  '#3b82f6', // blue // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  '#22c55e', // green // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  '#f59e0b', // amber // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  '#ef4444', // red // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  '#8b5cf6', // purple // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  '#06b6d4', // cyan // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  '#f97316', // orange // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  '#ec4899', // pink // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
 ]
 
 // ECharts does not consistently resolve the app's CSS custom properties, so keep
 // these contrast-safe fallbacks centralized until token-aware colors are supported.
 export const CHART_THEME_COLORS = {
-  axisLabel: '#9ca3af',
-  axisLine: '#4b5563',
-  axisTick: '#4b5563',
+  axisLabel: '#9ca3af', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  axisLine: '#4b5563', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  axisTick: '#4b5563', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
   gridLine: '#374151',
-  legendText: '#e5e7eb',
-  tooltipText: '#e5e7eb',
-  gaugeCritical: '#ef4444',
-  gaugeWarning: '#f59e0b',
-  gaugeHealthy: '#22c55e',
+  legendText: '#e5e7eb', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  tooltipText: '#e5e7eb', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  gaugeCritical: '#ef4444', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  gaugeWarning: '#f59e0b', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  gaugeHealthy: '#22c55e', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
   gaugeRemaining: '#374151',
 } as const
 

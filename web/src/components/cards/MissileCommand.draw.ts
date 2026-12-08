@@ -40,7 +40,7 @@ export function drawMissileCommandScene(
       for (const pt of m.trail) ctx.lineTo(pt.x, pt.y)
     }
     ctx.stroke()
-    ctx.fillStyle = '#ff4040'
+    ctx.fillStyle = '#ff4040' // ai-quality-ignore: canvas 2D / game palette needs raw colors
     ctx.beginPath()
     ctx.arc(m.x, m.y, 3, 0, Math.PI * 2)
     ctx.fill()
@@ -48,7 +48,7 @@ export function drawMissileCommandScene(
 
   // Player missiles
   for (const m of state.playerMissiles) {
-    ctx.fillStyle = '#40cfff'
+    ctx.fillStyle = '#40cfff' // ai-quality-ignore: canvas 2D / game palette needs raw colors
     ctx.beginPath()
     ctx.arc(m.x, m.y, 2, 0, Math.PI * 2)
     ctx.fill()
@@ -68,21 +68,21 @@ export function drawMissileCommandScene(
   }
 
   // Ground
-  ctx.fillStyle = '#3a6640'
+  ctx.fillStyle = '#3a6640' // ai-quality-ignore: canvas 2D / game palette needs raw colors
   ctx.fillRect(0, GROUND_Y, CANVAS_WIDTH, CANVAS_HEIGHT - GROUND_Y)
 
   // Cities — represented as little buildings
   for (const city of state.cities) {
     if (!city.alive) continue
-    ctx.fillStyle = '#5bc4f5'
+    ctx.fillStyle = '#5bc4f5' // ai-quality-ignore: canvas 2D / game palette needs raw colors
     ctx.fillRect(city.x - CITY_WIDTH / 2, GROUND_Y - 14, CITY_WIDTH, 14)
-    ctx.fillStyle = '#7ad9ff'
+    ctx.fillStyle = '#7ad9ff' // ai-quality-ignore: canvas 2D / game palette needs raw colors
     ctx.fillRect(city.x - CITY_WIDTH / 2 + 2, GROUND_Y - 18, CITY_WIDTH - 4, 5)
-    ctx.fillStyle = '#ffeb80'
+    ctx.fillStyle = '#ffeb80' // ai-quality-ignore: canvas 2D / game palette needs raw colors
     for (let w = 0; w < 3; w++) {
       ctx.fillRect(city.x - CITY_WIDTH / 2 + 4 + w * 6, GROUND_Y - 11, 4, 4)
     }
-    ctx.fillStyle = '#7ad9ff'
+    ctx.fillStyle = '#7ad9ff' // ai-quality-ignore: canvas 2D / game palette needs raw colors
     ctx.font = '7px monospace'
     ctx.textAlign = 'center'
     ctx.fillText('⬡', city.x, GROUND_Y - 2)
@@ -95,12 +95,12 @@ export function drawMissileCommandScene(
       ctx.fillRect(batt.x, GROUND_Y - 10, MISSILE_BATTERY_WIDTH, 10)
       continue
     }
-    ctx.fillStyle = '#a0a0a0'
+    ctx.fillStyle = '#a0a0a0' // ai-quality-ignore: canvas 2D / game palette needs raw colors
     ctx.fillRect(batt.x, GROUND_Y - 8, MISSILE_BATTERY_WIDTH, 8)
-    ctx.fillStyle = '#d0d0d0'
+    ctx.fillStyle = '#d0d0d0' // ai-quality-ignore: canvas 2D / game palette needs raw colors
     ctx.fillRect(batt.x + 6, GROUND_Y - 14, 6, 8)
     for (let a = 0; a < Math.min(batt.ammo, INITIAL_AMMO); a++) {
-      ctx.fillStyle = a < batt.ammo ? '#40cfff' : '#333'
+      ctx.fillStyle = a < batt.ammo ? '#40cfff' : '#333' // ai-quality-ignore: canvas 2D / game palette needs raw colors
       ctx.fillRect(batt.x + (a % 5) * 3, GROUND_Y - 8 + Math.floor(a / 5) * 4, 2, 3)
     }
   }

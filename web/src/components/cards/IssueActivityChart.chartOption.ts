@@ -27,11 +27,11 @@ const CHART_GRID_RIGHT = 50
 const CHART_GRID_TOP = 40
 const CHART_GRID_BOTTOM = 80
 /** Bar chart color for issues opened */
-const COLOR_OPENED = '#4472C4'
+const COLOR_OPENED = '#4472C4' // ai-quality-ignore: echarts itemStyle requires raw hex
 /** Bar chart color for issues closed */
-const COLOR_CLOSED = '#70AD47'
+const COLOR_CLOSED = '#70AD47' // ai-quality-ignore: echarts itemStyle requires raw hex
 /** Line color for PRs merged */
-const COLOR_PR_MERGED = '#ED7D31'
+const COLOR_PR_MERGED = '#ED7D31' // ai-quality-ignore: echarts itemStyle requires raw hex
 /** ECharts bar border radius for top corners */
 const BAR_BORDER_RADIUS: [number, number, number, number] = [3, 3, 0, 0]
 /** Slider height in pixels for the dataZoom slider control */

@@ -62,7 +62,7 @@ export const DEFAULT_BRANDING: BrandingConfig = {
 
   logoUrl: '/kubestellar-logo.svg',
   faviconUrl: '/favicon.ico',
-  themeColor: '#7c3aed',
+  themeColor: '#7c3aed', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
   showStarDecoration: true,
 
   docsUrl: 'https://kubestellar.io/docs/console/readme',

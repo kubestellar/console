@@ -66,7 +66,7 @@ export function createVehicles(): Vehicle[] {
           width,
           speed: lane.speed || 1,
           type: type as Vehicle['type'],
-          color: type === 'truck' ? '#8b4513' : type === 'bus' ? '#ffd700' : ['#ff4444', '#4444ff', '#44ff44'][i % 3] })
+          color: type === 'truck' ? '#8b4513' : type === 'bus' ? '#ffd700' : ['#ff4444', '#4444ff', '#44ff44'][i % 3] }) // ai-quality-ignore: canvas 2D / game palette needs raw colors
       })
     }
   })

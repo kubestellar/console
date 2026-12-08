@@ -216,8 +216,8 @@ export function TenantTopologyZones({ ovnDetected }: TenantTopologyZonesProps) {
           width={70}
           height={16}
           rx={2}
-          fill="rgba(15, 23, 42, 0.7)"
-          stroke="rgba(100, 116, 139, 0.15)"
+          fill="rgba(15, 23, 42, 0.7)" // ai-quality-ignore: scene/chart art color with per-element alpha
+          stroke="rgba(100, 116, 139, 0.15)" // ai-quality-ignore: scene/chart art color with per-element alpha
           strokeWidth={0.3}
         />
         {/* Blue — Primary UDN: data-plane traffic */}

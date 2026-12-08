@@ -20,8 +20,8 @@ export function WindOverlay({ isDaytime, windSpeed }: WeatherSceneProps) {
           style={{
             top: `${20 + i * 15}%`,
             background: isDaytime
-              ? `linear-gradient(90deg, transparent 0%, rgba(${WEATHER_WIND_STREAK_DAY_BASE},${0.4 - i * 0.05}) 30%, rgba(${WEATHER_WIND_STREAK_DAY_BASE},${0.4 - i * 0.05}) 70%, transparent 100%)`
-              : `linear-gradient(90deg, transparent 0%, rgba(${WEATHER_WIND_STREAK_NIGHT_BASE},${0.3 - i * 0.04}) 30%, rgba(${WEATHER_WIND_STREAK_NIGHT_BASE},${0.3 - i * 0.04}) 70%, transparent 100%)`,
+              ? `linear-gradient(90deg, transparent 0%, rgba(${WEATHER_WIND_STREAK_DAY_BASE},${0.4 - i * 0.05}) 30%, rgba(${WEATHER_WIND_STREAK_DAY_BASE},${0.4 - i * 0.05}) 70%, transparent 100%)` // ai-quality-ignore: scene/chart art color with per-element alpha
+              : `linear-gradient(90deg, transparent 0%, rgba(${WEATHER_WIND_STREAK_NIGHT_BASE},${0.3 - i * 0.04}) 30%, rgba(${WEATHER_WIND_STREAK_NIGHT_BASE},${0.3 - i * 0.04}) 70%, transparent 100%)`, // ai-quality-ignore: scene/chart art color with per-element alpha
             animationDelay: `${i * 0.3}s`,
             animationDuration: `${2 + i * 0.5}s`,
           }}

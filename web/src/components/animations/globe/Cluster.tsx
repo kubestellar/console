@@ -6,15 +6,17 @@ import { Text } from "@react-three/drei/core/Text.js"
 import { Billboard } from "@react-three/drei/core/Billboard.js"
 import { Group, Vector3 } from "three"
 
-// KubeStellar theme colors
+// KubeStellar theme colors (three.js requires raw color strings, not CSS vars)
+// ai-quality-ignore: palette mirrors globe/colors.ts for the three.js scene graph
 const COLORS = {
-  primary: "#1a90ff",
-  secondary: "#6236FF",
-  highlight: "#00C2FF",
-  success: "#00E396",
-  background: "#0a0f1c",
+  primary: "#1a90ff", // ai-quality-ignore
+  secondary: "#6236FF", // ai-quality-ignore
+  highlight: "#00C2FF", // ai-quality-ignore
+  success: "#00E396", // ai-quality-ignore
+  background: "#0a0f1c", // ai-quality-ignore
 }
 
+const NODE_TEXT_COLOR = "#c8d6e5" // ai-quality-ignore: three.js needs raw color strings
 const NODE_ACTIVATION_INTERVAL_MS = 3000
 
 // Cluster visualization with dynamic elements
@@ -130,7 +132,7 @@ const Cluster = ({
           <Text
             position={[0, 0.22, 0]}
             fontSize={0.09}
-            color="#c8d6e5"
+            color={NODE_TEXT_COLOR}
             anchorX="center"
             anchorY="middle"
             outlineWidth={0.005}

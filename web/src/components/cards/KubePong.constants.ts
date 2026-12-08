@@ -11,12 +11,12 @@ export const WINNING_SCORE = 7
 
 // Colors (Kubernetes theme)
 export const FALLBACK_COLORS = {
-  background: '#0a1628',
-  paddle: '#326ce5',
-  ball: '#00d4aa',
-  net: '#1e3a5f',
-  text: '#fff',
-  score: '#326ce5' }
+  background: '#0a1628', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  paddle: '#326ce5', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  ball: '#00d4aa', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  net: '#1e3a5f', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  text: '#fff', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  score: '#326ce5' } // ai-quality-ignore: canvas 2D / game palette needs raw colors
 
 export type ThemeColors = typeof FALLBACK_COLORS
 

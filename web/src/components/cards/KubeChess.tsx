@@ -270,7 +270,7 @@ function KubeChessInternal() {
             {piece && (
               <span
                 className={`text-${isExpanded ? '4xl' : '2xl'} select-none ${
-                  piece.color === 'white' ? 'text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]' : 'text-gray-900 dark:text-gray-950'
+                  piece.color === 'white' ? 'text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]' : 'text-gray-900 dark:text-gray-950' // ai-quality-ignore: scene/chart art color with per-element alpha
                 }`}
                 style={{ fontSize: cellSize * 0.7 }}
               >

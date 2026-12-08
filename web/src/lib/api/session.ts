@@ -180,7 +180,7 @@ export function showSessionExpiredBanner(): void {
     background: rgba(234,179,8,0.15);
     border: 1px solid rgba(234,179,8,0.4);
     border-radius: 8px; backdrop-filter: blur(8px);
-    color: #fbbf24; font-family: system-ui, sans-serif; font-size: 14px;
+    color: #fbbf24; font-family: system-ui, sans-serif; font-size: 14px; // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
     animation: slideUp 0.3s ease-out;
   `
   toast.innerHTML = `

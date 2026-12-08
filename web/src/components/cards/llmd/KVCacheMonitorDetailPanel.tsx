@@ -103,7 +103,7 @@ export const KVCacheMonitorDetailPanel = memo(function KVCacheMonitorDetailPanel
                 <div>
                   <div className="mb-1 text-2xs text-yellow-400/70">{t('llmd.utilPercent')}</div>
                   <InfoSparkline
-                    color="#f59e0b"
+                    color="#f59e0b" // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
                     data={selectedHistory.util}
                     height={DETAIL_PANEL_HEIGHT}
                     width={selectedMetrics.length === 2 ? DETAIL_PANEL_WIDTH_DOUBLE : DETAIL_PANEL_WIDTH_SINGLE}
@@ -114,7 +114,7 @@ export const KVCacheMonitorDetailPanel = memo(function KVCacheMonitorDetailPanel
                 <div>
                   <div className="mb-1 text-2xs text-green-400/70">{t('llmd.hitRate')}</div>
                   <InfoSparkline
-                    color="#22c55e"
+                    color="#22c55e" // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
                     data={selectedHistory.hitRate}
                     height={DETAIL_PANEL_HEIGHT}
                     width={selectedMetrics.length === 2 ? DETAIL_PANEL_WIDTH_DOUBLE : DETAIL_PANEL_WIDTH_SINGLE}

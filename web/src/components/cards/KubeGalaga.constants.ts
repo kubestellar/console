@@ -23,15 +23,15 @@ export const ENEMY_BULLET_SPEED = 5
 
 // Colors
 export const COLORS = {
-  background: '#0a0a1a',
-  player: '#00d4aa',
+  background: '#0a0a1a', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  player: '#00d4aa', // ai-quality-ignore: canvas 2D / game palette needs raw colors
   playerGlow: 'rgba(0, 212, 170, 0.3)',
-  bullet: '#00ffff',
-  enemy1: '#ff6b6b',
-  enemy2: '#ffd93d',
-  enemy3: '#6bcb77',
-  enemyBullet: '#ff4444',
-  star: '#ffffff' }
+  bullet: '#00ffff', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  enemy1: '#ff6b6b', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  enemy2: '#ffd93d', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  enemy3: '#6bcb77', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  enemyBullet: '#ff4444', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  star: '#ffffff' } // ai-quality-ignore: canvas 2D / game palette needs raw colors
 
 export type KubeGalagaGameState = 'idle' | 'playing' | 'paused' | 'gameover' | 'levelcomplete'
 

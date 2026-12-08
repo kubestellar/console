@@ -21,10 +21,10 @@ export const MOVE_SPEED = 0.06
 export const ROTATE_SPEED = 0.04
 
 // Colors
-export const WALL_COLORS = ['#8b0000', '#006400', '#00008b', '#8b8b00']
-export const CEILING_COLOR = '#1a1a2e'
-export const FLOOR_COLOR = '#2d2d2d'
-export const CROSSHAIR_COLOR = '#00ff00'
+export const WALL_COLORS = ['#8b0000', '#006400', '#00008b', '#8b8b00'] // ai-quality-ignore: canvas 2D / game palette needs raw colors
+export const CEILING_COLOR = '#1a1a2e' // ai-quality-ignore: canvas 2D / game palette needs raw colors
+export const FLOOR_COLOR = '#2d2d2d' // ai-quality-ignore: canvas 2D / game palette needs raw colors
+export const CROSSHAIR_COLOR = '#00ff00' // ai-quality-ignore: canvas 2D / game palette needs raw colors
 export const FLASH_SHOOT_COLOR = [255, 200, 50]
 export const FLASH_DAMAGE_COLOR = [255, 0, 0]
 export const ENEMY_EYE_RGB = [255, 50, 50]

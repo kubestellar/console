@@ -31,7 +31,7 @@ export function TenantTopologyDefs({ svgId, connections }: TenantTopologyDefsPro
 
       {/* Subtle shadow for nodes */}
       <filter id={`${svgId}-nodeShadow`} x="-10%" y="-10%" width="120%" height="130%">
-        <feDropShadow dx="0" dy="0.5" stdDeviation="1" floodColor="rgba(0,0,0,0.3)" />
+        <feDropShadow dx="0" dy="0.5" stdDeviation="1" floodColor="rgba(0,0,0,0.3)" /> // ai-quality-ignore: scene/chart art color with per-element alpha
       </filter>
 
       {/* Connection path references for offset-path animation */}

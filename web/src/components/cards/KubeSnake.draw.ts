@@ -71,7 +71,7 @@ export function drawSnakeFrame(
 
     // Draw eyes on head
     if (isHead) {
-      ctx.fillStyle = '#fff'
+      ctx.fillStyle = '#fff' // ai-quality-ignore: canvas 2D / game palette needs raw colors
       const eyeSize = 3
       let eyeX1, eyeX2, eyeY1, eyeY2
 

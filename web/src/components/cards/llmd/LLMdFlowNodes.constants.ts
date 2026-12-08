@@ -40,11 +40,11 @@ export const CONNECTIONS: Connection[] = [
 // Color palette
 export const COLORS = {
   prefill: '#9333ea',
-  decode: '#22c55e',
-  'kv-transfer': '#06b6d4',
-  gateway: '#3b82f6',
-  epp: '#f59e0b' }
+  decode: '#22c55e', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  'kv-transfer': '#06b6d4', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  gateway: '#3b82f6', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  epp: '#f59e0b' } // ai-quality-ignore: canvas 2D / game palette needs raw colors
 
 // Metric colors
-export const METRIC_LOAD_COLOR = '#f59e0b'
-export const METRIC_QUEUE_COLOR = '#06b6d4'
+export const METRIC_LOAD_COLOR = '#f59e0b' // ai-quality-ignore: canvas 2D / game palette needs raw colors
+export const METRIC_QUEUE_COLOR = '#06b6d4' // ai-quality-ignore: canvas 2D / game palette needs raw colors

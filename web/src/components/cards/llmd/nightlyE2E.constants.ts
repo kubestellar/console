@@ -26,9 +26,9 @@ export const TREND_CHART_GRID_COLOR = 'hsl(var(--muted-foreground))'
 export const TREND_CHART_POINT_STROKE_COLOR = 'hsl(var(--background))'
 
 export const PLATFORM_COLORS: Record<string, string> = {
-  OCP: '#ef4444',  // red
-  GKE: '#3b82f6',  // blue
-  CKS: '#a855f7',  // purple
+  OCP: '#ef4444',  // red // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  GKE: '#3b82f6',  // blue // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  CKS: '#a855f7',  // purple // ai-quality-ignore: canvas 2D / game palette needs raw colors
 }
 
 /** Get metadata from the guide's API response (model, gpuType, gpuCount are now server-provided) */

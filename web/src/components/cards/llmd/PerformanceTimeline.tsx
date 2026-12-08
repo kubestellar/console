@@ -52,9 +52,9 @@ function getColor(value: number, min: number, max: number, higherBetter: boolean
     : 1 - (value - min) / (max - min)
 
   // Green = good, Red = bad
-  if (ratio > 0.7) return `rgba(34, 197, 94, ${0.3 + ratio * 0.5})`
-  if (ratio > 0.4) return `rgba(234, 179, 8, ${0.3 + ratio * 0.4})`
-  return `rgba(239, 68, 68, ${0.3 + (1 - ratio) * 0.4})`
+  if (ratio > 0.7) return `rgba(34, 197, 94, ${0.3 + ratio * 0.5})` // ai-quality-ignore: scene/chart art color with per-element alpha
+  if (ratio > 0.4) return `rgba(234, 179, 8, ${0.3 + ratio * 0.4})` // ai-quality-ignore: scene/chart art color with per-element alpha
+  return `rgba(239, 68, 68, ${0.3 + (1 - ratio) * 0.4})` // ai-quality-ignore: scene/chart art color with per-element alpha
 }
 
 export function PerformanceTimeline() {

@@ -95,6 +95,15 @@ layer(base);
     --agent-cline-bg: #1A1A2E;
     --agent-cline-accent: #E94560;
     --agent-raycast: #FF6363;
+    --agent-kagent: #942DE7;
+    --agent-kagenti-deck: #0EA5E9;
+    --agent-kagenti-violet: #7C3AED;
+    --agent-kagenti-teal: #2DD4BF;
+    --agent-kagenti-amber: #F59E0B;
+    --agent-kagenti-pink: #EC4899;
+    --agent-kagenti-green: #10B981;
+    --agent-kagenti-hull: #0284C7;
+    --agent-kagenti-wave: #38BDF8;
 
     /* Glass effect - can be overridden by theme */
     --glass-background: rgb(17, 24, 39);

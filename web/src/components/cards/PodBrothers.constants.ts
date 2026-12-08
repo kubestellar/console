@@ -21,15 +21,15 @@ export const FLAG = 7
 
 // Colors
 export const COLORS = {
-  sky: '#5c94fc',
-  brick: '#b85820',
-  question: '#ffa000',
-  ground: '#8b4513',
-  pipe: '#00a000',
-  coin: '#ffd700',
-  player: '#ff6b35',
-  goomba: '#8b4513',
-  flag: '#00ff00' }
+  sky: '#5c94fc', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  brick: '#b85820', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  question: '#ffa000', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  ground: '#8b4513', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  pipe: '#00a000', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  coin: '#ffd700', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  player: '#ff6b35', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  goomba: '#8b4513', // ai-quality-ignore: canvas 2D / game palette needs raw colors
+  flag: '#00ff00' } // ai-quality-ignore: canvas 2D / game palette needs raw colors
 
 // Level data (15 columns x 10 rows)
 export const LEVEL_DATA = [

@@ -5,7 +5,7 @@ export const IDLE_QUBIT_STYLE = { backgroundColor: 'rgb(104, 97, 104)' } as cons
 // Polling interval for qubit grid updates (adjustable for responsiveness)
 export const QUBIT_GRID_DEFAULT_POLL_MS = QUANTUM_QUBIT_GRID_DEFAULT_POLL_MS
 // SVG border color for qubit grid display
-export const SVG_BORDER_COLOR = '#ccc'
+export const SVG_BORDER_COLOR = '#ccc' // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
 
 export interface QubitSimpleData {
   num_qubits: number

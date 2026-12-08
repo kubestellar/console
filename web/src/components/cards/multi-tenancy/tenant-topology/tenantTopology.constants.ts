@@ -152,19 +152,19 @@ export const THROUGHPUT_PILL_RX = 1.5
 /** Layer-2 UDN (secondary) — green/lime theme */
 export const L2_UDN_FILL = 'rgba(74, 222, 128, 0.08)'
 export const L2_UDN_STROKE = 'rgba(74, 222, 128, 0.5)'
-export const L2_UDN_CONNECTION_COLOR = '#4ade80'
+export const L2_UDN_CONNECTION_COLOR = '#4ade80' // ai-quality-ignore: canvas 2D / game palette needs raw colors
 
 /** Layer-3 UDN (primary) — blue theme */
 export const L3_UDN_FILL = 'rgba(96, 165, 250, 0.08)'
 export const L3_UDN_STROKE = 'rgba(96, 165, 250, 0.5)'
-export const L3_UDN_CONNECTION_COLOR = '#60a5fa'
+export const L3_UDN_CONNECTION_COLOR = '#60a5fa' // ai-quality-ignore: canvas 2D / game palette needs raw colors
 
 /** KubeFlex controller — dark blue/teal theme */
 export const KUBEFLEX_FILL = 'rgba(20, 80, 120, 0.9)'
 export const KUBEFLEX_STROKE = 'rgba(59, 130, 246, 0.6)'
 
 /** Default K8s network — medium blue theme */
-export const DEFAULT_NET_CONNECTION_COLOR = '#4a90c4'
+export const DEFAULT_NET_CONNECTION_COLOR = '#4a90c4' // ai-quality-ignore: canvas 2D / game palette needs raw colors
 
 /** Component node fill */
 export const NODE_FILL = 'rgba(30, 41, 59, 0.8)'
@@ -180,9 +180,9 @@ export const NS_STROKE = 'rgba(148, 163, 184, 0.2)'
 export const TENANT_STROKE = 'rgba(96, 165, 250, 0.4)'
 
 /** Status dot colors */
-export const STATUS_HEALTHY = '#22c55e'
-export const STATUS_UNHEALTHY = '#ef4444'
-export const STATUS_UNKNOWN = '#6b7280'
+export const STATUS_HEALTHY = '#22c55e' // ai-quality-ignore: canvas 2D / game palette needs raw colors
+export const STATUS_UNHEALTHY = '#ef4444' // ai-quality-ignore: canvas 2D / game palette needs raw colors
+export const STATUS_UNKNOWN = '#6b7280' // ai-quality-ignore: canvas 2D / game palette needs raw colors
 
 /** Text colors */
 export const TEXT_PRIMARY = 'rgba(248, 250, 252, 0.9)'

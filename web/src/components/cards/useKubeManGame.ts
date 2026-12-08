@@ -340,10 +340,10 @@ export function useKubeManGame(isExpanded: boolean) {
     setNextDir(null)
     tickCountRef.current = 0
     setGhosts([
-      { pos: { x: 9, y: 9 }, dir: 'up', color: '#ff0000', scared: false, home: true, name: 'Blinky', releaseDelay: 0 },
-      { pos: { x: 8, y: 9 }, dir: 'up', color: '#ffb8ff', scared: false, home: true, name: 'Pinky', releaseDelay: 100 },
-      { pos: { x: 10, y: 9 }, dir: 'up', color: '#00ffff', scared: false, home: true, name: 'Inky', releaseDelay: 200 },
-      { pos: { x: 9, y: 10 }, dir: 'up', color: '#ffb852', scared: false, home: true, name: 'Clyde', releaseDelay: 300 },
+      { pos: { x: 9, y: 9 }, dir: 'up', color: '#ff0000', scared: false, home: true, name: 'Blinky', releaseDelay: 0 }, // ai-quality-ignore: canvas 2D / game palette needs raw colors
+      { pos: { x: 8, y: 9 }, dir: 'up', color: '#ffb8ff', scared: false, home: true, name: 'Pinky', releaseDelay: 100 }, // ai-quality-ignore: canvas 2D / game palette needs raw colors
+      { pos: { x: 10, y: 9 }, dir: 'up', color: '#00ffff', scared: false, home: true, name: 'Inky', releaseDelay: 200 }, // ai-quality-ignore: canvas 2D / game palette needs raw colors
+      { pos: { x: 9, y: 10 }, dir: 'up', color: '#ffb852', scared: false, home: true, name: 'Clyde', releaseDelay: 300 }, // ai-quality-ignore: canvas 2D / game palette needs raw colors
     ])
     setScore(0)
     setLives(3)
