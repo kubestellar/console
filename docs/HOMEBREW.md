@@ -30,8 +30,8 @@ This is the recommended way to install `kc-agent` on macOS and Linux.
 
 There are **no plans** to create a Homebrew formula for `kubestellar-console` itself. The install script (`start.sh`) already handles:
 
-- Platform detection (macOS, Linux, WSL2)
-- Dependency checks (Go, curl)
+- Platform detection (`Darwin` and `Linux` on `amd64` and `arm64`, via `uname`; WSL2 installs run through the Linux path)
+- A dependency check for `curl` only — `start.sh` needs no Go, Node.js or build tools, because it downloads pre-built binaries
 - Automatic download and launch of pre-built binaries
 - Background process management
 - Configuration setup
