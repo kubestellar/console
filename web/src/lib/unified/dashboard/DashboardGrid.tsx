@@ -279,9 +279,9 @@ function DashboardCardWrapper({
     <button
       {...attributes}
       {...listeners}
-      className="p-1 rounded hover:bg-secondary cursor-grab active:cursor-grabbing"
+      className="p-1 rounded hover:bg-secondary cursor-grab active:cursor-grabbing outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       title="Drag to reorder"
-      aria-label="Drag to reorder"
+      aria-label={`Drag to reorder ${placement.title || cardTypeKey || 'card'}`}
     >
       <GripVertical className="w-4 h-4 text-muted-foreground" />
     </button>

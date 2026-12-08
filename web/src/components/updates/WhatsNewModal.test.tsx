@@ -54,7 +54,10 @@ vi.mock('../../lib/analytics', async (importOriginal) => ({
 }
 ))
 
-vi.mock('../../lib/modals', () => ({
+// Spread the actual module so child imports (e.g. WhatsNewFooter's
+// useEscapeLayer) resolve; only BaseModal is stubbed because it portals.
+vi.mock('../../lib/modals', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/modals')>()),
   BaseModal: Object.assign(
     ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) =>
       isOpen ? <div data-testid="modal">{children}</div> : null,

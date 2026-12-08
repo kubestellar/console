@@ -10,11 +10,21 @@ function prevFocusIndex(currentIdx: number): number {
   return Math.max(currentIdx - 1, 0)
 }
 
-export const __testables = { nextFocusIndex, prevFocusIndex }
+/** First focusable index when pressing Home. */
+function firstFocusIndex(): number {
+  return 0
+}
+
+/** Last focusable index when pressing End. */
+function lastFocusIndex(total: number): number {
+  return Math.max(total - 1, 0)
+}
+
+export const __testables = { nextFocusIndex, prevFocusIndex, firstFocusIndex, lastFocusIndex }
 
 /**
  * Returns an onKeyDown handler for dropdown menus that enables
- * ArrowUp/ArrowDown navigation and Escape to close.
+ * ArrowUp/ArrowDown navigation, Home/End jumps and Escape to close.
  */
 export function useDropdownKeyNav(onClose?: () => void) {
   return useCallback((e: React.KeyboardEvent<HTMLElement>) => {
@@ -27,6 +37,12 @@ export function useDropdownKeyNav(onClose?: () => void) {
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       items[prevFocusIndex(idx)]?.focus()
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      items[firstFocusIndex()]?.focus()
+    } else if (e.key === 'End') {
+      e.preventDefault()
+      items[lastFocusIndex(items.length)]?.focus()
     } else if (e.key === 'Escape' && onClose) {
       e.preventDefault()
       onClose()

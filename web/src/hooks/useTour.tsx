@@ -197,6 +197,14 @@ export function TourProvider({ children }: { children: ReactNode }) {
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault()
         prevStep()
+      } else if (e.key === 'Home') {
+        // First tour step (list-navigation convention from the Auto-QA A11y findings)
+        e.preventDefault()
+        goToStep(TOUR_STEPS[0].id)
+      } else if (e.key === 'End') {
+        // Last tour step
+        e.preventDefault()
+        goToStep(TOUR_STEPS[TOUR_STEPS.length - 1].id)
       } else if (e.key === 'Escape') {
         e.preventDefault()
         skipTour()
@@ -205,7 +213,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isActive, nextStep, prevStep, skipTour])
+  }, [isActive, nextStep, prevStep, skipTour, goToStep])
 
   const contextValue = useMemo(() => ({
     isActive,

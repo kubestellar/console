@@ -314,5 +314,31 @@ describe('UserProfileDropdown', () => {
 
       expect(items[0]).toHaveFocus()
     })
+
+    it('navigates the language submenu with arrow keys and closes it on Escape', async () => {
+      renderDropdown()
+      const user = await openDropdown()
+
+      // Open the OrgSwitcher language submenu
+      await user.click(screen.getByText('profile.language'))
+      const submenu = screen.getByRole('menu', { name: 'profile.language' })
+      const langItems = within(submenu).getAllByRole('menuitem')
+      expect(langItems.length).toBeGreaterThan(1)
+
+      // Focus moves to the active language (English) when the submenu opens
+      expect(langItems[0]).toHaveFocus()
+
+      await user.keyboard('{ArrowDown}')
+      expect(langItems[1]).toHaveFocus()
+
+      await user.keyboard('{Home}')
+      expect(langItems[0]).toHaveFocus()
+
+      await user.keyboard('{End}')
+      expect(langItems[langItems.length - 1]).toHaveFocus()
+
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('menu', { name: 'profile.language' })).not.toBeInTheDocument()
+    })
   })
 })
