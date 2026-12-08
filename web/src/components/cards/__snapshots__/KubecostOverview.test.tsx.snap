@@ -340,6 +340,7 @@ exports[`KubecostOverview > matches snapshot 1`] = `
         class="space-y-2"
       >
         <div
+          aria-label="viewRecommendationAria"
           class="p-2 rounded-lg bg-secondary/30 hover:bg-secondary/50 transition-colors cursor-pointer group"
           role="button"
           tabindex="0"
@@ -408,6 +409,7 @@ exports[`KubecostOverview > matches snapshot 1`] = `
           </div>
         </div>
         <div
+          aria-label="viewRecommendationAria"
           class="p-2 rounded-lg bg-secondary/30 hover:bg-secondary/50 transition-colors cursor-pointer group"
           role="button"
           tabindex="0"
@@ -476,6 +478,7 @@ exports[`KubecostOverview > matches snapshot 1`] = `
           </div>
         </div>
         <div
+          aria-label="viewRecommendationAria"
           class="p-2 rounded-lg bg-secondary/30 hover:bg-secondary/50 transition-colors cursor-pointer group"
           role="button"
           tabindex="0"

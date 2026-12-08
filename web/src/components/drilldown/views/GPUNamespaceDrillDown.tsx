@@ -148,6 +148,7 @@ export function GPUNamespaceDrillDown({ data }: Props) {
                   key={`${pod.cluster}:${pod.namespace}:${pod.name}`}
                   role="button"
                   tabIndex={0}
+                  aria-label={`View pod ${pod.name} details`}
                   onClick={() => drillToPod(pod.cluster!, pod.namespace!, pod.name, { status })}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {

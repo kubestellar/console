@@ -282,6 +282,7 @@ export function NamespaceEvents({ config }: NamespaceEventsProps) {
               <div
                 role="button"
                 tabIndex={0}
+                aria-label={t('cards:namespaceEvents.viewEventDetailsAria', { object: event.object })}
                 onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
                 key={`${event.cluster}-${event.namespace}-${event.object}-${idx}`}
                 onClick={() => drillToEvents(event.cluster || '', event.namespace, event.object)}

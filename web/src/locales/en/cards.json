@@ -615,6 +615,7 @@
     "jaeger_status": "Distributed trace collection, service dependencies, and latency analysis."
   },
   "jaeger": {
+    "viewCollectorAria": "View collector {{name}}",
     "title": "Jaeger Tracing",
     "services": "Services",
     "dependencies": "Dependencies",
@@ -1126,6 +1127,7 @@
     "failedToLoadFeed": "Failed to load feed"
   },
   "workloadMonitor": {
+    "viewResourceAria": "View resource {{name}}",
     "workloads": "Workloads",
     "alerts": "Alerts",
     "diagnose": "Diagnose",
@@ -1375,6 +1377,8 @@
     "complianceStatus": "Compliance Status"
   },
   "userManagement": {
+    "viewServiceAccountAria": "View service account {{name}}",
+    "viewUserAria": "View user {{user}}",
     "users": "Users",
     "roles": "Roles",
     "permissions": "Permissions",
@@ -1603,6 +1607,8 @@
     "runHistory": "Run History"
   },
   "opaPolicies": {
+    "editPolicyAria": "Edit policy {{name}}",
+    "installAria": "Install OPA with an AI Mission",
     "policies": "Policies",
     "violations": "Violations",
     "createPolicy": "Create Policy",
@@ -1953,6 +1959,7 @@
     "yAxisMetric": "Y-Axis Metric"
   },
   "stockMarket": {
+    "toggleStockAria": "Toggle {{symbol}} stock details",
     "marketClosedWeekend": "Market Closed - Weekend",
     "marketOpen": "Market Open",
     "preMarket": "Pre-Market",
@@ -2382,6 +2389,7 @@
     "more_other": "+{{count}} more"
   },
   "buildpacksStatus": {
+    "viewBuildDetailsAria": "View {{name}} build details",
     "allNamespaces": "All namespaces",
     "clustersCount": "{{count}} clusters",
     "clustersCount_one": "{{count}} cluster",
@@ -2559,6 +2567,7 @@
     "gpuTypeCountTitle_other": "{{count}} {{type}} GPUs"
   },
   "gpuInventory": {
+    "viewNodeDetailsAria": "View {{node}} node details",
     "noGPUNodes": "No GPU Nodes",
     "noGPUResourcesDetected": "No GPU resources detected",
     "gpuCount": "{{count}} GPUs",
@@ -2794,6 +2803,7 @@
     "showingRevisions": "Showing {{shown}} of {{total}} revisions"
   },
   "helmReleaseStatus": {
+    "viewReleaseDetailsAria": "View {{release}} release details",
     "chart": "Chart",
     "updated": "Updated",
     "noReleases": "No Helm releases",
@@ -2808,6 +2818,7 @@
     "nClustersScope_other": "across {{count}} clusters"
   },
   "namespaceEvents": {
+    "viewEventDetailsAria": "View {{object}} event details",
     "time": "Time",
     "type": "Type",
     "object": "Object",
@@ -2834,6 +2845,7 @@
     "footer_other": "{{count}} warning events{{namespace}}"
   },
   "namespaceRBAC": {
+    "selectItemAria": "Select {{item}}",
     "rules": "Rules",
     "roles": "Roles",
     "bindings": "Bindings",
@@ -3633,6 +3645,7 @@
     "allFetchesFailedHint": "Unable to reach any cluster. Check connectivity and try again."
   },
   "kubecostOverview": {
+    "viewRecommendationAria": "View cost saving recommendation: {{description}}",
     "monthlyCost": "Monthly Cost",
     "savingsRecommendations": "Savings Recommendations",
     "poweredBy": "Powered by Kubecost",
@@ -4355,6 +4368,7 @@
     "searchPlaceholder": "Search events..."
   },
   "appStatus": {
+    "viewAppDetailsAria": "View {{app}} application details",
     "searchPlaceholder": "Search workloads..."
   },
   "rbacExplorer": {
@@ -4375,6 +4389,7 @@
     "repairTitle": "AI will attempt to fix the issue (restart pods, adjust resources, etc.)"
   },
   "githubActivity": {
+    "selectRepoAria": "Select repository {{repo}}",
     "addRepo": "Add repo",
     "done": "Done",
     "removeRepo": "Remove repo"

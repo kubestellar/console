@@ -317,6 +317,7 @@ export function HelmReleaseStatus({ config }: HelmReleaseStatusProps) {
                 <div
                   role="button"
                   tabIndex={0}
+                  aria-label={t('cards:helmReleaseStatus.viewReleaseDetailsAria', { release: release.name })}
                   onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
                   key={idx}
                   onClick={() => drillToHelm(release.cluster || '', release.namespace, release.name, {

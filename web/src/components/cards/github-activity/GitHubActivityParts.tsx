@@ -91,6 +91,7 @@ export function GitHubRepoEditor({
           <span
             role="button"
             tabIndex={0}
+            aria-label={t('cards:githubActivity.selectRepoAria', { repo })}
             onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
             key={repo}
             onClick={() => onSelectRepo(repo)}

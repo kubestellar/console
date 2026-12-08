@@ -98,6 +98,7 @@ export const StockRow = memo(function StockRow({
       <div
         role="button"
         tabIndex={0}
+        aria-label={t('cards:stockMarketTicker.toggleStockAria', { symbol: stock.symbol })}
         onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
         className="flex items-center gap-3 p-3 pl-16 pr-4 hover:bg-accent/50 cursor-pointer transition-colors"
         onClick={onToggle}

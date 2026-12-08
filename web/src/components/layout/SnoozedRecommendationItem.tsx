@@ -39,6 +39,7 @@ export function SnoozedRecommendationItem({ rec, onApply, onDismiss }: SnoozedRe
       {/* Dismiss button */}
       <button
         onClick={onDismiss}
+        aria-label={t('common:common.dismiss')}
         className="absolute top-1 right-1 p-0.5 rounded hover:bg-secondary text-muted-foreground hover:text-white transition-colors"
       >
         <X className="w-3 h-3" />

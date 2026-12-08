@@ -2268,6 +2268,7 @@
     "similarResolutionsFound_other": "{{count}} similar resolutions found",
     "viewInFullscreen": "View in fullscreen",
     "typeNextMessage": "Type next message...",
+    "send": "Send message",
     "sendWillQueue": "Send (will queue until current response completes)",
     "cancel": "Cancel",
     "completedDiagnosis": "I've completed my diagnosis. Did this help resolve your issue?",
@@ -3494,6 +3495,7 @@
     "custom": "Custom..."
   },
   "weather": {
+    "loadLocationAria": "Load weather for {{location}}",
     "hourlyForecast": "Hourly Forecast",
     "feelsLike": "Feels Like",
     "warmer": "Warmer",

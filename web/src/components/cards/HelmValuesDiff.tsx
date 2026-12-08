@@ -303,6 +303,7 @@ export function HelmValuesDiff({ config }: HelmValuesDiffProps) {
           <div
             role="button"
             tabIndex={0}
+            aria-label={`View ${selectedRelease} release values`}
             onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
             onClick={() => {
               if (selectedCluster && selectedRelease && selectedReleaseNamespace) {

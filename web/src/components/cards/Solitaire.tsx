@@ -93,6 +93,7 @@ export function Solitaire(_props: CardComponentProps) {
               <div
                 role="button"
                 tabIndex={0}
+                aria-label={`Solitaire foundation pile ${idx + 1}`}
                 onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
                 key={idx}
                 onClick={() => handleCardClick(`foundation-${idx}`)}
@@ -128,6 +129,7 @@ export function Solitaire(_props: CardComponentProps) {
                   <div
                     role="button"
                     tabIndex={0}
+                    aria-label={`Solitaire tableau column ${colIdx + 1}`}
                     onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
                     onClick={() => handleCardClick(`tableau-${colIdx}`)}
                     style={{ width: cardWidth, height: cardHeight }}

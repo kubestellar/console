@@ -88,6 +88,7 @@ export function MissionChatInput({
             <MicrophoneButton onTranscript={onMicrophoneTranscript} compact />
             <button
               onClick={onSend}
+              aria-label={t('missionChat.send')}
               disabled={!input.trim()}
               className={cn(
                 compactActionButtonClass,
@@ -151,6 +152,7 @@ export function MissionChatInput({
             <MicrophoneButton onTranscript={onMicrophoneTranscript} compact />
             <button
               onClick={onSend}
+              aria-label={t('missionChat.send')}
               disabled={!input.trim()}
               className={cn(
                 compactActionButtonClass,
@@ -177,6 +179,7 @@ export function MissionChatInput({
             <MicrophoneButton onTranscript={onMicrophoneTranscript} compact />
             <button
               onClick={onSend}
+              aria-label={t('missionChat.send')}
               disabled={!input.trim()}
               className={cn(
                 compactActionButtonClass,

@@ -239,6 +239,7 @@ export function OverlayComparison({ config }: OverlayComparisonProps) {
                     <div
                       role="button"
                       tabIndex={0}
+                      aria-label={`View ${diff.resource} diff details`}
                       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
                       key={idx}
                       onClick={() => drillToKustomization(selectedCluster, diff.overlay, diff.resource, {

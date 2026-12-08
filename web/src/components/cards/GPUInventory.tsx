@@ -247,6 +247,7 @@ export function GPUInventory({ config }: GPUInventoryProps) {
             key={`${node.cluster}-${node.name}`}
             role="button"
             tabIndex={0}
+            aria-label={t('cards:gpuInventory.viewNodeDetailsAria', { node: node.name })}
             onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
             onClick={() => drillToGPUNode(node.cluster, node.name, {
               gpuType: node.gpuType,

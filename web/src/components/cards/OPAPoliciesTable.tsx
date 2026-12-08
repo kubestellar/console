@@ -261,6 +261,7 @@ export const OPAPoliciesTable = memo(function OPAPoliciesTable({
                     <span
                       role="button"
                       tabIndex={0}
+                      aria-label={t('cards:opaPolicies.installAria')}
                       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
                       onClick={(e) => { e.stopPropagation(); onInstallOPA(cluster.name) }}
                       className="text-xs text-purple-400 hover:text-purple-300 cursor-pointer"

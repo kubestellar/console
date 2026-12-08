@@ -243,6 +243,7 @@ export const ClusterUsersTab = memo(function ClusterUsersTab({
             <div
               role="button"
               tabIndex={0}
+              aria-label={t('cards:userManagement.viewUserAria', { user: user.name })}
               onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
               key={`${user.cluster}-${user.name}-${idx}`}
               onClick={() => onDrillToUser(user.cluster, user.name)}
@@ -357,6 +358,7 @@ export const ServiceAccountsTab = memo(function ServiceAccountsTab({
             <div
               role="button"
               tabIndex={0}
+              aria-label={t('cards:userManagement.viewServiceAccountAria', { name: sa.name })}
               onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
               key={`${sa.cluster}-${sa.namespace}-${sa.name}-${idx}`}
               onClick={() => onDrillToServiceAccount(sa.cluster, sa.namespace, sa.name, sa.roles)}

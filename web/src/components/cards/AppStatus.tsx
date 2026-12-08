@@ -234,6 +234,7 @@ export function AppStatus(_props: AppStatusProps) {
             key={`${app.name}-${app.namespace}`}
             role="button"
             tabIndex={0}
+            aria-label={t('cards:appStatus.viewAppDetailsAria', { app: app.name })}
             onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
             onClick={() => {
               // When app is deployed to multiple clusters, drill down to the first cluster.
