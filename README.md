@@ -159,7 +159,7 @@ There are two equivalent ways to supply this PAT — pick one. Both write to the
    FEEDBACK_GITHUB_TOKEN=ghp_…
    ```
 
-2. **Settings UI** (self-hosted only, **admin role required**) — visit Settings → GitHub Token → paste. The UI POSTs to `/api/github/token`, which is gated on the console `admin` role and persisted to `~/.kc/settings.json` by the backend. On a fresh self-hosted install, the first authenticated user is auto-bootstrapped to admin so local instances are not locked out of settings.
+2. **Settings UI** (self-hosted only, **admin role required**) — visit Settings → GitHub Token → paste. The UI POSTs to `/api/github/token`, which is gated on the console `admin` role and persisted to `~/.kc/settings.json` by the backend. On a fresh self-hosted install the first authenticated user is **not** auto-promoted to admin by default: since #16529, first-user bootstrap is opt-in. Set `BOOTSTRAP_ADMIN_ALLOWED=true` before the first sign-in, or pre-declare the admin with `AUTH_ADMIN_GITHUB_LOGINS` (see [Authentication policy](#authentication-policy) in the environment variables reference).
 
 The hosted Netlify demo cannot persist a PAT — it has no writable local backend — so Settings UI saves don't work there. Use the env-var path for self-hosting.
 
@@ -325,6 +325,23 @@ The console and kc-agent use many configurable environment variables. This secti
 | `GITHUB_WEBHOOK_SECRET` | Optional | — | Secret for validating GitHub webhooks. Generate with `openssl rand -hex 32` |
 | `GITHUB_MUTATIONS_TOKEN` | Optional | — | GitHub PAT for re-running or canceling pipelines. Requires workflow scope |
 | `GITHUB_REPO` | Optional | `kubestellar/console` | GitHub repository for update checks |
+| `GITHUB_URL` | Optional | `https://github.com` | GitHub (or GitHub Enterprise) base URL. Set to your GHE host for OAuth sign-in, feedback issue creation, and update checks against GHE |
+| `GITHUB_TOKEN` | Optional | — | Alias for `FEEDBACK_GITHUB_TOKEN` when that variable is unset; also the sole credential for the agentic-detection-runs card (`pkg/api/handlers/compliance/agentic_detection_runs.go`) and the rate-limit credential for the hosted Netlify functions |
+| `CONSOLE_BOOTSTRAP_TOKEN` | Optional | — | Auth token for the GitHub App manifest bootstrap flow (Set up GitHub Sign-In). When set, requests to the flow must present it as `?token=<value>`; when unset the flow is restricted to loopback/private-network clients |
+| `IGNORE_PERSISTED_OAUTH_CREDENTIALS` | Optional | `false` | Set `true` to skip OAuth credentials persisted in SQLite and use `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET` from the environment only |
+| `FEEDBACK_PROXY_URL` | Optional | — (direct) | Base URL of the central attribution proxy for console-submitted issues (the hosted `/api/feedback-app`). When unset, issues are created directly with your PAT and carry no `kubestellar-console-bot` App attribution |
+
+### Authentication policy
+
+Who may sign in, and who becomes an admin, on a self-hosted instance. Empty `AUTH_ALLOWED_GITHUB_LOGINS` means any GitHub account that completes OAuth may sign in.
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `AUTH_ALLOWED_GITHUB_LOGINS` | Optional | — (any login) | Comma-separated GitHub login allowlist. A GitHub account not on the list is denied at sign-in (`pkg/api/handlers/auth/handler.go`) |
+| `AUTH_ADMIN_GITHUB_LOGINS` | Optional | — | Comma-separated GitHub logins promoted to the `admin` role when they first sign in. Helm equivalent: `auth.adminGitHubLogins` |
+| `BOOTSTRAP_ADMIN_ALLOWED` | Optional | `false` | Opt-in for first-user admin bootstrap (#16529). When `true` and the instance has no admin users, the first account to complete sign-in is created with the admin role. Without it, every new user starts as `viewer` |
+| `JWT_SECRET` | ✓ (production) | generated in dev mode | HMAC key for session JWTs and (via SHA-256) OAuth-credential encryption. With `DEV_MODE=false` the server exits at startup unless set (at least 32 random characters). `start.sh`/`startup-oauth.sh` generate one automatically; set it explicitly to keep sessions valid across restarts |
+| `CREDENTIAL_ENCRYPTION_KEY` | Optional | — | Fallback encryption key for OAuth credentials stored in SQLite when `JWT_SECRET` is unset (`pkg/store/crypto.go`). Deployments that do not use JWT sessions can set this instead |
 
 ### Development & UI Configuration
 
@@ -339,6 +356,14 @@ The console and kc-agent use many configurable environment variables. This secti
 | `VITE_GEOCODING_API_URL` | Optional | `https://geocoding-api.open-meteo.com/v1/search` | Geocoding API endpoint for weather card location search |
 | `VITE_GOOGLE_FONTS_API_URL` | Optional | — | Google Fonts API URL override. Build-time only |
 | `ENABLED_DASHBOARDS` | Optional | — | Comma-separated list of dashboard IDs to show in sidebar. Empty = show all. Affects display order |
+| `DEV_USER_LOGIN` | Optional | `dev-user` | Mock user login for dev mode (no OAuth) |
+| `DEV_USER_EMAIL` | Optional | `dev@localhost` | Mock user email for dev mode |
+| `DEV_USER_AVATAR` | Optional | — | Mock user avatar URL for dev mode |
+| `ALLOW_DEV_MODE_IN_CLUSTER` | Optional | `false` | Safety override for the #17179 guard: the server refuses to start with `DEV_MODE=true` inside a Kubernetes pod (detected via `KUBERNETES_SERVICE_HOST`) unless this is `true`. Set only for intentional dev clusters running inside Kubernetes |
+| `DISABLE_DYNAMIC_CARDS` | Optional | `false` | Set `true` to drop the dynamic-cards feature and tighten the Content-Security-Policy `script-src` directive accordingly |
+| `SUPPRESS_OPTIONAL_POLLERS` | Optional | `false` | Set `true` to suppress non-core frontend pollers (surfaced through `/health` as `suppress_optional_pollers`; used by live-canary deployments) |
+| `CONSOLE_PROJECT` | Optional | `kubestellar` | Project namespace used when routing feedback issues (owner default for forks) |
+| `REWARDS_GITHUB_ORGS` | Optional | `repo:kubestellar/console repo:kubestellar/console-marketplace repo:kubestellar/console-kb repo:kubestellar/docs` | Repositories that count toward user rewards |
 
 ### Kubernetes & Cluster Configuration
 
@@ -347,6 +372,11 @@ The console and kc-agent use many configurable environment variables. This secti
 | `KUBECONFIG` | Optional | `~/.kube/config` | Path to kubeconfig file for kubectl access |
 | `CLUSTER_NAME` | Optional | — | Override the cluster name displayed in the console. Auto-detected from kubeconfig if not set |
 | `NO_LOCAL_AGENT` | Optional | `false` | Suppress local kc-agent connections (for in-cluster deployments that use backend directly) |
+| `KUBERNETES_SERVICE_HOST` | Optional | — (injected by kubelet) | Presence of this ambient variable marks the process as running inside a Kubernetes pod, which arms the `DEV_MODE` in-cluster security guard (see `ALLOW_DEV_MODE_IN_CLUSTER`) |
+| `QUANTUM_WORKLOAD_RUNNING` | Optional | — | Force the quantum-kc-demo workload availability check to report `true` without probing clusters |
+| `QUANTUM_WORKLOAD_DISABLED` | Optional | `false` | Set `true` to force the quantum-kc-demo workload availability check to report `false` without probing clusters |
+| `KUBARA_CATALOG_REPO` | Optional | `kubara-io/kubara` | GitHub repository (owner/name) the Kubara catalog is fetched from |
+| `KUBARA_CATALOG_PATH` | Optional | `go-binary/templates/embedded/managed-service-catalog/helm` | Path inside `KUBARA_CATALOG_REPO` the catalog is read from |
 
 ### AI API Keys — backend features and chat-only providers
 
@@ -373,6 +403,9 @@ Without any supported AI provider, the console falls back to deterministic/rule-
 | `GROQ_MODEL` | Optional | `llama-3.3-70b-versatile` | Groq model selection. See https://console.groq.com/docs/models |
 | `GROQ_BASE_URL` | Optional | — | Custom base URL for self-hosted Groq proxies |
 | `DEFAULT_AGENT` | Optional | — | Default AI provider if multiple are configured. Options: `claude`, `openai`, `gemini`, `openrouter`, `groq`. Auto-detected if not set |
+| `TOGETHER_API_KEY` | Optional | — | Together.ai API key; registers Together as a Stellar chat provider (`pkg/stellar/providers/registry.go`) |
+| `CLAUDE_API_KEY` | Optional | — | Anthropic key for backend Claude features (the Helm chart's `claude.apiKey` lands here; see [docs/deploy.md](docs/deploy.md)) |
+| `STELLAR_OLLAMA_ALLOWED_CIDRS` | Optional | `127.0.0.0/8,::1/128` | Comma-separated CIDR allowlist for the Stellar Ollama provider's egress; hosts resolving outside it are rejected |
 
 ### Local/Self-Hosted LLM Servers
 
@@ -407,6 +440,11 @@ The Stellar assistant provides intelligent operational insights. Configuration i
 | `KC_AGENT_TOKEN` | Optional | — | Shared secret for securing kc-agent WebSocket access. Generate with `openssl rand -hex 32`. If unset, `start-dev.sh` and `startup-oauth.sh` auto-generate per session |
 | `KC_DEV_MODE` | Optional | `false` | Enable kc-agent development mode with verbose logging |
 | `KC_ALLOWED_ORIGINS` | Optional | — | CORS-allowed origins for WebSocket connections (comma-separated) |
+| `KC_AGENT_TOKEN_GENERATED` | Optional | — | Set to `true` by `start-dev.sh`/`startup-oauth.sh` when they generated `KC_AGENT_TOKEN` themselves; marks the token as startup-generated so origin-based bypass is limited to safe status probes. Not for manual configuration |
+| `ALLOW_LOCAL_PROVIDERS` | Optional | `false` | Set `true` to let kc-agent accept provider base URLs pointing at private/loopback IPs (otherwise rejected by the SSRF guard). Understand the exposure before enabling |
+| `KUBESTELLAR_OPS_PATH` | Optional | `kubestellar-ops` | Path or name of the `kubestellar-ops` MCP server binary |
+| `KUBESTELLAR_DEPLOY_PATH` | Optional | `kubestellar-deploy` | Path or name of the `kubestellar-deploy` MCP server binary |
+| `INSPEKTOR_GADGET_MCP_PATH` | Optional | `ig-mcp-server` | Path or name of the Inspektor Gadget MCP server binary |
 
 ### Service Discovery — KAgent & KAgenti Integration
 
@@ -427,6 +465,8 @@ For in-cluster KAgent/KAgenti service discovery. Use controller URLs to skip dis
 | `KAGENTI_SERVICE_NAME` | Optional | — | Kubernetes service name for KAgenti |
 | `KAGENTI_SERVICE_PORT` | Optional | — | Service port for KAgenti |
 | `KAGENTI_SERVICE_PROTOCOL` | Optional | `http` | Service protocol (http/https) |
+| `KAGENTI_DEPLOYMENT_NAME` | Optional | `KAGENTI_SERVICE_NAME` value, else `kagenti-backend` | Deployment name the in-cluster Kagenti LLM configuration is written to |
+| `KAGENTI_LLM_SECRET_NAME` | Optional | `kagenti-llm-secrets` | Secret name the in-cluster Kagenti LLM API key is stored in |
 
 ### GPU Metrics & Alerting
 
@@ -470,6 +510,8 @@ Configure analytics and measurement.
 |----------|----------|---------|-------------|
 | `GA4_REAL_MEASUREMENT_ID` | Optional | — | Real GA4 Measurement ID (frontend uses a decoy ID; the proxy rewrites it) |
 | `VITE_GA_MEASUREMENT_ID` | Optional | — | Frontend GA4 Measurement ID (build-time only) |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional | — (tracing off) | OpenTelemetry OTLP HTTP endpoint for request-path tracing. Unset means a no-op: no tracer provider registers and no data leaves the process |
+| `OTEL_SERVICE_NAME` | Optional | `kubestellar-console` | Service name reported to the tracing backend |
 
 ### Server Configuration
 
@@ -478,9 +520,12 @@ Core backend and network settings.
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `PORT` | Optional | `8080` | Backend listening port |
+| `BACKEND_PORT` | Optional | — | When set (the watchdog architecture; `startup-oauth.sh` sets it), the backend listens on this port instead of `PORT` and the watcher proxies `PORT` |
+| `BACKEND_URL` | Optional | `http://localhost:8080` | Base URL kc-agent forwards Stellar events to, and the base for OAuth callback redirects when the frontend is on a non-local host |
 | `DATABASE_PATH` | Optional | `./console.db` | Path to SQLite database file |
 | `MAX_BODY_BYTES` | Optional | `5242880` | Global HTTP request body size limit in bytes (default: 5 MB) |
 | `WS_MAX_CONNECTIONS` | Optional | `1000` | WebSocket connection limit (prevents resource exhaustion) |
+| `KSC_EVENT_RETENTION_DAYS` | Optional | `7` | Days a cluster event is kept before the hourly timeline retention sweep deletes it |
 
 ### TLS Configuration
 
@@ -509,6 +554,35 @@ Reactive graph subscription for real-time data.
 | `VITE_DRASI_SERVER_URL` | Optional | — | DRASI server URL (build-time only) |
 | `VITE_DRASI_PLATFORM_CLUSTER` | Optional | — | DRASI platform cluster identifier (build-time only) |
 | `KC_DRASI_SERVER_ALLOWED_HOSTS` | Optional | — | Comma-separated Drasi server hosts/IPs allowed for `/api/drasi/proxy?target=server`; required to permit loopback or private hosts |
+
+### Quantum demo workload
+
+The `quantum-kc-demo` workload powers demo content on the Quantum card.
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `QUANTUM_SERVICE_URL` | Optional | `http://localhost:5000` (`startup-oauth.sh` sets `http://localhost:30500`) | URL the quantum service proxy forwards requests to |
+| `GOOGLE_DRIVE_API_KEY` | Optional | — | Google Drive API key for benchmark card data (Helm: `googleDrive.apiKey`) |
+| `BENCHMARK_FOLDER_ID` | Optional | `1r2Z2Xp1L0KonUlvQHvEzed8AO9Xj8IPm` | Google Drive folder the benchmark card reads |
+
+### Branding
+
+White-label the console without rebuilding it. All variables are optional and carry the shown defaults.
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `APP_NAME` | Optional | `KubeStellar Console` | Application name shown in the UI |
+| `APP_SHORT_NAME` | Optional | `KubeStellar` | Short name used where space is limited |
+| `APP_TAGLINE` | Optional | `multi-cluster first, saving time and tokens` | Tagline shown at onboarding |
+| `LOGO_URL` | Optional | `/kubestellar-logo.svg` | Logo URL |
+| `FAVICON_URL` | Optional | `/favicon.ico` | Favicon URL |
+| `THEME_COLOR` | Optional | `#7c3aed` | Theme color |
+| `DOCS_URL` | Optional | `https://kubestellar.io/docs/console/readme` | Documentation link target |
+| `COMMUNITY_URL` | Optional | `https://kubestellar.io/community` | Community link target |
+| `WEBSITE_URL` | Optional | `https://kubestellar.io` | Website link target |
+| `ISSUES_URL` | Optional | `https://github.com/kubestellar/kubestellar/issues/new` | New-issue link target |
+| `REPO_URL` | Optional | `https://github.com/kubestellar/console` | Repository link target |
+| `HOSTED_DOMAIN` | Optional | `console.kubestellar.io` | Domain the hosted deployment is identified by |
 
 ### Quick Setup Examples
 
