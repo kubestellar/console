@@ -2697,7 +2697,9 @@ jobs:
             esac
 
             HAS_DATA_FETCH=$(grep -l "useQuery\|useFetch\|fetch\|axios" "$f" 2>/dev/null || true)
-            if [ -n "$HAS_DATA_FETCH" ]; then
+            # Pure presentational components carry "no data fetching" prose comments that
+            # match the bare `fetch` grep; the demoData-exempt marker is their escape hatch.
+            if [ -n "$HAS_DATA_FETCH" ] && ! grep -qE '^[[:space:]]*//[[:space:]]*demoData-exempt:' "$f" 2>/dev/null; then
               HAS_REFRESH=$(grep -l "RefreshCw\|RefreshCcw\|refetch\|refresh" "$f" 2>/dev/null || true)
               if [ -z "$HAS_REFRESH" ]; then
                 RELATIVE_PATH=$(echo "$f" | sed 's|^src/||')
