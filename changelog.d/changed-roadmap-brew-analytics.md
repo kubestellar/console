@@ -1,1 +1,0 @@
-Corrected the ROADMAP's two "all owner-access" claims about the adoption-metrics `_TBD_` remainder to name the Homebrew-analytics subset (public, no credentials, tracked in #25486: kc-agent 128 installs/30d in the 2026-12-08 live check) as fillable without owner access.

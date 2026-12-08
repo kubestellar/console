@@ -1,3 +1,5 @@
+// demoData-exempt: pure footer UI (install CTA, pending-swap notice, summary popover);
+// demo data is supplied by the parent CardWrapper's card implementation.
 import { InstallCTAFlow } from './card-wrapper/InstallCTAFlow'
 import { PendingSwapNotification } from './card-wrapper/PendingSwapNotification'
 
