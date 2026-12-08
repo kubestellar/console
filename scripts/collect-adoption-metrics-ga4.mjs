@@ -187,12 +187,35 @@ export function rankByCount(response, { limit = TOP_N } = {}) {
     .slice(0, limit)
 }
 
+/** Markdown-escape a free-text field rendered into a table cell of
+ *  docs/ADOPTION-METRICS.md. The ranked-list keys come from GA4 dimension
+ *  values — pagePath and customEvent:<param> (mission_type, fixer title) —
+ *  which are client-controlled strings the emitters send, and the workflow
+ *  commits the rendered doc to main as github-actions[bot]. Same entity
+ *  table and ordering as scripts/lib_md_escape.sh (#25337's landed rule,
+ *  applied here per #25553): backslash doubled first, `& < > ` [ ]` as HTML
+ *  entities (rendering as the literal characters on GitHub), `|` last so a
+ *  value can never split the row or plant live link syntax. */
+export function mdEscapeField(value) {
+  return String(value)
+    .replace(/\\/g, '\\\\')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/`/g, '&#96;')
+    .replace(/\[/g, '&#91;')
+    .replace(/]/g, '&#93;')
+    .replace(/\|/g, '\\|')
+}
+
 /** Render a ranked list as "a (12), b (3)" for a table cell; empty list
  *  renders null so the field keeps its placeholder instead of a fake
- *  empty string. */
+ *  empty string. Keys are escaped (#25553): they are GA4 dimension values
+ *  a hostile event or registry entry controls, rendered into a committed
+ *  doc. */
 export function renderRankedList(entries) {
   if (!entries || entries.length === 0) return null
-  return entries.map((e) => `${e.key} (${e.count})`).join(', ')
+  return entries.map((e) => `${mdEscapeField(e.key)} (${e.count})`).join(', ')
 }
 
 /** Event-count-weighted mean of a numeric custom parameter over the rows
