@@ -149,6 +149,14 @@ func requireEditorOrAdmin(c *fiber.Ctx, s store.Store) error {
 	if s == nil {
 		return nil
 	}
+	// The kc-agent service identity (#25490) authenticates via the shared
+	// agent token rather than a user JWT, so it has no user row to look up.
+	// Admit it explicitly: it can only reach the narrow POST ingress routes
+	// the auth middleware allow-lists for the agent token, and the events it
+	// ingests are stored under the "system" user.
+	if middleware.GetGitHubLogin(c) == middleware.AgentServiceIdentity {
+		return nil
+	}
 	userID := middleware.GetUserID(c)
 	user, err := s.GetUser(c.UserContext(), userID)
 	if err != nil {

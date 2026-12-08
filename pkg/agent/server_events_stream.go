@@ -26,6 +26,12 @@ const (
 	maxConcurrentForwards   = 32               // max parallel event forwards to Stellar backend
 	forwardTimeout          = 10 * time.Second // HTTP request timeout for event forwarding
 	semaphoreAcquireTimeout = 1 * time.Second  // max wait time to acquire semaphore before dropping event
+
+	// stellarEventsIngestPath is the backend route the event forward posts
+	// to (#25490). The route is registered as POST /api/stellar/events in
+	// pkg/api/route_group_stellar.go; the historical "/events/ingest"
+	// suffix matched no route, so every forward 404'd since May 2026.
+	stellarEventsIngestPath = "/api/stellar/events"
 )
 
 // sseEvent is the JSON envelope sent over the SSE stream for each Kubernetes event.
@@ -250,21 +256,31 @@ func (s *Server) forwardEventToStellar(event sseEventSummary) {
 	reqCtx, reqCancel := context.WithTimeout(context.Background(), forwardTimeout)
 	defer reqCancel()
 
-	req, err := http.NewRequestWithContext(reqCtx, "POST", backendURL+"/api/stellar/events/ingest", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(reqCtx, "POST", backendURL+stellarEventsIngestPath, bytes.NewReader(body))
 	if err != nil {
 		slog.Warn("stellar: failed to create request", "error", err)
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
+	// The ingest route sits behind JWT auth; the shared agent token is the
+	// credential the backend accepts for exactly this service-identity
+	// path class (#25490). Without it a path fix alone would trade a silent
+	// 404 loop for a silent 401 loop.
+	if s.agentToken != "" {
+		req.Header.Set("Authorization", "Bearer "+s.agentToken)
+	}
 
 	resp, err := s.stellarClient.Do(req)
 	if err != nil {
-		slog.Debug("stellar: failed to forward event to backend", "error", err)
+		// Warn, not Debug: the forward is the agent's only telemetry for a
+		// broken ingress path, and a Debug-level log is how the previous
+		// 404 loop stayed invisible for months (#25490).
+		slog.Warn("stellar: failed to forward event to backend", "error", err)
 		return
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusAccepted {
-		slog.Warn("stellar: backend rejected event", "status", resp.StatusCode)
+		slog.Warn("stellar: backend rejected event", "status", resp.StatusCode, "path", stellarEventsIngestPath)
 	}
 }

@@ -22,6 +22,9 @@ func (s *Server) setupIntegrationsRoutes(routes *routeSetupContext) {
 	timeline := ops.NewTimelineHandler(s.store, s.k8sClient)
 	api.Get("/timeline", timeline.GetTimeline)
 	timeline.StartEventCollector(s.lifecycle.done)
+	// Retained on the Server so setupStellarRoutes (which runs after this)
+	// can fan the collector's events into Stellar's pipeline (#25490).
+	s.timeline = timeline
 
 	mcpHandlers := mcp.NewMCPHandlers(s.bridge, s.k8sClient, s.store)
 	clusterDiscoveryAuth := routes.jwtAuth

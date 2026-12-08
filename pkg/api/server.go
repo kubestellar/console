@@ -16,6 +16,7 @@ import (
 	"github.com/kubestellar/console/pkg/ai"
 	"github.com/kubestellar/console/pkg/api/audit"
 	"github.com/kubestellar/console/pkg/api/gpuworker"
+	"github.com/kubestellar/console/pkg/api/handlers/ops"
 	"github.com/kubestellar/console/pkg/api/metrics"
 	"github.com/kubestellar/console/pkg/api/middleware"
 	"github.com/kubestellar/console/pkg/api/tracing"
@@ -55,6 +56,10 @@ type Server struct {
 	background          *backgroundServices
 	quantumCache        *quantumWorkloadCache
 	tracingShutdown     tracing.Shutdown
+	// timeline is the ops event-journal handler, retained so the stellar
+	// route setup (which runs later) can wire its collector into Stellar's
+	// event pipeline (#25490).
+	timeline *ops.TimelineHandler
 }
 
 // NewServer creates a new API server. It starts a temporary loading page
