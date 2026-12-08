@@ -392,7 +392,6 @@ The Stellar assistant provides intelligent operational insights. Configuration i
 |----------|----------|---------|-------------|
 | `STELLAR_DEFAULT_PROVIDER` | Optional | `ollama` | Default provider for `/api/stellar/ask` and `/api/stellar/digest` |
 | `STELLAR_DEFAULT_MODEL` | Optional | `llama3` | Default model selection |
-| `STELLAR_WATCHER_INTERVAL` | Optional | `30s` | Polling interval for Stellar event watcher |
 | `STELLAR_QUIET_START` | Optional | — | Quiet hours start time (HH:MM format) for suppressing non-urgent alerts |
 | `STELLAR_QUIET_END` | Optional | — | Quiet hours end time (HH:MM format) |
 | `STELLAR_DIGEST_HOUR` | Optional | — | Hour of day for digest generation (0-23) |

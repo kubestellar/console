@@ -15,7 +15,7 @@ Stellar is the console's **embedded AI operations assistant**: a single-process,
 | Event evaluation (LLM + rule fallback) | Built | `pkg/stellar/evaluator.go` |
 | Auto-tend + autonomous solve narrative | Built (ingress repaired - §2, #25490) | `pkg/api/handlers/stellar/watches_eventprocessing.go`, `solver_autotrigger.go`, `pkg/stellar/solver/` |
 | Action dispatch (5 types: Scale/RestartDeployment, DeletePod, CordonNode, DeleteCluster) | Built | `pkg/stellar/scheduler/dispatch.go` |
-| Memory (SQLite FTS5 keyword search) | Built | `pkg/store/sqlite_stellar_memory.go` - no embeddings (the unwritten `MemoryEntry.Embedding` field was removed, #25495) |
+| Memory (SQLite FTS5 keyword search) | Built | `pkg/store/sqlite_stellar_memory.go` - no embeddings (the unwritten `MemoryEntry.Embedding` field was removed, #25495; the orphaned `embedding BLOB` column remains, read by no SELECT) |
 | Frontend (`/stellar` page, rail, SSE client, mission bridge, audit) | Built | `web/src/components/stellar/`, `web/src/hooks/useStellarSource.ts` |
 | Background workers (due-task reminders, stale-approval sweep, daily digest) | Built | `pkg/api/handlers/stellar/workers.go`, `solver_workers.go` |
 | Mission Operator (CRD reconciliation) | **Not built** - `crds-v1alpha1.yaml` is reference only | - |
@@ -66,7 +66,7 @@ Auto-execute conditions (`watches_eventprocessing.go` STEP 6): evaluator recomme
 
 ## 5. Configuration
 
-Read at runtime: `STELLAR_DEFAULT_PROVIDER`, `STELLAR_DEFAULT_MODEL`, `STELLAR_FALLBACK_PROVIDER`, `STELLAR_ENCRYPTION_KEY`, `STELLAR_OLLAMA_ALLOWED_CIDRS`, `STELLAR_OLLAMA_SCANNER`, `STELLAR_DIGEST_HOUR`, `STELLAR_QUIET_START`, `STELLAR_QUIET_END`, `OLLAMA_BASE_URL`. `.env.example`'s `STELLAR_WATCHER_INTERVAL` is dead (no reader). None are set by the Helm chart.
+Read at runtime: `STELLAR_DEFAULT_PROVIDER`, `STELLAR_DEFAULT_MODEL`, `STELLAR_FALLBACK_PROVIDER`, `STELLAR_ENCRYPTION_KEY`, `STELLAR_OLLAMA_ALLOWED_CIDRS`, `STELLAR_OLLAMA_SCANNER`, `STELLAR_DIGEST_HOUR`, `STELLAR_QUIET_START`, `STELLAR_QUIET_END`, `OLLAMA_BASE_URL`. `.env.example`'s `STELLAR_WATCHER_INTERVAL` was dead (no reader) and was removed from `.env.example` and this README table on 2026-12-08 (#25495's PR). None are set by the Helm chart.
 
 ## 6. Roadmap note
 

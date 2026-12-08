@@ -142,9 +142,13 @@ The auto-execute decision tree (`watches_eventprocessing.go` STEP 6) is: non-cri
 
 `.env.example:99` documents `STELLAR_WATCHER_INTERVAL=30s`. No code reads it (`git grep STELLAR_WATCHER_INTERVAL pkg/ cmd/` → nothing; the watcher takes a hardcoded default). An operator tuning it changes nothing.
 
+**Resolved (2026-12-08):** the documented block was removed from `.env.example` in #25495's PR; the knob remains un-wired, which is the ingress-repair issue's territory (#25490), not a config-surface one.
+
 ### 3.8 `Embedding` field and the semantic-memory claim - LOW
 
 `MemoryEntry.Embedding []byte` is dead (no writer). Combined with §1's table, the docs' "Semantic memory: embeddings for similarity recall" line describes hardware that does not exist. The field should be removed or the feature built; keeping it implies a data path to reviewers.
+
+**Resolved (2026-12-08):** the field was removed from `MemoryEntry` in #25495's PR. The `embedding BLOB` SQLite column stays (dropping a column in SQLite is a table-rebuild migration not worth the churn for a BLOB nobody reads); it is now write-orphaned *and* read-orphaned, and the store's SELECT statements never referenced it.
 
 ---
 
