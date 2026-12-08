@@ -3002,8 +3002,19 @@ jobs:
           echo "Checking for keyboard navigation gaps..."
           ISSUES=""
 
-          # Find dropdown/menu without keyboard handlers
-          DROPDOWN_NO_KEYBOARD=$(grep -rln "dropdown\|Dropdown\|menu\|Menu\|popover\|Popover" src/ --include="*.tsx" 2>/dev/null | while read f; do
+          # Find dropdown/menu containers without keyboard handlers.
+          # Skip test files (they build synthetic role=button/menu mocks, same
+          # exclusion the ARIA check below uses) and files that only mention
+          # "menu"/"dropdown" in prose - a comment or copy string does not make
+          # an interactive surface. Require an actual menu CONTAINER: a
+          # role="menu" attribute or a custom Dropdown/Menu/Popover component
+          # tag. menuitem-only files are children that render inside a wired
+          # container (e.g. ProfileActionMenu inside ProfileCard's role=menu),
+          # and aria-haspopup-only files are triggers whose menu lives in
+          # another file; the per-file grep cannot see either relationship,
+          # so neither is evidence of a gap.
+          DROPDOWN_NO_KEYBOARD=$(grep -rlE 'role="menu"|<(Dropdown|Menu|Popover)[ >/]' src/ --include="*.tsx" 2>/dev/null | \
+            grep -v "__tests__" | grep -v "\.test\.tsx:" | while read f; do
             HAS_KEYBOARD=$(grep -l "onKeyDown\|onKeyUp\|useKeyboard\|ArrowDown\|ArrowUp" "$f" 2>/dev/null || true)
             if [ -z "$HAS_KEYBOARD" ]; then
               RELATIVE=$(echo "$f" | sed 's|^src/||')
@@ -3019,8 +3030,17 @@ jobs:
             ISSUES="${ISSUES}### Dropdowns/menus without keyboard navigation\nAdd arrow key navigation:\n${DROPDOWN_NO_KEYBOARD}\n\n"
           fi
 
-          # Find tab panels without keyboard support
-          TABS_NO_KEYBOARD=$(grep -rln "tab\|Tab\|TabPanel\|TabList" src/ --include="*.tsx" 2>/dev/null | while read f; do
+          # Find tab lists without keyboard support.
+          # Skip test files and files that only mention "tab" in prose
+          # (comments, browser-tab copy, onTabSwitch handler names). Require an
+          # actual tablist CONTAINER that the file renders itself: a
+          # role="tablist" attribute or a custom Tabs/TabList component tag.
+          # role="tab"-only and moveFocusByKey-selector-only files delegate the
+          # tablist to a child component (e.g. DeploymentDrillDown renders its
+          # tabs through DeploymentTabs, which carries the onKeyDown), so they
+          # are not evidence of a gap either.
+          TABS_NO_KEYBOARD=$(grep -rlE 'role="tablist"|<(Tabs|TabList)[ >/]' src/ --include="*.tsx" 2>/dev/null | \
+            grep -v "__tests__" | grep -v "\.test\.tsx:" | while read f; do
             HAS_ARROW_NAV=$(grep -l "ArrowLeft\|ArrowRight\|onKeyDown" "$f" 2>/dev/null || true)
             if [ -z "$HAS_ARROW_NAV" ]; then
               RELATIVE=$(echo "$f" | sed 's|^src/||')

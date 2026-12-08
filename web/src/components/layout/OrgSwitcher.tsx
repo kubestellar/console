@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Globe } from 'lucide-react'
 import { languages } from '../../lib/i18n'
 import { useDropdownKeyNav } from '../../hooks/useDropdownKeyNav'
+
+const LANGUAGE_MENU_SELECTOR = 'button:not([disabled])'
 
 interface OrgSwitcherProps {
   activeLanguageCode: string
@@ -20,12 +22,24 @@ export function OrgSwitcher({
 }: OrgSwitcherProps) {
   const [showLanguageSubmenu, setShowLanguageSubmenu] = useState(false)
   const languageMenuKeyNav = useDropdownKeyNav(() => setShowLanguageSubmenu(false))
+  const submenuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!isOpen) {
       setShowLanguageSubmenu(false)
     }
   }, [isOpen])
+
+  // Move focus into the submenu when it opens - the trigger sits outside the
+  // menu container, so without this the menu's onKeyDown never receives arrow
+  // keys after a click. Prefers the active language, falling back to the
+  // first entry.
+  useEffect(() => {
+    if (!showLanguageSubmenu) return
+    const preferred = submenuRef.current?.querySelector<HTMLElement>(`[data-lang-code="${activeLanguageCode}"]`)
+    const target = preferred ?? submenuRef.current?.querySelector<HTMLElement>(LANGUAGE_MENU_SELECTOR)
+    target?.focus()
+  }, [showLanguageSubmenu, activeLanguageCode])
 
   return (
     <div className="relative">
@@ -45,12 +59,23 @@ export function OrgSwitcher({
         <ChevronDown className={`w-3 h-3 ml-auto text-muted-foreground transition-transform ${showLanguageSubmenu ? 'rotate-180' : ''}`} />
       </button>
       {showLanguageSubmenu && (
-        <div role="menu" aria-label={languageLabel} onKeyDown={languageMenuKeyNav} className="mt-1 ml-6 space-y-0.5 border-l-2 border-border pl-3">
+        <div
+          ref={submenuRef}
+          role="menu"
+          aria-label={languageLabel}
+          onKeyDown={(e) => {
+            languageMenuKeyNav(e)
+            // Escape dismisses the submenu, not the whole profile dropdown.
+            if (e.key === 'Escape') e.stopPropagation()
+          }}
+          className="mt-1 ml-6 space-y-0.5 border-l-2 border-border pl-3"
+        >
           {languages.map((lang) => (
             <button
               type="button"
               role="menuitem"
               key={lang.code}
+              data-lang-code={lang.code}
               onClick={() => onLanguageChange(lang.code)}
               className={`w-full flex items-center gap-2 px-2 py-1.5 text-sm rounded-lg transition-colors ${
                 activeLanguageCode === lang.code

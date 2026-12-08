@@ -325,7 +325,9 @@ describe('UserProfileDropdown', () => {
       const langItems = within(submenu).getAllByRole('menuitem')
       expect(langItems.length).toBeGreaterThan(1)
 
-      langItems[0].focus()
+      // Focus moves to the active language (English) when the submenu opens
+      expect(langItems[0]).toHaveFocus()
+
       await user.keyboard('{ArrowDown}')
       expect(langItems[1]).toHaveFocus()
 

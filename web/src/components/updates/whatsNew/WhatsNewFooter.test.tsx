@@ -45,13 +45,23 @@ describe('WhatsNewFooter snooze menu keyboard navigation', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
   })
 
+  it('focuses the first snooze option when the menu opens', async () => {
+    renderFooter()
+    const { menu } = await openSnoozeMenu()
+    const items = within(menu).getAllByRole('button')
+
+    expect(items[0]).toHaveFocus()
+  })
+
   it('moves focus through snooze options with ArrowDown and Home/End', async () => {
     renderFooter()
     const { user, menu } = await openSnoozeMenu()
     const items = within(menu).getAllByRole('button')
     expect(items.length).toBe(3)
 
-    items[0].focus()
+    // Focus starts on the first option (focus-on-open effect)
+    expect(items[0]).toHaveFocus()
+
     await user.keyboard('{ArrowDown}')
     expect(items[1]).toHaveFocus()
 
