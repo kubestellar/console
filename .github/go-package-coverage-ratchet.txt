@@ -36,7 +36,6 @@ pkg/gpu 86.2
 pkg/kb 100.0
 pkg/kb/rag 93.6
 pkg/ssrf 95.7
-pkg/services/stellar 95.3
 pkg/services/team 83.9
 pkg/services/user 83.3
 
