@@ -83,6 +83,7 @@ jobs:
           node --test scripts/__tests__/build-accm-history.test.mjs
           bash scripts/__tests__/scheduled-workflow-liveness.test.sh
           node --test scripts/__tests__/touch-target-scan.test.mjs
+          bash scripts/__tests__/knip-gate-membership.test.sh
 
       - name: Frontend test (gate subset)
         working-directory: web

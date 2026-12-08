@@ -1,0 +1,43 @@
+{
+  "$schema": "https://unpkg.com/knip@5.62.0/schema.json",
+  "entry": [
+    "index.html",
+    "netlify.toml",
+    "scripts/check-merged-coverage.mjs",
+    "scripts/knip-gate.mjs",
+    "src/main.tsx"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "netlify/functions/**/*.{ts,tsx}",
+    "netlify/edge-functions/**/*.{ts,tsx}",
+    "scripts/**/*.{mjs,ts}",
+    "e2e-pipeline-test.ts"
+  ],
+  "rules": {
+    "files": "warn",
+    "dependencies": "warn",
+    "unlisted": "off",
+    "unresolved": "off",
+    "binaries": "off",
+    "exports": "off",
+    "types": "off",
+    "duplicates": "off",
+    "classMembers": "off",
+    "enumMembers": "off"
+  },
+  "ignore": [
+    "**/*.test.*",
+    "**/*.spec.*",
+    "**/__tests__/**",
+    "**/*.pw.ts",
+    "e2e/**",
+    "harness/**"
+  ],
+  "ignoreDependencies": [
+    "@types/dompurify",
+    "@types/js-yaml",
+    "wait-on",
+    "ws"
+  ]
+}
