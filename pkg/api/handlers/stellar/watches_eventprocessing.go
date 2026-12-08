@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"os"
 	"strings"
 	"time"
 
@@ -36,6 +37,21 @@ var noiseReasons = map[string]bool{
 	"Started": true, "Scheduled": true, "SuccessfulCreate": true,
 	"ScalingReplicaSet": true, "SuccessfulDelete": true,
 	"NoPods": true, "SuccessfulRescale": true,
+}
+
+// autoFixDisabled reports whether the operator has flipped Stellar's
+// autonomy kill switch (STELLAR_DISABLE_AUTOFIX, #25493). When true, the
+// STEP 6 auto-execute arm demotes to pending_approval and the autonomous
+// solve narrative's dispatch arm demotes to escalation — the observe-only
+// mode an operator reasonably wants before trusting autonomy. Unset keeps
+// today's behavior (backward-compatible).
+func autoFixDisabled() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(stellarDisableAutoFixEnv))) {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
+	}
 }
 
 // classifyEvent determines severity and whether the event is noise.
@@ -246,8 +262,10 @@ func (h *Handler) ProcessEvent(ctx context.Context, event IncomingEvent) {
 	// didn't hold, the human needs to weigh in before Stellar retries.
 	// autoExecuteAction internally falls back to queueAutoTendAction for any
 	// action type that isn't on the safe-auto allowlist (only RestartDeployment today).
+	// STELLAR_DISABLE_AUTOFIX (#25493) demotes every arm here to
+	// pending_approval — the observe-only mode.
 	if eval.RecommendedAction != nil && eval.RecommendedAction.Type != "" {
-		if isRecurring {
+		if autoFixDisabled() || isRecurring {
 			h.queueAutoTendAction(ctx, event, eval.RecommendedAction, notif.ID)
 		} else if severity != "critical" {
 			// Critical events go through autoTriggerSolve below, which owns the
@@ -345,6 +363,13 @@ func recommendedTypeOrEmpty(r *stellar.RecommendedAction) string {
 // same issue recurs, the caller falls back to queueAutoTendAction so the user
 // gets a chance to intervene before Stellar repeats a fix that didn't hold.
 func (h *Handler) autoExecuteAction(ctx context.Context, e IncomingEvent, rec *stellar.RecommendedAction, notifID string) {
+	if autoFixDisabled() {
+		// STELLAR_DISABLE_AUTOFIX (#25493) is checked here as well as at the
+		// ProcessEvent gate so the autonomy arm cannot fire by any call path
+		// while the operator kill switch is set: demote to pending_approval.
+		h.queueAutoTendAction(ctx, e, rec, notifID)
+		return
+	}
 	if rec.Type != "RestartDeployment" {
 		// Only restart is safe to auto-execute today. Scale/Delete etc. always go
 		// through approval — wider safety review needed before adding them here.

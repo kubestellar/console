@@ -85,6 +85,7 @@ jobs:
             --set feedbackGithubToken.token=test-token \
             --set googleDrive.apiKey=test-key \
             --set watchdog.enabled=true \
+            --set stellar.disableAutoFix=true \
             > /tmp/helm-full.yaml
           echo "Rendered $(grep -c '^kind:' /tmp/helm-full.yaml) resources (all features)"
 

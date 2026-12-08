@@ -23,14 +23,11 @@ func Test_parseMissionPayload(t *testing.T) {
 		{
 			name: "valid mission with all fields",
 			body: map[string]interface{}{
-				"name":           "overnight-watch",
-				"goal":           "Watch production overnight",
-				"schedule":       "0 1 * * *",
-				"triggerType":    "cron",
-				"providerPolicy": "hybrid-fallback",
-				"memoryScope":    "mission",
-				"enabled":        true,
-				"toolBindings":   []string{"kubernetes", "prometheus"},
+				"name":         "overnight-watch",
+				"goal":         "Watch production overnight",
+				"triggerType":  "cron",
+				"enabled":      true,
+				"toolBindings": []string{"kubernetes", "prometheus"},
 			},
 			wantErr: false,
 			checks: func(t *testing.T, mission interface{}) {
@@ -51,8 +48,6 @@ func Test_parseMissionPayload(t *testing.T) {
 			checks: func(t *testing.T, mission interface{}) {
 				m := mission.(map[string]interface{})
 				assert.Equal(t, "manual", m["triggerType"])
-				assert.Equal(t, "auto", m["providerPolicy"])
-				assert.Equal(t, "user", m["memoryScope"])
 			},
 		},
 		{
@@ -99,16 +94,6 @@ func Test_parseMissionPayload(t *testing.T) {
 			},
 			wantErr: true,
 			errHint: "goal is required",
-		},
-		{
-			name: "schedule too long",
-			body: map[string]interface{}{
-				"name":     "test",
-				"goal":     "Test goal",
-				"schedule": string(make([]byte, stellarMaxScheduleLength+1)),
-			},
-			wantErr: true,
-			errHint: "schedule must be",
 		},
 		{
 			name: "invalid trigger type",
@@ -161,19 +146,16 @@ func Test_parseMissionPayload(t *testing.T) {
 		{
 			name: "trims whitespace from fields",
 			body: map[string]interface{}{
-				"name":           "  test-mission  ",
-				"goal":           "  Test goal  ",
-				"schedule":       "  0 1 * * *  ",
-				"triggerType":    "  cron  ",
-				"providerPolicy": "  auto  ",
-				"memoryScope":    "  user  ",
+				"name":        "  test-mission  ",
+				"goal":        "  Test goal  ",
+				"triggerType": "  cron  ",
 			},
 			wantErr: false,
 			checks: func(t *testing.T, mission interface{}) {
 				m := mission.(map[string]interface{})
 				assert.Equal(t, "test-mission", m["name"])
 				assert.Equal(t, "Test goal", m["goal"])
-				assert.Equal(t, "0 1 * * *", m["schedule"])
+				assert.Equal(t, "cron", m["triggerType"])
 			},
 		},
 	}
@@ -208,14 +190,11 @@ func Test_parseMissionPayload(t *testing.T) {
 
 			if tt.checks != nil {
 				missionMap := map[string]interface{}{
-					"name":           mission.Name,
-					"goal":           mission.Goal,
-					"schedule":       mission.Schedule,
-					"triggerType":    mission.TriggerType,
-					"providerPolicy": mission.ProviderPolicy,
-					"memoryScope":    mission.MemoryScope,
-					"enabled":        mission.Enabled,
-					"toolBindings":   mission.ToolBindings,
+					"name":         mission.Name,
+					"goal":         mission.Goal,
+					"triggerType":  mission.TriggerType,
+					"enabled":      mission.Enabled,
+					"toolBindings": mission.ToolBindings,
 				}
 				tt.checks(t, missionMap)
 			}

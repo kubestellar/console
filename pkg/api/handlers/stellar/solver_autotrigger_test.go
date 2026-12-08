@@ -260,3 +260,90 @@ func TestAutoTriggerSolve(t *testing.T) {
 type narrowStoreOnly struct {
 	Store
 }
+
+// ---------- STELLAR_DISABLE_AUTOFIX kill switch (#25493) ----------
+
+func TestAutoTriggerSolve_KillSwitchEscalatesInsteadOfDispatching(t *testing.T) {
+	// With the kill switch set, the solve narrative must still run (the
+	// investigating/root-cause activity beats) but the dispatch arms are
+	// suppressed: no deterministic safe-action execution, no AI-mission
+	// broadcast - the solve escalates for manual resolution.
+	t.Setenv(stellarDisableAutoFixEnv, "true")
+	ctx := context.Background()
+	now := time.Now().UTC()
+	event := IncomingEvent{
+		Cluster:   "cluster-1",
+		Namespace: "ns-1",
+		Name:      "web-7c9f8-abcde",
+		Kind:      "Pod",
+		Reason:    "CrashLoopBackOff",
+		Message:   "back-off restarting failed container",
+		Type:      "Warning",
+	}
+	notif := &store.StellarNotification{
+		ID:             "notif-kill",
+		UserID:         "user-1",
+		BatchTimestamp: &now,
+	}
+	fake := &autoTriggerFakeStore{
+		MockStore:            new(test.MockStore),
+		latestBatchTimestamp: &now,
+	}
+	h, ch := newAutoTriggerTestHandler(fake)
+	eval := &stellar.EvaluationResult{Reasoning: "pod keeps crashing on startup"}
+
+	h.autoTriggerSolve(ctx, event, notif, eval)
+
+	// The solve must end escalated, never resolved.
+	require.NotEmpty(t, fake.updatedStatuses)
+	assert.Equal(t, "escalated", fake.updatedStatuses[len(fake.updatedStatuses)-1])
+	assert.Contains(t, fake.activityKinds, "solve_escalated")
+
+	events := drainSSEEvents(ch)
+	var sawMissionTrigger bool
+	for _, e := range events {
+		assert.NotEqual(t, "mission_trigger", e.Type, "kill switch must suppress the AI-mission dispatch")
+		if e.Type == "mission_trigger" {
+			sawMissionTrigger = true
+		}
+	}
+	assert.False(t, sawMissionTrigger)
+}
+
+func TestAutoTriggerSolve_UnsetKeepsMissionDispatch(t *testing.T) {
+	// Unset (today's default), the AI-mission broadcast still fires.
+	t.Setenv(stellarDisableAutoFixEnv, "")
+	ctx := context.Background()
+	now := time.Now().UTC()
+	event := IncomingEvent{
+		Cluster:   "cluster-1",
+		Namespace: "ns-1",
+		Name:      "web-7c9f8-abcde",
+		Kind:      "Pod",
+		Reason:    "CrashLoopBackOff",
+		Message:   "back-off restarting failed container",
+		Type:      "Warning",
+	}
+	notif := &store.StellarNotification{
+		ID:             "notif-kill-off",
+		UserID:         "user-1",
+		BatchTimestamp: &now,
+	}
+	fake := &autoTriggerFakeStore{
+		MockStore:            new(test.MockStore),
+		latestBatchTimestamp: &now,
+	}
+	h, ch := newAutoTriggerTestHandler(fake)
+	eval := &stellar.EvaluationResult{Reasoning: "pod keeps crashing on startup"}
+
+	h.autoTriggerSolve(ctx, event, notif, eval)
+
+	events := drainSSEEvents(ch)
+	var sawMissionTrigger bool
+	for _, e := range events {
+		if e.Type == "mission_trigger" {
+			sawMissionTrigger = true
+		}
+	}
+	assert.True(t, sawMissionTrigger, "unset kill switch must keep the AI-mission dispatch")
+}

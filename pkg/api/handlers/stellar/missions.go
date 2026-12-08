@@ -42,14 +42,11 @@ func (h *Handler) GetMission(c *fiber.Ctx) error {
 }
 
 type upsertStellarMissionRequest struct {
-	Name           string   `json:"name"`
-	Goal           string   `json:"goal"`
-	Schedule       string   `json:"schedule"`
-	TriggerType    string   `json:"triggerType"`
-	ProviderPolicy string   `json:"providerPolicy"`
-	MemoryScope    string   `json:"memoryScope"`
-	Enabled        bool     `json:"enabled"`
-	ToolBindings   []string `json:"toolBindings"`
+	Name         string   `json:"name"`
+	Goal         string   `json:"goal"`
+	TriggerType  string   `json:"triggerType"`
+	Enabled      bool     `json:"enabled"`
+	ToolBindings []string `json:"toolBindings"`
 }
 
 func (h *Handler) CreateMission(c *fiber.Ctx) error {
@@ -97,7 +94,6 @@ func (h *Handler) UpdateMission(c *fiber.Ctx) error {
 	mission.UserID = userID
 	mission.CreatedAt = existing.CreatedAt
 	mission.LastRunAt = existing.LastRunAt
-	mission.NextRunAt = existing.NextRunAt
 
 	if err := h.store.UpdateStellarMission(c.UserContext(), mission); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to update mission"})
@@ -136,24 +132,12 @@ func parseMissionPayload(c *fiber.Ctx) (*store.StellarMission, error) {
 	if body.Goal == "" || len(body.Goal) > stellarMaxGoalLength {
 		return nil, fiber.NewError(fiber.StatusBadRequest, "goal is required and must be <= 5000 chars")
 	}
-	body.Schedule = strings.TrimSpace(body.Schedule)
-	if len(body.Schedule) > stellarMaxScheduleLength {
-		return nil, fiber.NewError(fiber.StatusBadRequest, "schedule must be <= 128 chars")
-	}
 	body.TriggerType = strings.TrimSpace(body.TriggerType)
 	if body.TriggerType == "" {
 		body.TriggerType = stellarDefaultTriggerType
 	}
 	if !stellarAllowedTriggerTypes[body.TriggerType] {
 		return nil, fiber.NewError(fiber.StatusBadRequest, "invalid triggerType")
-	}
-	body.ProviderPolicy = strings.TrimSpace(body.ProviderPolicy)
-	if body.ProviderPolicy == "" {
-		body.ProviderPolicy = stellarDefaultProviderPolicy
-	}
-	body.MemoryScope = strings.TrimSpace(body.MemoryScope)
-	if body.MemoryScope == "" {
-		body.MemoryScope = stellarDefaultMemoryScope
 	}
 	if len(body.ToolBindings) > stellarMaxToolsPerMission {
 		return nil, fiber.NewError(fiber.StatusBadRequest, "too many toolBindings")
@@ -170,13 +154,10 @@ func parseMissionPayload(c *fiber.Ctx) (*store.StellarMission, error) {
 		tools = append(tools, tool)
 	}
 	return &store.StellarMission{
-		Name:           body.Name,
-		Goal:           body.Goal,
-		Schedule:       body.Schedule,
-		TriggerType:    body.TriggerType,
-		ProviderPolicy: body.ProviderPolicy,
-		MemoryScope:    body.MemoryScope,
-		Enabled:        body.Enabled,
-		ToolBindings:   tools,
+		Name:         body.Name,
+		Goal:         body.Goal,
+		TriggerType:  body.TriggerType,
+		Enabled:      body.Enabled,
+		ToolBindings: tools,
 	}, nil
 }

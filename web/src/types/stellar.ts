@@ -32,12 +32,10 @@ export interface StellarMission {
   userId: string
   name: string
   goal: string
-  schedule: string
   triggerType: string
-  providerPolicy: string
-  memoryScope: string
   enabled: boolean
   toolBindings: string[]
+  lastRunAt?: string
   createdAt: string
   updatedAt: string
 }

@@ -48,12 +48,13 @@ Before #25490, the agent posted to a nonexistent `/api/stellar/events/ingest` (e
 
 ## 3. Autonomy boundary (the security-relevant contract)
 
-Two constants are the entire policy surface (`solver_autotrigger.go`):
+Two constants plus one kill switch are the entire policy surface (`solver_autotrigger.go`, `watches_eventprocessing.go`):
 
 - `safeAutoActions` - only `RestartDeployment` may be auto-dispatched.
 - `AutoSolveCooldown` - 5 minutes between solve attempts per workload.
+- `STELLAR_DISABLE_AUTOFIX` - the operator kill switch (#25493): any of `1`/`true`/`yes`/`on` (case-insensitive) demotes every autonomy arm - the STEP 6 auto-execute becomes `pending_approval`, the `autoExecuteAction` autonomy arm re-checks the switch itself so no call path can dispatch past it, and the autonomous solve narrative escalates for manual resolution instead of dispatching the deterministic fix or the AI mission. Exposed in the Helm chart as `stellar.disableAutoFix`. Unset keeps autonomous behavior enabled.
 
-Auto-execute conditions (`watches_eventprocessing.go` STEP 6): evaluator recommended an action AND event is non-critical AND first occurrence (recurring demotes to `pending_approval`). There is **no env-var kill switch and no per-user autonomy preference enforced today**; `ProactiveMode`, `providerPolicy`, `memoryScope`, `executionMode`, `NextRunAt`, and cron `Schedule` are persisted but read by nothing (review §3.4).
+Auto-execute conditions (`watches_eventprocessing.go` STEP 6): evaluator recommended an action AND event is non-critical AND first occurrence AND the kill switch unset (recurring or kill switch demotes to `pending_approval`). The stored-but-unread policy fields (`ProactiveMode`, `providerPolicy`, `memoryScope`, `executionMode`, `NextRunAt`, cron `Schedule`) were **removed** from the API and persistence in #25492: they formed a false control surface, and per-field enforcement is separable feature work to be re-added with its enforcement when wanted.
 
 ## 4. Security posture (as verified 2026-12-07)
 
@@ -66,7 +67,7 @@ Auto-execute conditions (`watches_eventprocessing.go` STEP 6): evaluator recomme
 
 ## 5. Configuration
 
-Read at runtime: `STELLAR_DEFAULT_PROVIDER`, `STELLAR_DEFAULT_MODEL`, `STELLAR_FALLBACK_PROVIDER`, `STELLAR_ENCRYPTION_KEY`, `STELLAR_OLLAMA_ALLOWED_CIDRS`, `STELLAR_OLLAMA_SCANNER`, `STELLAR_DIGEST_HOUR`, `STELLAR_QUIET_START`, `STELLAR_QUIET_END`, `OLLAMA_BASE_URL`. `.env.example`'s `STELLAR_WATCHER_INTERVAL` was dead (no reader) and was removed from `.env.example` and this README table on 2026-12-08 (#25495's PR). None are set by the Helm chart.
+Read at runtime: `STELLAR_DEFAULT_PROVIDER`, `STELLAR_DEFAULT_MODEL`, `STELLAR_FALLBACK_PROVIDER`, `STELLAR_ENCRYPTION_KEY`, `STELLAR_OLLAMA_ALLOWED_CIDRS`, `STELLAR_OLLAMA_SCANNER`, `STELLAR_DIGEST_HOUR`, `STELLAR_QUIET_START`, `STELLAR_QUIET_END`, `STELLAR_DISABLE_AUTOFIX`, `OLLAMA_BASE_URL`. `.env.example`'s `STELLAR_WATCHER_INTERVAL` was dead (no reader) and was removed from `.env.example` and this README table on 2026-12-08 (#25495's PR). The Helm chart sets `STELLAR_DISABLE_AUTOFIX=1` when `stellar.disableAutoFix` is true (#25493).
 
 ## 6. Roadmap note
 

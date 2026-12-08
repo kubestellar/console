@@ -16,17 +16,13 @@ func TestStellarPreferencesRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, userID, defaults.UserID)
 	require.Equal(t, stellarDefaultProvider, defaults.DefaultProvider)
-	require.Equal(t, stellarExecutionHybrid, defaults.ExecutionMode)
 	require.Equal(t, stellarDefaultTimezone, defaults.Timezone)
-	require.True(t, defaults.ProactiveMode)
 	require.NotNil(t, defaults.PinnedClusters)
 
 	err = s.UpdateStellarPreferences(ctx, &StellarPreferences{
 		UserID:          userID,
 		DefaultProvider: "ollama",
-		ExecutionMode:   "local-only",
 		Timezone:        "Asia/Kolkata",
-		ProactiveMode:   false,
 		PinnedClusters:  []string{"prod-1", "staging-1"},
 	})
 	require.NoError(t, err)
@@ -34,9 +30,7 @@ func TestStellarPreferencesRoundTrip(t *testing.T) {
 	got, err := s.GetStellarPreferences(ctx, userID)
 	require.NoError(t, err)
 	require.Equal(t, "ollama", got.DefaultProvider)
-	require.Equal(t, "local-only", got.ExecutionMode)
 	require.Equal(t, "Asia/Kolkata", got.Timezone)
-	require.False(t, got.ProactiveMode)
 	require.Equal(t, []string{"prod-1", "staging-1"}, got.PinnedClusters)
 }
 
@@ -45,15 +39,12 @@ func TestStellarMissionExecutionAndMemory(t *testing.T) {
 	const userID = "stellar-user-2"
 
 	mission := &StellarMission{
-		UserID:         userID,
-		Name:           "overnight-watch",
-		Goal:           "Summarize rollouts and failures overnight",
-		Schedule:       "0 1 * * *",
-		TriggerType:    "cron",
-		ProviderPolicy: "hybrid-fallback",
-		MemoryScope:    "mission",
-		Enabled:        true,
-		ToolBindings:   []string{"kubernetes", "prometheus"},
+		UserID:       userID,
+		Name:         "overnight-watch",
+		Goal:         "Summarize rollouts and failures overnight",
+		TriggerType:  "cron",
+		Enabled:      true,
+		ToolBindings: []string{"kubernetes", "prometheus"},
 	}
 	require.NoError(t, s.CreateStellarMission(ctx, mission))
 	require.NotEmpty(t, mission.ID)
