@@ -15,7 +15,7 @@ Three documents currently describe Stellar, and they disagree:
 | --- | --- | --- |
 | `docs/stellar/architecture.md` | "Stellar Core, Mission Operator, Event Gateway, Memory Service, Tool Runtime, Provider Router" as runtime components | No operator, no gateway, no tool runtime, no memory service exist. Two of its six components are built; four are design prose. |
 | `ROADMAP.md` | (nothing - the GA milestone line was lost in the June 2026 roadmap rewrite) | A ~21,000-line subsystem with 15 SQLite tables, 49 routes, and 114 test files ships in every build with no roadmap position, no graduation criteria, and no documented decision. |
-| `docs/security/SECURITY-AI.md` | Lists five LLM surfaces | Stellar is a sixth - and the largest in-process one (LLM output can auto-dispatch a `RestartDeployment` against a cluster). It is absent from the threat model. |
+| `docs/security/SECURITY-AI.md` | Lists five LLM surfaces | Stellar is a sixth - and the largest in-process one (LLM output can auto-dispatch a `RestartDeployment` against a cluster). It is absent from the threat model. *(Addressed: the table now lists six surfaces with Stellar's categories walked; see the resolution note on §3.3.)* |
 
 The gap is not cosmetic. An evaluator, a security reviewer, or a new contributor reading the docs concludes Stellar is either a finished multi-service runtime or a nonexistent experiment. Neither is true, and the difference between the two wrong answers hides real defects (see §3) and real strengths (see §2).
 
@@ -121,6 +121,8 @@ Net effect of §3.1 + §3.2: **both designed ingestion paths into Stellar's even
 ### 3.3 The subsystem is missing from the AI threat model - HIGH (security governance)
 
 `docs/security/SECURITY-AI.md` declares "the console codebase touches LLM capabilities in five places. This is the complete list as of the document's last update - if you are reviewing a PR that adds a new LLM surface, please update this table." Stellar is a sixth surface and the most privileged one: its evaluator output (`recommended_action.type`) feeds a switch that can auto-execute `RestartDeployment` against a cluster with `CreatedBy: "stellar"`, and its Ask path sends cluster operational state + memory entries to the user-chosen LLM provider. None of the six documented threat categories have been walked for this surface. Given §2's findings the exposure is likely well-mitigated in code, but the threat model's own completeness contract is violated.
+
+**Resolution status:** addressed - `SECURITY-AI.md` now lists Stellar as the sixth surface and walks all six threat categories for it, including the autonomy boundary (the two constants in `solver_autotrigger.go` and the STEP 6 auto-execute conditions). The other §3 findings stand.
 
 ### 3.4 Stored-but-unenforced policy fields present a false control surface - HIGH (governance)
 
