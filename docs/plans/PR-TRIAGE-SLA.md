@@ -1,8 +1,8 @@
 # PR Triage SLA RFC
 
-> Status: proposed
+> Status: accepted
 > Horizon: v0.4 — AI-Native Observability (Q3 2026)
-> Related issues: #17587, #19256
+> Related issues: #17587, #19256, #25234
 
 ## Problem statement
 
@@ -104,24 +104,26 @@ Issue #19256 tracks four Auto-QA items that need this decision path:
 
 Deliver SLA enforcement through GitHub Actions workflows:
 
+> **Landed state (2026-12-08, #25234):** the first two workflows below are merged and running. The third (`ai-needs-human-triage.yml`, SME routing by concern category) and the Slack/email delivery channels are intentionally not implemented: the report posts to a tracking issue instead of a Discussion or email (no Discussions category or mailing-list integration exists to post to), and notifications ride GitHub's own mention mechanism in the reminder comments. The maintainer ruling on #25234 asked for the tracked metric (the workflows and the report), not the full channel matrix.
+
 ### `pr-sla-monitor.yml` (scheduled daily)
 
 - Scans all open PRs for SLA violations by tier.
 - Posts reminder comments at Day 1, Day 3, Day 7, Day 14 thresholds.
 - Adds `sla-breach` label when tier-specific SLA is exceeded.
-- Generates Slack notifications to `#kubestellar-dev` for Tier 1 and Tier 2 breaches.
+- Stops the ladder for an item as soon as any human (non-bot) comments.
+- ~~Generates Slack notifications to `#kubestellar-dev` for Tier 1 and Tier 2 breaches.~~ (not implemented; see landed-state note above)
 
 ### `pr-triage-report.yml` (scheduled weekly)
 
 - Generates markdown report summarizing:
-  - PRs reviewed within SLA (by tier)
-  - PRs exceeding SLA (by tier, with links)
-  - Average time-to-first-review by label category
-  - Top 5 longest-waiting PRs
-- Posts report as GitHub Discussion in **Triage Reports** category.
-- Emails report to `kubestellar-dev@googlegroups.com`.
+  - PRs merged in the window (by tier)
+  - Open items exceeding SLA (breach-label count)
+  - Average time-to-first-human-response on `ai-needs-human` PRs
+  - Top 5 longest-waiting needs-human items
+- Posts report as a comment on the `Weekly PR Triage SLA Report` tracking issue.
 
-### `ai-needs-human-triage.yml` (triggered on label)
+### `ai-needs-human-triage.yml` (triggered on label) — not implemented
 
 - Activates when `ai-needs-human` label is added.
 - Parses AI review comment for specific concern categories (security, architecture, breaking change, test coverage, documentation).
