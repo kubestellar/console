@@ -602,11 +602,18 @@ jobs:
             SOURCES+=("${IMAGE}@sha256:${dgst}")
           done
 
-          # Create and push the manifest list with all tags
+          # Floating tags: :latest moves only on stable (weekly/manual,
+          # non-nightly) releases so consumers pulling :latest never receive
+          # a nightly build (console#25244). :nightly keeps moving with each
+          # nightly release via the existing ${RELEASE_TYPE} tag; versioned
+          # tags are unaffected.
+          TAG_ARGS=(--tag "${IMAGE}:${VERSION}" --tag "${IMAGE}:${RELEASE_TYPE}")
+          if [ "${{ needs.determine_version.outputs.is_prerelease }}" != "true" ]; then
+            TAG_ARGS+=(--tag "${IMAGE}:latest")
+          fi
+
           docker buildx imagetools create \
-            --tag "${IMAGE}:${VERSION}" \
-            --tag "${IMAGE}:${RELEASE_TYPE}" \
-            --tag "${IMAGE}:latest" \
+            "${TAG_ARGS[@]}" \
             "${SOURCES[@]}"
 
           # Capture the manifest list digest for attestation
@@ -680,7 +687,18 @@ jobs:
           # Copy chart package, Artifact Hub metadata, and build index
           cp ../.helm-releases/*.tgz .
           cp ../deploy/helm/kubestellar-console/artifacthub-repo.yml .
-          helm repo index . --url https://kubestellar.github.io/console
+          # Build a stable-only index for unpinned installs: nightly/weekly
+          # chart suffixes are excluded from index.yaml so `helm install`
+          # without --version resolves the newest STABLE chart (console#25244);
+          # they remain available via the OCI registry and exact --version
+          # pins. The `if` guard keeps the job from failing on a
+          # pure-nightly run where no stable chart file is present in the
+          # fresh clone + new package set; skipping the index rebuild on
+          # nightly-only runs leaves the existing stable index untouched.
+          STABLE_CHARTS=$(ls *.tgz | grep -E '^kubestellar-console-[0-9]+\.[0-9]+\.[0-9]+\.tgz$' | tr '\n' ' ')
+          if [ -n "$STABLE_CHARTS" ]; then
+            helm repo index . --url https://kubestellar.github.io/console
+          fi
           git add .
           git commit -s -m "Release Helm chart ${{ needs.determine_version.outputs.version }}" || echo "No changes"
           git push origin gh-pages --force

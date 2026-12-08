@@ -254,7 +254,12 @@ jobs:
           tags: |
             type=ref,event=branch
             type=sha,prefix=,format=long
-            type=raw,value=latest,enable={{is_default_branch}}
+            # No :latest on default-branch pushes (console#25244): a raw
+            # main push is never gated by a release test suite, so serving
+            # it as :latest gave unpinned pulls an untested build that
+            # diverged from both the stable and nightly release channels.
+            # :latest is owned by release.yml's manifest step, which moves
+            # it only on non-prerelease (weekly/manual stable) releases.
 
       - name: Create manifest list and push
         working-directory: ${{ runner.temp }}/digests
