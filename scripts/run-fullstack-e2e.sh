@@ -16,6 +16,12 @@ readonly BACKEND_PORT=8080
 readonly HEALTH_TIMEOUT_S=60
 readonly HEALTH_POLL_INTERVAL_S=1
 readonly DEV_JWT_SECRET='local-fullstack-e2e-jwt-secret-placeholder-not-a-real-key'
+# Pinned shared agent token for the Stellar solve-flow spec (#25524): the
+# backend's agent-token auth class (middleware/auth.go) accepts exactly this
+# bearer credential on POST /api/stellar/events, and
+# web/e2e/stellar-solve-flow.spec.ts sends it. Must match the spec's
+# STELLAR_E2E_AGENT_TOKEN constant.
+readonly STELLAR_E2E_AGENT_TOKEN='stellar-e2e-agent-token'
 
 # ── Repo root ────────────────────────────────────────────────────────────────
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -57,7 +63,17 @@ npm run build
 # ── Step 3: Start Go backend ────────────────────────────────────────────────
 echo "── Starting backend on port ${BACKEND_PORT} ──"
 cd "${REPO_ROOT}"
-JWT_SECRET="${DEV_JWT_SECRET}" PORT="${BACKEND_PORT}" "${BINARY_PATH}" > "${LOG_PATH}" 2>&1 &
+# The Stellar solve-flow spec (#25524) drives the real dev-mode login
+# (GET /auth/github falls through to devModeLogin only when no OAuth client
+# is configured) and the agent-token event ingress (KC_AGENT_TOKEN pinned to
+# the value the spec sends). OAuth env vars from the caller's shell are
+# unset so the dev-mode path is reachable; a pre-built web/dist keeps the
+# root route serving static files (server.go's hasStaticFrontend).
+env -u GITHUB_CLIENT_ID -u GITHUB_CLIENT_SECRET -u GITHUB_TOKEN \
+  JWT_SECRET="${DEV_JWT_SECRET}" \
+  KC_AGENT_TOKEN="${STELLAR_E2E_AGENT_TOKEN}" \
+  PORT="${BACKEND_PORT}" \
+  "${BINARY_PATH}" > "${LOG_PATH}" 2>&1 &
 BACKEND_PID=$!
 echo "Backend PID: ${BACKEND_PID}"
 
@@ -85,6 +101,7 @@ PLAYWRIGHT_BASE_URL="http://localhost:${BACKEND_PORT}" \
   npx playwright test \
     e2e/fullstack-smoke.spec.ts \
     e2e/mission-integration.spec.ts \
+    e2e/stellar-solve-flow.spec.ts \
     --project=chromium
 
 echo "── All fullstack E2E tests passed ──"
