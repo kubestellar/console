@@ -1,3 +1,6 @@
+// demoData-exempt: demo data lives in the useGPUInventoryHistory hook (its
+// generateDemoData plus cached-node fallback); this component only renders
+// the hook's state.
 import { Cpu, RefreshCw } from 'lucide-react'
 import { Skeleton, SkeletonStats } from '../ui/Skeleton'
 import { Button } from '../ui/Button'

@@ -5,11 +5,9 @@ import { cn } from '@/lib/cn'
 import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
 import { useModal } from '../../hooks/useModal'
 
-// Pure error boundary component — no data fetching; demo data not applicable
+// demoData-exempt: pure error-boundary UI; no data fetching or cache subscription,
+// so demo mode does not apply here.
 import { shouldShowFailureBanner } from './card-wrapper/badgeVisibility'
-
-// Pure error boundary component — no data fetching or cache subscription, so
-// demo mode does not apply here.
 const REMOVE_CARD_FAILURE_THRESHOLD = 3
 
 type RetryLabelFactory = NonNullable<ComponentProps<typeof DynamicCardErrorBoundary>['fallbackRetryLabel']>

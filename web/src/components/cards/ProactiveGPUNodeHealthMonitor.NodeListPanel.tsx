@@ -1,3 +1,5 @@
+// demoData-exempt: presentational node rows; the parent
+// ProactiveGPUNodeHealthMonitor supplies demo data via useCached* hooks.
 /**
  * Node list rendering (roving-tabindex keynav rows + expanded detail) for
  * ProactiveGPUNodeHealthMonitor.
