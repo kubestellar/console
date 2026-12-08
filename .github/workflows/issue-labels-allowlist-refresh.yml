@@ -1,0 +1,66 @@
+name: Issue Labels Allowlist Refresh
+
+# Live half of the pre-filled issue-URL label gate (console#25365, wired
+# per console#25387): scripts/check-issue-labels.sh keeps web/src label
+# literals inside .github/issue-labels-allowlist.txt; THIS workflow keeps
+# the allowlist itself honest against the target repositories. Weekly it
+# fetches each target repository's live label list and fails when an
+# allowlisted label no longer exists there - the piece a purely
+# static check cannot do, so the committed list cannot rot silently
+# (mirroring api-surface-parity's stale-entry rule: the ratchet only
+# tightens).
+#
+# It does NOT auto-commit label additions: a new label enters the
+# allowlist through the PR that adds the label literal, so every
+# entry is reviewable. It only FAILS on removals (a label a URL still
+# names has been deleted upstream - the URL is now dropping it
+# silently again, exactly the bug class the gate exists for).
+
+on:
+  schedule:
+    - cron: '17 4 * * 1' # Mondays 04:17 UTC, off the hour to shed load
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    name: allowlist labels still exist in their target repositories
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fetch live label lists and verify every allowlist entry
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ALLOWLIST=".github/issue-labels-allowlist.txt"
+          FAIL=0
+          # Unique target repositories from the allowlist.
+          REPOS="$(grep -vE '^[[:space:]]*(#|$)' "$ALLOWLIST" | awk '{print $1}' | sort -u)"
+          for REPO in $REPOS; do
+            echo "Fetching labels for ${REPO}..."
+            if ! gh api "repos/${REPO}/labels" --paginate --jq '.[].name' \
+                 > "/tmp/labels-$(echo "$REPO" | tr '/' '_').txt"; then
+              echo "::error::cannot fetch label list for ${REPO} (repo gone or API failure)"
+              FAIL=1
+              continue
+            fi
+          done
+          while IFS= read -r line; do
+            case "$line" in \#*|"") continue ;; esac
+            REPO="$(echo "$line" | awk '{print $1}')"
+            LABEL="$(echo "$line" | awk '{print $2}')"
+            CACHE="/tmp/labels-$(echo "$REPO" | tr '/' '_').txt"
+            if ! grep -Fxq "$LABEL" "$CACHE"; then
+              echo "::error::allowlist label '${LABEL}' no longer exists in ${REPO} - remove the entry (and check whether a URL still names it)"
+              FAIL=1
+            fi
+          done < "$ALLOWLIST"
+          if [ "$FAIL" -ne 0 ]; then
+            exit 1
+          fi
+          echo "issue-labels-allowlist: every entry still exists in its target repository."
