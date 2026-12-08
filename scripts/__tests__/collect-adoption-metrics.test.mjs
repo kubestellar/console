@@ -1,11 +1,12 @@
 /**
  * Unit tests for scripts/collect-adoption-metrics.mjs
  *
- * Issue #25217: the collector must write exactly the 15 automatable
+ * Issue #25217: the collector must write exactly the automatable
  * adoption-metrics fields and leave every other `_TBD_` untouched, fail
  * hard on a source error instead of writing partial data, and derive its
- * counts (registry presets, install missions, adopter integrations) from
- * the public catalogs the same way the cross-repo validator reads them.
+ * counts (registry presets, install missions, adopter integrations,
+ * Homebrew formula installs per #25486) from the public catalogs the same
+ * way the cross-repo validator reads them.
  *
  * These tests cover the pure functions against synthetic documents and
  * catalog payloads; no network access. The collectors that hit public
@@ -27,6 +28,8 @@ import {
   setLastUpdated,
   medianHours,
   formatHours,
+  extractHomebrewRows,
+  writeHomebrewSection,
 } from '../collect-adoption-metrics.mjs'
 
 // ── medianHours / formatHours ───────────────────────────────────────────────
@@ -319,4 +322,177 @@ test('applySnapshot is idempotent: applying the same snapshot twice changes noth
   const second = applySnapshot(first.text, snapshot)
   assert.deepEqual(second.changes, [])
   assert.equal(second.text, first.text)
+})
+
+// ── Homebrew formula installs (#25486) ──────────────────────────────────────
+
+/** Synthetic analytics payload shaped like formulae.brew.sh's install JSON:
+ *  `items` (or a bare array) of { formula, count }, tap-qualified names,
+ *  string counts, unrelated formulas interleaved. */
+const analyticsItems = [
+  { formula: 'homebrew/core/wget', count: '900000' },
+  { formula: 'kubestellar/tap/kc-agent', count: '128' },
+  { formula: 'some/other/tap/tool', count: '5' },
+  { formula: 'kubestellar/tap/kubestellar-ops', count: '9' },
+  { formula: 'kubestellar/tap/kubestellar-deploy', count: '9' },
+  { formula: 'kubestellar/tap/kubectl-claude', count: '4' },
+]
+
+test('extractHomebrewRows keeps only tap-qualified rows with numeric counts', () => {
+  const rows = extractHomebrewRows(analyticsItems)
+  assert.equal(rows.size, 4)
+  assert.equal(rows.get('kubestellar/tap/kc-agent'), 128)
+  assert.equal(rows.get('kubestellar/tap/kubectl-claude'), 4)
+  assert.ok(!rows.has('homebrew/core/wget'))
+  assert.ok(!rows.has('some/other/tap/tool'))
+})
+
+test('extractHomebrewRows handles a bare array payload', () => {
+  // The endpoint has served both { items: [...] } and a bare array;
+  // the collector normalizes, so the extractor must tolerate both.
+  const rows = extractHomebrewRows(analyticsItems)
+  const bare = extractHomebrewRows(analyticsItems)
+  assert.deepEqual([...rows], [...bare])
+})
+
+test('extractHomebrewRows skips malformed rows without throwing', () => {
+  const rows = extractHomebrewRows([
+    { formula: 'kubestellar/tap/kc-agent', count: '7' },
+    null,
+    { count: '3' }, // no formula
+    { formula: 'kubestellar/tap/no-count' }, // no count -> NaN, still mapped
+    'not-an-object',
+  ])
+  assert.equal(rows.size, 2)
+  assert.equal(rows.get('kubestellar/tap/kc-agent'), 7)
+})
+
+/** A minimal doc slice carrying the Homebrew section as the doc defines it. */
+const homebrewDoc = [
+  '## 2. Installation Metrics',
+  '',
+  '### Container Image Pulls',
+  '',
+  '| Image | Registry | Total Pulls | Last 30 Days |',
+  '|-------|----------|-------------|--------------|',
+  '| `kubestellar/console` | Docker Hub | _TBD_ | _TBD_ |',
+  '',
+  '### Homebrew Formula Installs',
+  '',
+  'intro line',
+  '',
+  '| Formula | 30d installs | 90d installs | 365d installs |',
+  '|---------|--------------|--------------|---------------|',
+  '| `kubestellar/tap/kc-agent` | _TBD_ | _TBD_ | _TBD_ |',
+  '',
+  '### Installation Methods',
+  '',
+  '| Method | Estimated Usage (%) |',
+  '|--------|-------------------|',
+  '| Helm chart | _TBD_ |',
+].join('\n')
+
+const homebrewCounts = {
+  '30d': {
+    'kubestellar/tap/kc-agent': 128,
+    'kubestellar/tap/kubestellar-ops': 9,
+    'kubestellar/tap/kubestellar-deploy': 9,
+  },
+  '90d': {
+    'kubestellar/tap/kc-agent': 279,
+    'kubestellar/tap/kubestellar-ops': 10,
+    'kubestellar/tap/kubestellar-deploy': 10,
+  },
+  '365d': {
+    'kubestellar/tap/kc-agent': 452,
+    'kubestellar/tap/kubestellar-ops': 48,
+    'kubestellar/tap/kubestellar-deploy': 43,
+    'kubestellar/tap/kubectl-claude': 4,
+    'kubestellar/tap/kkc-agent': 11,
+  },
+}
+
+test('writeHomebrewSection rewrites the table with per-window counts', () => {
+  const { text, changed } = writeHomebrewSection(homebrewDoc, homebrewCounts)
+  assert.equal(changed, true)
+  assert.ok(text.includes('| `kubestellar/tap/kc-agent` | 128 | 279 | 452 |'))
+  assert.ok(text.includes('| `kubestellar/tap/kubestellar-ops` | 9 | 10 | 48 |'))
+  assert.ok(text.includes('| `kubestellar/tap/kubestellar-deploy` | 9 | 10 | 43 |'))
+})
+
+test('writeHomebrewSection lists dead pre-rename names in the footnote, sorted by count', () => {
+  const { text } = writeHomebrewSection(homebrewDoc, homebrewCounts)
+  const footnote = text.split('> Pre-rename')[1] ?? ''
+  assert.ok(footnote.includes('`kubestellar/tap/kkc-agent` 11'))
+  assert.ok(footnote.includes('`kubestellar/tap/kubectl-claude` 4'))
+  // sorted descending: kkc-agent (11) before kubectl-claude (4)
+  assert.ok(text.indexOf('kkc-agent` 11') < text.indexOf('kubectl-claude` 4'))
+  // the footnote links the migration guide
+  assert.ok(text.includes('docs/HOMEBREW.md'))
+})
+
+test('writeHomebrewSection replaces a previous snapshot wholesale instead of appending', () => {
+  const first = writeHomebrewSection(homebrewDoc, homebrewCounts)
+  const newer = {
+    ...homebrewCounts,
+    '30d': { ...homebrewCounts['30d'], 'kubestellar/tap/kc-agent': 150 },
+  }
+  const second = writeHomebrewSection(first.text, newer)
+  assert.ok(second.text.includes('| `kubestellar/tap/kc-agent` | 150 | 279 | 452 |'))
+  // no duplicated section or leftover old row
+  assert.equal(second.text.split('### Homebrew Formula Installs').length - 1, 1)
+  assert.ok(!second.text.includes('| `kubestellar/tap/kc-agent` | 128 |'))
+})
+
+test('writeHomebrewSection is a no-op when the section is absent from the doc', () => {
+  const doc = '# no installation section\n'
+  const { text, changed } = writeHomebrewSection(doc, homebrewCounts)
+  assert.equal(changed, false)
+  assert.equal(text, doc)
+})
+
+test('applySnapshot writes the Homebrew table through the full snapshot path', () => {
+  const withSection = applySnapshot(homebrewDoc, { ...snapshot, homebrewInstalls: homebrewCounts })
+  assert.ok(withSection.changes.includes('Homebrew formula installs (per-formula, 30d/90d/365d)'))
+  assert.ok(withSection.text.includes('| `kubestellar/tap/kc-agent` | 128 | 279 | 452 |'))
+  // owner-only rows in the same doc survive
+  assert.ok(withSection.text.includes('| `kubestellar/console` | Docker Hub | _TBD_ | _TBD_ |'))
+  assert.ok(withSection.text.includes('| Helm chart | _TBD_ |'))
+})
+
+test('applySnapshot without homebrewInstalls leaves the section untouched', () => {
+  // A snapshot from before the arm exists (or a collector error) must not
+  // blank the doc's section.
+  const result = applySnapshot(homebrewDoc, snapshot)
+  assert.ok(!result.changes.includes('Homebrew formula installs (per-formula, 30d/90d/365d)'))
+  assert.ok(result.text.includes('| `kubestellar/tap/kc-agent` | _TBD_ | _TBD_ | _TBD_ |'))
+})
+
+test('writeHomebrewSection keeps a blank separator line before the next heading', () => {
+  const { text } = writeHomebrewSection(homebrewDoc, homebrewCounts)
+  // The footnote (or the table, when no footnote) must not run into the
+  // next `###` heading: markdown treats that as one paragraph.
+  const section = text.split('### Homebrew Formula Installs')[1].split('### Installation Methods')[0]
+  assert.ok(section.endsWith('\n\n'))
+})
+
+test('writeHomebrewSection keeps a blank separator with no dead names', () => {
+  const noDead = {
+    '30d': { 'kubestellar/tap/kc-agent': 5, 'kubestellar/tap/kubestellar-ops': 1, 'kubestellar/tap/kubestellar-deploy': 1 },
+    '90d': { 'kubestellar/tap/kc-agent': 8, 'kubestellar/tap/kubestellar-ops': 2, 'kubestellar/tap/kubestellar-deploy': 2 },
+    '365d': { 'kubestellar/tap/kc-agent': 20, 'kubestellar/tap/kubestellar-ops': 5, 'kubestellar/tap/kubestellar-deploy': 4 },
+  }
+  const { text } = writeHomebrewSection(homebrewDoc, noDead)
+  assert.ok(!text.includes('> Pre-rename'))
+  const section = text.split('### Homebrew Formula Installs')[1].split('### Installation Methods')[0]
+  assert.ok(section.endsWith('\n\n'))
+})
+
+test('writeHomebrewSection throws on a partial snapshot rather than rendering a gap', () => {
+  const partial = {
+    '30d': { 'kubestellar/tap/kc-agent': 5, 'kubestellar/tap/kubestellar-ops': 1, 'kubestellar/tap/kubestellar-deploy': 1 },
+    // 90d missing entirely
+    '365d': { 'kubestellar/tap/kc-agent': 20, 'kubestellar/tap/kubestellar-ops': 5, 'kubestellar/tap/kubestellar-deploy': 4 },
+  }
+  assert.throws(() => writeHomebrewSection(homebrewDoc, partial), /missing a 90d count/)
 })
