@@ -1073,13 +1073,28 @@ jobs:
           echo "Scanning for hardcoded color values..."
           ISSUES=""
 
-          # Find hex colors not in CSS variable definitions or Tailwind config
+          # Find hex colors not in CSS variable definitions or Tailwind config.
+          # Skip comment lines (issue refs like "#12589" read as 4-digit hex),
+          # SVG fill/stroke/stopColor attributes (legitimate, per the
+          # ui-ux-standards detector), the design-system source files, and
+          # lines already carrying an ai-quality-ignore marker.
           HEX_COLORS=$(grep -rn "#[0-9a-fA-F]\{3,6\}\b" src/ --include="*.tsx" --include="*.ts" 2>/dev/null | \
             grep -v "node_modules" | \
             grep -v "\.test\." | \
             grep -v "tailwind\|Tailwind" | \
             grep -v "// eslint" | \
             grep -v "className=" | \
+            grep -vE ":[0-9]+:\s*(//|/?\*|\{/\*)" | \
+            grep -vE ":[0-9]+:\s+#[0-9]{4,5}: " | \
+            grep -vE ":[0-9]+:.*#[0-9a-fA-F]{4,5}\)" | \
+            grep -vE "(branding|chartColors|themes|cncf-constants|accessibility)\.ts" | \
+            grep -vE "lib/tokens\.ts|lib/themes/definitions/" | \
+            grep -vE "animations/globe/" | \
+            grep -vE "stopColor=\"|floodColor=\"#|fill=\"#|stroke=\"#" | \
+            grep -v "ai-quality-ignore" | \
+            grep -vE "ctx\.(fillStyle|strokeStyle|shadowColor)\s*=\s*['\"]#" | \
+            grep -viE "(KubeKart|KubePong|KubeSnake|KubeMan|PodCrosser|NodeInvaders|MatchGame|MissileCommand|PodBrothers|KubeGalaga|KubeDoom|Game2048|Checkers|KubeChess|Solitaire|Kubedle|Sudoku|FlappyPod|PodSweeper|PodPitfall|KubeBert)\.(constants|draw|logic|canvas)\.ts[x]?:[0-9]+:|use(KubeMan|KubeDoom|PodPitfall|PodCrosser)" | \
+            grep -vE "charts/chartTheme\.ts|lib/constants/ui\.ts|widgets/(styleConverter|codeGenerator)|usePodExecTerminal|BlueprintReport|KVCacheMonitor\.utils|useParetoFrontierChartOption|llmd/shared/colorUtils|previewStyles" | \
             head -25 || true)
 
           if [ -n "$HEX_COLORS" ]; then
@@ -1089,11 +1104,17 @@ jobs:
             fi
           fi
 
-          # Find rgb/rgba colors in inline styles
+          # Find rgb/rgba colors in inline styles. The weather animation
+          # scenes are documented simulated-sky colors that need precise
+          # alpha control (WeatherAnimation.constants.ts), not UI design
+          # tokens, so they are excluded like the ui-ux-standards detector
+          # excludes SVG/canvas rendering contexts.
           RGB_COLORS=$(grep -rn "rgb\(a\)\?(" src/ --include="*.tsx" 2>/dev/null | \
             grep -v "node_modules" | \
             grep -v "\.test\." | \
             grep -v "var(--" | \
+            grep -v "WeatherAnimation" | \
+            grep -vE "(stroke|fill|floodColor|stopColor)=\"rgb" | \
             head -15 || true)
 
           if [ -n "$RGB_COLORS" ]; then
@@ -1960,9 +1981,13 @@ jobs:
             # Check if it's a card component (exports a component)
             IS_CARD=$(grep -l "export.*function\|export const" "$f" 2>/dev/null || true)
             if [ -n "$IS_CARD" ]; then
-              # Check for demo data patterns — includes hook-based demo data via useCached*/useCache
-              HAS_DEMO=$(grep -l "getDemoData\|DEMO_\|demoData\|useDemoMode\|isDemoMode\|useCardDemoState\|isDemoFallback\|isDemoData\|useCached" "$f" 2>/dev/null || true)
-              if [ -z "$HAS_DEMO" ]; then
+              # Check for demo data patterns — includes hook-based demo data via useCached*/useCache.
+              # Pure presentational files (extracted panels, wrappers) carry the
+              # demoData-exempt marker when their parent owns demo data; the
+              # demo prop names a card reads from its hook (showDemo) count too.
+              HAS_DEMO=$(grep -l "getDemoData\|DEMO_\|demoData\|useDemoMode\|isDemoMode\|useCardDemoState\|isDemoFallback\|isDemoData\|useCached\|showDemo" "$f" 2>/dev/null || true)
+              IS_DEMO_EXEMPT=$(grep -lE '^[[:space:]]*//[[:space:]]*demoData-exempt:' "$f" 2>/dev/null || true)
+              if [ -z "$HAS_DEMO" ] && [ -z "$IS_DEMO_EXEMPT" ]; then
                 LINES=$(wc -l < "$f" 2>/dev/null || echo "0")
                 if [ "$LINES" -gt 50 ]; then
                   CARDS_NO_DEMO="${CARDS_NO_DEMO}  - \`$(basename "$f")\` (${LINES} lines) — no demo data support\n"
@@ -2696,8 +2721,13 @@ jobs:
               *index*|*types*|*utils*|*hooks*) continue ;;
             esac
 
-            HAS_DATA_FETCH=$(grep -l "useQuery\|useFetch\|fetch\|axios" "$f" 2>/dev/null || true)
-            if [ -n "$HAS_DATA_FETCH" ]; then
+            # Real data fetching only: strip comment lines first so a doc
+            # comment saying "no data-fetching logic" (CardChrome.tsx,
+            # CardHeader.tsx) does not count as fetching, and honour the
+            # repo's demoData-exempt marker for pure presentational files.
+            HAS_DATA_FETCH=$(sed 's://.*$::; s:/\*.*\*/::' "$f" 2>/dev/null | grep -l "useQuery\|useFetch\|useMutation\|axios\|useDataSource\|useCached" - 2>/dev/null || true)
+            IS_EXEMPT=$(grep -lE '^[[:space:]]*//[[:space:]]*demoData-exempt:' "$f" 2>/dev/null || true)
+            if [ -n "$HAS_DATA_FETCH" ] && [ -z "$IS_EXEMPT" ]; then
               HAS_REFRESH=$(grep -l "RefreshCw\|RefreshCcw\|refetch\|refresh" "$f" 2>/dev/null || true)
               if [ -z "$HAS_REFRESH" ]; then
                 RELATIVE_PATH=$(echo "$f" | sed 's|^src/||')

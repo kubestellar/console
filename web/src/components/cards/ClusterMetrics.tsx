@@ -4,6 +4,7 @@ import { useClusters } from '../../hooks/useMCP'
 import { Server, Clock, Layers, TrendingUp } from 'lucide-react'
 import { CardClusterFilter } from '../../lib/cards/CardComponents'
 import { useChartFilters } from '../../lib/cards/cardHooks'
+import { getChartColor } from '../../lib/chartColors'
 import { useCardLoadingState } from './CardDataContext'
 import { useTranslation } from 'react-i18next'
 import { useDemoMode } from '../../hooks/useDemoMode'
@@ -209,10 +210,7 @@ export const ClusterMetrics = memo(function ClusterMetrics() {
     })
 
     // Colors for different clusters
-    const clusterColors = [
-      '#9333ea', '#3b82f6', '#10b981', '#f59e0b', '#ef4444',
-      '#8b5cf6', '#06b6d4', '#84cc16', '#f97316', '#ec4899',
-    ]
+    const clusterColors = Array.from({ length: clusterNames.size }, (_, i) => getChartColor(i + 1))
 
     // Build series config
     const series = Array.from(clusterNames).map((name, i) => ({

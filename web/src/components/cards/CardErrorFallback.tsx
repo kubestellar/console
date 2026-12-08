@@ -1,3 +1,5 @@
+// demoData-exempt: error boundary and failure banner chrome; the failing card's own
+// hook reports demo state, the fallback renders for cards whose fetch failed.
 import { ReactNode, useCallback, useEffect, type ComponentProps } from 'react'
 import { AlertTriangle, ChevronDown, ChevronUp, FileText, RefreshCw, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'

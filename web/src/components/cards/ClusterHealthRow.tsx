@@ -1,3 +1,5 @@
+// demoData-exempt: pure presentational row; the parent ClusterHealth owns demo mode
+// (useDemoMode + useCachedGPUNodes isDemoFallback) and passes clusters via props.
 import { CheckCircle, WifiOff, Cpu, Loader2, ExternalLink, AlertTriangle, KeyRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { ClusterInfo } from '../../hooks/useMCP'

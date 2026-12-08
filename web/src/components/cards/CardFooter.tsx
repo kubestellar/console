@@ -1,3 +1,5 @@
+// demoData-exempt: pure presentational footer (install CTA, pending swap, summary);
+// demo state arrives via props from CardWrapper/useCardWrapperState.
 import { InstallCTAFlow } from './card-wrapper/InstallCTAFlow'
 import { PendingSwapNotification } from './card-wrapper/PendingSwapNotification'
 
