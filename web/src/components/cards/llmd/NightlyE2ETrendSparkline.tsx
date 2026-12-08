@@ -64,7 +64,7 @@ export function TrendSparkline({ runs }: { runs: NightlyRun[] }) {
 
   const latest = points[0]
   const gradientId = `sparkGrad-${latest}`
-  const strokeColor = latest >= 1 ? '#34d399' : latest > 0 ? '#fbbf24' : '#f87171'
+  const strokeColor = latest >= 1 ? '#34d399' : latest > 0 ? '#fbbf24' : '#f87171' // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
   const fillOpacity = 0.15
 
   return (
@@ -183,7 +183,7 @@ export function TrendSparkline({ runs }: { runs: NightlyRun[] }) {
         />
         {pathPoints.map((point, index) => {
           const value = points[index]
-          const dotColor = value >= 1 ? '#34d399' : value > 0 ? '#fbbf24' : '#f87171'
+          const dotColor = value >= 1 ? '#34d399' : value > 0 ? '#fbbf24' : '#f87171' // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
           return (
             <circle
               key={index}

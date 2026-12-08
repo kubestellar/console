@@ -7,7 +7,7 @@ import type { LLMdStack } from '../../../../hooks/useStackDiscovery'
 import type { RoutingSummaryMetrics, ViewMode } from './useEPPRoutingData'
 
 const EPPROUTING_DIV_STYLE_1: CSSProperties = { boxShadow: '0 0 6px #9333ea' }
-const EPPROUTING_DIV_STYLE_2: CSSProperties = { boxShadow: '0 0 6px #22c55e' }
+const EPPROUTING_DIV_STYLE_2: CSSProperties = { boxShadow: '0 0 6px #22c55e' } // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
 
 interface EPPRoutingConfigProps {
   isDemoMode: boolean

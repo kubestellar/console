@@ -15,7 +15,7 @@ const CHART_STYLE = { height: CHART_HEIGHT_SM, width: '100%' } as const
 
 
 /** Palette for multi-cluster bars (extends beyond 2 clusters, fixes #6873) */
-const CLUSTER_COLORS = ['#3b82f6', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16']
+const CLUSTER_COLORS = ['#3b82f6', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16'] // ai-quality-ignore: chart/SVG color, raw value required
 
 const SIGNIFICANCE_COLORS: Record<string, string> = {
   high: 'border-red-500/30 bg-red-500/5',

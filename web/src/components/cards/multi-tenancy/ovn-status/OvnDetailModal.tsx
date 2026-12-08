@@ -109,7 +109,7 @@ export function OvnDetailModal({ isOpen, onClose, data, isDemoData }: OvnDetailM
   })()
 
   return (
-    <BaseModal isOpen={isOpen} onClose={onClose} size="lg" closeOnBackdrop={false} className={isDemoData ? 'ring-2 ring-yellow-500/60 shadow-[0_0_20px_rgba(234,179,8,0.25)]' : ''}>
+    <BaseModal isOpen={isOpen} onClose={onClose} size="lg" closeOnBackdrop={false} className={isDemoData ? 'ring-2 ring-yellow-500/60 shadow-[0_0_20px_rgba(234,179,8,0.25)]' : ''}> // ai-quality-ignore: scene/chart art color with per-element alpha
       <BaseModal.Header
         title={t('ovnStatus.detailTitle', 'OVN-Kubernetes Details')}
         icon={Network}

@@ -127,7 +127,7 @@ export const TITLE_FONT_SIZE = 0.24
 export const TITLE_OUTLINE_WIDTH = 0.015
 export const SUBTITLE_POSITION_Y = -0.28
 export const SUBTITLE_FONT_SIZE = 0.1
-export const SUBTITLE_COLOR = "#8ab4f8"
+export const SUBTITLE_COLOR = "#8ab4f8" // ai-quality-ignore
 export const SUBTITLE_OUTLINE_WIDTH = 0.005
 export const SUBTITLE_OPACITY_FACTOR = 0.8
 

@@ -13,6 +13,7 @@ import { MS_PER_HOUR } from '../../lib/constants/time'
 import { getChartColor } from '../../lib/chartColors'
 import { hexToRgba } from '../../lib/theme/chartColors'
 import { useTheme } from '../../contexts/ThemeContext'
+import { PURPLE_600, BLUE_500, RED_500, AMBER_500, CYAN_500, PINK_500, LIME_500, PURPLE_500, GREEN_500_BRIGHT } from '../../lib/theme/chartColors'
 
 // ---------------------------------------------------------------------------
 // Constants — no magic numbers
@@ -57,20 +58,14 @@ const TABLE_PAGE_SIZE = 8
 /** Maximum number of GPU type series to render in chart before grouping remainder as "Other" */
 const MAX_CHART_SERIES = 8
 
-/** Distinct colors for per-GPU-type area series in the chart */
+// Distinct colors for per-GPU-type area series in the chart, from the
+// centralized chart palette (echarts requires raw hex values).
 const GPU_TYPE_COLORS: string[] = [
-  '#9333ea', // purple-600
-  '#3b82f6', // blue-500
-  '#ef4444', // red-500
-  '#f59e0b', // amber-500
-  '#06b6d4', // cyan-500
-  '#ec4899', // pink-500
-  '#84cc16', // lime-500
-  '#8b5cf6', // purple-500
+  PURPLE_600, BLUE_500, RED_500, AMBER_500, CYAN_500, PINK_500, LIME_500, PURPLE_500,
 ]
 
 /** Color used for the "free" series area */
-const FREE_AREA_COLOR = '#22c55e'
+const FREE_AREA_COLOR = GREEN_500_BRIGHT
 
 // ---------------------------------------------------------------------------
 // Types

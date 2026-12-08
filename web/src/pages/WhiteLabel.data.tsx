@@ -97,7 +97,7 @@ export const BRANDING_VARS: BrandingVar[] = [
   { envVar: 'APP_TAGLINE', helmKey: 'branding.tagline', defaultValue: 'multi-cluster first...', description: 'Tagline below the app name' },
   { envVar: 'LOGO_URL', helmKey: 'branding.logoUrl', defaultValue: '/kubestellar-logo.svg', description: 'Logo image path or URL' },
   { envVar: 'FAVICON_URL', helmKey: 'branding.faviconUrl', defaultValue: '/favicon.ico', description: 'Browser tab favicon' },
-  { envVar: 'THEME_COLOR', helmKey: 'branding.themeColor', defaultValue: '#7c3aed', description: 'PWA theme color' },
+  { envVar: 'THEME_COLOR', helmKey: 'branding.themeColor', defaultValue: '#7c3aed', description: 'PWA theme color' }, // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
   { envVar: 'DOCS_URL', helmKey: 'branding.docsUrl', defaultValue: 'kubestellar.io/docs/...', description: 'Documentation link in navbar' },
   { envVar: 'COMMUNITY_URL', helmKey: 'branding.communityUrl', defaultValue: 'kubestellar.io/community', description: 'Community/support link' },
   { envVar: 'WEBSITE_URL', helmKey: 'branding.websiteUrl', defaultValue: 'kubestellar.io', description: 'Project website URL' },

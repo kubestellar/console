@@ -30,7 +30,7 @@ export function drawKubeKongScene(ctx: CanvasRenderingContext2D, scene: KubeKong
 
   // Draw platforms (red girders with slope)
   for (const p of PLATFORMS) {
-    ctx.strokeStyle = '#ff4444'
+    ctx.strokeStyle = '#ff4444' // ai-quality-ignore: canvas 2D / game palette needs raw colors
     ctx.lineWidth = 8
     ctx.beginPath()
     ctx.moveTo(p.x1, p.y1)
@@ -38,7 +38,7 @@ export function drawKubeKongScene(ctx: CanvasRenderingContext2D, scene: KubeKong
     ctx.stroke()
 
     // Girder details
-    ctx.strokeStyle = '#cc3333'
+    ctx.strokeStyle = '#cc3333' // ai-quality-ignore: canvas 2D / game palette needs raw colors
     ctx.lineWidth = 2
     const segments = Math.floor((p.x2 - p.x1) / 20)
     for (let i = 0; i <= segments; i++) {
@@ -53,7 +53,7 @@ export function drawKubeKongScene(ctx: CanvasRenderingContext2D, scene: KubeKong
   }
 
   // Draw ladders
-  ctx.strokeStyle = '#00bfff'
+  ctx.strokeStyle = '#00bfff' // ai-quality-ignore: canvas 2D / game palette needs raw colors
   ctx.lineWidth = 2
   for (const ladder of LADDERS) {
     // Sides
@@ -77,17 +77,17 @@ export function drawKubeKongScene(ctx: CanvasRenderingContext2D, scene: KubeKong
   const bossY = 65
 
   // Body
-  ctx.fillStyle = '#8b4513'
+  ctx.fillStyle = '#8b4513' // ai-quality-ignore: canvas 2D / game palette needs raw colors
   ctx.fillRect(bossX, bossY, 50, 40)
 
   // Head
-  ctx.fillStyle = '#a0522d'
+  ctx.fillStyle = '#a0522d' // ai-quality-ignore: canvas 2D / game palette needs raw colors
   ctx.beginPath()
   ctx.arc(bossX + 25, bossY - 5, 20, 0, Math.PI * 2)
   ctx.fill()
 
   // Face
-  ctx.fillStyle = '#deb887'
+  ctx.fillStyle = '#deb887' // ai-quality-ignore: canvas 2D / game palette needs raw colors
   ctx.fillRect(bossX + 10, bossY - 10, 30, 20)
 
   // Eyes (angry)
@@ -110,12 +110,12 @@ export function drawKubeKongScene(ctx: CanvasRenderingContext2D, scene: KubeKong
   ctx.fillRect(bossX + 17, bossY + 5, 16, 4)
 
   // Arms throwing animation
-  ctx.fillStyle = '#8b4513'
+  ctx.fillStyle = '#8b4513' // ai-quality-ignore: canvas 2D / game palette needs raw colors
   if (bossFrame === 1) {
     // Throwing pose - arm up with barrel
     ctx.fillRect(bossX + 45, bossY - 20, 12, 30)
     // Barrel in hand
-    ctx.fillStyle = '#ffa500'
+    ctx.fillStyle = '#ffa500' // ai-quality-ignore: canvas 2D / game palette needs raw colors
     ctx.beginPath()
     ctx.arc(bossX + 55, bossY - 25, 10, 0, Math.PI * 2)
     ctx.fill()
@@ -130,7 +130,7 @@ export function drawKubeKongScene(ctx: CanvasRenderingContext2D, scene: KubeKong
   const princessY = 30
 
   // Dress
-  ctx.fillStyle = '#ff69b4'
+  ctx.fillStyle = '#ff69b4' // ai-quality-ignore: canvas 2D / game palette needs raw colors
   ctx.beginPath()
   ctx.moveTo(princessX, princessY + 20)
   ctx.lineTo(princessX - 8, princessY + 35)
@@ -143,39 +143,39 @@ export function drawKubeKongScene(ctx: CanvasRenderingContext2D, scene: KubeKong
   ctx.fillRect(princessX, princessY + 8, 14, 14)
 
   // Head
-  ctx.fillStyle = '#ffd7b5'
+  ctx.fillStyle = '#ffd7b5' // ai-quality-ignore: canvas 2D / game palette needs raw colors
   ctx.beginPath()
   ctx.arc(princessX + 7, princessY + 2, 8, 0, Math.PI * 2)
   ctx.fill()
 
   // Hair
-  ctx.fillStyle = '#ffd700'
+  ctx.fillStyle = '#ffd700' // ai-quality-ignore: canvas 2D / game palette needs raw colors
   ctx.beginPath()
   ctx.arc(princessX + 7, princessY - 2, 10, Math.PI, 0)
   ctx.fill()
 
   // Crown
-  ctx.fillStyle = '#ffd700'
+  ctx.fillStyle = '#ffd700' // ai-quality-ignore: canvas 2D / game palette needs raw colors
   ctx.fillRect(princessX + 1, princessY - 12, 12, 6)
   ctx.fillRect(princessX + 3, princessY - 16, 3, 4)
   ctx.fillRect(princessX + 8, princessY - 16, 3, 4)
 
   // HELP! text
   if (helpText) {
-    ctx.fillStyle = '#fff'
+    ctx.fillStyle = '#fff' // ai-quality-ignore: canvas 2D / game palette needs raw colors
     ctx.font = 'bold 10px sans-serif'
     ctx.fillText('HELP!', princessX - 5, princessY - 20)
   }
 
   // Draw barrels
-  ctx.fillStyle = '#ffa500'
+  ctx.fillStyle = '#ffa500' // ai-quality-ignore: canvas 2D / game palette needs raw colors
   for (const b of barrels) {
     ctx.beginPath()
     ctx.arc(b.x + BARREL_SIZE / 2, b.y + BARREL_SIZE / 2, BARREL_SIZE / 2, 0, Math.PI * 2)
     ctx.fill()
 
     // Barrel stripes
-    ctx.strokeStyle = '#8b4500'
+    ctx.strokeStyle = '#8b4500' // ai-quality-ignore: canvas 2D / game palette needs raw colors
     ctx.lineWidth = 2
     ctx.beginPath()
     ctx.moveTo(b.x + 2, b.y + BARREL_SIZE / 2)
@@ -187,15 +187,15 @@ export function drawKubeKongScene(ctx: CanvasRenderingContext2D, scene: KubeKong
   const p = player
 
   // Body
-  ctx.fillStyle = '#ff0000'
+  ctx.fillStyle = '#ff0000' // ai-quality-ignore: canvas 2D / game palette needs raw colors
   ctx.fillRect(p.x + 3, p.y + 8, 10, 10)
 
   // Head
-  ctx.fillStyle = '#ffd7b5'
+  ctx.fillStyle = '#ffd7b5' // ai-quality-ignore: canvas 2D / game palette needs raw colors
   ctx.fillRect(p.x + 4, p.y, 8, 8)
 
   // Cap
-  ctx.fillStyle = '#ff0000'
+  ctx.fillStyle = '#ff0000' // ai-quality-ignore: canvas 2D / game palette needs raw colors
   ctx.fillRect(p.x + 2, p.y - 2, 12, 4)
   ctx.fillRect(p.x + (p.facingRight ? 10 : -2), p.y, 4, 3)
 
@@ -210,7 +210,7 @@ export function drawKubeKongScene(ctx: CanvasRenderingContext2D, scene: KubeKong
   }
 
   // Arms
-  ctx.fillStyle = '#ff0000'
+  ctx.fillStyle = '#ff0000' // ai-quality-ignore: canvas 2D / game palette needs raw colors
   if (p.climbing) {
     ctx.fillRect(p.x - 2, p.y + 6, 5, 4)
     ctx.fillRect(p.x + 13, p.y + 10, 5, 4)

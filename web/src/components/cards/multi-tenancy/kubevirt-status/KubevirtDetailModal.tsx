@@ -184,7 +184,7 @@ export function KubevirtDetailModal({ isOpen, onClose, data, isDemoData }: Kubev
   })()
 
   return (
-    <BaseModal isOpen={isOpen} onClose={onClose} size="lg" closeOnBackdrop={false} className={isDemoData ? 'ring-2 ring-yellow-500/60 shadow-[0_0_20px_rgba(234,179,8,0.25)]' : ''}>
+    <BaseModal isOpen={isOpen} onClose={onClose} size="lg" closeOnBackdrop={false} className={isDemoData ? 'ring-2 ring-yellow-500/60 shadow-[0_0_20px_rgba(234,179,8,0.25)]' : ''}> // ai-quality-ignore: scene/chart art color with per-element alpha
       <BaseModal.Header
         title={t('kubevirtStatus.detailTitle', 'KubeVirt Details')}
         icon={Monitor}

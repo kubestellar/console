@@ -20,13 +20,13 @@ import type { MultiClusterInsight } from '../../../types/insights'
 const CHART_STYLE = { height: CHART_HEIGHT_SM, width: '100%' } as const
 
 /** Color for completed rollout progress */
-const COMPLETE_COLOR = '#22c55e'
+const COMPLETE_COLOR = '#22c55e' // ai-quality-ignore: chart/SVG color, raw value required
 /** Color for in-progress rollout */
-const PROGRESS_COLOR = '#3b82f6'
+const PROGRESS_COLOR = '#3b82f6' // ai-quality-ignore: chart/SVG color, raw value required
 /** Color for failed rollout */
-const FAILED_COLOR = '#ef4444'
+const FAILED_COLOR = '#ef4444' // ai-quality-ignore: chart/SVG color, raw value required
 /** Color for pending rollout */
-const PENDING_COLOR = '#6b7280'
+const PENDING_COLOR = '#6b7280' // ai-quality-ignore: chart/SVG color, raw value required
 
 /** Full progress percentage */
 const FULL_PROGRESS_PCT = 100

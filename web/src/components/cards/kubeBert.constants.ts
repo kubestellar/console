@@ -25,12 +25,12 @@ export const KUBEBERT_FACE_SHADOW = 'rgba(0,0,0,0.2)'
 export const KUBEBERT_CHARACTER_OUTLINE = 'rgba(0,0,0,0.3)'
 export const KUBEBERT_LABEL_TEXT = 'rgba(255,255,255,0.6)'
 export const KUBEBERT_LEVEL_COMPLETE_FLASH = 'rgba(0, 212, 170, 0.15)'
-export const KUBEBERT_LEVEL_COMPLETE_TEXT = '#00d4aa'
+export const KUBEBERT_LEVEL_COMPLETE_TEXT = '#00d4aa' // ai-quality-ignore: canvas 2D / game palette needs raw colors
 export const KUBEBERT_CHARACTER_EYES = '#000'
-export const KUBEBERT_CHARACTER_NOSE = '#ff8800'
-export const KUBEBERT_CHARACTER_CROWN_BG = '#326ce5'
-export const KUBEBERT_CHARACTER_CROWN_OUTLINE = '#fff'
-export const KUBEBERT_GAMEOVER_TEXT = '#fff'
+export const KUBEBERT_CHARACTER_NOSE = '#ff8800' // ai-quality-ignore: canvas 2D / game palette needs raw colors
+export const KUBEBERT_CHARACTER_CROWN_BG = '#326ce5' // ai-quality-ignore: canvas 2D / game palette needs raw colors
+export const KUBEBERT_CHARACTER_CROWN_OUTLINE = '#fff' // ai-quality-ignore: canvas 2D / game palette needs raw colors
+export const KUBEBERT_GAMEOVER_TEXT = '#fff' // ai-quality-ignore: canvas 2D / game palette needs raw colors
 
 // Tile colors by state
 export const TILE_COLORS = {

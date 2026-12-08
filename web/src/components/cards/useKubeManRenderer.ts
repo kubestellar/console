@@ -48,13 +48,13 @@ export function useKubeManRenderer({
           ctx.fillRect(cx + 1, cy + 1, cellSize - 2, cellSize - 2)
         } else if (cell === 1) {
           // Dot
-          ctx.fillStyle = '#fbbf24'
+          ctx.fillStyle = '#fbbf24' // ai-quality-ignore: canvas 2D / game palette needs raw colors
           ctx.beginPath()
           ctx.arc(cx + cellSize / 2, cy + cellSize / 2, cellSize / 8, 0, Math.PI * 2)
           ctx.fill()
         } else if (cell === 2) {
           // Power pellet
-          ctx.fillStyle = '#fbbf24'
+          ctx.fillStyle = '#fbbf24' // ai-quality-ignore: canvas 2D / game palette needs raw colors
           ctx.beginPath()
           ctx.arc(cx + cellSize / 2, cy + cellSize / 2, cellSize / 3, 0, Math.PI * 2)
           ctx.fill()
@@ -78,7 +78,7 @@ export function useKubeManRenderer({
       ctx.rotate(rotation)
 
       // Draw shrinking pac-man with expanding mouth (like deflating)
-      ctx.fillStyle = '#facc15'
+      ctx.fillStyle = '#facc15' // ai-quality-ignore: canvas 2D / game palette needs raw colors
       ctx.beginPath()
       const mouthAngle = 0.3 + progress * (Math.PI - 0.3) // Mouth opens wider as it dies
       ctx.arc(0, 0, shrinkRadius, mouthAngle, Math.PI * 2 - mouthAngle)
@@ -95,7 +95,7 @@ export function useKubeManRenderer({
 
       ctx.restore()
     } else {
-      ctx.fillStyle = '#facc15'
+      ctx.fillStyle = '#facc15' // ai-quality-ignore: canvas 2D / game palette needs raw colors
       ctx.beginPath()
       if (mouthOpen) {
         // Draw with mouth
@@ -134,7 +134,7 @@ export function useKubeManRenderer({
 
       // Ghost eyes
       if (!ghost.scared) {
-        ctx.fillStyle = '#fff'
+        ctx.fillStyle = '#fff' // ai-quality-ignore: canvas 2D / game palette needs raw colors
         ctx.beginPath()
         ctx.arc(gx - gr / 3, gy - gr / 3, gr / 4, 0, Math.PI * 2)
         ctx.arc(gx + gr / 3, gy - gr / 3, gr / 4, 0, Math.PI * 2)

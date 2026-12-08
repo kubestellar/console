@@ -20,18 +20,18 @@ export const INVADER_BASE_MOVE_TICKS = 20
 export const INVADER_ALIVE_TICK_DIVISOR = 2
 
 // ─── Canvas Colors (extracted from inline rgba strings) ─────────────────────
-export const NODE_INVADERS_BG = '#0a0a1a'
-export const NODE_INVADERS_STARS = '#ffffff'
+export const NODE_INVADERS_BG = '#0a0a1a' // ai-quality-ignore: canvas 2D / game palette needs raw colors
+export const NODE_INVADERS_STARS = '#ffffff' // ai-quality-ignore: canvas 2D / game palette needs raw colors
 export const NODE_INVADERS_SHIELD_TEAL = (alpha: number) => `rgba(0, 255, 0, ${alpha})`
 export const NODE_INVADERS_SHIELD_PATTERN = (alpha: number) => `rgba(0, 200, 0, ${alpha})`
-export const NODE_INVADERS_INVADER_RED = '#ff6b6b'
-export const NODE_INVADERS_INVADER_YELLOW = '#ffd93d'
-export const NODE_INVADERS_INVADER_GREEN = '#6bcb77'
+export const NODE_INVADERS_INVADER_RED = '#ff6b6b' // ai-quality-ignore: canvas 2D / game palette needs raw colors
+export const NODE_INVADERS_INVADER_YELLOW = '#ffd93d' // ai-quality-ignore: canvas 2D / game palette needs raw colors
+export const NODE_INVADERS_INVADER_GREEN = '#6bcb77' // ai-quality-ignore: canvas 2D / game palette needs raw colors
 export const NODE_INVADERS_INVADER_EYES = '#000'
-export const NODE_INVADERS_PLAYER_SHIP = '#00bfff'
-export const NODE_INVADERS_PLAYER_COCKPIT = '#87ceeb'
-export const NODE_INVADERS_BULLET_PLAYER = '#00ff00'
-export const NODE_INVADERS_BULLET_ENEMY = '#ff0000'
+export const NODE_INVADERS_PLAYER_SHIP = '#00bfff' // ai-quality-ignore: canvas 2D / game palette needs raw colors
+export const NODE_INVADERS_PLAYER_COCKPIT = '#87ceeb' // ai-quality-ignore: canvas 2D / game palette needs raw colors
+export const NODE_INVADERS_BULLET_PLAYER = '#00ff00' // ai-quality-ignore: canvas 2D / game palette needs raw colors
+export const NODE_INVADERS_BULLET_ENEMY = '#ff0000' // ai-quality-ignore: canvas 2D / game palette needs raw colors
 
 export interface Player {
   x: number

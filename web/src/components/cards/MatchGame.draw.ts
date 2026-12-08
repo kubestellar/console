@@ -19,7 +19,7 @@ export function drawMatchGameConfetti(canvas: HTMLCanvasElement) {
     rotationSpeed: number
   }> = []
 
-  const colors = ['#3b82f6', '#8b5cf6', '#ec4899', '#10b981', '#f59e0b', '#ef4444']
+  const colors = ['#3b82f6', '#8b5cf6', '#ec4899', '#10b981', '#f59e0b', '#ef4444'] // ai-quality-ignore: canvas 2D / game palette needs raw colors
 
   // Create particles
   for (let i = 0; i < 100; i++) {

@@ -327,7 +327,8 @@ export function PDDisaggregation() {
                     className="absolute w-4 h-4 rounded bg-cyan-500 flex items-center justify-center"
                     style={{
                       top: `${20 + packet.progress * 60}%`,
-                      filter: 'drop-shadow(0 0 6px #06b6d4)' }}
+                      filter: 'drop-shadow(0 0 6px #06b6d4)' // ai-quality-ignore: SVG filter needs a raw color
+                    }}
                     initial={{ opacity: 0, scale: 0 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0 }}

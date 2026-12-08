@@ -49,9 +49,9 @@ export function SimpleGlobe({ className = '' }: SimpleGlobeProps) {
             <defs>
               <linearGradient id="lineGradient" x1="0%" y1="0%" x2="100%" y2="100%">
                 {/* blue-500 equivalent */}
-                <stop offset="0%" stopColor="#3b82f6" stopOpacity="0" />
-                <stop offset="50%" stopColor="#3b82f6" stopOpacity="1" />
-                <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
+                <stop offset="0%" stopColor="#3b82f6" stopOpacity="0" /> {/* ai-quality-ignore: SVG gradient stop, blue-500 token */}
+                <stop offset="50%" stopColor="#3b82f6" stopOpacity="1" /> {/* ai-quality-ignore: SVG gradient stop, blue-500 token */}
+                <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" /> {/* ai-quality-ignore: SVG gradient stop, blue-500 token */}
               </linearGradient>
             </defs>
             {clusters.slice(0, 6).map((cluster, i) => {

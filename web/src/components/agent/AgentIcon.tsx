@@ -11,6 +11,18 @@ const AGENT_ICON_PATH_STYLE_6: CSSProperties = { fill: 'var(--agent-codeium)' }
 const AGENT_ICON_RECT_STYLE_1: CSSProperties = { fill: 'var(--agent-cline-bg)' }
 const AGENT_ICON_PATH_STYLE_7: CSSProperties = { stroke: 'var(--agent-cline-accent)' }
 const AGENT_ICON_PATH_STYLE_8: CSSProperties = { stroke: 'var(--agent-raycast)' }
+// Kagent official mark (brand purple)
+const AGENT_ICON_PATH_STYLE_9: CSSProperties = { fill: 'var(--agent-kagent)' }
+// Kagenti container-ship icon (official logo palette)
+const AGENT_ICON_RECT_STYLE_2: CSSProperties = { fill: 'var(--agent-kagenti-violet)' }
+const AGENT_ICON_RECT_STYLE_3: CSSProperties = { fill: 'var(--agent-kagenti-teal)' }
+const AGENT_ICON_RECT_STYLE_4: CSSProperties = { fill: 'var(--agent-kagenti-amber)' }
+const AGENT_ICON_RECT_STYLE_5: CSSProperties = { fill: 'var(--agent-kagenti-pink)' }
+const AGENT_ICON_RECT_STYLE_6: CSSProperties = { fill: 'var(--agent-kagenti-green)' }
+const AGENT_ICON_PATH_STYLE_10: CSSProperties = { fill: 'var(--agent-kagenti-hull)' }
+const AGENT_ICON_PATH_STYLE_11: CSSProperties = { stroke: 'var(--agent-kagenti-wave)' }
+// Kagenti ship deck (the RECT_STYLE_1 slot is taken by the cline icon)
+const AGENT_ICON_RECT_STYLE_7: CSSProperties = { fill: 'var(--agent-kagenti-deck)' }
 const AGENT_ICON_CIRCLE_STYLE_1: CSSProperties = { fill: 'var(--agent-raycast)' }
 
 
@@ -230,10 +242,10 @@ export function AgentIcon({ provider, className = 'w-5 h-5' }: AgentIconProps) {
     case 'kagent':
       return (
         <svg className={className} viewBox="0 0 123 93" fill="none">
-          {/* Kagent official icon - geometric K mark (#942DE7) */}
-          <path d="M91.609 46.098H76.333V61.472H91.609V46.098Z" fill="#942DE7"/>
-          <path d="M61.081 46.098H45.805V61.472H61.081V46.098Z" fill="#942DE7"/>
-          <path d="M106.861 15.374L91.585 0H76.333H61.057H45.805H30.528V15.374H15.276V30.724H0V46.098V61.448L15.276 76.822L30.528 92.172H45.805H61.057H76.333H91.585H106.861V76.822H91.585H76.333H61.057H45.805H30.528V61.448V46.098V30.724H45.805H61.057H76.333H91.585H106.861V46.098V61.448V76.822H122.113V61.448V46.098V30.724L106.861 15.374Z" fill="#942DE7"/>
+          {/* Kagent official icon - geometric K mark, brand purple via --agent-kagent */}
+          <path d="M91.609 46.098H76.333V61.472H91.609V46.098Z" style={AGENT_ICON_PATH_STYLE_9}/>
+          <path d="M61.081 46.098H45.805V61.472H61.081V46.098Z" style={AGENT_ICON_PATH_STYLE_9}/>
+          <path d="M106.861 15.374L91.585 0H76.333H61.057H45.805H30.528V15.374H15.276V30.724H0V46.098V61.448L15.276 76.822L30.528 92.172H45.805H61.057H76.333H91.585H106.861V76.822H91.585H76.333H61.057H45.805H30.528V61.448V46.098V30.724H45.805H61.057H76.333H91.585H106.861V46.098V61.448V76.822H122.113V61.448V46.098V30.724L106.861 15.374Z" style={AGENT_ICON_PATH_STYLE_9}/>
         </svg>
       )
     case 'kagenti':
@@ -241,18 +253,18 @@ export function AgentIcon({ provider, className = 'w-5 h-5' }: AgentIconProps) {
         <svg className={className} viewBox="0 0 24 24" fill="none">
           {/* Kagenti icon - container ship on water (from official logo) */}
           <rect x="0" y="0" width="24" height="24" rx="5" className="fill-gray-800 dark:fill-gray-900" />
-          <rect x="4" y="8" width="16" height="6" rx="1" fill="#0EA5E9" />
+          <rect x="4" y="8" width="16" height="6" rx="1" style={AGENT_ICON_RECT_STYLE_7} />
           {/* Containers on deck */}
-          <rect x="5" y="5" width="4" height="3" rx="0.5" fill="#7C3AED" />
-          <rect x="10" y="5" width="4" height="3" rx="0.5" fill="#2DD4BF" />
-          <rect x="15" y="5" width="4" height="3" rx="0.5" fill="#F59E0B" />
-          <rect x="7" y="2.5" width="4" height="2.5" rx="0.5" fill="#EC4899" />
-          <rect x="12" y="2.5" width="4" height="2.5" rx="0.5" fill="#10B981" />
+          <rect x="5" y="5" width="4" height="3" rx="0.5" style={AGENT_ICON_RECT_STYLE_2} />
+          <rect x="10" y="5" width="4" height="3" rx="0.5" style={AGENT_ICON_RECT_STYLE_3} />
+          <rect x="15" y="5" width="4" height="3" rx="0.5" style={AGENT_ICON_RECT_STYLE_4} />
+          <rect x="7" y="2.5" width="4" height="2.5" rx="0.5" style={AGENT_ICON_RECT_STYLE_5} />
+          <rect x="12" y="2.5" width="4" height="2.5" rx="0.5" style={AGENT_ICON_RECT_STYLE_6} />
           {/* Hull bottom */}
-          <path d="M3 14l2 3h14l2-3H3z" fill="#0284C7" />
+          <path d="M3 14l2 3h14l2-3H3z" style={AGENT_ICON_PATH_STYLE_10} />
           {/* Water waves */}
-          <path d="M1 19c2-1 4-1 6 0s4 1 6 0 4-1 6 0 4 1 5 0" stroke="#38BDF8" strokeWidth="1.5" strokeLinecap="round" fill="none" />
-          <path d="M1 21.5c2-1 4-1 6 0s4 1 6 0 4-1 6 0 4 1 5 0" stroke="#38BDF8" strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.5" />
+          <path d="M1 19c2-1 4-1 6 0s4 1 6 0 4-1 6 0 4 1 5 0" style={AGENT_ICON_PATH_STYLE_11} strokeWidth="1.5" strokeLinecap="round" fill="none" />
+          <path d="M1 21.5c2-1 4-1 6 0s4 1 6 0 4-1 6 0 4 1 5 0" style={AGENT_ICON_PATH_STYLE_11} strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.5" />
         </svg>
       )
     case 'ollama':

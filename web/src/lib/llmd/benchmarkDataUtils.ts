@@ -63,9 +63,9 @@ export interface ScalingPointWithSeq extends ScalingPoint {
 // ---------------------------------------------------------------------------
 
 const CATEGORY_COLORS: Record<string, string[]> = {
-  'Inference Scheduling': ['#3b82f6', '#60a5fa', '#93c5fd', '#2563eb'],
-  'Inference Scheduling with Precise Prefix': ['#8b5cf6', '#a78bfa'],
-  'PD Disaggregation': ['#10b981', '#34d399', '#6ee7b7', '#059669', '#047857', '#f59e0b', '#fbbf24', '#f97316', '#fb923c', '#ef4444', '#f87171', '#fca5a5'],
+  'Inference Scheduling': ['#3b82f6', '#60a5fa', '#93c5fd', '#2563eb'], // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  'Inference Scheduling with Precise Prefix': ['#8b5cf6', '#a78bfa'], // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  'PD Disaggregation': ['#10b981', '#34d399', '#6ee7b7', '#059669', '#047857', '#f59e0b', '#fbbf24', '#f97316', '#fb923c', '#ef4444', '#f87171', '#fca5a5'], // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
 }
 
 let colorIdx = 0
@@ -74,7 +74,7 @@ const variantColorMap = new Map<string, string>()
 function getVariantColor(category: string, variant: string): string {
   const key = `${category}/${variant}`
   if (variantColorMap.has(key)) return variantColorMap.get(key)!
-  const palette = CATEGORY_COLORS[category] ?? ['#6b7280', '#9ca3af', '#d1d5db']
+  const palette = CATEGORY_COLORS[category] ?? ['#6b7280', '#9ca3af', '#d1d5db'] // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
   const color = palette[colorIdx % palette.length]
   colorIdx++
   variantColorMap.set(key, color)
@@ -302,7 +302,7 @@ function avg(nums: number[]): number {
 
 /** Variant display colors for config types */
 export const CONFIG_TYPE_COLORS = {
-  standalone: '#f59e0b',
-  disaggregated: '#10b981',
-  scheduling: '#3b82f6',
+  standalone: '#f59e0b', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  disaggregated: '#10b981', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  scheduling: '#3b82f6', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
 } as const

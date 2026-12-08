@@ -32,26 +32,26 @@ const DEFAULT_TERMINAL_ROWS = 24
  *  xterm.js renders on <canvas> so it requires raw hex values;
  *  CSS variables / Tailwind classes cannot be used here.          */
 const TERMINAL_THEME = {
-  background: '#0d1117',
-  foreground: '#c9d1d9',
-  cursor: '#58a6ff',
-  selectionBackground: '#264f78',
-  black: '#0d1117',
-  red: '#ff7b72',
-  green: '#7ee787',
-  yellow: '#d29922',
-  blue: '#58a6ff',
-  magenta: '#bc8cff',
-  cyan: '#39c5cf',
-  white: '#b1bac4',
-  brightBlack: '#484f58',
-  brightRed: '#ffa198',
-  brightGreen: '#56d364',
-  brightYellow: '#e3b341',
-  brightBlue: '#79c0ff',
-  brightMagenta: '#d2a8ff',
-  brightCyan: '#56d4dd',
-  brightWhite: '#f0f6fc' } as const
+  background: '#0d1117', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  foreground: '#c9d1d9', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  cursor: '#58a6ff', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  selectionBackground: '#264f78', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  black: '#0d1117', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  red: '#ff7b72', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  green: '#7ee787', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  yellow: '#d29922', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  blue: '#58a6ff', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  magenta: '#bc8cff', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  cyan: '#39c5cf', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  white: '#b1bac4', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  brightBlack: '#484f58', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  brightRed: '#ffa198', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  brightGreen: '#56d364', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  brightYellow: '#e3b341', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  brightBlue: '#79c0ff', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  brightMagenta: '#d2a8ff', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  brightCyan: '#56d4dd', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  brightWhite: '#f0f6fc' } as const // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
 
 export function usePodExecTerminal({ cluster, namespace, pod, containers = [], defaultContainer }: PodExecTerminalProps) {
   const terminalRef = useRef<HTMLDivElement>(null)

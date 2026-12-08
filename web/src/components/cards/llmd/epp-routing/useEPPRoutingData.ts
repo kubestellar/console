@@ -6,10 +6,10 @@ import { useCardExpanded } from '../../CardWrapper'
 import { POLL_INTERVAL_FAST_MS } from '../../../../lib/constants/network'
 import type { LLMdStack } from '../../../../hooks/useStackDiscovery'
 
-const NODE_COLOR_SOURCE = '#3b82f6'
-const NODE_COLOR_EPP = '#f59e0b'
+const NODE_COLOR_SOURCE = '#3b82f6' // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+const NODE_COLOR_EPP = '#f59e0b' // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
 const NODE_COLOR_PREFILL = '#9333ea'
-const NODE_COLOR_DECODE = '#22c55e'
+const NODE_COLOR_DECODE = '#22c55e' // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
 
 type NodeType = 'source' | 'router' | 'prefill' | 'decode'
 

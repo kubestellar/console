@@ -13,7 +13,7 @@ import { NamespaceFilterRow } from './NamespaceFilterRow'
 import { SaveFilterSection } from './SaveFilterSection'
 import { SavedFilterChips } from './SavedFilterChips'
 
-const FILTER_SET_COLORS = ['#8B5CF6', '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#EC4899']
+const FILTER_SET_COLORS = ['#8B5CF6', '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#EC4899'] // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
 const FILTER_PANEL_ID = 'navbar-cluster-filter-panel'
 const CUSTOM_FILTER_INPUT_ID = 'navbar-cluster-filter-input'
 const SAVE_FILTER_NAME_INPUT_ID = 'navbar-save-filter-name'

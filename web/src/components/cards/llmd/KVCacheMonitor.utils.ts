@@ -65,10 +65,10 @@ export const KVCACHE_MONITOR_DIV_STYLE_2: CSSProperties = { textShadow: '0 0 10p
 
 export const HEATMAP_LEGEND: HeatmapLegendItem[] = [
   { color: '#166534', label: '<25%' },
-  { color: '#22c55e', label: '25-50%' },
-  { color: '#eab308', label: '50-75%' },
-  { color: '#f59e0b', label: '75-90%' },
-  { color: '#ef4444', label: '>90%' },
+  { color: '#22c55e', label: '25-50%' }, // ai-quality-ignore: chart/SVG color, raw value required
+  { color: '#eab308', label: '50-75%' }, // ai-quality-ignore: chart/SVG color, raw value required
+  { color: '#f59e0b', label: '75-90%' }, // ai-quality-ignore: chart/SVG color, raw value required
+  { color: '#ef4444', label: '>90%' }, // ai-quality-ignore: chart/SVG color, raw value required
 ]
 
 interface UtilizationConfig {
@@ -393,9 +393,9 @@ export function getDisplayPodName(t: TranslateFn, podName: string, maxLength?: n
 }
 
 export function getHeatCellColors(utilizationPercent: number): { bg: string; glow: string } {
-  if (utilizationPercent >= CRITICAL_UTIL_THRESHOLD) return { bg: '#ef4444', glow: 'rgba(239,68,68,0.6)' }
-  if (utilizationPercent >= HIGH_UTIL_THRESHOLD) return { bg: '#f59e0b', glow: 'rgba(245,158,11,0.5)' }
-  if (utilizationPercent >= MEDIUM_UTIL_THRESHOLD) return { bg: '#eab308', glow: 'rgba(234,179,8,0.5)' }
-  if (utilizationPercent >= LOW_UTIL_THRESHOLD) return { bg: '#22c55e', glow: 'rgba(34,197,94,0.5)' }
+  if (utilizationPercent >= CRITICAL_UTIL_THRESHOLD) return { bg: '#ef4444', glow: 'rgba(239,68,68,0.6)' } // ai-quality-ignore: chart/SVG color, raw value required
+  if (utilizationPercent >= HIGH_UTIL_THRESHOLD) return { bg: '#f59e0b', glow: 'rgba(245,158,11,0.5)' } // ai-quality-ignore: chart/SVG color, raw value required
+  if (utilizationPercent >= MEDIUM_UTIL_THRESHOLD) return { bg: '#eab308', glow: 'rgba(234,179,8,0.5)' } // ai-quality-ignore: chart/SVG color, raw value required
+  if (utilizationPercent >= LOW_UTIL_THRESHOLD) return { bg: '#22c55e', glow: 'rgba(34,197,94,0.5)' } // ai-quality-ignore: chart/SVG color, raw value required
   return { bg: '#166534', glow: 'rgba(22,101,52,0.4)' }
 }

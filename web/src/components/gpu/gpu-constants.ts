@@ -17,9 +17,9 @@ export const GPU_KEYS = ['nvidia.com/gpu', 'amd.com/gpu', 'gpu.intel.com/i915']
 
 /** Get sparkline color based on average utilization */
 export function getUtilizationColor(avgPct: number): string {
-  if (avgPct >= SPARKLINE_HIGH_UTIL_PCT) return '#22c55e' // green-500
-  if (avgPct >= SPARKLINE_LOW_UTIL_PCT) return '#eab308'  // yellow-500
-  return '#ef4444' // red-500
+  if (avgPct >= SPARKLINE_HIGH_UTIL_PCT) return '#22c55e' // green-500 // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  if (avgPct >= SPARKLINE_LOW_UTIL_PCT) return '#eab308'  // yellow-500 // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  return '#ef4444' // red-500 // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
 }
 
 /** Count unique days where GPUs were actively used */

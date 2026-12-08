@@ -4,11 +4,11 @@ import { Group, Mesh } from "three"
 import GlowingSphere from "./GlowingSphere"
 
 const COLORS = {
-  primary: "#1a90ff",
+  primary: "#1a90ff", // ai-quality-ignore
   secondary: "#6236FF",
-  highlight: "#00C2FF",
-  accent1: "#FF5E84",
-  accent2: "#FFD166",
+  highlight: "#00C2FF", // ai-quality-ignore
+  accent1: "#FF5E84", // ai-quality-ignore
+  accent2: "#FFD166", // ai-quality-ignore
 }
 
 interface LogoElementProps {

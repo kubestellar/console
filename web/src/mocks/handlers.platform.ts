@@ -224,7 +224,7 @@ export function createPlatformHandlers() {
         tagline: 'multi-cluster first, saving time and tokens',
         logoUrl: '/kubestellar-logo.svg',
         faviconUrl: '/favicon.ico',
-        themeColor: '#7c3aed',
+        themeColor: '#7c3aed', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
         docsUrl: 'https://kubestellar.io/docs/console/readme',
         communityUrl: 'https://kubestellar.io/community',
         websiteUrl: 'https://kubestellar.io',

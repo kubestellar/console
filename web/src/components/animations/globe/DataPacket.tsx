@@ -12,7 +12,9 @@ interface DataPacketProps {
   size?: number
 }
 
-const DataPacket = ({ path, speed = 1, color = "#00E396", size = 0.08 }: DataPacketProps) => {
+const DATA_PACKET_DEFAULT_COLOR = "#00E396" // ai-quality-ignore: three.js needs raw color strings
+
+const DataPacket = ({ path, speed = 1, color = DATA_PACKET_DEFAULT_COLOR, size = 0.08 }: DataPacketProps) => {
   const ref = useRef<Mesh>(null)
   const [progress, setProgress] = useState(0)
   const trailRef = useRef<Points>(null)

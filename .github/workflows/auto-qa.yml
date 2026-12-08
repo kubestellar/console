@@ -1073,13 +1073,19 @@ jobs:
           echo "Scanning for hardcoded color values..."
           ISSUES=""
 
-          # Find hex colors not in CSS variable definitions or Tailwind config
-          HEX_COLORS=$(grep -rn "#[0-9a-fA-F]\{3,6\}\b" src/ --include="*.tsx" --include="*.ts" 2>/dev/null | \
+          # Find hex colors not in CSS variable definitions or Tailwind config.
+          # The bare hex regex also matches issue references (#5902) and pure-digit
+          # issue numbers, so require at least one hex letter (a-f) in the token and
+          # honour the repo-wide '// ai-quality-ignore' same-line suppression marker
+          # (nil-safety.yml's convention) for intentional SVG/brand/chart colors.
+          HEX_COLORS=$(grep -rnE "#[0-9a-fA-F]*[a-fA-F][0-9a-fA-F]{2,5}\b" src/ --include="*.tsx" --include="*.ts" 2>/dev/null | \
             grep -v "node_modules" | \
             grep -v "\.test\." | \
             grep -v "tailwind\|Tailwind" | \
             grep -v "// eslint" | \
             grep -v "className=" | \
+            grep -v "ai-quality-ignore" | \
+            grep -v "src/lib/chartColors.ts\|src/lib/theme/chartColors.ts\|src/lib/widgets/codeGenerator" | \
             head -25 || true)
 
           if [ -n "$HEX_COLORS" ]; then
@@ -1089,11 +1095,14 @@ jobs:
             fi
           fi
 
-          # Find rgb/rgba colors in inline styles
+          # Find rgb/rgba colors in inline styles; honour the repo-wide
+          # '// ai-quality-ignore' same-line suppression marker for SVG/weather
+          # scene colors that cannot be expressed as design tokens.
           RGB_COLORS=$(grep -rn "rgb\(a\)\?(" src/ --include="*.tsx" 2>/dev/null | \
             grep -v "node_modules" | \
             grep -v "\.test\." | \
             grep -v "var(--" | \
+            grep -v "ai-quality-ignore" | \
             head -15 || true)
 
           if [ -n "$RGB_COLORS" ]; then

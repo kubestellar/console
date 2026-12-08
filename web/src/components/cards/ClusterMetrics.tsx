@@ -31,6 +31,7 @@ import {
   type MetricType,
   type TimeRange,
 } from './ClusterMetrics.data'
+import { PURPLE_600, BLUE_500, GREEN_500, AMBER_500, RED_500, PURPLE_500, CYAN_500, LIME_500, ORANGE_500, PINK_500 } from '../../lib/theme/chartColors'
 
 // Re-export data helpers that form part of this module's public API
 // (consumed by ClusterMetrics.test.tsx and external callers).
@@ -208,10 +209,10 @@ export const ClusterMetrics = memo(function ClusterMetrics() {
       }
     })
 
-    // Colors for different clusters
+    // Colors for different clusters - centralized palette from chartColors
     const clusterColors = [
-      '#9333ea', '#3b82f6', '#10b981', '#f59e0b', '#ef4444',
-      '#8b5cf6', '#06b6d4', '#84cc16', '#f97316', '#ec4899',
+      PURPLE_600, BLUE_500, GREEN_500, AMBER_500, RED_500,
+      PURPLE_500, CYAN_500, LIME_500, ORANGE_500, PINK_500,
     ]
 
     // Build series config

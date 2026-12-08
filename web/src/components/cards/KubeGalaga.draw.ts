@@ -88,7 +88,7 @@ export function drawKubeGalagaScene(ctx: CanvasRenderingContext2D, scene: KubeGa
     ctx.fill()
 
     // Eyes
-    ctx.fillStyle = '#fff'
+    ctx.fillStyle = '#fff' // ai-quality-ignore: canvas 2D / game palette needs raw colors
     ctx.beginPath()
     ctx.arc(enemy.x + ENEMY_WIDTH / 3, enemy.y + ENEMY_HEIGHT / 3, 3, 0, Math.PI * 2)
     ctx.arc(enemy.x + (ENEMY_WIDTH * 2) / 3, enemy.y + ENEMY_HEIGHT / 3, 3, 0, Math.PI * 2)

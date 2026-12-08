@@ -106,7 +106,7 @@ export function MissionLandingPage() {
       {/* Header bar */}
       <div className="relative z-10 flex items-center justify-between px-6 py-4 border-b border-foreground/5 bg-background/60 backdrop-blur-xs">
         <div className="flex items-center gap-3">
-          <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" strokeWidth="1.5">
+          <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" strokeWidth="1.5"> // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
             <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
           </svg>
           <span className="text-sm font-semibold text-foreground/80 tracking-wide">KubeStellar Console</span>

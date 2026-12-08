@@ -151,15 +151,15 @@ export function getModelShort(name: string): string {
 
 /** Color palette for hardware types. */
 export const HARDWARE_COLORS: Record<string, string> = {
-  'H100': '#3b82f6',
-  'H200': '#8b5cf6',
-  'A100': '#f59e0b',
-  'L40S': '#10b981',
+  'H100': '#3b82f6', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  'H200': '#8b5cf6', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  'A100': '#f59e0b', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  'L40S': '#10b981', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
 }
 
 /** Color palette for config types. */
 export const CONFIG_COLORS: Record<string, string> = {
-  'standalone': '#f59e0b',
-  'scheduling': '#3b82f6',
-  'disaggregated': '#10b981',
+  'standalone': '#f59e0b', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  'scheduling': '#3b82f6', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
+  'disaggregated': '#10b981', // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
 }

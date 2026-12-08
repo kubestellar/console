@@ -13,7 +13,7 @@ interface ServerCardProps {
 export function ServerCard({ server, isHighlighted }: ServerCardProps) {
   const { t } = useTranslation(['cards', 'common'])
   const isPrefill = server.type === 'prefill'
-  const color = isPrefill ? '#9333ea' : '#22c55e'
+  const color = isPrefill ? '#9333ea' : '#22c55e' // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
   const bgColor = isPrefill ? 'bg-purple-500/10' : 'bg-green-500/10'
   const borderColor = isPrefill ? 'border-purple-500/30' : 'border-green-500/30'
 

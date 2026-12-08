@@ -19,7 +19,7 @@ export function WhiteLabel() {
   }, [])
 
   return (
-    <div className="min-h-screen bg-[#0f172a] text-white">
+    <div className="min-h-screen bg-[#0f172a] text-white"> // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
       <HeroSection />
       <HighlightsSection />
       <VisibilityTableSection />

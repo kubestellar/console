@@ -6,6 +6,11 @@ import NetworkGlobe from "./NetworkGlobe"
 import GlobeLoader from "./GlobeLoader"
 import { GlobeErrorBoundary } from "./GlobeErrorBoundary"
 
+// three.js light colors (raw strings required by the API)
+const GLOBE_LIGHT_SKY = "#1a90ff" // ai-quality-ignore
+const GLOBE_LIGHT_GROUND = "#0a0f1c" // ai-quality-ignore
+const GLOBE_LIGHT_SUN = "#e0eaff" // ai-quality-ignore
+
 interface GlobeAnimationProps {
   width?: string
   height?: string
@@ -145,8 +150,8 @@ const GlobeAnimationContent = ({
 
         {/* Lighting — hemisphere for soft fill, directional for depth */}
         <ambientLight intensity={0.25} />
-        <hemisphereLight args={["#1a90ff", "#0a0f1c", 0.35]} />
-        <directionalLight position={[5, 8, 5]} intensity={0.7} color="#e0eaff" />
+        <hemisphereLight args={[GLOBE_LIGHT_SKY, GLOBE_LIGHT_GROUND, 0.35]} />
+        <directionalLight position={[5, 8, 5]} intensity={0.7} color={GLOBE_LIGHT_SUN} />
         <pointLight position={[-8, -4, -6]} intensity={0.3} color="#6236FF" />
 
         {/* Controls - allow full 360-degree rotation */}

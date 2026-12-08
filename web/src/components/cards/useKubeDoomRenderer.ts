@@ -113,7 +113,7 @@ export function useKubeDoomRenderer({ gameState, playerRef, enemiesRef, shootFla
       const isHit = enemy.hitTimer > 0
 
       // Draw enemy body
-      const enemyColors = ['#ff4444', '#ff8800', '#aa44ff', '#44ff88']
+      const enemyColors = ['#ff4444', '#ff8800', '#aa44ff', '#44ff88'] // ai-quality-ignore: canvas 2D / game palette needs raw colors
       const baseR = isHit ? 255 : parseInt(enemyColors[enemy.type % 4].slice(1, 3), 16)
       const baseG = isHit ? 255 : parseInt(enemyColors[enemy.type % 4].slice(3, 5), 16)
       const baseB = isHit ? 255 : parseInt(enemyColors[enemy.type % 4].slice(5, 7), 16)
@@ -189,7 +189,7 @@ export function useKubeDoomRenderer({ gameState, playerRef, enemiesRef, shootFla
     ctx.fillRect(CANVAS_WIDTH / 2 - 8, CANVAS_HEIGHT - 80 + weaponShake, 16, 25)
     // Muzzle flash
     if (shootFlashRef.current > 4) {
-      ctx.fillStyle = '#ffdd44'
+      ctx.fillStyle = '#ffdd44' // ai-quality-ignore: canvas 2D / game palette needs raw colors
       ctx.beginPath()
       ctx.arc(CANVAS_WIDTH / 2, CANVAS_HEIGHT - 85 + weaponShake, 10, 0, Math.PI * 2)
       ctx.fill()
@@ -213,12 +213,12 @@ export function useKubeDoomRenderer({ gameState, playerRef, enemiesRef, shootFla
     }
 
     // Player on minimap
-    ctx.fillStyle = '#00ff00'
+    ctx.fillStyle = '#00ff00' // ai-quality-ignore: canvas 2D / game palette needs raw colors
     ctx.beginPath()
     ctx.arc(mmOffX + player.x * mmScale, mmOffY + player.y * mmScale, 2, 0, Math.PI * 2)
     ctx.fill()
     // Direction line
-    ctx.strokeStyle = '#00ff00'
+    ctx.strokeStyle = '#00ff00' // ai-quality-ignore: canvas 2D / game palette needs raw colors
     ctx.lineWidth = 1
     ctx.beginPath()
     ctx.moveTo(mmOffX + player.x * mmScale, mmOffY + player.y * mmScale)
@@ -231,7 +231,7 @@ export function useKubeDoomRenderer({ gameState, playerRef, enemiesRef, shootFla
     // Enemies on minimap
     for (const enemy of enemiesRef.current) {
       if (!enemy.alive) continue
-      ctx.fillStyle = '#ff4444'
+      ctx.fillStyle = '#ff4444' // ai-quality-ignore: canvas 2D / game palette needs raw colors
       ctx.beginPath()
       ctx.arc(mmOffX + enemy.x * mmScale, mmOffY + enemy.y * mmScale, 1.5, 0, Math.PI * 2)
       ctx.fill()

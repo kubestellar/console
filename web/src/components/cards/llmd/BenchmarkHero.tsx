@@ -248,7 +248,7 @@ export function BenchmarkHero() {
           value={fmtNum(throughput)}
           unit="tok/s"
           delta={((throughput / prevThroughput) - 1) * 100}
-          color="#3b82f6"
+          color="#3b82f6" // ai-quality-ignore: chart/SVG color, raw value required
           icon={Zap}
           delay={0.1}
         />
@@ -257,7 +257,7 @@ export function BenchmarkHero() {
           value={fmtNum(ttft, 1)}
           unit="ms"
           delta={((ttft / prevTtft) - 1) * 100}
-          color="#f59e0b"
+          color="#f59e0b" // ai-quality-ignore: chart/SVG color, raw value required
           icon={Clock}
           invertDelta
           delay={0.2}
@@ -267,7 +267,7 @@ export function BenchmarkHero() {
           value={fmtNum(tpot, 2)}
           unit="ms/tok"
           delta={((tpot / prevTpot) - 1) * 100}
-          color="#8b5cf6"
+          color="#8b5cf6" // ai-quality-ignore: chart/SVG color, raw value required
           icon={Activity}
           invertDelta
           delay={0.3}
@@ -277,7 +277,7 @@ export function BenchmarkHero() {
           value={fmtNum(reqLat, 0)}
           unit="ms"
           delta={((reqLat / prevReqLat) - 1) * 100}
-          color="#10b981"
+          color="#10b981" // ai-quality-ignore: chart/SVG color, raw value required
           icon={Clock}
           invertDelta
           delay={0.4}

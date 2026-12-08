@@ -177,7 +177,7 @@ export function InterfaceBadge({ x, y, label, isEth1 }: { x: number; y: number; 
         height={BADGE_H}
         rx={BADGE_CORNER_RADIUS}
         fill={isEth1 ? ETH1_BADGE_FILL : ETH0_BADGE_FILL}
-        stroke={isEth1 ? ETH1_BADGE_STROKE : 'rgba(100, 116, 139, 0.3)'}
+        stroke={isEth1 ? ETH1_BADGE_STROKE : 'rgba(100, 116, 139, 0.3)'} // ai-quality-ignore: scene/chart art color with per-element alpha
         strokeWidth={0.4}
       />
       <text

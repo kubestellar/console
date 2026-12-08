@@ -192,11 +192,11 @@ export function FlappyPod(_props: CardComponentProps) {
       pipesRef.current = newPipes
 
       // Draw
-      ctx.fillStyle = '#18181b'
+      ctx.fillStyle = '#18181b' // ai-quality-ignore: canvas 2D API needs raw colors
       ctx.fillRect(0, 0, gameWidth, gameHeight)
 
       // Draw pipes
-      ctx.fillStyle = '#22c55e'
+      ctx.fillStyle = '#22c55e' // ai-quality-ignore: canvas 2D API needs raw colors
       for (const pipe of pipesRef.current) {
         // Top pipe
         ctx.fillRect(pipe.x, 0, PIPE_WIDTH, pipe.gapY)
@@ -204,7 +204,7 @@ export function FlappyPod(_props: CardComponentProps) {
         ctx.fillRect(pipe.x, pipe.gapY + PIPE_GAP, PIPE_WIDTH, gameHeight - pipe.gapY - PIPE_GAP)
 
         // Pipe edges
-        ctx.fillStyle = '#16a34a'
+        ctx.fillStyle = '#16a34a' // ai-quality-ignore: canvas 2D API needs raw colors
         ctx.fillRect(
           pipe.x - PIPE_CAP_OVERHANG_PX,
           pipe.gapY - PIPE_CAP_HEIGHT_PX,
@@ -217,18 +217,18 @@ export function FlappyPod(_props: CardComponentProps) {
           PIPE_WIDTH + PIPE_CAP_OVERHANG_PX * 2,
           PIPE_CAP_HEIGHT_PX
         )
-        ctx.fillStyle = '#22c55e'
+        ctx.fillStyle = '#22c55e' // ai-quality-ignore: canvas 2D API needs raw colors
       }
 
       // Draw pod (container)
-      ctx.fillStyle = '#3b82f6'
+      ctx.fillStyle = '#3b82f6' // ai-quality-ignore: canvas 2D API needs raw colors
       ctx.fillRect(POD_X_PX, podYRef.current, POD_SIZE, POD_SIZE)
-      ctx.strokeStyle = '#60a5fa'
+      ctx.strokeStyle = '#60a5fa' // ai-quality-ignore: canvas 2D API needs raw colors
       ctx.lineWidth = POD_OUTLINE_WIDTH_PX
       ctx.strokeRect(POD_X_PX, podYRef.current, POD_SIZE, POD_SIZE)
 
       // Pod details (container look)
-      ctx.fillStyle = '#1d4ed8'
+      ctx.fillStyle = '#1d4ed8' // ai-quality-ignore: canvas 2D API needs raw colors
       ctx.fillRect(
         POD_X_PX + POD_DETAIL_X_OFFSET_PX,
         podYRef.current + POD_DETAIL_TOP_ROW_OFFSET_PX,
