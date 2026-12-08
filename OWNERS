@@ -1,11 +1,12 @@
+# 2026-12-08: MikeSpreitzer, eeshaanSA, and nupurshivani moved to emeritus
+# per the issue #25304 ruling (option A: reconcile to reality with emeritus);
+# they were dormant 6+ months and did not re-confirm. See
+# docs/COMMUNITY.md "Emeritus maintainers" for the record and the
+# reactivation path - re-confirming to the Maintainer Committee restores
+# the entry here.
+
 approvers:
   - clubanderson
-  - eeshaanSA
-  - MikeSpreitzer
-  - nupurshivani
 
 reviewers:
   - clubanderson
-  - eeshaanSA
-  - MikeSpreitzer
-  - nupurshivani
