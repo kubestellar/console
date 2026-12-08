@@ -19,6 +19,8 @@ on:
       - 'go.sum'
       - 'web/src/**'
       - 'web/e2e/fullstack-smoke.spec.ts'
+      - 'web/e2e/stellar-solve-flow.spec.ts'
+      - 'scripts/run-fullstack-e2e.sh'
       - '.github/workflows/fullstack-e2e.yml'
 
 permissions: read-all  # default read; writes scoped to job below
@@ -27,6 +29,11 @@ env:
   # Dev-only placeholder — must be >= 32 chars for the server to accept it
   # in non-production mode. Real deployments MUST set JWT_SECRET via env.
   DEV_JWT_SECRET: 'ci-fullstack-smoke-test-jwt-secret-placeholder-not-a-real-key'
+  # Pinned shared agent token for the Stellar solve-flow spec (#25524):
+  # must match STELLAR_E2E_AGENT_TOKEN in web/e2e/stellar-solve-flow.spec.ts
+  # (the backend's agent-token auth class accepts exactly this bearer
+  # credential on POST /api/stellar/events).
+  STELLAR_E2E_AGENT_TOKEN: 'stellar-e2e-agent-token'
   # Backend port — must match pkg/api/server.go default (8080).
   BACKEND_PORT: '8080'
   # Max time we'll wait for /healthz to respond OK (seconds).
@@ -74,14 +81,17 @@ jobs:
         env:
           JWT_SECRET: ${{ env.DEV_JWT_SECRET }}
           PORT: ${{ env.BACKEND_PORT }}
-          # Provide non-empty placeholder OAuth credentials so the server does NOT
-          # auto-activate dev mode (pkg/api/server.go: auto-activates when both are
-          # absent, introduced in #10925). In dev mode the root route 307-redirects
-          # to the Vite dev server (localhost:5174) which is not running in CI,
-          # causing ERR_CONNECTION_REFUSED on page.goto('/') (#10970).
-          # These values are intentionally fake — the smoke test never exercises OAuth.
-          GITHUB_CLIENT_ID: ci-fullstack-smoke-placeholder
-          GITHUB_CLIENT_SECRET: ci-fullstack-smoke-placeholder
+          # No OAuth credentials and no DEV_MODE: with OAuth client vars
+          # unset, GET /auth/github falls through to devModeLogin, which
+          # creates the admin dev user and sets the kc_auth cookie — the
+          # auth path web/e2e/stellar-solve-flow.spec.ts exercises
+          # (#25524). DEV_MODE stays unset because the built web/dist makes
+          # the root route serve static files regardless (server.go
+          # hasStaticFrontend), so the #10970 Vite-redirect failure mode
+          # the placeholders guarded against cannot occur when dist exists.
+          # KC_AGENT_TOKEN is pinned so the spec's agent identity can
+          # authenticate on POST /api/stellar/events.
+          KC_AGENT_TOKEN: ${{ env.STELLAR_E2E_AGENT_TOKEN }}
         run: |
           # Intentionally NOT setting DEV_MODE=true — the whole point of
           # fullstack-smoke is to exercise the production serving path where
@@ -131,7 +141,7 @@ jobs:
         env:
           FULLSTACK_SMOKE: '1'
           PLAYWRIGHT_BASE_URL: http://localhost:${{ env.BACKEND_PORT }}
-        run: npx playwright test e2e/fullstack-smoke.spec.ts --project=chromium
+        run: npx playwright test e2e/fullstack-smoke.spec.ts e2e/stellar-solve-flow.spec.ts --project=chromium
 
       - name: Dump backend log on failure
         if: failure()
