@@ -62,7 +62,7 @@ Auto-execute conditions (`watches_eventprocessing.go` STEP 6): evaluator recomme
 - `IngestEvent` requires editor-or-admin (#16709 fix).
 - Provider base URLs: https-only (cloud), CIDR allowlist (Ollama), internal-hostname blocklist, resolved-IP SSRF checks.
 - API keys: AES-256-GCM at rest via `STELLAR_ENCRYPTION_KEY`; masked in responses.
-- **Gap:** Stellar is absent from `docs/security/SECURITY-AI.md`'s LLM-surface table (review §3.3).
+- Threat-model row landed: Stellar is the sixth surface in `docs/security/SECURITY-AI.md`'s LLM-surface table, with the six threat categories walked for it and the autonomy boundary stated in place (closes review §3.3's finding; the GA-gate item itself stays open with the others below).
 
 ## 5. Configuration
 
