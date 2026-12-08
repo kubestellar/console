@@ -41,7 +41,7 @@ func newRouteRegistrationServer(t *testing.T) (*Server, *teststore.MockStore) {
 	middleware.InitUserValidation(mockStore)
 
 	server := &Server{
-		app: fiber.New(fiber.Config{ErrorHandler: customErrorHandler}),
+		app:   fiber.New(fiber.Config{ErrorHandler: customErrorHandler}),
 		store: mockStore,
 		config: Config{
 			AuthConfig: AuthConfig{
@@ -266,6 +266,7 @@ func TestSetupRoutes_RegistersStellarRoutes(t *testing.T) {
 		{http.MethodPost, "/api/stellar/ask"},
 		{http.MethodGet, "/api/stellar/notifications"},
 		{http.MethodPost, "/api/stellar/notifications/:id/read"},
+		{http.MethodPost, "/api/stellar/events"},
 		{http.MethodGet, "/api/stellar/missions"},
 		{http.MethodPost, "/api/stellar/missions"},
 		{http.MethodGet, "/api/stellar/missions/:id"},
@@ -331,4 +332,16 @@ func TestSetupRoutes_RegistersAPICoreRoutes(t *testing.T) {
 	for _, tc := range expected {
 		assertRegisteredRoute(t, routes, tc.method, tc.path, 1)
 	}
+}
+
+// TestSetupRoutes_WiresTimelineStellarSink verifies the production wiring
+// fans the timeline collector's events into Stellar's pipeline (#25490):
+// setupStellarRoutes must call timeline.SetStellarEventSink with the stellar
+// handler. The setter existed since the timeline handler was extracted in
+// #23709 but had zero production call sites, so the collector path was dead.
+func TestSetupRoutes_WiresTimelineStellarSink(t *testing.T) {
+	server, _ := newRouteRegistrationServer(t)
+
+	require.NotNil(t, server.timeline, "timeline handler must be retained on the Server")
+	require.True(t, server.timeline.HasStellarEventSink(), "production wiring must set the timeline collector's Stellar event sink (#25490)")
 }

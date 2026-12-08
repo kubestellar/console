@@ -121,6 +121,24 @@ var widgetAgentAllowedPaths = map[string]struct{}{
 	"/api/providers/health":        {},
 }
 
+// agentTokenPostPaths is the allow-list of mutating paths the shared agent
+// token may reach, mapping to the service identity the request then runs as
+// (#25490). kc-agent forwards cluster events to POST /api/stellar/events; it
+// knows KC_AGENT_TOKEN (the shared secret both sides read) but no user JWT.
+// The events are stored under the "system" user by IngestEvent either way, so
+// the service identity maps to the system user rather than a person. Like the
+// widget class this is deliberately narrow: constant-time compare, exact path
+// match, POST only. Every other mutating route still requires a real user JWT.
+var agentTokenPostPaths = map[string]struct{}{
+	"/api/stellar/events": {},
+}
+
+// AgentServiceIdentity is the githubLogin value stamped on requests that
+// authenticated via the shared agent token on an agentTokenPostPaths route.
+// Handlers can check for it to admit the service identity where a human's
+// editor/admin role would otherwise be required.
+const AgentServiceIdentity = "kc-agent-service"
+
 // JWTAuth creates JWT authentication middleware.
 // Token resolution order: Authorization header -> HttpOnly cookie -> _token query param (SSE only).
 // When agentToken is non-empty, a Bearer header carrying that exact value
@@ -248,6 +266,20 @@ func JWTAuth(secret string, agentToken ...string) fiber.Handler {
 			if _, ok := widgetAgentAllowedPaths[c.Path()]; ok {
 				c.Locals("userID", uuid.Nil)
 				c.Locals("githubLogin", "widget-agent")
+				return c.Next()
+			}
+		}
+
+		// Agent service-identity auth (#25490): the shared agent token may
+		// POST to exactly the ingress routes kc-agent forwards to, running
+		// as the system service identity instead of a user. Same
+		// constant-time comparison and exact-path allow-list discipline as
+		// the widget class above; POST-only because these routes ingest
+		// machine-generated data, not read user data.
+		if widgetAgentToken != "" && subtle.ConstantTimeCompare([]byte(tokenString), []byte(widgetAgentToken)) == 1 && c.Method() == fiber.MethodPost {
+			if _, ok := agentTokenPostPaths[c.Path()]; ok {
+				c.Locals("userID", uuid.Nil)
+				c.Locals("githubLogin", AgentServiceIdentity)
 				return c.Next()
 			}
 		}
