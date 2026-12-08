@@ -13,9 +13,9 @@ Stellar is the console's **embedded AI operations assistant**: a single-process,
 | Persistence (15 `stellar_*` SQLite tables) | Built | `pkg/store/sqlite_stellar*.go`, migrations in `sqlite_migrations_core.go` / `sqlite_migrations_columns.go` |
 | LLM providers (19; per-user configs, AES-256-GCM key encryption) | Built | `pkg/stellar/providers/` |
 | Event evaluation (LLM + rule fallback) | Built | `pkg/stellar/evaluator.go` |
-| Auto-tend + autonomous solve narrative | Built (ingress broken - §3) | `pkg/api/handlers/stellar/watches_eventprocessing.go`, `solver_autotrigger.go`, `pkg/stellar/solver/` |
+| Auto-tend + autonomous solve narrative | Built (ingress repaired - §2, #25490) | `pkg/api/handlers/stellar/watches_eventprocessing.go`, `solver_autotrigger.go`, `pkg/stellar/solver/` |
 | Action dispatch (5 types: Scale/RestartDeployment, DeletePod, CordonNode, DeleteCluster) | Built | `pkg/stellar/scheduler/dispatch.go` |
-| Memory (SQLite FTS5 keyword search) | Built | `pkg/store/sqlite_stellar_memory.go` - no embeddings; `MemoryEntry.Embedding` is unwritten |
+| Memory (SQLite FTS5 keyword search) | Built | `pkg/store/sqlite_stellar_memory.go` - no embeddings (the unwritten `MemoryEntry.Embedding` field was removed, #25495; the orphaned `embedding BLOB` column remains, read by no SELECT) |
 | Frontend (`/stellar` page, rail, SSE client, mission bridge, audit) | Built | `web/src/components/stellar/`, `web/src/hooks/useStellarSource.ts` |
 | Background workers (due-task reminders, stale-approval sweep, daily digest) | Built | `pkg/api/handlers/stellar/workers.go`, `solver_workers.go` |
 | Mission Operator (CRD reconciliation) | **Not built** - `crds-v1alpha1.yaml` is reference only | - |
@@ -39,12 +39,12 @@ K8s Warning event
    → frontend bridge runs Mission Control mission → POST /solve/:id/complete
 ```
 
-**Known-broken in production (see the review, §3.1-3.2):**
+**Event ingress (both designed paths repaired in #25490):**
 
-- The agent posts to `/api/stellar/events/ingest`; the route is `/api/stellar/events`. Every forward 404s (logged at Debug). The forward also sends no credentials, and the route requires editor role - a path fix alone yields 401s.
-- `TimelineHandler.SetStellarEventSink` is defined but never called by production wiring, so the collector path is dead too.
+- The agent now posts to the route the backend registers (`POST /api/stellar/events`) and authenticates with the shared `KC_AGENT_TOKEN` as a Bearer credential. The backend's auth middleware accepts that token on exactly this POST path, mapping it to the `kc-agent-service` service identity (constant-time compare, exact-path allow-list, POST-only), and the editor gate admits that identity explicitly - `IngestEvent` stores events under the `system` user either way, and system-user SSE events are already admin-only-audience, so no audience model changed. The 404/401 forward log level is Warn, not Debug, so the next route drift surfaces.
+- `TimelineHandler.SetStellarEventSink` is called by production wiring (`setupStellarRoutes`): the 60-second collector now fans every collected event into `ProcessEvent`, so the LLM evaluator and auto-tend see the same events the timeline card surfaces.
 
-Until either is fixed, the only production event source is `syncTimelineNotifications` (10-minute lookback over stored timeline rows, substring severity heuristics, no LLM, no auto-tend, no solve).
+Before #25490, the agent posted to a nonexistent `/api/stellar/events/ingest` (every forward 404'd at Debug level since May 2026), the forward sent no credentials, and the sink setter had zero production call sites - the only production event source was `syncTimelineNotifications` (10-minute lookback over stored timeline rows, substring severity heuristics, no LLM, no auto-tend, no solve).
 
 ## 3. Autonomy boundary (the security-relevant contract)
 
@@ -63,11 +63,11 @@ Auto-execute conditions (`watches_eventprocessing.go` STEP 6): evaluator recomme
 - `IngestEvent` requires editor-or-admin (#16709 fix).
 - Provider base URLs: https-only (cloud), CIDR allowlist (Ollama), internal-hostname blocklist, resolved-IP SSRF checks.
 - API keys: AES-256-GCM at rest via `STELLAR_ENCRYPTION_KEY`; masked in responses.
-- **Gap:** Stellar is absent from `docs/security/SECURITY-AI.md`'s LLM-surface table (review §3.3).
+- Threat-model row landed: Stellar is the sixth surface in `docs/security/SECURITY-AI.md`'s LLM-surface table, with the six threat categories walked for it and the autonomy boundary stated in place (closes review §3.3's finding; the GA-gate item itself stays open with the others below).
 
 ## 5. Configuration
 
-Read at runtime: `STELLAR_DEFAULT_PROVIDER`, `STELLAR_DEFAULT_MODEL`, `STELLAR_FALLBACK_PROVIDER`, `STELLAR_ENCRYPTION_KEY`, `STELLAR_OLLAMA_ALLOWED_CIDRS`, `STELLAR_OLLAMA_SCANNER`, `STELLAR_DIGEST_HOUR`, `STELLAR_QUIET_START`, `STELLAR_QUIET_END`, `STELLAR_DISABLE_AUTOFIX`, `OLLAMA_BASE_URL`. `.env.example`'s `STELLAR_WATCHER_INTERVAL` is dead (no reader). The Helm chart sets `STELLAR_DISABLE_AUTOFIX=1` when `stellar.disableAutoFix` is true (#25493).
+Read at runtime: `STELLAR_DEFAULT_PROVIDER`, `STELLAR_DEFAULT_MODEL`, `STELLAR_FALLBACK_PROVIDER`, `STELLAR_ENCRYPTION_KEY`, `STELLAR_OLLAMA_ALLOWED_CIDRS`, `STELLAR_OLLAMA_SCANNER`, `STELLAR_DIGEST_HOUR`, `STELLAR_QUIET_START`, `STELLAR_QUIET_END`, `STELLAR_DISABLE_AUTOFIX`, `OLLAMA_BASE_URL`. `.env.example`'s `STELLAR_WATCHER_INTERVAL` was dead (no reader) and was removed from `.env.example` and this README table on 2026-12-08 (#25495's PR). The Helm chart sets `STELLAR_DISABLE_AUTOFIX=1` when `stellar.disableAutoFix` is true (#25493).
 
 ## 6. Roadmap note
 

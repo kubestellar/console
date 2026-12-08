@@ -69,15 +69,20 @@ jobs:
         # instead — the same runner auto-qa.yml uses for repo-script suites
         # (scripts/check-refresh-spin.test.mjs); it needs no web/ install.
         # Today this is the adoption-metrics collector's suite (#25217),
-        # the ACCM-history builder's suite (#25343), and the
+        # the ACCM-history builder's suite (#25343), the
         # scheduled-workflow-liveness suite (#25435, a bash suite run
         # beside the node suites in the same step; its drift cases pin
         # the scheduled-workflow-liveness.yml wiring the workflow half
-        # added, so a PR that reverts either fails here at review time).
+        # added, so a PR that reverts either fails here at review time),
+        # and the touch-target scanner's suite (#25485, guards the
+        # tag-aware JSX parsing the auto-qa.yml touch-target check runs;
+        # auto-qa.yml is schedule-only, so this step is its review-time
+        # runner per the script-suite-wiring ratchet).
         run: |
           node --test scripts/__tests__/collect-adoption-metrics.test.mjs
           node --test scripts/__tests__/build-accm-history.test.mjs
           bash scripts/__tests__/scheduled-workflow-liveness.test.sh
+          node --test scripts/__tests__/touch-target-scan.test.mjs
 
       - name: Frontend test (gate subset)
         working-directory: web

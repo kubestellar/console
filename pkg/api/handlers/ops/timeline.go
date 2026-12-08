@@ -101,6 +101,13 @@ func (h *TimelineHandler) SetStellarEventSink(sink StellarEventSink) {
 	h.stellarSink = sink
 }
 
+// HasStellarEventSink reports whether the collector currently fans out to
+// Stellar. Production wiring must leave this true (#25490); a false value
+// means the 60-second event journal polls never reach Stellar's pipeline.
+func (h *TimelineHandler) HasStellarEventSink() bool {
+	return h.stellarSink != nil
+}
+
 // GetTimeline handles GET /api/timeline.
 // Query params: cluster, namespace, since, until, kind, limit.
 func (h *TimelineHandler) GetTimeline(c *fiber.Ctx) error {

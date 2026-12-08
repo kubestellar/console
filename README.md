@@ -392,7 +392,6 @@ The Stellar assistant provides intelligent operational insights. Configuration i
 |----------|----------|---------|-------------|
 | `STELLAR_DEFAULT_PROVIDER` | Optional | `ollama` | Default provider for `/api/stellar/ask` and `/api/stellar/digest` |
 | `STELLAR_DEFAULT_MODEL` | Optional | `llama3` | Default model selection |
-| `STELLAR_WATCHER_INTERVAL` | Optional | `30s` | Polling interval for Stellar event watcher |
 | `STELLAR_DISABLE_AUTOFIX` | Optional | unset | Autonomy kill switch: set to `1`/`true`/`yes`/`on` to demote auto-executed remediations to pending approval and escalate autonomous solves for manual resolution |
 | `STELLAR_QUIET_START` | Optional | — | Quiet hours start time (HH:MM format) for suppressing non-urgent alerts |
 | `STELLAR_QUIET_END` | Optional | — | Quiet hours end time (HH:MM format) |

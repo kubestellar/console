@@ -1202,26 +1202,15 @@ jobs:
           echo "Checking for small touch targets..."
           ISSUES=""
 
-          # Find small explicit sizes on interactive elements
-          SMALL_BUTTONS=$(grep -rn "<button\|<a \|onClick" src/ --include="*.tsx" 2>/dev/null | \
-            grep -E "w-[1-6]\b|h-[1-6]\b|size-[1-6]\b|p-0\b|p-1\b" | \
-            grep -v "node_modules" | \
-            grep -v "\.test\." | \
-            head -15 || true)
-
-          if [ -n "$SMALL_BUTTONS" ]; then
-            ISSUES="${ISSUES}### Potentially small touch targets (< 44px recommended)\n\`\`\`\n${SMALL_BUTTONS}\n\`\`\`\n\n"
-          fi
-
-          # Find icon-only buttons that might be too small
-          ICON_BUTTONS=$(grep -rn "Icon.*onClick\|onClick.*Icon" src/ --include="*.tsx" 2>/dev/null | \
-            grep -v "p-[2-9]\|p-1[0-9]\|size-[8-9]\|size-1[0-9]\|w-[8-9]\|w-1[0-9]\|h-[8-9]\|h-1[0-9]" | \
-            grep -v "node_modules" | \
-            head -10 || true)
-
-          if [ -n "$ICON_BUTTONS" ]; then
-            ISSUES="${ISSUES}### Icon buttons that may need larger click areas\n\`\`\`\n${ICON_BUTTONS}\n\`\`\`\n\n"
-          fi
+          # Tag-aware scan (scripts/touch-target-scan.mjs): the previous
+          # line-oriented grep matched small icon-size classes (w-3 h-3)
+          # inside buttons that already carry the 44px touch-target classes
+          # (min-h-11 min-w-11 / TOUCH_TARGET_SIZE_CLASS), and matched
+          # test-file mocks, so every run re-filed the same issue on
+          # compliant code (#25485 and its nine closed predecessors). The
+          # scanner evaluates each complete opening JSX tag and reports
+          # only icon-only controls with no >= 44px class of their own.
+          ISSUES=$(node ../scripts/touch-target-scan.mjs src --max 15)
 
           if [ -n "$ISSUES" ]; then
             echo "found=true" >> "$GITHUB_OUTPUT"
@@ -4039,9 +4028,8 @@ jobs:
                 body: buildFocusBody('UI Design', 'Small Touch Targets',
                   readOutput('/tmp/focus-touch-targets.txt'),
                   ['Minimum touch target size should be 44x44px (WCAG 2.5.5)',
-                   'Add padding to small buttons: `p-2` or `p-3` instead of `p-0/p-1`',
-                   'Icon-only buttons need adequate hit area around the icon',
-                   'Consider adding `min-h-11 min-w-11` (44px) to interactive elements'], true),
+                   'Icon-only controls need adequate hit area around the icon',
+                   'Add `min-h-11 min-w-11` (44px), or `TOUCH_TARGET_SIZE_CLASS` from `lib/constants/ui.ts`, to the control\'s own className'], true),
                 labels: ['enhancement', 'help wanted', 'auto-qa', 'triage/accepted', 'auto-qa:ui-design'],
               });
             }

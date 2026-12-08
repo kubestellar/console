@@ -8,7 +8,7 @@ If you find a drift between this document and the code, the code is authoritativ
 
 ## Scope: where LLMs run in this project
 
-The console codebase touches LLM capabilities in five places. This is the complete list as of the document's last update — if you are reviewing a PR that adds a new LLM surface, please update this table.
+The console codebase touches LLM capabilities in six places. This is the complete list as of the document's last update — if you are reviewing a PR that adds a new LLM surface, please update this table.
 
 | Surface | Where | What triggers it | Who controls the input | What the LLM can do |
 |---|---|---|---|---|
@@ -17,8 +17,46 @@ The console codebase touches LLM capabilities in five places. This is the comple
 | ai-fix / scanner workflows | `.github/workflows/ai-fix.yml` (currently disabled) and manually-dispatched scanner sessions | Manual or automated scheduling | Maintainers | Open PRs against branches |
 | GA4 error monitor → issue pipeline | `.github/workflows/ga4-error-monitor.yml` | Hourly cron | Google Analytics 4 production event stream (real user traffic) | Open issues with attacker-influenceable text in the title/body |
 | kc-agent + MCP handlers | `cmd/kc-agent/main.go`, `pkg/mcp/*` | User opens an agent session in their browser | The user running the session | Execute kubectl operations against the user's kubeconfig |
+| Stellar (in-process operations assistant) | `pkg/stellar/**`, `pkg/api/handlers/stellar/**` | Watched-cluster events, operator quick-ask, digests, observer nudges | Cluster event text (attacker-influenceable via workload names, namespaces, event messages) and the operator's own prompts | Evaluate events, narrate them, recommend remediation — and a recommended `RestartDeployment` is **auto-executed** against the cluster (see the autonomy boundary below) |
 
 Console-KB missions (`kubestellar/console-kb/fixes/cncf-install/*.json`) are a secondary surface — they're prompts packaged as missions that other agents consume. Treated as input to the kc-agent surface above.
+
+## Stellar: the in-process LLM surface, walked against the six categories
+
+Stellar (`pkg/stellar/`, `pkg/api/handlers/stellar/`) is the sixth and largest in-process surface: a persistent operations assistant that evaluates watched-cluster events, narrates them, answers quick-asks, and drives an autonomous-solve narrative. It is the one surface whose LLM output can mutate cluster state, so the six categories below are walked for it explicitly. The as-built audit behind this section is `docs/plans/STELLAR-ARCHITECTURE-REVIEW.md` §3.3 and the running map is `docs/stellar/architecture-v2.md`.
+
+### Autonomy boundary (read this first)
+
+An LLM evaluation can restart a deployment. The entire policy surface governing that is two constants in `pkg/api/handlers/stellar/solver_autotrigger.go`:
+
+- `safeAutoActions` — a one-entry allowlist: only `RestartDeployment` may be auto-dispatched.
+- `AutoSolveCooldown` — 5 minutes between back-to-back solve attempts per workload.
+
+Auto-execute conditions (`pkg/api/handlers/stellar/watches_eventprocessing.go`, STEP 6): the evaluator recommended an action AND the event is non-critical AND first-occurrence (a recurring event demotes to `pending_approval`). Critical events instead trigger the autonomous-solve narrative, whose phase 3a dispatches the same safe action directly and whose phase 3b launches a Mission Control mission through the operator's connected agent. There is no env-var kill switch and no enforced per-user autonomy preference today; the persisted policy fields (`ProactiveMode`, `providerPolicy`, `memoryScope`, `executionMode`) are written but read by nothing. This boundary is tracked for GA in #17757.
+
+### 1. External prompt injection — Stellar
+
+Cluster event text is attacker-influenceable to a degree (workload names, namespaces, event messages a workload can emit about itself), and it flows into three prompt families: the evaluator prompt (`pkg/stellar/evaluator.go`), the event-narration prompt, and the solve-narrative mission prompt. Mitigations in code today: `sanitizeEventField` collapses newlines and truncates every event field before interpolation (evaluator), `renderUntrustedPromptData` wraps event fields in escaped, length-capped `<cluster-data trust="untrusted">` envelopes (solve mission), and `sanitize.PromptString` guards operator-supplied prompt text on the HTTP paths (`observations.go`, `actions.go`). Residual gap: memory entries — whose summaries include LLM-generated narration and event-derived text — re-enter observer prompts through plain `fmt.Sprintf` interpolation (`pkg/stellar/observer/observer_user.go`), without the envelope or newline-stripping the direct event paths get. Until ingress is repaired this path is exercised only via the stored-timeline fallback, but the prompt shape is live code.
+
+### 2. Insider / compromised credentials — Stellar
+
+Stellar does not use a shared workflow secret. Provider API keys are per-user, encrypted at rest with AES-256-GCM under `STELLAR_ENCRYPTION_KEY`, masked in API responses, and resolved per request (system resolution for event-driven flows uses the registry default). Base URLs for self-hosted providers are https-only for cloud providers, CIDR-allowlisted for Ollama, and pass resolved-IP SSRF checks that block internal hostnames. The insider-credential story is therefore blast-radius-per-user, not one-token-powers-everything; the residual gap is that a user's own key governs actions executed against clusters they can reach, including system-tagged auto-executions.
+
+### 3. DoS / resource exhaustion — Stellar
+
+Every processed event can trigger up to two LLM calls (evaluation, then narration), and critical events add the solve narrative; digests, observer checks, and watch follow-throughs add scheduled calls. Mitigations: bounded `MaxTokens` and low temperature per call family, event deduplication, a 5-minute solve cooldown per workload, quiet windows for digests, and bounded Prometheus metrics on provider calls. Residual gap: there is no per-user or global token budget; a noisy cluster (or an attacker who can make workloads emit events) drives per-event LLM spend, gated only by event volume and dedup.
+
+### 4. Agent drift — Stellar
+
+Solve outcomes and incident summaries are written to memory entries and re-injected into later prompts (`GetRecentMemoryEntries` in the observer and watcher loops), so Stellar gradually trains on its own narration. Mitigations: memory entries expire (30-90 days by category) and are importance-capped; the evaluator's recommended-action rules are pinned in the system prompt, not learned. Residual gap: nothing audits whether recurring memory themes drift the observer's surfacing behavior over time.
+
+### 5. Supply chain — Stellar
+
+The surface calls user-configured LLM providers (19 registered) through `pkg/stellar/providers`, not a pinned workflow action, so the workflow-action pinning guidance in category 5 above does not apply. The equivalent exposure is the provider base URL and model a user or admin configures: an openai-compatible endpoint is arbitrary HTTPS, mitigated by the same SSRF checks as category 2. Residual gap: no allowlist restricting which provider kinds a deployment permits.
+
+### 6. Agent-to-agent injection — Stellar
+
+The solve narrative's phase 3b emits a `mission_trigger` SSE event whose prompt is consumed by the operator's connected agent (kc-agent / Mission Control) — an LLM-to-LLM handoff inside the product. The mission prompt is built from the same sanitized event fields (category 1 mitigations) and instructs the agent to act without asking. Mitigations: the prompt's untrusted fields are envelope-escaped; the agent executes with the user's own kubeconfig and permissions. Residual gap: the handoff is not logged as an agent-to-agent chain, and the receiving agent is told "Don't ask me first — act," so a successful injection into event text propagates to a second, more privileged model with no human in the loop.
 
 ## Six threat categories
 
@@ -133,4 +171,5 @@ Before adding a new workflow that calls an LLM, verify:
 - [SECURITY-MODEL.md](./SECURITY-MODEL.md) — runtime security model (who talks to whom, who has what identity)
 - [SELF-ASSESSMENT.md](./SELF-ASSESSMENT.md) — broader CNCF security self-assessment
 - [HARDCODED_URLS.md](./HARDCODED_URLS.md) — audit of URLs embedded in the codebase
+- [../stellar/architecture-v2.md](../stellar/architecture-v2.md) — Stellar's as-built map, including the autonomy boundary (§3) this doc's Stellar section expands
 - [fullsend-ai/fullsend/docs/problems/security-threat-model.md](https://github.com/fullsend-ai/fullsend/blob/main/docs/problems/security-threat-model.md) — the threat model this document adapts from

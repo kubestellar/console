@@ -88,7 +88,11 @@ func TestSummarizeEvent_ValidEvent(t *testing.T) {
 // from the Stellar backend is handled without error.
 func TestForwardEventToStellar_BackendAcceptsEvent(t *testing.T) {
 	var received map[string]interface{}
+	var gotPath string
+	var gotAuth string
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		gotAuth = r.Header.Get("Authorization")
 		if err := json.NewDecoder(r.Body).Decode(&received); err != nil {
 			t.Errorf("backend: decode body: %v", err)
 		}
@@ -101,6 +105,7 @@ func TestForwardEventToStellar_BackendAcceptsEvent(t *testing.T) {
 	s := &Server{
 		stellarClient:     backend.Client(),
 		stellarForwardSem: make(chan struct{}, maxConcurrentForwards),
+		agentToken:        "shared-agent-secret",
 	}
 
 	event := sseEventSummary{
@@ -113,6 +118,19 @@ func TestForwardEventToStellar_BackendAcceptsEvent(t *testing.T) {
 	}
 	s.forwardEventToStellar(event)
 
+	// The forward must hit the route the backend actually registers
+	// (POST /api/stellar/events, #25490) - not the historical
+	// "/api/stellar/events/ingest" path that 404'd for months while these
+	// tests accepted any path.
+	if gotPath != stellarEventsIngestPath {
+		t.Errorf("request path: want %q got %q", stellarEventsIngestPath, gotPath)
+	}
+	// The ingest route sits behind JWT auth; the shared agent token is the
+	// credential it accepts. Without the header a path fix alone would
+	// trade the 404 loop for a 401 loop (#25490).
+	if gotAuth != "Bearer shared-agent-secret" {
+		t.Errorf("authorization: want %q got %q", "Bearer shared-agent-secret", gotAuth)
+	}
 	if received["cluster"] != "prod" {
 		t.Errorf("cluster: want %q got %v", "prod", received["cluster"])
 	}
@@ -124,6 +142,33 @@ func TestForwardEventToStellar_BackendAcceptsEvent(t *testing.T) {
 	}
 	if received["name"] != "my-pod" {
 		t.Errorf("name: want %q got %v", "my-pod", received["name"])
+	}
+}
+
+// TestForwardEventToStellar_NoTokenOmitsHeader verifies the forward omits the
+// Authorization header when no agent token is configured rather than sending
+// an empty bearer value.
+func TestForwardEventToStellar_NoTokenOmitsHeader(t *testing.T) {
+	var gotAuth string
+	var gotAuthPresent bool
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		_, gotAuthPresent = r.Header["Authorization"]
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer backend.Close()
+
+	t.Setenv("BACKEND_URL", backend.URL)
+
+	s := &Server{
+		stellarClient:     backend.Client(),
+		stellarForwardSem: make(chan struct{}, maxConcurrentForwards),
+	}
+
+	s.forwardEventToStellar(sseEventSummary{Cluster: "c1", Namespace: "ns", Object: "Pod/p", Reason: "r", Type: "Warning"})
+
+	if gotAuthPresent && gotAuth != "" {
+		t.Errorf("authorization header: want absent/empty when no agent token, got %q", gotAuth)
 	}
 }
 

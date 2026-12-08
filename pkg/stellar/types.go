@@ -66,7 +66,6 @@ type MemoryEntry struct {
 	Tags        []string   `json:"tags"`
 	Importance  int        `json:"importance"`
 	IncidentID  string     `json:"incidentId,omitempty"`
-	Embedding   []byte     `json:"-"`
 	MissionID   string     `json:"missionId,omitempty"`
 	ExecutionID string     `json:"executionId,omitempty"`
 	ExpiresAt   *time.Time `json:"expiresAt,omitempty"`

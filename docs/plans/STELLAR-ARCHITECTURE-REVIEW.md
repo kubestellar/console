@@ -15,7 +15,7 @@ Three documents currently describe Stellar, and they disagree:
 | --- | --- | --- |
 | `docs/stellar/architecture.md` | "Stellar Core, Mission Operator, Event Gateway, Memory Service, Tool Runtime, Provider Router" as runtime components | No operator, no gateway, no tool runtime, no memory service exist. Two of its six components are built; four are design prose. |
 | `ROADMAP.md` | (nothing - the GA milestone line was lost in the June 2026 roadmap rewrite) | A ~21,000-line subsystem with 15 SQLite tables, 49 routes, and 114 test files ships in every build with no roadmap position, no graduation criteria, and no documented decision. |
-| `docs/security/SECURITY-AI.md` | Lists five LLM surfaces | Stellar is a sixth - and the largest in-process one (LLM output can auto-dispatch a `RestartDeployment` against a cluster). It is absent from the threat model. |
+| `docs/security/SECURITY-AI.md` | Lists five LLM surfaces | Stellar is a sixth - and the largest in-process one (LLM output can auto-dispatch a `RestartDeployment` against a cluster). It is absent from the threat model. *(Addressed: the table now lists six surfaces with Stellar's categories walked; see the resolution note on §3.3.)* |
 
 The gap is not cosmetic. An evaluator, a security reviewer, or a new contributor reading the docs concludes Stellar is either a finished multi-service runtime or a nonexistent experiment. Neither is true, and the difference between the two wrong answers hides real defects (see §3) and real strengths (see §2).
 
@@ -122,6 +122,8 @@ Net effect of §3.1 + §3.2: **both designed ingestion paths into Stellar's even
 
 `docs/security/SECURITY-AI.md` declares "the console codebase touches LLM capabilities in five places. This is the complete list as of the document's last update - if you are reviewing a PR that adds a new LLM surface, please update this table." Stellar is a sixth surface and the most privileged one: its evaluator output (`recommended_action.type`) feeds a switch that can auto-execute `RestartDeployment` against a cluster with `CreatedBy: "stellar"`, and its Ask path sends cluster operational state + memory entries to the user-chosen LLM provider. None of the six documented threat categories have been walked for this surface. Given §2's findings the exposure is likely well-mitigated in code, but the threat model's own completeness contract is violated.
 
+**Resolution status:** addressed - `SECURITY-AI.md` now lists Stellar as the sixth surface and walks all six threat categories for it, including the autonomy boundary (the two constants in `solver_autotrigger.go` and the STEP 6 auto-execute conditions). The other §3 findings stand.
+
 ### 3.4 Stored-but-unenforced policy fields present a false control surface - HIGH (governance)
 
 The API accepts and persists, on missions and preferences: `providerPolicy` (local-only / cloud-only / hybrid), `memoryScope`, `executionMode`, `ProactiveMode`, `NextRunAt`, and cron `Schedule`. Verified consumers at runtime: **none.** `git grep` for `ProviderPolicy` outside persistence finds only the default-assignment; `ProactiveMode` is never read by `autoTriggerSolve` or the observer; `NextRunAt` is copied forward on update and never compared to a clock (there is no "scheduled mission firer" - the `workers.go` comment even reserves the slot). A user who sets `providerPolicy: local-only` reasonably believes no cloud provider will be called; the Ask path resolves providers without consulting the field. Either enforce these fields or stop persisting them - the current state is a UI promise the backend does not keep.
@@ -140,9 +142,13 @@ The auto-execute decision tree (`watches_eventprocessing.go` STEP 6) is: non-cri
 
 `.env.example:99` documents `STELLAR_WATCHER_INTERVAL=30s`. No code reads it (`git grep STELLAR_WATCHER_INTERVAL pkg/ cmd/` → nothing; the watcher takes a hardcoded default). An operator tuning it changes nothing.
 
+**Resolved (2026-12-08):** the documented block was removed from `.env.example` in #25495's PR; the knob remains un-wired, which is the ingress-repair issue's territory (#25490), not a config-surface one.
+
 ### 3.8 `Embedding` field and the semantic-memory claim - LOW
 
 `MemoryEntry.Embedding []byte` is dead (no writer). Combined with §1's table, the docs' "Semantic memory: embeddings for similarity recall" line describes hardware that does not exist. The field should be removed or the feature built; keeping it implies a data path to reviewers.
+
+**Resolved (2026-12-08):** the field was removed from `MemoryEntry` in #25495's PR. The `embedding BLOB` SQLite column stays (dropping a column in SQLite is a table-rebuild migration not worth the churn for a BLOB nobody reads); it is now write-orphaned *and* read-orphaned, and the store's SELECT statements never referenced it.
 
 ---
 

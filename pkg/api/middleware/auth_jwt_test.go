@@ -116,6 +116,55 @@ func TestJWTAuth(t *testing.T) {
 		assert.Equal(t, 401, mutateResp.StatusCode)
 	})
 
+	t.Run("Agent Token Service Identity On Stellar Event Ingress (#25490)", func(t *testing.T) {
+		agentApp := fiber.New()
+		handler := JWTAuth("test-secret", "shared-agent-token")
+		agentApp.Post("/api/stellar/events", handler, func(c *fiber.Ctx) error {
+			assert.Equal(t, uuid.Nil, c.Locals("userID"))
+			assert.Equal(t, AgentServiceIdentity, c.Locals("githubLogin"))
+			return c.SendString("ok")
+		})
+		agentApp.Post("/api/stellar/missions", handler, func(c *fiber.Ctx) error {
+			return c.SendString("should-not-reach")
+		})
+		agentApp.Get("/api/stellar/events", handler, func(c *fiber.Ctx) error {
+			return c.SendString("should-not-reach")
+		})
+
+		// POST with the shared agent token on the allow-listed ingress path
+		// runs as the kc-agent service identity.
+		postReq := httptest.NewRequest("POST", "/api/stellar/events", nil)
+		postReq.Host = "localhost"
+		postReq.Header.Set("Authorization", "Bearer shared-agent-token")
+		postResp, err := agentApp.Test(postReq, 5000)
+		assert.NoError(t, err)
+		assert.Equal(t, 200, postResp.StatusCode)
+
+		// The same token must NOT reach any other POST route.
+		otherReq := httptest.NewRequest("POST", "/api/stellar/missions", nil)
+		otherReq.Host = "localhost"
+		otherReq.Header.Set("Authorization", "Bearer shared-agent-token")
+		otherResp, err := agentApp.Test(otherReq, 5000)
+		assert.NoError(t, err)
+		assert.Equal(t, 401, otherResp.StatusCode, "agent token must not authenticate other POST routes")
+
+		// And must NOT open a GET on the same path (service identity is POST-only).
+		getReq := httptest.NewRequest("GET", "/api/stellar/events", nil)
+		getReq.Host = "localhost"
+		getReq.Header.Set("Authorization", "Bearer shared-agent-token")
+		getResp, err := agentApp.Test(getReq, 5000)
+		assert.NoError(t, err)
+		assert.Equal(t, 401, getResp.StatusCode, "agent token service identity is POST-only")
+
+		// A wrong token is rejected on the ingress path too.
+		badReq := httptest.NewRequest("POST", "/api/stellar/events", nil)
+		badReq.Host = "localhost"
+		badReq.Header.Set("Authorization", "Bearer wrong-token")
+		badResp, err := agentApp.Test(badReq, 5000)
+		assert.NoError(t, err)
+		assert.Equal(t, 401, badResp.StatusCode)
+	})
+
 	t.Run("Query Param Fallback Rejected On Non-Allowlisted Stream Path (#6585)", func(t *testing.T) {
 		// #6585 — _token query param is no longer accepted on arbitrary
 		// paths just because they end in /stream. The endpoint must be
