@@ -65,7 +65,7 @@ If you want to work on the repo itself, start with these entry points:
 
 **Prerequisites for kc-agent:**
 - A kubeconfig that points at one or more reachable clusters (`kubectl get nodes` works locally)
-- macOS, Linux, or Windows with WSL2 (see [Windows section](#windows-wsl2))
+- macOS, Linux, or Windows (native Go binary; WSL2 optional — see [Windows section](#windows))
 
 ```bash
 # macOS — Homebrew formula (pre-built)
@@ -91,9 +91,23 @@ export KC_AGENT_TOKEN="$(openssl rand -hex 32)"
 
 When both the self-hosted console and `kc-agent` are running, open [http://localhost:8080](http://localhost:8080) and your local clusters appear in the cluster picker.
 
-## Windows (WSL2)
+## Windows
 
-The console install scripts and `kc-agent` are POSIX shell + Go, so they run unchanged inside WSL2. Native Windows (PowerShell / CMD) is not supported — install [WSL2 with Ubuntu](https://learn.microsoft.com/windows/wsl/install) and run everything from the WSL shell:
+Windows is supported (#25307): `kc-agent` and the `console` binary are Go programs with tested Windows runtime paths (the pwsh.exe → powershell.exe → cmd.exe shell fallback chain, Unix-only calls skipped on Windows), and CI builds them green on `windows-latest` on every PR. Two ways to run on Windows:
+
+**Native (PowerShell / CMD):** build from source — Go compiles both binaries for `windows/amd64`:
+
+```powershell
+git clone https://github.com/kubestellar/console.git
+cd console
+go build -o bin/kc-agent.exe ./cmd/kc-agent
+go build -o bin/console.exe ./cmd/console
+./bin/kc-agent.exe
+```
+
+Windows release binaries (packaged `.zip` archives) are the packaging follow-up named on #25307; until they ship, native Windows users build from source as above.
+
+**WSL2 (recommended if you want the one-command install):** the console install scripts are POSIX shell + Go, so they run unchanged inside WSL2. Install [WSL2 with Ubuntu](https://learn.microsoft.com/windows/wsl/install) and run everything from the WSL shell:
 
 ```powershell
 # In PowerShell — one-time setup
