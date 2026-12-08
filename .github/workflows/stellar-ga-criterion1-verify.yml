@@ -1,0 +1,215 @@
+# GA criterion 1 deployed-environment verification (issue #25533, the
+# Stellar GA gate's criterion 1 of 4: "both event-ingress paths
+# verifiably delivering events in a deployed environment",
+# docs/plans/STELLAR-ARCHITECTURE-REVIEW.md §4).
+#
+# The dev-mode equivalent (web/e2e/stellar-solve-flow.spec.ts, #25527)
+# has run green in CI since it landed; what criterion 1 asks for is the
+# same flow against the DEPLOYED live release at
+# console-live.kubestellar.io. The owner's 2026-12-08 decision on
+# #25533: "run the deployed-environment verification now (test on a
+# real deployment, record evidence) and put GA to an explicit owner
+# call with that evidence attached."
+#
+# Trust path: the signed-admin-session arm the console-live macOS
+# canary and the promote workflow's signed-session smoke already
+# exercise — a CI-minted JWT signed with CONSOLE_LIVE_JWT_SECRET, the
+# secret those workflows already hold, sent as the kc_auth cookie. The
+# agent-token Bearer arm (#25490) stays dark on the live release until
+# the owner provisions CONSOLE_LIVE_AGENT_TOKEN (Option A of the
+# decision record on #25533); every step of the pipeline after
+# admission (storage under the "system" user, SSE broadcast to admin
+# clients) is identical for either credential, and the evidence
+# records which credential a run used so the GA decision sees exactly
+# what was proven.
+#
+# Path (b) — the 60-second timeline collector fan-out — is seeded with
+# a REAL cluster event: the same live fixture manifest the promote
+# workflow's semantic tests use (crash-loop pod in the fixtures
+# namespace) applied through LIVE_CLUSTER_FIXTURE_KUBECONFIG_B64, the
+# secret those tests already hold. The collector polls the live
+# release's mounted clusters, fans the Warning events through the
+# Stellar sink, and the driver sees the notification on the SSE feed.
+# When the fixture kubeconfig is absent the arm is skipped and
+# recorded as skipped, never silently dropped.
+#
+# Deliberately workflow_dispatch-first: the first run is a deliberate
+# act (the GA evidence-gathering run), and the weekly cadence after it
+# keeps the verification from silently rotting as the live release
+# moves. The driver is scripts/stellar-ga-criterion1-verify.mjs; the
+# evidence lands in the job summary and an artifact.
+name: Stellar GA Criterion 1 Verify
+
+on:
+  workflow_dispatch:
+    inputs:
+      include_collector_arm:
+        description: 'Run the timeline-collector arm (applies the live fixture manifest to seed a real Warning event)'
+        required: false
+        default: 'true'
+        type: choice
+        options: ['true', 'false']
+  schedule:
+    # Weekly, Thursday 03:41 UTC, offset from the nightly batch and the
+    # promote run's 12:17 slot so the fixture pods never contend with
+    # the semantic tests' fixtures in the same window.
+    - cron: '41 3 * * 4'
+
+permissions: read-all
+
+concurrency:
+  group: stellar-ga-criterion1-verify
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify event ingress on the live deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.repository == 'kubestellar/console'
+    environment: console-live
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491a4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Validate required secrets
+        env:
+          CONSOLE_LIVE_JWT_SECRET: ${{ secrets.CONSOLE_LIVE_JWT_SECRET }}
+          CONSOLE_LIVE_TEST_USER_ID: ${{ secrets.CONSOLE_LIVE_TEST_USER_ID || vars.CONSOLE_LIVE_TEST_USER_ID }}
+          CONSOLE_LIVE_TEST_GITHUB_LOGIN: ${{ secrets.CONSOLE_LIVE_TEST_GITHUB_LOGIN || vars.CONSOLE_LIVE_TEST_GITHUB_LOGIN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in \
+            CONSOLE_LIVE_JWT_SECRET \
+            CONSOLE_LIVE_TEST_USER_ID \
+            CONSOLE_LIVE_TEST_GITHUB_LOGIN; do
+            if [ -z "${!name:-}" ]; then
+              missing+=("$name")
+            fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            printf '::error::Missing required secrets or vars: %s\n' "${missing[*]}"
+            exit 1
+          fi
+
+      - name: Mint signed live admin session
+        env:
+          CONSOLE_LIVE_JWT_SECRET: ${{ secrets.CONSOLE_LIVE_JWT_SECRET }}
+          CONSOLE_LIVE_TEST_USER_ID: ${{ secrets.CONSOLE_LIVE_TEST_USER_ID || vars.CONSOLE_LIVE_TEST_USER_ID }}
+          CONSOLE_LIVE_TEST_GITHUB_LOGIN: ${{ secrets.CONSOLE_LIVE_TEST_GITHUB_LOGIN || vars.CONSOLE_LIVE_TEST_GITHUB_LOGIN }}
+          CONSOLE_LIVE_TEST_USER_ROLE: ${{ vars.CONSOLE_LIVE_TEST_USER_ROLE || 'admin' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          token="$(node .github/scripts/console-live-mint-session.cjs)"
+          echo "::add-mask::$token"
+          {
+            echo "GA_CRITERION1_SESSION_JWT=$token"
+          } >> "$GITHUB_ENV"
+
+      - name: Prepare fixture kubeconfig (collector arm)
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.include_collector_arm == 'true') || github.event_name == 'schedule' }}
+        env:
+          LIVE_CLUSTER_FIXTURE_KUBECONFIG_B64: ${{ secrets.LIVE_CLUSTER_FIXTURE_KUBECONFIG_B64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$LIVE_CLUSTER_FIXTURE_KUBECONFIG_B64" ]; then
+            echo "LIVE_CLUSTER_FIXTURE_KUBECONFIG_B64 is not set; the collector arm will be recorded as skipped."
+            exit 0
+          fi
+          fixture_kubeconfig="$RUNNER_TEMP/stellar-ga-c1/fixture-kubeconfig"
+          mkdir -p "$(dirname "$fixture_kubeconfig")"
+          printf '%s' "$LIVE_CLUSTER_FIXTURE_KUBECONFIG_B64" | base64 -d > "$fixture_kubeconfig"
+          chmod 600 "$fixture_kubeconfig"
+          echo "GA_CRITERION1_FIXTURE_KUBECONFIG=$fixture_kubeconfig" >> "$GITHUB_ENV"
+
+      - name: Apply live fixture manifest (seed a real Warning event)
+        # The crash-loop pod's BackOff events are the real cluster
+        # events the 60-second collector fans through the Stellar sink.
+        # The manifest is the one the promote workflow's semantic tests
+        # use (web/harness/groundtruth/liveFixtureManager.ts), applied
+        # here via kubectl so only the fixture resources are touched.
+        if: ${{ env.GA_CRITERION1_FIXTURE_KUBECONFIG != '' }}
+        env:
+          KUBECONFIG: ${{ env.GA_CRITERION1_FIXTURE_KUBECONFIG }}
+          LIVE_CLUSTER_FIXTURE_CONTEXT: ${{ vars.LIVE_CLUSTER_FIXTURE_CONTEXT || vars.LIVE_CLUSTER_PRIMARY_CONTEXT }}
+          LIVE_FIXTURE_NAMESPACE: ${{ vars.LIVE_FIXTURE_NAMESPACE || 'ks-live-ui-fixtures' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          context_args=()
+          if [ -n "$LIVE_CLUSTER_FIXTURE_CONTEXT" ]; then
+            context_args=(--context "$LIVE_CLUSTER_FIXTURE_CONTEXT")
+          fi
+          kubectl "${context_args[@]}" get ns "$LIVE_FIXTURE_NAMESPACE" >/dev/null 2>&1 || \
+            kubectl "${context_args[@]}" create ns "$LIVE_FIXTURE_NAMESPACE"
+          # The crash-loop pod only; the healthy deployment and the
+          # image-pull/pending pods exist for UI fixtures this
+          # verification does not need.
+          kubectl "${context_args[@]}" -n "$LIVE_FIXTURE_NAMESPACE" apply -f - <<'MANIFEST'
+          apiVersion: v1
+          kind: Pod
+          metadata:
+            name: ks-live-ui-crashloop
+            namespace: ks-live-ui-fixtures
+            labels:
+              kubestellar.io/live-ui-fixture: "true"
+          spec:
+            restartPolicy: Always
+            containers:
+              - name: crash
+                image: busybox:1.36
+                command: ["sh", "-c", "echo live-ui-fixture-crashloop && exit 1"]
+                resources:
+                  requests:
+                    cpu: 10m
+                    memory: 16Mi
+                  limits:
+                    cpu: 50m
+                    memory: 64Mi
+          MANIFEST
+          echo "fixture pod applied; its BackOff events are the real Warning events the collector should deliver"
+
+      - name: Run the criterion 1 verification driver
+        env:
+          GA_CRITERION1_BASE_URL: ${{ vars.CONSOLE_LIVE_URL || 'https://console-live.kubestellar.io' }}
+          GA_CRITERION1_SESSION_JWT: ${{ env.GA_CRITERION1_SESSION_JWT }}
+          GA_CRITERION1_FIXTURE_KUBECONFIG: ${{ env.GA_CRITERION1_FIXTURE_KUBECONFIG }}
+          GA_CRITERION1_FIXTURE_NAMESPACE: ${{ vars.LIVE_FIXTURE_NAMESPACE || 'ks-live-ui-fixtures' }}
+          GA_CRITERION1_FIXTURE_CLUSTER: ${{ vars.LIVE_CLUSTER_PRIMARY_CONTEXT || '' }}
+          GA_CRITERION1_EVIDENCE_FILE: ${{ runner.temp }}/stellar-ga-criterion1-evidence.json
+        run: node scripts/stellar-ga-criterion1-verify.mjs
+
+      - name: Clean up the fixture pod
+        if: ${{ always() && env.GA_CRITERION1_FIXTURE_KUBECONFIG != '' }}
+        env:
+          KUBECONFIG: ${{ env.GA_CRITERION1_FIXTURE_KUBECONFIG }}
+          LIVE_CLUSTER_FIXTURE_CONTEXT: ${{ vars.LIVE_CLUSTER_FIXTURE_CONTEXT || vars.LIVE_CLUSTER_PRIMARY_CONTEXT }}
+          LIVE_FIXTURE_NAMESPACE: ${{ vars.LIVE_FIXTURE_NAMESPACE || 'ks-live-ui-fixtures' }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          context_args=()
+          if [ -n "$LIVE_CLUSTER_FIXTURE_CONTEXT" ]; then
+            context_args=(--context "$LIVE_CLUSTER_FIXTURE_CONTEXT")
+          fi
+          kubectl "${context_args[@]}" -n "$LIVE_FIXTURE_NAMESPACE" delete pod ks-live-ui-crashloop --ignore-not-found=true || true
+
+      - name: Upload evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stellar-ga-criterion1-evidence
+          path: ${{ runner.temp }}/stellar-ga-criterion1-evidence.json
+          if-no-files-found: warn
+          retention-days: 90
