@@ -19,22 +19,21 @@
 # merge-timeline sweeps (reopened both times) precisely because the
 # collectors' existence read as the gate's completion.
 #
-# What this pins:
-#   1. adoption-metrics-monthly.yml does not exist under .github/workflows/
-#      (asserted only while true: the test flips automatically to requiring
-#      the doc to drop its caveat once the workflow lands - see test 5).
-#   2. The doc's Automatable-vs-owner-only split note states that no
-#      workflow runs the GA4 collector, names the unlanded workflow file,
-#      and points at the run command.
-#   3. The Update Cadence section carries a dated cadence-status caveat
-#      separating the promised monthly cadence from the performed one.
-#   4. The Automation section's GA4 bullet says "Not scheduled" rather
-#      than claiming a monthly schedule.
-#   5. When adoption-metrics-monthly.yml LANDS, tests 2-4 fail loudly with
-#      instructions to update the doc (the caveat is stale the moment the
-#      workflow exists) - the guard flips from pinning the gap to pinning
-#      its removal. A workflow existence check is the trigger, so no
-#      editor can leave the stale caveat in place.
+# What this pins (post-landing state, #25488): the scheduled trigger
+# landed as .github/workflows/adoption-metrics-ga4.yml on 2026-12-08
+# (weekly Monday 08:17 UTC plus workflow_dispatch), and this suite's
+# landed branches flipped in the same change, exactly as the pre-landing
+# comments promised:
+#   1. adoption-metrics-ga4.yml exists under .github/workflows/.
+#   2. The doc's Automatable-vs-owner-only split note names the landed
+#      workflow and its real cadence, with no never-run caveat left.
+#   3. The Update Cadence section's dated cadence-status note records the
+#      workflow's schedule (the public-API arm still has no trigger).
+#   4. The Automation section's GA4 bullet says Scheduled and names the
+#      workflow and its cron.
+#   5. The GA4 runner is the named adoption-metrics-ga4.yml; any other
+#      workflow that starts invoking the collector must be named in the
+#      doc instead (the gap-class guard stays armed).
 #   6. The Last updated line still credits the public-API arm's snapshot
 #      date; a GA4 run replaces the line wholesale (setLastUpdated), so a
 #      GA4-dated line here means the first run landed and the caveats
@@ -89,7 +88,7 @@ summary() {
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DOC="${REPO_ROOT}/docs/ADOPTION-METRICS.md"
-WF_FILE="${REPO_ROOT}/.github/workflows/adoption-metrics-monthly.yml"
+WF_FILE="${REPO_ROOT}/.github/workflows/adoption-metrics-ga4.yml"
 WF_DIR="${REPO_ROOT}/.github/workflows"
 
 if [ ! -f "$DOC" ]; then
@@ -127,9 +126,13 @@ else
   if grep -q "no workflow runs that script" "$DOC" || \
      grep -q "have never executed" "$DOC"; then
     fail "split note's never-run caveat is stale now the workflow landed" \
-      ".github/workflows/adoption-metrics-monthly.yml exists - drop the 'no workflow runs that script' and 'have never executed' caveats from the split note and replace them with the workflow's real cadence (and update this test's landed branch to pin that cadence)"
+      ".github/workflows/adoption-metrics-ga4.yml exists - drop the 'no workflow runs that script' and 'have never executed' caveats from the split note and replace them with the workflow's real cadence (and update this test's landed branch to pin that cadence)"
+  elif grep -q "adoption-metrics-ga4.yml" "$DOC" && \
+       grep -q "weekly Monday 08:17 UTC" "$DOC"; then
+    pass "split note names the landed workflow and its real cadence"
   else
-    pass "split note does not claim the collector is unrun while the workflow exists"
+    fail "split note names the landed workflow and its real cadence" \
+      "the split note must name .github/workflows/adoption-metrics-ga4.yml and its weekly Monday 08:17 UTC schedule now that the workflow exists"
   fi
 fi
 
@@ -146,11 +149,16 @@ if [ "$workflow_landed" -eq 0 ]; then
       "the Update Cadence list promises a monthly refresh nothing performs - keep the dated Cadence status caveat (target not performed / GA4 arm has never run anywhere / workflow waiting on a workflows-capable lane)"
   fi
 else
-  if grep -q "performed cadence" "$DOC"; then
+  if grep -q "has never run anywhere" "$DOC" || \
+     grep -q "target, not a" "$DOC"; then
     fail "Cadence status caveat is stale now the workflow landed" \
-      "the workflow exists - update or drop the 'target, not a performed cadence' caveat in the Update Cadence section (and record the first run's date)"
+      ".github/workflows/adoption-metrics-ga4.yml exists - update the Cadence status note to record the workflow's schedule instead of the never-run caveat"
+  elif grep -q "Cadence status" "$DOC" && \
+       grep -q "adoption-metrics-ga4.yml" "$DOC"; then
+    pass "Update Cadence section records the landed workflow's schedule"
   else
-    pass "Update Cadence section no longer claims an unperformed cadence while the workflow exists"
+    fail "Update Cadence section records the landed workflow's schedule" \
+      "the Cadence status note must name adoption-metrics-ga4.yml and its weekly cadence now that the workflow exists"
   fi
 fi
 
@@ -171,9 +179,13 @@ if [ "$workflow_landed" -eq 0 ]; then
 else
   if grep -q "Not scheduled" "$DOC"; then
     fail "Automation GA4 bullet's Not scheduled claim is stale now the workflow landed" \
-      ".github/workflows/adoption-metrics-monthly.yml exists - update the Automation GA4 bullet to name the workflow and its cron"
+      ".github/workflows/adoption-metrics-ga4.yml exists - update the Automation GA4 bullet to name the workflow and its cron"
+  elif grep -q "Scheduled" "$DOC" && \
+       grep -q "adoption-metrics-ga4.yml" "$DOC"; then
+    pass "Automation GA4 bullet names the workflow and its schedule"
   else
-    pass "Automation GA4 bullet does not say Not scheduled while the workflow exists"
+    fail "Automation GA4 bullet names the workflow and its schedule" \
+      "the Automation section's GA4 bullet must name adoption-metrics-ga4.yml and its weekly Monday 08:17 UTC schedule now that the workflow exists"
   fi
 fi
 
@@ -203,7 +215,7 @@ if [ -n "$ga4_runner" ]; then
         "a workflow (${ga4_runner}) runs scripts/collect-adoption-metrics-ga4.mjs but docs/ADOPTION-METRICS.md does not name it - update the split note, the Cadence status caveat and the Automation bullet to the real runner, and drop the never-run caveats"
     fi
   else
-    pass "the GA4 runner is the named adoption-metrics-monthly.yml (landed-branch tests above govern the doc text)"
+    pass "the GA4 runner is the named adoption-metrics-ga4.yml (landed-branch tests above govern the doc text)"
   fi
 else
   pass "no workflow under .github/workflows/ invokes the GA4 collector (matches the doc's Not scheduled claim)"
