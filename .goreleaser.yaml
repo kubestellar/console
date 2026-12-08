@@ -20,9 +20,14 @@ builds:
     goos:
       - linux
       - darwin
+      - windows
     goarch:
       - amd64
       - arm64
+    # windows/arm64 is rare on laptops; amd64-only first ship (#25307).
+    ignore:
+      - goos: windows
+        goarch: arm64
     ldflags:
       - -s -w
       - -X github.com/kubestellar/console/pkg/agent.Version={{.Version}}
@@ -37,9 +42,14 @@ builds:
     goos:
       - linux
       - darwin
+      - windows
     goarch:
       - amd64
       - arm64
+    # windows/arm64 is rare on laptops; amd64-only first ship (#25307).
+    ignore:
+      - goos: windows
+        goarch: arm64
     ldflags:
       - -s -w
       - -X github.com/kubestellar/console/pkg/api.Version={{.Version}}
@@ -51,6 +61,11 @@ archives:
     formats:
       - tar.gz
     name_template: "kc-agent_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    # Windows has no native tar.gz extractor contract for users; zip there (#25307).
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
 
   - id: console
     builds:
@@ -58,6 +73,10 @@ archives:
     formats:
       - tar.gz
     name_template: "console_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
     files:
       - src: "web/dist/*"
         dst: "web/dist"
