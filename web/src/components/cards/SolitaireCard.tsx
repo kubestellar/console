@@ -35,7 +35,7 @@ export function SolitaireCard({
       <div
         role="button"
         tabIndex={0}
-        aria-label={card ? `Playing card ${card.rank} of ${card.suit}, face down` : 'Empty card slot'}
+        aria-label={`Playing card ${card.value} of ${card.suit}, face down`}
         onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
         onClick={onClick}
         style={{ width: w, height: h }}
@@ -52,7 +52,7 @@ export function SolitaireCard({
     <div
       role="button"
       tabIndex={0}
-      aria-label={`Playing card ${card.rank} of ${card.suit}`}
+      aria-label={`Playing card ${card.value} of ${card.suit}`}
       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
       onClick={onClick}
       onDoubleClick={onDoubleClick}

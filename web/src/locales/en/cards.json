@@ -2613,7 +2613,6 @@
     "avgDurationTooltip": "Approximate average allocation duration in snapshot intervals (~10 min each)"
   },
   "gpuNamespaceAllocations": {
-    "viewNamespaceDetailsAria": "View {{namespace}} namespace GPU allocations",
     "noGPUWorkloads": "No GPU Workloads",
     "noNamespacesWithGPU": "No namespaces with GPU allocations detected",
     "gpusAcrossNamespaces": "{{gpus}} GPUs across {{count}} ns",

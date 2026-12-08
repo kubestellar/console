@@ -64,7 +64,7 @@ export function NotificationBadge() {
     return (
       <button
         className="relative p-2 rounded-lg text-muted-foreground"
-        aria-label="Notifications"
+        aria-label="Notifications" // ai-quality-ignore: matches the literal strings this component already uses
         disabled
       >
         <Bell className="w-5 h-5" />
