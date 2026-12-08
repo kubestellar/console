@@ -8,17 +8,17 @@ CNCF incubation requires demonstrable evidence of adoption, production usage, an
 
 > **Note:** Placeholder values are marked with `_TBD_`. Replace with actual data when available. Snapshot date should be recorded with each update.
 
-**Last updated:** 2026-12-05 (automatable subset via `scripts/collect-adoption-metrics.mjs`)
+**Last updated:** 2026-12-08 (automatable subset via `scripts/collect-adoption-metrics.mjs`)
 
 > **Automatable vs owner-only split (#25217, #25288):** the fields reachable
 > from public APIs with no maintainer credentials are collected and dated by
 > `scripts/collect-adoption-metrics.mjs` (repo counts, contributors, 30-day
 > issue/PR counts, marketplace preset and install-mission counts, adopter
-> integration counts). The GA4-defined fields — web analytics, the
-> card-interaction row of dashboard engagement, the UX funnel stages, and
-> every `ksc_*` event-count row this document names a query basis for — are
-> collectable by `scripts/collect-adoption-metrics-ga4.mjs` against the
-> property the repo already holds credentials for, scoped to
+> integration counts, Homebrew formula installs). The GA4-defined fields —
+> web analytics, the card-interaction row of dashboard engagement, the UX
+> funnel stages, and every `ksc_*` event-count row this document names a
+> query basis for — are collectable by `scripts/collect-adoption-metrics-ga4.mjs`
+> against the property the repo already holds credentials for, scoped to
 > `console.kubestellar.io` traffic only, **but no workflow runs that script:
 > its scheduled trigger (`adoption-metrics-monthly.yml`) is unlanded
 > (#25288's folded workflows-lane spec), so every GA4-defined row below still
@@ -91,12 +91,25 @@ KubeStellar Console is distributed via OCI-compatible Helm chart registry.
 | `kubestellar/console` | Docker Hub | _TBD_ | _TBD_ |
 | `ghcr.io/kubestellar/console` | GitHub Container Registry | _TBD_ | _TBD_ |
 
+### Homebrew Formula Installs
+
+Installs of the [kubestellar/homebrew-tap](https://github.com/kubestellar/homebrew-tap) formulas, from Homebrew's public per-formula analytics (no credentials; snapshot dated on the Last updated line above):
+
+| Formula | 30d installs | 90d installs | 365d installs |
+|---------|--------------|--------------|---------------|
+| `kubestellar/tap/kc-agent` | 128 | 279 | 452 |
+| `kubestellar/tap/kubestellar-ops` | 9 | 10 | 48 |
+| `kubestellar/tap/kubestellar-deploy` | 9 | 10 | 43 |
+
+> Pre-rename formula names the 365d window still records install attempts against (`kubestellar/tap/kkc-agent` 11, `kubestellar/tap/kubectl-claude` 4, `kubestellar/tap/klaude-deploy` 2, `kubestellar/tap/klaude-ops` 1, `kubestellar/tap/klaude` 1): failed `brew install`s from users following stale docs, not live formulas. The renames landed 2026-01-28 ([homebrew-tap#2](https://github.com/kubestellar/homebrew-tap/pull/2)); the migration guide is [kubestellar-mcp's HOMEBREW.md](https://github.com/kubestellar/kubestellar-mcp/blob/main/docs/HOMEBREW.md).
+
 ### Installation Methods
 
 | Method | Estimated Usage (%) |
 |--------|-------------------|
 | Helm chart | _TBD_ |
 | Docker / Podman | _TBD_ |
+| Homebrew (`kubestellar/tap/kc-agent`) | _TBD_ (raw counts above; no total-installs denominator exists) |
 | Local development (`start-dev.sh`) | _TBD_ |
 | Hosted (console.kubestellar.io) | _TBD_ |
 

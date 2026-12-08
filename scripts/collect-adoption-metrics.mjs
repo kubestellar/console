@@ -8,13 +8,13 @@
  * not-planned over the GA4/Slack/telemetry fields that need maintainer
  * credentials — but their own closing text acknowledged the automatable
  * subset ("GitHub API can be automated, registry APIs can be queried
- * programmatically"). This script collects exactly that subset: 15 fields
- * reachable from public APIs with no credentials beyond a standard GITHUB_TOKEN
- * (and several with none at all), splits them from the owner-only remainder,
- * and writes them into the document in place.
+ * programmatically"). This script collects exactly that subset: 16 field
+ * groups reachable from public APIs with no credentials beyond a standard
+ * GITHUB_TOKEN (and several with none at all), splits them from the
+ * owner-only remainder, and writes them into the document in place.
  *
  * Design rules (from the issue's spec):
- *   1. Only the 15 automatable fields are touched. Every other `_TBD_`
+ *   1. Only the automatable fields are touched. Every other `_TBD_`
  *      stays `_TBD_` — the owner-only split must remain auditable.
  *   2. The `**Last updated:**` line is set to the snapshot date (UTC).
  *   3. A source API error fails the run (non-zero) rather than writing
@@ -23,6 +23,8 @@
  * Data sources (all public):
  *   - GitHub REST API: repo counts, contributors, 30d issue/PR counts and
  *     velocity (search API), Docker-Hub-style JSON endpoints over HTTPS.
+ *   - Homebrew formula install analytics (formulae.brew.sh, per-formula
+ *     30d/90d/365d install counts; #25486).
  *   - Raw registry/catalog files fetched from kubestellar/console-marketplace
  *     and kubestellar/console-kb on their default branches.
  *
@@ -54,6 +56,17 @@ const KB_INDEX_URL =
   'https://raw.githubusercontent.com/kubestellar/console-kb/master/fixes/index.json'
 const DOCKER_HUB_URL =
   'https://hub.docker.com/v2/repositories/kubestellar/console/'
+/** Homebrew publishes aggregated per-formula install analytics for every
+ *  tap, third-party taps included, as one JSON array per window; no auth
+ *  and no rate-limit games. Rows carry `formula` (tap-qualified, e.g.
+ *  `kubestellar/tap/kc-agent`) and a string `count`. */
+const HOMEBREW_ANALYTICS_BASE =
+  'https://formulae.brew.sh/api/analytics/install/'
+/** The tap's live formulas; dead pre-rename names are reported when the
+ *  365d window records install attempts against them. */
+const HOMEBREW_TAP_PREFIX = 'kubestellar/tap/'
+const HOMEBREW_FORMULAS = ['kc-agent', 'kubestellar-ops', 'kubestellar-deploy']
+const HOMEBREW_WINDOWS = ['30d', '90d', '365d']
 
 /** Issues/PRs velocity window, matching the doc's "Last 30 days" rows. */
 const WINDOW_DAYS = 30
@@ -298,6 +311,54 @@ async function collectDockerHubPulls() {
   return { totalPulls: body.pull_count ?? null, note: null }
 }
 
+/** Homebrew per-formula install counts from the public analytics endpoint
+ *  (issue #25486). Rows whose `formula` starts with the tap prefix are the
+ *  tap's own; a live formula absent from a window's array has zero recorded
+ *  installs in it and is reported as 0 (the endpoint omits zero-count rows),
+ *  never dropped. Non-tap rows are ignored. */
+export function extractHomebrewRows(items, tapPrefix = HOMEBREW_TAP_PREFIX) {
+  const byFormula = new Map()
+  for (const item of items) {
+    const formula = item?.formula
+    if (typeof formula !== 'string' || !formula.startsWith(tapPrefix)) continue
+    byFormula.set(formula, Number(item.count))
+  }
+  return byFormula
+}
+
+/** Collect per-window install counts for the tap's live formulas, plus any
+ *  other tap-qualified name the 365d window still records (dead pre-rename
+ *  names, e.g. `kubestellar/tap/kubectl-claude`: failed installs from
+ *  users following stale docs, an adoption-funnel signal in itself).
+ *  Honest failure handling mirrors collectDockerHubPulls: a non-2xx fails
+ *  the run; a live formula missing from a window reports 0 only when the
+ *  window's array was fetched successfully. */
+async function collectHomebrewInstalls() {
+  const perWindow = {}
+  for (const window of HOMEBREW_WINDOWS) {
+    const body = await fetchJson(`${HOMEBREW_ANALYTICS_BASE}${window}.json`, {
+      source: 'Homebrew analytics',
+    })
+    const items = Array.isArray(body.items) ? body.items : body
+    if (!Array.isArray(items)) {
+      throw new Error(`Homebrew analytics ${window} payload is not an array`)
+    }
+    const rows = extractHomebrewRows(items)
+    perWindow[window] = {}
+    for (const formula of HOMEBREW_FORMULAS) {
+      perWindow[window][formula] = rows.get(`${HOMEBREW_TAP_PREFIX}${formula}`) ?? 0
+    }
+    // Dead names: any tap-qualified row that is not a live formula. Only
+    // meaningful on the longest window; recorded whenever they appear.
+    for (const [formula, count] of rows) {
+      if (!HOMEBREW_FORMULAS.includes(formula.slice(HOMEBREW_TAP_PREFIX.length))) {
+        perWindow[window][formula] = count
+      }
+    }
+  }
+  return perWindow
+}
+
 async function collectMarketplaceCatalog() {
   const registry = await fetchJson(MARKETPLACE_REGISTRY_URL, { source: 'marketplace registry.json' })
   const items = Array.isArray(registry.items) ? registry.items : []
@@ -379,6 +440,7 @@ export async function collectAll() {
     issueVelocity,
     pullRequestActivity,
     dockerHub,
+    homebrewInstalls,
     marketplace,
     installMissions,
   ] = await Promise.all([
@@ -388,6 +450,7 @@ export async function collectAll() {
     collectIssueVelocity(),
     collectPullRequestActivity(),
     collectDockerHubPulls(),
+    collectHomebrewInstalls(),
     collectMarketplaceCatalog(),
     collectInstallMissions(),
   ])
@@ -399,6 +462,7 @@ export async function collectAll() {
     issueVelocity,
     pullRequestActivity,
     dockerHub,
+    homebrewInstalls,
     marketplace: { ...marketplace, ...installMissions, ...adopterIntegrations },
   }
 }
@@ -460,8 +524,90 @@ export function applySnapshot(docText, snapshot) {
       text = result.text
     }
   }
+  // Homebrew formula installs (#25486): a whole subsection under
+  // Installation Metrics, one row per tap formula with the three windows.
+  // The section is idempotent: rewriting replaces the previous snapshot's
+  // rows wholesale, so counts move forward instead of accumulating.
+  if (snapshot.homebrewInstalls) {
+    const result = writeHomebrewSection(text, snapshot.homebrewInstalls)
+    if (result.changed) {
+      changes.push('Homebrew formula installs (per-formula, 30d/90d/365d)')
+      text = result.text
+    }
+  }
   text = setLastUpdated(text, snapshot.snapshotDate)
   return { text, changes }
+}
+
+/** Render the "Homebrew Formula Installs" subsection: the per-formula table
+ *  (three live formulas, three windows) followed by the dead-name footnote.
+ *  The section is regenerated from the snapshot each run; a prior snapshot's
+ *  table and footnote are replaced, never appended to. */
+export function writeHomebrewSection(docText, perWindow) {
+  const header = '### Homebrew Formula Installs'
+  const sectionBody = (counts) => [
+    '',
+    `Installs of the [kubestellar/homebrew-tap](https://github.com/kubestellar/homebrew-tap) formulas, from Homebrew's public per-formula analytics (no credentials; snapshot dated on the Last updated line above):`,
+    '',
+    '| Formula | 30d installs | 90d installs | 365d installs |',
+    '|---------|--------------|--------------|---------------|',
+    ...HOMEBREW_FORMULAS.map((formula) => {
+      // A missing window/formula cell means the caller passed a partial
+      // snapshot; the collector either measured all three windows or
+      // failed the run, so a gap here is a bug, not a missing value.
+      const cells = HOMEBREW_WINDOWS.map((w) => {
+        const value = counts[w]?.[`${HOMEBREW_TAP_PREFIX}${formula}`]
+        if (value === undefined) {
+          throw new Error(`Homebrew section is missing a ${w} count for ${formula}`)
+        }
+        return value
+      })
+      return `| \`${HOMEBREW_TAP_PREFIX}${formula}\` | ${cells.join(' | ')} |`
+    }),
+  ].join('\n')
+  // Dead-name footnote: pre-rename formulas the 365d window still records.
+  const deadNames = Object.entries(perWindow['365d'] ?? {})
+    .filter(([formula]) => !HOMEBREW_FORMULAS.includes(formula.slice(HOMEBREW_TAP_PREFIX.length)))
+    .sort((a, b) => b[1] - a[1])
+  const footnote =
+    deadNames.length > 0
+      ? [
+          '',
+          `> Pre-rename formula names the 365d window still records install attempts against (${deadNames
+            .map(([f, c]) => `\`${f}\` ${c}`)
+            .join(', ')}): failed \`brew install\`s from users following stale docs, not live formulas. The renames landed 2026-01-28 ([homebrew-tap#2](https://github.com/kubestellar/homebrew-tap/pull/2)); the migration guide is [kubestellar-mcp's HOMEBREW.md](https://github.com/kubestellar/kubestellar-mcp/blob/main/docs/HOMEBREW.md).`,
+        ].join('\n')
+      : ''
+  // sectionBody joins with '\n' already; ensure a blank line separates the
+  // table from the blockquote footnote when one is present.
+  const body = sectionBody(perWindow)
+  const joined = footnote ? `${body}\n${footnote}` : body
+  const newSection = `${header}\n${joined}`
+  const lines = docText.split('\n')
+  const headerIndex = lines.findIndex((l) => l === header)
+  // The section sits between "### Container Image Pulls" (or the preceding
+  // sibling) and the next `###`/`##` heading; regenerate in place.
+  if (headerIndex === -1) {
+    return { text: docText, changed: false }
+  }
+  let end = headerIndex + 1
+  while (end < lines.length && !/^(#{2,3}) /.test(lines[end])) end++
+  // Keep the blank separator line ahead of the next heading: the old
+  // section's trailing blank was consumed by the walk above, so re-add
+  // one before the next heading when the regenerated section does not
+  // already end with a blank line.
+  const sectionLines = newSection.split('\n')
+  const rest = lines.slice(end)
+  const needsBlank =
+    rest.length > 0 && sectionLines[sectionLines.length - 1] !== '' && rest[0] !== ''
+  const nextLines = [
+    ...lines.slice(0, headerIndex),
+    ...sectionLines,
+    ...(needsBlank ? [''] : []),
+    ...rest,
+  ]
+  const text = nextLines.join('\n')
+  return { text, changed: text !== docText }
 }
 
 function showHelpAndExit() {
@@ -469,7 +615,7 @@ function showHelpAndExit() {
     [
       'Usage: node scripts/collect-adoption-metrics.mjs [--check] [--dry-run]',
       '',
-      'Collects the 15 public-API-collectable adoption-metrics fields and',
+      'Collects the public-API-collectable adoption-metrics fields and',
       'writes them into docs/ADOPTION-METRICS.md in place. --check verifies',
       'without writing; --dry-run prints the pending changes.',
       '',
