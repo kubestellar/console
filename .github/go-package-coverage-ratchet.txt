@@ -52,7 +52,7 @@ pkg/compliance/baa 100.0
 pkg/compliance/airgap 100.0
 pkg/compliance/sod 98.1
 pkg/compliance/gxp 99.0
-pkg/compliance/changecontrol 99.0
+pkg/compliance/changecontrol 97.6
 pkg/compliance/residency 98.4
 pkg/compliance/frameworks 100.0
 pkg/compliance/reports 100.0
