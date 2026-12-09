@@ -709,14 +709,10 @@ workflow_files_own_failure() {
 # workflow later gains coverage becomes stale and fails the stale-entry
 # check below, so the list only shrinks. Every entry must carry the
 # tracker an owner or workflows lane lands the coverage under.
+# The seven entries filed under console#25602 were removed when the
+# workflows lane added the seven names to workflow-failure-issue.yml's
+# catch-all (the same PR); the ratchet keeps them out.
 FAILURE_ALERT_EXEMPT=(
-  "adoption-metrics-ga4.yml|weekly GA4 refresh; tracker console#25602 - no failure detector since landing 2026-12-08"
-  "issue-labels-allowlist-refresh.yml|weekly allowlist refresh; tracker console#25602 - no failure detector since landing 2026-12-08"
-  "pr-sla-monitor.yml|daily SLA monitor; tracker console#25602 - failed its only scheduled run 48284338828 (octokit issues.list 404) with no issue filed"
-  "pr-triage-report.yml|weekly SLA report; tracker console#25602 - same octokit issues.list 404 on 2 call sites, first cron 2026-12-14"
-  "scheduled-workflow-liveness.yml|the liveness patrol itself; tracker console#25602 - its own failure means no late-workflow issue files, the alert-watching-the-alert gap"
-  "startup-failure-patrol.yml|the startup-failure patrol; tracker console#25602 - failed run 48261073240 (page-cap contract) filed no issue; #25592 was filed by a lane, not a detector"
-  "stellar-ga-criterion1-verify.yml|weekly GA criterion verification; tracker console#25602 - workflow_dispatch-first, first cron Thursday 2026-12-10, no failure detector"
 )
 
 uncovered=""

@@ -49,6 +49,16 @@ on:
       - "Cleanup Old Screenshots"
       - "Stuck Detection Workflow"
       - "UI/UX Standards"
+      # Scheduled patrols and reports (issue #25602: the liveness patrol
+      # only sees a workflow that stops triggering, so a workflow that
+      # RUNS and FAILS needs this catch-all)
+      - "Startup Failure Patrol"
+      - "PR Triage SLA Monitor"
+      - "PR Triage Report"
+      - "Adoption Metrics GA4 Refresh"
+      - "Issue Labels Allowlist Refresh"
+      - "Scheduled Workflow Liveness"
+      - "Stellar GA Criterion 1 Verify"
     types:
       - completed
 
