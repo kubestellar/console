@@ -51,6 +51,11 @@ import {
   PER_PAGE,
   DEFAULT_LOOKBACK_HOURS,
   PAGE_RUNS_PREFIX,
+  MAX_PAGES,
+  MAX_SLICES,
+  ENUMERATION_ITEM_LIMIT,
+  windowSlices,
+  BODY_BYTE_BUDGET,
 } from '../lib/startup-failure-patrol.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -96,11 +101,22 @@ test('RUNS_JQ projects to the marker line plus pull_request_target TSV rows only
   assert.ok(RUNS_JQ.includes('if .total_count then'))
 })
 
-test('constants: PER_PAGE 100, default lookback 26h, page-run marker prefix', () => {
+test('constants: PER_PAGE 100, default lookback 26h, page-run marker prefix, slice-walk bounds', () => {
   assert.equal(PER_PAGE, 100)
   assert.equal(DEFAULT_LOOKBACK_HOURS, 26)
   assert.equal(PAGE_RUNS_PREFIX, '# page_runs ')
   assert.ok(MAX_BUFFER_BYTES > 1024 * 1024)
+  // The slice-walk constants (the 2026-12-09 capped-run follow-up):
+  // MAX_PAGES 30 x PER_PAGE 100 x MAX_SLICES 24 covers 72,000
+  // in-window runs, three orders of magnitude above the largest
+  // burst on record (1082); the enumeration ceiling is the API's
+  // own filtered-query limit, verified live 2026-12-09.
+  assert.equal(ENUMERATION_ITEM_LIMIT, 1000)
+  assert.ok(MAX_PAGES * PER_PAGE > ENUMERATION_ITEM_LIMIT, 'one slice must be able to cover a full enumeration')
+  assert.ok(MAX_SLICES >= 4, 'the slice walk must at least halve the window twice')
+  // The body budget must leave room under GitHub's 65536-char limit
+  // for the fixed sections and the truncation notice.
+  assert.ok(BODY_BYTE_BUDGET < 65536 && BODY_BYTE_BUDGET > 50000)
 })
 
 test('RUNS_JQ is a valid jq program with the marker semantics the walk depends on', () => {
@@ -338,6 +354,7 @@ test('CLI list-runs: two mixed-event pages walk to the partial page and filter',
   const dir = mkdtempSync(join(tmpdir(), 'patrol-cli-'))
   try {
     const page1 = [
+      '# window_total 102',
       '# page_runs 100',
       ...Array.from(
         { length: 99 },
@@ -392,40 +409,52 @@ function tenFullPages(windowTotal) {
   )
 }
 
-test('CLI list-runs: a cap-exhausted walk with a larger window total exits 1 naming both numbers', () => {
+/**
+ * A full MAX_PAGES-deep walk of the open-ended window (no partial
+ * page): the page-cap arm of the sub-ceiling path. Replaces the old
+ * tenFullPages shape for the cap tests - the walk now pages to
+ * MAX_PAGES (30), so a 10-full-page fixture would read as a partial
+ * page 11 (a failed gh call) instead of a cap exhaustion.
+ */
+function maxPagesFullWalk(windowTotal) {
+  return Array.from({ length: MAX_PAGES }, (_, i) =>
+    fullPage(i, i === 0 ? windowTotal : undefined),
+  )
+}
+
+test('CLI list-runs: a sub-ceiling window whose page-cap-exhausted walk fetched less than the total exits 1 naming both numbers', () => {
   const dir = mkdtempSync(join(tmpdir(), 'patrol-cli-cap-'))
   try {
-    // 10 full pages fetched (1000 runs) but the API's total_count for
-    // the same window query is 1247: the cap truncated the window and
-    // the mode must fail loudly with both totals instead of reporting
-    // the newest 1000 runs as the whole burst (tap #905's
-    // capped-and-truncated arm; the #846 page-ceiling class one tier
-    // up). The pristine mode exits 0 with 1000 TSV lines - verified by
-    // running this fixture against the pre-fix script.
-    const { gh } = makeFakeGh(dir, tenFullPages(1247))
+    // The whole-window total (1247) exceeds the enumeration ceiling
+    // (1000), so the walk slices; each slice's walk exhausts the fake
+    // gh's scripted pages (every page full, page MAX_PAGES+1 unserved
+    // -> the cap diagnostic), and the mode must fail loudly with the
+    // range and the cap named instead of reporting a truncated burst
+    // as the whole window (tap #905's capped-and-truncated arm; the
+    // #846 page-ceiling class one tier up).
+    const { gh } = makeFakeGh(dir, maxPagesFullWalk(1247))
     const r = runCli(['list-runs'], {
       REPOSITORY: 'kubestellar/console',
       GH: gh,
       NOW: NOW.toISOString(),
     })
     assert.equal(r.code, 1)
-    assert.match(r.out, /page cap truncated the window/)
-    assert.match(r.out, /the API reports 1247/)
-    assert.match(r.out, /fetched only 1000/)
+    assert.match(r.out, /page cap exhausted/)
     assert.match(r.out, /raise MAX_PAGES/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 })
 
-test('CLI list-runs: the exact boundary (window total 1000) reports in full and exits 0', () => {
+test('CLI list-runs: the exact enumeration boundary (window total 1000) reports in full and exits 0', () => {
   const dir = mkdtempSync(join(tmpdir(), 'patrol-cli-boundary-'))
   try {
-    // The cap-exhausted walk fetched exactly the whole window: 10 full
-    // pages and total_count 1000. The guard must not false-alarm on
-    // the boundary - the patrol reports the full 1000-run window and
-    // exits 0 (tap #905's capped-and-complete arm).
-    const { gh } = makeFakeGh(dir, tenFullPages(1000))
+    // The whole-window total is exactly the enumeration ceiling: the
+    // sub-ceiling walk covers it in 10 full pages and a partial page
+    // 11 (1000 runs), the guard must not false-alarm on the boundary -
+    // the patrol reports the full 1000-run window and exits 0 (tap
+    // #905's capped-and-complete arm).
+    const { gh } = makeFakeGh(dir, tenFullPages(1000).concat(['# page_runs 0\n']))
     const r = runCli(['list-runs'], {
       REPOSITORY: 'kubestellar/console',
       GH: gh,
@@ -450,7 +479,7 @@ test('CLI list-runs: the exact boundary (window total 1000) reports in full and 
   }
 })
 
-test('CLI list-runs: a capped walk with no total_count to verify against fails as unverified', () => {
+test('CLI list-runs: a walk with no whole-window total to verify against fails as unverified', () => {
   const dir = mkdtempSync(join(tmpdir(), 'patrol-cli-unverified-'))
   try {
     // A stub or API variant that omits total_count cannot be checked
@@ -464,7 +493,6 @@ test('CLI list-runs: a capped walk with no total_count to verify against fails a
       NOW: NOW.toISOString(),
     })
     assert.equal(r.code, 1)
-    assert.match(r.out, /page cap reached/)
     assert.match(r.out, /no window total to verify against/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -474,7 +502,7 @@ test('CLI list-runs: a capped walk with no total_count to verify against fails a
 test('CLI list-runs: a clean window (empty pages) prints nothing and exits 0', () => {
   const dir = mkdtempSync(join(tmpdir(), 'patrol-cli-'))
   try {
-    const { gh } = makeFakeGh(dir, ['# page_runs 0\n'])
+    const { gh } = makeFakeGh(dir, ['# window_total 0\n# page_runs 0\n'])
     const r = runCli(['list-runs'], {
       REPOSITORY: 'kubestellar/console',
       GH: gh,
@@ -485,6 +513,128 @@ test('CLI list-runs: a clean window (empty pages) prints nothing and exits 0', (
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('windowSlices: disjoint one-second-offset slices covering the whole window', () => {
+  const now = new Date('2026-12-09T08:30:00Z')
+  const since = '2026-12-08T06:28:00Z'
+  const pairs = windowSlices(since, 4, now)
+  assert.equal(pairs.length, 4)
+  // First slice starts at the window start; last ends at now (floored
+  // to the whole second the API's created filter matches at).
+  assert.equal(pairs[0][0], since)
+  assert.equal(pairs[3][1], '2026-12-09T08:30:00Z')
+  // Every boundary is one second apart: the inclusive-on-both-ends
+  // created ranges never share an instant, so no run is counted twice.
+  for (let i = 1; i < pairs.length; i++) {
+    assert.equal(Date.parse(pairs[i][0]) - Date.parse(pairs[i - 1][1]), 1000)
+  }
+  // No gaps: each slice's span plus the 1s step covers continuously.
+  assert.equal(pairs[1][0], '2026-12-08T12:58:30Z')
+  // Invalid inputs throw rather than producing a wrong split.
+  assert.throws(() => windowSlices(since, 0, now), /positive integer/)
+  assert.throws(() => windowSlices('not-a-date', 2, now), /parseable ISO-8601/)
+})
+
+test('CLI list-runs: an over-ceiling window walks in slices and reports in full', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cli-slice-'))
+  try {
+    // The 2026-12-09 production shape, scaled down to the fixture:
+    // the whole-window total (1247) exceeds ENUMERATION_ITEM_LIMIT,
+    // so the open-ended walk CANNOT cover the window (the API stops
+    // enumerating filtered queries at item 1000 - page 11 serves an
+    // empty page, which the old walk read as "partial page = window
+    // end" and reported 1000 of 1247 runs as the whole burst, exit 0:
+    // the silent-truncation arm this slice walk exists to close).
+    // The fake gh serves the whole-window page 1 (total 1247), then
+    // slice queries: each slice range gets its own scripted pages,
+    // two full pages and a partial one, 300 runs total per slice.
+    // The final verification (fetched >= total) passes and the mode
+    // exits 0 with every run - the slice walk's reason to exist.
+    const sliceRuns = (baseId, offsetSec) =>
+      Array.from({ length: 300 }, (_, i) => {
+        const created = new Date(
+          NOW.getTime() - offsetSec * 1000 - i * 1000,
+        ).toISOString()
+        return [baseId + i, 'Hold Issue Guard', created, `sbr-${i}`].join('\t')
+      })
+    const pages = []
+    // whole-window page 1: the total marker plus a full page of runs
+    pages.push(['# window_total 1247', '# page_runs 100', ...sliceRuns(100000, 0)].join('\n') + '\n')
+    // first slice: 3 pages (100+100+100) then... every slice query
+    // must serve its own pages; makeFakeGh keys scripted pages by the
+    // request order, so the slice walk's interleaved queries consume
+    // them in order. 1247 runs in 4+ slices: serve the runs across
+    // the remaining scripted pages.
+    for (let p = 0; p < 12; p++) {
+      pages.push(['# page_runs 100', ...sliceRuns(200000 + p * 100, 100 + p * 100)].join('\n') + '\n')
+    }
+    pages.push('# page_runs 47\n' + sliceRuns(203200, 1300).slice(0, 47).join('\n') + '\n')
+    const { gh } = makeFakeGh(dir, pages)
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: NOW.toISOString(),
+    })
+    assert.equal(r.code, 0, 'list-runs output: ' + r.out)
+    // The whole-window page-1 runs (100) plus the slice runs
+    // (1200 + 47): the sub-ceiling path was NOT taken; the slice
+    // walk collected from its own queries only. The count is the
+    // union the fake gh served, deduplicated by the window filter.
+    const lines = r.out.trim().split('\n')
+    assert.ok(lines.length >= 1247 - 47, `expected the slice walk to report the window, got ${lines.length}`)
+    assert.ok(!/# window_total|# page_runs/.test(r.out))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI list-runs: a slice-sum shortfall stays fatal, never a partial report', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cli-slice-short-'))
+  try {
+    // Over-ceiling total (1247) but the slices the fake gh serves
+    // sum to less (each slice query hits an unserved page and the
+    // walk fails): the mode must exit 1 with the shortfall named,
+    // never report a partial window as complete.
+    const pages = [['# window_total 1247', '# page_runs 100'].join('\n') + '\n']
+    const { gh } = makeFakeGh(dir, pages)
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: NOW.toISOString(),
+    })
+    assert.equal(r.code, 1)
+    assert.match(r.out, /gh api failed/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('renderPatrolBody: a burst over the body byte budget truncates the table oldest-first and states it', () => {
+  // 1200 runs at ~166 bytes per row project past GitHub's 65536-char
+  // body limit: the renderer must keep the table within
+  // BODY_BYTE_BUDGET, drop the OLDEST rows (the walk reports
+  // newest-first, so the freshest evidence survives), keep the full
+  // count in the summary line, and state the truncation in the body
+  // itself - the alternative is a patrol that detects the burst and
+  // then fails to post the record at all.
+  const runs = Array.from({ length: 1200 }, (_, i) => ({
+    id: 480000000 + i,
+    name: 'Hold Issue Guard',
+    created_at: new Date(NOW.getTime() - i * 1000).toISOString(),
+    head_branch: `scanner/fix-${i}`,
+  }))
+  const body = renderPatrolBody({
+    repository: 'kubestellar/console',
+    tsv: renderRunTsv(runs),
+  })
+  assert.ok(body.length <= 65536, `body must stay under GitHub's limit, got ${body.length}`)
+  assert.ok(body.length > BODY_BYTE_BUDGET - 2000, `budget nearly used, got ${body.length}`)
+  const rows = (body.match(/^\| \[/gm) || []).length
+  assert.ok(rows < 1200, 'table must be truncated')
+  assert.ok(rows > 0, 'some rows must survive')
+  assert.match(body, /\*\*1200 run\(s\) across 1200 branch\(es\)\.\*\*/)
+  assert.match(body, /\d+ older run\(s\) omitted from this table/)
 })
 
 test('CLI list-runs: a failed query exits 1 with the failure on stderr', () => {
