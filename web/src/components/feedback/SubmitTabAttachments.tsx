@@ -4,6 +4,7 @@ import { FETCH_DEFAULT_TIMEOUT_MS, COPY_FEEDBACK_TIMEOUT_MS } from '../../lib/co
 import { copyBlobToClipboard } from '../../lib/clipboard'
 import { useToast } from '../ui/Toast'
 import type { ScreenshotItem } from './FeatureRequestTypes'
+import { clickableCardKeyboardProps } from '../../lib/cards/clickableCardKeyboardProps'
 import {
   MAX_VIDEO_SIZE_BYTES,
   ACCEPTED_MEDIA_TYPES,
@@ -112,6 +113,7 @@ export function SubmitTabAttachments({
         onDragLeave={inputsDisabled ? undefined : handleScreenshotDragLeave}
         onDrop={inputsDisabled ? undefined : handleScreenshotDrop}
         onClick={inputsDisabled ? undefined : () => screenshotInputRef.current?.click()}
+        {...(inputsDisabled ? {} : clickableCardKeyboardProps(() => screenshotInputRef.current?.click()))}
         aria-disabled={inputsDisabled}
         className={`flex flex-col items-center gap-2 p-3 rounded-lg border-2 border-dashed transition-colors ${
           inputsDisabled
