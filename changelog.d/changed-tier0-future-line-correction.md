@@ -1,1 +1,0 @@
-- Corrected CONTRIBUTING.md's change-tier review policy to match the maintainer ruling on #25228: `tier/0-automatic` PRs require a human review before merge even with CI green, and tier/0 auto-merge is declined as a security posture the project is not taking. The previous "Future (separate PR)" line promised an auto-merge rollout that was never approved.
