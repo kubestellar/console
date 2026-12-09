@@ -106,28 +106,37 @@ jobs:
         id: changes
         run: |
           LATEST_TAG="${{ steps.latest_tag.outputs.latest_tag }}"
+          LATEST_STABLE="${{ steps.latest_tag.outputs.latest_stable }}"
           RELEASE_TYPE="${{ steps.type.outputs.release_type }}"
 
-          # Check for any changes since last tag
-          if [ "$LATEST_TAG" = "v0.0.0" ]; then
+          # Nightly and weekly measure against different baselines:
+          # nightly keeps its always-proceed behavior (tag freshness),
+          # weekly measures commits since the last STABLE release so the
+          # same-day 05:00 nightly tag does not starve it (#25243).
+          if [ "$RELEASE_TYPE" = "weekly" ]; then
+            BASE_TAG="$LATEST_STABLE"
+          else
+            BASE_TAG="$LATEST_TAG"
+          fi
+
+          if [ "$BASE_TAG" = "v0.0.0" ]; then
             echo "No previous tag - including everything"
             echo "has_changes=true" >> $GITHUB_OUTPUT
             exit 0
           fi
 
-          # Check for any changes at all
-          TOTAL_CHANGES=$(git rev-list "$LATEST_TAG"..HEAD --count)
-          
+          TOTAL_CHANGES=$(git rev-list "$BASE_TAG"..HEAD --count)
+
           # Nightly releases always proceed (to keep tag fresh even without code changes)
           if [ "$RELEASE_TYPE" = "nightly" ]; then
             echo "has_changes=true" >> $GITHUB_OUTPUT
             echo "Nightly release: always proceeding (commits since last tag: $TOTAL_CHANGES)"
           elif [ "$TOTAL_CHANGES" -gt 0 ]; then
             echo "has_changes=true" >> $GITHUB_OUTPUT
-            echo "Total commits since last release: $TOTAL_CHANGES"
+            echo "Total commits since last stable release: $TOTAL_CHANGES"
           else
             echo "has_changes=false" >> $GITHUB_OUTPUT
-            echo "No changes since last release"
+            echo "No changes since last stable release"
           fi
 
       - name: Calculate new version
