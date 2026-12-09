@@ -159,6 +159,20 @@ Distinguish the three 503 shapes before touching capacity or RBAC:
   rate-limit headers near-full (1870-1999 of 2000 remaining) and every recovery
   probe classified `errorType=auth`, which points at the live backend's
   per-cluster credential path instead - see the parked owner check on #25271.
+  Runs 329 and 330 (47820521250, 2026-12-07; 48059889759, 2026-12-08) settled
+  the question those three left open: the pre-flight (below) reported the same
+  `rbac-gaps` verdict both days, and run 330's pre-rollback pod log carries the
+  apiserver's own reason line - `replicasets.apps is forbidden: User
+  "system:serviceaccount:default:visual-login-groundtruth-reader" cannot list
+  resource "replicasets" in API group "apps" at the cluster scope` - which is an
+  RBAC verdict, not a credential failure. The auth-classified 503 body was the
+  sanitizer's rendering of a forbidden error all along: `classifyError`
+  (`pkg/k8s/client_health.go`) maps any message containing `forbidden` to
+  `auth`, and `HandleK8sError` then answers 503 with the sanitized
+  "Authentication to cluster failed" text. Read the pre-flight verdict and the
+  pre-rollback pod log before the recovery-probe bodies: a `rbac-gaps` verdict
+  plus a `forbidden: User ... cannot list resource` line in
+  `live-pod-logs-pre-rollback.log` names the missing grant directly.
   The response bodies ARE the discriminator and they are already captured: each
   503 body carries `clusterStatus: "unavailable"`, `errorType: "auth"` and the
   sanitized auth message from the `HandleK8sError` auth branch
@@ -224,6 +238,19 @@ quotes:
   clusters (the manifest has granted all five kinds since #24529; nothing applies
   it to the CI clusters automatically, which is how the run-326/327/328 drift
   persisted). The step also emits a per-denial `::warning::` in the run log.
+  Verified instances of the verdict: runs 329 (47820521250, 2026-12-07) and 330
+  (48059889759, 2026-12-08) both reported `rbac-gaps (groundtruth RBAC
+  pre-flight: 12 of 15 list probes denied)` with the identical split -
+  `apps/deployments` allowed on ks-console-ci-1/2/3 while `apps/replicasets`,
+  `apps/statefulsets`, `apps/daemonsets` and
+  `autoscaling/horizontalpodautoscalers` are denied on every one of them. The
+  split matches the manifest's own history: the four denied kinds are exactly
+  the rules #24529 added (2026-10-24), and `apps/deployments` is the one rule
+  that has been applied since the harness landed (#20026) - the CI clusters are
+  running the pre-#24529 reader. Cross-check the pod-side view before acting:
+  `live-pod-logs-pre-rollback.log` in the same artifact shows the apiserver's
+  `forbidden: User "system:serviceaccount:default:visual-login-groundtruth-reader"
+  cannot list resource "<kind>" ...` line for each denied kind.
 - **`clean`** — the identity can list every probed kind, which rules the
   per-cluster RBAC hypothesis OUT for the mounted kubeconfig: a route-selective
   503 with a clean pre-flight points at the backend's per-cluster client
@@ -237,6 +264,56 @@ quotes:
 The step never fails the run and never mutates cluster state: it is read-only
 (`auth can-i` on the workflow's own identity) and runs before the rollback so it
 is captured while the candidate pod is still the serving pod.
+
+### Applying the RBAC fix (the operator step a `rbac-gaps` verdict asks for)
+
+Nothing in this repository can land this fix: the CI clusters are live
+infrastructure, the RBAC objects live outside the repo, and no workflow applies
+the manifest (by design - this runbook records it as an operator-applied fix).
+The manifest is idempotent (ServiceAccount + ClusterRole + ClusterRoleBinding,
+all named `visual-login-groundtruth-reader`), so re-applying it on a cluster
+that already has the current rules is a no-op. Run from any checkout of
+kubestellar/console with a kubeconfig that can reach the three CI clusters (the
+owner's `KUBECONFIG_B64` identity is the one the live backend mounts):
+
+```bash
+kubectl --context ks-console-ci-1 apply -f deploy/testing/visual-login-groundtruth-reader.yaml
+kubectl --context ks-console-ci-2 apply -f deploy/testing/visual-login-groundtruth-reader.yaml
+kubectl --context ks-console-ci-3 apply -f deploy/testing/visual-login-groundtruth-reader.yaml
+```
+
+Verify without waiting for the next daily promote - the same
+SelfSubjectAccessReview the pre-flight runs, by hand:
+
+```bash
+for ctx in ks-console-ci-1 ks-console-ci-2 ks-console-ci-3; do
+  for kind in apps/deployments apps/replicasets apps/statefulsets apps/daemonsets autoscaling/horizontalpodautoscalers; do
+    kubectl --context "$ctx" auth can-i list "${kind#*/}.${kind%%/*}" || echo "DENIED: $ctx $kind"
+  done
+done
+```
+
+All 15 probes must answer `yes`. The next scheduled promote run's pre-flight
+should then report `clean (groundtruth RBAC pre-flight: 0 of 15 list probes
+denied)`, the deployments page semantic test should pass (its network assertion
+is the one the four denied kinds' 503s fail), and the workflow's advisory
+tracking issue stops being refreshed - a run whose semantic gate passes closes
+nothing by itself, so if the issue stays open past the first green run, check
+that run's `Report advisory live semantic failure` step before treating the
+issue as stale (the runbook's Detecting-a-Failure section covers the stale-case
+diagnosis).
+
+One gap this fix does NOT close: the reader manifest grants `list` on
+`nodes`, `namespaces`, `pods`, `events`, the four workload kinds, HPAs and
+PVCs - it does not grant `services`. Run 330's pre-rollback pod log shows 12
+`services is forbidden` WARN lines for the same identity (`GetServices`
+per-cluster fan-out), yet `/api/mcp/services` still answered 200, because the
+MCP handler treats a per-cluster list failure as that cluster contributing
+zero services (`slog.Warn` + continue) rather than failing the request. The
+`service_status` card (`/services`, `/network` dashboards) therefore renders
+cluster counts of 0 from live clusters. That is a data-accuracy gap, not a
+gate failure; if it matters for a test, the fix is a manifest rule plus this
+runbook's probe set growing together - never a probe added without the grant.
 
 ## Escalation
 
@@ -259,8 +336,14 @@ on runs 326, 327 and 328 points at the live backend's per-cluster credential pat
 the parked owner check on #25271 covers it, and the groundtruth reader
 (`deploy/testing/visual-login-groundtruth-reader.yaml`) on each CI cluster is only
 an operator-applied fix (see the operator check embedded in the tracking issue the
-workflow maintains). Before escalating, read the run's RBAC pre-flight verdict
-(quoted in the tracking issue as "Groundtruth RBAC pre-flight"): `rbac-gaps` turns
+workflow maintains). That owner check is now settled, not open: runs 329 and 330
+returned `rbac-gaps (12 of 15 list probes denied)` with
+`apps/deployments` allowed and the four #24529 kinds denied on all three CI
+clusters, and run 330's pre-rollback pod log shows the apiserver's `forbidden`
+line for the same four kinds as the serving identity - the cause is the missing
+RBAC grant, not the credential path. Before escalating, read the run's RBAC
+pre-flight verdict (quoted in the tracking issue as "Groundtruth RBAC
+pre-flight"): `rbac-gaps` turns
 the owner check into a concrete re-apply of the manifest on the named clusters,
 while `clean` shifts the question to the backend's per-cluster client construction.
 Escalate to a P2 investigation only when
