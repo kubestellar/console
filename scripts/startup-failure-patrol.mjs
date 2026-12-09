@@ -342,6 +342,16 @@ function readFileSyncUtf8() {
 
 // Run only when invoked directly (node --test imports the module for
 // coverage attribution without running the CLI).
+//
+// process.exitCode, not process.exit(): stdout.write on a pipe is
+// asynchronous past the OS pipe buffer (64 KiB on Linux), and a
+// large burst window's list-runs output is ~160 KiB at the observed
+// peak (1092 runs) and grows with the burst. process.exit() fires the
+// moment main() returns and kills any write still queued, silently
+// truncating the patrol's report mid-window — exactly the truncation
+// the walk's cap contract exists to prevent, reintroduced on the
+// write side. Setting exitCode lets the event loop drain stdout
+// before the process exits, while keeping the exit status identical.
 if (import.meta.url === `file://${process.argv[1]}`) {
-  process.exit(main(process.argv[2]))
+  process.exitCode = main(process.argv[2])
 }

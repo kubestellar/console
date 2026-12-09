@@ -484,20 +484,33 @@ test('CLI list-runs: the 2026-12-09 live window (1092 runs, old cap 1000) report
     // Red-first for the cap raise itself: the window that reddened the
     // 2026-12-09 08:27Z patrol run was 1092 startup_failure runs (the
     // API's total_count for the 26h lookback), 92 past the old 10-page
-    // cap of 1000. Against MAX_PAGES = 10 this fixture exits 1 with
-    // the truncation diagnostic; against the raised cap it walks 11
-    // pages (10 full + 1 partial of 92) and reports all 1092 runs.
-    const pages = capFullPages(1092)
-    // append the partial 11th page: 92 runs, no window-total marker
-    // (only page 1 carries it), raw page count 92 < PER_PAGE so the
-    // walk terminates on the partial page.
+    // cap of 1000. The window is 10 full pages + one 92-run partial
+    // page (11 pages total, well under the raised 30-page cap), with
+    // the API's total_count riding page 1. Against MAX_PAGES = 10 the
+    // walk stops at the 10th full page with fetched 1000 < total 1092
+    // and exits 1 on the truncation arm; against the raised cap it
+    // walks to the partial page and reports all 1092 runs. This test
+    // also pins the write-side truncation fix: a ~66 KiB report (the
+    // old cap's own output size) is under the 64 KiB pipe buffer and
+    // hid the process.exit() flush race, so the live window's larger
+    // report is the first fixture to exercise it.
+    const FULL_PAGES_FOR_WINDOW = 10
+    const PARTIAL_RUNS = 92
+    const pages = Array.from({ length: FULL_PAGES_FOR_WINDOW }, (_, i) =>
+      fullPage(i, i === 0 ? 1092 : undefined),
+    )
+    // the partial 11th page: 92 runs, no window-total marker (only
+    // page 1 carries it), raw page count 92 < PER_PAGE so the walk
+    // terminates on the partial page.
     const partial = []
-    for (let i = 0; i < 92; i++) {
-      const runId = 100000 + MAX_PAGES * PER_PAGE + i
+    for (let i = 0; i < PARTIAL_RUNS; i++) {
+      const runId = 100000 + FULL_PAGES_FOR_WINDOW * PER_PAGE + i
       const created = new Date(
-        NOW.getTime() - i * 1000 - MAX_PAGES * 1000,
+        NOW.getTime() - i * 1000 - FULL_PAGES_FOR_WINDOW * 1000,
       ).toISOString()
-      partial.push([runId, 'Hold Issue Guard', created, `br-${MAX_PAGES}-${i}`].join('\t'))
+      partial.push(
+        [runId, 'Hold Issue Guard', created, `br-${FULL_PAGES_FOR_WINDOW}-${i}`].join('\t'),
+      )
     }
     pages.push('# page_runs 92\n' + partial.join('\n') + '\n')
     const { gh } = makeFakeGh(dir, pages)
@@ -512,13 +525,52 @@ test('CLI list-runs: the 2026-12-09 live window (1092 runs, old cap 1000) report
     // the oldest run of the partial 11th page survives: it is the run
     // the old cap dropped (the burst-duration evidence the patrol
     // exists to keep).
-    const oldestId = 100000 + MAX_PAGES * PER_PAGE + 91
+    const oldestId = 100000 + FULL_PAGES_FOR_WINDOW * PER_PAGE + 91
     const oldestCreated = new Date(
-      NOW.getTime() - 91 * 1000 - MAX_PAGES * 1000,
+      NOW.getTime() - 91 * 1000 - FULL_PAGES_FOR_WINDOW * 1000,
     ).toISOString()
     assert.ok(
-      lines.includes(`${oldestId}\tHold Issue Guard\t${oldestCreated}\tbr-${MAX_PAGES}-91`),
+      lines.includes(
+        `${oldestId}\tHold Issue Guard\t${oldestCreated}\tbr-${FULL_PAGES_FOR_WINDOW}-91`,
+      ),
     )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI list-runs: a report larger than the pipe buffer is not truncated by the process exit', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cli-pipe-flush-'))
+  try {
+    // The write-side truncation the 2026-12-09 fix found: main() wrote
+    // the report with stdout.write and the CLI entry called
+    // process.exit() the moment main() returned. A pipe write past the
+    // 64 KiB OS buffer is asynchronous in Node, so the exit killed the
+    // queued remainder and the report arrived truncated (2542 of 3000
+    // lines in the first red run of the boundary fixture above) with
+    // exit code 0 - a silent truncation on exactly the write path the
+    // walk's cap contract protects on the fetch path. The entry now
+    // sets process.exitCode instead, letting the event loop drain
+    // stdout before exit. This fixture sizes the report at MAX_PAGES
+    // full pages (~160 KiB, 2.5x the pipe buffer) so the race is
+    // deterministic: with process.exit() the tail is lost, with the
+    // drain the full MAX_PAGES x PER_PAGE lines arrive.
+    const { gh } = makeFakeGh(dir, capFullPages(MAX_PAGES * PER_PAGE))
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: NOW.toISOString(),
+    })
+    assert.equal(r.code, 0)
+    const lines = r.out.trim().split('\n')
+    assert.equal(lines.length, MAX_PAGES * PER_PAGE)
+    // the LAST line of the report survives: the tail is what the exit
+    // race cut (the head always flushes; only the queued remainder is
+    // at risk).
+    const lastId = 100000 + (MAX_PAGES - 1) * PER_PAGE + (PER_PAGE - 1)
+    const lastCreated = new Date(NOW.getTime() - 99 * 1000 - (MAX_PAGES - 1) * 1000).toISOString()
+    const lastLine = `${lastId}\tHold Issue Guard\t${lastCreated}\tbr-${MAX_PAGES - 1}-99`
+    assert.equal(lines[lines.length - 1], lastLine)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
