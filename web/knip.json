@@ -5,7 +5,8 @@
     "netlify.toml",
     "scripts/check-merged-coverage.mjs",
     "scripts/knip-gate.mjs",
-    "src/main.tsx"
+    "src/main.tsx",
+    "e2e-pipeline-test.ts"
   ],
   "project": [
     "src/**/*.{ts,tsx}",
