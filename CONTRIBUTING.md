@@ -180,7 +180,7 @@ Every PR gets automatically labeled with exactly one `tier/*` label when it open
 
 **Today:** labels are informational. Reviewers can use them to prioritize their queue.
 
-**Future (separate PR):** `tier/0-automatic` PRs with CI green will auto-merge via admin squash. Rolling out after a week of label-only observation to confirm the rules don't produce false positives.
+**Review policy:** `tier/0-automatic` PRs follow the same review path as every other tier: a human review (lgtm/approved) is required before merge, even with CI green. Auto-merge for this tier was considered and declined — merging without a human review is a security posture the project is not taking.
 
 This system is adapted from fullsend-ai/fullsend's tier-based change classification — see [`SECURITY-AI.md`](docs/security/SECURITY-AI.md) for the broader context.
 
