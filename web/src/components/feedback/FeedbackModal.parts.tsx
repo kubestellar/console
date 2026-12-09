@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { Bug, Lightbulb, ImagePlus, Trash2, Copy, Check, Film, ExternalLink, CheckCircle2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { clickableCardKeyboardProps } from '../../lib/cards/clickableCardKeyboardProps'
 import { StatusBadge } from '../ui/StatusBadge'
 import { REWARD_ACTIONS } from '../../hooks/useRewards'
 import { sanitizeUrl } from '@/lib/utils/sanitizeUrl'
@@ -91,6 +92,7 @@ export function ScreenshotAttacher({
         onDragLeave={onDragLeave}
         onDrop={onDrop}
         onClick={() => fileInputRef.current?.click()}
+        {...clickableCardKeyboardProps(() => fileInputRef.current?.click())}
         className={`flex flex-col items-center gap-2 p-4 rounded-lg border-2 border-dashed cursor-pointer transition-colors ${
           isDragOver ? 'border-purple-400 bg-purple-500/10' : 'border-border hover:border-muted-foreground'
         }`}

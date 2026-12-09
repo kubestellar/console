@@ -93,9 +93,10 @@ export function NotificationBadge() {
       {/* Dropdown Panel */}
       {isOpen && (
         <>
-          {/* Backdrop */}
+          {/* Backdrop - click-away only; keyboard users close via Escape (handled above) */}
           <div
             className="fixed inset-0 z-overlay"
+            role="presentation"
             onClick={close}
           />
 

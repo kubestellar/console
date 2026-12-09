@@ -111,6 +111,7 @@ export function LoginPromptDialog({
     <>
       <div
         className="fixed inset-0 bg-black/60 backdrop-blur-xs z-critical"
+        role="presentation"
         onClick={onClose}
       />
       <div className="fixed inset-0 z-critical flex items-center justify-center p-4 pointer-events-none">
@@ -118,6 +119,8 @@ export function LoginPromptDialog({
           /* Demo mode: simple prompt to get their own console */
           <div
             className="bg-background border border-border rounded-lg shadow-xl p-6 max-w-sm w-full pointer-events-auto"
+            role="dialog"
+            aria-modal="true"
             onClick={e => e.stopPropagation()}
           >
             <h3 className="text-lg font-semibold text-foreground mb-2">
@@ -147,6 +150,8 @@ export function LoginPromptDialog({
           /* Localhost/cluster: OAuth setup guidance + GitHub issues fallback */
           <div
             className="bg-background border border-border rounded-lg shadow-xl p-6 max-w-md w-full pointer-events-auto"
+            role="dialog"
+            aria-modal="true"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center gap-2 mb-3">
