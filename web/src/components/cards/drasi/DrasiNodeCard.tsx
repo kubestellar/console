@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { SourceKind, ReactionKind } from './DrasiTypes'
+import { clickableCardKeyboardProps } from '../../../lib/cards/clickableCardKeyboardProps'
 
 // ---------------------------------------------------------------------------
 // NodeControls
@@ -185,6 +186,7 @@ export function NodeCard({
       className={`bg-slate-900/80 border rounded-lg p-2.5 transition-opacity ${borderClass} ${opacityClass} ${onClick ? 'cursor-pointer' : ''}`}
       whileHover={onClick ? { scale: 1.02 } : {}}
       onClick={onClick}
+      {...(onClick ? clickableCardKeyboardProps(onClick) : {})}
       onMouseEnter={onHoverEnter}
       onMouseLeave={onHoverLeave}
     >

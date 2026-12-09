@@ -236,3 +236,36 @@ describe('NodeCard', () => {
     expect(onHoverLeave).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('NodeCard keyboard activation', () => {
+  const base = {
+    nodeRef: vi.fn(),
+    title: 'My Node',
+    subtitle: 'source',
+    icon: <span>icon</span>,
+    status: 'ready' as const,
+    accentColor: 'emerald' as const,
+    isStopped: false,
+    onStop: vi.fn(),
+    onExpand: vi.fn(),
+  }
+
+  it('activates via Enter and Space when onClick is provided, and stays inert without one', () => {
+    const onClick = vi.fn()
+    const { container, rerender } = render(<NodeCard {...base} onClick={onClick} />)
+
+    const card = container.firstChild as HTMLElement
+    expect(card.getAttribute('role')).toBe('button')
+    expect(card.tabIndex).toBe(0)
+    fireEvent.keyDown(card, { key: 'Enter' })
+    expect(onClick).toHaveBeenCalledOnce()
+    fireEvent.keyDown(card, { key: ' ' })
+    expect(onClick).toHaveBeenCalledTimes(2)
+
+    // NodeControls keeps its own Stop/Expand buttons; only the card itself
+    // must lose the button role and focus stop when onClick is absent.
+    rerender(<NodeCard {...base} />)
+    expect((container.firstChild as HTMLElement).getAttribute('role')).toBeNull()
+    expect((container.firstChild as HTMLElement).tabIndex).toBe(-1)
+  })
+})
