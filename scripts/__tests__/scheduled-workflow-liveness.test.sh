@@ -59,6 +59,16 @@
 #      and give the manual command; the moment a workflow references
 #      the script, that paragraph must flip (the gap note in the
 #      runbook then describes landed wiring instead of a spec).
+#  17. INVERSION (failure-alert coverage): every watch-table workflow
+#      must have a detector for its own SCHEDULED FAILURE - an entry in
+#      workflow-failure-issue.yml's workflow_run catch-all (or
+#      console-live-promote-failure-issue.yml), or its own
+#      `if: failure()` issue step - or carry an exemption below with a
+#      reason and a tracker. The liveness patrol this suite pins only
+#      detects a workflow that stops TRIGGERING; a workflow that runs
+#      and fails every time is invisible to it by construction, and
+#      six of the seven uncovered workflows landed in the two days
+#      after #25435 closed (Dec 7-8) with nothing failing their PRs.
 #
 # Usage:
 #   bash scripts/__tests__/scheduled-workflow-liveness.test.sh
@@ -625,6 +635,157 @@ else
     fail "wired state runbook claim" "a workflow now references the script (${WIRED}); flip the runbook's not-landed paragraph in the same PR"
   fi
 fi
+
+# --- 17. INVERSION: every watched workflow has a failure-alert detector ----------------
+
+# The liveness patrol detects a scheduled workflow that stops
+# TRIGGERING (no run at all). It cannot see a workflow that runs and
+# FAILS: its only signal is the newest run's created_at, and a failing
+# run updates that timestamp exactly like a passing one. The failure
+# half needs its own detector, which this repository already has two
+# shapes of: the workflow-failure-issue.yml workflow_run catch-all
+# (plus the console-live-promote-failure-issue.yml special case) and
+# the workflows that file their own issues on failure from inside
+# their flow (nightly-test-suite's standing tracking issue,
+# kb-nightly-validation's `if: failure()` step). This case pins that
+# every watch-table workflow has one of the three, or an exemption
+# below with a reason and a tracker - the same exemption-with-reason
+# shape dashboard-alert-coverage-drift.test.sh uses for metrics. The
+# 2026-12-09 baseline: 7 of 47 watch-table workflows have none, 6 of
+# them landed Dec 7-8 (the two days after #25435 closed), and two had
+# already failed their only scheduled runs with no issue filed
+# anywhere (pr-sla-monitor run 48284338828, startup-failure-patrol run
+# 48261073240). Filing tracker: the issue this suite's runbook names
+# in the Failure-alert coverage section.
+ALERT_CATCH_ALL="${REPO_ROOT}/.github/workflows/workflow-failure-issue.yml"
+PROMOTE_CATCH_ALL="${REPO_ROOT}/.github/workflows/console-live-promote-failure-issue.yml"
+# The workflow_run watch lists of both catch-alls, one entry per line,
+# quotes stripped: workflow-failure-issue.yml quotes its entries
+# ("- Release"), console-live-promote-failure-issue.yml does not
+# (- Console Live Promote). Matching the LIST ENTRIES (not the whole
+# file) keeps a workflow named only in a comment - workflow-failure-
+# issue.yml's "Nightly Test Suite excluded" NOTE - from counting as
+# covered.
+CATCH_ALL_ENTRIES="$(sed -n '/^  workflow_run:/,/^    types:/p' "$ALERT_CATCH_ALL" "$PROMOTE_CATCH_ALL" 2>/dev/null \
+  | grep -E '^      - ' | sed 's/^      - *//; s/^"//; s/"$//' | sort -u)"
+
+# workflow_files_own_failure <workflow-file> - true when the workflow
+# carries a step that creates or comments on an issue specifically
+# when the workflow itself fails. Two shapes, both landed:
+#   a) `if: failure()` on a step that also calls gh issue create /
+#      issues.create / createComment (kb-nightly-validation's "File
+#      issue on failure", console-app-roundtrip's "Create issue on
+#      failure", console-app-smoke and auth-login-smoke's failure
+#      steps).
+#   b) an issue-creation step gated on a FAILED-COUNT output from a
+#      prior step (nightly-test-suite's "Create issues for failing
+#      suites", `if: always() && steps.tests.outputs.failed != '0'`).
+# Deliberately NOT counting: issue creation in the workflow's normal
+# flow (the patrols' burst trackers, pr-triage-report's report
+# thread) - that fires on the output the workflow exists to produce,
+# and a workflow whose job step dies before reaching it stays silent.
+workflow_files_own_failure() {
+  local wf="$1"
+  # Shape (a): an `if: failure()` line and an issue call in the same
+  # file. The gate and the call live in the same step in every landed
+  # instance; a file-scope co-presence check is the honest bash-scale
+  # approximation (a workflow whose only issue call is NOT under a
+  # failure gate also carries no `if: failure()` at all today - the
+  # two landed shapes coincide).
+  if grep -q 'if: failure()' "$wf" 2>/dev/null \
+    && grep -qE 'gh issue create|issues\.create\(|createIssue' "$wf"; then
+    return 0
+  fi
+  # Shape (b): an issue-creation step gated on a failed-count output
+  # (steps.<id>.outputs.failed != '0').
+  if grep -qE "outputs\.failed != '0'|outputs\.failed != \"0\"" "$wf" 2>/dev/null \
+    && grep -qE 'gh issue create|issues\.create\(|createIssue' "$wf"; then
+    return 0
+  fi
+  return 1
+}
+
+# Exemptions: "<workflow-file>|<reason and tracker>". An entry whose
+# workflow later gains coverage becomes stale and fails the stale-entry
+# check below, so the list only shrinks. Every entry must carry the
+# tracker an owner or workflows lane lands the coverage under.
+FAILURE_ALERT_EXEMPT=(
+  "adoption-metrics-ga4.yml|weekly GA4 refresh; tracker console#25602 - no failure detector since landing 2026-12-08"
+  "issue-labels-allowlist-refresh.yml|weekly allowlist refresh; tracker console#25602 - no failure detector since landing 2026-12-08"
+  "pr-sla-monitor.yml|daily SLA monitor; tracker console#25602 - failed its only scheduled run 48284338828 (octokit issues.list 404) with no issue filed"
+  "pr-triage-report.yml|weekly SLA report; tracker console#25602 - same octokit issues.list 404 on 2 call sites, first cron 2026-12-14"
+  "scheduled-workflow-liveness.yml|the liveness patrol itself; tracker console#25602 - its own failure means no late-workflow issue files, the alert-watching-the-alert gap"
+  "startup-failure-patrol.yml|the startup-failure patrol; tracker console#25602 - failed run 48261073240 (page-cap contract) filed no issue; #25592 was filed by a lane, not a detector"
+  "stellar-ga-criterion1-verify.yml|weekly GA criterion verification; tracker console#25602 - workflow_dispatch-first, first cron Thursday 2026-12-10, no failure detector"
+)
+
+uncovered=""
+while IFS=':' read -r wf_file wf_name period_h grace_h; do
+  [ -n "$wf_file" ] || continue
+  wf_path="$WORKFLOWS_DIR/$wf_file"
+  [ -f "$wf_path" ] || continue
+  # Covered shape 1: the display name is a workflow_run catch-all entry.
+  wf_display_name="$(grep -m1 '^name:' "$wf_path" | sed 's/^name:[[:space:]]*//; s/^"//; s/"$//')"
+  if [ -n "$wf_display_name" ] && grep -qxF "$wf_display_name" <<<"$CATCH_ALL_ENTRIES"; then
+    continue
+  fi
+  # Covered shape 2: the workflow itself files an issue when IT fails
+  # - a step gated on failure that creates or comments on an issue.
+  # Three landed shapes count: `if: failure()` over a
+  # gh-issue/github-script issues.create call (kb-nightly-validation,
+  # console-app-roundtrip, console-app-smoke, auth-login-smoke), and
+  # nightly-test-suite's per-failing-suite issue step gated on a
+  # failed-count output. An issue created in the workflow's NORMAL
+  # flow (the patrols' burst trackers, pr-triage-report's report
+  # thread) does NOT count: it fires on the output the workflow
+  # exists to produce, not on the workflow's own failure.
+  if workflow_files_own_failure "$wf_path"; then
+    continue
+  fi
+  # Covered shape 3: an exemption entry with a reason and a tracker.
+  exempt=""
+  for e in "${FAILURE_ALERT_EXEMPT[@]}"; do
+    [ "${e%%|*}" = "$wf_file" ] && exempt="$e"
+  done
+  if [ -n "$exempt" ]; then
+    reason="${exempt#*|}"
+    if [ -n "$reason" ] && [ "$reason" != "$exempt" ]; then
+      pass "failure-alert exemption carries a reason: ${wf_file}"
+    else
+      fail "failure-alert exemption carries a reason: ${wf_file}" "entry has no reason text; an exemption without a verifiable reason rots the suite"
+    fi
+    continue
+  fi
+  uncovered="${uncovered} ${wf_file}"
+done < <(sed -n '/^[[:space:]]*WATCHED_SCHED=/,/^EOF$/p' "$CHECK" | grep -E '^[a-z0-9][a-z0-9-]*\.yml:')
+
+if [ -z "$uncovered" ]; then
+  pass "every watch-table workflow has a failure-alert detector or a reasoned exemption"
+else
+  fail "failure-alert coverage" "scheduled workflows with no failure detector and no exemption:${uncovered} - add the workflow's name to workflow-failure-issue.yml's catch-all (workflows-capable lane) or an exemption with a tracker"
+fi
+
+# Stale-exemption inversion: an entry whose workflow no longer exists,
+# or that has since gained coverage, fails here so the list cannot
+# grow a backlog the way the wiring allowlist once did.
+for e in "${FAILURE_ALERT_EXEMPT[@]}"; do
+  ex_file="${e%%|*}"
+  ex_path="$WORKFLOWS_DIR/$ex_file"
+  if [ ! -f "$ex_path" ]; then
+    fail "failure-alert exemption is live: ${ex_file}" "workflow file no longer exists; remove the stale exemption entry"
+    continue
+  fi
+  if workflow_files_own_failure "$ex_path"; then
+    fail "failure-alert exemption is live: ${ex_file}" "workflow now files its own issues on failure; remove the stale exemption entry"
+    continue
+  fi
+  ex_name="$(grep -m1 '^name:' "$ex_path" | sed 's/^name:[[:space:]]*//; s/^"//; s/"$//')"
+  if [ -n "$ex_name" ] && grep -qxF "$ex_name" <<<"$CATCH_ALL_ENTRIES"; then
+    fail "failure-alert exemption is live: ${ex_file}" "workflow is now in a catch-all watch list; remove the stale exemption entry"
+    continue
+  fi
+  pass "failure-alert exemption is live: ${ex_file}"
+done
 
 # ============================================================================
 summary
