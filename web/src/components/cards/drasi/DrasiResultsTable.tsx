@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { useMemo } from 'react'
 import { MAX_RESULT_ROWS } from './DrasiConstants'
 import type { LiveResultRow } from './DrasiTypes'
+import { clickableCellKeyboardProps } from '../../lib/cards/clickableCellKeyboardProps'
 
 // ---------------------------------------------------------------------------
 // Cell helpers
@@ -136,7 +137,10 @@ export function ResultsTable({ results, isDemoData, onRowClick, headerAction }: 
                 return (
                   <th
                     key={col}
+                    scope="col"
+                    aria-sort={isSorted ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
                     onClick={e => { e.stopPropagation(); handleHeaderClick(col) }}
+                    {...clickableCellKeyboardProps(() => handleHeaderClick(col))}
                     className={`px-2 py-1 text-muted-foreground font-medium cursor-pointer select-none hover:text-cyan-300 ${
                       isNumCol ? 'text-right' : 'text-left'
                     }`}
@@ -159,6 +163,7 @@ export function ResultsTable({ results, isDemoData, onRowClick, headerAction }: 
               <tr
                 key={idx}
                 onClick={e => { e.stopPropagation(); onRowClick?.(row) }}
+                {...(onRowClick ? clickableCellKeyboardProps(() => onRowClick(row)) : {})}
                 className={`border-b border-slate-800/30 hover:bg-slate-800/30 ${onRowClick ? 'cursor-pointer' : ''}`}
               >
                 {columns.map(col => {

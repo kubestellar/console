@@ -236,3 +236,32 @@ describe('NodeCard', () => {
     expect(onHoverLeave).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('NodeCard keyboard activation', () => {
+  const base = {
+    nodeRef: vi.fn(),
+    title: 'My Node',
+    subtitle: 'source',
+    icon: <span>icon</span>,
+    status: 'ready' as const,
+    accentColor: 'emerald' as const,
+    isStopped: false,
+    onStop: vi.fn(),
+    onExpand: vi.fn(),
+  }
+
+  it('activates via Enter and Space when onClick is provided, and stays inert without one', () => {
+    const onClick = vi.fn()
+    const { rerender } = render(<NodeCard {...base} onClick={onClick} />)
+
+    const card = screen.getByRole('button', { name: /My Node/ })
+    expect(card.tabIndex).toBe(0)
+    fireEvent.keyDown(card, { key: 'Enter' })
+    expect(onClick).toHaveBeenCalledOnce()
+    fireEvent.keyDown(card, { key: ' ' })
+    expect(onClick).toHaveBeenCalledTimes(2)
+
+    rerender(<NodeCard {...base} />)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+})

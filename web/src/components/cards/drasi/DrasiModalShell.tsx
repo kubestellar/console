@@ -38,6 +38,7 @@ export function ModalShell({
 
   return (
     <motion.div
+      role="presentation"
       className="absolute inset-0 z-30 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-6"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
