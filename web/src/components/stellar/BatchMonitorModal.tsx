@@ -160,6 +160,7 @@ export function BatchMonitorModal({
   return createPortal(
     <div
       className="p-4"
+      role="presentation"
       style={{
         position: 'fixed', inset: 0,
         background: 'var(--overlay-backdrop)',

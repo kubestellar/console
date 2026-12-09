@@ -3,6 +3,7 @@ import type { StellarNotification, StellarSolve, StellarWatch } from '../../type
 import { WatchCard } from './WatchCard'
 import type { PendingAction } from './EventCard'
 import { WatchDetailModal } from './WatchDetailModal'
+import { clickableCardKeyboardProps } from '../../lib/cards/clickableCardKeyboardProps'
 
 const SPACER_STYLE = { flex: 1 } as const
 const DIM_TEXT_STYLE = { fontSize: 10, color: 'var(--s-text-dim)' } as const
@@ -32,6 +33,7 @@ export function WatchesPanel({ watches, onResolve, onDismiss, onSnooze, onAction
       {/* Title row */}
       <div
         onClick={() => setCollapsed(c => !c)}
+        {...clickableCardKeyboardProps(() => setCollapsed(c => !c))}
         className="flex items-center gap-1.5 px-3 py-2"
         style={{
           cursor: 'pointer',

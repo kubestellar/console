@@ -77,3 +77,14 @@ describe('RecommendedTasksPanel', () => {
     expect(screen.getByText('8')).toBeTruthy()
   })
 })
+
+  it('collapses the panel via the keyboard (Enter) on the header', () => {
+    renderPanel()
+    const header = screen.getByRole('button', { name: /stellar.recommendedTasks.stellarSuggests/ })
+    expect(header.tabIndex).toBe(0)
+    expect(screen.getByText('stellar.recommendedTasks.items.auditRbac.title')).toBeTruthy()
+    fireEvent.keyDown(header, { key: 'Enter' })
+    expect(screen.queryByText('stellar.recommendedTasks.items.auditRbac.title')).not.toBeInTheDocument()
+    fireEvent.keyDown(header, { key: ' ' })
+    expect(screen.getByText('stellar.recommendedTasks.items.auditRbac.title')).toBeTruthy()
+  })
