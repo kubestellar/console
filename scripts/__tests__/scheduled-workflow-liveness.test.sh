@@ -26,8 +26,15 @@
 #   4. A late weekly workflow pages at 204h (168h + 36h).
 #   5. The inclusive boundary: age == limit is late, age == limit-1
 #      is not (the check must not flicker at the edge).
-#   6. A workflow with ZERO runs ever is reported as no-runs-found,
-#      late by definition, with the landing-to-first-cron note.
+#   6. A workflow with ZERO runs ever PAST its first cron slot is
+#      reported as no-runs-found with the registration note.
+#   6a. A workflow with zero runs BETWEEN its landing and its first
+#      cron slot is silent (issue #25594: the 2026-12-09 five-workflow
+#      false positive).
+#   6b. The zero-runs boundary is inclusive: registered exactly
+#      period+grace ago pages, one hour less does not.
+#   6c. A failed registration query exits 1 (no false all-clear
+#      extends to the workflows-API read).
 #   7. A failed query exits 1 (a dead check never reports a false
 #      all-clear) and names the workflow that failed.
 #   8. Missing REPOSITORY exits 1 with the env-var error.
@@ -122,6 +129,12 @@ done
 # ============================================================================
 
 FIXTURE="$(mktemp)"
+# REGISTRY: the workflow-object registration table the fake gh answers
+# the .created_at query from (one "<file>=<registered-at>" line per
+# workflow; refresh_registry and registered_hours below build it). The
+# real check queries the workflows API for a runless workflow only
+# (issue #25594), so only the zero-runs cases read this table.
+REGISTRY="$(mktemp)"
 FAKE_GH="$(mktemp -d)/gh"
 mkdir -p "$(dirname "$FAKE_GH")"
 cat > "$FAKE_GH" << 'FAKE'
@@ -131,6 +144,7 @@ cat > "$FAKE_GH" << 'FAKE'
 # query-shape change in the script is caught as a failed query, not
 # silently satisfied.
 FIXTURE="${FIXTURE:?}"
+REGISTRY="${REGISTRY:?}"
 for arg in "$@"; do
   case "$arg" in
     repos/*/actions/workflows/*/runs*)
@@ -148,6 +162,25 @@ for arg in "$@"; do
       if [ "$val" = "EMPTY" ]; then
         # .workflow_runs[0].created_at // empty -> prints nothing
         exit 0
+      fi
+      echo "$val"
+      exit 0
+      ;;
+    # The workflow-object query (no /runs suffix): answers .created_at
+    # from the REGISTRY fixture, one "<file>=<registered-at>" line per
+    # workflow - the registration timestamp the zero-runs branch reads
+    # (issue #25594). A runless workflow with no REGISTRY line fails
+    # the query, the same loud failure shape as the runs fixture.
+    repos/*/actions/workflows/*)
+      file="${arg#*actions/workflows/}"
+      if [ ! -f "$REGISTRY" ]; then
+        echo "fake gh: registry fixture missing" >&2
+        exit 1
+      fi
+      val="$(grep "^${file}=" "$REGISTRY" | tail -1 | cut -d= -f2-)"
+      if [ -z "$val" ]; then
+        echo "fake gh: no registry entry for $file" >&2
+        exit 1
       fi
       echo "$val"
       exit 0
@@ -170,9 +203,29 @@ age_hours() {
 
 run_check() {
   ( cd "$REPO_ROOT" && REPOSITORY="kubestellar/console" \
-      GH="$FAKE_GH" FIXTURE="$FIXTURE" NOW="$NOW" \
+      GH="$FAKE_GH" FIXTURE="$FIXTURE" REGISTRY="$REGISTRY" NOW="$NOW" \
       bash scripts/scheduled_workflow_liveness.sh check 2>&1 )
 }
+
+# registered_hours <n> - the registration timestamp exactly <n> hours
+# before NOW, written into $REGISTRY for the zero-runs cases.
+registered_hours() {
+  date -u -d "$NOW -${1} hours" '+%Y-%m-%dT%H:%M:%SZ'
+}
+
+# refresh_registry - rebuild $REGISTRY so every watched workflow is
+# registered long before NOW (1000h: past every period+grace in the
+# table), the clean-slate default. Cases that age one workflow's
+# registration specifically append after a refresh.
+refresh_registry() {
+  : > "$REGISTRY"
+  while IFS=':' read -r wf_file wf_name period_h grace_h; do
+    [ -n "$wf_file" ] || continue
+    printf '%s=%s\n' "$wf_file" "$(registered_hours 1000)" >> "$REGISTRY"
+  done < <(sed -n '/^[[:space:]]*WATCHED_SCHED=/,/^EOF$/p' "$CHECK" \
+    | grep -E '^[a-z0-9][a-z0-9-]*\.yml:' )
+}
+refresh_registry
 
 # Clean-slate fixture: every watched workflow fresh (ages well under
 # every period). refresh_fixture rebuilds it for cases that age one
@@ -193,7 +246,7 @@ refresh_fixture() {
 # follows it automatically (a table edit without a fixture rebuild is
 # a failed query, which case 7 covers).
 refresh_fixture
-trap 'rm -f "$FIXTURE"; rm -rf "$(dirname "$FAKE_GH")"' EXIT
+trap 'rm -f "$FIXTURE" "$REGISTRY"; rm -rf "$(dirname "$FAKE_GH")"' EXIT
 
 # ============================================================================
 # Tests
@@ -278,18 +331,98 @@ else
 fi
 refresh_fixture
 
-# --- 6. Zero runs ever: late by definition with the note ------------------------------
+# --- 6. Zero runs ever past the first cron slot: late with the note -------------------
 
+# scorecard.yml: 168h period + 36h grace = 204h page deadline. The
+# registry default registers it 1000h before NOW, so a runless
+# scorecard is long past its first cron slot and pages.
+refresh_registry
 printf 'scorecard.yml=EMPTY\n' >> "$FIXTURE"
 OUT="$(run_check)"; RC=$?
 if [ "$RC" -eq 0 ] \
   && echo "$OUT" | grep -qF '`OpenSSF Scorecard` (`scorecard.yml`): **no runs found**' \
-  && echo "$OUT" | grep -qF 'never executed; expected only between its landing and its first cron'; then
-  pass "zero-runs workflow reported as no-runs-found with the landing note"
+  && echo "$OUT" | grep -qF 'no run through its first cron slot - limit 204h = 168h period + 36h grace'; then
+  pass "zero-runs workflow past its first cron slot pages with the registration note"
 else
   fail "zero-runs reporting" "rc=$RC, output: $(echo "$OUT" | grep scorecard | head -1)"
 fi
 refresh_fixture
+
+# --- 6a. Zero runs BETWEEN landing and first cron: silent (issue #25594) --------------
+
+# The 2026-12-09 false positive: five workflows landed the evening
+# before the patrol ran and were reported late with zero runs before
+# their first cron slot arrived. A workflow registered 5h before NOW
+# with a 24h+36h page deadline stays silent.
+refresh_registry
+printf 'scorecard.yml=%s\n' "$(registered_hours 5)" >> "$REGISTRY"
+printf 'scorecard.yml=EMPTY\n' >> "$FIXTURE"
+OUT="$(run_check)"; RC=$?
+if [ "$RC" -eq 0 ] && ! echo "$OUT" | grep -q 'scorecard'; then
+  pass "runless workflow inside its landing-to-first-cron window is silent"
+else
+  fail "landing-window silence" "rc=$RC, a workflow registered 5h ago (limit 204h) must not page: $(echo "$OUT" | grep scorecard | head -1)"
+fi
+refresh_fixture; refresh_registry
+
+# Same shape on the sub-daily end: an hourly workflow registered 1h
+# ago (limit 1h period + 1h grace = 2h) stays silent - the patrol that
+# filed the false positive ran 25 minutes before the daily monitor's
+# first cron slot, the exact same shape one scale down.
+refresh_registry
+printf 'route-smoke.yml=%s\n' "$(registered_hours 1)" >> "$REGISTRY"
+printf 'route-smoke.yml=EMPTY\n' >> "$FIXTURE"
+OUT="$(run_check)"; RC=$?
+if [ "$RC" -eq 0 ] && ! echo "$OUT" | grep -q 'route-smoke'; then
+  pass "runless hourly workflow registered inside its 2h window is silent"
+else
+  fail "hourly landing-window silence" "rc=$RC, output: $(echo "$OUT" | grep route-smoke | head -1)"
+fi
+refresh_fixture; refresh_registry
+
+# --- 6b. Zero runs past the window boundary: pages (the inclusive edge) ---------------
+
+# Registered exactly 204h ago (168h + 36h): the boundary is inclusive,
+# the same edge the has-runs branch draws.
+refresh_registry
+printf 'scorecard.yml=%s\n' "$(registered_hours 204)" >> "$REGISTRY"
+printf 'scorecard.yml=EMPTY\n' >> "$FIXTURE"
+OUT="$(run_check)"; RC=$?
+if [ "$RC" -eq 0 ] && echo "$OUT" | grep -q 'no run through its first cron slot - limit 204h'; then
+  pass "runless workflow at exactly period+grace after registration pages"
+else
+  fail "zero-runs boundary inclusive" "rc=$RC, expected scorecard page at 204h, got: $(echo "$OUT" | grep scorecard | head -1)"
+fi
+refresh_fixture; refresh_registry
+
+# Registered 203h ago (limit 204h): below the boundary, silent.
+refresh_registry
+printf 'scorecard.yml=%s\n' "$(registered_hours 203)" >> "$REGISTRY"
+printf 'scorecard.yml=EMPTY\n' >> "$FIXTURE"
+OUT="$(run_check)"; RC=$?
+if [ "$RC" -eq 0 ] && ! echo "$OUT" | grep -q 'scorecard'; then
+  pass "runless workflow at limit-1 after registration is silent"
+else
+  fail "zero-runs boundary exclusive below" "rc=$RC, scorecard must not page at 203h: $(echo "$OUT" | grep scorecard | head -1)"
+fi
+refresh_fixture; refresh_registry
+
+# --- 6c. A runless workflow whose registration query fails: exit 1, no all-clear -------
+
+# Point REGISTRY at a table with no entry for the runless workflow:
+# the fake gh exits 1 on the workflow-object query, which the script
+# must treat as fatal (the no-false-all-clear contract extends to the
+# registration read).
+: > "$REGISTRY"
+printf 'stale.yml=%s\n' "$(registered_hours 1)" > "$REGISTRY"
+printf 'scorecard.yml=EMPTY\n' >> "$FIXTURE"
+OUT="$(run_check)"; RC=$?
+if [ "$RC" -eq 1 ] && echo "$OUT" | grep -q 'gh api failed for workflow=scorecard.yml (registration)'; then
+  pass "failed registration query exits 1 and names the workflow"
+else
+  fail "failed registration query handling" "rc=$RC, output: $(echo "$OUT" | head -2 | tr '\n' ' ')"
+fi
+refresh_fixture; refresh_registry
 
 # --- 7. A failed query exits 1 and names the workflow ---------------------------------
 
@@ -307,7 +440,7 @@ refresh_fixture
 
 # --- 8. Missing REPOSITORY exits 1 ----------------------------------------------------
 
-OUT="$( cd "$REPO_ROOT" && GH="$FAKE_GH" FIXTURE="$FIXTURE" NOW="$NOW" \
+OUT="$( cd "$REPO_ROOT" && GH="$FAKE_GH" FIXTURE="$FIXTURE" REGISTRY="$REGISTRY" NOW="$NOW" \
   bash scripts/scheduled_workflow_liveness.sh check 2>&1 )"; RC=$?
 if [ "$RC" -eq 1 ] && echo "$OUT" | grep -q 'missing required env var REPOSITORY'; then
   pass "missing REPOSITORY exits 1 with the env-var error"
@@ -367,7 +500,7 @@ cp "${REPO_ROOT}/scripts/lib_md_escape.sh" "$HOSTILE/scripts/lib_md_escape.sh"
 sed -i 's|route-smoke.yml:Route & Modal Smoke Test:1:1|route-smoke.yml:ev`il[n](evil.example)<b>:1:1|' \
   "$HOSTILE/scripts/scheduled_workflow_liveness.sh"
 refresh_fixture; printf 'route-smoke.yml=%s\n' "$(age_hours 5)" >> "$FIXTURE"
-OUT="$( cd "$HOSTILE" && REPOSITORY="kubestellar/console" GH="$FAKE_GH" FIXTURE="$FIXTURE" NOW="$NOW" \
+OUT="$( cd "$HOSTILE" && REPOSITORY="kubestellar/console" GH="$FAKE_GH" FIXTURE="$FIXTURE" REGISTRY="$REGISTRY" NOW="$NOW" \
   bash scripts/scheduled_workflow_liveness.sh check 2>&1 )"
 if echo "$OUT" | grep -q 'ev&#96;il&#91;n&#93;(evil.example)&lt;b&gt;' \
   && ! echo "$OUT" | grep -qF '`[n]'; then
