@@ -48,6 +48,7 @@ import {
   pageRunCount,
   RUNS_JQ,
   MAX_BUFFER_BYTES,
+  MAX_PAGES,
   PER_PAGE,
   DEFAULT_LOOKBACK_HOURS,
   PAGE_RUNS_PREFIX,
@@ -386,8 +387,8 @@ function fullPage(pageIndex, windowTotal) {
   return lines.join('\n') + '\n'
 }
 
-function tenFullPages(windowTotal) {
-  return Array.from({ length: 10 }, (_, i) =>
+function capFullPages(windowTotal) {
+  return Array.from({ length: MAX_PAGES }, (_, i) =>
     fullPage(i, i === 0 ? windowTotal : undefined),
   )
 }
@@ -395,14 +396,15 @@ function tenFullPages(windowTotal) {
 test('CLI list-runs: a cap-exhausted walk with a larger window total exits 1 naming both numbers', () => {
   const dir = mkdtempSync(join(tmpdir(), 'patrol-cli-cap-'))
   try {
-    // 10 full pages fetched (1000 runs) but the API's total_count for
-    // the same window query is 1247: the cap truncated the window and
-    // the mode must fail loudly with both totals instead of reporting
-    // the newest 1000 runs as the whole burst (tap #905's
-    // capped-and-truncated arm; the #846 page-ceiling class one tier
-    // up). The pristine mode exits 0 with 1000 TSV lines - verified by
-    // running this fixture against the pre-fix script.
-    const { gh } = makeFakeGh(dir, tenFullPages(1247))
+    // MAX_PAGES full pages fetched (MAX_PAGES x PER_PAGE runs) but the
+    // API's total_count for the same window query is larger: the cap
+    // truncated the window and the mode must fail loudly with both
+    // totals instead of reporting the newest MAX_PAGES x PER_PAGE runs
+    // as the whole burst (tap #905's capped-and-truncated arm; the
+    // #846 page-ceiling class one tier up). The pristine mode exits 0
+    // with the full run count - verified by running this fixture
+    // against the pre-fix script.
+    const { gh } = makeFakeGh(dir, capFullPages(MAX_PAGES * PER_PAGE + 247))
     const r = runCli(['list-runs'], {
       REPOSITORY: 'kubestellar/console',
       GH: gh,
@@ -410,22 +412,25 @@ test('CLI list-runs: a cap-exhausted walk with a larger window total exits 1 nam
     })
     assert.equal(r.code, 1)
     assert.match(r.out, /page cap truncated the window/)
-    assert.match(r.out, /the API reports 1247/)
-    assert.match(r.out, /fetched only 1000/)
+    assert.match(r.out, new RegExp(`the API reports ${MAX_PAGES * PER_PAGE + 247}`))
+    assert.match(r.out, new RegExp(`fetched only ${MAX_PAGES * PER_PAGE}`))
     assert.match(r.out, /raise MAX_PAGES/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 })
 
-test('CLI list-runs: the exact boundary (window total 1000) reports in full and exits 0', () => {
+test('CLI list-runs: the exact boundary (window total == cap) reports in full and exits 0', () => {
   const dir = mkdtempSync(join(tmpdir(), 'patrol-cli-boundary-'))
   try {
-    // The cap-exhausted walk fetched exactly the whole window: 10 full
-    // pages and total_count 1000. The guard must not false-alarm on
-    // the boundary - the patrol reports the full 1000-run window and
-    // exits 0 (tap #905's capped-and-complete arm).
-    const { gh } = makeFakeGh(dir, tenFullPages(1000))
+    // The cap-exhausted walk fetched exactly the whole window:
+    // MAX_PAGES full pages and total_count MAX_PAGES x PER_PAGE. The
+    // guard must not false-alarm on the boundary - the patrol reports
+    // the full window and exits 0 (tap #905's capped-and-complete
+    // arm). The 2026-12-09 08:27Z live run hit this boundary class in
+    // reverse: 1092 in-window runs against the then-10-page cap, the
+    // red that raised MAX_PAGES to 30 in the first place.
+    const { gh } = makeFakeGh(dir, capFullPages(MAX_PAGES * PER_PAGE))
     const r = runCli(['list-runs'], {
       REPOSITORY: 'kubestellar/console',
       GH: gh,
@@ -433,16 +438,18 @@ test('CLI list-runs: the exact boundary (window total 1000) reports in full and 
     })
     assert.equal(r.code, 0)
     const lines = r.out.trim().split('\n')
-    assert.equal(lines.length, 1000)
+    assert.equal(lines.length, MAX_PAGES * PER_PAGE)
     // the OLDEST run of the LAST fetched page survives: it is exactly
     // the run a silent cap would drop first (fixture line must match
-    // fullPage's construction: run 100999, created 99s + 9s before NOW)
-    const oldestId = 100000 + 9 * PER_PAGE + PER_PAGE - 1
+    // fullPage's construction: last run of page MAX_PAGES-1)
+    const oldestId = 100000 + (MAX_PAGES - 1) * PER_PAGE + PER_PAGE - 1
     const oldestCreated = new Date(
-      NOW.getTime() - (PER_PAGE - 1) * 1000 - 9 * 1000,
+      NOW.getTime() - (PER_PAGE - 1) * 1000 - (MAX_PAGES - 1) * 1000,
     ).toISOString()
     assert.ok(
-      lines.includes(`${oldestId}\tHold Issue Guard\t${oldestCreated}\tbr-9-${PER_PAGE - 1}`),
+      lines.includes(
+        `${oldestId}\tHold Issue Guard\t${oldestCreated}\tbr-${MAX_PAGES - 1}-${PER_PAGE - 1}`,
+      ),
     )
     assert.ok(!/# window_total|# page_runs/.test(r.out))
   } finally {
@@ -457,7 +464,7 @@ test('CLI list-runs: a capped walk with no total_count to verify against fails a
     // against the fetched total: the walk is reported unverified rather
     // than assumed complete, so no silent path remains either way (tap
     // #905's unverified-capped arm).
-    const { gh } = makeFakeGh(dir, tenFullPages(undefined))
+    const { gh } = makeFakeGh(dir, capFullPages(undefined))
     const r = runCli(['list-runs'], {
       REPOSITORY: 'kubestellar/console',
       GH: gh,
@@ -466,6 +473,52 @@ test('CLI list-runs: a capped walk with no total_count to verify against fails a
     assert.equal(r.code, 1)
     assert.match(r.out, /page cap reached/)
     assert.match(r.out, /no window total to verify against/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI list-runs: the 2026-12-09 live window (1092 runs, old cap 1000) reports in full and exits 0', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cli-live-window-'))
+  try {
+    // Red-first for the cap raise itself: the window that reddened the
+    // 2026-12-09 08:27Z patrol run was 1092 startup_failure runs (the
+    // API's total_count for the 26h lookback), 92 past the old 10-page
+    // cap of 1000. Against MAX_PAGES = 10 this fixture exits 1 with
+    // the truncation diagnostic; against the raised cap it walks 11
+    // pages (10 full + 1 partial of 92) and reports all 1092 runs.
+    const pages = capFullPages(1092)
+    // append the partial 11th page: 92 runs, no window-total marker
+    // (only page 1 carries it), raw page count 92 < PER_PAGE so the
+    // walk terminates on the partial page.
+    const partial = []
+    for (let i = 0; i < 92; i++) {
+      const runId = 100000 + MAX_PAGES * PER_PAGE + i
+      const created = new Date(
+        NOW.getTime() - i * 1000 - MAX_PAGES * 1000,
+      ).toISOString()
+      partial.push([runId, 'Hold Issue Guard', created, `br-${MAX_PAGES}-${i}`].join('\t'))
+    }
+    pages.push('# page_runs 92\n' + partial.join('\n') + '\n')
+    const { gh } = makeFakeGh(dir, pages)
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: NOW.toISOString(),
+    })
+    assert.equal(r.code, 0)
+    const lines = r.out.trim().split('\n')
+    assert.equal(lines.length, 1092)
+    // the oldest run of the partial 11th page survives: it is the run
+    // the old cap dropped (the burst-duration evidence the patrol
+    // exists to keep).
+    const oldestId = 100000 + MAX_PAGES * PER_PAGE + 91
+    const oldestCreated = new Date(
+      NOW.getTime() - 91 * 1000 - MAX_PAGES * 1000,
+    ).toISOString()
+    assert.ok(
+      lines.includes(`${oldestId}\tHold Issue Guard\t${oldestCreated}\tbr-${MAX_PAGES}-91`),
+    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

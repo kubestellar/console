@@ -39,8 +39,18 @@ export const PER_PAGE = 100
  * Sanity cap on pagination so a pathological result set cannot loop a
  * scheduled job forever (the 2026-12-04/05 burst put 1000+ runs in this
  * repository alone: 583 Hold Issue Guard failures on Dec 4 by itself).
+ *
+ * 30 pages x 100 runs = 3000: the cap's job is still to bound a
+ * pathological walk, but it must sit above the largest real burst
+ * window this repository has produced, or the patrol reds on exactly
+ * the burst it exists to size. The 2026-12-09 08:27Z patrol run was
+ * the first to exceed the old 10-page cap: 1092 in-window runs (Dec 8
+ * alone fired 1074; every sibling repo stayed under 130, so console's
+ * PR traffic drives the scale). 3000 covers that window with ~2.7x
+ * headroom while remaining a finite bound; a window that someday
+ * exceeds it still fails loudly per the cap-exhaustion contract below.
  */
-export const MAX_PAGES = 10
+export const MAX_PAGES = 30
 
 /**
  * Default lookback window in hours: slightly more than a day so a
