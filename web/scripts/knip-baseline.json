@@ -1,10 +1,6 @@
 {
-  "count": 36,
+  "count": 35,
   "findings": [
-    {
-      "finding": "file:e2e-pipeline-test.ts",
-      "reason": "standalone manual pipeline exercise (Playwright-driven feedback-modal round trip); run by hand, not part of any bundle"
-    },
     {
       "finding": "file:src/components/agent/index.ts",
       "reason": "superseded barrel: no importer deep-imports through it (components import members directly); retained in baseline pending the follow-up removal decision on #25539"
