@@ -116,7 +116,15 @@ burst" (label `workflow-failure`). On a clean window it posts the
 all-clear comment the tracker's close condition waits for — the patrol
 deliberately does not close the issue itself, so ending an incident
 stays a human act. A failed query reds the patrol's own job rather than
-reporting a false all-clear. The same patrol shape runs in every sibling
+reporting a false all-clear. A cap-exhausted walk (the 10-page x
+100-run pagination cap cannot cover the whole window) is also fatal,
+never silent: the script compares the fetched total against the API's
+own `total_count` for the same window query and exits 1 naming both
+numbers (homebrew-tap #905's contract, the #25472 class's page-cap
+variant), so re-run with a narrower `LOOKBACK_HOURS` or raise
+`MAX_PAGES` after triage — while the cap is left as-is, treat the
+burst as real and likely larger than the last filed issue says. The
+same patrol shape runs in every sibling
 repository (console-kb, homebrew-tap, console-marketplace,
 kubestellar-mcp). Its own liveness is watched: the
 `scheduled-workflow-liveness.yml` watch table carries
