@@ -93,3 +93,16 @@ describe('BaseModal safety behavior', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
+
+  it('marks the backdrop layers as presentation so the dialog is the only landmark surface', () => {
+    render(<SimpleModalHarness onClose={vi.fn()} />)
+
+    const dialog = screen.getByRole('dialog')
+    // The dialog's ancestors up to body are the backdrop layers; none may
+    // carry a second dialog/menu role that would shadow the real one.
+    let el: HTMLElement | null = dialog.parentElement
+    while (el && el !== document.body) {
+      expect(el.getAttribute('role')).toBe('presentation')
+      el = el.parentElement
+    }
+  })

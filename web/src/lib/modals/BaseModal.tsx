@@ -161,11 +161,13 @@ export function BaseModal({
   return createPortal(
     <div
       ref={backdropRef}
+      role="presentation"
       className="fixed inset-0 bg-black/60 backdrop-blur-xs z-modal isolate p-4 overflow-y-auto overscroll-contain"
       onMouseDown={handleBackdropMouseDown}
       onClick={handleBackdropClick}
     >
       <div
+        role="presentation"
         className="min-h-full flex items-start justify-center py-4 sm:items-center"
         onMouseDown={handleBackdropMouseDown}
         onClick={handleBackdropClick}
