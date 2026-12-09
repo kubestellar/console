@@ -7,7 +7,8 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '../../../../lib/cn'
 import type { ClusterResourceTreeProps, TreeLens } from './types'
 import { TREE_MAX_VISIBLE_NODES, TREE_MAX_VISIBLE_NAMESPACES } from './types'
-import { DeploymentIssuesBranch, PodIssuesBranch, StorageBranch, NetworkBranch, treeRowKeyboardProps } from './ClusterResourceTreeBranches'
+import { DeploymentIssuesBranch, PodIssuesBranch, StorageBranch, NetworkBranch } from './ClusterResourceTreeBranches'
+import { treeRowKeyboardProps } from '../clickableRowKeyboardProps.tree'
 
 export type { ClusterResourceTreeProps } from './types'
 

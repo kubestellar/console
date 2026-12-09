@@ -1,29 +1,10 @@
 import { ChevronRight, ChevronDown, Network, HardDrive, AlertTriangle, XCircle } from 'lucide-react'
 import { StatusBadge } from '../../../ui/StatusBadge'
 import { useTranslation } from 'react-i18next'
-import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { Service, PodIssue, Deployment, PVC } from '../../../../hooks/useMCP'
 import type { TreeLens, ClusterResourceTreeProps } from './types'
 import { TREE_MAX_VISIBLE_POD_ISSUES, TREE_MAX_VISIBLE_PVCS, TREE_MAX_VISIBLE_SERVICES } from './types'
-
-/**
- * Keyboard activation + focus wiring for the clickable div rows and section
- * headers this tree renders (#25614/#25618): without it the rows cannot be
- * focused via Tab or activated via Enter/Space.
- */
-export function treeRowKeyboardProps(onActivate: () => void, ariaExpanded?: boolean) {
-  return {
-    role: 'button' as const,
-    tabIndex: 0,
-    'aria-expanded': ariaExpanded,
-    onKeyDown: (e: ReactKeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault()
-        onActivate()
-      }
-    },
-  }
-}
+import { treeRowKeyboardProps } from '../clickableRowKeyboardProps.tree'
 
 interface DeploymentIssuesBranchProps {
   activeLens: TreeLens
