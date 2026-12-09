@@ -19,6 +19,7 @@ import { CardSearch, useCardSearch } from '../../ui/CardSearch'
 import { CardControls, type SortDirection } from '../../ui/CardControls'
 import { usePagination, Pagination } from '../../ui/Pagination'
 import { useTranslation } from 'react-i18next'
+import { clickableCellKeyboardProps } from '../../../lib/cards/clickableCellKeyboardProps'
 
 type SortKey = keyof Pick<LeaderboardRow, 'score' | 'throughputPerGpu' | 'ttftP50Ms' | 'tpotP50Ms' | 'p99LatencyMs' | 'llmdAdvantage'>
 
@@ -155,7 +156,10 @@ export function HardwareLeaderboard() {
               {COLUMNS.map(col => (
                 <th
                   key={col.key}
+                  scope="col"
+                  aria-sort={sortKey === col.key ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
                   onClick={() => toggleSort(col.key)}
+                  {...clickableCellKeyboardProps(() => toggleSort(col.key))}
                   className={`text-right py-2 px-2 text-muted-foreground font-medium cursor-pointer hover:text-white transition-colors ${col.width}`}
                 >
                   <div className="flex items-center justify-end gap-1">

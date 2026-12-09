@@ -55,7 +55,10 @@ export function PremiumNode({ node, uniqueId, isSelected, onClick }: PremiumNode
   return (
     <motion.g
       className="cursor-pointer"
+      role="button"
+      tabIndex={0}
       onClick={onClick}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } }}
       initial={{ scale: 0, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
       transition={{ duration: 0.5, delay: 0.1 }}
@@ -266,7 +269,10 @@ export function HorseshoeNode({ node, uniqueId, isSelected, onClick }: Horseshoe
   return (
     <motion.g
       className="cursor-pointer"
+      role="button"
+      tabIndex={0}
       onClick={onClick}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } }}
       initial={{ scale: 0, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
       transition={{ duration: 0.5, delay: 0.1 }}
