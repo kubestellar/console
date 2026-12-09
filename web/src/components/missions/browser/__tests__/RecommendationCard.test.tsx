@@ -171,3 +171,29 @@ describe('RecommendationCard', () => {
     expect(container.firstChild).toHaveClass('flex')
   })
 })
+
+describe('RecommendationCard keyboard activation', () => {
+  it('exposes the card as a focusable button activated by Enter and Space', async () => {
+    const user = userEvent.setup()
+    const onSelect = vi.fn()
+    const onImport = vi.fn()
+
+    render(
+      <RecommendationCard
+        match={mockMatch}
+        onSelect={onSelect}
+        onImport={onImport}
+      />,
+    )
+
+    const card = screen.getByRole('button', { name: /Install Prometheus/ })
+    expect(card.tabIndex).toBe(0)
+
+    await user.keyboard('{Tab}')
+    await user.keyboard('{Enter}')
+    expect(onSelect).toHaveBeenCalledOnce()
+
+    await user.keyboard(' ')
+    expect(onSelect).toHaveBeenCalledTimes(2)
+  })
+})

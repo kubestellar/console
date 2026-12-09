@@ -11,6 +11,7 @@ import { StatusBadge } from '../ui/StatusBadge'
 import { useToast } from '../ui/Toast'
 import { UI_FEEDBACK_TIMEOUT_MS } from '../../lib/constants/network'
 import type { MissionExport } from '../../lib/missions/types'
+import { clickableCardKeyboardProps } from '../../lib/cards/clickableCardKeyboardProps'
 
 const TYPE_COLORS: Record<string, { bg: string; color: string }> = {
   troubleshoot: { bg: 'bg-orange-500/15', color: 'text-orange-400' },
@@ -89,6 +90,7 @@ export function FixerCard({ mission, onImport, onSelect, onCopyLink, compact }: 
       <div
         className="flex items-center gap-3 px-3 py-2 rounded-lg border border-border bg-card hover:border-purple-500/30 transition-all cursor-pointer group"
         onClick={onSelect}
+        {...clickableCardKeyboardProps(onSelect)}
       >
         <span className={cn('shrink-0 px-1.5 py-0.5 text-2xs font-medium rounded-full', typeStyle.bg, typeStyle.color)}>
           {mission.type}
@@ -118,6 +120,7 @@ export function FixerCard({ mission, onImport, onSelect, onCopyLink, compact }: 
     <div
       className="flex flex-col p-3 rounded-lg border border-border bg-card hover:border-purple-500/30 transition-colors cursor-pointer group"
       onClick={onSelect}
+      {...clickableCardKeyboardProps(onSelect)}
     >
       <div className="flex items-start justify-between gap-2 mb-2">
         <h4 className="text-sm font-medium text-foreground line-clamp-1 group-hover:text-purple-400 transition-colors">
