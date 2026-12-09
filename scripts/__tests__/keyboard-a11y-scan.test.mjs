@@ -79,6 +79,37 @@ test('scanSource honours an onKeyDown that lives on a different line from onClic
   assert.deepEqual(scanSource(src), []);
 });
 
+test('scanSource honours role/tabIndex/onKeyDown wired through a conditional spread object', () => {
+  // The repo's established conditional idiom (CardListItem, StatBlock): the
+  // keyboard wiring lives in object-property form inside a spread, which the
+  // `=`-anchored patterns never matched (kubestellar/console#25614).
+  const src = [
+    '<div',
+    '  onClick={handleClick}',
+    '  {...(handleClick ? {',
+    "    role: 'button' as const,",
+    '    tabIndex: 0,',
+    "    onKeyDown: (e) => { if (e.key === 'Enter') handleClick() } } : {})}",
+    '>',
+  ].join('\n');
+  assert.deepEqual(scanSource(src), []);
+});
+
+test('scanSource does not blame an outer tag for an onClick nested in an attribute value', () => {
+  // CardControlsRow usage sites: the onClick belongs to the <button> inside
+  // the extra={...} expression; the nested tag is scanned on its own.
+  const src = [
+    '<CardControlsRow',
+    '  extra={(',
+    '    <button onClick={() => setHideCompleted(!hideCompleted)}>',
+    '      Hide done',
+    '    </button>',
+    '  )}',
+    '/>',
+  ].join('\n');
+  assert.deepEqual(scanSource(src), []);
+});
+
 test('scanSource skips aria-hidden="true" elements such as modal backdrops', () => {
   const src = '<div onClick={close} aria-hidden="true" className="fixed inset-0" />';
   assert.deepEqual(scanSource(src), []);
@@ -111,6 +142,33 @@ test('scanSource flags a non-button custom component with onClick but no key han
   const findings = scanSource(src);
   assert.deepEqual(kinds(findings), [FINDING_KIND.CLICK_NO_KEY]);
   assert.equal(findings[0].tag, 'Card');
+});
+
+test('scanSource still flags a direct onClick when the same tag also nests one in an attribute value', () => {
+  // The nested-expression suppression must not hide the outer tag's own
+  // unwired onClick: first non-nested occurrence decides.
+  const src = [
+    '<div',
+    '  onClick={activate}',
+    '  extra={<button onClick={() => inner()}>inner</button>}',
+    '>',
+    '</div>',
+  ].join('\n');
+  const findings = scanSource(src);
+  assert.deepEqual(kinds(findings).sort(), [FINDING_KIND.CLICK_NO_KEY, FINDING_KIND.DIV_NO_ROLE].sort());
+  assert.equal(findings[0].tag, 'div');
+});
+
+test('scanSource still flags a spread object that wires only role without a key handler', () => {
+  // Object-property form counts as wiring only when BOTH role/tabIndex and
+  // a key handler are present; a role-only spread still leaves click-no-key.
+  const src = [
+    '<div',
+    '  onClick={handleClick}',
+    "  {...(cond ? { role: 'button', tabIndex: 0 } : {})}",
+    '>',
+  ].join('\n');
+  assert.deepEqual(kinds(scanSource(src)), [FINDING_KIND.CLICK_NO_KEY]);
 });
 
 test('scanSource reports the line of the onClick attribute, not of the tag start', () => {
@@ -147,4 +205,30 @@ test('formatFindings renders each kind under its own heading and truncates to ma
 
 test('formatFindings returns an empty string when there are no findings', () => {
   assert.equal(formatFindings([]), '');
+});
+
+test('scanSource honours a keyboard-wiring helper spread', () => {
+  // Helpers named *KeyboardProps return role/tabIndex/onKeyDown by contract
+  // (the clickableRowKeyboardProps idiom from #25618); the spread wires the
+  // tag the same way an inline onKeyDown would.
+  const src = [
+    '<div',
+    '  onClick={() => drillToNamespace(cluster, ns)}',
+    '  {...clickableRowKeyboardProps(() => drillToNamespace(cluster, ns))}',
+    '>',
+  ].join('\n');
+  assert.deepEqual(scanSource(src), []);
+});
+
+test('scanSource still flags an onClick when the helper spread is conditional and absent', () => {
+  // The helper pattern only clears a tag that actually spreads the helper;
+  // a conditional expression that does not match it still reports.
+  const src = [
+    '<div',
+    '  onClick={activate}',
+    '  {...(cond ? someOtherProps : {})}',
+    '>',
+  ].join('\n');
+  const findings = scanSource(src);
+  assert.deepEqual(kinds(findings).sort(), [FINDING_KIND.CLICK_NO_KEY, FINDING_KIND.DIV_NO_ROLE].sort());
 });
