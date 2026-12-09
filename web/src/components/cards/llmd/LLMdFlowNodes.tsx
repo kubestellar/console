@@ -61,7 +61,9 @@ export function PremiumNode({ id, label, metrics, nodeColor, isSelected, onClick
   return (
     <motion.g
       className="cursor-pointer"
+      {...(onClick ? { role: 'button' as const, tabIndex: 0 } : {})}
       onClick={onClick}
+      onKeyDown={(e) => { if (onClick && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick() } }}
       initial={{ scale: 0, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
       transition={{ duration: 0.5, delay: 0.1 }}

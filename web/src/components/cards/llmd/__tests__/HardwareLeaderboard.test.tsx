@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi } from 'vitest'
-import { render } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 
 vi.mock('../../../../lib/demoMode', () => ({
   isDemoMode: () => true, getDemoMode: () => true, isNetlifyDeployment: false,
@@ -60,5 +60,14 @@ describe('HardwareLeaderboard', () => {
   it('renders without crashing', () => {
     const { container } = render(<HardwareLeaderboard />)
     expect(container).toBeTruthy()
+  })
+
+  it('exposes sortable column headers as focusable buttons with aria-sort', () => {
+    render(<HardwareLeaderboard />)
+    const header = screen.getByRole('button', { name: /Throughput\/GPU/i })
+    expect(header.tabIndex).toBe(0)
+    expect(header.getAttribute('aria-sort')).toBe('none')
+    fireEvent.keyDown(header, { key: 'Enter' })
+    expect(header.getAttribute('aria-sort')).toBe('ascending')
   })
 })

@@ -13,6 +13,7 @@ import { Acronym } from './shared/PortalTooltip'
 import { useTranslation } from 'react-i18next'
 import { UI_FEEDBACK_TIMEOUT_MS } from '../../../lib/constants/network'
 import { copyToClipboard } from '../../../lib/clipboard'
+import { clickableCardKeyboardProps } from '../../../lib/cards/clickableCardKeyboardProps'
 
 const CATEGORY_ICONS = {
   scheduling: Zap,
@@ -42,6 +43,7 @@ function PresetCard({ preset, isSelected, onSelect }: PresetCardProps) {
         isSelected ? 'ring-2 ring-white/30' : 'hover:border-white/20'
       }`}
       onClick={onSelect}
+      {...clickableCardKeyboardProps(onSelect)}
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
     >

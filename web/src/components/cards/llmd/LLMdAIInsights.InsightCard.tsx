@@ -2,6 +2,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Lightbulb, AlertTriangle, TrendingUp, Gauge, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { AIInsight } from '../../../lib/llmd/mockData'
+import { clickableCardKeyboardProps } from '../../../lib/cards/clickableCardKeyboardProps'
 
 const INSIGHT_ICONS = {
   optimization: Lightbulb,
@@ -29,6 +30,8 @@ export function InsightCard({ insight, isExpanded, onToggle }: InsightCardProps)
     <motion.div
       className={`${colors.bg} ${colors.border} border rounded-lg overflow-hidden cursor-pointer`}
       onClick={onToggle}
+      {...clickableCardKeyboardProps(onToggle)}
+      aria-expanded={isExpanded}
       layout
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
