@@ -9,6 +9,7 @@ import { TOUCH_TARGET_SIZE_CLASS } from '../../../lib/constants/ui'
 import { ClusterBadge } from '../../ui/ClusterBadge'
 import { useTranslation } from 'react-i18next'
 import type { Violation, PolicySpec } from './usePolicyDrillDown'
+import { clickableRowKeyboardProps } from './clickableRowKeyboardProps'
 
 export type TabType = 'overview' | 'violations' | 'spec' | 'ai'
 
@@ -169,6 +170,7 @@ export function ViolationRow({ violation, onClick }: ViolationRowProps) {
   return (
     <div
       onClick={onClick}
+      {...(isClickable ? clickableRowKeyboardProps(onClick) : {})}
       className={cn(
         'flex items-start gap-3 p-3 rounded-lg border border-red-500/30 bg-red-500/10',
         isClickable && 'cursor-pointer hover:bg-red-500/20 transition-colors'

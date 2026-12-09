@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '../../../../lib/cn'
 import { getHealthStatusStyle } from './helpers'
 import type { ArgoResourcesTabProps } from './types'
+import { clickableRowKeyboardProps } from '../clickableRowKeyboardProps'
 
 export function ArgoResourcesTab({ resourcesLoading, appResources, onResourceClick }: ArgoResourcesTabProps) {
   const { t } = useTranslation()
@@ -24,6 +25,7 @@ export function ArgoResourcesTab({ resourcesLoading, appResources, onResourceCli
             <div
               key={`${resource.kind}-${resource.name}-${i}`}
               onClick={() => onResourceClick(resource)}
+              {...clickableRowKeyboardProps(() => onResourceClick(resource))}
               className="flex items-center justify-between p-3 rounded-lg border border-border bg-card/50 hover:bg-card/80 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-3">

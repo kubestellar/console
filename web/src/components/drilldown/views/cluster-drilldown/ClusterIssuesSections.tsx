@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { DeploymentIssue, PodIssue } from "../../../../hooks/useMCP";
 import { StatusBadge } from "../../../ui/StatusBadge";
+import { clickableRowKeyboardProps } from '../clickableRowKeyboardProps'
 
 interface ClusterIssuesSectionProps {
   podIssues: PodIssue[];
@@ -53,6 +54,14 @@ export function ClusterIssuesSection({
                     { ...issue },
                   )
                 }
+                {...clickableRowKeyboardProps(() =>
+                  onDrillToPod(
+                    effectiveClusterName,
+                    issue.namespace,
+                    issue.name,
+                    { ...issue },
+                  )
+                )}
                 className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 cursor-pointer hover:bg-red-500/20 transition-colors"
               >
                 <div className="flex items-center justify-between">
@@ -95,6 +104,9 @@ export function ClusterIssuesSection({
                 onClick={() =>
                   onDrillToNamespace(effectiveClusterName, issue.namespace)
                 }
+                {...clickableRowKeyboardProps(() =>
+                  onDrillToNamespace(effectiveClusterName, issue.namespace)
+                )}
                 className="p-3 rounded-lg bg-orange-500/10 border border-orange-500/20 cursor-pointer hover:bg-orange-500/20 transition-colors"
               >
                 <div className="flex items-center justify-between">

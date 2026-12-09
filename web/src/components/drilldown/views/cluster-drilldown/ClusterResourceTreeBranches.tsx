@@ -1,9 +1,29 @@
 import { ChevronRight, ChevronDown, Network, HardDrive, AlertTriangle, XCircle } from 'lucide-react'
 import { StatusBadge } from '../../../ui/StatusBadge'
 import { useTranslation } from 'react-i18next'
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { Service, PodIssue, Deployment, PVC } from '../../../../hooks/useMCP'
 import type { TreeLens, ClusterResourceTreeProps } from './types'
 import { TREE_MAX_VISIBLE_POD_ISSUES, TREE_MAX_VISIBLE_PVCS, TREE_MAX_VISIBLE_SERVICES } from './types'
+
+/**
+ * Keyboard activation + focus wiring for the clickable div rows and section
+ * headers this tree renders (#25614/#25618): without it the rows cannot be
+ * focused via Tab or activated via Enter/Space.
+ */
+export function treeRowKeyboardProps(onActivate: () => void, ariaExpanded?: boolean) {
+  return {
+    role: 'button' as const,
+    tabIndex: 0,
+    'aria-expanded': ariaExpanded,
+    onKeyDown: (e: ReactKeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        onActivate()
+      }
+    },
+  }
+}
 
 interface DeploymentIssuesBranchProps {
   activeLens: TreeLens
@@ -22,6 +42,7 @@ export function DeploymentIssuesBranch({ activeLens, issueCounts, expandedSectio
     <div>
       <div
         onClick={() => toggleSection('deployment-issues')}
+        {...treeRowKeyboardProps(() => toggleSection('deployment-issues'), expandedSections.has('deployment-issues'))}
         className="flex items-center gap-2 p-2 rounded-lg hover:bg-secondary/50 cursor-pointer"
       >
         {expandedSections.has('deployment-issues') ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -38,6 +59,7 @@ export function DeploymentIssuesBranch({ activeLens, issueCounts, expandedSectio
             <div
               key={i}
               onClick={() => drillToNamespace(effectiveClusterName, dep.namespace)}
+              {...treeRowKeyboardProps(() => drillToNamespace(effectiveClusterName, dep.namespace))}
               className="flex items-center gap-2 p-2 rounded-lg hover:bg-secondary/50 cursor-pointer group"
             >
               <XCircle className="w-3 h-3 text-orange-400" />
@@ -70,6 +92,7 @@ export function PodIssuesBranch({ activeLens, issueCounts, expandedSections, tog
     <div>
       <div
         onClick={() => toggleSection('pod-issues')}
+        {...treeRowKeyboardProps(() => toggleSection('pod-issues'), expandedSections.has('pod-issues'))}
         className="flex items-center gap-2 p-2 rounded-lg hover:bg-secondary/50 cursor-pointer"
       >
         {expandedSections.has('pod-issues') ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -86,6 +109,7 @@ export function PodIssuesBranch({ activeLens, issueCounts, expandedSections, tog
             <div
               key={i}
               onClick={() => drillToPod(effectiveClusterName, issue.namespace, issue.name, { ...issue })}
+              {...treeRowKeyboardProps(() => drillToPod(effectiveClusterName, issue.namespace, issue.name, { ...issue }))}
               className="flex items-center gap-2 p-2 rounded-lg hover:bg-secondary/50 cursor-pointer group"
             >
               <XCircle className="w-3 h-3 text-red-400" />
@@ -125,6 +149,7 @@ export function StorageBranch({ activeLens, issueCounts, expandedSections, toggl
     <div>
       <div
         onClick={() => toggleSection('storage')}
+        {...treeRowKeyboardProps(() => toggleSection('storage'), expandedSections.has('storage'))}
         className="flex items-center gap-2 p-2 rounded-lg hover:bg-secondary/50 cursor-pointer"
       >
         {expandedSections.has('storage') ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -144,6 +169,7 @@ export function StorageBranch({ activeLens, issueCounts, expandedSections, toggl
             <div
               key={i}
               onClick={() => drillToNamespace(effectiveClusterName, pvc.namespace)}
+              {...treeRowKeyboardProps(() => drillToNamespace(effectiveClusterName, pvc.namespace))}
               className="flex items-center gap-2 p-2 rounded-lg hover:bg-secondary/50 cursor-pointer group"
             >
               <div className={`w-2 h-2 rounded-full ${pvc.status === 'Bound' ? 'bg-green-400' : 'bg-yellow-400'}`} />
@@ -185,6 +211,7 @@ export function NetworkBranch({ activeLens, expandedSections, toggleSection, fil
     <div>
       <div
         onClick={() => toggleSection('network')}
+        {...treeRowKeyboardProps(() => toggleSection('network'), expandedSections.has('network'))}
         className="flex items-center gap-2 p-2 rounded-lg hover:bg-secondary/50 cursor-pointer"
       >
         {expandedSections.has('network') ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -199,6 +226,7 @@ export function NetworkBranch({ activeLens, expandedSections, toggleSection, fil
             <div
               key={i}
               onClick={() => drillToNamespace(effectiveClusterName, svc.namespace)}
+              {...treeRowKeyboardProps(() => drillToNamespace(effectiveClusterName, svc.namespace))}
               className="flex items-center gap-2 p-2 rounded-lg hover:bg-secondary/50 cursor-pointer group"
             >
               <Network className="w-3 h-3 text-blue-400" />

@@ -5,6 +5,7 @@ import { ClusterBadge } from '../../ui/ClusterBadge'
 import { cn } from '../../../lib/cn'
 import { SERVICE_HEALTH_DOT_CLASSES, SERVICE_HEALTH_LABELS, type ServiceHealthStatus } from '../../../lib/services/serviceHealth'
 import type { ServiceTabType, ServiceEndpointAddress } from './useServiceDrillDown'
+import { clickableRowKeyboardProps } from './clickableRowKeyboardProps'
 
 // ---------------------------------------------------------------------------
 // Header
@@ -43,6 +44,7 @@ export function ServiceDrillDownHeader({
           <span
             className="cursor-pointer hover:text-foreground"
             onClick={() => onDrillToNamespace(cluster, namespace)}
+            {...clickableRowKeyboardProps(() => onDrillToNamespace(cluster, namespace))}
           >
             {namespace}
           </span>
@@ -50,6 +52,7 @@ export function ServiceDrillDownHeader({
           <span
             className="cursor-pointer hover:text-foreground"
             onClick={() => onDrillToCluster(cluster)}
+            {...clickableRowKeyboardProps(() => onDrillToCluster(cluster))}
           >
             <ClusterBadge cluster={cluster} size="sm" />
           </span>
@@ -291,6 +294,7 @@ export function ServiceEndpointsTab({ endpointAddresses, cluster, namespace, onD
               onDrillToPod(cluster, namespace, addr.targetRef)
             }
           }}
+          {...(addr.targetRef ? clickableRowKeyboardProps(() => onDrillToPod(cluster, namespace, addr.targetRef)) : {})}
         >
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-green-500" />
