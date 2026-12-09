@@ -99,8 +99,9 @@ export const DEFAULT_LOOKBACK_HOURS = 26
  * so the patrol would post its all-clear-shaped record only to have
  * the create/comment call fail on the size limit. The renderer keeps
  * the run table within this budget and states the truncation in the
- * body itself (oldest-first rows are the ones dropped, matching the
- * enumeration direction the walk reports newest-first).
+ * body itself (oldest-first rows are the ones dropped: the renderer
+ * normalizes its input to globally newest-first first, because the
+ * slice walk concatenates oldest slice first - see newestFirstRuns).
  */
 export const BODY_BYTE_BUDGET = 60_000
 
@@ -407,6 +408,68 @@ export const RUNBOOK_INCIDENT_URL =
   'https://github.com/kubestellar/console/blob/main/docs/runbooks/pr-target-startup-failure.md'
 
 /**
+ * Puts walk output into the ONE order every downstream consumer
+ * assumes: globally newest-first.
+ *
+ * Why this is a function and not a comment: the two walk shapes emit
+ * different orders. A page walk (and a single slice's pages) is
+ * newest-first because the API serves `created=`-filtered pages in
+ * that order. The SLICE walk, however, concatenates its slices
+ * oldest-slice-first (the CLI walks windowSlices' output front to
+ * back, since each slice's own page 1 is that slice's newest runs, so
+ * the joined stream is newest-first ONLY within each slice). A
+ * consumer that assumes global newest-first input - the body
+ * renderer's byte budget, which drops rows from the END of its input
+ * so the freshest evidence survives - would on the slice path drop
+ * exactly the newest slice instead (measured on a 1200-run 3-slice
+ * render before this normalization: all 400 newest-slice rows dropped
+ * while the truncation notice told the reader older runs had been
+ * omitted).
+ *
+ * The walk output can also carry a run twice, when a slice boundary
+ * lands mid-page (the API's inclusive-on-both-ends `created=A..B`
+ * ranges make a boundary run match two slices; a duplicated raw count
+ * is what the fetch-side `fetched >= total` verification tolerates,
+ * so the walk can legitimately report more raw rows than the window
+ * holds). This dedupes by run id so the reported line count, the
+ * body's `N run(s)` line and the workflow's `run_count` output state
+ * the window, not the walk.
+ *
+ * Stable within a tie (runs sharing a created_at keep the input's
+ * relative order), and idempotent: already-newest-first input (the
+ * page walk's) passes through with only the dedupe applied.
+ * @param {Array<{id: string, name: string, created_at: string, head_branch: string}>} runs
+ * @returns {Array<{id: string, name: string, created_at: string, head_branch: string}>}
+ */
+export function newestFirstRuns(runs) {
+  if (!Array.isArray(runs) || runs.length === 0) return []
+  const seen = new Set()
+  const unique = []
+  for (const run of runs) {
+    if (seen.has(run.id)) continue
+    seen.add(run.id)
+    unique.push(run)
+  }
+  // newest-first = descending created_at. A non-parseable created_at
+  // sinks to the end (its Date.parse is NaN): the window filter drops
+  // such rows upstream anyway, and this only has to keep them out of
+  // the freshest-evidence head without throwing on them.
+  const stamp = (run) => {
+    const ms = Date.parse(run.created_at)
+    return Number.isFinite(ms) ? ms : -Infinity
+  }
+  return unique
+    .map((run, index) => ({ run, index }))
+    .sort((a, b) => {
+      const at = stamp(a.run)
+      const bt = stamp(b.run)
+      if (at !== bt) return bt - at
+      return a.index - b.index
+    })
+    .map((entry) => entry.run)
+}
+
+/**
  * Renders the markdown body for the burst issue/comment from the TSV
  * list-runs produced (the sibling patrol-body mode, Node-shaped).
  *
@@ -446,7 +509,15 @@ export function renderPatrolBody({
   now = new Date().toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC'),
   patrolRunUrl = '',
 } = {}) {
-  const runs = parseRunTsv(tsv)
+  // Normalize to globally newest-first, deduped by run id, BEFORE the
+  // byte budget runs: the budget drops rows from the END of its input
+  // (keeping the freshest evidence), an invariant that holds only when
+  // the input is newest-first - which the slice walk's
+  // oldest-slice-first concatenation violates (see newestFirstRuns).
+  // The summary line below therefore also counts the deduped window,
+  // not the walk's raw row count (slice boundaries can duplicate a
+  // run the API serves in two slices).
+  const runs = newestFirstRuns(parseRunTsv(tsv))
   const lines = [
     '## pull_request_target startup_failure burst',
     '',
@@ -467,10 +538,10 @@ export function renderPatrolBody({
     // The run table is capped at BODY_BYTE_BUDGET bytes: GitHub rejects
     // bodies over 65,536 characters and a real burst window (1082 runs
     // on 2026-12-09) projects to ~180 KB of table. Rows are rendered
-    // newest-first (the walk's enumeration order) and the cap drops
-    // the OLDEST rows, so the freshest evidence - what a responder
-    // triages first - always survives, and the truncation is stated
-    // in the body itself rather than hidden.
+    // newest-first (newestFirstRuns normalizes both walk shapes to
+    // that order) and the cap drops the OLDEST rows, so the freshest
+    // evidence - what a responder triages first - always survives, and
+    // the truncation is stated in the body itself rather than hidden.
     const rowBudget = BODY_BYTE_BUDGET - trailerBytes(repository)
     let used = 0
     let truncatedRows = 0

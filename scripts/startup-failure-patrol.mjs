@@ -92,6 +92,7 @@ import {
   pageWindowTotal,
   renderRunTsv,
   parseRunTsv,
+  newestFirstRuns,
   RUNS_JQ,
   MAX_BUFFER_BYTES,
   DEFAULT_LOOKBACK_HOURS,
@@ -345,7 +346,23 @@ export function main(mode, env = process.env, stdout = process.stdout) {
       // this point; the list-runs contract is TSV-only (the workflow
       // counts lines and pipes the output into patrol-body, neither of
       // which can consume a marker line).
-      stdout.write(filterRunsToWindow(stripPageMarkers(runLines.join('')), hours, now))
+      //
+      // newestFirstRuns before the write: (a) the slice walk
+      // concatenates its slices oldest-slice-first (each slice's own
+      // pages are newest-first within it), and the contract downstream
+      // - the workflow's grep -c . line count and the body renderer's
+      // drop-oldest byte budget - assumes globally newest-first; (b) a
+      // slice boundary landing mid-page serves the same run in two
+      // slices, so the raw concatenated stream can carry a run twice
+      // and overstate the window (the fetch-side verification tolerates
+      // fetched > total for exactly this reason; the report must not).
+      stdout.write(
+        renderRunTsv(
+          newestFirstRuns(
+            parseRunTsv(filterRunsToWindow(stripPageMarkers(runLines.join('')), hours, now)),
+          ),
+        ),
+      )
       return 0
     }
     case 'patrol-body': {
@@ -438,6 +455,21 @@ function readFileSyncUtf8() {
 
 // Run only when invoked directly (node --test imports the module for
 // coverage attribution without running the CLI).
+//
+// process.exitCode, not process.exit(): stdout.write on a pipe is
+// asynchronous past the OS pipe buffer (64 KiB on Linux), and a burst
+// window's list-runs output is large exactly when the patrol matters
+// (the slice walk's report for the 2026-12-09 1082-run window is
+// ~262 KB; the workflow captures it with RUNS=$(node ...), a pipe
+// consumer slower than the writer). process.exit() fires the moment
+// main() returns and kills any write still queued, silently
+// truncating the patrol's report mid-window - exactly the truncation
+// the walk's cap contract exists to prevent, reintroduced on the
+// write side (#25593 found the same race on the plain page walk).
+// Setting exitCode lets the event loop drain stdout before the
+// process exits, while keeping the exit status identical. The
+// process.exit(1) calls inside main() are error paths whose only
+// pending stdout is a diagnostic already written to stderr.
 if (import.meta.url === `file://${process.argv[1]}`) {
-  process.exit(main(process.argv[2]))
+  process.exitCode = main(process.argv[2])
 }

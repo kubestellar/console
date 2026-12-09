@@ -137,7 +137,10 @@ uses against the GitHub Search cap), verifying the slices' fetched
 sum against the whole-window total before reporting; a shortfall or
 an exhausted slice count (MAX_SLICES) stays fatal. The rendered
 tracker body caps its run table at a byte budget under GitHub's
-65,536-character limit and states the truncation in the body itself.
+65,536-character limit, dropping the OLDEST rows first (the renderer
+normalizes the walk output to globally newest-first, so the freshest
+evidence is what survives) and stating the truncation in the body
+itself.
 The
 same patrol shape runs in every sibling
 repository (console-kb, homebrew-tap, console-marketplace,

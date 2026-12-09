@@ -39,6 +39,7 @@ import {
   stripPageMarkers,
   renderRunTsv,
   parseRunTsv,
+  newestFirstRuns,
   mdEscapeField,
   renderPatrolBody,
   renderCleanWindowBody,
@@ -307,19 +308,69 @@ test('buildPatrolSummaryRecord: bounded keys, run_count stays a string', () => {
 
 // ── 8. CLI modes (stubbed gh, fixed clock) ──────────────────────────────────
 
+/**
+ * The fake gh: one scripted page per call, keyed by the URL's own
+ * `&page=N` parameter AND (when an entry pins one) its `created=`
+ * range (each execFileSync call is a fresh process, so an in-script
+ * counter cannot persist across calls).
+ *
+ * Why key on the created range as well as the page number: the slice
+ * walk issues the SAME page numbers against DIFFERENT created ranges
+ * (every slice has a page 1), so a page-number-only key cannot give
+ * two slices different fixtures, and a regression in the slice ranges
+ * themselves (overlapping or dropped seconds, a slice count that no
+ * longer covers the window) still passes - the fixture cannot
+ * falsify the walk's slicing. Keying on both makes a wrong range an
+ * unserved request (a failed query), which the CLI turns into a red
+ * test instead of a silent pass.
+ *
+ * `pages` entries are either a string (served at the NEXT page
+ * number - 1, 2, 3, ... in list order, any range: the whole-window
+ * probe and the page-walk cases, whose ranges the test does not need
+ * to distinguish) or a `{page, range, body}` object pinning its own
+ * page number and a `range` substring the requested URL must carry
+ * (the created=A..B slice bounds). The list is scanned in order and
+ * the first entry whose page number matches AND whose pinned range
+ * (when set) matches serves the request.
+ *
+ * A request beyond the scripted pages fails so a query-shape change
+ * in the CLI is caught as a failed query, not silently satisfied.
+ * @param {string} dir
+ * @param {Array<string|{page: number, range: string, body: string}>} pages
+ */
 function makeFakeGh(dir, pages) {
   const gh = join(dir, 'gh')
-  // The fake gh answers one URL per call, choosing the scripted page
-  // from the URL's own &page=N parameter (each execFileSync call is a
-  // fresh process, so an in-script counter cannot persist across
-  // calls). A request beyond the scripted pages fails so a
-  // query-shape change in the CLI is caught as a failed query, not
-  // silently satisfied.
-  for (let i = 0; i < pages.length; i++) {
-    writeFileSync(join(dir, 'page-' + i), pages[i])
+  // Normalize to {page, range, body}: a bare string takes the next
+  // sequential page number (the pre-range fixture's shape).
+  let seq = 0
+  const entries = pages.map((entry) => {
+    if (typeof entry === 'string') {
+      seq += 1
+      return { page: seq, range: null, body: entry }
+    }
+    return entry
+  })
+  for (let i = 0; i < entries.length; i++) {
+    writeFileSync(join(dir, 'page-' + i), entries[i].body)
   }
-  const arms = pages
-    .map((_, i) => '        ' + (i + 1) + ') cat "' + join(dir, 'page-' + i) + '"; exit 0;;')
+  // A flat if-chain, scanned in order: the first entry whose page
+  // number matches AND whose pinned created range (when set) is a
+  // substring of the requested URL serves the request. bash's `case`
+  // cannot sit inside `[ ... ]`, so both the page comparison and the
+  // range glob run inside one [[ ... ]] compound. Range-pinned arms are
+  // emitted FIRST: the whole-window probe and the slice walk both
+  // request page 1, and an unpinned page-1 arm would otherwise shadow
+  // every slice's own page 1.
+  const ordered = [
+    ...entries.filter((entry) => entry.range !== null),
+    ...entries.filter((entry) => entry.range === null),
+  ]
+  const arms = ordered
+    .map((entry) => {
+      const file = join(dir, 'page-' + entries.indexOf(entry))
+      const rangeGuard = entry.range === null ? '' : ` && "$arg" == *"${entry.range}"*`
+      return `      if [[ "$page" -eq ${entry.page}${rangeGuard} ]]; then cat "${file}"; exit 0; fi`
+    })
     .join('\n')
   writeFileSync(
     gh,
@@ -333,10 +384,8 @@ function makeFakeGh(dir, pages) {
       '      case "$arg" in',
       '        *"&page="*) page="${arg##*&page=}"; page="${page%%&*}";;',
       '      esac',
-      '      case "$page" in',
       arms,
-      '      esac',
-      '      echo "fake gh: unexpected page request (page=$page)" >&2',
+      '      echo "fake gh: unexpected page request (page=$page arg=$arg)" >&2',
       '      exit 1',
       '      ;;',
       '  esac',
@@ -546,30 +595,62 @@ test('CLI list-runs: an over-ceiling window walks in slices and reports in full'
     // empty page, which the old walk read as "partial page = window
     // end" and reported 1000 of 1247 runs as the whole burst, exit 0:
     // the silent-truncation arm this slice walk exists to close).
-    // The fake gh serves the whole-window page 1 (total 1247), then
-    // slice queries: each slice range gets its own scripted pages,
-    // two full pages and a partial one, 300 runs total per slice.
-    // The final verification (fetched >= total) passes and the mode
-    // exits 0 with every run - the slice walk's reason to exist.
-    const sliceRuns = (baseId, offsetSec) =>
-      Array.from({ length: 300 }, (_, i) => {
-        const created = new Date(
-          NOW.getTime() - offsetSec * 1000 - i * 1000,
-        ).toISOString()
-        return [baseId + i, 'Hold Issue Guard', created, `sbr-${i}`].join('\t')
-      })
+    //
+    // The fake gh serves each slice's range its OWN pages (keyed by
+    // the created=A..B bounds as well as the page number), so this
+    // fixture also pins the slicing itself: a walk whose slice ranges
+    // overlap, drop seconds, or miss part of the window requests a
+    // range the fixture does not script and fails loudly instead of
+    // silently passing.
+    const since = lookbackCutoff(26, NOW)
+    // 2 slices first (the walk doubles from 2): the half-window split
+    // windowSlices produces for the 26h lookback.
+    const pairs = windowSlices(since, 2, NOW)
+    // 1247 runs across the two slices: 600 in the older slice, 647 in
+    // the newer. Per slice: full pages of 100, then a partial page.
+    const runLine = (id, createdSec) =>
+      [
+        id,
+        'Hold Issue Guard',
+        new Date(NOW.getTime() - createdSec * 1000).toISOString(),
+        `sbr-${id}`,
+      ].join('\t')
     const pages = []
     // whole-window page 1: the total marker plus a full page of runs
-    pages.push(['# window_total 1247', '# page_runs 100', ...sliceRuns(100000, 0)].join('\n') + '\n')
-    // first slice: 3 pages (100+100+100) then... every slice query
-    // must serve its own pages; makeFakeGh keys scripted pages by the
-    // request order, so the slice walk's interleaved queries consume
-    // them in order. 1247 runs in 4+ slices: serve the runs across
-    // the remaining scripted pages.
-    for (let p = 0; p < 12; p++) {
-      pages.push(['# page_runs 100', ...sliceRuns(200000 + p * 100, 100 + p * 100)].join('\n') + '\n')
+    // (only the total matters on this path; the slice walk re-walks
+    // the window, so these probe-page ids never reach the report).
+    pages.push(
+      ['# window_total 1247', '# page_runs 100', ...Array.from({ length: 100 }, (_, i) => runLine(900000 + i, i))].join('\n') + '\n',
+    )
+    const slicePlan = [
+      { range: pairs[0], runs: 600, baseId: 100000 },
+      { range: pairs[1], runs: 647, baseId: 200000 },
+    ]
+    for (const { range, runs, baseId } of slicePlan) {
+      let served = 0
+      let page = 1
+      // 647 = 6 full pages + a 47-run partial, so the walk terminates
+      // on the partial page itself; 600 = 6 FULL pages, which would
+      // page on to an unserved page 7, so its walk needs the empty
+      // page after them to stop (the API's "partial page = window
+      // end" signal).
+      while (served < runs) {
+        const count = Math.min(100, runs - served)
+        const body = [
+          `# page_runs ${count}`,
+          ...Array.from({ length: count }, (_, i) =>
+            runLine(baseId + served + i, served + i),
+          ),
+        ].join('\n') + '\n'
+        // pin BOTH the slice's created range and the page number
+        pages.push({ page, range: `created=${range[0]}..${range[1]}`, body })
+        served += count
+        page += 1
+      }
+      if (runs % 100 === 0) {
+        pages.push({ page, range: `created=${range[0]}..${range[1]}`, body: '# page_runs 0\n' })
+      }
     }
-    pages.push('# page_runs 47\n' + sliceRuns(203200, 1300).slice(0, 47).join('\n') + '\n')
     const { gh } = makeFakeGh(dir, pages)
     const r = runCli(['list-runs'], {
       REPOSITORY: 'kubestellar/console',
@@ -577,13 +658,19 @@ test('CLI list-runs: an over-ceiling window walks in slices and reports in full'
       NOW: NOW.toISOString(),
     })
     assert.equal(r.code, 0, 'list-runs output: ' + r.out)
-    // The whole-window page-1 runs (100) plus the slice runs
-    // (1200 + 47): the sub-ceiling path was NOT taken; the slice
-    // walk collected from its own queries only. The count is the
-    // union the fake gh served, deduplicated by the window filter.
+    // The sub-ceiling path was NOT taken: the report is the slice
+    // walk's own collection (600 + 647 = 1247 unique runs; the
+    // whole-window probe's 100 runs are distinct ids the slice walk
+    // does not re-fetch, and the report excludes them because the
+    // slice path never emits the probe's page).
     const lines = r.out.trim().split('\n')
-    assert.ok(lines.length >= 1247 - 47, `expected the slice walk to report the window, got ${lines.length}`)
+    assert.equal(lines.length, 1247, `expected the slice walk to report the window, got ${lines.length}`)
     assert.ok(!/# window_total|# page_runs/.test(r.out))
+    // the boundary instant belongs to exactly one slice: the run the
+    // API would double-serve (created exactly at a slice end) is not
+    // in this fixture, and no id appears twice in the report
+    const ids = lines.map((l) => l.split('\t')[0])
+    assert.equal(new Set(ids).size, ids.length, 'no run id is reported twice')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -605,6 +692,324 @@ test('CLI list-runs: a slice-sum shortfall stays fatal, never a partial report',
     })
     assert.equal(r.code, 1)
     assert.match(r.out, /gh api failed/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI list-runs: the slice walk serves each slice only its own range (a wrong slice bound fails the query)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cli-slice-range-'))
+  try {
+    // The fake gh keys slice pages by the created=A..B bounds, so a
+    // walk that mis-splits the window (overlapping seconds, a dropped
+    // middle, a slice end past the walk's clock) requests a range no
+    // fixture serves and the query fails - the falsifiability the
+    // page-number-only key could not provide. This fixture scripts
+    // ONLY the ranges windowSlices actually produces for a 2-slice
+    // walk; any other split is an unserved request.
+    const since = lookbackCutoff(26, NOW)
+    const pairs = windowSlices(since, 2, NOW)
+    const runLine = (id, createdSec) =>
+      [id, 'Hold Issue Guard', new Date(NOW.getTime() - createdSec * 1000).toISOString(), `rng-${id}`].join('\t')
+    const pages = [
+      ['# window_total 1200', '# page_runs 100', ...Array.from({ length: 100 }, (_, i) => runLine(900000 + i, i))].join('\n') + '\n',
+    ]
+    const slicePlan = [
+      { range: pairs[0], runs: 600, baseId: 100000 },
+      { range: pairs[1], runs: 600, baseId: 200000 },
+    ]
+    for (const { range, runs, baseId } of slicePlan) {
+      let served = 0
+      let page = 1
+      while (served < runs) {
+        const count = Math.min(100, runs - served)
+        pages.push({
+          page,
+          range: `created=${range[0]}..${range[1]}`,
+          body: [`# page_runs ${count}`, ...Array.from({ length: count }, (_, i) => runLine(baseId + served + i, served + i))].join('\n') + '\n',
+        })
+        served += count
+        page += 1
+      }
+      // 600 = 6 FULL pages: the walk pages on, so each slice needs the
+      // empty page after them to terminate
+      pages.push({ page, range: `created=${range[0]}..${range[1]}`, body: '# page_runs 0\n' })
+    }
+    const { gh } = makeFakeGh(dir, pages)
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: NOW.toISOString(),
+    })
+    // the exact split is served: the walk reports the full window
+    assert.equal(r.code, 0, 'list-runs output: ' + r.out)
+    assert.equal(r.out.trim().split('\n').length, 1200)
+    // now prove the fixture is falsifiable: shift the clock by one
+    // second, so windowSlices produces bounds the fixture does not
+    // script (a one-second offset moves every slice endpoint).
+    const shifted = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: new Date(NOW.getTime() + 1000).toISOString(),
+    })
+    assert.equal(shifted.code, 1, 'a walk whose slice bounds the fixture does not script must fail, not pass')
+    assert.match(shifted.out, /gh api failed/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('newestFirstRuns: reorder and dedupe, stable within ties', () => {
+  // The slice walk's raw output shape: slices concatenated OLDEST slice
+  // first, newest-first only within each slice, and a boundary run
+  // served by two slices (the API's inclusive-on-both-ends created
+  // ranges double-count exactly at a boundary instant).
+  const runs = [
+    { id: '3', name: 'W', created_at: '2026-12-08T01:00:00Z', head_branch: 'old-b' },
+    { id: '4', name: 'W', created_at: '2026-12-08T00:59:59Z', head_branch: 'old-c' },
+    // the boundary run: served by both slices
+    { id: '2', name: 'W', created_at: '2026-12-08T12:00:00Z', head_branch: 'dup' },
+    { id: '5', name: 'W', created_at: '2026-12-08T00:00:01Z', head_branch: 'oldest' },
+    { id: '1', name: 'W', created_at: '2026-12-09T08:29:00Z', head_branch: 'newest' },
+    { id: '2', name: 'W', created_at: '2026-12-08T12:00:00Z', head_branch: 'dup' },
+  ]
+  const out = newestFirstRuns(runs)
+  assert.deepEqual(
+    out.map((r) => r.id),
+    ['1', '2', '3', '4', '5'],
+    'globally newest-first with the duplicated id collapsed',
+  )
+  // idempotent: already-newest-first deduped input passes through
+  assert.deepEqual(
+    newestFirstRuns(out).map((r) => r.id),
+    ['1', '2', '3', '4', '5'],
+  )
+  // ties keep input order (a stable sort, so equal created_at rows do
+  // not reshuffle between runs)
+  const ties = newestFirstRuns([
+    { id: 'a', name: '', created_at: '2026-12-08T00:00:00Z', head_branch: '' },
+    { id: 'b', name: '', created_at: '2026-12-08T00:00:00Z', head_branch: '' },
+  ])
+  assert.deepEqual(ties.map((r) => r.id), ['a', 'b'])
+  // malformed created_at sinks rather than throwing (the window filter
+  // drops such rows upstream; this only must not crash the render)
+  const malformed = newestFirstRuns([
+    { id: 'x', name: '', created_at: 'not-a-date', head_branch: '' },
+    { id: 'y', name: '', created_at: '2026-12-09T00:00:00Z', head_branch: '' },
+  ])
+  assert.deepEqual(malformed.map((r) => r.id), ['y', 'x'])
+  assert.deepEqual(newestFirstRuns([]), [])
+})
+
+test('renderPatrolBody: a slice-ordered burst still drops the OLDEST rows (the budget invariant holds on both walk shapes)', () => {
+  // Red-first for the ordering fix: the slice walk concatenates its
+  // slices oldest-slice-first (newest-first only WITHIN a slice), and
+  // the byte budget drops rows from the END of its input. Before the
+  // renderer normalized its input, this exact shape kept every row of
+  // the two OLDER slices and dropped ALL rows of the newest slice,
+  // while the truncation notice told the reader older runs had been
+  // omitted - the exact inversion of the invariant the budget exists
+  // to enforce.
+  const SLICE_RUNS = 400
+  const runs = []
+  // The walk's actual concatenation order: OLDEST slice first (slice
+  // 2), newest-first only WITHIN each slice. Feeding the
+  // already-newest-first order would pass on the pristine renderer
+  // too and pin nothing.
+  for (let slice = 2; slice >= 0; slice--) {
+    for (let i = 0; i < SLICE_RUNS; i++) {
+      const created = new Date(
+        NOW.getTime() - slice * SLICE_RUNS * 1000 - i * 1000,
+      ).toISOString()
+      runs.push({
+        id: 480000000 + slice * SLICE_RUNS + i,
+        name: 'Hold Issue Guard',
+        created_at: created,
+        head_branch: `slice-${slice}-${i}`,
+      })
+    }
+  }
+  const body = renderPatrolBody({
+    repository: 'kubestellar/console',
+    tsv: renderRunTsv(runs),
+  })
+  assert.ok(body.length <= 65536, `body must stay under GitHub's limit, got ${body.length}`)
+  const rows = body.split('\n').filter((l) => l.startsWith('| ['))
+  assert.ok(rows.length < runs.length, 'table must be truncated')
+  // every surviving row must come from the NEWEST slice or the head of
+  // the middle one: the kept set is a prefix of the newest-first order
+  const branchOf = (row) => row.split(' | ')[3].replace(/`/g, '').replace(' |', '').trim()
+  const keptSlice = (row) => parseInt(branchOf(row).split('-')[1], 10)
+  assert.equal(keptSlice(rows[0]), 0, 'the very newest run survives (slice 0, run 0)')
+  const survivingNewestSlice = rows.filter((r) => keptSlice(r) === 0).length
+  assert.equal(survivingNewestSlice, SLICE_RUNS, 'the whole newest slice survives')
+  const survivingOldestSlice = rows.filter((r) => keptSlice(r) === 2).length
+  assert.equal(survivingOldestSlice, 0, 'the oldest slice is what the budget drops')
+  // created_at is non-increasing across the table: the table itself is
+  // globally newest-first, not slice-blocked
+  for (let i = 1; i < rows.length; i++) {
+    assert.ok(
+      Date.parse(rows[i - 1].split(' | ')[2]) >= Date.parse(rows[i].split(' | ')[2]),
+      `table order broke at row ${i}`,
+    )
+  }
+  // the notice now tells the truth: the omitted runs are older than
+  // every kept run
+  assert.match(body, /\d+ older run\(s\) omitted from this table/)
+  assert.match(body, /\*\*1200 run\(s\) across 1200 branch\(es\)\.\*\*/)
+})
+
+test('CLI list-runs: a slice boundary that double-serves a run reports the window once, not twice', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cli-dedupe-'))
+  try {
+    // Over-ceiling window sliced in two; the boundary run id 500 is
+    // served to BOTH slices (the API's inclusive-on-both-ends
+    // created=A..B ranges make a run created exactly at a boundary
+    // instant match both). The fetch-side verification tolerates
+    // fetched > total for exactly this reason, so the walk completes -
+    // but the REPORT must state the window: the duplicated id
+    // collapsed, never counted twice.
+    //
+    // This fixture pins no ranges, so every slice query reads the
+    // SAME pages: page 1 = 100 runs
+    // (raw marker 100 -> page on), page 2 = 99 runs + the boundary run
+    // = 100 raw (page on), page 3 = 0 runs (partial page, walk ends).
+    // Both slices of the 2-slice walk therefore fetch the same 200
+    // raw runs; the whole-window total (200) is covered by the first
+    // slice alone, and the second slice re-serves all 200 - the raw
+    // stream carries 400 rows for a 200-run window.
+    const runsFor = (baseId, startSec, count) =>
+      Array.from({ length: count }, (_, i) => {
+        const created = new Date(NOW.getTime() - (startSec + i) * 1000).toISOString()
+        return [baseId + i, 'Hold Issue Guard', created, `dup-${baseId + i}`].join('\t')
+      })
+    // In-window for the whole 26h lookback (seconds 1..199 before NOW)
+    const sliceRuns = runsFor(1000, 1, 199)
+    const boundaryRun = [
+      500,
+      'Hold Issue Guard',
+      new Date(NOW.getTime() - 200 * 1000).toISOString(),
+      'boundary',
+    ].join('\t')
+    const page1 = ['# page_runs 100', ...sliceRuns.slice(0, 100)].join('\n') + '\n'
+    const page2 = ['# page_runs 100', ...sliceRuns.slice(100), boundaryRun].join('\n') + '\n'
+    const openPage =
+      ['# window_total 200', '# page_runs 100', ...sliceRuns.slice(0, 100)].join('\n') + '\n'
+    const { gh } = makeFakeGh(dir, [openPage, page1, page2, '# page_runs 0\n'])
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: NOW.toISOString(),
+    })
+    assert.equal(r.code, 0, 'list-runs output: ' + r.out)
+    const lines = r.out.trim().split('\n')
+    // 199 unique slice runs + the boundary run, each ONCE: both slices
+    // served every one of them (page-keyed fixture), so the raw stream
+    // carried 400 rows for this 200-run window and the report must
+    // collapse them.
+    assert.equal(lines.length, 200, `expected the deduped window, got ${lines.length}`)
+    assert.equal(
+      lines.filter((l) => l.startsWith('500\t')).length,
+      1,
+      'the boundary run appears exactly once',
+    )
+    // no id is reported twice at all
+    const ids = lines.map((l) => l.split('\t')[0])
+    assert.equal(new Set(ids).size, ids.length, 'no run id is reported twice')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI list-runs: a report larger than the pipe buffer is not truncated by the process exit', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cli-pipe-flush-'))
+  try {
+    // The write-side truncation #25593 found and fixed on the page
+    // walk, re-exposed by the slice walk: main() writes the report
+    // with stdout.write and the CLI entry called process.exit() the
+    // moment main() returned. A pipe write past the 64 KiB OS buffer
+    // is asynchronous in Node, so the exit killed the queued
+    // remainder and the report arrived truncated (measured on the
+    // pristine PR head: 1111-1180 of 2947 lines, exit 0, 12/12 runs -
+    // a silent truncation on exactly the write path the walk's cap
+    // contract protects on the fetch path). The slice walk's report
+    // is larger than the page walk's at the same window (duplicate
+    // boundary rows), so the exposure grows on this path. The entry
+    // now sets process.exitCode instead, letting the event loop drain
+    // stdout before exit. This fixture sizes the slice-shaped report
+    // at ~107 KB (1.6x the pipe buffer) via a command-substitution
+    // capture exactly like the workflow's RUNS=$(node ... list-runs).
+    const mkPage = (baseId, startSec) =>
+      Array.from({ length: 100 }, (_, i) => {
+        const created = new Date(NOW.getTime() - (startSec + i) * 1000).toISOString()
+        return [baseId + i, 'Hold Issue Guard', created, `pf-${baseId + i}`].join('\t')
+      })
+    const pages = []
+    // whole-window page 1: the over-ceiling total forces the slice path
+    pages.push(
+      ['# window_total 3000', '# page_runs 100', ...mkPage(900000000, 0)].join('\n') + '\n',
+    )
+    // every slice query pages 1..15 (keyed by &page=N): 1500 runs per
+    // slice, then page 16 is a 47-run partial so each slice's walk
+    // terminates on it.
+    for (let p = 0; p < 15; p++) {
+      pages.push(['# page_runs 100', ...mkPage(900100000 + p * 100, p * 100)].join('\n') + '\n')
+    }
+    const partial = Array.from({ length: 47 }, (_, i) => {
+      const created = new Date(NOW.getTime() - (1500 + i) * 1000).toISOString()
+      return [900100000 + 1500 + i, 'Hold Issue Guard', created, `pf-p-${i}`].join('\t')
+    })
+    pages.push(['# page_runs 47', ...partial].join('\n') + '\n')
+    const { gh } = makeFakeGh(dir, pages)
+    // Command substitution, the workflow's own capture shape: the
+    // consumer is a pipe slower than the writer, which is the case
+    // the exit race truncates.
+    const r = spawnSync(
+      'bash',
+      [
+        '-c',
+        `RUNS=$(REPOSITORY=kubestellar/console GH=${JSON.stringify(
+          gh,
+        )} NOW=${JSON.stringify(NOW.toISOString())} node ${JSON.stringify(
+          CLI,
+        )} list-runs 2>/dev/null); printf '%s' "$RUNS" | grep -c .; exit 0`,
+      ],
+      { encoding: 'utf8' },
+    )
+    const delivered = parseInt((r.stdout || '').trim(), 10)
+    assert.equal(r.status, 0)
+    assert.ok(
+      Number.isFinite(delivered),
+      `command substitution lost the report entirely: ${JSON.stringify(r)}`,
+    )
+    // The unique report: 100 whole-window page-1 runs (ids 900000000+,
+    // served once - the slice walk does not reuse the open-ended page)
+    // + 1500 full-page slice runs + 47 partial-page runs, with every
+    // slice query reading the SAME page-keyed fixture so the raw
+    // stream repeats them per slice and the report's dedupe collapses
+    // the repeats. 100 + 1500 + 47 = 1647 unique runs, ~107 KB - well
+    // past the pipe buffer, so the exit race is deterministic.
+    assert.equal(
+      delivered,
+      1647,
+      `report truncated by the process exit: ${delivered} of 1647 lines`,
+    )
+    // and the last line's identity, the tail the exit race cuts first
+    const out = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: NOW.toISOString(),
+    })
+    const lines = out.out.trim().split('\n')
+    assert.ok(lines.length > 0)
+    // the report is newest-first, so its LAST line is the oldest run of
+    // the partial page (id 900101546, created 1546s before NOW): the
+    // tail is what the exit race cut (the head always flushes; only the
+    // queued remainder is at risk).
+    assert.ok(
+      lines[lines.length - 1].startsWith('900101546\t'),
+      'the tail of the report is present',
+    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
