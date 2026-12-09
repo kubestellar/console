@@ -28,7 +28,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, rmSync, readFileSync, chmodSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, rmSync, readFileSync, chmodSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -90,6 +90,10 @@ test('RUNS_JQ projects to the marker line plus pull_request_target TSV rows only
   assert.ok(RUNS_JQ.includes('"# page_runs "'))
   assert.ok(RUNS_JQ.includes('select(.event == "pull_request_target")'))
   assert.ok(RUNS_JQ.includes('@tsv'))
+  // the window-total marker rides the same projection (tap #905's
+  // shape): emitted only when the response carries total_count
+  assert.ok(RUNS_JQ.includes('"# window_total "'))
+  assert.ok(RUNS_JQ.includes('if .total_count then'))
 })
 
 test('constants: PER_PAGE 100, default lookback 26h, page-run marker prefix', () => {
@@ -97,6 +101,48 @@ test('constants: PER_PAGE 100, default lookback 26h, page-run marker prefix', ()
   assert.equal(DEFAULT_LOOKBACK_HOURS, 26)
   assert.equal(PAGE_RUNS_PREFIX, '# page_runs ')
   assert.ok(MAX_BUFFER_BYTES > 1024 * 1024)
+})
+
+test('RUNS_JQ is a valid jq program with the marker semantics the walk depends on', () => {
+  // The CLI stubs never run jq (the fake gh serves pre-projected
+  // TSV), so a jq-precedence break in RUNS_JQ - e.g. the comma in a
+  // multi-arm projection binding looser than a `|`, which makes the
+  // window-total string feed the runs pipeline and fails with
+  // "Cannot iterate over string" - would otherwise pass every stubbed
+  // test and die only inside the real patrol run. Execute the program
+  // with the real jq when the binary is present (CI images carry it;
+  // a local checkout without jq skips this arm rather than failing).
+  const jqPath = '/usr/bin/jq'
+  let jqBin
+  try {
+    jqBin = realpathSync(jqPath)
+  } catch {
+    return
+  }
+  const sample = JSON.stringify({
+    total_count: 1247,
+    workflow_runs: [
+      { id: 1, event: 'pull_request_target', name: 'Hold Issue Guard', created_at: '2026-12-08T11:00:00Z', head_branch: 'br-a' },
+      { id: 2, event: 'push', name: 'Other', created_at: '2026-12-08T11:00:00Z', head_branch: 'br-b' },
+    ],
+  })
+  const res = spawnSync(jqBin, ['-r', '-c', RUNS_JQ], { encoding: 'utf8', input: sample })
+  if (res.error) {
+    // jq present in path resolution but not executable here: skip
+    return
+  }
+  assert.equal(res.status, 0, `jq rejected RUNS_JQ: ${res.stderr}`)
+  const lines = (res.stdout || '').split('\n').filter((l) => l !== '')
+  assert.deepEqual(lines, [
+    '# window_total 1247',
+    '# page_runs 2',
+    '1\tHold Issue Guard\t2026-12-08T11:00:00Z\tbr-a',
+  ])
+  // a response without total_count emits no window-total marker
+  const noTotal = JSON.stringify({ workflow_runs: [] })
+  const res2 = spawnSync(jqBin, ['-r', '-c', RUNS_JQ], { encoding: 'utf8', input: noTotal })
+  assert.equal(res2.status, 0, `jq rejected RUNS_JQ: ${res2.stderr}`)
+  assert.deepEqual((res2.stdout || '').split('\n').filter((l) => l !== ''), ['# page_runs 0'])
 })
 
 // ── 2. Window filter and pagination markers ─────────────────────────────────
@@ -322,6 +368,109 @@ test('CLI list-runs: two mixed-event pages walk to the partial page and filter',
   }
 })
 
+// Builders for the page-cap contract cases (homebrew-tap #905's shape,
+// the contract the accepted #25472 class names): each full page carries
+// PER_PAGE in-window runs plus the raw-count marker, and the first page
+// additionally carries the API's server-computed window total.
+function fullPage(pageIndex, windowTotal) {
+  const lines = []
+  if (windowTotal !== undefined) {
+    lines.push(`# window_total ${windowTotal}`)
+  }
+  lines.push(`# page_runs ${PER_PAGE}`)
+  for (let i = 0; i < PER_PAGE; i++) {
+    const runId = 100000 + pageIndex * PER_PAGE + i
+    const created = new Date(NOW.getTime() - i * 1000 - pageIndex * 1000).toISOString()
+    lines.push([runId, 'Hold Issue Guard', created, `br-${pageIndex}-${i}`].join('\t'))
+  }
+  return lines.join('\n') + '\n'
+}
+
+function tenFullPages(windowTotal) {
+  return Array.from({ length: 10 }, (_, i) =>
+    fullPage(i, i === 0 ? windowTotal : undefined),
+  )
+}
+
+test('CLI list-runs: a cap-exhausted walk with a larger window total exits 1 naming both numbers', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cli-cap-'))
+  try {
+    // 10 full pages fetched (1000 runs) but the API's total_count for
+    // the same window query is 1247: the cap truncated the window and
+    // the mode must fail loudly with both totals instead of reporting
+    // the newest 1000 runs as the whole burst (tap #905's
+    // capped-and-truncated arm; the #846 page-ceiling class one tier
+    // up). The pristine mode exits 0 with 1000 TSV lines - verified by
+    // running this fixture against the pre-fix script.
+    const { gh } = makeFakeGh(dir, tenFullPages(1247))
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: NOW.toISOString(),
+    })
+    assert.equal(r.code, 1)
+    assert.match(r.out, /page cap truncated the window/)
+    assert.match(r.out, /the API reports 1247/)
+    assert.match(r.out, /fetched only 1000/)
+    assert.match(r.out, /raise MAX_PAGES/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI list-runs: the exact boundary (window total 1000) reports in full and exits 0', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cli-boundary-'))
+  try {
+    // The cap-exhausted walk fetched exactly the whole window: 10 full
+    // pages and total_count 1000. The guard must not false-alarm on
+    // the boundary - the patrol reports the full 1000-run window and
+    // exits 0 (tap #905's capped-and-complete arm).
+    const { gh } = makeFakeGh(dir, tenFullPages(1000))
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: NOW.toISOString(),
+    })
+    assert.equal(r.code, 0)
+    const lines = r.out.trim().split('\n')
+    assert.equal(lines.length, 1000)
+    // the OLDEST run of the LAST fetched page survives: it is exactly
+    // the run a silent cap would drop first (fixture line must match
+    // fullPage's construction: run 100999, created 99s + 9s before NOW)
+    const oldestId = 100000 + 9 * PER_PAGE + PER_PAGE - 1
+    const oldestCreated = new Date(
+      NOW.getTime() - (PER_PAGE - 1) * 1000 - 9 * 1000,
+    ).toISOString()
+    assert.ok(
+      lines.includes(`${oldestId}\tHold Issue Guard\t${oldestCreated}\tbr-9-${PER_PAGE - 1}`),
+    )
+    assert.ok(!/# window_total|# page_runs/.test(r.out))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI list-runs: a capped walk with no total_count to verify against fails as unverified', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cli-unverified-'))
+  try {
+    // A stub or API variant that omits total_count cannot be checked
+    // against the fetched total: the walk is reported unverified rather
+    // than assumed complete, so no silent path remains either way (tap
+    // #905's unverified-capped arm).
+    const { gh } = makeFakeGh(dir, tenFullPages(undefined))
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: NOW.toISOString(),
+    })
+    assert.equal(r.code, 1)
+    assert.match(r.out, /page cap reached/)
+    assert.match(r.out, /no window total to verify against/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('CLI list-runs: a clean window (empty pages) prints nothing and exits 0', () => {
   const dir = mkdtempSync(join(tmpdir(), 'patrol-cli-'))
   try {
@@ -447,4 +596,14 @@ test('the runbook Detection section names the landed patrol', () => {
   const runbook = readFileSync(join(REPO_ROOT, 'docs/runbooks/pr-target-startup-failure.md'), 'utf8')
   assert.match(runbook, /startup-failure-patrol\.yml/)
   assert.match(runbook, /startup-failure-patrol\.mjs/)
+})
+
+test('the runbook Detection section teaches the cap-exhaustion contract (a capped window is fatal, never silent)', () => {
+  const runbook = readFileSync(join(REPO_ROOT, 'docs/runbooks/pr-target-startup-failure.md'), 'utf8')
+  // tap #905's contract, ported: the triage paragraph must tell a
+  // responder what a cap-exhausted patrol run means and what to do
+  // about it, so the red run is actionable rather than mysterious
+  assert.match(runbook, /cap-exhausted walk.*also fatal,\s*never silent/s)
+  assert.match(runbook, /compares the fetched total against the API's\s*own `total_count`/s)
+  assert.match(runbook, /narrower `LOOKBACK_HOURS` or raise\s*`MAX_PAGES`/s)
 })

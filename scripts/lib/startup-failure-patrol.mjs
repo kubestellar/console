@@ -61,6 +61,18 @@ export const PATROL_EVENT = 'pull_request_target'
 export const PAGE_RUNS_PREFIX = '# page_runs '
 
 /**
+ * Prefix of the window-total marker line RUNS_JQ emits when the API
+ * response carries `total_count` (the server-computed count of ALL
+ * `startup_failure` runs matching the same window query, not just the
+ * fetched page). The cap-exhaustion contract (homebrew-tap #905's
+ * shape, the contract the accepted #25472 class names) compares this
+ * against the fetched total so a capped walk can distinguish
+ * "the window is bigger than the cap" (fatal, both numbers named) from
+ * "the cap exactly covered the window" (full report, exit 0).
+ */
+export const WINDOW_TOTAL_PREFIX = '# window_total '
+
+/**
  * The server-side `gh api --jq` projection for one runs page (the
  * sibling-repo #846/#4049 shape).
  *
@@ -73,6 +85,13 @@ export const PAGE_RUNS_PREFIX = '# page_runs '
  * kilobytes regardless of window size.
  *
  * Output contract, one value per line:
+ *   - the window-total marker `# window_total <n>` on the first page
+ *     (and only there; later pages repeat the same total, which the
+ *     reader overwrites idempotently), where <n> is the API response's
+ *     server-computed `total_count` for the SAME window query - every
+ *     `startup_failure` run the API matches, not just the fetched
+ *     pages. Emitted only when the response carries a numeric
+ *     `total_count`; see pageWindowTotal;
  *   - the pagination marker `# page_runs <n>`, where <n> is the page's
  *     RAW run count (all `startup_failure` runs the API returned,
  *     BEFORE the event filter; see hasMorePages);
@@ -86,11 +105,12 @@ export const PAGE_RUNS_PREFIX = '# page_runs '
  * (filterRunsToWindow) for the defense-in-depth reasons documented
  * there.
  */
-export const RUNS_JQ = `.workflow_runs
+export const RUNS_JQ = `(if .total_count then "# window_total " + (.total_count | tostring) else empty end),
+  (.workflow_runs
   | (. | length | "# page_runs " + tostring),
     (map(select(.event == "${PATROL_EVENT}"))
     | map([(.id | tostring), .name, .created_at, .head_branch // ""] | @tsv)
-    | .[])`
+    | .[]))`
 
 /**
  * `maxBuffer` for the `gh api` child call, in bytes.
@@ -470,27 +490,64 @@ export function hasMorePages(pageRawCount) {
 }
 
 /**
- * Extracts the raw run count from one page's projected output, whose
- * first line is RUNS_JQ's `# page_runs <n>` marker (the page is no
- * longer a JSON body the CLI parses, so the count travels as the
- * marker line).
- * @param {string} pageTsv - the projected page (marker + run lines)
+ * Extracts the raw run count from one page's projected output, from
+ * RUNS_JQ's `# page_runs <n>` marker (the page is no longer a JSON
+ * body the CLI parses, so the count travels as the marker line). The
+ * marker may sit on any line: RUNS_JQ also emits the `# window_total`
+ * marker ahead of it on pages whose response carries total_count, so a
+ * first-line-only read would misparse every such page as markerless.
+ * @param {string} pageTsv - the projected page (markers + run lines)
  * @returns {number} 0 when no marker line is present (a malformed page
  *   reads as partial, so pagination stops rather than loops)
  */
 export function pageRunCount(pageTsv) {
   if (typeof pageTsv !== 'string') return 0
-  const firstLine = pageTsv.split('\n')[0] ?? ''
-  if (!firstLine.startsWith(PAGE_RUNS_PREFIX)) return 0
-  const n = Number(firstLine.slice(PAGE_RUNS_PREFIX.length))
-  return Number.isFinite(n) ? n : 0
+  for (const line of pageTsv.split('\n')) {
+    if (line.startsWith(PAGE_RUNS_PREFIX)) {
+      const n = Number(line.slice(PAGE_RUNS_PREFIX.length))
+      return Number.isFinite(n) ? n : 0
+    }
+  }
+  return 0
+}
+
+/**
+ * Extracts the window total from one page's projected output, when the
+ * page carries the `# window_total <n>` marker (the API's
+ * server-computed total_count for the same window query). Unlike
+ * pageRunCount, the marker is NOT required to be the first line: the
+ * projection emits it before the page_runs marker, but the contract
+ * only needs the line to be present somewhere in the page (the walk
+ * overwrites the captured value per page, so a repeated total on later
+ * pages is idempotent and a missing total on later pages - once
+ * captured, never unset - does not lose the first page's value).
+ *
+ * A non-numeric marker reads as absent (returns null) rather than
+ * crashing the comparison: a corrupt response or stub drift falls into
+ * the unverified-capped branch of the CLI's cap check, never a
+ * silent pass and never a thrown error mid-diagnostic.
+ * @param {string} pageTsv - the projected page (markers + run lines)
+ * @returns {number|null} the window total, or null when the page
+ *   carries no numeric window-total marker
+ */
+export function pageWindowTotal(pageTsv) {
+  if (typeof pageTsv !== 'string') return null
+  for (const line of pageTsv.split('\n')) {
+    if (line.startsWith(WINDOW_TOTAL_PREFIX)) {
+      const n = Number(line.slice(WINDOW_TOTAL_PREFIX.length))
+      return Number.isFinite(n) ? n : null
+    }
+  }
+  return null
 }
 
 /**
  * Strips the pagination marker lines from projected page output,
  * leaving only the run TSV lines (markers are pagination bookkeeping
  * between fetchPage and the window filter, never part of the
- * list-runs contract or the patrol-body pipe).
+ * list-runs contract or the patrol-body pipe). Strips BOTH markers -
+ * page_runs and window_total - for the same reason: the window total
+ * is cap-check bookkeeping the stdout contract cannot carry.
  *
  * Line-oriented like renderRunTsv: non-empty output keeps its trailing
  * newline, so the list-runs contract (one newline-terminated TSV line
@@ -503,6 +560,11 @@ export function stripPageMarkers(pageTsv) {
   if (typeof pageTsv !== 'string' || pageTsv === '') return ''
   const kept = pageTsv
     .split('\n')
-    .filter((line) => line !== '' && !line.startsWith(PAGE_RUNS_PREFIX))
+    .filter(
+      (line) =>
+        line !== '' &&
+        !line.startsWith(PAGE_RUNS_PREFIX) &&
+        !line.startsWith(WINDOW_TOTAL_PREFIX),
+    )
   return kept.length === 0 ? '' : kept.join('\n') + '\n'
 }

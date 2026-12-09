@@ -89,6 +89,7 @@ import {
   patrolStatus,
   hasMorePages,
   pageRunCount,
+  pageWindowTotal,
   renderRunTsv,
   parseRunTsv,
   RUNS_JQ,
@@ -176,6 +177,8 @@ export function main(mode, env = process.env, stdout = process.stdout) {
       const now = envNow(env)
       const sinceIso = lookbackCutoff(hours, now)
       const runLines = []
+      let windowTotal = null
+      let fetchedTotal = 0
       // Pages are fetched until one returns fewer than PER_PAGE raw
       // runs (that partial page is the last), with the MAX_PAGES cap
       // so a pathological result set cannot loop a scheduled job
@@ -197,19 +200,49 @@ export function main(mode, env = process.env, stdout = process.stdout) {
           process.exit(1)
         }
         runLines.push(pageTsv)
+        // Raw runs collected so far, summed per page (pageRunCount is
+        // the current page's raw count, BEFORE the event filter): this
+        // is the number the cap check compares against the API's
+        // total_count, so it must count every fetched page exactly
+        // once. The window total rides the same projected page as a
+        // marker line (no extra API call); once captured it is never
+        // unset by a later page that omits it.
+        fetchedTotal += pageRunCount(pageTsv)
+        const pageTotal = pageWindowTotal(pageTsv)
+        if (pageTotal !== null) windowTotal = pageTotal
         if (!hasMorePages(pageRunCount(pageTsv))) break
         if (page === MAX_PAGES) {
-          // The cap must not truncate silently: the walk consumed
-          // MAX_PAGES full pages without a partial one, so the window
-          // may hold more runs than were fetched. Fail loudly with
-          // both numbers instead of reporting a truncated window as
-          // complete — the burst body's counts and the workflow's
-          // run_count would all otherwise carry a ceiling as if it
-          // were the window.
-          process.stderr.write(
-            `startup-failure-patrol.mjs: list-runs: page cap reached for repo=${repository}: fetched ${MAX_PAGES} full pages (${MAX_PAGES * PER_PAGE} runs) with no partial page; raise MAX_PAGES (currently ${MAX_PAGES} pages x ${PER_PAGE} runs) so the patrol reports the whole window - the burst class's oldest runs, which establish burst duration, are the ones a cap drops first\n`,
-          )
-          process.exit(1)
+          // The cap-exhaustion contract (homebrew-tap #905's shape, the
+          // contract the accepted #25472 class names): when the walk
+          // consumed MAX_PAGES full pages without a partial one, the
+          // fetched total is compared against the API's own
+          // window_total for the same query, so the three real cases
+          // are distinguished instead of all collapsing into one
+          // blanket failure:
+          //   - the window is larger than the cap fetched -> exit 1
+          //     with a diagnostic naming BOTH numbers (a truncated
+          //     burst must never be reported as the whole window; the
+          //     runs a cap drops are the oldest ones, which establish
+          //     burst duration);
+          //   - the cap exactly covered the window (fetched >= total)
+          //     -> exit 0 and report in full (the guard does not
+          //     false-alarm on the exact 1000-run boundary);
+          //   - no numeric total_count to verify against -> exit 1 as
+          //     unverified-capped, never assumed complete (a stub or
+          //     API variant that omits total_count leaves no silent
+          //     path either way).
+          if (windowTotal !== null && windowTotal > fetchedTotal) {
+            process.stderr.write(
+              `startup-failure-patrol.mjs: list-runs: page cap truncated the window for repo=${repository}: the API reports ${windowTotal} startup_failure runs since ${sinceIso} but the ${MAX_PAGES}-page walk fetched only ${fetchedTotal}; raise MAX_PAGES (currently ${MAX_PAGES} pages x ${PER_PAGE} runs) so the patrol reports the whole window - the burst class's oldest runs, which establish burst duration, are the ones a cap drops first (#846's page-ceiling class, one tier up; tap #905's contract)\n`,
+            )
+            process.exit(1)
+          }
+          if (windowTotal === null) {
+            process.stderr.write(
+              `startup-failure-patrol.mjs: list-runs: page cap reached for repo=${repository} and the API response carried no window total to verify against: fetched ${fetchedTotal} runs in ${MAX_PAGES} full pages; raise MAX_PAGES (currently ${MAX_PAGES} pages x ${PER_PAGE} runs) or verify the window total by hand - a capped walk must not report a truncated window as complete (#846's page-ceiling class, one tier up; tap #905's contract)\n`,
+            )
+            process.exit(1)
+          }
         }
       }
       // The pagination markers are bookkeeping between fetchPage and
