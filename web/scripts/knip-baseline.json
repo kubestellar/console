@@ -1,13 +1,9 @@
 {
-  "count": 37,
+  "count": 36,
   "findings": [
     {
       "finding": "file:e2e-pipeline-test.ts",
       "reason": "standalone manual pipeline exercise (Playwright-driven feedback-modal round trip); run by hand, not part of any bundle"
-    },
-    {
-      "finding": "file:netlify/edge-functions/seo-meta.ts",
-      "reason": "Netlify EDGE function, wired by the [[edge_functions]] table in netlify.toml (path /* -> seo-meta); knip does not read netlify.toml's edge-function table"
     },
     {
       "finding": "file:src/components/agent/index.ts",
