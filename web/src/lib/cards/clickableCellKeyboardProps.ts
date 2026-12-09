@@ -3,7 +3,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 /**
  * Keyboard activation + focus wiring for clickable table cells and rows
  * (`<th onClick>` sort headers, `<tr onClick>` drill rows) in the card
- * tables (#25614/#25624): tables have no native interactive cells, so the
+ * tables (#25614): tables have no native interactive cells, so the
  * sort header and the row need role="button" + tabIndex + Enter/Space
  * activation to be reachable by keyboard. Same idiom as CardListItem.
  */
