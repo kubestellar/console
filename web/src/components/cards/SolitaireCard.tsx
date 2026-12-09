@@ -25,7 +25,7 @@ export function SolitaireCard({
         className="rounded border-2 border-dashed border-border/30 bg-secondary/20"
         role="button"
         tabIndex={0}
-        aria-label="Empty card slot"
+        aria-label={`Empty card slot`}
         onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
         onClick={onClick}
       />
