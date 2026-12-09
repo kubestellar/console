@@ -62,9 +62,19 @@ REPOSITORY=kubestellar/console bash scripts/scheduled_workflow_liveness.sh check
 - Prints one markdown line per late workflow (name, file, newest run
   timestamp, exact age, limit math) plus a header with the detection
   time and a link to this runbook.
+- A workflow with zero runs ever pages only once its first cron slot
+  has passed (#25594): every scheduled workflow is runless between
+  landing on `main` and its first cron slot by construction, so the
+  check reads the workflow's registration timestamp (the workflows
+  API's `created_at`, one extra query per runless workflow only) and
+  pages a still-runless workflow only after one period plus grace from
+  that instant. The 2026-12-09 patrol filed five false positives for
+  workflows merged the evening before; the landing-to-first-cron
+  window is now silent.
 - Exits 0 on both clean and late output (late workflows are the
-  output, not the failure) and 1 only on a failed Actions API query,
-  so a broken check never reports a false all-clear.
+  output, not the failure) and 1 only on a failed Actions API query
+  (runs or registration), so a broken check never reports a false
+  all-clear.
 
 The check needs `gh` authenticated with read access to this repository
 (queries `repos/kubestellar/console/actions/workflows/<file>/runs` for
@@ -83,6 +93,13 @@ cron.
 
 ## Triage
 
+0. **A `no runs found` line for a workflow registered recently is the
+   landing window, not an outage.** The line itself carries the
+   registration timestamp and the page deadline; a workflow that
+   merged inside the last period-plus-grace cannot produce this line
+   (the check silences it, #25594). If you see one anyway, first
+   confirm the registration timestamp in the line is genuinely older
+   than the stated limit before treating the workflow as stopped.
 1. **Confirm the workflow is really stopped, not just late.** Open the
    workflow's Actions page from the reported line. GitHub marks an
    auto-disabled scheduled workflow with a banner ("The scheduled
@@ -91,14 +108,14 @@ cron.
    `schedule:` block shows a workflow whose triggers no longer include
    a schedule; a manual disable shows the same Enable button without
    the banner.
-2. **Check for a deliberate disable before re-enabling.** Search the
+3. **Check for a deliberate disable before re-enabling.** Search the
    issue tracker for the workflow's name; a maintainer may have
    disabled it on purpose (cost, noise, a broken job). Re-enabling
    over a deliberate disable recreates the problem the disable solved.
-3. **If the cause is a dropped `schedule:` block**, the fix is a
+4. **If the cause is a dropped `schedule:` block**, the fix is a
    workflow-file PR restoring the trigger — see the gap note above for
    how it merges green otherwise.
-4. **If the cause is the 60-day inactivity disable**, re-enabling via
+5. **If the cause is the 60-day inactivity disable**, re-enabling via
    the UI is immediate; also note that the disable fires per-repository
    on repository activity, not workflow activity, so a busy repository
    should not hit it (its appearance means something else is wrong —

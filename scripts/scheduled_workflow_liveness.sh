@@ -40,9 +40,14 @@
 # workflow pages within two periods at most), and the same two-periods
 # rule scaled for sub-daily workflows - period x 2 on anything faster
 # than daily, so an hourly canary pages within ~2h of stopping and the
-# 30-minute smoke within ~1h. A workflow with ZERO runs ever is late by
-# definition: nothing about it is live (expected only between a
-# workflow's landing and its first cron, which the output says).
+# 30-minute smoke within ~1h. A workflow with ZERO runs ever is late
+# only once its first cron slot has passed (issue #25594): every
+# scheduled workflow is runless between landing and its first cron by
+# construction, so the check reads the workflow's registration
+# timestamp (the workflows API's created_at, one extra query per
+# runless workflow) and pages a still-runless workflow only after one
+# period plus grace from that instant - the landing-to-first-cron
+# window stays silent.
 #
 # This script is the tested half of the detector; the orchestration
 # (the scheduled job that runs it and files a deduplicated issue,
@@ -189,15 +194,55 @@ stellar-ga-criterion1-verify.yml:Stellar GA Criterion 1 Verify:168:36'
         echo "scheduled_workflow_liveness.sh: check: gh api failed for workflow=${wf_file}: ${newest_json}" >&2
         exit 1
       fi
-      # A workflow with zero runs ever is late by definition: it has
-      # never executed, so nothing about it is live (expected only
-      # between its landing and its first cron).
+      # A workflow with zero runs ever is late only once its first
+      # cron slot has come and gone (issue #25594): every scheduled
+      # workflow spends a window between landing on main and its
+      # first cron slot with zero runs by construction, and that
+      # window is not an outage - reporting it as late filed a
+      # five-workflow false positive on 2026-12-09 for workflows that
+      # had merged the evening before. The workflow's registration
+      # instant (the workflows API's created_at for its file, the
+      # moment GitHub first saw the schedule) is the landing signal;
+      # the deadline is one period (the longest gap between
+      # registration and the first cron slot) plus the row's grace,
+      # the same period-plus-grace math the has-runs branch applies.
       if [ -z "$newest_json" ]; then
+        # registered_at - the workflow object's created_at; one query
+        # per ZERO-RUNS workflow only (the rare case), so the hot path
+        # (every workflow has runs) costs nothing new. A failed query
+        # is fatal like the runs query above: the same
+        # no-false-all-clear contract, and a zero-runs workflow must
+        # not be judged on a deadline the check could not read.
+        if ! registered_json="$("$gh_bin" api \
+          "repos/${REPOSITORY}/actions/workflows/${wf_file}" \
+          --jq '.created_at // empty' 2>&1)"; then
+          echo "scheduled_workflow_liveness.sh: check: gh api failed for workflow=${wf_file} (registration): ${registered_json}" >&2
+          exit 1
+        fi
+        if [ -z "$registered_json" ]; then
+          echo "scheduled_workflow_liveness.sh: check: workflow=${wf_file} has no runs and no registration timestamp" >&2
+          exit 1
+        fi
+        registered_epoch="$(date -u -d "$registered_json" +%s 2>/dev/null)" || {
+          echo "scheduled_workflow_liveness.sh: check: unparseable registration timestamp for workflow=${wf_file}: ${registered_json}" >&2
+          exit 1
+        }
+        # The still-runless page deadline: one full period after
+        # registration (a workflow registered at any instant has its
+        # first cron slot within one period; the second slot follows
+        # within another, so period + grace also covers a single
+        # missed first slot exactly like the has-runs grace covers a
+        # single missed run).
+        zero_runs_page_h=$(( period_h + grace_h ))
+        registered_age_h=$(( (now_epoch - registered_epoch) / 3600 ))
+        if [ "$registered_age_h" -lt "$zero_runs_page_h" ]; then
+          continue
+        fi
         if [ "$late_count" -eq 0 ]; then
           print_header
         fi
-        printf -- '- `%s` (`%s`): **no runs found** (never executed; expected only between its landing and its first cron)\n' \
-          "$(md_escape_field "$wf_name")" "$wf_file"
+        printf -- '- `%s` (`%s`): **no runs found** (registered %s, %sh ago; no run through its first cron slot - limit %sh = %sh period + %sh grace)\n' \
+          "$(md_escape_field "$wf_name")" "$wf_file" "$registered_json" "$registered_age_h" "$zero_runs_page_h" "$period_h" "$grace_h"
         late_count=$((late_count + 1))
         continue
       fi
