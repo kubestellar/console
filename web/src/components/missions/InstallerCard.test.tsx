@@ -61,7 +61,10 @@ describe('InstallerCard', () => {
         onSelect={vi.fn()}
       />
     )
-    expect(screen.getByRole('button', { name: /Import/i })).toBeInTheDocument()
+    // The clickable card itself carries role="button" with the card's whole
+    // text content as its accessible name, so a substring regex also matches
+    // the card div. Query the real button by its exact name.
+    expect(screen.getByRole('button', { name: 'Import' })).toBeInTheDocument()
   })
 
   it('calls onSelect when card is clicked', () => {
@@ -87,7 +90,9 @@ describe('InstallerCard', () => {
         onSelect={vi.fn()}
       />
     )
-    screen.getByRole('button', { name: /Import/i }).click()
+    // Exact name: the card div is also role="button" and its accessible name
+    // contains "Import", so a substring regex would match both elements.
+    screen.getByRole('button', { name: 'Import' }).click()
     expect(onImport).toHaveBeenCalledOnce()
   })
 })
