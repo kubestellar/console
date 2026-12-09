@@ -14,8 +14,10 @@ import {
   Newspaper, FileCode, Lock, Unlock, UserCheck, FileText, Calendar, CreditCard,
   Heart, Shield, ShieldCheck } from 'lucide-react'
 import type { UnifiedStatBlockProps } from '../types'
+import type { StatBlockAction } from '../stat.types'
 import { resolveStatValue } from './valueResolvers'
 import { useIsModeSwitching } from '../demo'
+import { clickableCardKeyboardProps } from '../../cards/clickableCardKeyboardProps'
 
 /** Tailwind shadow class for demo-mode glow using semantic warning color */
 const DEMO_GLOW_SHADOW = 'shadow-[0_0_12px_hsl(var(--warning)/0.15)]'
@@ -117,6 +119,9 @@ export function UnifiedStatBlock({
           handleStatClick(config.onClick)
         }
       }}
+      {...(isClickable && config.onClick
+        ? clickableCardKeyboardProps(() => handleStatClick(config.onClick as StatBlockAction))
+        : {})}
       title={config.tooltip}
     >
       {/* Refresh indicator during loading */}

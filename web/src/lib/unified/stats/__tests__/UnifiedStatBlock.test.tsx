@@ -87,3 +87,28 @@ describe('UnifiedStatBlock', () => {
     expect(container.firstElementChild).toBeInTheDocument()
   })
 })
+
+  it('activates via Enter and Space when the stat is clickable', () => {
+    const dispatchSpy = vi.spyOn(window, 'dispatchEvent')
+    render(
+      <UnifiedStatBlock
+        config={{ ...BASE_CONFIG, onClick: { type: 'drill', target: 'nodes' } }}
+        data={{}}
+      />,
+    )
+
+    const stat = screen.getByRole('button', { name: /Healthy Nodes/ })
+    expect(stat.tabIndex).toBe(0)
+    fireEvent.keyDown(stat, { key: 'Enter' })
+    const events = dispatchSpy.mock.calls.filter(([, e]) => (e as Event).type === 'stat-drill')
+    expect(events.length).toBe(1)
+    fireEvent.keyDown(stat, { key: ' ' })
+    const eventsAfter = dispatchSpy.mock.calls.filter(([, e]) => (e as Event).type === 'stat-drill')
+    expect(eventsAfter.length).toBe(2)
+    dispatchSpy.mockRestore()
+  })
+
+  it('stays inert when no onClick is configured', () => {
+    render(<UnifiedStatBlock config={BASE_CONFIG} data={{}} />)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })

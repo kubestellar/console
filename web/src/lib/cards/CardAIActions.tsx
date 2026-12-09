@@ -118,6 +118,7 @@ For each issue, please:
   return (
     <div
       className={`flex items-center gap-0.5 ${className}`}
+      role="presentation"
       onClick={(e) => e.stopPropagation()}
     >
       <div
