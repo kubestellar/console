@@ -166,11 +166,12 @@ interface ViolationRowProps {
 }
 
 export function ViolationRow({ violation, onClick }: ViolationRowProps) {
-  const isClickable = violation.kind === 'Pod' && violation.namespace
+  const isClickable = violation.kind === 'Pod' && !!violation.namespace && !!onClick
+  const activate = onClick ?? (() => {})
   return (
     <div
       onClick={onClick}
-      {...(isClickable ? clickableRowKeyboardProps(onClick) : {})}
+      {...(isClickable ? clickableRowKeyboardProps(activate) : {})}
       className={cn(
         'flex items-start gap-3 p-3 rounded-lg border border-red-500/30 bg-red-500/10',
         isClickable && 'cursor-pointer hover:bg-red-500/20 transition-colors'

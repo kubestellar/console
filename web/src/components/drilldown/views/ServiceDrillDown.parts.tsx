@@ -294,7 +294,10 @@ export function ServiceEndpointsTab({ endpointAddresses, cluster, namespace, onD
               onDrillToPod(cluster, namespace, addr.targetRef)
             }
           }}
-          {...(addr.targetRef ? clickableRowKeyboardProps(() => onDrillToPod(cluster, namespace, addr.targetRef)) : {})}
+          {...(() => {
+            const targetRef = addr.targetRef
+            return targetRef ? clickableRowKeyboardProps(() => onDrillToPod(cluster, namespace, targetRef)) : {}
+          })()}
         >
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-green-500" />
