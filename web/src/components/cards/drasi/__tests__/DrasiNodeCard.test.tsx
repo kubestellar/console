@@ -252,16 +252,20 @@ describe('NodeCard keyboard activation', () => {
 
   it('activates via Enter and Space when onClick is provided, and stays inert without one', () => {
     const onClick = vi.fn()
-    const { rerender } = render(<NodeCard {...base} onClick={onClick} />)
+    const { container, rerender } = render(<NodeCard {...base} onClick={onClick} />)
 
-    const card = screen.getByRole('button', { name: /My Node/ })
+    const card = container.firstChild as HTMLElement
+    expect(card.getAttribute('role')).toBe('button')
     expect(card.tabIndex).toBe(0)
     fireEvent.keyDown(card, { key: 'Enter' })
     expect(onClick).toHaveBeenCalledOnce()
     fireEvent.keyDown(card, { key: ' ' })
     expect(onClick).toHaveBeenCalledTimes(2)
 
+    // NodeControls keeps its own Stop/Expand buttons; only the card itself
+    // must lose the button role and focus stop when onClick is absent.
     rerender(<NodeCard {...base} />)
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect((container.firstChild as HTMLElement).getAttribute('role')).toBeNull()
+    expect((container.firstChild as HTMLElement).tabIndex).toBe(-1)
   })
 })
