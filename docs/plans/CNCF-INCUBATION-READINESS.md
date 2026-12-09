@@ -22,8 +22,8 @@ The application should not be filed while any **required** row is ⚠️ without
 | Criterion | Status | Evidence / tracker |
 | --- | --- | --- |
 | Publicly documented list of adopters, which may indicate adoption level | ✅ | `ADOPTERS.md`: 13 install-mission entries plus depth-tier tables (Production / Development / Evaluation) |
-| Used in appropriate capacity by ≥3 independent direct or transitive adopters | ⚠️ | The 13 adopter entries are install-mission (integration-verified) adopters; the tier tables are empty. The CNCF adopter definition asks for organizations that *use* the project, not organizations whose project has an install mission. Tracker: #25476 (depth-tier follow-up campaign; successor to the preparation-tracker #25280, which #25285's merge closed while the tier tables stayed empty) |
-| 5-7 adopter interviews submitted via the CNCF questionnaire before due-diligence assignment | ⚠️ | No interviews exist; this is owner-run outreach after the depth-tier table populates. Depends on #25476 outcomes |
+| Used in appropriate capacity by ≥3 independent direct or transitive adopters | ⚠️ | The 13 adopter entries are install-mission (integration-verified) adopters; the tier tables are empty. The CNCF adopter definition asks for organizations that *use* the project, not organizations whose project has an install mission. Tracker: #25542 (outcome tracker of the depth-tier follow-up campaign; second successor — #25280 and #25476 each closed on a preparation merge, #25285 and #25534 respectively, while the tier tables stayed empty) |
+| 5-7 adopter interviews submitted via the CNCF questionnaire before due-diligence assignment | ⚠️ | No interviews exist; this is owner-run outreach after the depth-tier table populates. Depends on #25542 outcomes |
 | TOC verification of adopters | — | TOC-side; follows the interview submissions |
 
 ## Governance and maintainers (required)
@@ -86,7 +86,7 @@ The application should not be filed while any **required** row is ⚠️ without
 The binding gates in dependency order:
 
 1. **Maintainer bench** (#25304) — currently at risk on six required governance criteria at once; every other governance row resolves through it.
-2. **Adopter depth** (#25476) — the follow-up template and thread table landed (#25285); the posting on the 12 engagement threads is a human action and has not happened, so the tier tables are still empty. They must carry ≥3 independent adopters using Console (not install missions), and 5-7 interview candidates must exist before due diligence. (#25280 tracked the preparation half and closed on #25285's merge; #25476 is the successor tracker for the outcome.)
+2. **Adopter depth** (#25542) — the rendered per-thread messages landed (#25534, `docs/outreach/campaign-25476-messages.md`); the posting on the 12 engagement threads is a human action and has not happened, so the tier tables are still empty. They must carry ≥3 independent adopters using Console (not install missions), and 5-7 interview candidates must exist before due diligence. (#25280 and then #25476 each closed on a preparation merge while the gate stayed red — #25285's and #25534's respectively; #25542 is the successor tracker for the outcome.)
 3. **Adoption metrics fill** (#25288) — the monthly workflow that runs the landed GA4 collector (spec folded in that tracker; needs a workflows-capable lane), its first run, and the owner-access fields.
 4. **Third-party security audit** (#25297) — owner action to request; scheduled quarters ahead, so it must be requested before the other gates close, not after.
 5. **Contributor onboarding** (#25234) — the SLA automation the RFC specifies.

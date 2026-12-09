@@ -1,8 +1,8 @@
 # Adopter depth-tier follow-up: rendered messages (campaign #25476)
 
-The 12 per-thread messages of the Option A campaign recorded in
-[#25476](https://github.com/kubestellar/console/issues/25476), rendered from
-[adopter-tier-followup-template.md](adopter-tier-followup-template.md) with the
+The 12 per-thread messages of the Option A campaign (decided and rendered
+under #25476; the outcome is now tracked by its successor #25542), rendered
+from [adopter-tier-followup-template.md](adopter-tier-followup-template.md) with the
 template-mandated first-sentence adjustment per thread. This file exists so the
 messages are reviewable in-repo and a maintainer can post each one as a comment
 on the named thread: agents cannot write to repositories outside the project's
@@ -59,7 +59,7 @@ If the answer is yes at any depth and you can say so publicly, we would love a r
 
 Either way, thanks for the engagement on the mission itself — it is what made the integration real.
 
-*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25476 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
+*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25542 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
 ```
 
 ## KitOps — kitops-ml/kitops#1115
@@ -83,7 +83,7 @@ If the answer is yes at any depth and you can say so publicly, we would love a r
 
 Either way, thanks for the engagement on the mission itself — it is what made the integration real.
 
-*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25476 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
+*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25542 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
 ```
 
 ## Cadence Workflow — cadence-workflow/cadence#7830
@@ -107,7 +107,7 @@ If the answer is yes at any depth and you can say so publicly, we would love a r
 
 Either way, thanks for the engagement on the mission itself — it is what made the integration real.
 
-*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25476 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
+*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25542 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
 ```
 
 ## Easegress — easegress-io/easegress#1510
@@ -131,7 +131,7 @@ If the answer is yes at any depth and you can say so publicly, we would love a r
 
 Either way, thanks for the engagement on the mission itself — it is what made the integration real.
 
-*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25476 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
+*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25542 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
 ```
 
 ## Microcks — microcks/microcks#1997
@@ -155,7 +155,7 @@ If the answer is yes at any depth and you can say so publicly, we would love a r
 
 Either way, thanks for the engagement on the mission itself — it is what made the integration real.
 
-*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25476 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
+*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25542 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
 ```
 
 ## kcp — kcp-dev/kcp#3923
@@ -179,7 +179,7 @@ If the answer is yes at any depth and you can say so publicly, we would love a r
 
 Either way, thanks for the engagement on the mission itself — it is what made the integration real.
 
-*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25476 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
+*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25542 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
 ```
 
 ## kube-vip — kube-vip/kube-vip#1472
@@ -203,7 +203,7 @@ If the answer is yes at any depth and you can say so publicly, we would love a r
 
 Either way, thanks for the engagement on the mission itself — it is what made the integration real.
 
-*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25476 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
+*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25542 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
 ```
 
 ## Submariner — submariner-io/submariner#3907
@@ -227,7 +227,7 @@ If the answer is yes at any depth and you can say so publicly, we would love a r
 
 Either way, thanks for the engagement on the mission itself — it is what made the integration real.
 
-*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25476 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
+*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25542 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
 ```
 
 ## Kmesh — kmesh-net/kmesh#1609
@@ -251,7 +251,7 @@ If the answer is yes at any depth and you can say so publicly, we would love a r
 
 Either way, thanks for the engagement on the mission itself — it is what made the integration real.
 
-*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25476 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
+*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25542 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
 ```
 
 ## Drasi — drasi-project/drasi-platform#400
@@ -275,7 +275,7 @@ If the answer is yes at any depth and you can say so publicly, we would love a r
 
 Either way, thanks for the engagement on the mission itself — it is what made the integration real.
 
-*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25476 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
+*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25542 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
 ```
 
 ## Knative — knative/serving#16475
@@ -299,7 +299,7 @@ If the answer is yes at any depth and you can say so publicly, we would love a r
 
 Either way, thanks for the engagement on the mission itself — it is what made the integration real.
 
-*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25476 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
+*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25542 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
 ```
 
 ## Ratify (Notary Project) — notaryproject/ratify#2503
@@ -323,5 +323,5 @@ If the answer is yes at any depth and you can say so publicly, we would love a r
 
 Either way, thanks for the engagement on the mission itself — it is what made the integration real.
 
-*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25476 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
+*Posted as part of the adopter depth-tier follow-up campaign tracked in https://github.com/kubestellar/console/issues/25542 (maintainer-approved). One comment per thread; declines are recorded and not re-pinged.*
 ```
