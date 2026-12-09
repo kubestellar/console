@@ -14,6 +14,7 @@ import {
   Newspaper, FileCode, Lock, Unlock, UserCheck, FileText, Calendar, CreditCard,
   Heart, Shield, ShieldCheck } from 'lucide-react'
 import type { UnifiedStatBlockProps } from '../types'
+import type { StatBlockAction } from '../stat.types'
 import { resolveStatValue } from './valueResolvers'
 import { useIsModeSwitching } from '../demo'
 import { clickableCardKeyboardProps } from '../../cards/clickableCardKeyboardProps'
@@ -118,7 +119,9 @@ export function UnifiedStatBlock({
           handleStatClick(config.onClick)
         }
       }}
-      {...(isClickable && config.onClick ? clickableCardKeyboardProps(() => handleStatClick(config.onClick)) : {})}
+      {...(isClickable && config.onClick
+        ? clickableCardKeyboardProps(() => handleStatClick(config.onClick as StatBlockAction))
+        : {})}
       title={config.tooltip}
     >
       {/* Refresh indicator during loading */}

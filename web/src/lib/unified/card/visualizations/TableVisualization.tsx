@@ -10,7 +10,7 @@ import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown } from 'lucide-react'
 import type { CardContentTable, CardDrillDownConfig } from '../../types'
 import { renderCell } from '../renderers'
 import { useStablePageHeight } from '../../../cards/useStablePageHeight'
-import { clickableCellKeyboardProps } from '../../cards/clickableCellKeyboardProps'
+import { clickableCellKeyboardProps } from '../../../cards/clickableCellKeyboardProps'
 
 export interface TableVisualizationProps {
   /** Content configuration */
