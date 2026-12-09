@@ -456,6 +456,32 @@ metadata:
     expect(yamlTab).toHaveAttribute('aria-selected', 'true')
   })
 
+  it('moves tab focus and selection with arrow keys (WAI-ARIA tablist)', async () => {
+    render(<PodDrillDown data={{ cluster: 'c1', namespace: 'ns1', pod: 'pod1', status: 'Running' }} />)
+
+    const overviewTab = screen.getByRole('tab', { name: 'drilldown.tabs.overview' })
+    overviewTab.focus()
+    expect(overviewTab).toHaveFocus()
+
+    // ArrowRight moves focus to the next tab and selects it
+    await userEvent.keyboard('{ArrowRight}')
+    const logsTab = screen.getByRole('tab', { name: 'drilldown.tabs.logs' })
+    expect(logsTab).toHaveFocus()
+    expect(logsTab).toHaveAttribute('aria-selected', 'true')
+    expect(overviewTab).toHaveAttribute('aria-selected', 'false')
+
+    // ArrowLeft moves focus back and selects the previous tab
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(overviewTab).toHaveFocus()
+    expect(overviewTab).toHaveAttribute('aria-selected', 'true')
+
+    // Home returns to the first tab
+    await userEvent.keyboard('{End}')
+    await userEvent.keyboard('{Home}')
+    expect(overviewTab).toHaveFocus()
+    expect(overviewTab).toHaveAttribute('aria-selected', 'true')
+  })
+
   // -------------------------------------------------------------
   // Test Suite 3: Delete Pod Flow (PodDeleteSection)
   // -------------------------------------------------------------
