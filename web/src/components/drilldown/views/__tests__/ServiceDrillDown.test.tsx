@@ -67,9 +67,9 @@ describe('ServiceDrillDown interactions', () => {
   it('shows overview fields on the overview tab by default', async () => {
     renderWithDrillDown(<ServiceDrillDown data={BASE_DATA} />)
 
-    expect(screen.getByRole('heading', { name: 'metrics-api' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'metrics-api' })).toBeInTheDocument()
     await waitFor(() => {
-      expect(screen.getByText('ClusterIP')).toBeInTheDocument()
+      expect(screen.getAllByText('ClusterIP').length).toBeGreaterThan(0)
     })
     expect(screen.getByText('drilldown.service.clusterIp')).toBeInTheDocument()
     expect(screen.queryByText('drilldown.service.noReadyEndpoints')).not.toBeInTheDocument()
@@ -78,7 +78,7 @@ describe('ServiceDrillDown interactions', () => {
   it('switches to the endpoints tab and shows the empty endpoints state', async () => {
     renderWithDrillDown(<ServiceDrillDown data={BASE_DATA} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'drilldown.tabs.endpoints' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'drilldown.tabs.endpoints' }))
 
     await waitFor(() => {
       expect(screen.getByText('drilldown.service.noReadyEndpoints')).toBeInTheDocument()
@@ -104,7 +104,7 @@ describe('ServiceDrillDown interactions', () => {
 
     renderWithDrillDown(<ServiceDrillDown data={BASE_DATA} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'drilldown.tabs.endpoints' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'drilldown.tabs.endpoints' }))
 
     await waitFor(() => {
       expect(screen.getByText('10.244.1.8')).toBeInTheDocument()
@@ -127,7 +127,7 @@ describe('ServiceDrillDown interactions', () => {
     })
 
     renderWithDrillDown(<ServiceDrillDown data={BASE_DATA} />)
-    fireEvent.click(screen.getByRole('button', { name: 'drilldown.tabs.endpoints' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'drilldown.tabs.endpoints' }))
 
     await waitFor(() => {
       expect(screen.getByText('metrics-pod-0')).toBeInTheDocument()

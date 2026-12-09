@@ -73,17 +73,17 @@ describe('ComplianceDrillDown', () => {
     expect(container).toBeTruthy()
   })
 
-  it('shows the same aggregate totals passed from the stats overview', () => {
+  it('shows the same aggregate totals passed from the stats overview', async () => {
     render(<ComplianceDrillDown data={{ passing: 165, failing: 42, warning: 8, totalChecks: 215 }} />)
 
-    expect(screen.getByText('Compliance Overview')).toBeTruthy()
+    expect(await screen.findByText('Compliance Overview')).toBeTruthy()
     expect(screen.getByText('215')).toBeTruthy()
     expect(screen.getByText('165')).toBeTruthy()
     expect(screen.getByText('42')).toBeTruthy()
     expect(screen.getByText('8')).toBeTruthy()
   })
 
-  it('normalizes dashboard status aliases to trestle status filters', () => {
+  it('normalizes dashboard status aliases to trestle status filters', async () => {
     mockUseTrestle.mockReturnValue({
       statuses: {
         'cluster-a': {
@@ -98,7 +98,7 @@ describe('ComplianceDrillDown', () => {
 
     render(<ComplianceDrillDown data={{ filterStatus: 'passing' }} />)
 
-    expect(screen.getByText('Passing control')).toBeTruthy()
+    expect(await screen.findByText('Passing control')).toBeTruthy()
     expect(screen.queryByText('Failing control')).toBeNull()
   })
 })

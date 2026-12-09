@@ -1,16 +1,17 @@
-import { useMemo } from 'react'
+import { Suspense, useMemo } from 'react'
+import { DrillDownLoading } from '../DrillDownModal.parts'
+import { safeLazy } from '../../../lib/safeLazy'
 import { ChevronLeft } from 'lucide-react'
 import { DndContext, closestCenter } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useTranslation } from 'react-i18next'
 import { useClusters, useGPUNodes } from '../../../hooks/useMCP'
 import { useDrillDown, useDrillDownActions } from '../../../hooks/useDrillDown'
-import {
-  ResourcesClusterListHeader,
-  ResourcesSummary,
-  SortableClusterRow,
-  type AcceleratorInfo
-} from './ResourcesDrillDown.parts'
+import { type AcceleratorInfo } from './ResourcesDrillDown.parts'
+
+const ResourcesClusterListHeader = safeLazy(() => import('./ResourcesDrillDown.parts'), 'ResourcesClusterListHeader')
+const ResourcesSummary = safeLazy(() => import('./ResourcesDrillDown.parts'), 'ResourcesSummary')
+const SortableClusterRow = safeLazy(() => import('./ResourcesDrillDown.parts'), 'SortableClusterRow')
 import { useResourcesDrillDown } from './useResourcesDrillDown'
 
 interface Props {
@@ -138,6 +139,7 @@ export function ResourcesDrillDown({ data: _data }: Props) {
         </button>
       )}
 
+      <Suspense fallback={<DrillDownLoading />}>
       <ResourcesSummary
         clustersCount={(clusters || []).length}
         totals={totals}
@@ -223,6 +225,7 @@ export function ResourcesDrillDown({ data: _data }: Props) {
           </SortableContext>
         </DndContext>
       </div>
+      </Suspense>
     </div>
   )
 }

@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
+import { DrillDownLoading } from '../DrillDownModal.parts'
+import { safeLazy } from '../../../lib/safeLazy'
 import { useTranslation } from 'react-i18next'
 import { useDrillDownActions, useDrillDown } from '../../../hooks/useDrillDown'
 import { FileText, Code, Info, Database } from 'lucide-react'
@@ -8,12 +10,10 @@ import { useTabKeyboardNav } from '../../../hooks/useKeyboardNav'
 import { maskKubernetesYamlData } from '../../../lib/yamlMask'
 import { Lock } from 'lucide-react'
 import { useConfigMapDrillDown } from './useConfigMapDrillDown'
-import {
-  ConfigMapDrillDownHeader,
-  ConfigMapOverviewTab,
-  ConfigMapDataTab,
-  ConfigMapOutputPane,
-} from './ConfigMapDrillDown.parts'
+const ConfigMapDrillDownHeader = safeLazy(() => import('./ConfigMapDrillDown.parts'), 'ConfigMapDrillDownHeader')
+const ConfigMapOverviewTab = safeLazy(() => import('./ConfigMapDrillDown.parts'), 'ConfigMapOverviewTab')
+const ConfigMapDataTab = safeLazy(() => import('./ConfigMapDrillDown.parts'), 'ConfigMapDataTab')
+const ConfigMapOutputPane = safeLazy(() => import('./ConfigMapDrillDown.parts'), 'ConfigMapOutputPane')
 
 interface Props {
   data: Record<string, unknown>
@@ -69,7 +69,8 @@ export function ConfigMapDrillDown({ data }: Props) {
   const displayedYaml = revealAll ? yamlOutput : (yamlOutput ? maskKubernetesYamlData(yamlOutput) : null)
 
   return (
-    <div className="flex flex-col h-full -m-6">
+    <Suspense fallback={<DrillDownLoading />}>
+      <div className="flex flex-col h-full -m-6">
       <ConfigMapDrillDownHeader
         cluster={cluster}
         namespace={namespace}
@@ -164,6 +165,7 @@ export function ConfigMapDrillDown({ data }: Props) {
           />
         )}
       </div>
-    </div>
+      </div>
+    </Suspense>
   )
 }

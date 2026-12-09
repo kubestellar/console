@@ -63,15 +63,15 @@ describe('SecretDrillDown', () => {
     expect(container).toBeTruthy()
   })
 
-  it('shows back button when drill-down stack has entries', () => {
+  it('shows back button when drill-down stack has entries', async () => {
     const mockPop = vi.fn()
     vi.mocked(useDrillDown).mockReturnValueOnce({
       state: { stack: [{}, {}] },
       pop: mockPop,
     } as unknown as ReturnType<typeof useDrillDown>)
 
-    const { container } = render(<SecretDrillDown data={{ cluster: 'c1', namespace: 'ns1', secret: 'sec1' }} />)
-    const backButton = container.querySelector('button[aria-label="drilldown.goBack"]')
+    const { findByRole } = render(<SecretDrillDown data={{ cluster: 'c1', namespace: 'ns1', secret: 'sec1' }} />)
+    const backButton = await findByRole('button', { name: 'drilldown.goBack' })
     expect(backButton).toBeTruthy()
   })
 })

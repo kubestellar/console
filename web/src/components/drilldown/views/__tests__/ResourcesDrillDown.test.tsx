@@ -107,13 +107,14 @@ describe('ResourcesDrillDown', () => {
     expect(container).toBeTruthy()
   })
 
-  it('sorts clusters by name and tolerates unavailable resource arrays', () => {
+  it('sorts clusters by name and tolerates unavailable resource arrays', async () => {
     resourcesData.clusters = [
       { name: 'zeta', context: 'zeta', nodeCount: 1, podCount: 1 },
       { name: 'alpha', context: 'alpha', nodeCount: 1, podCount: 1 }
     ]
 
-    const { container, rerender } = render(<ResourcesDrillDown data={{}} />)
+    const { container, findByText, rerender } = render(<ResourcesDrillDown data={{}} />)
+    await findByText('alpha')
     const content = container.textContent || ''
     expect(content.indexOf('alpha')).toBeLessThan(content.indexOf('zeta'))
 

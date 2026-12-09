@@ -1,9 +1,13 @@
+import { Suspense } from 'react'
+import { DrillDownLoading } from '../DrillDownModal.parts'
 import { useDrillDownActions } from '../../../hooks/useDrillDown'
+import { safeLazy } from '../../../lib/safeLazy'
 import { useServiceDrillDown } from './useServiceDrillDown'
-import {
-  ServiceDrillDownHeader, ServiceTabBar, ServiceOverviewTab,
-  ServiceEndpointsTab, ServiceOutputPane,
-} from './ServiceDrillDown.parts'
+const ServiceDrillDownHeader = safeLazy(() => import('./ServiceDrillDown.parts'), 'ServiceDrillDownHeader')
+const ServiceTabBar = safeLazy(() => import('./ServiceDrillDown.parts'), 'ServiceTabBar')
+const ServiceOverviewTab = safeLazy(() => import('./ServiceDrillDown.parts'), 'ServiceOverviewTab')
+const ServiceEndpointsTab = safeLazy(() => import('./ServiceDrillDown.parts'), 'ServiceEndpointsTab')
+const ServiceOutputPane = safeLazy(() => import('./ServiceDrillDown.parts'), 'ServiceOutputPane')
 import { useTranslation } from 'react-i18next'
 
 interface Props {
@@ -28,7 +32,8 @@ export default function ServiceDrillDown({ data }: Props) {
   } = useServiceDrillDown(cluster, namespace, serviceName, data)
 
   return (
-    <div className="space-y-4">
+    <Suspense fallback={<DrillDownLoading />}>
+      <div className="space-y-4">
       <ServiceDrillDownHeader
         serviceName={serviceName}
         serviceType={serviceType}
@@ -96,6 +101,7 @@ export default function ServiceDrillDown({ data }: Props) {
           onCopy={handleCopy}
         />
       )}
-    </div>
+      </div>
+    </Suspense>
   )
 }
