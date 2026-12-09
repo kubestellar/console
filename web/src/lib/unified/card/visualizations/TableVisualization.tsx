@@ -10,6 +10,7 @@ import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown } from 'lucide-react'
 import type { CardContentTable, CardDrillDownConfig } from '../../types'
 import { renderCell } from '../renderers'
 import { useStablePageHeight } from '../../../cards/useStablePageHeight'
+import { clickableCellKeyboardProps } from '../../cards/clickableCellKeyboardProps'
 
 export interface TableVisualizationProps {
   /** Content configuration */
@@ -130,6 +131,8 @@ export function TableVisualization({
               {visibleColumns.map((column) => (
                 <th
                   key={column.field}
+                  scope="col"
+                  aria-sort={sortField === column.field ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'}
                   className={`
                     px-3 py-2 text-xs font-medium text-muted-foreground uppercase tracking-wider
                     ${column.align === 'center' ? 'text-center' : ''}
@@ -147,6 +150,7 @@ export function TableVisualization({
                       ? () => handleSort(column.field)
                       : undefined
                   }
+                  {...(sortable && column.sortable !== false ? clickableCellKeyboardProps(() => handleSort(column.field)) : {})}
                 >
                   <div className="flex items-center gap-1">
                     <span>{column.header ?? column.field}</span>
@@ -187,6 +191,7 @@ export function TableVisualization({
                       ? () => handleRowClick(item as Record<string, unknown>)
                       : undefined
                   }
+                  {...(isClickable ? clickableCellKeyboardProps(() => handleRowClick(item as Record<string, unknown>)) : {})}
                 >
                   {visibleColumns.map((column) => {
                     const value = (item as Record<string, unknown>)[column.field]
