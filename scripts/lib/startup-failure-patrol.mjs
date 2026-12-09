@@ -39,14 +39,71 @@ export const PER_PAGE = 100
  * Sanity cap on pagination so a pathological result set cannot loop a
  * scheduled job forever (the 2026-12-04/05 burst put 1000+ runs in this
  * repository alone: 583 Hold Issue Guard failures on Dec 4 by itself).
+ *
+ * Raised 10 -> 30 (2026-12-09) after the first capped patrol run
+ * (48261073240): the Dec-4..9 burst put 1082 in-window runs in this
+ * repository against the old 10-page x 100-run cap, so the patrol
+ * red on its own page-cap contract instead of reporting the window.
+ * Raising MAX_PAGES alone is NOT sufficient - see
+ * ENUMERATION_ITEM_LIMIT and windowSlices below: the Actions API
+ * stops serving filtered `created=`-bounded runs queries past the
+ * first 1000 matched items (page 11 of per_page=100 returns
+ * `total_count: 0, workflow_runs: []` while the window holds 1082),
+ * so a walk that only pages deeper would stop on that empty page and
+ * silently report 1000 of 1082 - the exact truncation the #25472
+ * class forbids. The slice walk is what actually covers the window;
+ * this cap bounds each slice's walk.
  */
-export const MAX_PAGES = 10
+export const MAX_PAGES = 30
+
+/**
+ * The GitHub Actions runs-list enumeration ceiling: a runs query
+ * filtered by `status=` + `created=` stops enumerating after this
+ * many matched items no matter what page is requested (verified
+ * live 2026-12-09 on the 1082-run window: page 10 of per_page=100
+ * serves 100 runs with total_count 1059+; page 11 serves
+ * `total_count: 0, workflow_runs: []`; the same boundary holds at
+ * per_page=50 page 21 and per_page=1 page 1001). The server-side
+ * `total_count` for the whole window query stays servable beyond
+ * the ceiling (it is response metadata, not enumerated items), which
+ * is the anchor the slice walk's sum verification compares against.
+ * A window larger than this is walked as disjoint time slices (see
+ * windowSlices), each of which gets its own enumeration budget -
+ * the same shape scripts/build-accm-history.mjs's dateSlices uses
+ * against the GitHub Search 1000-result cap.
+ */
+export const ENUMERATION_ITEM_LIMIT = 1000
+
+/**
+ * The number of time slices the window walk may split the lookback
+ * window into (a cap so a pathological clock or a huge LOOKBACK_HOURS
+ * cannot loop the scheduled job forever). Each slice walks up to
+ * MAX_PAGES pages of PER_PAGE runs; with the slice count below, the
+ * walk covers up to 30 x 100 x 24 = 72,000 in-window runs before the
+ * cap-exhaustion contract fails the mode - three orders of magnitude
+ * above the largest burst on record (1082).
+ */
+export const MAX_SLICES = 24
 
 /**
  * Default lookback window in hours: slightly more than a day so a
  * daily patrol never misses a burst that straddles two patrol runs.
  */
 export const DEFAULT_LOOKBACK_HOURS = 26
+
+/**
+ * Byte budget for the rendered patrol comment/issue body. GitHub
+ * rejects issue bodies over 65,536 characters; the Dec-4..9 burst's
+ * 1082 in-window runs project to a ~180 KB run table (166 bytes per
+ * row measured on the console-kb sibling's landed 130-run comment),
+ * so the patrol would post its all-clear-shaped record only to have
+ * the create/comment call fail on the size limit. The renderer keeps
+ * the run table within this budget and states the truncation in the
+ * body itself (oldest-first rows are the ones dropped: the renderer
+ * normalizes its input to globally newest-first first, because the
+ * slice walk concatenates oldest slice first - see newestFirstRuns).
+ */
+export const BODY_BYTE_BUDGET = 60_000
 
 /**
  * The burst class the patrol scopes to: only `pull_request_target`
@@ -137,9 +194,80 @@ export const MAX_BUFFER_BYTES = 16 * 1024 * 1024
  * @param {number} [page] - 1-based page number
  * @returns {string} the `gh api` path (no leading slash)
  */
-export function buildRunsUrl(repository, sinceIso, page = 1) {
+export function buildRunsUrl(repository, sinceIso, page = 1, untilIso = null) {
   const pagePart = page > 1 ? `&page=${page}` : ''
-  return `repos/${repository}/actions/runs?status=startup_failure&created=${sinceIso}..*&per_page=${PER_PAGE}${pagePart}`
+  const createdRange = untilIso === null ? `${sinceIso}..*` : `${sinceIso}..${untilIso}`
+  return `repos/${repository}/actions/runs?status=startup_failure&created=${createdRange}&per_page=${PER_PAGE}${pagePart}`
+}
+
+/**
+ * Splits a [since, until] window into disjoint [since, until] slices
+ * whose endpoints differ by one second, so the inclusive-on-both-ends
+ * `created=A..B` ranges the API serves never double-count a run that
+ * lands exactly on a boundary instant (verified live 2026-12-09:
+ * a run created exactly at instant T matches both `T-1..T` and
+ * `T..T`, and the disjoint `06:28..08:26:54` + `08:26:55..08:30`
+ * slices sum exactly to the whole window's total_count, 1081+1=1082).
+ *
+ * The number of slices is `slices` (>= 1). The first slice starts at
+ * `since` and the last ends one second before `until` when the window
+ * is open-ended (`untilIso` null, the whole lookback); the CLI slices
+ * only when the API's own window total proves the whole window
+ * exceeds the enumeration ceiling, so a normal sub-1000 window never
+ * pays the extra queries.
+ *
+ * Second precision, not milliseconds: the API's `created` filter
+ * matches at whole-second granularity, so millisecond-offset slice
+ * bounds would re-introduce boundary runs into two slices.
+ * @param {string} sinceIso - window start, whole-second ISO-8601
+ * @param {number} slices - how many disjoint slices to produce
+ * @param {Date} [now] - the walk's clock, for the open-ended end
+ * @returns {Array<[string, string|null]>} per-slice [since, until]
+ *   pairs; until is null only for the LAST slice of an open-ended
+ *   window (the `..*` range), and a concrete whole-second instant for
+ *   every other slice
+ */
+export function windowSlices(sinceIso, slices, now = new Date()) {
+  if (!Number.isInteger(slices) || slices < 1) {
+    throw new Error(`windowSlices: slices must be a positive integer, got ${slices}`)
+  }
+  const sinceMs = Date.parse(sinceIso)
+  if (!Number.isFinite(sinceMs)) {
+    throw new Error(`windowSlices: sinceIso must be a parseable ISO-8601 instant, got ${sinceIso}`)
+  }
+  const startSec = Math.floor(sinceMs / 1000) * 1000
+  // The window ends "now": the CLI's own lookback filter
+  // (filterRunsToWindow) drops anything past `now`, so slices may end
+  // at now without losing runs. Whole-second floor keeps bounds at
+  // the API's matching granularity. Slices are bounded (never
+  // open-ended `..*`): every slice's total_count is then comparable,
+  // and a run created after the walk's clock is outside the window
+  // the lookback filter enforces anyway.
+  const endSec = Math.floor(now.getTime() / 1000) * 1000
+  const sliceSpan = Math.max(1, Math.ceil((endSec - startSec) / slices / 1000))
+  const out = []
+  let cursor = startSec
+  for (let i = 0; i < slices; i++) {
+    const last = i === slices - 1
+    // Each slice covers [cursor, cursor + sliceSpan - 1] seconds; the
+    // next starts one second later, so the inclusive-on-both-ends
+    // ranges never share a boundary instant. The LAST slice ends at
+    // the window's own end so no run inside [since, now] is dropped.
+    const sliceEnd = last ? endSec : cursor + (sliceSpan - 1) * 1000
+    out.push([isoSecond(cursor), isoSecond(sliceEnd)])
+    cursor = sliceEnd + 1000
+  }
+  return out
+}
+
+/**
+ * Formats a whole-second ISO-8601 instant with a trailing Z (the
+ * `created=` filter's native shape).
+ * @param {number} ms - epoch milliseconds (already floored to seconds)
+ * @returns {string}
+ */
+function isoSecond(ms) {
+  return new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z')
 }
 
 /**
@@ -280,6 +408,68 @@ export const RUNBOOK_INCIDENT_URL =
   'https://github.com/kubestellar/console/blob/main/docs/runbooks/pr-target-startup-failure.md'
 
 /**
+ * Puts walk output into the ONE order every downstream consumer
+ * assumes: globally newest-first.
+ *
+ * Why this is a function and not a comment: the two walk shapes emit
+ * different orders. A page walk (and a single slice's pages) is
+ * newest-first because the API serves `created=`-filtered pages in
+ * that order. The SLICE walk, however, concatenates its slices
+ * oldest-slice-first (the CLI walks windowSlices' output front to
+ * back, since each slice's own page 1 is that slice's newest runs, so
+ * the joined stream is newest-first ONLY within each slice). A
+ * consumer that assumes global newest-first input - the body
+ * renderer's byte budget, which drops rows from the END of its input
+ * so the freshest evidence survives - would on the slice path drop
+ * exactly the newest slice instead (measured on a 1200-run 3-slice
+ * render before this normalization: all 400 newest-slice rows dropped
+ * while the truncation notice told the reader older runs had been
+ * omitted).
+ *
+ * The walk output can also carry a run twice, when a slice boundary
+ * lands mid-page (the API's inclusive-on-both-ends `created=A..B`
+ * ranges make a boundary run match two slices; a duplicated raw count
+ * is what the fetch-side `fetched >= total` verification tolerates,
+ * so the walk can legitimately report more raw rows than the window
+ * holds). This dedupes by run id so the reported line count, the
+ * body's `N run(s)` line and the workflow's `run_count` output state
+ * the window, not the walk.
+ *
+ * Stable within a tie (runs sharing a created_at keep the input's
+ * relative order), and idempotent: already-newest-first input (the
+ * page walk's) passes through with only the dedupe applied.
+ * @param {Array<{id: string, name: string, created_at: string, head_branch: string}>} runs
+ * @returns {Array<{id: string, name: string, created_at: string, head_branch: string}>}
+ */
+export function newestFirstRuns(runs) {
+  if (!Array.isArray(runs) || runs.length === 0) return []
+  const seen = new Set()
+  const unique = []
+  for (const run of runs) {
+    if (seen.has(run.id)) continue
+    seen.add(run.id)
+    unique.push(run)
+  }
+  // newest-first = descending created_at. A non-parseable created_at
+  // sinks to the end (its Date.parse is NaN): the window filter drops
+  // such rows upstream anyway, and this only has to keep them out of
+  // the freshest-evidence head without throwing on them.
+  const stamp = (run) => {
+    const ms = Date.parse(run.created_at)
+    return Number.isFinite(ms) ? ms : -Infinity
+  }
+  return unique
+    .map((run, index) => ({ run, index }))
+    .sort((a, b) => {
+      const at = stamp(a.run)
+      const bt = stamp(b.run)
+      if (at !== bt) return bt - at
+      return a.index - b.index
+    })
+    .map((entry) => entry.run)
+}
+
+/**
  * Renders the markdown body for the burst issue/comment from the TSV
  * list-runs produced (the sibling patrol-body mode, Node-shaped).
  *
@@ -294,6 +484,24 @@ export const RUNBOOK_INCIDENT_URL =
  *   appended when set (the workflow passes $GITHUB_SERVER_URL/...)
  * @returns {string}
  */
+/**
+ * The header-plus-trailer byte overhead of renderPatrolBody's output
+ * (everything but the run-table rows): the body's fixed sections must
+ * fit inside BODY_BYTE_BUDGET before any row is added, so the row
+ * budget the renderer caps at is the total budget minus this. Measured
+ * on the rendered skeleton (empty TSV) rather than hardcoded, so the
+ * budget tracks body edits without a second constant to drift.
+ * @param {string} repository - e.g. "kubestellar/console"
+ * @returns {number} bytes (UTF-8 approximated by code units; body
+ *   text is ASCII apart from escaped fields, which only shrink rows)
+ */
+function trailerBytes(repository) {
+  return renderPatrolBody({
+    repository,
+    tsv: '',
+  }).length
+}
+
 export function renderPatrolBody({
   repository,
   tsv,
@@ -301,7 +509,15 @@ export function renderPatrolBody({
   now = new Date().toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC'),
   patrolRunUrl = '',
 } = {}) {
-  const runs = parseRunTsv(tsv)
+  // Normalize to globally newest-first, deduped by run id, BEFORE the
+  // byte budget runs: the budget drops rows from the END of its input
+  // (keeping the freshest evidence), an invariant that holds only when
+  // the input is newest-first - which the slice walk's
+  // oldest-slice-first concatenation violates (see newestFirstRuns).
+  // The summary line below therefore also counts the deduped window,
+  // not the walk's raw row count (slice boundaries can duplicate a
+  // run the API serves in two slices).
+  const runs = newestFirstRuns(parseRunTsv(tsv))
   const lines = [
     '## pull_request_target startup_failure burst',
     '',
@@ -319,16 +535,38 @@ export function renderPatrolBody({
   if (runs.length > 0) {
     lines.push('| Run | Workflow | Created | Branch |')
     lines.push('|-----|----------|---------|--------|')
+    // The run table is capped at BODY_BYTE_BUDGET bytes: GitHub rejects
+    // bodies over 65,536 characters and a real burst window (1082 runs
+    // on 2026-12-09) projects to ~180 KB of table. Rows are rendered
+    // newest-first (newestFirstRuns normalizes both walk shapes to
+    // that order) and the cap drops the OLDEST rows, so the freshest
+    // evidence - what a responder triages first - always survives, and
+    // the truncation is stated in the body itself rather than hidden.
+    const rowBudget = BODY_BYTE_BUDGET - trailerBytes(repository)
+    let used = 0
+    let truncatedRows = 0
     for (const run of runs) {
       // Workflow name and branch are escaped: both can carry markdown
       // metacharacters, and branch is attacker-chosen via a PR source
       // branch. run_id and created_at come from the API and are inert.
-      lines.push(
-        `| [${run.id}](https://github.com/${repository}/actions/runs/${run.id}) | ${mdEscapeField(run.name)} | ${run.created_at} | \`${mdEscapeField(run.head_branch)}\` |`,
-      )
+      const row =
+        `| [${run.id}](https://github.com/${repository}/actions/runs/${run.id}) | ${mdEscapeField(run.name)} | ${run.created_at} | \`${mdEscapeField(run.head_branch)}\` |\n`
+      if (used + row.length > rowBudget) {
+        truncatedRows = runs.length - lines.filter((l) => l.startsWith('| [')).length
+        break
+      }
+      lines.push(row.slice(0, -1))
+      used += row.length
     }
     const branches = new Set(runs.map((run) => run.head_branch))
     lines.push('', `**${runs.length} run(s) across ${branches.size} branch(es).**`, '')
+    if (truncatedRows > 0) {
+      lines.push(
+        '',
+        `**${truncatedRows} older run(s) omitted from this table to stay under the GitHub body size limit; the count above is the full window.** The oldest runs - the ones that establish burst duration - are visible via the patrol's own query (runbook's manual-check section).`,
+        '',
+      )
+    }
   }
   lines.push(
     `Follow the [pull_request_target startup failure runbook](${RUNBOOK_INCIDENT_URL}): verify the burst signature, corroborate against sibling repositories before assuming a repo-local cause, and do not change any \`.github/workflows/\` file in response to a sibling-correlated burst.`,

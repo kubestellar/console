@@ -116,14 +116,32 @@ burst" (label `workflow-failure`). On a clean window it posts the
 all-clear comment the tracker's close condition waits for — the patrol
 deliberately does not close the issue itself, so ending an incident
 stays a human act. A failed query reds the patrol's own job rather than
-reporting a false all-clear. A cap-exhausted walk (the 10-page x
-100-run pagination cap cannot cover the whole window) is also fatal,
+reporting a false all-clear. A cap-exhausted walk (the 30-page x
+100-run per-slice pagination cap cannot cover a slice) is also fatal,
 never silent: the script compares the fetched total against the API's
 own `total_count` for the same window query and exits 1 naming both
 numbers (homebrew-tap #905's contract, the #25472 class's page-cap
 variant), so re-run with a narrower `LOOKBACK_HOURS` or raise
 `MAX_PAGES` after triage — while the cap is left as-is, treat the
-burst as real and likely larger than the last filed issue says. The
+burst as real and likely larger than the last filed issue says.
+A window larger than the API's own enumeration ceiling needs the
+slice walk: a status+created-filtered runs query stops serving items
+after the first 1000 matched (page 11 of per_page=100 returns an
+empty page while `total_count` still reports the whole window - the
+first capped run, 2026-12-09, held 1082 in-window runs), so paging
+deeper alone would silently under-report. The patrol reads the
+whole-window `total_count` first and, above the ceiling, re-walks the
+window as disjoint one-second-offset time slices (each slice gets its
+own enumeration budget, the same shape `scripts/build-accm-history.mjs`
+uses against the GitHub Search cap), verifying the slices' fetched
+sum against the whole-window total before reporting; a shortfall or
+an exhausted slice count (MAX_SLICES) stays fatal. The rendered
+tracker body caps its run table at a byte budget under GitHub's
+65,536-character limit, dropping the OLDEST rows first (the renderer
+normalizes the walk output to globally newest-first, so the freshest
+evidence is what survives) and stating the truncation in the body
+itself.
+The
 same patrol shape runs in every sibling
 repository (console-kb, homebrew-tap, console-marketplace,
 kubestellar-mcp). Its own liveness is watched: the

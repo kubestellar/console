@@ -92,12 +92,16 @@ import {
   pageWindowTotal,
   renderRunTsv,
   parseRunTsv,
+  newestFirstRuns,
   RUNS_JQ,
   MAX_BUFFER_BYTES,
   DEFAULT_LOOKBACK_HOURS,
   MAX_PAGES,
   PER_PAGE,
   PATROL_SUMMARY_ROWS,
+  windowSlices,
+  ENUMERATION_ITEM_LIMIT,
+  MAX_SLICES,
 } from './lib/startup-failure-patrol.mjs'
 
 function requireEnv(name, env) {
@@ -152,8 +156,8 @@ function envNow(env) {
   return parsed
 }
 
-function fetchPage(ghBin, repository, sinceIso, page) {
-  const url = buildRunsUrl(repository, sinceIso, page)
+function fetchPage(ghBin, repository, sinceIso, page, untilIso = null) {
+  const url = buildRunsUrl(repository, sinceIso, page, untilIso)
   // Server-side --jq projection: the raw runs page for the
   // 2026-12-04/05 burst exceeded 1 MiB, past execFileSync's 1 MiB
   // default maxBuffer, which killed list-runs with ENOBUFS on page 1
@@ -168,6 +172,83 @@ function fetchPage(ghBin, repository, sinceIso, page) {
   })
 }
 
+/**
+ * Fetches page 1 of the WHOLE window query, bounded at the walk's own
+ * clock, for its total_count marker: the API serves the whole-window
+ * total on any page of the query regardless of the enumeration
+ * ceiling (the total is response metadata, not enumerated items), so
+ * this single call both seeds the sub-ceiling walk (its page-1 output
+ * is reused, not re-fetched) and decides whether the window needs
+ * slicing. The bound at `untilIso` (the walk's NOW, floored to the
+ * second) is what makes the total comparable to the slice walk's sum:
+ * an open-ended `..*` probe would count runs created after NOW - runs
+ * the lookback filter drops and no slice covers - and a live burst
+ * would then look like a permanent slice shortfall (observed live
+ * 2026-12-09: open-ended total 1124 vs bounded 1079, 45 runs created
+ * between NOW and the walk's arrival at the last slice).
+ */
+function fetchWholeWindowPage(ghBin, repository, sinceIso, untilIso) {
+  try {
+    return fetchPage(ghBin, repository, sinceIso, 1, untilIso)
+  } catch (err) {
+    process.stderr.write(
+      `startup-failure-patrol.mjs: list-runs: gh api failed for repo=${repository} page=1: ${err.message}\n`,
+    )
+    process.exit(1)
+  }
+}
+
+/**
+ * Walks up to MAX_PAGES pages of one [since, until] range (until
+ * null = open-ended `..*`), starting from `firstPage` when provided
+ * (the whole-window page 1 already fetched) and stopping on the first
+ * partial page. Returns the per-page TSV, the summed raw count, and
+ * a fatal diagnostic when the page cap is exhausted with no partial
+ * page (the caller exits on it: a capped SLICE or sub-ceiling walk
+ * must never report a truncated range as complete - the #25472
+ * class's page-cap arm, homebrew-tap #905's contract).
+ * @returns {{runLines: string[], fetchedTotal: number, fatalDiagnostic: string|null}}
+ */
+function walkPages(ghBin, repository, sinceIso, untilIso, firstPage) {
+  const runLines = []
+  let fetchedTotal = 0
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    let pageTsv
+    if (page === 1 && firstPage !== null) {
+      pageTsv = firstPage
+    } else {
+      try {
+        pageTsv = fetchPage(ghBin, repository, sinceIso, page, untilIso)
+      } catch (err) {
+        process.stderr.write(
+          `startup-failure-patrol.mjs: list-runs: gh api failed for repo=${repository} page=${page}: ${err.message}\n`,
+        )
+        process.exit(1)
+      }
+    }
+    runLines.push(pageTsv)
+    // Raw runs collected so far, summed per page (pageRunCount is the
+    // current page's raw count, BEFORE the event filter): this is the
+    // number the verification compares against the API's total_count,
+    // so it must count every fetched page exactly once.
+    fetchedTotal += pageRunCount(pageTsv)
+    if (!hasMorePages(pageRunCount(pageTsv))) break
+    if (page === MAX_PAGES) {
+      // Cap-exhausted walk of this range: fatal, with the numbers the
+      // contract names (the slice walk re-tries with more slices; a
+      // sub-ceiling walk has no retry left, so the diagnostic names
+      // MAX_PAGES).
+      return {
+        runLines,
+        fetchedTotal,
+        fatalDiagnostic:
+          `startup-failure-patrol.mjs: list-runs: page cap exhausted for repo=${repository} range=${sinceIso}..${untilIso ?? '*'}: fetched ${fetchedTotal} runs in ${MAX_PAGES} full pages; raise MAX_PAGES (currently ${MAX_PAGES} pages x ${PER_PAGE} runs) so the patrol reports the whole window - the burst class's oldest runs, which establish burst duration, are the ones a cap drops first (#846's page-ceiling class, one tier up; tap #905's contract)\n`,
+      }
+    }
+  }
+  return { runLines, fetchedTotal, fatalDiagnostic: null }
+}
+
 export function main(mode, env = process.env, stdout = process.stdout) {
   switch (mode) {
     case 'list-runs': {
@@ -176,80 +257,112 @@ export function main(mode, env = process.env, stdout = process.stdout) {
       const hours = lookbackHours(env)
       const now = envNow(env)
       const sinceIso = lookbackCutoff(hours, now)
-      const runLines = []
-      let windowTotal = null
+      // ── The slice walk ────────────────────────────────────────────
+      // The Actions API stops ENUMERATING a status+created-filtered
+      // runs query after 1000 matched items: page 11 of per_page=100
+      // returns total_count 0 / empty workflow_runs while the window
+      // holds more (verified live on the 2026-12-09 window of 1082).
+      // The whole-window total_count stays servable (it is response
+      // metadata, not enumerated items), so the walk is: query the
+      // whole window first (open-ended `..*`, one page) to learn its
+      // total; when the total exceeds the enumeration limit, re-walk
+      // the window as disjoint one-second-offset time slices (each
+      // slice gets its own enumeration budget - the same shape
+      // scripts/build-accm-history.mjs uses against GitHub Search's
+      // 1000-result cap) and verify the slices' fetched sum against
+      // the whole-window total before reporting. A mismatch stays
+      // fatal (the #25472 class: never report a truncated window as
+      // complete); slices are doubled (up to MAX_SLICES) while a
+      // mismatch persists, and an exhausted slice count fails the
+      // mode loudly. The whole-window probe and every slice are bounded
+      // at the walk's own clock (NOW floored to the second): an
+      // open-ended `..*` probe would count runs created after NOW -
+      // runs the lookback filter drops and no slice covers - and a
+      // live burst would read as a permanent slice shortfall.
+      const untilIso = new Date(Math.floor(now.getTime() / 1000) * 1000)
+        .toISOString()
+        .replace(/\.\d{3}Z$/, 'Z')
+      const openPage = fetchWholeWindowPage(ghBin, repository, sinceIso, untilIso)
+      const windowTotal = pageWindowTotal(openPage)
+      if (windowTotal === null) {
+        process.stderr.write(
+          `startup-failure-patrol.mjs: list-runs: the API response carried no window total to verify against for repo=${repository} since ${sinceIso}; verify the window total by hand - a walk without its total cannot prove completeness (#846's page-ceiling class, one tier up; tap #905's contract)\n`,
+        )
+        process.exit(1)
+      }
+      let runLines = []
       let fetchedTotal = 0
-      // Pages are fetched until one returns fewer than PER_PAGE raw
-      // runs (that partial page is the last), with the MAX_PAGES cap
-      // so a pathological result set cannot loop a scheduled job
-      // forever. The 2026-12-04/05 burst put 1000+ runs in this
-      // repository alone: a single per_page=100 page silently
-      // truncated the window by exactly the runs that mattered (the
-      // oldest ones, which establish burst duration). The cap-exhaust
-      // branch below fails the mode rather than reporting a truncated
-      // burst as the whole window — a capped walk must not report a
-      // ceiling as if it were the window.
-      for (let page = 1; page <= MAX_PAGES; page++) {
-        let pageTsv
-        try {
-          pageTsv = fetchPage(ghBin, repository, sinceIso, page)
-        } catch (err) {
-          process.stderr.write(
-            `startup-failure-patrol.mjs: list-runs: gh api failed for repo=${repository} page=${page}: ${err.message}\n`,
-          )
-          process.exit(1)
-        }
-        runLines.push(pageTsv)
-        // Raw runs collected so far, summed per page (pageRunCount is
-        // the current page's raw count, BEFORE the event filter): this
-        // is the number the cap check compares against the API's
-        // total_count, so it must count every fetched page exactly
-        // once. The window total rides the same projected page as a
-        // marker line (no extra API call); once captured it is never
-        // unset by a later page that omits it.
-        fetchedTotal += pageRunCount(pageTsv)
-        const pageTotal = pageWindowTotal(pageTsv)
-        if (pageTotal !== null) windowTotal = pageTotal
-        if (!hasMorePages(pageRunCount(pageTsv))) break
-        if (page === MAX_PAGES) {
-          // The cap-exhaustion contract (homebrew-tap #905's shape, the
-          // contract the accepted #25472 class names): when the walk
-          // consumed MAX_PAGES full pages without a partial one, the
-          // fetched total is compared against the API's own
-          // window_total for the same query, so the three real cases
-          // are distinguished instead of all collapsing into one
-          // blanket failure:
-          //   - the window is larger than the cap fetched -> exit 1
-          //     with a diagnostic naming BOTH numbers (a truncated
-          //     burst must never be reported as the whole window; the
-          //     runs a cap drops are the oldest ones, which establish
-          //     burst duration);
-          //   - the cap exactly covered the window (fetched >= total)
-          //     -> exit 0 and report in full (the guard does not
-          //     false-alarm on the exact 1000-run boundary);
-          //   - no numeric total_count to verify against -> exit 1 as
-          //     unverified-capped, never assumed complete (a stub or
-          //     API variant that omits total_count leaves no silent
-          //     path either way).
-          if (windowTotal !== null && windowTotal > fetchedTotal) {
+      if (windowTotal <= ENUMERATION_ITEM_LIMIT) {
+        // Sub-ceiling window: the bounded page walk covers it; the
+        // page-1 output is already in hand.
+        const walked = walkPages(ghBin, repository, sinceIso, untilIso, openPage)
+        runLines = walked.runLines
+        fetchedTotal = walked.fetchedTotal
+      } else {
+        // Over-ceiling window: slice it. Slice counts double from 2
+        // until the fetched sum covers the whole-window total or
+        // MAX_SLICES is exhausted; each slice walks up to MAX_PAGES
+        // pages of PER_PAGE runs.
+        let slices = 2
+        for (;;) {
+          const pairs = windowSlices(sinceIso, slices, now)
+          let sliceFetched = 0
+          const sliceLines = []
+          for (const [sliceSince, sliceUntil] of pairs) {
+            const walked = walkPages(ghBin, repository, sliceSince, sliceUntil, null)
+            sliceLines.push(...walked.runLines)
+            sliceFetched += walked.fetchedTotal
+            if (walked.fatalDiagnostic !== null) {
+              process.stderr.write(walked.fatalDiagnostic)
+              process.exit(1)
+            }
+          }
+          if (sliceFetched >= windowTotal) {
+            runLines = sliceLines
+            fetchedTotal = sliceFetched
+            break
+          }
+          if (slices >= MAX_SLICES) {
             process.stderr.write(
-              `startup-failure-patrol.mjs: list-runs: page cap truncated the window for repo=${repository}: the API reports ${windowTotal} startup_failure runs since ${sinceIso} but the ${MAX_PAGES}-page walk fetched only ${fetchedTotal}; raise MAX_PAGES (currently ${MAX_PAGES} pages x ${PER_PAGE} runs) so the patrol reports the whole window - the burst class's oldest runs, which establish burst duration, are the ones a cap drops first (#846's page-ceiling class, one tier up; tap #905's contract)\n`,
+              `startup-failure-patrol.mjs: list-runs: slice walk exhausted for repo=${repository}: the API reports ${windowTotal} startup_failure runs since ${sinceIso} but ${slices} slices fetched only ${sliceFetched}; the burst exceeds what the slice walk can enumerate - narrow LOOKBACK_HOURS or raise MAX_SLICES (currently ${MAX_SLICES} slices x ${MAX_PAGES} pages x ${PER_PAGE} runs) so the patrol reports the whole window (#846's page-ceiling class, one tier up; tap #905's contract)\n`,
             )
             process.exit(1)
           }
-          if (windowTotal === null) {
-            process.stderr.write(
-              `startup-failure-patrol.mjs: list-runs: page cap reached for repo=${repository} and the API response carried no window total to verify against: fetched ${fetchedTotal} runs in ${MAX_PAGES} full pages; raise MAX_PAGES (currently ${MAX_PAGES} pages x ${PER_PAGE} runs) or verify the window total by hand - a capped walk must not report a truncated window as complete (#846's page-ceiling class, one tier up; tap #905's contract)\n`,
-            )
-            process.exit(1)
-          }
+          slices *= 2
         }
+      }
+      // Final verification: whatever path was walked, the fetched raw
+      // total must cover the whole-window total (fetched can exceed it
+      // when a slice boundary lands mid-page on runs the lookback
+      // filter later drops; it can never be under it on a complete
+      // walk).
+      if (fetchedTotal < windowTotal) {
+        process.stderr.write(
+          `startup-failure-patrol.mjs: list-runs: walk truncated the window for repo=${repository}: the API reports ${windowTotal} startup_failure runs since ${sinceIso} but the walk fetched only ${fetchedTotal}; a capped walk must not report a truncated window as complete (#846's page-ceiling class, one tier up; tap #905's contract)\n`,
+        )
+        process.exit(1)
       }
       // The pagination markers are bookkeeping between fetchPage and
       // this point; the list-runs contract is TSV-only (the workflow
       // counts lines and pipes the output into patrol-body, neither of
       // which can consume a marker line).
-      stdout.write(filterRunsToWindow(stripPageMarkers(runLines.join('')), hours, now))
+      //
+      // newestFirstRuns before the write: (a) the slice walk
+      // concatenates its slices oldest-slice-first (each slice's own
+      // pages are newest-first within it), and the contract downstream
+      // - the workflow's grep -c . line count and the body renderer's
+      // drop-oldest byte budget - assumes globally newest-first; (b) a
+      // slice boundary landing mid-page serves the same run in two
+      // slices, so the raw concatenated stream can carry a run twice
+      // and overstate the window (the fetch-side verification tolerates
+      // fetched > total for exactly this reason; the report must not).
+      stdout.write(
+        renderRunTsv(
+          newestFirstRuns(
+            parseRunTsv(filterRunsToWindow(stripPageMarkers(runLines.join('')), hours, now)),
+          ),
+        ),
+      )
       return 0
     }
     case 'patrol-body': {
@@ -342,6 +455,21 @@ function readFileSyncUtf8() {
 
 // Run only when invoked directly (node --test imports the module for
 // coverage attribution without running the CLI).
+//
+// process.exitCode, not process.exit(): stdout.write on a pipe is
+// asynchronous past the OS pipe buffer (64 KiB on Linux), and a burst
+// window's list-runs output is large exactly when the patrol matters
+// (the slice walk's report for the 2026-12-09 1082-run window is
+// ~262 KB; the workflow captures it with RUNS=$(node ...), a pipe
+// consumer slower than the writer). process.exit() fires the moment
+// main() returns and kills any write still queued, silently
+// truncating the patrol's report mid-window - exactly the truncation
+// the walk's cap contract exists to prevent, reintroduced on the
+// write side (#25593 found the same race on the plain page walk).
+// Setting exitCode lets the event loop drain stdout before the
+// process exits, while keeping the exit status identical. The
+// process.exit(1) calls inside main() are error paths whose only
+// pending stdout is a diagnostic already written to stderr.
 if (import.meta.url === `file://${process.argv[1]}`) {
-  process.exit(main(process.argv[2]))
+  process.exitCode = main(process.argv[2])
 }
