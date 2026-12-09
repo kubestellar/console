@@ -2,7 +2,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Lightbulb, AlertTriangle, TrendingUp, Gauge, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { AIInsight } from '../../../lib/llmd/mockData'
-import { clickableCardKeyboardProps } from '../../../lib/cards/clickableCardKeyboardProps'
+import { clickableCardKeyboardProps } from '../../../../lib/cards/clickableCardKeyboardProps'
 
 const INSIGHT_ICONS = {
   optimization: Lightbulb,
