@@ -11,6 +11,7 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { clickableCardKeyboardProps } from '../../lib/cards/clickableCardKeyboardProps'
 
 // Loose translator type for dynamic key lookup in recommendation metadata.
 type TranslateFn = (key: string, opts?: Record<string, unknown>) => string
@@ -241,6 +242,7 @@ export function RecommendedTasksPanel({ createTask }: Props) {
     <div style={{ flexShrink: PANEL_FLEX_SHRINK }}>
       <div
         onClick={() => setCollapsed(c => !c)}
+        {...clickableCardKeyboardProps(() => setCollapsed(c => !c))}
         className="flex items-center gap-1.5"
         style={{
           position: 'sticky',
@@ -299,6 +301,7 @@ export function RecommendedTasksPanel({ createTask }: Props) {
                   <div className="min-w-0 flex-1">
                     <div
                       onClick={() => !isScheduled && setExpandedId(isExpanded ? null : rec.id)}
+                      {...(isScheduled ? {} : clickableCardKeyboardProps(() => setExpandedId(isExpanded ? null : rec.id)))}
                       className="flex cursor-pointer items-start gap-3"
                       style={{ cursor: isScheduled ? 'default' : 'pointer' }}
                     >

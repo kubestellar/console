@@ -87,9 +87,7 @@ export function WatchDetailModal({
   return (
     <div
       onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
+      role="presentation"
       className="p-5"
       style={{
         position: 'fixed', inset: 0, zIndex: 1000,
@@ -100,6 +98,9 @@ export function WatchDetailModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         style={{
           width: '100%', maxWidth: 720, maxHeight: '90vh',
           background: 'var(--s-bg)',

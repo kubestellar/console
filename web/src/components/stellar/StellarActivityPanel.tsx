@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { StellarActivity } from '../../types/stellar'
+import { clickableCardKeyboardProps } from '../../lib/cards/clickableCardKeyboardProps'
 
 /**
  * StellarActivityPanel — Stellar's first-person activity log.
@@ -79,6 +80,7 @@ export function StellarActivityPanel({ activity, onOpenEvent }: Props) {
     <div style={FLEX_SHRINK_0_STYLE}>
       <div
         onClick={() => setCollapsed(c => !c)}
+        {...clickableCardKeyboardProps(() => setCollapsed(c => !c))}
         className="flex items-center gap-1.5 px-3 py-2"
         style={{
           position: 'sticky',
