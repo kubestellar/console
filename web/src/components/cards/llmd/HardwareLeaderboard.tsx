@@ -19,7 +19,7 @@ import { CardSearch, useCardSearch } from '../../ui/CardSearch'
 import { CardControls, type SortDirection } from '../../ui/CardControls'
 import { usePagination, Pagination } from '../../ui/Pagination'
 import { useTranslation } from 'react-i18next'
-import { clickableCellKeyboardProps } from '../../../../lib/cards/clickableCellKeyboardProps'
+import { clickableCellKeyboardProps } from '../../../lib/cards/clickableCellKeyboardProps'
 
 type SortKey = keyof Pick<LeaderboardRow, 'score' | 'throughputPerGpu' | 'ttftP50Ms' | 'tpotP50Ms' | 'p99LatencyMs' | 'llmdAdvantage'>
 

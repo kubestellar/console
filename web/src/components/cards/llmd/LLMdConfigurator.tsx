@@ -13,7 +13,7 @@ import { Acronym } from './shared/PortalTooltip'
 import { useTranslation } from 'react-i18next'
 import { UI_FEEDBACK_TIMEOUT_MS } from '../../../lib/constants/network'
 import { copyToClipboard } from '../../../lib/clipboard'
-import { clickableCardKeyboardProps } from '../../../../lib/cards/clickableCardKeyboardProps'
+import { clickableCardKeyboardProps } from '../../../lib/cards/clickableCardKeyboardProps'
 
 const CATEGORY_ICONS = {
   scheduling: Zap,
