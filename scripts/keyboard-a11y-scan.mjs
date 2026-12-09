@@ -46,6 +46,11 @@ const INTERACTIVE_COMPONENT_PATTERN = /(^|[a-z])(Button|Link)$/
 const KEY_HANDLER_PATTERN = /\bonKey(Down|Up|Press)\s*[=:]/
 const CLICK_HANDLER_PATTERN = /\bonClick\s*=/
 const ROLE_OR_TABINDEX_PATTERN = /\b(role|tabIndex)\s*[=:]/
+// Spread of a keyboard-wiring helper (`{...clickableRowKeyboardProps(fn)}`,
+// `{...treeRowKeyboardProps(fn, open)}`): helpers whose names end in
+// `KeyboardProps` return role/tabIndex/onKeyDown by contract, the same way
+// *Button components return a native <button>.
+const KEYBOARD_PROPS_HELPER_PATTERN = /\{\s*\.\.\.\s*[A-Za-z_$][A-Za-z0-9_$]*KeyboardProps\s*\(/
 const ARIA_HIDDEN_PATTERN = /\baria-hidden\s*=\s*(\{?\s*["']?true["']?\s*\}?|\{true\})/
 const GENERIC_CONTAINER_TAGS = new Set(['div', 'span'])
 const TAG_START_PATTERN = /<([A-Za-z][A-Za-z0-9_.]*)(?=[\s/>])/g
@@ -149,10 +154,11 @@ export function scanSource(source, file = '<stdin>') {
 
     if (isNativelyInteractive(tag)) continue
 
-    if (GENERIC_CONTAINER_TAGS.has(tag) && !ROLE_OR_TABINDEX_PATTERN.test(attrs)) {
+    const wiredThroughHelper = KEYBOARD_PROPS_HELPER_PATTERN.test(attrs)
+    if (GENERIC_CONTAINER_TAGS.has(tag) && !ROLE_OR_TABINDEX_PATTERN.test(attrs) && !wiredThroughHelper) {
       findings.push({ kind: FINDING_KIND.DIV_NO_ROLE, file, line, tag, snippet })
     }
-    if (!KEY_HANDLER_PATTERN.test(attrs)) {
+    if (!KEY_HANDLER_PATTERN.test(attrs) && !wiredThroughHelper) {
       findings.push({ kind: FINDING_KIND.CLICK_NO_KEY, file, line, tag, snippet })
     }
   }

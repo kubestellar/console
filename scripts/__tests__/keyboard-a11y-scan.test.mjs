@@ -206,3 +206,29 @@ test('formatFindings renders each kind under its own heading and truncates to ma
 test('formatFindings returns an empty string when there are no findings', () => {
   assert.equal(formatFindings([]), '');
 });
+
+test('scanSource honours a keyboard-wiring helper spread', () => {
+  // Helpers named *KeyboardProps return role/tabIndex/onKeyDown by contract
+  // (the clickableRowKeyboardProps idiom from #25618); the spread wires the
+  // tag the same way an inline onKeyDown would.
+  const src = [
+    '<div',
+    '  onClick={() => drillToNamespace(cluster, ns)}',
+    '  {...clickableRowKeyboardProps(() => drillToNamespace(cluster, ns))}',
+    '>',
+  ].join('\n');
+  assert.deepEqual(scanSource(src), []);
+});
+
+test('scanSource still flags an onClick when the helper spread is conditional and absent', () => {
+  // The helper pattern only clears a tag that actually spreads the helper;
+  // a conditional expression that does not match it still reports.
+  const src = [
+    '<div',
+    '  onClick={activate}',
+    '  {...(cond ? someOtherProps : {})}',
+    '>',
+  ].join('\n');
+  const findings = scanSource(src);
+  assert.deepEqual(kinds(findings).sort(), [FINDING_KIND.CLICK_NO_KEY, FINDING_KIND.DIV_NO_ROLE].sort());
+});
