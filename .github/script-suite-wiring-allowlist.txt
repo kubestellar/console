@@ -37,14 +37,3 @@
 # checker in this workflow) is applied by this same PR, so the entry is
 # dropped here rather than carried: a wired suite with an allowlist line
 # is a stale entry the ratchet fails on.
-
-# check-workflow-inline-drift.test.py (#25598, the inline-drift gate's
-# suite): this lane's token cannot push workflow files (the push is
-# rejected with "refusing to allow a GitHub App to create or update
-# workflow ... without workflows permission"), so the suite's build-gate
-# wiring - one python3 line in pre-merge-gate.yml's "Run repo-script test
-# suites" step, beside check-api-list-pagination.test.py - is specced on
-# the issue for the workflows-capable lane. The suite itself runs green
-# locally (17/17) and gates nothing until wired; remove this entry in the
-# same PR that wires it.
-check-workflow-inline-drift.test.py
