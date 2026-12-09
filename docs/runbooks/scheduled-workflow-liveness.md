@@ -54,7 +54,7 @@ failed their only scheduled runs with no issue filed anywhere:
 |---|---|---|
 | `startup-failure-patrol.yml` | 2026-12-08 | run [48261073240](https://github.com/kubestellar/console/actions/runs/48261073240) failed 2026-12-09 08:27Z on its own page-cap contract (the burst window held 1082 runs against the 10-page cap); the finding #25592 was filed 32 minutes later by a scanner lane reading the Actions page, not by any detector |
 | `pr-sla-monitor.yml` | 2026-12-08 | run [48284338828](https://github.com/kubestellar/console/actions/runs/48284338828) failed 2026-12-09 10:45Z, its only scheduled run, with a deterministic octokit bug (see below); no issue was ever filed |
-| `pr-triage-report.yml` | 2026-12-08 | carries the same octokit bug on 3 call sites; first cron is Monday 2026-12-14, so its first scheduled run is scheduled to fail |
+| `pr-triage-report.yml` | 2026-12-08 | carries the same octokit bug on 2 call sites (openIssues and breachIssues); first cron is Monday 2026-12-14, so its first scheduled run is scheduled to fail |
 | `adoption-metrics-ga4.yml` | 2026-12-08 | weekly (Monday 08:17 UTC); no failure detector since landing |
 | `issue-labels-allowlist-refresh.yml` | 2026-12-08 | weekly (Monday 04:17 UTC); no failure detector since landing |
 | `scheduled-workflow-liveness.yml` | 2026-12-07 | the patrol itself; if its own check step dies, no late-workflow issue files (the alert-watching-the-alert gap) |
@@ -70,7 +70,9 @@ returns 404 on every run, before a single reminder is considered. The
 correct method is `github.rest.issues.listForRepo(...)` (the one
 `auth-login-smoke.yml`, `coverage-hourly.yml`, `coverage-weekly-review.yml`
 and `deploy-checksum.yml` already use). `pr-triage-report.yml` carries
-the same wrong method at three call sites. Both files are workflow
+the same wrong method at two call sites (its openIssues and breachIssues
+reads; its `issues.listComments` call is the correct, repo-scoped
+method and needs no edit). Both files are workflow
 files: this lane's token cannot push them, so the fix is specced on
 [#25602](https://github.com/kubestellar/console/issues/25602) for a
 workflows-capable lane.

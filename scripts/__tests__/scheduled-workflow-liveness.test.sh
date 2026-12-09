@@ -67,7 +67,7 @@
 #      reason and a tracker. The liveness patrol this suite pins only
 #      detects a workflow that stops TRIGGERING; a workflow that runs
 #      and fails every time is invisible to it by construction, and
-#      six of the eight uncovered workflows landed in the two days
+#      six of the seven uncovered workflows landed in the two days
 #      after #25435 closed (Dec 7-8) with nothing failing their PRs.
 #
 # Usage:
@@ -651,7 +651,7 @@ fi
 # every watch-table workflow has one of the three, or an exemption
 # below with a reason and a tracker - the same exemption-with-reason
 # shape dashboard-alert-coverage-drift.test.sh uses for metrics. The
-# 2026-12-09 baseline: 8 of 48 watch-table workflows have none, 6 of
+# 2026-12-09 baseline: 7 of 47 watch-table workflows have none, 6 of
 # them landed Dec 7-8 (the two days after #25435 closed), and two had
 # already failed their only scheduled runs with no issue filed
 # anywhere (pr-sla-monitor run 48284338828, startup-failure-patrol run
@@ -713,7 +713,7 @@ FAILURE_ALERT_EXEMPT=(
   "adoption-metrics-ga4.yml|weekly GA4 refresh; tracker console#25602 - no failure detector since landing 2026-12-08"
   "issue-labels-allowlist-refresh.yml|weekly allowlist refresh; tracker console#25602 - no failure detector since landing 2026-12-08"
   "pr-sla-monitor.yml|daily SLA monitor; tracker console#25602 - failed its only scheduled run 48284338828 (octokit issues.list 404) with no issue filed"
-  "pr-triage-report.yml|weekly SLA report; tracker console#25602 - same octokit issues.list 404 on 3 call sites, first cron 2026-12-14"
+  "pr-triage-report.yml|weekly SLA report; tracker console#25602 - same octokit issues.list 404 on 2 call sites, first cron 2026-12-14"
   "scheduled-workflow-liveness.yml|the liveness patrol itself; tracker console#25602 - its own failure means no late-workflow issue files, the alert-watching-the-alert gap"
   "startup-failure-patrol.yml|the startup-failure patrol; tracker console#25602 - failed run 48261073240 (page-cap contract) filed no issue; #25592 was filed by a lane, not a detector"
   "stellar-ga-criterion1-verify.yml|weekly GA criterion verification; tracker console#25602 - workflow_dispatch-first, first cron Thursday 2026-12-10, no failure detector"
