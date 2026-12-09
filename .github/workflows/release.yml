@@ -309,6 +309,21 @@ jobs:
           version: v2.16.0
           install-only: true
 
+      # Changelog pre-flight (manual releases only, issue #25605): the
+      # documented discipline in docs/RELEASING.md ("run it after the fold
+      # and promotion steps") becomes a gate the release cannot skip, the
+      # same way the tag-immutability check below already is. Scheduled
+      # nightly/weekly runs are exempt per docs/RELEASING.md: their notes
+      # are channel artifacts, not the curated record. The script resolves
+      # paths from its own location (the checkout above has fetch-depth: 0),
+      # needs no Go/Node setup, is offline and deterministic, and exits 1
+      # naming the drift class and files.
+      - name: Changelog pre-flight (manual releases only)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ needs.determine_version.outputs.version }}
+        run: bash scripts/check-release-changelog.sh
+
       - name: Create and push tag
         run: |
           VERSION="${{ needs.determine_version.outputs.version }}"
