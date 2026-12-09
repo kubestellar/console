@@ -374,6 +374,9 @@ export function MissileCommand(_props: CardComponentProps) {
           width={CANVAS_WIDTH * scale}
           height={CANVAS_HEIGHT * scale}
           className="border border-border rounded cursor-crosshair"
+          role="img"
+          aria-label={`Missile Command game area`}
+          tabIndex={0}
           onClick={handleCanvasClick}
           onMouseMove={handleMouseMove}
         />

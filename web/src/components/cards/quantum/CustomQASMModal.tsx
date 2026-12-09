@@ -112,6 +112,7 @@ const MemoizedCustomQASMModal = React.memo(function MemoizedCustomQASMModal({
 
   return (
     <div
+      role="presentation"
       className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
       onClick={(e) => {
         e.stopPropagation()
@@ -121,6 +122,9 @@ const MemoizedCustomQASMModal = React.memo(function MemoizedCustomQASMModal({
     >
       <div
         className="bg-white dark:bg-gray-900 rounded-lg max-w-2xl w-full max-h-[80vh] flex flex-col shadow-lg"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Custom QASM Circuit`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

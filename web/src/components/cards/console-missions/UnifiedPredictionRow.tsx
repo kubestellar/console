@@ -112,8 +112,12 @@ export function PredictionRow({
             </>
           )}
           <ChevronRight
+            role="button"
+            tabIndex={0}
+            aria-label={`Drill to cluster`}
             className="w-3 h-3 text-muted-foreground opacity-0 group-hover:opacity-100 cursor-pointer"
             onClick={() => risk.cluster && drillToCluster(risk.cluster)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (risk.cluster) drillToCluster(risk.cluster) } }}
           />
         </div>
       </div>

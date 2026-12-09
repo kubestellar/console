@@ -113,6 +113,7 @@ export function RootCauseAnalyzer({
           <div key={group.cause} className="space-y-1">
             {/* Group Header */}
             <div
+              role="presentation"
               className={cn(
                 'p-2 rounded text-xs cursor-pointer transition-colors flex flex-wrap items-center justify-between gap-y-2',
                 'border',
