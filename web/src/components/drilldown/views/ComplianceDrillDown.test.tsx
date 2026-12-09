@@ -48,6 +48,10 @@ describe('ComplianceDrillDown', () => {
       />
     )
 
+    // The view wraps its content in a Suspense boundary with lazy-loaded
+    // .parts components (#25590's lazy-load), so the first assertion must
+    // await the boundary resolving (the __tests__ copy uses the same
+    // findByText shape); the rest can stay synchronous after it.
     expect(await screen.findByText('OSCAL Compliance Controls')).toBeInTheDocument()
     expect(screen.getByText('AC-1')).toBeInTheDocument()
   })
