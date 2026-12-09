@@ -41,14 +41,14 @@ vi.mock('../../../hooks/useDrillDown', () => ({
 }))
 
 describe('ComplianceDrillDown', () => {
-  it('renders compliance rows from trestle data', () => {
+  it('renders compliance rows from trestle data', async () => {
     render(
       <ComplianceDrillDown
         data={{ filterStatus: 'failing', passing: 0, failing: 1, warning: 0, totalChecks: 1 }}
       />
     )
 
-    expect(screen.getByText('OSCAL Compliance Controls')).toBeInTheDocument()
+    expect(await screen.findByText('OSCAL Compliance Controls')).toBeInTheDocument()
     expect(screen.getByText('AC-1')).toBeInTheDocument()
   })
 })
