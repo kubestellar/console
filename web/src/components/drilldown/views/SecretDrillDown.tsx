@@ -8,15 +8,15 @@ import { maskKubernetesYamlData } from '../../../lib/yamlMask'
 /** @deprecated use `maskKubernetesYamlData` from `lib/yamlMask` */
 export const maskSecretYaml = maskKubernetesYamlData
 
+import { Suspense } from 'react'
+import { safeLazy } from '../../../lib/safeLazy'
 import { useSecretDrillDown } from './useSecretDrillDown'
-import {
-  SecretHeaderBreadcrumbs,
-  SecretTabBar,
-  SecretOverviewTab,
-  SecretDataTab,
-  SecretDescribeTab,
-  SecretYamlTab,
-} from './SecretDrillDown.parts'
+const SecretHeaderBreadcrumbs = safeLazy(() => import('./SecretDrillDown.parts'), 'SecretHeaderBreadcrumbs')
+const SecretTabBar = safeLazy(() => import('./SecretDrillDown.parts'), 'SecretTabBar')
+const SecretOverviewTab = safeLazy(() => import('./SecretDrillDown.parts'), 'SecretOverviewTab')
+const SecretDataTab = safeLazy(() => import('./SecretDrillDown.parts'), 'SecretDataTab')
+const SecretDescribeTab = safeLazy(() => import('./SecretDrillDown.parts'), 'SecretDescribeTab')
+const SecretYamlTab = safeLazy(() => import('./SecretDrillDown.parts'), 'SecretYamlTab')
 
 interface Props {
   data: Record<string, unknown>
@@ -55,7 +55,8 @@ export function SecretDrillDown({ data }: Props) {
   } = useSecretDrillDown(data)
 
   return (
-    <div className="flex flex-col h-full -m-6">
+    <Suspense fallback={null}>
+      <div className="flex flex-col h-full -m-6">
       <SecretHeaderBreadcrumbs
         cluster={cluster}
         namespace={namespace}
@@ -107,6 +108,7 @@ export function SecretDrillDown({ data }: Props) {
           />
         )}
       </div>
-    </div>
+      </div>
+    </Suspense>
   )
 }

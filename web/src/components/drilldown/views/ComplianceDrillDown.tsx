@@ -6,7 +6,8 @@
  * TrestleScan card when clicking a stat (passed/failed/other count).
  */
 
-import { useState, useMemo } from 'react'
+import { Suspense, useState, useMemo } from 'react'
+import { safeLazy } from '../../../lib/safeLazy'
 import { Shield, ChevronLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useTrestle } from '../../../hooks/useTrestle'
@@ -23,13 +24,11 @@ import {
   normalizeComplianceStatus,
   computeSummaryCounts,
 } from './compliance-drilldown'
-import {
-  ComplianceSummaryStats,
-  ComplianceSearchFilters,
-  ComplianceTable,
-  CompliancePagination,
-  ComplianceClusterBreakdown,
-} from './ComplianceDrillDown.parts'
+const ComplianceSummaryStats = safeLazy(() => import('./ComplianceDrillDown.parts'), 'ComplianceSummaryStats')
+const ComplianceSearchFilters = safeLazy(() => import('./ComplianceDrillDown.parts'), 'ComplianceSearchFilters')
+const ComplianceTable = safeLazy(() => import('./ComplianceDrillDown.parts'), 'ComplianceTable')
+const CompliancePagination = safeLazy(() => import('./ComplianceDrillDown.parts'), 'CompliancePagination')
+const ComplianceClusterBreakdown = safeLazy(() => import('./ComplianceDrillDown.parts'), 'ComplianceClusterBreakdown')
 
 export function ComplianceDrillDown({ data }: Props) {
   const { t } = useTranslation()
@@ -134,7 +133,8 @@ export function ComplianceDrillDown({ data }: Props) {
   const activeFilters = [statusFilter, severityFilter, clusterFilter, profileFilter, searchQuery].filter(Boolean).length
 
   return (
-    <div className="flex flex-col h-full -m-6">
+    <Suspense fallback={null}>
+      <div className="flex flex-col h-full -m-6">
       {/* Header */}
       <div className="px-6 pt-6 pb-4">
         <div className="flex items-center gap-6 text-sm mb-4">
@@ -188,12 +188,12 @@ export function ComplianceDrillDown({ data }: Props) {
           uniqueStatuses={uniqueStatuses}
           uniqueClusters={uniqueClusters}
           uniqueProfiles={uniqueProfiles}
-          onSearchChange={q => { setSearchQuery(q); resetPage() }}
+          onSearchChange={(q: string) => { setSearchQuery(q); resetPage() }}
           onToggleFilters={() => setShowFilters(!showFilters)}
-          onStatusChange={v => { setStatusFilter(v); resetPage() }}
-          onSeverityChange={v => { setSeverityFilter(v); resetPage() }}
-          onClusterChange={v => { setClusterFilter(v); resetPage() }}
-          onProfileChange={v => { setProfileFilter(v); resetPage() }}
+          onStatusChange={(v: string) => { setStatusFilter(v); resetPage() }}
+          onSeverityChange={(v: string) => { setSeverityFilter(v); resetPage() }}
+          onClusterChange={(v: string) => { setClusterFilter(v); resetPage() }}
+          onProfileChange={(v: string) => { setProfileFilter(v); resetPage() }}
           onClearAll={() => {
             setStatusFilter('')
             setSeverityFilter('')
@@ -230,10 +230,11 @@ export function ComplianceDrillDown({ data }: Props) {
           uniqueClusters={uniqueClusters}
           filteredRows={filteredRows}
           clusterFilter={clusterFilter}
-          onClusterClick={cluster => { setClusterFilter(clusterFilter === cluster ? '' : cluster); resetPage() }}
+          onClusterClick={(cluster: string) => { setClusterFilter(clusterFilter === cluster ? '' : cluster); resetPage() }}
         />
       )}
-    </div>
+      </div>
+    </Suspense>
   )
 }
 
