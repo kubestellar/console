@@ -77,13 +77,19 @@ jobs:
         # and the touch-target scanner's suite (#25485, guards the
         # tag-aware JSX parsing the auto-qa.yml touch-target check runs;
         # auto-qa.yml is schedule-only, so this step is its review-time
-        # runner per the script-suite-wiring ratchet).
+        # runner per the script-suite-wiring ratchet), and the knip-gate
+        # reporter-shape suite (#25581, replays recorded knip v5 and v6
+        # JSON reports through the real gate script by stubbing the knip
+        # binary, so the flattener keeps reading both shapes; its sandbox
+        # stubs node_modules/.bin/knip itself, so it needs no web/ install
+        # beyond what this job already does).
         run: |
           node --test scripts/__tests__/collect-adoption-metrics.test.mjs
           node --test scripts/__tests__/build-accm-history.test.mjs
           bash scripts/__tests__/scheduled-workflow-liveness.test.sh
           node --test scripts/__tests__/touch-target-scan.test.mjs
           bash scripts/__tests__/knip-gate-membership.test.sh
+          node --test scripts/__tests__/knip-gate-v6-shape.test.mjs
 
       - name: Check script-suite wiring ratchet
         # Fails when a NEW scripts/__tests__ suite is referenced by no
