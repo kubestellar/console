@@ -38,6 +38,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [change-classification.md](change-classification.md) | Defines risk tiers for console changes to guide autonomous agent operations and governance boundaries. |
 | [CENTRALIZATION_GUIDE.md](CENTRALIZATION_GUIDE.md) | Patterns for using centralized utilities instead of repeating common code patterns. |
 | [plans/PLUGIN-ARCHITECTURE-RFC.md](plans/PLUGIN-ARCHITECTURE-RFC.md) | RFC defining plugin scope, extension points, security constraints, and phased rollout. |
+| [plans/PLUGIN-V1ALPHA1-MANIFEST-CONTRACT.md](plans/PLUGIN-V1ALPHA1-MANIFEST-CONTRACT.md) | Phase 0 plugin manifest schema: the extension-surface inventory (marketplace presets, dynamic cards, mission packages), the `v1alpha1` field-by-field contract, and the Phase 1 decision points with defaults. |
 | [plans/GITOPS-INTEGRATION-RFC.md](plans/GITOPS-INTEGRATION-RFC.md) | Concrete mid-term RFC for Flux + Argo CD integration, declarative Console config, and Mission Control deep links. |
 | [plans/GITOPS-TRACK2-CONSOLECONFIG-CONTRACT.md](plans/GITOPS-TRACK2-CONSOLECONFIG-CONTRACT.md) | Track 2's `ConsoleConfiguration` CRD schema decision and reconciliation contract (precedence, secret rejection, read RBAC). |
 | [plans/PR-TRIAGE-SLA.md](plans/PR-TRIAGE-SLA.md) | Accepted review and Auto-QA triage SLA for `ai-needs-human` PRs and issues, enforced by the daily `pr-sla-monitor.yml` and reported weekly by `pr-triage-report.yml`. |
