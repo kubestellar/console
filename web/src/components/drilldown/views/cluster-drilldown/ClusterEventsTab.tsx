@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { ClusterEvent } from "../../../../hooks/useMCP";
 import { StatusIndicator } from "../../../charts/StatusIndicator";
+import { clickableRowKeyboardProps } from '../clickableRowKeyboardProps'
 
 const EVENT_SKELETON_COUNT = 3;
 const MAX_RECENT_EVENTS = 10;
@@ -57,6 +58,7 @@ export function ClusterEventsTab({
                   : "bg-card/30 border-l-green-500"
               }`}
               onClick={() => onDrillToEvents(effectiveClusterName)}
+              {...clickableRowKeyboardProps(() => onDrillToEvents(effectiveClusterName))}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">

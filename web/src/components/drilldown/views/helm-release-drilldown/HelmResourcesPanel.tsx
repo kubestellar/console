@@ -1,6 +1,7 @@
 import { Box, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { HelmResourcesPanelProps } from './types'
+import { clickableRowKeyboardProps } from '../clickableRowKeyboardProps'
 
 export function HelmResourcesPanel({ resourcesLoading, parsedResources, onResourceClick }: HelmResourcesPanelProps) {
   const { t } = useTranslation()
@@ -21,6 +22,7 @@ export function HelmResourcesPanel({ resourcesLoading, parsedResources, onResour
             key={`${resource.kind}-${resource.name}-${i}`}
             className="flex items-center justify-between p-3 rounded-lg border border-border bg-card/50 hover:bg-card/80 transition-colors cursor-pointer"
             onClick={() => onResourceClick(resource)}
+            {...clickableRowKeyboardProps(() => onResourceClick(resource))}
           >
             <div className="flex items-center gap-3">
               <Box className="w-4 h-4 text-muted-foreground" />

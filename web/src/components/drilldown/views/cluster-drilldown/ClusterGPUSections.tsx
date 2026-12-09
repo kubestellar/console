@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { GPUNode } from "../../../../hooks/useMCP";
 import { Gauge } from "../../../charts/Gauge";
+import { clickableRowKeyboardProps } from '../clickableRowKeyboardProps'
 
 interface ClusterGPUTypeBreakdownProps {
   gpuByType: Record<
@@ -79,6 +80,9 @@ export function ClusterGPUNodesSection({
             onClick={() =>
               onDrillToGPUNode(effectiveClusterName, node.name, { ...node })
             }
+            {...clickableRowKeyboardProps(() =>
+              onDrillToGPUNode(effectiveClusterName, node.name, { ...node })
+            )}
             className="p-4 rounded-lg bg-card/50 border border-border flex items-center justify-between cursor-pointer hover:bg-card hover:border-primary/50 transition-colors"
           >
             <div className="min-w-0 flex-1">

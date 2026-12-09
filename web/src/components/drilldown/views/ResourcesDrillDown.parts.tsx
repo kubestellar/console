@@ -13,6 +13,7 @@ import type { ClusterInfo } from '../../../hooks/useMCP'
 import { Gauge } from '../../charts/Gauge'
 import { StatusIndicator } from '../../charts/StatusIndicator'
 import { TechnicalAcronym } from '../../shared/TechnicalAcronym'
+import { clickableRowKeyboardProps } from './clickableRowKeyboardProps'
 
 const MEMORY_TERABYTE_THRESHOLD_GB = 1000
 const GIGABYTES_PER_TERABYTE = 1024
@@ -98,6 +99,7 @@ export function SortableClusterRow({
       style={style}
       className="flex items-center gap-3 p-2.5 rounded-lg bg-card/50 border border-border hover:bg-card hover:border-primary/50 transition-colors group cursor-pointer"
       onClick={onDrillDown}
+      {...clickableRowKeyboardProps(onDrillDown)}
     >
       <button
         {...attributes}

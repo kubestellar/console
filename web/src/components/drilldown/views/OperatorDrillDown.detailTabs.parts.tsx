@@ -3,6 +3,7 @@ import { cn } from '../../../lib/cn'
 import { useTranslation } from 'react-i18next'
 import { ConsoleAIIcon } from '../../ui/ConsoleAIIcon'
 import type { CSVInfo, CRDInfo } from './operator-drilldown'
+import { clickableRowKeyboardProps } from './clickableRowKeyboardProps'
 
 interface OperatorCSVTabProps {
   csvInfo: CSVInfo | null
@@ -123,6 +124,7 @@ export function OperatorCRDsTab({ operatorCRDs, crdsLoading, onCRDClick }: Opera
             <div
               key={crd.name}
               onClick={() => onCRDClick(crd.name)}
+              {...clickableRowKeyboardProps(() => onCRDClick(crd.name))}
               className="flex items-center justify-between p-3 rounded-lg border border-border bg-card/50 hover:bg-card/80 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-3">
