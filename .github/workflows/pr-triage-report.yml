@@ -106,7 +106,12 @@ jobs:
               ? Math.round(responseHours.reduce((s, h) => s + h, 0) / responseHours.length) : null;
 
             // ── Current needs-human open items: longest-waiting top 5 ──
-            const { data: openIssues } = await github.rest.issues.list({
+            // listForRepo, NOT issues.list: octokit maps issues.list to
+            // GET /issues ("issues assigned to the authenticated user"),
+            // which ignores owner/repo and 404s on this job's
+            // GITHUB_TOKEN (issue #25602, the same bug pr-sla-monitor's
+            // listPage helper carried).
+            const { data: openIssues } = await github.rest.issues.listForRepo({
               owner, repo, state: 'open', labels: NEEDS_HUMAN_LABEL, per_page: 100,
             });
             const needsHuman = openIssues.filter(i => !i.pull_request);
@@ -123,8 +128,9 @@ jobs:
               .sort((a, b) => ageDays(b) - ageDays(a))
               .slice(0, 5);
 
-            // Breach count: open items currently carrying the breach label.
-            const { data: breachIssues } = await github.rest.issues.list({
+            // Breach count: open items currently carrying the breach label
+            // (listForRepo for the same #25602 reason as above).
+            const { data: breachIssues } = await github.rest.issues.listForRepo({
               owner, repo, state: 'open', labels: BREACH_LABEL, per_page: 100,
             });
             const breachCount = breachIssues.filter(i => !i.pull_request).length;
