@@ -17,6 +17,7 @@ import { useToast } from '../ui/Toast'
 import { SIDEBAR_WIDTH, MISSION_FILE_ACCEPT } from './missionBrowserConstants'
 import { TreeNodeItem } from './browser'
 import type { TreeNode } from './browser'
+import { clickableCardKeyboardProps } from '../../lib/cards/clickableCardKeyboardProps'
 
 const REVEAL_HIGHLIGHT_TIMEOUT_MS = 2_000
 
@@ -296,6 +297,7 @@ export function MissionBrowserSidebar({
             onDragLeave={onDragLeave}
             onDrop={onDrop}
             onClick={() => fileInputRef.current?.click()}
+            {...clickableCardKeyboardProps(() => fileInputRef.current?.click())}
             className={cn(
               'flex flex-col items-center gap-2 p-4 rounded-lg border-2 border-dashed cursor-pointer transition-colors',
               isDragging

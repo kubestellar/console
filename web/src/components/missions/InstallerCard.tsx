@@ -16,6 +16,7 @@ import {
   DIFFICULTY_CONFIG,
 } from '../../lib/cncf-constants'
 import type { MissionExport } from '../../lib/missions/types'
+import { clickableCardKeyboardProps } from '../../lib/cards/clickableCardKeyboardProps'
 
 /**
  * Map cncfProject names to their GitHub org when the org name differs.
@@ -191,6 +192,7 @@ export function InstallerCard({ mission, onImport, onSelect, onCopyLink, compact
       <div
         className="flex items-center gap-3 px-3 py-2 rounded-lg border border-border bg-card hover:border-purple-500/30 transition-all cursor-pointer group"
         onClick={onSelect}
+        {...clickableCardKeyboardProps(onSelect)}
       >
         <div
           className="w-8 h-8 rounded flex items-center justify-center shrink-0"
@@ -228,6 +230,7 @@ export function InstallerCard({ mission, onImport, onSelect, onCopyLink, compact
     <div
       className="flex flex-col rounded-lg border border-border bg-card hover:border-purple-500/30 transition-all cursor-pointer group overflow-hidden"
       onClick={onSelect}
+      {...clickableCardKeyboardProps(onSelect)}
     >
       {/* Category gradient header with project logo */}
       <div

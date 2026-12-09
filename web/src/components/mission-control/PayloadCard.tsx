@@ -13,6 +13,7 @@ import { MATURITY_CONFIG, CNCF_CATEGORY_GRADIENTS } from '../../lib/cncf-constan
 import type { PayloadProject } from './types'
 import { useKeyboardNav } from '../../hooks/useKeyboardNav'
 import { useModalFocusTrap, useEscapeLayer } from '../../lib/modals/useModalNavigation'
+import { clickableCardKeyboardProps } from '../../lib/cards/clickableCardKeyboardProps'
 
 // Reuse InstallerCard's GitHub org mapping
 const PROJECT_TO_GITHUB_ORG: Record<string, string> = {
@@ -103,6 +104,7 @@ export function PayloadCard({ project, onRemove, onUpdatePriority, onHover, onCl
           onClick && 'cursor-pointer'
         )}
         onClick={onClick}
+        {...(onClick ? clickableCardKeyboardProps(onClick) : {})}
         style={{
           borderTopColor: gradient[0],
           borderTopWidth: 2,

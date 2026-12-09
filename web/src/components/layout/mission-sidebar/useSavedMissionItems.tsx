@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { Bookmark, Eye, Play, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Mission } from '../../../hooks/useMissions'
+import { clickableCardKeyboardProps } from '../../../lib/cards/clickableCardKeyboardProps'
 
 export function useSavedMissionItems(
   savedMissions: Mission[],
@@ -16,6 +17,7 @@ export function useSavedMissionItems(
       key={m.id}
       className="group flex items-center gap-3 p-3 rounded-lg border border-purple-500/20 bg-purple-500/5 hover:bg-purple-500/10 transition-colors cursor-pointer"
       onClick={() => onViewMission(m)}
+      {...clickableCardKeyboardProps(() => onViewMission(m))}
     >
       <Bookmark className="w-4 h-4 text-purple-400 shrink-0" />
       <div className="flex-1 min-w-0">
