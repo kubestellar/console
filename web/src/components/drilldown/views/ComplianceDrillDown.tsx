@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { useTrestle } from '../../../hooks/useTrestle'
 import { useGlobalFilters } from '../../../hooks/useGlobalFilters'
 import { useDrillDown } from '../../../hooks/useDrillDown'
+import { DrillDownLoading } from '../DrillDownModal.parts'
 import {
   type Props,
   type SortField,
@@ -133,7 +134,7 @@ export function ComplianceDrillDown({ data }: Props) {
   const activeFilters = [statusFilter, severityFilter, clusterFilter, profileFilter, searchQuery].filter(Boolean).length
 
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<DrillDownLoading />}>
       <div className="flex flex-col h-full -m-6">
       {/* Header */}
       <div className="px-6 pt-6 pb-4">

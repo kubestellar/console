@@ -1,4 +1,5 @@
 import { Suspense, useState } from 'react'
+import { DrillDownLoading } from '../DrillDownModal.parts'
 import { safeLazy } from '../../../lib/safeLazy'
 import { useTranslation } from 'react-i18next'
 import { useDrillDownActions, useDrillDown } from '../../../hooks/useDrillDown'
@@ -68,7 +69,7 @@ export function ConfigMapDrillDown({ data }: Props) {
   const displayedYaml = revealAll ? yamlOutput : (yamlOutput ? maskKubernetesYamlData(yamlOutput) : null)
 
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<DrillDownLoading />}>
       <div className="flex flex-col h-full -m-6">
       <ConfigMapDrillDownHeader
         cluster={cluster}

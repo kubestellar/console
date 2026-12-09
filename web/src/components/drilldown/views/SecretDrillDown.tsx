@@ -9,6 +9,7 @@ import { maskKubernetesYamlData } from '../../../lib/yamlMask'
 export const maskSecretYaml = maskKubernetesYamlData
 
 import { Suspense } from 'react'
+import { DrillDownLoading } from '../DrillDownModal.parts'
 import { safeLazy } from '../../../lib/safeLazy'
 import { useSecretDrillDown } from './useSecretDrillDown'
 const SecretHeaderBreadcrumbs = safeLazy(() => import('./SecretDrillDown.parts'), 'SecretHeaderBreadcrumbs')
@@ -55,7 +56,7 @@ export function SecretDrillDown({ data }: Props) {
   } = useSecretDrillDown(data)
 
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<DrillDownLoading />}>
       <div className="flex flex-col h-full -m-6">
       <SecretHeaderBreadcrumbs
         cluster={cluster}

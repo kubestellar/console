@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import { DrillDownLoading } from '../DrillDownModal.parts'
 import { useDrillDownActions } from '../../../hooks/useDrillDown'
 import { safeLazy } from '../../../lib/safeLazy'
 import { useServiceDrillDown } from './useServiceDrillDown'
@@ -31,7 +32,7 @@ export default function ServiceDrillDown({ data }: Props) {
   } = useServiceDrillDown(cluster, namespace, serviceName, data)
 
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<DrillDownLoading />}>
       <div className="space-y-4">
       <ServiceDrillDownHeader
         serviceName={serviceName}

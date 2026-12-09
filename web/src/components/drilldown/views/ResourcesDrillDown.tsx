@@ -1,4 +1,5 @@
 import { Suspense, useMemo } from 'react'
+import { DrillDownLoading } from '../DrillDownModal.parts'
 import { safeLazy } from '../../../lib/safeLazy'
 import { ChevronLeft } from 'lucide-react'
 import { DndContext, closestCenter } from '@dnd-kit/core'
@@ -138,7 +139,7 @@ export function ResourcesDrillDown({ data: _data }: Props) {
         </button>
       )}
 
-      <Suspense fallback={null}>
+      <Suspense fallback={<DrillDownLoading />}>
       <ResourcesSummary
         clustersCount={(clusters || []).length}
         totals={totals}
