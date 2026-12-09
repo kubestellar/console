@@ -25,7 +25,14 @@ permissions:
 
 safe-outputs:
   report-failure-as-issue: false
-  noop: false
+  # noop must stay available: the gh-aw system prompt mandates calling
+  # `noop` whenever the agent correctly takes no action, and the
+  # conclusion job fails any run that ends without a terminal safe
+  # output (#25543). `report-as-issue: false` keeps the original
+  # intent of `noop: false` (#10777: no auto-created tracking issues)
+  # while restoring the tool itself.
+  noop:
+    report-as-issue: false
   assign-to-agent:
   add-comment:
     max: 2
