@@ -363,15 +363,26 @@ func TestRun_BroadcastSlowClientDisconnects(t *testing.T) {
 	// detector (closechan vs chansend). TestHubSlowClientDisconnect avoids
 	// this by asserting the disconnect and letting deferred Close run only
 	// after the client is gone.
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		if h.GetTotalConnectionsCount() == 0 {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	assert.Equal(t, 0, h.GetTotalConnectionsCount(), "slow client must be unregistered")
+	//
+	// The wait must observe the h.clients map, not GetTotalConnectionsCount:
+	// that counter is only incremented by HandleConnection, so a client
+	// registered directly through the channel never moves it and a
+	// counter-based wait here is vacuously satisfied while Run is still
+	// broadcasting — exactly the race the first version of this test hit
+	// on CI (closechan in Close vs chansend in Run, hub.go Close/run arms).
+	require.Eventually(t, func() bool { return hubClientsCount(h) == 0 },
+		2*time.Second, 10*time.Millisecond, "slow client must be unregistered")
 	h.Close()
+}
+
+// hubClientsCount reads h.clients under the hub lock. It is the observation
+// point the slow-client tests wait on: once the unregister case has removed
+// the client, the Run loop has also finished closing its send channel, so a
+// following Close() can no longer race a chansend on it.
+func hubClientsCount(h *Hub) int {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return len(h.clients)
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -395,15 +406,11 @@ func TestBroadcastAll_SlowClientDisconnects(t *testing.T) {
 	h.BroadcastAll(Message{Type: "test", Data: "overflow"})
 
 	// Wait out the disconnect before Close() for the same closechan-vs-chansend
-	// race reason as TestRun_BroadcastSlowClientDisconnects above.
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		if h.GetTotalConnectionsCount() == 0 {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	assert.Equal(t, 0, h.GetTotalConnectionsCount(), "slow client must be unregistered")
+	// race reason as TestRun_BroadcastSlowClientDisconnects above: observe the
+	// h.clients map, because the activeConns counter never counts a client
+	// registered directly through the channel.
+	require.Eventually(t, func() bool { return hubClientsCount(h) == 0 },
+		2*time.Second, 10*time.Millisecond, "slow client must be unregistered")
 	h.Close()
 }
 
