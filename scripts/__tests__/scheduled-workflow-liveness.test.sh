@@ -560,7 +560,7 @@ while IFS=':' read -r wf_file wf_name period_h grace_h; do
       if (f[1] ~ /^\*\/[0-9]+$/) { print substr(f[1], 3) / 60; exit }
       # hour step: */12 -> every 12 hours (the step IS the period)
       if (f[2] ~ /^\*\/[0-9]+$/) { print substr(f[2], 3); exit }
-      # every hour: '42 * * * *' (minute fixed, hour wildcard)
+      # every hour: minute fixed, hour wildcard
       if (f[2] == "*") { print 1; exit }
       # hour list: 1,7,13,19 -> 4 runs/day -> 24/4 = 6h
       if (f[2] ~ /^[0-9,]+$/) {
