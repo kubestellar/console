@@ -270,9 +270,10 @@ export function Navbar({ topOffset = 0 }: NavbarProps) {
           </button>
           {showMobileMore && (
             <>
-              {/* Backdrop */}
+              {/* Backdrop - click-away only; keyboard users close the menu via Escape */}
               <div
                 className="fixed inset-0 bg-black/60 backdrop-blur-xs z-overlay"
+                role="presentation"
                 onClick={() => setShowMobileMore(false)}
               />
               {/* Bottom sheet menu on mobile */}
