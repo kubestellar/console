@@ -1,12 +1,21 @@
 package transport
 
 import (
+	"encoding/json"
+	"fmt"
+	"net"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	fasthttpws "github.com/fasthttp/websocket"
+	"github.com/gofiber/contrib/websocket"
+	"github.com/gofiber/fiber/v2"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/kubestellar/console/pkg/api/middleware"
+	"github.com/kubestellar/console/pkg/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -291,4 +300,445 @@ func TestDisconnectUser_SendsNilSentinel(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("expected nil sentinel on send channel")
 	}
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Hub.Close — client cleanup path. Reaching the per-client loop in Close()
+// requires at least one live client at shutdown time; the registration tests
+// below unregister their clients before Close, so this arm was never taken
+// and the Run/Close coverage of pkg/api/transport sat on the ratchet floor
+// set by console#25513 (main-broken: Go Tests, console#25574).
+// ────────────────────────────────────────────────────────────────────────────
+
+func TestClose_ShutsDownRegisteredClients(t *testing.T) {
+	h := newTestHub()
+	client := &Client{
+		userID: uuid.New(),
+		send:   make(chan []byte, 1),
+	}
+	h.clients[client] = true
+	h.userIndex[client.userID] = []*Client{client}
+
+	h.Close()
+
+	// Close() must close every registered client's send channel so writer
+	// goroutines unblock (#7042), and must clear the index maps.
+	_, ok := <-client.send
+	assert.False(t, ok, "client.send must be closed by Close")
+	assert.Empty(t, h.clients)
+	assert.Empty(t, h.userIndex)
+
+	// Second Close is a no-op (closeOnce) and must not panic.
+	h.Close()
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Hub.Run — broadcast slow-client disconnect arm. A client whose send buffer
+// is full when a broadcast arrives is disconnected via the unregister channel
+// with disconnectReasonSlowClient (#7434, #11877).
+// ────────────────────────────────────────────────────────────────────────────
+
+func TestRun_BroadcastSlowClientDisconnects(t *testing.T) {
+	h := newTestHub()
+	go h.Run()
+
+	userID := uuid.New()
+	slow := &Client{
+		userID: userID,
+		send:   make(chan []byte, 1), // fills immediately, never drained
+	}
+	h.register <- slow
+	time.Sleep(50 * time.Millisecond)
+
+	// Fill the buffer, then broadcast one more message: the slow-client arm
+	// fires and the client is scheduled for unregister.
+	h.Broadcast(userID, Message{Type: "test", Data: "fill"})
+	time.Sleep(50 * time.Millisecond)
+	h.Broadcast(userID, Message{Type: "test", Data: "overflow"})
+
+	// Wait for the slow-client disconnect to complete BEFORE Close(): the
+	// unregister case closes client.send inside the Run loop, and Close()
+	// also closes every registered client's send channel under h.mu —
+	// racing a live Run against Close on the same channel trips the race
+	// detector (closechan vs chansend). TestHubSlowClientDisconnect avoids
+	// this by asserting the disconnect and letting deferred Close run only
+	// after the client is gone.
+	//
+	// The wait must observe the h.clients map, not GetTotalConnectionsCount:
+	// that counter is only incremented by HandleConnection, so a client
+	// registered directly through the channel never moves it and a
+	// counter-based wait here is vacuously satisfied while Run is still
+	// broadcasting — exactly the race the first version of this test hit
+	// on CI (closechan in Close vs chansend in Run, hub.go Close/run arms).
+	require.Eventually(t, func() bool { return hubClientsCount(h) == 0 },
+		2*time.Second, 10*time.Millisecond, "slow client must be unregistered")
+	h.Close()
+}
+
+// hubClientsCount reads h.clients under the hub lock. It is the observation
+// point the slow-client tests wait on: once the unregister case has removed
+// the client, the Run loop has also finished closing its send channel, so a
+// following Close() can no longer race a chansend on it.
+func hubClientsCount(h *Hub) int {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return len(h.clients)
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Hub.BroadcastAll — slow-client disconnect arm, same contract as Run's
+// broadcast case but driven from the BroadcastAll fan-out (#7434).
+// ────────────────────────────────────────────────────────────────────────────
+
+func TestBroadcastAll_SlowClientDisconnects(t *testing.T) {
+	h := newTestHub()
+	go h.Run()
+
+	slow := &Client{
+		userID: uuid.New(),
+		send:   make(chan []byte, 1), // fills immediately, never drained
+	}
+	h.register <- slow
+	time.Sleep(50 * time.Millisecond)
+
+	h.BroadcastAll(Message{Type: "test", Data: "fill"})
+	time.Sleep(50 * time.Millisecond)
+	h.BroadcastAll(Message{Type: "test", Data: "overflow"})
+
+	// Wait out the disconnect before Close() for the same closechan-vs-chansend
+	// race reason as TestRun_BroadcastSlowClientDisconnects above: observe the
+	// h.clients map, because the activeConns counter never counts a client
+	// registered directly through the channel.
+	require.Eventually(t, func() bool { return hubClientsCount(h) == 0 },
+		2*time.Second, 10*time.Millisecond, "slow client must be unregistered")
+	h.Close()
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Hub.BroadcastAll — marshal-failure arm: a Message whose Data cannot be
+// serialized (a channel) is dropped before any client sees it.
+// ────────────────────────────────────────────────────────────────────────────
+
+func TestBroadcastAll_UnmarshalableMessageDropped(t *testing.T) {
+	h := newTestHub()
+	client := &Client{
+		userID: uuid.New(),
+		send:   make(chan []byte, 10),
+	}
+	h.clients[client] = true
+
+	h.BroadcastAll(Message{Type: "bad", Data: make(chan int)})
+
+	select {
+	case <-client.send:
+		t.Fatal("unmarshalable message must be dropped before fan-out")
+	case <-time.After(100 * time.Millisecond):
+		// Expected — json.Marshal fails and the message never fans out.
+	}
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Hub.Broadcast — marshal-failure arm: a Message whose Data cannot be
+// serialized (a channel) is dropped before reaching the broadcast channel.
+// ────────────────────────────────────────────────────────────────────────────
+
+func TestBroadcast_UnmarshalableMessageDropped(t *testing.T) {
+	h := newTestHub()
+	client := &Client{
+		userID: uuid.New(),
+		send:   make(chan []byte, 10),
+	}
+	h.userIndex[client.userID] = []*Client{client}
+
+	h.Broadcast(client.userID, Message{Type: "bad", Data: make(chan int)})
+
+	select {
+	case <-client.send:
+		t.Fatal("unmarshalable message must be dropped before queuing")
+	case <-time.After(100 * time.Millisecond):
+		// Expected — json.Marshal fails and Broadcast returns early.
+	}
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Hub.Broadcast — oversized-message arm: messages larger than
+// wsMaxBroadcastBytes are dropped before reaching the broadcast channel.
+// ────────────────────────────────────────────────────────────────────────────
+
+func TestBroadcast_OversizedMessageDropped(t *testing.T) {
+	h := newTestHub()
+	client := &Client{
+		userID: uuid.New(),
+		send:   make(chan []byte, 10),
+	}
+	h.userIndex[client.userID] = []*Client{client}
+
+	h.Broadcast(client.userID, Message{Type: "big", Data: strings.Repeat("x", wsMaxBroadcastBytes+1)})
+
+	select {
+	case <-client.send:
+		t.Fatal("oversized message must be dropped before queuing")
+	case <-time.After(100 * time.Millisecond):
+		// Expected — size limit exceeded, message dropped.
+	}
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Hub.DisconnectUser — full-buffer arm: when a client's send channel is
+// already full, DisconnectUser force-closes the connection instead of
+// blocking on the sentinel send.
+// ────────────────────────────────────────────────────────────────────────────
+
+func TestDisconnectUser_FullBufferForceCloses(t *testing.T) {
+	var serverConn *websocket.Conn
+	var serverNetConn net.Conn
+	var connReady sync.WaitGroup
+	connReady.Add(1)
+
+	_, wsURL := setupWSServer(t, func(c *websocket.Conn) {
+		serverConn = c
+		serverNetConn = c.NetConn()
+		connReady.Done()
+	})
+
+	clientConn, _, err := fasthttpws.DefaultDialer.Dial(wsURL, nil)
+	require.NoError(t, err)
+	defer clientConn.Close()
+
+	connReady.Wait()
+
+	h := newTestHub()
+	userID := uuid.New()
+	client := &Client{
+		conn:    serverConn,
+		netConn: serverNetConn,
+		userID:  userID,
+		send:    make(chan []byte, 1), // zero remaining capacity
+	}
+	h.userIndex[userID] = []*Client{client}
+	client.send <- []byte("occupied") // fill the buffer
+
+	h.DisconnectUser(userID)
+
+	// The force-close path closes the raw network connection (#9736), which
+	// makes the peer's next read return an error. The client side must see
+	// the connection drop within the deadline.
+	require.Eventually(t, func() bool {
+		clientConn.SetReadDeadline(time.Now().Add(50 * time.Millisecond))
+		defer clientConn.SetReadDeadline(time.Time{})
+		_, _, err := clientConn.ReadMessage()
+		return err != nil
+	}, 2*time.Second, 20*time.Millisecond, "peer connection must be closed by the force-close path")
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Hub.HandleConnection — full authentication and message flow. The auth arms
+// (demo-token accept/reject, JWT accept/reject, no-secret fail-closed) and
+// the reader loop were only covered by TestSessionLimits' happy path; these
+// tests drive each reject arm and the client-side ping/pong through a real
+// fiber WebSocket listener.
+// ────────────────────────────────────────────────────────────────────────────
+
+// startAuthTestHub builds a hub and a fiber app whose /ws route runs
+// HandleConnection, returning the hub and the dial URL.
+func startAuthTestHub(t *testing.T, setup func(h *Hub)) (*Hub, string) {
+	t.Helper()
+
+	h := NewHub()
+	if setup != nil {
+		setup(h)
+	}
+	go h.Run()
+	t.Cleanup(h.Close)
+
+	app := fiber.New(fiber.Config{DisableStartupMessage: true})
+	app.Use("/ws", func(c *fiber.Ctx) error {
+		if c.Get("Upgrade") != "websocket" {
+			return fiber.ErrUpgradeRequired
+		}
+		return c.Next()
+	})
+	app.Get("/ws", websocket.New(func(c *websocket.Conn) {
+		h.HandleConnection(c)
+	}))
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	go func() {
+		_ = app.Listener(ln)
+	}()
+	t.Cleanup(func() {
+		_ = app.Shutdown()
+	})
+
+	return h, fmt.Sprintf("ws://%s/ws", ln.Addr().String())
+}
+
+// dialAuth dials the server and sends the given auth message, returning the
+// connection plus the first response message (or a dial/read error).
+func dialAuth(t *testing.T, wsURL string, authType, token string) (*fasthttpws.Conn, *Message, error) {
+	t.Helper()
+
+	conn, _, err := fasthttpws.DefaultDialer.Dial(wsURL, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	authMsg := struct {
+		Type  string `json:"type"`
+		Token string `json:"token"`
+	}{Type: authType, Token: token}
+	data, _ := json.Marshal(authMsg)
+	if err := conn.WriteMessage(fasthttpws.TextMessage, data); err != nil {
+		conn.Close()
+		return nil, nil, err
+	}
+
+	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	_, msg, err := conn.ReadMessage()
+	conn.SetReadDeadline(time.Time{})
+	if err != nil {
+		conn.Close()
+		return nil, nil, err
+	}
+	var resp Message
+	if err := json.Unmarshal(msg, &resp); err != nil {
+		conn.Close()
+		return nil, nil, err
+	}
+	return conn, &resp, nil
+}
+
+func TestHandleConnection_DemoTokenAcceptedInDevMode(t *testing.T) {
+	h, wsURL := startAuthTestHub(t, func(h *Hub) { h.SetDevMode(true) })
+
+	conn, resp, err := dialAuth(t, wsURL, "auth", "demo-token")
+	require.NoError(t, err)
+	defer conn.Close()
+
+	require.NotNil(t, resp)
+	assert.Equal(t, "authenticated", resp.Type)
+
+	// Connection is registered for presence tracking.
+	require.Eventually(t, func() bool { return h.GetTotalConnectionsCount() == 1 },
+		2*time.Second, 10*time.Millisecond)
+}
+
+func TestHandleConnection_DemoTokenRejectedInProduction(t *testing.T) {
+	_, wsURL := startAuthTestHub(t, func(h *Hub) { h.SetDevMode(false) })
+
+	conn, resp, err := dialAuth(t, wsURL, "auth", "demo-token")
+	require.NoError(t, err)
+	defer conn.Close()
+
+	require.NotNil(t, resp)
+	assert.Equal(t, "error", resp.Type)
+}
+
+func TestHandleConnection_MissingTokenRejected(t *testing.T) {
+	_, wsURL := startAuthTestHub(t, nil)
+
+	conn, resp, err := dialAuth(t, wsURL, "auth", "")
+	require.NoError(t, err)
+	defer conn.Close()
+
+	require.NotNil(t, resp)
+	assert.Equal(t, "error", resp.Type)
+}
+
+func TestHandleConnection_WrongTypeRejected(t *testing.T) {
+	_, wsURL := startAuthTestHub(t, nil)
+
+	conn, resp, err := dialAuth(t, wsURL, "not-auth", "demo-token")
+	require.NoError(t, err)
+	defer conn.Close()
+
+	require.NotNil(t, resp)
+	assert.Equal(t, "error", resp.Type)
+}
+
+func TestHandleConnection_NoSecretFailsClosed(t *testing.T) {
+	// Neither dev mode nor a JWT secret configured: the handler must reject
+	// instead of admitting an unauthenticated connection.
+	_, wsURL := startAuthTestHub(t, nil)
+
+	conn, resp, err := dialAuth(t, wsURL, "auth", "any-token")
+	require.NoError(t, err)
+	defer conn.Close()
+
+	require.NotNil(t, resp)
+	assert.Equal(t, "error", resp.Type)
+}
+
+func TestHandleConnection_InvalidJWTRejected(t *testing.T) {
+	_, wsURL := startAuthTestHub(t, func(h *Hub) { h.SetJWTSecret("real-secret") })
+
+	conn, resp, err := dialAuth(t, wsURL, "auth", "not-a-jwt")
+	require.NoError(t, err)
+	defer conn.Close()
+
+	require.NotNil(t, resp)
+	assert.Equal(t, "error", resp.Type)
+}
+
+func TestHandleConnection_ValidJWTAuthenticates(t *testing.T) {
+	const secret = "ws-test-secret"
+	h, wsURL := startAuthTestHub(t, func(h *Hub) { h.SetJWTSecret(secret) })
+
+	// Mint an HS256 token whose claims ValidateJWT accepts: a fresh user ID,
+	// no jti (skips the revocation lookup), and an expiry in the future.
+	claims := middleware.UserClaims{
+		UserID:      uuid.New(),
+		GitHubLogin: "ws-test",
+		Role:        models.UserRoleViewer,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+		},
+	}
+	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
+	require.NoError(t, err)
+
+	conn, resp, err := dialAuth(t, wsURL, "auth", signed)
+	require.NoError(t, err)
+	defer conn.Close()
+
+	require.NotNil(t, resp)
+	assert.Equal(t, "authenticated", resp.Type)
+
+	require.Eventually(t, func() bool { return h.GetTotalConnectionsCount() == 1 },
+		2*time.Second, 10*time.Millisecond)
+
+	// The reader loop answers a client ping with a pong on the send channel.
+	ping := Message{Type: "ping"}
+	data, _ := json.Marshal(ping)
+	require.NoError(t, conn.WriteMessage(fasthttpws.TextMessage, data))
+
+	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	_, pong, err := conn.ReadMessage()
+	conn.SetReadDeadline(time.Time{})
+	require.NoError(t, err)
+	var got Message
+	require.NoError(t, json.Unmarshal(pong, &got))
+	assert.Equal(t, "pong", got.Type)
+}
+
+func TestHandleConnection_UnparseableAuthMessageRejected(t *testing.T) {
+	_, wsURL := startAuthTestHub(t, func(h *Hub) { h.SetDevMode(true) })
+
+	// A non-JSON first message fails ReadJSON and is rejected.
+	conn, _, err := fasthttpws.DefaultDialer.Dial(wsURL, nil)
+	require.NoError(t, err)
+	defer conn.Close()
+
+	require.NoError(t, conn.WriteMessage(fasthttpws.TextMessage, []byte("this is not json")))
+
+	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	_, msg, err := conn.ReadMessage()
+	if err == nil {
+		var resp Message
+		require.NoError(t, json.Unmarshal(msg, &resp))
+		assert.Equal(t, "error", resp.Type)
+	}
+	// A read error (connection closed before the error frame arrived) is
+	// also an acceptable rejection outcome.
 }
