@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { useMemo } from 'react'
 import { MAX_RESULT_ROWS } from './DrasiConstants'
 import type { LiveResultRow } from './DrasiTypes'
-import { clickableCellKeyboardProps } from '../../lib/cards/clickableCellKeyboardProps'
+import { clickableCellKeyboardProps } from '../../../lib/cards/clickableCellKeyboardProps'
 
 // ---------------------------------------------------------------------------
 // Cell helpers

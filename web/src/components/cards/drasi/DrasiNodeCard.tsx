@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { SourceKind, ReactionKind } from './DrasiTypes'
-import { clickableCardKeyboardProps } from '../../lib/cards/clickableCardKeyboardProps'
+import { clickableCardKeyboardProps } from '../../../lib/cards/clickableCardKeyboardProps'
 
 // ---------------------------------------------------------------------------
 // NodeControls
