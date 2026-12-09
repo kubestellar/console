@@ -16,7 +16,14 @@ permissions:
 
 safe-outputs:
   report-failure-as-issue: false
-  noop: false
+  # Same #25543 fix as implement-fix.md: keep the `noop` terminal tool
+  # available for correct no-action outcomes, with `report-as-issue:
+  # false` preserving #10777's no-auto-created-tracking-issues intent.
+  # Source-only edit: this workflow has no live lock (the .disabled one
+  # predates it), so there is nothing to recompile here without
+  # reactivating the workflow.
+  noop:
+    report-as-issue: false
   add-comment:
     max: 5
   add-labels:

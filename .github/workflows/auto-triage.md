@@ -18,7 +18,11 @@ permissions:
 
 safe-outputs:
   report-failure-as-issue: false
-  noop: false
+  # Same #25543 fix as implement-fix.md: keep the `noop` terminal tool
+  # available for correct no-action outcomes, with `report-as-issue:
+  # false` preserving #10777's no-auto-created-tracking-issues intent.
+  noop:
+    report-as-issue: false
   add-labels:
     max: 3
 ---
