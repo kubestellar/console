@@ -40,9 +40,12 @@ export const NATIVE_INTERACTIVE_TAGS = new Set([
 
 /** Component name patterns that wrap a native <button>/<a>. */
 const INTERACTIVE_COMPONENT_PATTERN = /(^|[a-z])(Button|Link)$/
-const KEY_HANDLER_PATTERN = /\bonKey(Down|Up|Press)\s*=/
+// Attribute form (`onKeyDown={...}`) or spread-object property form
+// (`{...(onClick ? { role: 'button', tabIndex: 0, onKeyDown } : {})}`), the
+// repo's established conditional-wiring idiom (CardListItem, StatBlock).
+const KEY_HANDLER_PATTERN = /\bonKey(Down|Up|Press)\s*[=:]/
 const CLICK_HANDLER_PATTERN = /\bonClick\s*=/
-const ROLE_OR_TABINDEX_PATTERN = /\b(role|tabIndex)\s*=/
+const ROLE_OR_TABINDEX_PATTERN = /\b(role|tabIndex)\s*[=:]/
 const ARIA_HIDDEN_PATTERN = /\baria-hidden\s*=\s*(\{?\s*["']?true["']?\s*\}?|\{true\})/
 const GENERIC_CONTAINER_TAGS = new Set(['div', 'span'])
 const TAG_START_PATTERN = /<([A-Za-z][A-Za-z0-9_.]*)(?=[\s/>])/g
@@ -93,6 +96,29 @@ function isNativelyInteractive(tag) {
 }
 
 /**
+ * Brace depth of `index` inside the attribute block that starts at
+ * `attrsStart` (0 = directly on the tag, > 0 = inside a JSX attribute value
+ * expression such as `extra={<button onClick=...>}`, where the onClick
+ * belongs to the nested element, not this tag).
+ */
+export function braceDepthAt(source, attrsStart, index) {
+  let depth = 0
+  let quote = null
+  for (let i = attrsStart; i < index && i < source.length; i++) {
+    const ch = source[i]
+    if (quote) {
+      if (ch === '\\') i++
+      else if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '{') depth++
+    else if (ch === '}') depth--
+    else if (ch === '"' || ch === "'" || ch === '`') quote = ch
+  }
+  return depth
+}
+
+/**
  * Scan one TSX source string. Returns an array of
  * `{ kind, file, line, tag, snippet }` findings.
  */
@@ -110,6 +136,12 @@ export function scanSource(source, file = '<stdin>') {
 
     if (!CLICK_HANDLER_PATTERN.test(attrs)) continue
     if (ARIA_HIDDEN_PATTERN.test(attrs)) continue
+
+    // An onClick that only appears inside a JSX attribute value expression
+    // (`extra={<button onClick=...>}`, `label={<span onClick=...>}`) is the
+    // nested element's handler; the nested tag itself is scanned separately.
+    const firstClick = attrsStart + attrs.search(CLICK_HANDLER_PATTERN)
+    if (firstClick >= attrsStart && braceDepthAt(source, attrsStart, firstClick) > 0) continue
 
     const clickIndex = attrsStart + attrs.search(CLICK_HANDLER_PATTERN)
     const line = lineOf(source, clickIndex)
