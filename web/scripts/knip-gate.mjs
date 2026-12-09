@@ -122,10 +122,16 @@ try {
 // The advisory scope (knip.json rules) keeps every other rule off, but the
 // flattener stays explicit so a future rule flip cannot silently add a
 // finding kind the baseline does not carry.
+//
+// The reporter schema moved unused files between knip majors (#25581):
+// v5 emits them as a top-level `files` array of paths, v6 dropped that key
+// and nests them in per-file `issues[].files[]` as `{ name }` objects. Both
+// shapes are read so a knip bump cannot silently empty the gate (under v6
+// alone, every baseline row would read as STALE and the gate would fail).
 const findings = new Set()
 for (const f of report.files ?? []) findings.add(`file:${f}`)
 for (const issue of report.issues ?? []) {
-  const file = issue.file ?? ''
+  for (const f of issue.files ?? []) findings.add(`file:${f.name}`)
   for (const d of issue.dependencies ?? []) findings.add(`dependency:${d.name}`)
   for (const d of issue.devDependencies ?? []) findings.add(`dependency:${d.name}`)
   for (const d of issue.optionalPeerDependencies ?? []) findings.add(`dependency:${d.name}`)
