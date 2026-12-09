@@ -471,4 +471,112 @@ else
     "the runbook's post-rollback caveat must be paired with the pre-rollback capture's filename so triagers read the right log, see #25367"
 fi
 
+
+# --- 13. The settled owner check: runs 329/330 named the missing grant -----
+#
+# Why: through 2026-12-08 the runbook's route-selective bullet and escalation
+# section stopped at runs 326/327/328 and the #25271 owner check, presenting
+# the cause as an open question ("per-cluster credential path") - but the
+# pre-flight had already answered it twice: run 329 (47820521250, 2026-12-07)
+# and run 330 (48059889759, 2026-12-08) both returned
+# `rbac-gaps (12 of 15 list probes denied)` with apps/deployments allowed and
+# the four #24529 kinds denied on all three CI clusters, and run 330's
+# pre-rollback pod log carries the apiserver's own
+# `forbidden: User "system:serviceaccount:default:visual-login-groundtruth-reader"
+# cannot list resource "replicasets" ...` line - an authorization verdict, not
+# a credential failure. The "auth-classified 503 body" the runbook taught as
+# the capacity-vs-credential discriminator was the sanitizer rendering a
+# forbidden error: classifyError maps any message containing "forbidden" to
+# auth. Without this record the next triager re-derives the question by hand
+# and re-parks it on an owner check that is already answered.
+
+if grep -q "47820521250" "$RUNBOOK" && grep -q "48059889759" "$RUNBOOK"; then
+  pass "runbook records runs 329/330, the pre-flight verdicts that settled the cause"
+else
+  fail "runbook records runs 329/330, the pre-flight verdicts that settled the cause" \
+    "runs 329 (47820521250) and 330 (48059889759) both returned rbac-gaps (12 of 15) with the four #24529 kinds denied on every CI cluster; the runbook still teaches the cause as an open per-cluster credential question - record the settled verdict, see #25438"
+fi
+
+if grep -q 'cannot list resource' "$RUNBOOK"; then
+  pass "runbook quotes the apiserver forbidden line as the RBAC verdict"
+else
+  fail "runbook quotes the apiserver forbidden line as the RBAC verdict" \
+    "run 330's live-pod-logs-pre-rollback.log carries the literal 'forbidden: User ... cannot list resource' line for each denied kind - quoting it (not just the sanitized 503 body) is what distinguishes an authorization verdict from a credential failure, see #25438"
+fi
+
+if grep -q "12 of 15 list probes denied" "$RUNBOOK"; then
+  pass "runbook records the verified 12-of-15 denial count"
+else
+  fail "runbook records the verified 12-of-15 denial count" \
+    "both verified runs reported 'groundtruth RBAC pre-flight: 12 of 15 list probes denied' - the count is the instance record the next recurrence is compared against, see #25438"
+fi
+
+# The auth-classification caveat: the runbook must not present the sanitized
+# "Authentication to cluster failed" body as evidence of a credential problem
+# without naming that classifyError maps forbidden to auth.
+if grep -q "classifyError" "$RUNBOOK" && grep -q "forbidden" "$RUNBOOK"; then
+  pass "runbook explains the auth-classified 503 body can be a forbidden error"
+else
+  fail "runbook explains the auth-classified 503 body can be a forbidden error" \
+    "classifyError (pkg/k8s/client_health.go) maps any error containing 'forbidden' to auth, and HandleK8sError then renders the sanitized 'Authentication to cluster failed' text - a triager reading only the 503 body misreads an RBAC denial as a credential failure, see #25438"
+fi
+
+# --- 14. The operator fix section: the re-apply procedure itself -----------
+#
+# Why: through 2026-12-08 the runbook said only "re-apply the manifest to the
+# named clusters" and pointed at the operator check embedded in the tracking
+# issue - the actual kubectl commands, the by-hand verification loop, and what
+# the next run should report all lived in a scanner comment on the tracking
+# issue (#25438), the one artifact a future triager of a DIFFERENT tracker
+# will not read. The runbook is the durable home; the section must also say
+# the manifest is idempotent (an operator must not fear re-applying) and that
+# no workflow applies it (by design - the reason the drift persisted).
+
+if grep -q -- "- name: Pre-flight groundtruth RBAC check on CI clusters" "$PROMOTE_YML"; then
+  if grep -q "kubectl --context ks-console-ci-1 apply -f deploy/testing/visual-login-groundtruth-reader.yaml" "$RUNBOOK"; then
+    pass "runbook carries the exact re-apply commands for the three CI clusters"
+  else
+    fail "runbook carries the exact re-apply commands for the three CI clusters" \
+      "the operator step a rbac-gaps verdict asks for must be executable from the runbook alone - the three kubectl apply commands for ks-console-ci-1/2/3, see #25438"
+  fi
+else
+  pass "no pre-flight step in workflow; re-apply commands not required"
+fi
+
+if grep -q "auth can-i list" "$RUNBOOK" && grep -q "deploy/testing/visual-login-groundtruth-reader.yaml" "$RUNBOOK"; then
+  if grep -q "All 15 probes must answer" "$RUNBOOK"; then
+    pass "runbook gives the by-hand verification loop and its expected answer"
+  else
+    fail "runbook gives the by-hand verification loop and its expected answer" \
+      "an operator who re-applied the manifest needs the same SelfSubjectAccessReview the pre-flight runs to verify without waiting a day for the next promote - the loop and the all-15-yes expectation belong in the runbook, see #25438"
+  fi
+else
+  fail "runbook gives the by-hand verification loop and its expected answer" \
+    "the verification loop (kubectl auth can-i list for the five kinds on the three contexts) is missing, see #25438"
+fi
+
+if grep -q "idempotent" "$RUNBOOK" && grep -q "no workflow applies" "$RUNBOOK"; then
+  pass "runbook states the manifest is idempotent and nothing applies it"
+else
+  fail "runbook states the manifest is idempotent and nothing applies it" \
+    "an operator hesitates to re-apply a manifest they believe might already be current, and the 'nothing applies it automatically' fact is why the drift persisted across runs 326-330 - both belong next to the re-apply commands, see #25438"
+fi
+
+# --- 15. The services caveat: the grant the fix does NOT close -------------
+#
+# Why: run 330's pre-rollback pod log also shows 12
+# `services is forbidden` WARN lines for the same identity, while
+# /api/mcp/services answers 200 (the MCP handler treats a per-cluster list
+# failure as zero services, slog.Warn + continue). The service_status card
+# therefore renders 0-service clusters from live data with no gate red. The
+# runbook must record the gap so the fix for it (a manifest rule plus the
+# probe set growing together) is not mistaken for a regression of this one.
+
+if grep -q "services is forbidden" "$RUNBOOK" || grep -q "does not grant \`services\`" "$RUNBOOK"; then
+  pass "runbook records the services grant gap and its zero-count symptom"
+else
+  fail "runbook records the services grant gap and its zero-count symptom" \
+    "the reader manifest grants nodes/namespaces/pods/events/the four workload kinds/HPAs/PVCs but not services; run 330 shows the GetServices WARN per cluster while /api/mcp/services stays 200 with zero counts - the data-accuracy gap must be recorded so a future probe/grant pair fixes it deliberately, see #25438"
+fi
+
 summary
