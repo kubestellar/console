@@ -115,7 +115,14 @@ issue titled "Workflow failure: pull_request_target startup_failure
 burst" (label `workflow-failure`). On a clean window it posts the
 all-clear comment the tracker's close condition waits for — the patrol
 deliberately does not close the issue itself, so ending an incident
-stays a human act. A failed query reds the patrol's own job rather than
+stays a human act. The burst-tracking issue's dedup selection is the
+patrol script's `select-tracker` mode (issue #25598, the accepted
+console-marketplace#1245 class): the same search-then-reduce block
+five alerting workflow sites had pasted inline now lives once in the
+tested script — a multi-match reduces to the oldest open tracker and
+warns in the run log naming every match, and a failed query is fatal
+so a dead dedup never reads as no-open-issue. A failed query reds the
+patrol's own job rather than
 reporting a false all-clear. A cap-exhausted walk (the 30-page x
 100-run per-slice pagination cap cannot cover a slice) is also fatal,
 never silent: the script compares the fetched total against the API's

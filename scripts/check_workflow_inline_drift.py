@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+"""Gate: identical inline workflow logic must not drift between its copies.
+
+Issue #25598 (the accepted console-marketplace#1245 class, this
+repository's instance): the same shell/jq logic pasted inline at
+multiple ``.github/workflows/*.yml`` sites drifts silently, because no
+existing gate can see the copies — ``.jscpd.json`` covers only ``pkg``
+and ``cmd`` with ``format: ["go"]`` (no YAML, no ``.github/``), and the
+mjs suites pin one copy's *behavior* from a fixture, not the *identity*
+of the copies. The live instance here is the env-select dedup
+selection pasted at five sites (``workflow-failure-issue.yml:82``,
+``main-broken.yml:176``, ``scheduled-workflow-liveness.yml:104``,
+``startup-failure-patrol.yml:120`` and ``:216``) — byte-identical at
+filing time, but the sibling repos already lived the failure mode:
+console-marketplace's four copies drifted between the two commits of
+the same PR (#1244), which is what prompted the #1245 ruling this
+port applies, and the fix there (the ``select-tracker`` mode this
+PR's other half ports) landed with a copy-identity gate beside it.
+
+This gate is that gate, ported from
+``kubestellar/console-marketplace``'s
+``scripts/check_workflow_inline_drift.py`` (PR #1247, 16 pytest
+cases) with two console-specific calibrations measured on this
+repository's 125 workflows:
+
+1. ``echo``/``printf`` statements are dropped entirely (the
+   marketplace shape reports 178 raw pairs here, 125 of them the
+   ``nil-safety.yml`` echo-list family: long message strings are
+   common shell vocabulary, not pasted logic — the founding class is
+   pasted *commands*, and a gate that fires on every long echo line
+   is a gate everyone ignores).
+2. The first landing is **warning-only** (``WARNING_ONLY = True``),
+   the same one-release-window shape the owner picked for the
+   console-marketplace#1200 gate ruling: violations print as
+   ``::warning::`` and the gate exits 0, so the tree's 53 existing
+   drifted pairs become visible without breaking CI; flipping
+   ``WARNING_ONLY`` to ``False`` after a green window turns them into
+   failures (the ratchet only tightens).
+
+What this gate checks
+---------------------
+Every ``run:`` block in every workflow is split into ``run``
+statements (the same line-based split shell uses), each statement is
+normalized (assignments to ``run``-local variables like
+``SEARCH_TITLE`` are dropped, surrounding whitespace collapsed,
+``echo``/``printf`` output vocabulary dropped), and statements of at
+least ``MIN_STATEMENT_TOKENS`` shell tokens are fingerprinted. When
+the same fingerprint appears at two or more sites, the copies must be
+**byte-identical after normalization**; the gate reports both sites
+when they diverge. Identical copies pass — the five dedup sites today
+are identical after ``$VAR`` masking (``main-broken``'s
+``$INCIDENT_LABEL`` vs ``$LABEL`` is a variable name, not behavior),
+which is the ratchet holding, not a miss.
+
+Deliberately out of scope: ``uses:``/``with:`` blocks, ``env:`` maps,
+comment lines, ``echo``/``printf`` statements, and statements below
+the token floor (a two-token line is not a copy, it is the language).
+The gate compares only shell statements inside ``run:`` blocks, which
+is where the pasted-logic class lives.
+
+Usage: ``python3 scripts/check_workflow_inline_drift.py [--root DIR]``
+Exit codes: 0 clean (or warnings-only), 1 divergence found while
+enforcing, 2 usage error.
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+WORKFLOW_DIR = ".github/workflows"
+
+# A statement shorter than this many shell tokens is common shell
+# vocabulary, not a pasted block; comparing it would fire on every
+# `set -euo pipefail` pair in the tree.
+MIN_STATEMENT_TOKENS = 12
+
+# Warning-only first landing (the owner's #1200 ruling shape: one
+# release window of visibility, then the enforcement flip). The 53
+# pairs the calibrated gate reports on today's tree print as
+# ::warning:: and exit 0; flip to False to enforce.
+WARNING_ONLY = True
+
+# Assignment to a run-local variable: the TARGET is site-specific
+# plumbing (MATCHES=, EXISTING=, ISSUE_NUMBER=), but the VALUE is
+# often the pasted block itself (``MATCHES=$(gh issue list ... --jq
+# '...')`` is the founding #25598 instance), so the target is stripped
+# and the command fingerprinted rather than the statement dropped.
+_ASSIGN_RE = re.compile(r"^([A-Za-z_]\w*)=(.*)$", re.DOTALL)
+
+# Shell variable references ($NAME, ${NAME}): masked in BOTH the
+# identity key and the comparison text, because the five #25598 sites
+# differ only in their variable names (EXISTING vs ISSUE_NUMBER,
+# LABEL vs INCIDENT_LABEL) while sharing the command - a
+# variable-name difference in a pasted block is not behavioral drift.
+# Quoted string literal CONTENTS stay in the comparison text (the
+# founding #1244 drift was inside a quoted jq program: two sites'
+# warning cited the runbook, two did not) and are masked only in the
+# identity key.
+_VAR_RE = re.compile(r"\$\{?[A-Za-z_]\w*\}?")
+
+# Output vocabulary, dropped: a long echo/printf line is a message,
+# not logic, and 125 of the 178 raw pairs the marketplace shape
+# reports on this tree are exactly that family (measured 2026-12-09;
+# the nil-safety.yml echo list alone contributes most of them). The
+# founding class is pasted COMMANDS; comparing messages would make
+# the gate noise everyone ignores.
+_OUTPUT_VOCAB_RE = re.compile(r"^(?:echo|printf)\s")
+
+# Keyword/control lines and one-char tokens: plumbing, dropped.
+_DROP_RE = re.compile(
+    r"""^(?:local\s+[A-Za-z_][\w]*=|
+        [A-Za-z_][\w]*\+\+|--|\{|\}|fi|then|else|do|done|esac|
+        if\s|for\s|while\s|case\s|function\s
+    )""",
+    re.VERBOSE,
+)
+
+# The step-site label a violation names: file + step name when the
+# enclosing `- name:` is parseable, else file + run-block ordinal.
+_NAME_LINE_RE = re.compile(r"^\s*-\s*name:\s*(.+?)\s*$")
+_RUN_LINE_RE = re.compile(r"^\s*run:\s*[|>]?\s*$")
+
+
+def _split_statements(block: str) -> list[str]:
+    """Split a run-block body into shell statements, line-based.
+
+    Multi-line constructs (a ``$( ... )`` command substitution, a
+    backslash continuation) are kept together by indentation
+    heuristics only to the extent the copiers kept them together: the
+    fingerprint compares normalized text, so what matters is that the
+    same paste splits the same way at every site, which a line-based
+    split of trailing-backslash-joined lines guarantees. Statements
+    end at a line that does not end with ``\\``.
+    """
+    statements: list[str] = []
+    current: list[str] = []
+    for line in block.splitlines():
+        stripped = line.rstrip()
+        if not stripped.strip() or stripped.lstrip().startswith("#"):
+            if current:
+                statements.append("\n".join(current))
+                current = []
+            continue
+        current.append(stripped)
+        if not stripped.endswith("\\"):
+            statements.append("\n".join(current))
+            current = []
+    if current:
+        statements.append("\n".join(current))
+    return statements
+
+
+def _normalize(statement: str) -> str | None:
+    """Return the fingerprintable form of one statement, or None.
+
+    None means the statement is plumbing (a bare assignment like
+    ``LABEL=workflow-failure``, a keyword line, a comment, an
+    echo/printf message line, a too-short line) and does not
+    participate in copy identity. An assignment whose VALUE is a
+    command (``EXISTING=$(gh issue list ...)``) keeps its command:
+    the target is stripped, the command is compared.
+    """
+    text = statement.strip()
+    if not text:
+        return None
+    if _DROP_RE.match(text):
+        return None
+    assign = _ASSIGN_RE.match(text)
+    if assign:
+        text = assign.group(2).strip()
+        if not text or not text.startswith("$"):
+            # A plain value assignment (LABEL=workflow-failure) is
+            # per-site plumbing, not copied logic.
+            return None
+        # Strip the command-substitution wrapper's leading $( so the
+        # token floor counts the command itself.
+        text = text.lstrip("$").lstrip("(")
+    if _OUTPUT_VOCAB_RE.match(text):
+        return None
+    # Shell variables mask to a placeholder: variable-NAME differences
+    # between copies are not behavioral drift (#25598's sites differ
+    # in LABEL vs INCIDENT_LABEL).
+    text = _VAR_RE.sub("$VAR", text)
+    collapsed = re.sub(r"\s+", " ", text)
+    if len(collapsed.split()) < MIN_STATEMENT_TOKENS:
+        return None
+    return collapsed
+
+
+def _iter_run_blocks(workflow: Path):
+    """Yield ``(site_label, run_body)`` for every run: block."""
+    lines = workflow.read_text(encoding="utf-8").splitlines()
+    step_name = ""
+    run_index = 0
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        name_match = _NAME_LINE_RE.match(line)
+        if name_match:
+            step_name = name_match.group(1)
+        if _RUN_LINE_RE.match(line):
+            run_index += 1
+            body: list[str] = []
+            i += 1
+            while i < len(lines):
+                # A run block's body is every following line that is
+                # blank or indented at least as deep as the block's
+                # own statements (10 spaces: the step list nests run
+                # bodies two levels past the 6-space `run:` key).
+                line = lines[i]
+                indented = len(line) - len(line.lstrip(" "))
+                if line.strip() == "" or indented >= 10:
+                    body.append(line)
+                    i += 1
+                    continue
+                break
+            site = f"{workflow.name}: {step_name or f'run #{run_index}'}"
+            yield site, "\n".join(body)
+        i += 1
+
+
+def collect_copies(root: Path) -> dict[str, list[tuple[str, str]]]:
+    """Map each fingerprint to its ``[(site, normalized_text)]`` sites."""
+    workflow_dir = root / WORKFLOW_DIR
+    copies: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    if not workflow_dir.is_dir():
+        return copies
+    for workflow in sorted(workflow_dir.glob("*.yml")):
+        for site, body in _iter_run_blocks(workflow):
+            for statement in _split_statements(body):
+                normalized = _normalize(statement)
+                if normalized is None:
+                    continue
+                key = _identity_key(normalized)
+                copies[key].append((site, normalized))
+    return copies
+
+
+def _identity_key(normalized: str) -> str:
+    """The copy-identity key: the statement's shape, not its literals.
+
+    Two pasted copies of one block keep their structure but may drift
+    a literal (the #1244 drift was inside a single-quoted jq program:
+    two sites' warning cited the runbook, two did not; the #25598
+    dedup block's jq tail is single-quoted too). The identity key is
+    the normalized text with BOTH quote forms' literal contents
+    replaced by ``"..."`` — the marketplace port masked double quotes
+    only, which leaves a single-quoted jq tail in the key, so a pair
+    drifted inside its jq program changes the KEY too and never forms
+    a pair at all (the exact founding drift class sailing through
+    unreported; caught by this port's red-first suite). A pair differs
+    in key only when the *shape* differs, and a same-key pair with
+    different text is exactly a drifted copy - the class this gate
+    exists for.
+    """
+    double_masked = re.sub(r'"[^"]*"', '"..."', normalized)
+    return re.sub(r"'[^']*'", "'...'", double_masked)
+
+
+def check_all(root: Path) -> list[tuple[str, str, str, str]]:
+    """Return one ``(site_a, site_b, text_a, text_b)`` per divergent pair."""
+    violations: list[tuple[str, str, str, str]] = []
+    copies = collect_copies(root)
+    for _key, sites in sorted(copies.items()):
+        if len(sites) < 2:
+            continue
+        texts: dict[str, list[str]] = defaultdict(list)
+        for site, text in sites:
+            texts[text].append(site)
+        if len(texts) < 2:
+            continue
+        variants = sorted(texts.items())
+        first_text, first_sites = variants[0]
+        for other_text, other_sites in variants[1:]:
+            violations.append(
+                (first_sites[0], other_sites[0], first_text, other_text)
+            )
+    return violations
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--root", default=".", help="repository root (default: cwd)")
+    args = parser.parse_args(argv)
+
+    root = Path(args.root).resolve()
+    violations = check_all(root)
+    if violations:
+        for site_a, site_b, text_a, text_b in violations:
+            message = (
+                f"drifted inline copy: {site_a} and {site_b} "
+                f"carry the same block with divergent text:\n"
+                f"  A: {text_a}\n  B: {text_b}\n"
+                f"  extract the block into one tested scripts/ mode and "
+                f"invoke it from every site (issue #25598)"
+            )
+            if WARNING_ONLY:
+                print(f"::warning::check_workflow_inline_drift: {message}")
+            else:
+                print(f"::error::check_workflow_inline_drift: {message}", file=sys.stderr)
+        if WARNING_ONLY:
+            print(
+                f"OK (warning-only): {len(violations)} drifted inline-copy "
+                f"pairs reported as warnings (flip WARNING_ONLY to enforce; "
+                f"statements >= {MIN_STATEMENT_TOKENS} tokens compared "
+                f"across {WORKFLOW_DIR}/*.yml run blocks)"
+            )
+            return 0
+        return 1
+    print(
+        "OK: no drifted inline workflow-logic copies "
+        f"(statements >= {MIN_STATEMENT_TOKENS} tokens compared across "
+        f"{WORKFLOW_DIR}/*.yml run blocks)"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
