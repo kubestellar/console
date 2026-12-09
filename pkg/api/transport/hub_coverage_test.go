@@ -341,7 +341,6 @@ func TestClose_ShutsDownRegisteredClients(t *testing.T) {
 func TestRun_BroadcastSlowClientDisconnects(t *testing.T) {
 	h := newTestHub()
 	go h.Run()
-	defer h.Close()
 
 	userID := uuid.New()
 	slow := &Client{
@@ -357,6 +356,13 @@ func TestRun_BroadcastSlowClientDisconnects(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	h.Broadcast(userID, Message{Type: "test", Data: "overflow"})
 
+	// Wait for the slow-client disconnect to complete BEFORE Close(): the
+	// unregister case closes client.send inside the Run loop, and Close()
+	// also closes every registered client's send channel under h.mu —
+	// racing a live Run against Close on the same channel trips the race
+	// detector (closechan vs chansend). TestHubSlowClientDisconnect avoids
+	// this by asserting the disconnect and letting deferred Close run only
+	// after the client is gone.
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
 		if h.GetTotalConnectionsCount() == 0 {
@@ -365,6 +371,7 @@ func TestRun_BroadcastSlowClientDisconnects(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	assert.Equal(t, 0, h.GetTotalConnectionsCount(), "slow client must be unregistered")
+	h.Close()
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -375,7 +382,6 @@ func TestRun_BroadcastSlowClientDisconnects(t *testing.T) {
 func TestBroadcastAll_SlowClientDisconnects(t *testing.T) {
 	h := newTestHub()
 	go h.Run()
-	defer h.Close()
 
 	slow := &Client{
 		userID: uuid.New(),
@@ -388,6 +394,8 @@ func TestBroadcastAll_SlowClientDisconnects(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	h.BroadcastAll(Message{Type: "test", Data: "overflow"})
 
+	// Wait out the disconnect before Close() for the same closechan-vs-chansend
+	// race reason as TestRun_BroadcastSlowClientDisconnects above.
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
 		if h.GetTotalConnectionsCount() == 0 {
@@ -396,6 +404,7 @@ func TestBroadcastAll_SlowClientDisconnects(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	assert.Equal(t, 0, h.GetTotalConnectionsCount(), "slow client must be unregistered")
+	h.Close()
 }
 
 // ────────────────────────────────────────────────────────────────────────────
