@@ -806,3 +806,124 @@ export function stripPageMarkers(pageTsv) {
     )
   return kept.length === 0 ? '' : kept.join('\n') + '\n'
 }
+
+/**
+ * The `select-tracker` mode (issue #25598, the accepted
+ * console-marketplace#1245 class, this repository's instance): the
+ * search-then-reduce dedup selection every alerting workflow site
+ * pasted inline — the same 8-line `gh issue list … --jq
+ * '.[] | select(.title == env.SEARCH_TITLE) | .number'` block at
+ * workflow-failure-issue.yml:82, main-broken.yml:176,
+ * scheduled-workflow-liveness.yml:104 and
+ * startup-failure-patrol.yml:120/:216 (the patrol's own header names
+ * the copy: "the same shape workflow-failure-issue.yml's check step
+ * uses") — extracted once so the copies cannot drift again. The class
+ * already fired in three sibling repositories (homebrew-tap's
+ * #577/#912 lineage, console-marketplace #1244: four copies that
+ * drifted between the two commits of one PR, which is what prompted
+ * the #1245 ruling this port applies).
+ */
+
+/**
+ * The label every alerting site filters its dedup search on. Kept as a
+ * named constant so the default the mode carries cannot drift from the
+ * label the workflows themselves set (a caller may still override via
+ * the LABEL env var — main-broken.yml filters on its incident label).
+ */
+export const DEFAULT_TRACKER_LABEL = 'workflow-failure'
+
+/**
+ * The `--jq` projection for the dedup-selection query: reduces the
+ * exact-title matches to ONE number — the lowest, i.e. the oldest open
+ * tracker — because a same-titled pair reaching a comment/close step
+ * breaks that step's single-issue assumption (the sibling-repo
+ * 2026-12-08 flap lesson, console-marketplace #1192/#1238). A
+ * multi-match is an observable state, not a dedup error, so the jq
+ * emits a `[number, warning]` pair whose warning names every match;
+ * a single match emits `[number]`; no match emits `[]`.
+ *
+ * `env.SEARCH_TITLE` (not inline interpolation) is the same
+ * shell-injection hardening workflow-failure-issue.yml's #13720 fix
+ * established for this query in May: the title can interpolate
+ * workflow names or other repo-controlled text.
+ */
+export const SELECT_JQ = `[.[] | select(.title == env.SEARCH_TITLE) | .number]
+  | if length > 1 then [
+      (sort | .[0]),
+      ("::warning::title dedup matched " + (length | tostring)
+        + " open issues (" + (sort | map(tostring) | join(", "))
+        + "); acting on the oldest only - see "
+        + env.DEDUP_RUNBOOK_URL + " on tracker flaps")
+    ]
+  elif length == 1 then [ .[0] ]
+  else []
+  end`
+
+/**
+ * Parses the SELECT_JQ result into the selected number and the
+ * multi-match warning.
+ *
+ * The gh CLI applies the --jq filter before stdout reaches the mode,
+ * so what arrives here is the jq's OUTPUT: a JSON array —
+ * `[number]`, `[number, "warning text"]`, or `[]` — printed by gh as
+ * compact JSON. Only numbers are accepted as the selected element
+ * (SELECT_JQ maps `.number`, which the API always returns as a JSON
+ * number); a string element is not a shape SELECT_JQ emits, so it
+ * reads as unparseable. This parser is deliberately total: any other
+ * shape (a bare number from a differently-shaped stub, an object, a
+ * plain error string) reads as an unparseable result so the CLI can
+ * fail the mode loudly — a corrupt dedup must never read as
+ * no-open-issue, the same contract a failed query carries.
+ * @param {string} output - gh's stdout after applying SELECT_JQ
+ * @returns {{number: string|null, warning: string|null}}
+ */
+export function parseSelectResult(output) {
+  let parsed
+  try {
+    parsed = JSON.parse(output)
+  } catch {
+    return { number: null, warning: null }
+  }
+  if (!Array.isArray(parsed)) {
+    return { number: null, warning: null }
+  }
+  if (parsed.length === 0) {
+    // `[]` is the SELECT_JQ no-match shape: a KNOWN result (no open
+    // tracker), not an error - empty stdout, exit 0.
+    return { number: '', warning: null }
+  }
+  if (parsed.length === 1 && typeof parsed[0] === 'number') {
+    return { number: String(parsed[0]), warning: null }
+  }
+  if (
+    parsed.length === 2 &&
+    typeof parsed[0] === 'number' &&
+    typeof parsed[1] === 'string'
+  ) {
+    return { number: String(parsed[0]), warning: parsed[1] }
+  }
+  return { number: null, warning: null }
+}
+
+/**
+ * Builds the `gh issue list` argv for the dedup-selection query (the
+ * exact shape the five workflow sites pasted inline, so the port is
+ * behavior-preserving): the argv is returned unexecuted because the
+ * CLI owns process spawning (and its GH override for tests).
+ * @param {string} repository - e.g. "kubestellar/console"
+ * @param {string} searchTitle - the exact title to dedup against
+ * @param {string} [label] - the label filter; defaults to
+ *        DEFAULT_TRACKER_LABEL
+ * @returns {string[]} the gh argv, excluding argv[0]
+ */
+export function buildSelectArgv(repository, searchTitle, label = DEFAULT_TRACKER_LABEL) {
+  return [
+    'issue', 'list',
+    '--repo', repository,
+    '--state', 'open',
+    '--label', label,
+    '--search', `in:title "${searchTitle}"`,
+    '--json', 'number,title',
+    '--jq', SELECT_JQ,
+  ]
+}
