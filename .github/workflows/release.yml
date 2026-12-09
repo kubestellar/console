@@ -309,6 +309,26 @@ jobs:
           version: v2.16.0
           install-only: true
 
+      # Changelog pre-flight (curated releases only, issue #25605): the
+      # documented discipline in docs/RELEASING.md ("run it after the fold
+      # and promotion steps") becomes a gate the release cannot skip, the
+      # same way the tag-immutability check below already is. Both the
+      # scheduled nightly/weekly runs and a manual nightly/weekly dispatch
+      # are exempt per docs/RELEASING.md: their notes are channel
+      # artifacts, not the curated record, and a manual nightly (the
+      # dispatch UI default) tags vX.Y.Z-nightly.DATE, a heading
+      # CHANGELOG.md never carries - gating it here would make every
+      # manual nightly die at this step with an unsatisfiable
+      # remediation. The script resolves paths from its own location (the
+      # checkout above has fetch-depth: 0), needs no Go/Node setup, is
+      # offline and deterministic, and exits 1 naming the drift class
+      # and files.
+      - name: Changelog pre-flight (curated releases only)
+        if: github.event_name == 'workflow_dispatch' && contains(fromJSON('["patch", "minor", "major"]'), github.event.inputs.release_type)
+        env:
+          TAG: ${{ needs.determine_version.outputs.version }}
+        run: bash scripts/check-release-changelog.sh
+
       - name: Create and push tag
         run: |
           VERSION="${{ needs.determine_version.outputs.version }}"

@@ -3,6 +3,7 @@ import { StatusIndicator } from '../../charts/StatusIndicator'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { ChevronRight, Box, Network, HardDrive } from 'lucide-react'
 import { DeploymentIssue, PodIssue, NamespaceEvent, Pod, Deployment, Service, PVC } from './useNamespaceDrillDown'
+import { clickableRowKeyboardProps } from './clickableRowKeyboardProps'
 
 interface DeploymentIssueRowProps {
   issue: DeploymentIssue
@@ -13,6 +14,7 @@ export function DeploymentIssueRow({ issue, onClick }: DeploymentIssueRowProps) 
   return (
     <div
       onClick={onClick}
+      {...clickableRowKeyboardProps(onClick)}
       className="p-4 rounded-lg bg-orange-500/10 border border-orange-500/20 cursor-pointer hover:bg-orange-500/20 transition-colors"
     >
       <div className="flex items-center justify-between">
@@ -45,6 +47,7 @@ export function PodIssueRow({ issue, onClick }: PodIssueRowProps) {
   return (
     <div
       onClick={onClick}
+      {...clickableRowKeyboardProps(onClick)}
       className="p-4 rounded-lg bg-red-500/10 border border-red-500/20 cursor-pointer hover:bg-red-500/20 transition-colors"
     >
       <div className="flex items-center justify-between">
@@ -107,6 +110,7 @@ export function PodRow({ pod, onClick }: PodRowProps) {
   return (
     <div
       onClick={onClick}
+      {...clickableRowKeyboardProps(onClick)}
       className="flex items-center gap-2 p-2 rounded-lg hover:bg-secondary/50 cursor-pointer group"
     >
       <div className={`w-2 h-2 rounded-full ${pod.status === 'Running' ? 'bg-green-400' : pod.status === 'Pending' ? 'bg-yellow-400' : 'bg-red-400'}`} />
@@ -132,6 +136,7 @@ export function DeploymentRow({ deployment, onClick }: DeploymentRowProps) {
   return (
     <div
       onClick={onClick}
+      {...clickableRowKeyboardProps(onClick)}
       className="flex items-center gap-2 p-2 rounded-lg hover:bg-secondary/50 cursor-pointer group"
     >
       <Box className="w-3 h-3 text-blue-400" />

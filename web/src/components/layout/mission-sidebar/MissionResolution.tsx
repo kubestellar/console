@@ -9,6 +9,7 @@ import type { MissionExport } from '../../../lib/missions/types'
 import type { Resolution, SimilarResolution } from '../../../hooks/useResolutions'
 import { useTranslation } from 'react-i18next'
 import { Eye, Play, Trash2 } from 'lucide-react'
+import { clickableCardKeyboardProps } from '../../../lib/cards/clickableCardKeyboardProps'
 
 export type ResolutionPanelView = 'related' | 'history'
 
@@ -65,6 +66,7 @@ export function MissionResolution({
                   key={m.id}
                   className="group p-2 rounded-lg hover:bg-purple-500/10 transition-colors cursor-pointer border border-transparent hover:border-purple-500/20"
                   onClick={() => onViewMission(m)}
+                  {...clickableCardKeyboardProps(() => onViewMission(m))}
                 >
                   <div className="flex items-start gap-2">
                     <Bookmark className="w-3.5 h-3.5 text-purple-400 mt-0.5 shrink-0" />

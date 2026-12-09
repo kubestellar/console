@@ -8,6 +8,7 @@ import { cn } from '../../../../lib/cn'
 import type { ClusterResourceTreeProps, TreeLens } from './types'
 import { TREE_MAX_VISIBLE_NODES, TREE_MAX_VISIBLE_NAMESPACES } from './types'
 import { DeploymentIssuesBranch, PodIssuesBranch, StorageBranch, NetworkBranch } from './ClusterResourceTreeBranches'
+import { treeRowKeyboardProps } from '../clickableRowKeyboardProps.tree'
 
 export type { ClusterResourceTreeProps } from './types'
 
@@ -94,6 +95,7 @@ export function ClusterResourceTree({
           {/* Cluster Header */}
           <div
             onClick={() => toggleSection('cluster')}
+            {...treeRowKeyboardProps(() => toggleSection('cluster'), expandedSections.has('cluster'))}
             className="flex items-center gap-2 p-2 rounded-lg hover:bg-secondary/50 cursor-pointer"
           >
             {expandedSections.has('cluster') ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -114,6 +116,7 @@ export function ClusterResourceTree({
                 <div>
                   <div
                     onClick={() => toggleSection('nodes')}
+                    {...treeRowKeyboardProps(() => toggleSection('nodes'), expandedSections.has('nodes'))}
                     className="flex items-center gap-2 p-2 rounded-lg hover:bg-secondary/50 cursor-pointer"
                   >
                     {expandedSections.has('nodes') ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -164,6 +167,7 @@ export function ClusterResourceTree({
                 <div>
                   <div
                     onClick={() => toggleSection('namespaces')}
+                    {...treeRowKeyboardProps(() => toggleSection('namespaces'), expandedSections.has('namespaces'))}
                     className="flex items-center gap-2 p-2 rounded-lg hover:bg-secondary/50 cursor-pointer"
                   >
                     {expandedSections.has('namespaces') ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -185,6 +189,7 @@ export function ClusterResourceTree({
                           <div key={i}>
                             <div
                               onClick={() => toggleSection(nsKey)}
+                              {...treeRowKeyboardProps(() => toggleSection(nsKey), expandedSections.has(nsKey))}
                               className="flex items-center gap-2 p-2 rounded-lg hover:bg-secondary/50 cursor-pointer"
                             >
                               {expandedSections.has(nsKey) ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
