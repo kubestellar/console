@@ -199,10 +199,8 @@ describe('TableVisualization', () => {
       const PAGE_SIZE = 2
       renderTable({ pageSize: PAGE_SIZE, sortable: true })
 
-      // Go to page 2 using the last button (next)
-      const buttons = screen.getAllByRole('button')
-      const nextBtn = buttons[buttons.length - 1]
-      await user.click(nextBtn)
+      // Go to page 2 using the next-page control
+      await user.click(screen.getByRole('button', { name: 'Next page' }))
 
       // Now sort by name -> should reset to page 1
       await user.click(screen.getByText('Name'))
@@ -231,10 +229,9 @@ describe('TableVisualization', () => {
       const user = userEvent.setup()
       renderTable({ pageSize: PAGE_SIZE })
 
-      // Click next page button (second button in pagination)
-      const buttons = screen.getAllByRole('button')
-      const nextBtn = buttons[buttons.length - 1]
-      await user.click(nextBtn)
+      // Click next page button (selected by accessible name: the sort headers
+      // are also role=button since the keyboard-navigation work)
+      await user.click(screen.getByRole('button', { name: 'Next page' }))
 
       expect(screen.getByText('[name:Charlie]')).toBeTruthy()
       expect(screen.getByText('[name:Delta]')).toBeTruthy()
@@ -245,13 +242,9 @@ describe('TableVisualization', () => {
       const user = userEvent.setup()
       renderTable({ pageSize: PAGE_SIZE })
 
-      const buttons = screen.getAllByRole('button')
-      const nextBtn = buttons[buttons.length - 1]
-      const prevBtn = buttons[0]
-
       // Go to page 2 then back to page 1
-      await user.click(nextBtn)
-      await user.click(prevBtn)
+      await user.click(screen.getByRole('button', { name: 'Next page' }))
+      await user.click(screen.getByRole('button', { name: 'Previous page' }))
 
       expect(screen.getByText('[name:Alpha]')).toBeTruthy()
       expect(screen.getByText('1–2 of 5')).toBeTruthy()
@@ -259,8 +252,7 @@ describe('TableVisualization', () => {
 
     it('disables prev button on first page', () => {
       renderTable({ pageSize: PAGE_SIZE })
-      const buttons = screen.getAllByRole('button')
-      const prevButton = buttons[0]
+      const prevButton = screen.getByRole('button', { name: 'Previous page' })
       expect(prevButton.getAttribute('aria-disabled')).toBe('true')
     })
 
@@ -268,17 +260,13 @@ describe('TableVisualization', () => {
       const user = userEvent.setup()
       renderTable({ pageSize: PAGE_SIZE })
 
-      const buttons = screen.getAllByRole('button')
-      const nextBtn = buttons[buttons.length - 1]
+      const nextBtn = screen.getByRole('button', { name: 'Next page' })
 
       // Navigate to last page (page 3)
       await user.click(nextBtn) // page 2
       await user.click(nextBtn) // page 3
 
-      // Refresh buttons reference after re-renders
-      const updatedButtons = screen.getAllByRole('button')
-      const updatedNext = updatedButtons[updatedButtons.length - 1]
-      expect(updatedNext.getAttribute('aria-disabled')).toBe('true')
+      expect(nextBtn.getAttribute('aria-disabled')).toBe('true')
     })
 
     it('does not show pagination when all data fits on one page', () => {

@@ -67,6 +67,10 @@ describe('HardwareLeaderboard', () => {
     const header = screen.getByRole('button', { name: /Throughput\/GPU/i })
     expect(header.tabIndex).toBe(0)
     expect(header.getAttribute('aria-sort')).toBe('none')
+    // toggleSort sorts a fresh column descending first (matches clicking),
+    // then flips to ascending on the second activation
+    fireEvent.keyDown(header, { key: 'Enter' })
+    expect(header.getAttribute('aria-sort')).toBe('descending')
     fireEvent.keyDown(header, { key: 'Enter' })
     expect(header.getAttribute('aria-sort')).toBe('ascending')
   })
