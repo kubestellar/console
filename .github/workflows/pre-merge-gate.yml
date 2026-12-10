@@ -116,6 +116,11 @@ jobs:
         # runs here too: its SUT and suite now take the report path from
         # $TEST_COVERAGE_REPORT (suite-local mktemp), removing the shared
         # /tmp/test-coverage-gaps.md collision that kept it out.
+        # check-workflow-inline-drift (the #25598 follow-up): the suite
+        # pins the gate's contract, the gate itself runs beside it
+        # warning-only (60 drifted pairs today print as ::warning:: and
+        # exit 0; the WARNING_ONLY flip waits for a green release window
+        # per the #1200 ruling shape and is NOT part of this wiring).
         run: |
           bash scripts/__tests__/adoption-metrics-doc-honesty.test.sh
           bash scripts/__tests__/aw-noop-tool-wiring.test.sh
@@ -148,6 +153,8 @@ jobs:
           python3 scripts/__tests__/auto-qa-console-errors.test.py
           python3 scripts/__tests__/check-api-list-pagination.test.py
           python3 scripts/__tests__/check-workflow-action-pins.test.py
+          python3 scripts/__tests__/check-workflow-inline-drift.test.py
+          python3 scripts/check_workflow_inline_drift.py
 
       - name: Check every action is pinned to one SHA per version
         # Gate for #25649 (the second #20357-class typo): a mistyped

@@ -169,18 +169,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
           WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+          SEARCH_TITLE: "Main branch broken: ${{ github.event.workflow_run.name }}"
+          LABEL: main-broken
         run: |
-          SEARCH_TITLE="Main branch broken: ${WORKFLOW_NAME}"
-          export SEARCH_TITLE
-
-          EXISTING=$(gh issue list \
-            --repo "$REPOSITORY" \
-            --state open \
-            --label "$INCIDENT_LABEL" \
-            --search "in:title \"${SEARCH_TITLE}\"" \
-            --json number,title \
-            --jq '.[] | select(.title == env.SEARCH_TITLE) | .number' \
-          )
+          # Dedup selection is the patrol's tested select-tracker mode
+          # (issue #25598): number on stdout, multi-match warning on
+          # stderr, exit 1 on a dead query so a broken dedup never
+          # reads as no-open-issue. LABEL is this workflow's
+          # INCIDENT_LABEL (main-broken), the only site not using the
+          # default workflow-failure label.
+          EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
 
           if [ -n "$EXISTING" ]; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
