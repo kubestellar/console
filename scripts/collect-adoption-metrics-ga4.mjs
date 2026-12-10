@@ -11,8 +11,10 @@
  * Dashboard Engagement rows whose emitters landed alongside this
  * collection ("Dashboard loads" and "Average cards per dashboard" from
  * ksc_dashboard_loaded, "AI chat sessions initiated" from
- * ksc_chat_session_started) are collected from those events and no other.
- * The repo
+ * ksc_chat_session_started) are collected from those events and no other,
+ * as are the Adopter Nudge Engagement rows (self-hosted-only by design, so
+ * queried without the hostname filter — see the block in
+ * collectGa4Snapshot). The repo
  * already holds credentials for exactly these queries — ga4-error-monitor.yml
  * reads the same property hourly — but nothing had ever run them, which is
  * why the fields were still `_TBD_`.
@@ -372,6 +374,14 @@ export function applyGa4Snapshot(docText, snapshot) {
   write('Marketplace install failures', snapshot.marketplace?.installFailures, 3, (v) => Number(v).toLocaleString('en-US'))
   write('Marketplace reviews submitted', snapshot.marketplace?.reviewsSubmitted, 3, (v) => Number(v).toLocaleString('en-US'))
 
+  // Adopter Nudge Engagement: same four-column shape (Metric|Period|Value|
+  // GA4 event), value in column 3. The conversion-rate row is derived
+  // (pct() returns null when shown is null/zero, so the row keeps its
+  // placeholder rather than reading as a measured 0%).
+  write('Adopter nudge shown', snapshot.adopterNudge?.shown, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('Adopter nudge actioned (add org)', snapshot.adopterNudge?.actionedAddOrg, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('Nudge conversion rate (%)', snapshot.adopterNudge?.conversionRatePct, 3, (v) => `${v}%`)
+
   text = setLastUpdated(text, snapshot.snapshotDate)
   return { text, changes }
 }
@@ -642,16 +652,76 @@ export async function collectGa4Snapshot(runReport, logger = console, sleepMs) {
     reviewsSubmitted: await collectSum(runReport, eventCountBody('ksc_marketplace_review_submitted'), logger, 'Marketplace reviews submitted', sleepMs),
   }
 
+  // Adopter Nudge Engagement. Unlike every other group, these queries
+  // DROP the production-hostname filter: the nudge is suppressed on
+  // console.kubestellar.io and every Netlify host (isNetlifyDeployment
+  // gates its render), so its events can only ever carry self-hosted
+  // hostnames — the doc's own section note says the property sees them
+  // "only from self-hosted traffic". Filtering by hostname here would
+  // measure a permanent, well-formatted zero and write it as a measured
+  // "nobody saw the nudge", when the truth is "the nudge never fires on
+  // that host". The emitter has been live since the nudge landed (web/src
+  // /components/dashboard/AdopterNudge.tsx: emitAdopterNudgeShown on
+  // render, emitAdopterNudgeActioned('add_org') on the CTA), so unlike
+  // the marketplace item-viewed event there is a real event to count.
+  const nudgeShown = await collectSum(
+    runReport,
+    eventCountBody('ksc_adopter_nudge_shown', { productionOnly: false }),
+    logger,
+    'Adopter nudge shown',
+    sleepMs,
+  )
+  const nudgeActionedAddOrg = await collectSum(
+    runReport,
+    adopterNudgeActionBody(),
+    logger,
+    'Adopter nudge actioned (add_org)',
+    sleepMs,
+  )
+  snapshot.adopterNudge = {
+    shown: nudgeShown,
+    actionedAddOrg: nudgeActionedAddOrg,
+    conversionRatePct: pct(nudgeActionedAddOrg, nudgeShown),
+  }
+
   return snapshot
 }
 
-/** eventCount report body for one event name on the production host. */
-export function eventCountBody(eventName) {
+/** eventCount report body for one event name on the production host.
+ *  `options.productionOnly: false` drops the hostname filter for events
+ *  that are self-hosted-only by design (the adopter nudge) — see the
+ *  Adopter Nudge Engagement block in collectGa4Snapshot. */
+export function eventCountBody(eventName, { productionOnly = true } = {}) {
   return {
     dateRanges: [{ startDate: isoDaysAgo(WINDOW_DAYS), endDate: 'today' }],
     dimensions: [{ name: 'eventName' }],
     metrics: [{ name: 'eventCount' }],
-    dimensionFilter: eventFilter(eventName),
+    dimensionFilter: eventFilter(eventName, { productionOnly }),
+    limit: REPORT_ROW_LIMIT,
+  }
+}
+
+/** eventCount report body for the adopter-nudge CTA action: the
+ *  ksc_adopter_nudge_actioned event restricted to `action == 'add_org'`.
+ *  The doc row's query basis names the parameter value, so the query must
+ *  select it server-side rather than counting every actioned event: the
+ *  emitter's handleAddOrg is the only action today, but a future action
+ *  (e.g. a dismiss with a different action value) must land in its own
+ *  row, not inflate this one. No hostname filter, for the same
+ *  self-hosted-only reason as the shown row. */
+export function adopterNudgeActionBody() {
+  return {
+    dateRanges: [{ startDate: isoDaysAgo(WINDOW_DAYS), endDate: 'today' }],
+    dimensions: [{ name: 'eventName' }],
+    metrics: [{ name: 'eventCount' }],
+    dimensionFilter: {
+      andGroup: {
+        expressions: [
+          { filter: { fieldName: 'eventName', stringFilter: { value: 'ksc_adopter_nudge_actioned' } } },
+          { filter: { fieldName: 'customEvent:action', stringFilter: { value: 'add_org' } } },
+        ],
+      },
+    },
     limit: REPORT_ROW_LIMIT,
   }
 }

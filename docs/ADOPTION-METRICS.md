@@ -19,7 +19,11 @@ CNCF incubation requires demonstrable evidence of adoption, production usage, an
 > funnel stages, and every `ksc_*` event-count row this document names a
 > query basis for — are collectable by `scripts/collect-adoption-metrics-ga4.mjs`
 > against the property the repo already holds credentials for, scoped to
-> `console.kubestellar.io` traffic only. Its scheduled trigger landed as
+> `console.kubestellar.io` traffic only — with one deliberate exception: the
+> Adopter Nudge Engagement rows below are queried without the hostname
+> filter, because the nudge is suppressed on the hosted deployment by design
+> (`isNetlifyDeployment` gates its render) and its events can only ever
+> carry self-hosted hostnames. Its scheduled trigger landed as
 > `.github/workflows/adoption-metrics-ga4.yml` (#25488): weekly Monday
 > 08:17 UTC, plus `workflow_dispatch` with a dry-run input, committing the
 > refreshed rows back to this document. GA4-defined rows read `_TBD_`
