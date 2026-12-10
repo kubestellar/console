@@ -147,7 +147,14 @@ an org-wide Actions policy fix applied 2026-12-09 ~15:38 UTC, the same
 fix that ended it in every sibling repository - not by the parked
 investigation on #25210 landing a change. The bounded window, final
 counts, and the expected first-clean-window patrol slot are recorded in
-the runbook's Current Status. No SLO row is proposed for this class: the patrol's
+the runbook's Current Status - and the slot resolved as predicted
+(recorded 2026-12-10): the 2026-12-10 08:13 UTC patrol run
+([48504943860](https://github.com/kubestellar/console/actions/runs/48504943860))
+reported `run_count: 219`, all pre-fix (zero in-class runs after the
+2026-12-09 15:27:52 UTC boundary), and filed burst tracker
+[#25661](https://github.com/kubestellar/console/issues/25661) - the
+expected lookback artifact, not a recurrence; the 2026-12-11 slot posts
+the clean-window all-clear on that tracker. No SLO row is proposed for this class: the patrol's
 `PATROL_SUMMARY` record (status/run_count per run) is the measurement.
 
 This guidance is informational only — it does not add an exporter, dashboard,
