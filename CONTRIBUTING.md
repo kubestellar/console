@@ -115,6 +115,7 @@ Starts backend on `:8080` and frontend on `:5174` with a mock `dev-user` account
 - Follow existing code patterns in the file you're editing
 - Add tests for new features or bug fixes
 - Update documentation when changing behavior
+- Every PR ships its change as one changelog fragment under `changelog.d/` named `<category>-<slug>.md` (`added-`, `changed-`, `fixed-`, `improved-`, `removed-`, `security-`) — see the [Changelog section](docs/RELEASING.md#changelog) of the release process for how fragments are folded
 - Keep PRs focused on a single concern
 
 ### Review and Auto-QA Triage

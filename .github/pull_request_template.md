@@ -38,6 +38,7 @@ Please ensure the following before submitting your PR:
 - [ ] isDemoData is wired correctly (cards show Demo badge when using demo data)
 - [ ] I have written unit tests for the changes (if applicable)
 - [ ] I have tested the changes locally and ensured they work as expected
+- [ ] I added a changelog fragment under `changelog.d/` (`<category>-<slug>.md`)
 - [ ] All commits are signed with DCO (`git commit -s`)
 
 ---
