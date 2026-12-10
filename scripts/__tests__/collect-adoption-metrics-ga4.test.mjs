@@ -25,6 +25,7 @@ import {
   simpleReportBody,
   usersReportBody,
   eventCountBody,
+  adopterNudgeActionBody,
   eventParamBody,
   sumMetric,
   firstMetric,
@@ -85,6 +86,37 @@ test('eventCountBody uses the eventCount metric with the hostname filter', () =>
   const body = eventCountBody('ksc_fixer_imported')
   assert.equal(body.metrics[0].name, 'eventCount')
   assert.equal(body.dimensionFilter.andGroup.expressions[1].filter.fieldName, 'hostname')
+})
+
+test('eventCountBody drops the hostname filter only when asked (adopter-nudge rows)', () => {
+  // The nudge is suppressed on the production host, so its events can only
+  // carry self-hosted hostnames: the shown query must NOT filter by
+  // hostname or it measures a permanent fabricated zero.
+  const body = eventCountBody('ksc_adopter_nudge_shown', { productionOnly: false })
+  const expressions = body.dimensionFilter.andGroup.expressions
+  assert.equal(expressions.length, 1)
+  assert.deepEqual(expressions[0], {
+    filter: { fieldName: 'eventName', stringFilter: { value: 'ksc_adopter_nudge_shown' } },
+  })
+})
+
+test('adopterNudgeActionBody selects the add_org action value server-side', () => {
+  // The doc row's query basis is `ksc_adopter_nudge_actioned` (param
+  // action: add_org), so the query must filter the customEvent:action
+  // dimension, not count every actioned event: a future second action
+  // value must land in its own row, not inflate this one.
+  const body = adopterNudgeActionBody()
+  assert.equal(body.metrics[0].name, 'eventCount')
+  const expressions = body.dimensionFilter.andGroup.expressions
+  assert.equal(expressions.length, 2)
+  assert.deepEqual(expressions[0], {
+    filter: { fieldName: 'eventName', stringFilter: { value: 'ksc_adopter_nudge_actioned' } },
+  })
+  assert.deepEqual(expressions[1], {
+    filter: { fieldName: 'customEvent:action', stringFilter: { value: 'add_org' } },
+  })
+  // Self-hosted-only, same as the shown row: no hostname filter.
+  assert.ok(!JSON.stringify(expressions).includes('"hostname"'))
 })
 
 test('eventParamBody breaks an event out by its customEvent parameter', () => {
@@ -319,6 +351,12 @@ const metricsDoc = [
   '|--------|--------|-------|-----------|',
   '| Marketplace installs | Last 30 days | _TBD_ | `ksc_marketplace_install` |',
   '',
+  '| Metric | Period | Value | GA4 event |',
+  '|--------|--------|-------|-----------|',
+  '| Adopter nudge shown | Last 30 days | _TBD_ | `ksc_adopter_nudge_shown` |',
+  '| Adopter nudge actioned (add org) | Last 30 days | _TBD_ | `ksc_adopter_nudge_actioned` (param `action: add_org`) |',
+  '| Nudge conversion rate (%) | Last 30 days | _TBD_ | derived: actioned / shown |',
+  '',
   '## 4. Community Engagement',
   '',
   '| Channel | Members/Subscribers |',
@@ -381,6 +419,7 @@ const fullSnapshot = {
     searches: 150,
   },
   marketplace: { installs: 260, installFailures: 6, reviewsSubmitted: 12 },
+  adopterNudge: { shown: 80, actionedAddOrg: 6, conversionRatePct: 7.5 },
 }
 
 test('applyGa4Snapshot writes every GA4-defined field', () => {
@@ -411,6 +450,9 @@ test('applyGa4Snapshot writes every GA4-defined field', () => {
     'Fixers imported',
     'Top imported fixers (top 5)',
     'Marketplace installs',
+    'Adopter nudge shown',
+    'Adopter nudge actioned (add org)',
+    'Nudge conversion rate (%)',
   ]
   for (const label of expected) assert.ok(changes.includes(label), `missing change: ${label}`)
   assert.ok(text.includes('| Page views | Last 30 days | 12,345 |'))
@@ -419,6 +461,9 @@ test('applyGa4Snapshot writes every GA4-defined field', () => {
   assert.ok(text.includes('| North America | 50% |'))
   assert.ok(text.includes('| Direct | 40% |'))
   assert.ok(text.includes('| Completion rate (%) | Last 30 days | 55% |'))
+  assert.ok(text.includes('| Adopter nudge shown | Last 30 days | 80 |'))
+  assert.ok(text.includes('| Adopter nudge actioned (add org) | Last 30 days | 6 |'))
+  assert.ok(text.includes('| Nudge conversion rate (%) | Last 30 days | 7.5% |'))
   assert.ok(text.includes('| Most popular missions (top 5) | Last 30 days | install-cncf (120) |'))
 })
 
@@ -493,6 +538,33 @@ test('applyGa4Snapshot keeps the three engagement rows at _TBD_ when their queri
   assert.ok(text.includes('| Dashboard loads | Last 30 days | _TBD_ |'))
   assert.ok(text.includes('| Average cards per dashboard | Last 30 days | _TBD_ |'))
   assert.ok(text.includes('| AI chat sessions initiated | Last 30 days | _TBD_ |'))
+})
+
+test('applyGa4Snapshot keeps the adopter-nudge rows at _TBD_ when their queries failed or shown is unmeasured', () => {
+  // Same contract as the engagement group: a null shown/actioned is an
+  // unmeasured row, and pct() refuses a null/zero denominator, so the
+  // conversion-rate row keeps its placeholder instead of reading as a
+  // measured 0%.
+  const partial = { ...fullSnapshot, adopterNudge: { shown: null, actionedAddOrg: null, conversionRatePct: null } }
+  const { text, changes } = applyGa4Snapshot(metricsDoc, partial)
+  assert.ok(!changes.includes('Adopter nudge shown'))
+  assert.ok(!changes.includes('Adopter nudge actioned (add org)'))
+  assert.ok(!changes.includes('Nudge conversion rate (%)'))
+  assert.ok(text.includes('| Adopter nudge shown | Last 30 days | _TBD_ |'))
+  assert.ok(text.includes('| Nudge conversion rate (%) | Last 30 days | _TBD_ |'))
+})
+
+test('applyGa4Snapshot never writes adopter-nudge rows from snapshot keys the collector does not define', () => {
+  // A stray or misspelled key is inert: only the documented
+  // adopterNudge.{shown,actionedAddOrg,conversionRatePct} fields map to
+  // writers (the same guard as the engagement group's stray-key test —
+  // `shown` there is a documented key, so here every key is misspelled).
+  const stray = { ...fullSnapshot, adopterNudge: { actioned: 6, rate: 7.5 } }
+  const { text, changes } = applyGa4Snapshot(metricsDoc, stray)
+  assert.ok(!changes.includes('Adopter nudge shown'))
+  assert.ok(!changes.includes('Adopter nudge actioned (add org)'))
+  assert.ok(!changes.includes('Nudge conversion rate (%)'))
+  assert.ok(text.includes('| Adopter nudge shown | Last 30 days | _TBD_ |'))
 })
 
 test('applyGa4Snapshot is idempotent on the same snapshot', () => {
@@ -630,6 +702,53 @@ test('collectGa4Snapshot queries the engagement rows from their own emitters, ne
   assert.ok(!eventNames.includes('ksc_session_start'), 'ksc_session_start is an install-method session heartbeat, not a chat event')
 })
 
+test('collectGa4Snapshot collects the adopter-nudge rows without the hostname filter and derives the rate', async () => {
+  // The Adopter Nudge Engagement rows (fa52b62e defined them; this change
+  // gives them their queries). The nudge never renders on
+  // console.kubestellar.io (isNetlifyDeployment suppresses it), so the
+  // events only ever arrive from self-hosted deployments: both queries
+  // must carry NO hostname filter, and the actioned query must select the
+  // add_org parameter value. A hostname filter here is the bug this test
+  // is red against: it would measure a permanent zero on a row the doc
+  // reads as measured.
+  const bodies = []
+  const runReport = async (body) => {
+    bodies.push(body)
+    const eventName = body.dimensionFilter?.andGroup?.expressions?.find(
+      (e) => e.filter?.fieldName === 'eventName',
+    )?.filter?.stringFilter?.value
+    if (eventName === 'ksc_adopter_nudge_shown') {
+      return ga4Response([{ dimensionValues: [{ value: eventName }], metricValues: [{ value: '80' }] }])
+    }
+    if (eventName === 'ksc_adopter_nudge_actioned') {
+      return ga4Response([{ dimensionValues: [{ value: eventName }], metricValues: [{ value: '6' }] }])
+    }
+    return ga4Response([])
+  }
+  const quiet = { warn: () => {} }
+  const snapshot = await collectGa4Snapshot(runReport, quiet, () => Promise.resolve())
+  assert.equal(snapshot.adopterNudge.shown, 80)
+  assert.equal(snapshot.adopterNudge.actionedAddOrg, 6)
+  assert.equal(snapshot.adopterNudge.conversionRatePct, 7.5)
+
+  const nudgeBodies = bodies.filter((body) =>
+    (body.dimensionFilter?.andGroup?.expressions ?? []).some(
+      (e) => e.filter?.fieldName === 'eventName' && e.filter?.stringFilter?.value === 'ksc_adopter_nudge_shown',
+    ),
+  )
+  assert.ok(nudgeBodies.length >= 1, 'the shown row is queried')
+  for (const body of nudgeBodies) {
+    const fieldNames = (body.dimensionFilter?.andGroup?.expressions ?? []).map((e) => e.filter?.fieldName)
+    assert.ok(!fieldNames.includes('hostname'), 'the nudge queries must not filter by hostname (self-hosted-only by design)')
+  }
+  const actionBodies = bodies.filter((body) =>
+    (body.dimensionFilter?.andGroup?.expressions ?? []).some(
+      (e) => e.filter?.fieldName === 'customEvent:action' && e.filter?.stringFilter?.value === 'add_org',
+    ),
+  )
+  assert.ok(actionBodies.length === 1, 'the actioned row is queried once, parameter-exact')
+})
+
 // ── weighted parameter average (Average cards per dashboard) ───────────────
 
 test('weightedParamAverage computes the event-count-weighted mean, one decimal', () => {
@@ -669,6 +788,8 @@ test('every writer row label exists in the real docs/ADOPTION-METRICS.md', async
     'Top imported fixers (top 5)', 'Fixer searches run',
     'Marketplace installs', 'Marketplace install failures',
     'Marketplace reviews submitted',
+    'Adopter nudge shown', 'Adopter nudge actioned (add org)',
+    'Nudge conversion rate (%)',
   ]
   for (const label of targets) {
     const row = doc.split('\n').find((l) => l.startsWith(`| ${label} `) || l.startsWith(`| ${label} |`))
