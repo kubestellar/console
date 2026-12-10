@@ -21,7 +21,7 @@ labeled `test-failure`** (`listForRepo` with `per_page: 1`, no subject
 check) and comment there unconditionally. That issue was
 [#24889](https://github.com/kubestellar/console/issues/24889), the
 console-live canary issue (`[console-live][canary-blocked][core-page-live-data-missing]`),
-which has carried the label since 2026-11-09. **31 unrelated Coverage
+which has carried the label since 2026-11-09. **32 unrelated Coverage
 Suite reports** accumulated on it (three in the week before the fix alone:
 #25609 Dec 7, #25637 Dec 9, #25640 Dec 9 — none matching its subject),
 while a maintainer watching for new CI issues saw none, because no issue
@@ -56,7 +56,12 @@ signal on the issue whose subject it actually matched.
 2. **Same-failure check.** Within its own reports, the step matches on
    failing test file paths (the `path/to/file.test.tsx` prefix of each
    entry in `Failing tests`), read from the issue's body first, then its
-   comments (last 50). Two runs sharing a failing file dedup onto the
+   comments — **the issue's whole comment history**, paged to its end:
+   the comments endpoint is oldest-first and ignores `sort`/`direction`
+   (verified live on #24889), so a `per_page`-bounded read would see only
+   the oldest comments and a report issue past one page would lose its
+   newest reports from the match, filing a fresh issue per run. Two runs
+   sharing a failing file dedup onto the
    first report — a re-run after a fix-attempt lands on the tracker it
    belongs to.
 3. **No names extracted** (`FAILED_TESTS` empty): the no-names

@@ -115,7 +115,11 @@ STEP="$(step_body)"
 
 # --- 1. The candidate window is not the misrouting single read ------------------
 
-if grep -q "per_page: 1" <<< "$STEP"; then
+# Anchored: the misrouting shape is the literal per_page: 1 (per_page: 1
+# followed by end-of-line or a non-digit); a bare substring grep would also
+# fire on per_page: 10/100 - the comment walk's page size - and report the
+# fixed workflow as misrouting.
+if grep -q "per_page: 1\($\|[^0-9]\)" <<< "$STEP"; then
   fail "workflow reads a real candidate window" \
     "per_page: 1 is the #25641 misrouting shape: the first open labeled issue wins and every red run lands on it; restore the candidate window (DEDUP_CANDIDATES)"
 else
@@ -166,6 +170,15 @@ else
     "every report after the first carries its failing files only in comments; a body-only match re-misroutes a second distinct failure onto a fresh issue every run"
 fi
 
+if grep -q "github.paginate(\s*$" <<< "$STEP" && \
+   grep -q "github.rest.issues.listComments" <<< "$STEP" && \
+   ! grep -q "await github.rest.issues.listComments({" <<< "$STEP"; then
+  pass "comment walk pages to the end of the comment list (github.paginate)"
+else
+  fail "comment walk pages to the end of the comment list (github.paginate)" \
+    "listComments returns comments oldest-first and ignores sort/direction on this endpoint, so a per_page-bounded read sees the OLDEST comments; a report issue past one page loses its newest reports from the dedup match and every subsequent run of the same failure files a fresh issue - walk to the end (github.paginate), do not bound the read"
+fi
+
 # --- 5. The no-names fallback stays scoped --------------------------------------
 
 if grep -q "failedFiles.length === 0) return true" <<< "$STEP" && \
@@ -197,11 +210,11 @@ else
 fi
 
 if grep -q "#24889" "$RUNBOOK" && \
-   grep -q "31" "$RUNBOOK"; then
+   grep -q "32 unrelated" "$RUNBOOK"; then
   pass "runbook records the #24889 misrouting with its report count"
 else
   fail "runbook records the #24889 misrouting with its report count" \
-    "the 31-report incident is the record of what the label-first read did; keep it so the class is recognizable if it returns"
+    "the 32-report incident is the record of what the label-first read did; keep it so the class is recognizable if it returns"
 fi
 
 if grep -q "same-signature fallback" "$RUNBOOK"; then

@@ -514,7 +514,9 @@ jobs:
               // The body check is free (the listing returns bodies); the
               // comment walk reads the issue the report would land on, the
               // same per-failure-subject scoping the select-tracker mode
-              // (#25598) applies by title. Only candidates created by this
+              // (#25598) applies by title, walking the issue's whole
+              // comment history (the endpoint is oldest-first; see the
+              // comment at the call). Only candidates created by this
               // step are considered: a title that did not come from this
               // workflow (the #24889 canary shape) never matches, so it
               // keeps its own subject and this run files a fresh issue.
@@ -526,13 +528,25 @@ jobs:
                 if (failedFiles.length === 0) return true; // no names extracted: same-signature fallback
                 const text = issue.body || '';
                 if (failedFiles.some(f => text.includes(f))) return true;
-                const comments = await github.rest.issues.listComments({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: issue.number,
-                  per_page: 50,
-                });
-                return comments.data.some(c =>
+                // listComments returns comments oldest-first and ignores
+                // sort/direction on this endpoint (verified live on #24889:
+                // a per_page=3&direction=desc read returns the 2026-11-09
+                // head), so a per_page-bounded read sees the issue's
+                // OLDEST comments. A report issue that grows past one page
+                // would lose its newest reports from the dedup match and
+                // every subsequent run of the same failure would file a
+                // fresh issue - the opposite failure mode from the one
+                // #25641 fixes. Walk to the end of the comment list.
+                const comments = await github.paginate(
+                  github.rest.issues.listComments,
+                  {
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: issue.number,
+                    per_page: 100,
+                  }
+                );
+                return comments.some(c =>
                   failedFiles.some(f => (c.body || '').includes(f))
                 );
               };
