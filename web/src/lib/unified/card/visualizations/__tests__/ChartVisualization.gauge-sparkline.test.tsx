@@ -66,7 +66,7 @@ describe('ChartVisualization', () => {
   // Gauge chart
   // -------------------------------------------------------------------------
   describe('gauge chart', () => {
-    it('renders a gauge with value percentage', () => {
+    it('renders a gauge with value percentage', async () => {
       renderChart(
         {
           type: 'chart',
@@ -76,7 +76,9 @@ describe('ChartVisualization', () => {
         GAUGE_DATA,
       )
 
-      expect(screen.getByTestId('echarts-mock')).toBeInTheDocument()
+      // LazyEChart resolves echarts-for-react asynchronously: await it rather
+      // than asserting against the Suspense skeleton
+      expect(await screen.findByTestId('echarts-mock')).toBeInTheDocument()
       // The gauge displays the percentage as text
       expect(screen.getByText('75%')).toBeInTheDocument()
     })
