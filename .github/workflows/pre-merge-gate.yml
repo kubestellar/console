@@ -122,6 +122,7 @@ jobs:
           bash scripts/__tests__/bot-roundtrip-failure-issue-drift.test.sh
           bash scripts/__tests__/console-live-promote-runbook-drift.test.sh
           bash scripts/__tests__/dashboard-alert-coverage-drift.test.sh
+          bash scripts/__tests__/coverage-suite-failure-routing-drift.test.sh
           bash scripts/__tests__/db-quarantine-prune.test.sh
           bash scripts/__tests__/deploy-checksum-drift.test.sh
           bash scripts/__tests__/issue-labels.test.sh

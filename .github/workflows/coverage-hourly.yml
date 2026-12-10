@@ -480,20 +480,71 @@ jobs:
               failedSection = `### Failing tests\n\n_Could not extract test names. Check the [run logs](${runUrl})._`;
             }
 
-            // Check if there's already an open test-failure issue to avoid duplicates
+            // Check if there's already an open test-failure issue covering the
+            // same failing tests to avoid duplicates (#25641). The dedup is
+            // scoped to the failure it dedups, matching on the failing test
+            // file names in the issue's body, not merely on the label: the
+            // first-open-label read it replaced filed every red Coverage Suite
+            // run onto whatever long-lived open issue carried the label (31
+            // reports landed on the #24889 console-live canary issue, whose
+            // subject matched none of them), so unrelated red-on-main arrived
+            // invisible-by-design.
             try {
               const ISSUE_LABEL = 'test-failure';
+              const DEDUP_CANDIDATES = 20;
+              // File-path prefixes of the failing tests (a test name runs as
+              // `path/to/file.test.tsx > case > subcase`): two runs fail the
+              // same way when they share a file. The path prefix up to the
+              // first `>` is matched against the issue text so a re-run or a
+              // sibling case in the same file dedups onto the first report.
+              const failedFiles = (failedTests.trim() ? failedTests.trim().split('\n') : [])
+                .map(l => l.split('>')[0].trim())
+                .filter(l => l.length > 0);
+
               const existing = await github.rest.issues.listForRepo({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 labels: ISSUE_LABEL,
                 state: 'open',
-                per_page: 1,
+                per_page: DEDUP_CANDIDATES,
               });
 
-              if (existing.data.length > 0) {
-                // Add a comment to the existing issue with blame info + failing tests
-                const issue = existing.data[0];
+              // An open test-failure issue covers this run when its body or
+              // one of its comments already names one of the failing files.
+              // The body check is free (the listing returns bodies); the
+              // comment walk reads the issue the report would land on, the
+              // same per-failure-subject scoping the select-tracker mode
+              // (#25598) applies by title. Only candidates created by this
+              // step are considered: a title that did not come from this
+              // workflow (the #24889 canary shape) never matches, so it
+              // keeps its own subject and this run files a fresh issue.
+              const isCoverageSuiteReport = (issue) =>
+                typeof issue.title === 'string' &&
+                issue.title.includes('Coverage Suite run');
+              const issueCoversRun = async (issue) => {
+                if (!isCoverageSuiteReport(issue)) return false;
+                if (failedFiles.length === 0) return true; // no names extracted: same-signature fallback
+                const text = issue.body || '';
+                if (failedFiles.some(f => text.includes(f))) return true;
+                const comments = await github.rest.issues.listComments({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issue.number,
+                  per_page: 50,
+                });
+                return comments.data.some(c =>
+                  failedFiles.some(f => (c.body || '').includes(f))
+                );
+              };
+
+              let matched = null;
+              for (const issue of existing.data) {
+                if (await issueCoversRun(issue)) { matched = issue; break; }
+              }
+
+              if (matched) {
+                // Add a comment to the matched issue with blame info + failing tests
+                const issue = matched;
                 await github.rest.issues.createComment({
                   owner: context.repo.owner,
                   repo: context.repo.repo,
@@ -506,7 +557,7 @@ jobs:
                     failedSection,
                   ].join('\n'),
                 });
-                console.log(`Commented on existing issue #${issue.number}`);
+                console.log(`Commented on existing issue #${issue.number} (same failing files)`);
               } else {
                 // Create a new issue with blame info + failing tests
                 await github.rest.issues.create({
