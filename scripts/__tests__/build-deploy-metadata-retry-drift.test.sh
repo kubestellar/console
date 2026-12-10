@@ -192,9 +192,6 @@ done
 
 # --- 5. Build label inputs read the fallback chain ------------------------
 
-for label_line in $(echo "$BUILD_BLOCK" | grep -n "labels:"); do
-  :
-done
 if echo "$BUILD_BLOCK" | grep -q "labels: \${{ steps.meta1.outputs.labels || steps.meta.outputs.labels }}"; then
   pass "build: label inputs read meta1-then-meta fallback chain"
   build_label_refs="$(echo "$BUILD_BLOCK" | grep -c "steps.meta1.outputs.labels || steps.meta.outputs.labels")"
