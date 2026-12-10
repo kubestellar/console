@@ -783,5 +783,63 @@ for e in "${FAILURE_ALERT_EXEMPT[@]}"; do
   pass "failure-alert exemption is live: ${ex_file}"
 done
 
+# --- 18. INVERSION: the octokit remedy's landed state is recorded -------------
+
+# The #25602 octokit remedy (issues.list -> issues.listForRepo in
+# pr-sla-monitor.yml / pr-triage-report.yml) landed 2026-12-09 as
+# #25604, and the runbook paragraph that had said the remedy was
+# "specced ... for a workflows-capable lane" survived four merges
+# unflipped (nothing read it). This case couples the runbook's claim
+# to the workflow files' actual state, the same state-coupled shape
+# case 16 uses: while pr-sla-monitor.yml carries the correct
+# listForRepo call, the runbook must NOT still present the remedy as
+# specced-and-waiting, and must not predict pr-triage-report's first
+# cron will fail on the old bug.
+SLA_YML="${WORKFLOWS_DIR}/pr-sla-monitor.yml"
+REPORT_YML="${WORKFLOWS_DIR}/pr-triage-report.yml"
+if grep -q 'issues.listForRepo' "$SLA_YML" 2>/dev/null; then
+  if grep -q 'specced on' "$RUNBOOK" 2>/dev/null; then
+    fail "octokit remedy landed-state record" "pr-sla-monitor.yml carries listForRepo (the #25604 correction) but the runbook still says the remedy is 'specced on' #25602 - flip the paragraph to the landed record in the same PR that changes either side"
+  else
+    pass "octokit remedy landed-state record: no specced-on claim while listForRepo is live"
+  fi
+  if grep -q 'first scheduled run is scheduled to fail' "$RUNBOOK" 2>/dev/null; then
+    fail "pr-triage-report first-cron prediction" "pr-triage-report.yml's call sites carry the #25604 correction, so the runbook must not keep the 'first scheduled run is scheduled to fail' prediction from the pre-fix state"
+  else
+    pass "pr-triage-report first-cron prediction is the post-fix one"
+  fi
+else
+  # The remedy is genuinely absent again (reverted or regressed): the
+  # runbook MUST carry the specced-on wording so the state and the
+  # record agree in this direction too.
+  if grep -q 'specced on' "$RUNBOOK" 2>/dev/null; then
+    pass "octokit remedy absent: runbook records it as specced"
+  else
+    fail "octokit remedy absent-state record" "pr-sla-monitor.yml no longer carries listForRepo - the runbook must say the remedy is specced, not landed"
+  fi
+fi
+
+# --- 19. INVERSION: the script header records the landed workflow half ---------
+
+# The script's own header comment claimed the workflow half "needs a
+# workflows-capable lane to land" for three days after that half
+# landed (2026-12-07, ab2cb8342): the landing PR flipped the runbook
+# (case 16 forced that) but not the script comment, because no test
+# read it. This case reads it.
+if [ -n "$WIRED" ]; then
+  if grep -q 'needs a' "$CHECK" 2>/dev/null && \
+     grep -q 'workflows-capable lane to land' "$CHECK" 2>/dev/null; then
+    fail "script-header landed-state record" "a workflow references this script (${WIRED}) but the script's own header still says the workflow half needs a workflows-capable lane to land - flip the header comment in the same PR"
+  else
+    pass "script-header landed-state record: no needs-a-lane claim while the workflow half is wired"
+  fi
+else
+  if grep -q 'workflows-capable lane to land' "$CHECK" 2>/dev/null; then
+    pass "script-header unwired state: header says the workflow half needs a lane"
+  else
+    fail "script-header unwired-state record" "no workflow references this script, so the script header must say the workflow half needs a workflows-capable lane"
+  fi
+fi
+
 # ============================================================================
 summary

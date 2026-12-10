@@ -51,9 +51,12 @@
 #
 # This script is the tested half of the detector; the orchestration
 # (the scheduled job that runs it and files a deduplicated issue,
-# watching itself) is the workflow half specified in
-# docs/runbooks/scheduled-workflow-liveness.md, which needs a
-# workflows-capable lane to land.
+# watching itself) landed as .github/workflows/
+# scheduled-workflow-liveness.yml (daily 09:26 UTC, PR #25436's
+# follow-up ab2cb8342, 2026-12-07) - both halves are live. The
+# runbook at docs/runbooks/scheduled-workflow-liveness.md documents
+# the landed whole; the drift suite's case 16 pins the runbook's
+# flip, and its script-header case pins this comment's.
 #
 # Usage:
 #   scripts/scheduled_workflow_liveness.sh check
