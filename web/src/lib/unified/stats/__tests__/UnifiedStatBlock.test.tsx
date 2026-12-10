@@ -100,10 +100,11 @@ describe('UnifiedStatBlock', () => {
     const stat = screen.getByRole('button', { name: /Healthy Nodes/ })
     expect(stat.tabIndex).toBe(0)
     fireEvent.keyDown(stat, { key: 'Enter' })
-    const events = dispatchSpy.mock.calls.filter(([, e]) => (e as Event).type === 'stat-drill')
+    // dispatchEvent takes a single event argument, so the spy records [event]
+    const events = dispatchSpy.mock.calls.filter(([e]) => (e as Event).type === 'stat-drill')
     expect(events.length).toBe(1)
     fireEvent.keyDown(stat, { key: ' ' })
-    const eventsAfter = dispatchSpy.mock.calls.filter(([, e]) => (e as Event).type === 'stat-drill')
+    const eventsAfter = dispatchSpy.mock.calls.filter(([e]) => (e as Event).type === 'stat-drill')
     expect(eventsAfter.length).toBe(2)
     dispatchSpy.mockRestore()
   })
