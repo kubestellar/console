@@ -367,6 +367,7 @@ Who may sign in, and who becomes an admin, on a self-hosted instance. Empty `AUT
 | `VITE_DEMO_MODE` | Optional | `false` | Enable demo/preview mode with mock data (build-time only) |
 | `VITE_API_BASE_URL` | Optional | — | API base URL override for frontend backend calls. Leave empty to use same origin. Build-time only |
 | `VITE_NO_LOCAL_AGENT` | Optional | `false` | Disable local kc-agent in the frontend. Build-time only |
+| `VITE_KC_AGENT_URL` | Optional | `http://127.0.0.1:8585` | Base URL the frontend derives both its kc-agent HTTP and WebSocket URLs from (`web/src/lib/constants/network.ts`, build-time only). Set it when kc-agent runs on a different host than the browser - the WSL2 console with a Windows-host kc-agent case in [docs/troubleshooting.md](docs/troubleshooting.md#wsl2-cross-environment-networking). `start-dev.sh`/`startup-oauth.sh` fall back to it when `KC_AGENT_URL` is unset |
 | `VITE_GEOCODING_API_URL` | Optional | `https://geocoding-api.open-meteo.com/v1/search` | Geocoding API endpoint for weather card location search |
 | `VITE_GOOGLE_FONTS_API_URL` | Optional | — | Google Fonts API URL override. Build-time only |
 | `ENABLED_DASHBOARDS` | Optional | — | Comma-separated list of dashboard IDs to show in sidebar. Empty = show all. Affects display order |
@@ -453,6 +454,7 @@ The Stellar assistant provides intelligent operational insights. Configuration i
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `KC_AGENT_TOKEN` | Optional | — | Shared secret for securing kc-agent WebSocket access. Generate with `openssl rand -hex 32`. If unset, `start-dev.sh` and `startup-oauth.sh` auto-generate per session |
+| `KC_AGENT_URL` | Optional | `http://127.0.0.1:8585` | Base URL of the kc-agent HTTP server the backend proxies auto-update requests to and adds to the CSP `connect-src` when it is not a loopback default (`pkg/api/buildinfo.go`). `start-dev.sh`/`startup-oauth.sh` pass a non-default value through and skip launching their own kc-agent (external-agent mode) |
 | `KC_DEV_MODE` | Optional | `false` | Enable kc-agent development mode with verbose logging |
 | `KC_ALLOWED_ORIGINS` | Optional | — | CORS-allowed origins for WebSocket connections (comma-separated) |
 | `KC_AGENT_TOKEN_GENERATED` | Optional | — | Set to `true` by `start-dev.sh`/`startup-oauth.sh` when they generated `KC_AGENT_TOKEN` themselves; marks the token as startup-generated so origin-based bypass is limited to safe status probes. Not for manual configuration |
