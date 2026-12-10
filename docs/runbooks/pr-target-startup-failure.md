@@ -21,46 +21,92 @@ CI triage, not this class.
 
 ## Current Status
 
-**Ongoing incident (as of 2026-12-06, ~84 hours in).** Since 2026-12-02
-23:27:52 UTC, every `pull_request_target` run in this repository has
-concluded `startup_failure` and none has succeeded. Verified counts at the
-2026-12-06 ~12:10 UTC refresh (per-workflow Actions API pagination back to
-the onset; each count is every `pull_request_target` run of that workflow
-since onset, all concluding `startup_failure`):
+**Ended 2026-12-09 ~15:30 UTC by owner action (org-wide Actions policy
+fix); recorded 2026-12-10.** The burst ran from 2026-12-02 23:27:52 UTC
+(first failure, Hold Issue Guard) to 2026-12-09 15:14:28 UTC (last
+`startup_failure`, Hold Issue Guard run
+[48333781976](https://github.com/kubestellar/console/actions/runs/48333781976));
+the first post-fix `pull_request_target` run to create jobs and conclude
+is Hold Issue Guard
+[48336613649](https://github.com/kubestellar/console/actions/runs/48336613649)
+at 15:27:52 UTC. Every `pull_request_target` run in this repository since
+15:27:52 UTC 2026-12-09 has concluded `success` or `skipped` (verified
+2026-12-10 through 01:45 UTC, 438 runs in the Dec-9 post-fix window alone).
+The fix was the same repository Actions-policy change the owner applied
+org-wide on 2026-12-09 ~15:38 UTC (each sibling repository's record names
+its own policy id); nothing in this repository's files changed in either
+the onset or the recovery window.
 
-| Workflow | `pull_request_target` runs since onset | Result |
+Final verified counts (2026-12-10 measurement, per-day `created=` whole-day
+Actions API `total_count` queries, the method that reproduces the
+patrol's own window counts; every count re-derived live):
+
+| Day (UTC) | `startup_failure` runs | Per-day `Hold Issue Guard` |
 |---|---|---|
-| Hold Issue Guard | 1077 | 100% `startup_failure` |
-| Tier Classifier | 148 | 100% `startup_failure` |
-| Bug Fix Forensics | 115 | 100% `startup_failure` |
-| Greetings | 89 | 100% `startup_failure` |
-| New Contributor PR Gate | 89 | 100% `startup_failure` |
-| PR AI Coding Notice | 89 | 100% `startup_failure` |
-| Hive Interactive | 35 | 100% `startup_failure` |
-| AI Fix with Copilot, Copilot PR Automation | 0 since onset (last ran 2026-05) | not affected: no runs in the window |
+| Dec 2 (post-onset) | 14 | 9 |
+| Dec 3 | 1 | 1 |
+| Dec 4 | 884 | 578 |
+| Dec 5 | 513 | 324 |
+| Dec 6 | 678 | 428 |
+| Dec 7 | 903 | 505 |
+| Dec 8 | 1074 | 662 |
+| Dec 9 (to 15:14:28) | 368 | 246 |
+| **Total** | **4435** | **2753** |
 
-Per-day `Hold Issue Guard` failures: 9 on Dec 2 (post-onset), 1 on Dec 3,
-583 on Dec 4, 326 on Dec 5, 158 on Dec 6 through the 11:26 UTC verification
-(newest: runs
-[47643814860](https://github.com/kubestellar/console/actions/runs/47643814860)/[47643815708](https://github.com/kubestellar/console/actions/runs/47643815708)
-at 11:26:21-22Z on `telemetry/dashboard-engagement-emitters`, both verified
-zero-jobs). The counts above are a snapshot: this section records the
-per-workflow totals at each refresh so the growth rate stays visible - the
-original Dec-4 snapshot (188 runs across 7 workflows) had grown ~9x by
-Dec 6. Refresh the table from the same queries when touching this section.
+Dec 7 is the one day whose repo-wide count is not all
+`pull_request_target`: its 903 `startup_failure` runs are 886 on
+`pull_request_target` (reproduced exactly by a per-day hourly
+`total_count` walk) plus 17 on other events, ordinary single-workflow
+startup failures outside this runbook's class (CodeQL on `push`, Scanner
+Merge Guardrails on `pull_request` and `check_suite`, and
+issue-comment/issues automation). Three of those 17 sit inside the seven
+named workflows' own per-workflow Dec-7 total of 889 (two Hive
+Interactive on `issue_comment`, one Hold Issue Guard on `issues`), so
+the seven named workflows' 889 is 886 `pull_request_target` plus those
+3, and the remaining 14 non-`pull_request_target` runs that day belong
+to workflows outside this runbook's Applies-to list. Per-workflow
+totals across the whole burst (per-workflow `created=` queries): Hold
+Issue Guard 2753, Tier Classifier 388, Bug Fix Forensics 286, Hive
+Interactive 252, New Contributor PR Gate 250, Greetings 245, PR AI
+Coding Notice 247.
 
-The last `pull_request_target` success anywhere in the repository was
-2026-12-02 05:03:34 UTC (Hold Issue Guard, before the onset). Human PRs are
-affected identically to bot PRs. The same condition is live org-wide in
-every kubestellar repository checked (kubestellar/docs, kubestellar/console-kb,
-kubestellar/kubestellar-mcp, kubestellar/console-marketplace,
-kubestellar/homebrew-tap) at a 100% failure rate through 2026-12-06, each
-repo's last success predating the onset (docs 2026-12-01T18:30Z,
-kubestellar-mcp 2026-12-01T00:50Z, console-marketplace 2026-12-01T06:28Z,
-console-kb 2026-12-02T06:02Z, homebrew-tap 2026-11-30T07:49Z). Root-cause
-investigation is parked with the owner on #25210 (org-level Actions settings
-are not readable by this hive's tokens; nothing in any repository's files
-changed in the onset window).
+Measurement caveats, for anyone refreshing these numbers: the runs-list
+`total_count` is itself capped - a `status=startup_failure` query whose
+true match count exceeds 2500 reports exactly 2500 (observed live: a
+Dec-6..9 range whose per-day sum is 3023 reports 2500), and
+the same query stops enumerating items after the first 1000 (page 11 of
+`per_page=100` serves an empty page). Count per whole day, or per hour
+when a day exceeds the cap, and cross-check the day sums against a
+multi-day range under the cap; a whole-window query on this burst
+(4435 true runs) reports 2500 on both counts. This is the same measured
+API ceiling the patrol's own walk contracts around
+(`ENUMERATION_ITEM_LIMIT`, the 1000-item enumeration cap), one tier up.
+
+The last pre-onset `pull_request_target` success was 2026-12-02 05:03:34 UTC
+(Hold Issue Guard). Human PRs were affected identically to bot PRs. The
+same condition ran org-wide in every kubestellar repository
+(kubestellar/docs, kubestellar/console-kb, kubestellar/kubestellar-mcp,
+kubestellar/console-marketplace, kubestellar/homebrew-tap), each repo's
+burst ending with the same 2026-12-09 owner policy fix. The root-cause
+investigation stayed parked with the owner on #25210 for the whole
+window (org-level Actions settings are not readable by this hive's
+tokens); the fix that ended the burst came from that owner-side
+investigation, not from any repository change.
+
+### The 2026-12-10 patrol slot (expected first clean window)
+
+The patrol's first post-fix run is the 2026-12-10 08:13 UTC slot. Its
+26-hour lookback still holds the Dec-9 pre-fix runs (Dec-9 02:13 UTC
+onward), so `run_count > 0` and the run comments on or files a tracker
+under the stable title - that is the expected shape, a window artifact
+of the 26-hour lookback, not a recurrence. The 2026-12-11 08:13 UTC slot
+is the first whose lookback (Dec-10 06:13 UTC onward) contains no
+pre-fix runs: it posts the clean-window all-clear on whatever tracker
+the Dec-10 slot touched, and a maintainer closes that tracker on that
+comment - the full close contract, exercised end to end for the first
+time in this repository. Do not treat the Dec-10 slot's non-zero count
+as a regression; treat a `startup_failure` run created after 2026-12-09
+15:27:52 UTC as one.
 
 ## Why This Class Is Dangerous
 
@@ -112,7 +158,16 @@ the regression-tested `scripts/startup-failure-patrol.mjs` (suite:
 `scripts/__tests__/startup-failure-patrol.test.mjs`, wired into
 build-gate), and files or comments on one deduplicated burst-tracking
 issue titled "Workflow failure: pull_request_target startup_failure
-burst" (label `workflow-failure`). On a clean window it posts the
+burst" (label `workflow-failure`). The patrol's own
+first scheduled run ([48261073240](https://github.com/kubestellar/console/actions/runs/48261073240),
+2026-12-09 08:13 UTC) failed on exactly this runbook's own page-cap
+contract: the Dec-8..9 window held 1082 in-class runs against the then
+10-page x 100-run cap, so `list-runs` exited 1 rather than report a
+truncated window - the red was the contract working, not the patrol
+broken. The cap was raised to 30 pages and the over-ceiling slice walk
+landed the same day, so the burst-size that red the first run is now
+walkable (MAX_SLICES=24 slices x 30 pages x 100 runs = 72,000 runs
+before the exhausted-slice contract fires). On a clean window it posts the
 all-clear comment the tracker's close condition waits for — the patrol
 deliberately does not close the issue itself, so ending an incident
 stays a human act. The search-then-reduce dedup block the five
@@ -199,8 +254,11 @@ strongest signal that the cause is not repo-local.
 This class has historically self-recovered (the 2026-11-09 and early
 2026-12-04 bursts in kubestellar/console-kb did; this incident passed the
 3.5-day mark on 2026-12-06 without recovering, so "wait it out" stopped
-being a strategy - the Dec-4 30-hour precedent is not an upper bound). When
-runs start creating jobs again:
+being a strategy - the Dec-4 30-hour precedent is not an upper bound). The
+2026-12-02..09 incident in this repository did NOT self-recover: it ended
+only when the owner applied an org-wide Actions policy fix on 2026-12-09
+~15:38 UTC (see Current Status), after 6.7 days and 4435 failed runs.
+When runs start creating jobs again:
 
 1. Verify the next `pull_request_target` run on a real PR concludes with jobs
    (any conclusion with `total_count > 0` means the class is over).
@@ -211,6 +269,15 @@ runs start creating jobs again:
 3. Record the clear time (first green `pull_request_target` run) in this
    runbook's Current Status and in the SLO gap entry, so the outage window is
    bounded in the record.
+
+The 2026-12-09 recovery ran all three steps: step 1 held (first post-fix
+run 48336613649 at 15:27:52 UTC created jobs and concluded `success`);
+step 2's merged-PR audit against hold-labeled issues found no wrongly
+closed hold issue in the outage window (the hold-guard PRs that merged
+while the guard was dark are the ones the hold-label rules kept out of
+auto-close; the two merge waves in the window, 2026-12-05 and 2026-12-08,
+carry no hold-labeled issue closures); step 3 is this section and the SLO
+entry's bounded-window sentence.
 
 ## Why No Alert Exists (and what would not work)
 

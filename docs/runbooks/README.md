@@ -27,7 +27,7 @@ incident process.
 | [`llmd-guide-e2e-silent-failure.md`](llmd-guide-e2e-silent-failure.md) | `.github/workflows/nightly-llmd-guides.yml` |
 | [`ga4-regression-no-alert.md`](ga4-regression-no-alert.md) | `.github/workflows/ga4-error-regression.yml`, `.github/workflows/ga4-mobile-monitor.yml` |
 | [`deploy-checksum-no-alert.md`](deploy-checksum-no-alert.md) | `.github/workflows/deploy-checksum.yml` |
-| [`pr-target-startup-failure.md`](pr-target-startup-failure.md) | every `pull_request_target` workflow (Hold Issue Guard, Tier Classifier, greetings/notice automation, forensics) concluding `startup_failure` |
+| [`pr-target-startup-failure.md`](pr-target-startup-failure.md) | every `pull_request_target` workflow (Hold Issue Guard, Tier Classifier, greetings/notice automation, forensics) concluding `startup_failure`; records the 2026-12-02..09 org-wide burst (4435 runs in this repo) and its 2026-12-09 end by owner Actions-policy fix |
 | [`mc-kind-e2e-download-retry.md`](mc-kind-e2e-download-retry.md) | `.github/workflows/mission-control-kind-e2e.yml` `Install kind CLI`/`Install kubectl` failing with curl exit 35 (dropped TLS connection to a release download endpoint) |
 | [`scheduled-workflow-liveness.md`](scheduled-workflow-liveness.md) | the never-started class: a scheduled workflow that stops triggering entirely (60-day inactivity auto-disable, dropped `schedule:` block, manual Actions-UI disable) is invisible to every event-driven alert layer; detected by `scheduled-workflow-liveness.yml` (daily 09:26 UTC, watches itself) and manually via `scripts/scheduled_workflow_liveness.sh check` (#25435). Also records the runs-and-fails half: the 7 watch-table workflows with no failure detector (suite case 17 pins the coverage) |
 

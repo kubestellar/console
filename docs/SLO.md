@@ -140,8 +140,14 @@ in this repository on 2026-12-08 as
 clean-window all-clear comment, and a structured outcome record on every
 exit path. The gap is closed for this class; the manual check in
 [`runbooks/pr-target-startup-failure.md`](runbooks/pr-target-startup-failure.md)
-remains the between-runs audit. The incident itself is parked with the
-owner on #25210. No SLO row is proposed for this class: the patrol's
+remains the between-runs audit. The incident itself is closed: the
+2026-12-02 23:27 UTC .. 2026-12-09 ~15:30 UTC burst (4435 failed runs in
+this repository, 100% of `pull_request_target`) ended by owner action -
+an org-wide Actions policy fix applied 2026-12-09 ~15:38 UTC, the same
+fix that ended it in every sibling repository - not by the parked
+investigation on #25210 landing a change. The bounded window, final
+counts, and the expected first-clean-window patrol slot are recorded in
+the runbook's Current Status. No SLO row is proposed for this class: the patrol's
 `PATROL_SUMMARY` record (status/run_count per run) is the measurement.
 
 This guidance is informational only — it does not add an exporter, dashboard,
