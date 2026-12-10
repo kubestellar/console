@@ -45,47 +45,62 @@ workflows that file their own issues on failure from inside their flow
 `nightly-test-suite.yml`'s per-failing-suite issues,
 `console-app-roundtrip.yml`'s contract-violation issue).
 
-**Measured on 2026-12-09: 7 of the 47 watch-table workflows have
-neither shape.** Six of the seven landed in the two days after the
-liveness finding #25435 closed (Dec 7-8), and two of them had already
-failed their only scheduled runs with no issue filed anywhere:
+**Measured on 2026-12-09: 7 of the 47 watch-table workflows had
+neither shape.** (Resolved the same day; see the landed-record
+paragraph below the table.) Six of the seven landed in the two days
+after the liveness finding #25435 closed (Dec 7-8), and two of them
+had already failed their only scheduled runs with no issue filed
+anywhere:
 
 | Workflow | Landed | Live evidence |
 |---|---|---|
 | `startup-failure-patrol.yml` | 2026-12-08 | run [48261073240](https://github.com/kubestellar/console/actions/runs/48261073240) failed 2026-12-09 08:27Z on its own page-cap contract (the burst window held 1082 runs against the 10-page cap); the finding #25592 was filed 32 minutes later by a scanner lane reading the Actions page, not by any detector |
-| `pr-sla-monitor.yml` | 2026-12-08 | run [48284338828](https://github.com/kubestellar/console/actions/runs/48284338828) failed 2026-12-09 10:45Z, its only scheduled run, with a deterministic octokit bug (see below); no issue was ever filed |
-| `pr-triage-report.yml` | 2026-12-08 | carries the same octokit bug on 2 call sites (openIssues and breachIssues); first cron is Monday 2026-12-14, so its first scheduled run is scheduled to fail |
+| `pr-sla-monitor.yml` | 2026-12-08 | run [48284338828](https://github.com/kubestellar/console/actions/runs/48284338828) failed 2026-12-09 10:45Z, its only scheduled run, with a deterministic octokit bug (see below); no issue was ever filed. Corrected by #25604; first post-fix run [48528352141](https://github.com/kubestellar/console/actions/runs/48528352141) went green 2026-12-10 10:45Z |
+| `pr-triage-report.yml` | 2026-12-08 | carried the same octokit bug on 2 call sites (openIssues and breachIssues); both corrected by [#25604](https://github.com/kubestellar/console/pull/25604) on 2026-12-09, so its first cron (Monday 2026-12-14) is expected to run green, not to fail |
 | `adoption-metrics-ga4.yml` | 2026-12-08 | weekly (Monday 08:17 UTC); no failure detector since landing |
 | `issue-labels-allowlist-refresh.yml` | 2026-12-08 | weekly (Monday 04:17 UTC); no failure detector since landing |
 | `scheduled-workflow-liveness.yml` | 2026-12-07 | the patrol itself; if its own check step dies, no late-workflow issue files (the alert-watching-the-alert gap) |
 | `stellar-ga-criterion1-verify.yml` | 2026-12-08 | weekly (Thursday 03:41 UTC), workflow_dispatch-first; the first cron is 2026-12-10, and a failed evidence run would file nothing |
 
 The `pr-sla-monitor.yml` root cause (verified by replaying the exact
-call): its script calls
+call): its script called
 `github.rest.issues.list({ owner, repo, state: 'open', labels: ... })`,
 which octokit maps to `GET /issues`, *list issues assigned to the
 authenticated user*, not the repository's issues. A `GITHUB_TOKEN`
 cannot resolve an authenticated user on that endpoint, so the call
-returns 404 on every run, before a single reminder is considered. The
+returned 404 on every run, before a single reminder was considered. The
 correct method is `github.rest.issues.listForRepo(...)` (the one
 `auth-login-smoke.yml`, `coverage-hourly.yml`, `coverage-weekly-review.yml`
-and `deploy-checksum.yml` already use). `pr-triage-report.yml` carries
+and `deploy-checksum.yml` already use). `pr-triage-report.yml` carried
 the same wrong method at two call sites (its openIssues and breachIssues
-reads; its `issues.listComments` call is the correct, repo-scoped
-method and needs no edit). Both files are workflow
-files: this lane's token cannot push them, so the fix is specced on
-[#25602](https://github.com/kubestellar/console/issues/25602) for a
-workflows-capable lane.
+reads; its `issues.listComments` call was the correct, repo-scoped
+method and needed no edit).
+
+**Landed 2026-12-09.** The three call-site corrections landed as
+[#25604](https://github.com/kubestellar/console/pull/25604) (16:00 UTC)
+and the seven catch-all names plus the exemption-list removal landed as
+[#25607](https://github.com/kubestellar/console/pull/25607) (16:56 UTC),
+closing the workflow-file half of
+[#25602](https://github.com/kubestellar/console/issues/25602). The
+enforcement evidence: `pr-sla-monitor.yml`'s first post-fix scheduled
+run went green — run
+[48528352141](https://github.com/kubestellar/console/actions/runs/48528352141),
+2026-12-10 10:45:37 UTC, `Done: scanned=4 reminded=0 breaches=0`, the
+`listForRepo` call completing with zero HTTP errors (the Dec-9 failure
+run 48284338828 cited in the table above is the pre-fix evidence). The
+reminder ladder is now live: its first green scan found no item past a
+threshold, so no Day-N reminder or `sla-breach` label fired — that is
+the expected clean state, not a silent one.
 
 The regression suite
 `scripts/__tests__/scheduled-workflow-liveness.test.sh` (case 17) now
 fails any PR that lands a watch-table workflow with no failure
 detector and no reasoned exemption, so this half of the gap cannot
-silently reopen the way it did on Dec 7-8. The seven exemptions carry
-[#25602](https://github.com/kubestellar/console/issues/25602); the
-wiring PR that adds the seven names to the `workflow-failure-issue.yml`
-catch-all (and fixes the octokit call sites) removes them in the same
-change.
+silently reopen the way it did on Dec 7-8. The seven exemptions the
+2026-12-09 baseline carried were removed by
+[#25607](https://github.com/kubestellar/console/pull/25607) in the same
+change that wired the seven names (the suite's `FAILURE_ALERT_EXEMPT`
+array is empty and its stale-entry inversion keeps it that way).
 
 The same `workflow_run` constraint is already documented in
 [`docs/SLO.md`](../SLO.md)'s alert-coverage gap note for the
