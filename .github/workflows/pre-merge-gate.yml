@@ -146,6 +146,18 @@ jobs:
                       scripts/__tests__/startup-failure-patrol.test.mjs
           python3 scripts/__tests__/auto-qa-console-errors.test.py
           python3 scripts/__tests__/check-api-list-pagination.test.py
+          python3 scripts/__tests__/check-workflow-action-pins.test.py
+
+      - name: Check every action is pinned to one SHA per version
+        # Gate for #25649 (the second #20357-class typo): a mistyped
+        # action pin (one hex digit off) makes the runner fail before
+        # the job's first step with an un-actionable `Unable to resolve
+        # action` startup_failure that actionlint cannot see (a
+        # 40-hex-digit string is a syntactically valid ref). The gate
+        # compares each (action, version-comment) pair across all
+        # hand-written workflows (generated *.lock.yml excluded) and
+        # fails on any disagreement within one version.
+        run: python3 scripts/check_workflow_action_pins.py
 
       - name: Frontend test (gate subset)
         working-directory: web
