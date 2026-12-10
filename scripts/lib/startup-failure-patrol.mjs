@@ -113,6 +113,126 @@ export const BODY_BYTE_BUDGET = 60_000
 export const PATROL_EVENT = 'pull_request_target'
 
 /**
+ * The API path of the repository's Actions policies list (the
+ * "Allow pull_request_target for PR automation workflows" repository
+ * policy the 2026-12-09 remediation created in each managed repo,
+ * policy ids 28092-28097). Its `created_at` is the activation instant
+ * the burst cutoff is derived from.
+ */
+export function buildPoliciesUrl(repository) {
+  return `repos/${repository}/actions/policies`
+}
+
+/**
+ * The API path of one policy's detail (the list endpoint omits the
+ * `rules` array, where the allowed-events list lives).
+ * @param {string} repository - e.g. "kubestellar/console"
+ * @param {string|number} policyId
+ * @returns {string}
+ */
+export function buildPolicyUrl(repository, policyId) {
+  return `repos/${repository}/actions/policies/${policyId}`
+}
+
+/**
+ * Parses the policies-list response into the fields the cutoff needs
+ * (`id`, `created_at`, `enforcement`). Throws on anything that is not
+ * the documented `{total_count, policies: [...]}` shape: a caller that
+ * cannot read the list must fall back to its configured cutoff, not
+ * read a malformed response as "no policy".
+ * @param {string} json - the raw response body
+ * @returns {Array<{id: string|number, created_at: string, enforcement: string}>}
+ */
+export function parsePolicyList(json) {
+  let parsed
+  try {
+    parsed = JSON.parse(json)
+  } catch {
+    throw new Error('policies response is not JSON')
+  }
+  if (!parsed || !Array.isArray(parsed.policies)) {
+    throw new Error('policies response carried no policies array')
+  }
+  return parsed.policies.map((policy) => ({
+    id: policy.id,
+    created_at: typeof policy.created_at === 'string' ? policy.created_at : '',
+    enforcement: typeof policy.enforcement === 'string' ? policy.enforcement : '',
+  }))
+}
+
+/**
+ * Whether one policy's rules allow `event`. Only `restrict_action_events`
+ * rules constrain which events may start a workflow, and their
+ * `allowed_events` is an allow-list, so a policy without such a rule
+ * (or with a list that omits the event) does not permit it.
+ * @param {object} policy - a policy DETAIL object (with `rules`)
+ * @param {string} [event] - defaults to PATROL_EVENT
+ * @returns {boolean}
+ */
+export function policyAllowsEvent(policy, event = PATROL_EVENT) {
+  if (!policy || !Array.isArray(policy.rules)) return false
+  return policy.rules.some(
+    (rule) =>
+      rule &&
+      rule.type === 'restrict_action_events' &&
+      rule.parameters &&
+      Array.isArray(rule.parameters.allowed_events) &&
+      rule.parameters.allowed_events.includes(event),
+  )
+}
+
+/**
+ * Resolves the burst cutoff, in epoch milliseconds, from the repository's
+ * policy details: the EARLIEST `created_at` among active policies whose
+ * rules allow `pull_request_target`.
+ *
+ * Earliest, not latest: the cutoff marks the instant the event became
+ * allowed, and a `pull_request_target` run created before that instant
+ * could not start under the then-current policy - it is settled history,
+ * not evidence of a current burst (the 2026-12-10 re-filing: five repos
+ * re-filed runs created 15:01-15:14Z against policies created 15:27Z).
+ * A second, later-enabling policy must not push the cutoff forward past
+ * genuine post-activation failures.
+ *
+ * Returns null when no active policy allows the event (the caller falls
+ * back to its configured cutoff): "no enabling policy" is a state the
+ * caller must name explicitly, never silently treat as "no cutoff".
+ * @param {Array<object>} policyDetails - policy detail objects
+ * @param {string} [event] - defaults to PATROL_EVENT
+ * @returns {number|null} epoch ms, or null
+ */
+export function resolvePolicyCutoffMs(policyDetails, event = PATROL_EVENT) {
+  if (!Array.isArray(policyDetails)) return null
+  let earliest = null
+  for (const policy of policyDetails) {
+    if (!policy || policy.enforcement !== 'active') continue
+    if (!policyAllowsEvent(policy, event)) continue
+    const ms = Date.parse(policy.created_at ?? '')
+    if (!Number.isFinite(ms)) continue
+    if (earliest === null || ms < earliest) earliest = ms
+  }
+  return earliest
+}
+
+/**
+ * Fallback burst cutoff (ISO-8601, whole seconds UTC), used only when
+ * neither the repository's Actions policy API nor the POLICY_CUTOFF env
+ * override yields an instant. The value is the earliest activation
+ * instant recorded for the fleet's "Allow pull_request_target for PR
+ * automation workflows" policies (2026-12-09T15:27:20Z), so a run
+ * created before the remediation can never re-file a settled burst even
+ * on a runner whose token cannot read the policies endpoint.
+ */
+export const DEFAULT_POLICY_CUTOFF_ISO = '2026-12-09T15:27:20Z'
+
+/**
+ * The env var a caller uses to override the cutoffs above (the
+ * "configurable date" fallback): an ISO-8601 instant. Empty/unset
+ * means "use the policy API, then DEFAULT_POLICY_CUTOFF_ISO".
+ */
+export const POLICY_CUTOFF_ENV = 'POLICY_CUTOFF'
+
+/**
  * Prefix of the pagination marker line RUNS_JQ emits first per page.
  */
 export const PAGE_RUNS_PREFIX = '# page_runs '
@@ -319,6 +439,43 @@ export function filterRunsToWindow(tsv, lookbackHours, now = new Date()) {
     const createdMs = Date.parse(created_at)
     // A run with no parseable timestamp cannot be shown to be in or out
     // of the window; skipping it is the conservative non-fatal read.
+    if (Number.isFinite(createdMs) && createdMs >= cutoffMs) kept.push(line)
+  }
+  return kept.length === 0 ? '' : kept.join('\n') + '\n'
+}
+
+/**
+ * Drops run lines created BEFORE the policy-activation cutoff, so a
+ * resolved burst's settled history cannot re-file (the 2026-12-10
+ * re-filing: runs created 15:01-15:14Z, policy created 15:27Z, all
+ * inside the 26-hour lookback window).
+ *
+ * A run at exactly the cutoff instant is kept (the policy is in force
+ * from `created_at`). Malformed `created_at` values are dropped: a run
+ * that cannot be shown to be post-policy cannot evidence a current
+ * failure, and the caller's "at least one post-cutoff run files"
+ * contract is only as strong as this filter.
+ *
+ * Marker lines (`# page_runs`, `# window_total`) pass through untouched
+ * so this composes with filterRunsToWindow in either order.
+ * @param {string} tsv - run lines (and optionally marker lines)
+ * @param {number|null} cutoffMs - epoch ms; null means no cutoff and
+ *   the input passes through unchanged (the caller always supplies one
+ *   from the policy API, POLICY_CUTOFF, or DEFAULT_POLICY_CUTOFF_ISO)
+ * @returns {string} the surviving lines, newline-terminated when
+ *   non-empty; the empty string when no run is at or after the cutoff
+ */
+export function filterRunsAfterCutoff(tsv, cutoffMs) {
+  if (typeof tsv !== 'string' || tsv === '') return ''
+  if (!Number.isFinite(cutoffMs)) return tsv
+  const kept = []
+  for (const line of tsv.split('\n')) {
+    if (line === '') continue
+    if (line.startsWith(PAGE_RUNS_PREFIX) || line.startsWith(WINDOW_TOTAL_PREFIX)) {
+      kept.push(line)
+      continue
+    }
+    const createdMs = Date.parse(line.split('\t')[2] ?? '')
     if (Number.isFinite(createdMs) && createdMs >= cutoffMs) kept.push(line)
   }
   return kept.length === 0 ? '' : kept.join('\n') + '\n'
@@ -665,9 +822,11 @@ export const PATROL_SUMMARY_ROWS = [
  * while every post-list step of the patrol workflow is gated on
  * `run_count != '0'`: on a clean window the patrol would go green and
  * silent exactly when the tracker needs its all-clear. This renderer
- * is that all-clear. It does NOT close the issue: ending an incident
- * stays a human act, so a maintainer closes the tracker with this
- * comment as the evidence.
+ * is that all-clear. The workflow posts this comment and then closes
+ * the tracker (the recurring-report generators' dedupe-and-close
+ * convention): the close is only reached on a clean window, with this
+ * comment as the recorded evidence, and a later burst re-files or
+ * comments as usual.
  * @param {object} options
  * @param {string} options.repository - e.g. "kubestellar/console"
  * @param {number} [options.lookbackHours]
@@ -697,9 +856,9 @@ export function renderCleanWindowBody({
   }
   lines.push(
     '',
-    `This is the close condition this issue was waiting on: the tracker stays open until the burst clears **and** a patrol window reports a clean pass, and this run's ${lookbackHours}-hour lookback found no in-class run. Both halves now hold.`,
+    `This is the close condition this issue was waiting on: the tracker stays open until the burst clears **and** a patrol window reports a clean pass, and this run's ${lookbackHours}-hour lookback found no in-class run. Both halves now hold, so this patrol run closes the issue with this comment as the recorded evidence.`,
     '',
-    `A maintainer can close this issue with this comment as the evidence (the patrol deliberately does not close it itself, so ending an incident stays a human act). If the burst recurs, the patrol files or comments on this issue again within its next ${lookbackHours}-hour window.`,
+    `If the burst recurs, the patrol files a fresh tracker (or comments on one that is still open) within its next ${lookbackHours}-hour window.`,
     '',
     `Follow the [pull_request_target startup failure runbook](${RUNBOOK_INCIDENT_URL}) for the full close discipline.`,
     '',
