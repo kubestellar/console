@@ -125,7 +125,86 @@ runs were created after the 2026-12-09 15:27:52 UTC boundary, so the
 non-zero count is exactly the predicted lookback artifact, not a
 recurrence. What remains for the close contract is only the Dec-11
 08:13 UTC slot's clean-window all-clear comment on #25661 and the
-maintainer's close on that evidence.
+maintainer's close on that evidence. (That endgame was superseded
+four minutes after this section landed: the owner shut the tracker
+ahead of any clean window - the subsection immediately below is the
+record.)
+
+### The owner's replay close of the first filed tracker (2026-12-10)
+
+The "Resolved as predicted" paragraph above recorded its prediction
+half as verified fact, and it still is: the filing arrived exactly as
+predicted. But the endgame half - the Dec-11 all-clear comment and the
+maintainer's close on that evidence - was already impossible when the
+record merged, because the owner had shut the tracker four minutes
+earlier. Both halves of the supersession are settled fact, recorded
+here so the paragraph above cannot be read as an open expectation:
+
+- **The filing (08:26-08:28Z).** Run
+  [48504943860](https://github.com/kubestellar/console/actions/runs/48504943860)
+  created 2026-12-10T08:28:34Z (the 08:13 cron slot plus the queue
+  delay every patrol run shows), `PATROL_SUMMARY
+  {"status":"burst","run_count":"219","action":"issue"}`: the 26-hour
+  window's 219 in-class runs all pre-fix, created 2026-12-09T06:54:35Z
+  through 15:14:28Z (the recorded recovery-boundary run 48333781976 is
+  the newest row), on 15 branches, across 7 workflows (Hold Issue
+  Guard 147, Tier Classifier 22, PR AI Coding Notice 11, Greetings 11,
+  New Contributor PR Gate 10, Hive Interactive 10, Bug Fix Forensics
+  8). With no open same-titled tracker (the burst had ended before the
+  patrol's first scheduled run could file one), the "Open new issue"
+  step fired: the tracker was created 08:28:52Z under the stable title
+  with the full 219-run table under the byte budget, labeled
+  `workflow-failure,bug`. This is the first tracker this patrol has
+  ever filed in this repository.
+- **The owner's close (14:34:50Z).** The tracker's only close arrived
+  ~6 hours after the filing and ~18 hours before the earliest possible
+  clean-window comment (the 2026-12-11 08:13 UTC slot): the owner shut
+  it at 2026-12-10T14:34:50Z, `state_reason: not_planned`, with a
+  14:34:41Z evidence comment ruling the filing **detector replay** -
+  the event gate is already open (this repository's Actions policy id
+  28092 allows `pull_request_target` for exactly its convenience
+  workflows), current runs in the repository are healthy, and the
+  detector's 26-hour lookback still held pre-policy runs, so the
+  patrol re-filed the already-resolved root cause once. The same
+  comment tracks the detector gap separately owner-side ("ignore runs
+  older than the policy's activation, and dedupe against an existing
+  open burst issue per repo"); no repository-side issue should re-file
+  that gap. The close carried the same ruling applied org-wide within
+  seven seconds (console-marketplace 14:34:52Z, console-kb 14:34:56Z,
+  docs 14:34:57Z, homebrew-tap 14:35:00Z; the held-open mcp tracker
+  alone stayed open), so the org-wide replay-close scope is itself a
+  settled fact of the day.
+- **What the close does to the recorded endgame.** The close contract
+  this runbook records ("the burst clears and a patrol window reports
+  a clean pass, with the all-clear comment as the evidence and the
+  close a human act") is intact as policy; what is superseded is only
+  the prediction that this repository's first filed tracker would ride
+  it. There is no open tracker left to receive the Dec-11 slot's
+  clean-window comment, and the clean-window step searches open issues
+  only, so the all-clear-plus-maintainer-close sequence the "Resolved
+  as predicted" paragraph names cannot happen for this tracker. The
+  owner's evidence-backed close of a replay-filed tracker is a
+  deliberate non-standard close - a legitimate disposition, the same
+  ruling class the homebrew-tap runbook's fifth-day record established
+  and four sibling repositories recorded the same day for their own
+  trackers - not a contract breach and not a reopen trigger.
+- **The expected shape from here.** The 2026-12-11 08:13 UTC slot is
+  the first whose 26-hour lookback starts (2026-12-10T06:13:00Z)
+  fully past the last in-class failure, so the expected
+  `PATROL_SUMMARY` is
+  `{"status":"pass","run_count":"0","action":"none"}`: the clean-window
+  step's dedup search finds no open tracker, prints "No open burst
+  tracker; nothing to resolve", and records `PATROL_ACTION=none` -
+  green and silent, the first clean window in this patrol's history
+  passing by design, not a defect. The cutoff fix that landed the same
+  day (PR 25668) makes this doubly true: `list-runs` now drops runs
+  created before the repository Actions policy's activation, so even a
+  lookback that still reached pre-policy runs would read them as a
+  clean window instead of re-filing. A fresh filing on that or any
+  later slot would mean a NEW in-class run (a genuine recurrence: the
+  cutoff filter now guarantees the filing's window holds post-policy
+  runs), not replay; the response is the runbook's normal burst triage,
+  not a comment citing the replay ruling.
 
 ## Why This Class Is Dangerous
 
@@ -192,7 +271,9 @@ was created (read from `repos/<owner>/<repo>/actions/policies`, falling
 back to the `POLICY_CUTOFF` override and then a recorded activation
 instant), so a resolved burst's pre-fix history can never count as
 current evidence and re-file a settled issue (the 2026-12-10 re-filing of
-five repositories). On a clean window it posts the all-clear comment the
+five repositories, whose trackers the owner then shut as detector
+replay - the Current Status subsection above is this repository's
+record). On a clean window it posts the all-clear comment the
 tracker's close condition waits for and closes the tracker, with that
 comment recorded as the evidence. The search-then-reduce dedup block the five
 alerting workflow sites pasted inline (this workflow's own two sites

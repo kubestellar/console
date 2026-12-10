@@ -153,8 +153,11 @@ the runbook's Current Status - and the slot resolved as predicted
 reported `run_count: 219`, all pre-fix (zero in-class runs after the
 2026-12-09 15:27:52 UTC boundary), and filed burst tracker
 [#25661](https://github.com/kubestellar/console/issues/25661) - the
-expected lookback artifact, not a recurrence; the 2026-12-11 slot posts
-the clean-window all-clear on that tracker. No SLO row is proposed for this class: the patrol's
+expected lookback artifact, not a recurrence; the owner then shut that
+tracker the same day on a detector-replay ruling, ahead of any clean
+window (the runbook's Current Status subsection is the record), so the
+2026-12-11 slot passes green and silent with no open tracker to
+comment on. No SLO row is proposed for this class: the patrol's
 `PATROL_SUMMARY` record (status/run_count per run) is the measurement.
 
 This guidance is informational only — it does not add an exporter, dashboard,

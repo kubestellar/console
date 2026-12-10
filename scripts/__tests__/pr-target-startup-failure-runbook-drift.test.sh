@@ -35,6 +35,10 @@
 #   8. The runbooks README index has a row for this runbook.
 #   9. docs/SLO.md carries the alert-coverage-gap entry with the constraint
 #      and the deliberate no-SLO-row statement.
+#  11. The runbook records the owner's 2026-12-10 replay close of the
+#      patrol's first filed tracker (#25673): the filing facts, the
+#      close, the superseded endgame, and the later slots'
+#      green-and-silent expected shape.
 #
 # Usage:
 #   bash scripts/__tests__/pr-target-startup-failure-runbook-drift.test.sh
@@ -378,6 +382,105 @@ if grep -q "No SLO row is" "$SLO"; then
 else
   fail "SLO gap entry states the deliberate no-SLO-row decision" \
     "restore the explicit no-SLO-row statement — a row with no detector to measure it would be a false coverage claim"
+fi
+
+# --- 11. The owner's replay close of the first filed tracker is recorded ----------
+
+# The owner shut the patrol's first-ever filed tracker (2026-12-10
+# 14:34:50Z, not_planned) on a detector-replay ruling four minutes
+# BEFORE the "Resolved as predicted" record merged (14:38:39Z), so the
+# record's endgame half (the Dec-11 all-clear comment and the
+# maintainer's close on that evidence) was superseded on arrival. The
+# runbook must record the close, what it does to the recorded endgame,
+# and the Dec-11 slot's now-expected green-and-silent shape, or the
+# first clean window reads as a defect and a future filing reads as
+# replay. Issue #25673.
+
+if grep -q "### The owner's replay close of the first filed tracker (2026-12-10)" "$RUNBOOK"; then
+  pass "the replay-close record subsection exists"
+else
+  fail "the replay-close record subsection exists" \
+    "the owner shut the first filed tracker at 14:34:50Z Dec 10 on a detector-replay ruling; without the subsection the Resolved-as-predicted paragraph reads as an open prediction that was superseded before it landed (issue #25673)"
+fi
+
+if grep -q "created 2026-12-10T08:28:34Z" "$RUNBOOK" && \
+   grep -q '"run_count":"219","action":"issue"' "$RUNBOOK"; then
+  pass "the filing facts (run id, created-at, the patrol summary line) are recorded"
+else
+  fail "the filing facts (run id, created-at, the patrol summary line) are recorded" \
+    "the 2026-12-10 patrol run (48504943860, created 08:28:34Z, burst/219/issue) filed the first tracker; re-verify against the Actions API before rewording (issue #25673)"
+fi
+
+if grep -q "created 2026-12-09T06:54:35Z" "$RUNBOOK" && \
+   tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "06:54:35Z through 15:14:28Z" && \
+   tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "Hold Issue Guard 147, Tier Classifier 22"; then
+  pass "the filing's window bounds and workflow split are recorded"
+else
+  fail "the filing's window bounds and workflow split are recorded" \
+    "the 219-run window (Dec-9 06:54:35Z through 15:14:28Z, Hold Issue Guard 147 of 7 workflows on 15 branches) is the filing's evidence; re-verify against the tracker's run table before rewording (issue #25673)"
+fi
+
+if tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "shut it at 2026-12-10T14:34:50Z" && \
+   grep -q "state_reason: not_planned" "$RUNBOOK" && \
+   grep -q "detector replay" "$RUNBOOK"; then
+  pass "the owner's close (timestamp, state reason, replay ruling) is recorded"
+else
+  fail "the owner's close (timestamp, state reason, replay ruling) is recorded" \
+    "the owner's 14:34:50Z not_planned close with the 14:34:41Z detector-replay evidence comment is the disposition of the only tracker this patrol has filed; re-verify against the tracker timeline before rewording (issue #25673)"
+fi
+
+if tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "Actions policy id 28092 allows" && \
+   tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "console-marketplace 14:34:52Z, console-kb 14:34:56Z, docs 14:34:57Z"; then
+  pass "the org-wide replay-close scope (five repos, 14:34:50-57Z) is recorded"
+else
+  fail "the org-wide replay-close scope (five repos, 14:34:50-57Z) is recorded" \
+    "the same ruling closed five repos' fresh trackers within seven seconds (policy ids 28092-28097); re-verify against each sibling's tracker timeline before rewording (issue #25673)"
+fi
+
+if grep -q "superseded four minutes" "$RUNBOOK" || \
+   grep -qF "That endgame was superseded" "$RUNBOOK"; then
+  pass "the Resolved-as-predicted paragraph carries its resolution pointer"
+else
+  fail "the Resolved-as-predicted paragraph carries its resolution pointer" \
+    "without the pointer the paragraph's endgame prediction (Dec-11 all-clear comment, maintainer close) reads as open when the owner's 14:34:50Z close already superseded it (issue #25673)"
+fi
+
+if grep -q "no repository-side issue should re-file" "$RUNBOOK"; then
+  pass "the owner-side tracking of the detector gap is recorded with its do-not-re-file rule"
+else
+  fail "the owner-side tracking of the detector gap is recorded with its do-not-re-file rule" \
+    "the close comment tracks the detector gap separately owner-side; without the rule a future lane re-files a gap the owner already owns (issue #25673)"
+fi
+
+if grep -q '"status":"pass","run_count":"0","action":"none"' "$RUNBOOK" && \
+   grep -q "green and silent" "$RUNBOOK" && \
+   grep -q "PATROL_ACTION=none" "$RUNBOOK"; then
+  pass "the Dec-11 slot's now-expected green-and-silent shape is recorded"
+else
+  fail "the Dec-11 slot's now-expected green-and-silent shape is recorded" \
+    "with no open tracker left, the first clean window records PATROL_ACTION=none by design; without the record that silent pass reads as a defect (issue #25673)"
+fi
+
+if grep -q "a genuine recurrence: the" "$RUNBOOK" && \
+   grep -q "cutoff filter now guarantees" "$RUNBOOK"; then
+  pass "the post-cutoff filing discriminator is recorded"
+else
+  fail "the post-cutoff filing discriminator is recorded" \
+    "a fresh filing after the replay close means a NEW in-class run (the cutoff filter drops pre-policy history, so the filing's window holds post-policy runs) - without the discriminator a future filing is mis-ruled as replay (issue #25673)"
+fi
+
+if tr '\n' ' ' < "$SLO" | tr -s ' ' | grep -q "the owner then shut that tracker the same day on a detector-replay ruling"; then
+  pass "the SLO gap entry records the settled state, not the superseded endgame"
+else
+  fail "the SLO gap entry records the settled state, not the superseded endgame" \
+    "the SLO entry still names a Dec-11 all-clear on a tracker the owner shut at 14:34:50Z Dec 10 - flip the tail to the settled green-and-silent shape (issue #25673)"
+fi
+
+if grep -q "the 2026-12-10 owner replay close of the patrol's first filed tracker" "$RB_INDEX"; then
+  pass "the runbooks README index row carries the replay-close record"
+else
+  fail "the runbooks README index row carries the replay-close record" \
+    "the index row still ends on the 2026-12-09 fix without the 2026-12-10 close; a triager reaching the runbook through the index misses the disposition (issue #25673)"
 fi
 
 summary
