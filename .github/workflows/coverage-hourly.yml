@@ -497,6 +497,16 @@ jobs:
               // same way when they share a file. The path prefix up to the
               // first `>` is matched against the issue text so a re-run or a
               // sibling case in the same file dedups onto the first report.
+              // NOTE: FAILED_TESTS is the truncated display list (the
+              // `Collect failed test lists` step keeps the first 30 entries
+              // and appends an `_...and N more_` sentinel), so a run with
+              // more than 30 failing files matches on only the first 30 file
+              // paths. That is the safe direction for a dedup heuristic
+              // (over-filing a fresh issue, never misrouting onto a foreign
+              // one), but it is also a reason this match must stay on file
+              // paths: tightening it to exact test names would silently break
+              // past the 30-entry cut. The `(failed to load)` entry shape
+              // survives the `>` split as its whole line and still matches.
               const failedFiles = (failedTests.trim() ? failedTests.trim().split('\n') : [])
                 .map(l => l.split('>')[0].trim())
                 .filter(l => l.length > 0);
