@@ -50,17 +50,21 @@ neither shape.** (Resolved the same day; see the landed-record
 paragraph below the table.) Six of the seven landed in the two days
 after the liveness finding #25435 closed (Dec 7-8), and two of them
 had already failed their only scheduled runs with no issue filed
-anywhere:
+anywhere. The table records both states: what the measurement day
+saw, and where each workflow stands after the #25607 wiring (a row
+that only said "no failure detector since landing" kept reading as
+current fact days after the detector landed - the exact drift this
+runbook exists to prevent):
 
-| Workflow | Landed | Live evidence |
-|---|---|---|
-| `startup-failure-patrol.yml` | 2026-12-08 | run [48261073240](https://github.com/kubestellar/console/actions/runs/48261073240) failed 2026-12-09 08:27Z on its own page-cap contract (the burst window held 1082 runs against the 10-page cap); the finding #25592 was filed 32 minutes later by a scanner lane reading the Actions page, not by any detector |
-| `pr-sla-monitor.yml` | 2026-12-08 | run [48284338828](https://github.com/kubestellar/console/actions/runs/48284338828) failed 2026-12-09 10:45Z, its only scheduled run, with a deterministic octokit bug (see below); no issue was ever filed. Corrected by #25604; first post-fix run [48528352141](https://github.com/kubestellar/console/actions/runs/48528352141) went green 2026-12-10 10:45Z |
-| `pr-triage-report.yml` | 2026-12-08 | carried the same octokit bug on 2 call sites (openIssues and breachIssues); both corrected by [#25604](https://github.com/kubestellar/console/pull/25604) on 2026-12-09, so its first cron (Monday 2026-12-14) is expected to run green, not to fail |
-| `adoption-metrics-ga4.yml` | 2026-12-08 | weekly (Monday 08:17 UTC); no failure detector since landing |
-| `issue-labels-allowlist-refresh.yml` | 2026-12-08 | weekly (Monday 04:17 UTC); no failure detector since landing |
-| `scheduled-workflow-liveness.yml` | 2026-12-07 | the patrol itself; if its own check step dies, no late-workflow issue files (the alert-watching-the-alert gap) |
-| `stellar-ga-criterion1-verify.yml` | 2026-12-08 | weekly (Thursday 03:41 UTC), workflow_dispatch-first; the first cron is 2026-12-10, and a failed evidence run would file nothing |
+| Workflow | Landed | Evidence at the 2026-12-09 measurement | Post-wiring state |
+|---|---|---|---|
+| `startup-failure-patrol.yml` | 2026-12-08 | run [48261073240](https://github.com/kubestellar/console/actions/runs/48261073240) failed 2026-12-09 08:27Z on its own page-cap contract (the burst window held 1082 runs against the 10-page cap); the finding #25592 was filed 32 minutes later by a scanner lane reading the Actions page, not by any detector | in the catch-all since #25607; no failed run since the wiring (the 2026-12-10 08:28Z slot succeeded after the slice-walk fix for the 1000-item enumeration ceiling), so the catch-all leg is wired but not yet exercised by a real patrol failure |
+| `pr-sla-monitor.yml` | 2026-12-08 | run [48284338828](https://github.com/kubestellar/console/actions/runs/48284338828) failed 2026-12-09 10:45Z, its only scheduled run, with a deterministic octokit bug (see below); no issue was ever filed | corrected by #25604; first post-fix run [48528352141](https://github.com/kubestellar/console/actions/runs/48528352141) went green 2026-12-10 10:45Z; in the catch-all since #25607 |
+| `pr-triage-report.yml` | 2026-12-08 | carried the same octokit bug on 2 call sites (openIssues and breachIssues); no issue was ever filed | both call sites corrected by [#25604](https://github.com/kubestellar/console/pull/25604) on 2026-12-09, so its first cron (Monday 2026-12-14) is expected to run green, not to fail; in the catch-all since #25607 |
+| `adoption-metrics-ga4.yml` | 2026-12-08 | weekly (Monday 08:17 UTC); no failure detector at the measurement | in the catch-all since #25607; zero runs so far (registered 2026-12-08 20:25Z, first cron Monday 2026-12-14 08:17 UTC) |
+| `issue-labels-allowlist-refresh.yml` | 2026-12-08 | weekly (Monday 04:17 UTC); no failure detector at the measurement | in the catch-all since #25607; zero runs so far (registered 2026-12-08 21:00Z, first cron Monday 2026-12-14 04:17 UTC) |
+| `scheduled-workflow-liveness.yml` | 2026-12-07 | the patrol itself; if its own check step dies, no late-workflow issue files (the alert-watching-the-alert gap) | in the catch-all since #25607, so its own failed runs now file through workflow-failure-issue.yml exactly like every other watched workflow |
+| `stellar-ga-criterion1-verify.yml` | 2026-12-08 | weekly (Thursday 03:41 UTC), workflow_dispatch-first; the first cron is 2026-12-10, and a failed evidence run would have filed nothing | in the catch-all since #25607; the first cron (2026-12-10 03:49:57Z, run [48467342116](https://github.com/kubestellar/console/actions/runs/48467342116)) failed at `Set up job` on the setup-node pin typo and DID file [#25649](https://github.com/kubestellar/console/issues/25649) through the catch-all - the wiring's first live proof; the pin was corrected by [#25650](https://github.com/kubestellar/console/pull/25650) (merged 06:05:40Z), so the next slot (Thursday 2026-12-17 03:41 UTC, or an owner dispatch) is expected to run green |
 
 The `pr-sla-monitor.yml` root cause (verified by replaying the exact
 call): its script called
