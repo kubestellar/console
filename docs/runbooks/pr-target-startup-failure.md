@@ -172,17 +172,20 @@ all-clear comment the tracker's close condition waits for — the patrol
 deliberately does not close the issue itself, so ending an incident
 stays a human act. The search-then-reduce dedup block the five
 alerting workflow sites pasted inline (this workflow's own two sites
-included) is also extracted once into a tested `select-tracker` mode
+included) is extracted once into a tested `select-tracker` mode
 of the patrol script (issue #25598, the accepted
 console-marketplace#1245 class) — a multi-match reduces to the oldest
 open tracker and warns in the run log naming every match, and a dead
 or unparseable dedup query exits 1 rather than reading as
-no-open-issue — but the mode is landed, not yet wired: no workflow
-invokes it at this head (the rewiring is specced on #25598 for a
-workflows-capable lane), so every site, including both of this
-patrol's, still runs the inline block until that follow-up lands. A
-failed query reds the patrol's own job rather than reporting a false
-all-clear. A cap-exhausted walk (the 30-page x
+no-open-issue. The mode is wired: every site the five-site census
+named (workflow-failure-issue.yml's check, main-broken.yml's incident
+check, scheduled-workflow-liveness.yml's liveness check, and both of
+this patrol's sites) invokes `startup-failure-patrol.mjs
+select-tracker` instead of the inline block, and the copy-identity
+drift gate beside it (`scripts/check_workflow_inline_drift.py`,
+warning-only) reports a new pasted copy as a `::warning::` in
+build-gate. A failed query reds the patrol's own job rather than
+reporting a false all-clear. A cap-exhausted walk (the 30-page x
 100-run per-slice pagination cap cannot cover a slice) is also fatal,
 never silent: the script compares the fetched total against the API's
 own `total_count` for the same window query and exits 1 naming both

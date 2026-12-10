@@ -77,26 +77,24 @@ jobs:
        (github.event.workflow_run.name == 'Build and Deploy KC' &&
         github.event.workflow_run.head_branch == 'main'))
     steps:
+      # The dedup selection now runs the patrol's select-tracker mode
+      # (issue #25598), so the job needs the tree - this workflow_run
+      # job never had a checkout (the inline block only needed gh).
+      - name: Check out the repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check for existing open issue
         id: check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
           WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+          SEARCH_TITLE: "Workflow failure: ${{ github.event.workflow_run.name }}"
         run: |
-          LABEL="workflow-failure"
-          SEARCH_TITLE="Workflow failure: ${WORKFLOW_NAME}"
-          export SEARCH_TITLE
-
-          # Search for an existing open issue with matching title and label
-          EXISTING=$(gh issue list \
-            --repo "$REPOSITORY" \
-            --state open \
-            --label "$LABEL" \
-            --search "in:title \"${SEARCH_TITLE}\"" \
-            --json number,title \
-            --jq '.[] | select(.title == env.SEARCH_TITLE) | .number' \
-          )
+          # Dedup selection is the patrol's tested select-tracker mode
+          # (issue #25598): number on stdout, multi-match warning on
+          # stderr, exit 1 on a dead query so a broken dedup never
+          # reads as no-open-issue.
+          EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
 
           if [ -n "$EXISTING" ]; then
             echo "exists=true" >> "$GITHUB_OUTPUT"

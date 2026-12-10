@@ -102,9 +102,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
-        # Dedup against the stable title below with the same
-        # search-then-select shape workflow-failure-issue.yml's check
-        # step uses, so repeated patrol runs during one burst comment
+        # Dedup against the stable title below through the patrol's
+        # own tested select-tracker mode (issue #25598) - the same
+        # extraction workflow-failure-issue.yml's check step now
+        # invokes - so repeated patrol runs during one burst comment
         # one issue instead of filing one per day. Deliberately widened
         # beyond run_count != '0' (always() on a successful list step):
         # the clean-window resolution step below needs to know whether
@@ -113,18 +114,7 @@ jobs:
         # AND a patrol window reports a clean pass" — gets its second
         # half's detector.
         run: |
-          LABEL="workflow-failure"
-          SEARCH_TITLE="Workflow failure: pull_request_target startup_failure burst"
-          export SEARCH_TITLE
-
-          EXISTING=$(gh issue list \
-            --repo "$REPOSITORY" \
-            --state open \
-            --label "$LABEL" \
-            --search "in:title \"${SEARCH_TITLE}\"" \
-            --json number,title \
-            --jq '.[] | select(.title == env.SEARCH_TITLE) | .number' \
-          )
+          EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
 
           if [ -n "$EXISTING" ]; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
@@ -197,7 +187,7 @@ jobs:
         # clean pass", the runbook's Recovery section): the burst steps
         # above fire only while the burst runs, so on a clean window the
         # open tracker would otherwise wait forever for the all-clear
-        # its own close condition names. Reuses the same dedup search
+        # its own close condition names. Reuses the same dedup mode
         # the check step uses so a clean window finds the open tracker
         # before commenting. Body rendering delegated to the tested
         # clean-window-body mode. The mode deliberately does not close
@@ -209,18 +199,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
           PATROL_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SEARCH_TITLE: "Workflow failure: pull_request_target startup_failure burst"
         run: |
-          LABEL="workflow-failure"
-          SEARCH_TITLE="Workflow failure: pull_request_target startup_failure burst"
-          export SEARCH_TITLE
-          EXISTING=$(gh issue list \
-            --repo "$REPOSITORY" \
-            --state open \
-            --label "$LABEL" \
-            --search "in:title \"${SEARCH_TITLE}\"" \
-            --json number,title \
-            --jq '.[] | select(.title == env.SEARCH_TITLE) | .number' \
-          )
+          EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
           if [ -n "$EXISTING" ]; then
             BODY_FILE="$GITHUB_WORKSPACE/clean-window-comment.md"
             node scripts/startup-failure-patrol.mjs clean-window-body > "$BODY_FILE"

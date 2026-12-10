@@ -92,23 +92,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
-        # Dedup against the stable title below with the same
-        # search-then-select shape workflow-failure-issue.yml's check
-        # step uses, so a persistent outage comments on one issue
+          SEARCH_TITLE: Scheduled workflows not running (liveness)
+        # Dedup against the stable title above through the patrol's
+        # tested select-tracker mode (issue #25598) - the same
+        # extraction workflow-failure-issue.yml's check step now
+        # invokes - so a persistent outage comments on one issue
         # instead of filing one per day.
         run: |
-          LABEL="workflow-failure"
-          SEARCH_TITLE="Scheduled workflows not running (liveness)"
-          export SEARCH_TITLE
-
-          EXISTING=$(gh issue list \
-            --repo "$REPOSITORY" \
-            --state open \
-            --label "$LABEL" \
-            --search "in:title \"${SEARCH_TITLE}\"" \
-            --json number,title \
-            --jq '.[] | select(.title == env.SEARCH_TITLE) | .number' \
-          )
+          EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
 
           if [ -n "$EXISTING" ]; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
