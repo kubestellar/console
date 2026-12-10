@@ -1,7 +1,7 @@
 # KubeStellar Console - Complete Inventory
 
-Last Updated: 2026-12-05  
-Last Verified: 2026-12-05 (source-driven recount; every number below names the file it is derived from)
+Last Updated: 2026-12-10  
+Last Verified: 2026-12-10 (source-driven recount; every number below names the file it is derived from)
 
 > **How to verify these counts**: each section names its mechanical source.  
 > Card types: `web/src/components/cards/card-registry-manifest.json` (the checked-in contract kept in sync by `cardRegistryManifest.test.ts`).  
@@ -14,12 +14,12 @@ Last Verified: 2026-12-05 (source-driven recount; every number below names the f
 | Category | Count | Source |
 |----------|-------|--------|
 | Dashboard Configs | 59 (1 main + 58 dedicated) | `web/src/config/dashboards/index.ts` |
-| Named Routes (titled) | 74 | `web/src/routes/routeTitles.ts` |
-| Route Constants | 96 | `web/src/config/routes.ts` |
+| Named Routes (titled) | 75 | `web/src/routes/routeTitles.ts` |
+| Route Constants | 97 | `web/src/config/routes.ts` |
 | Card Types | 356 | `web/src/components/cards/card-registry-manifest.json` |
 | Drill-Down Views | 31 | `web/src/components/drilldown/views/` (one file per `*DrillDown` view) |
 | Drill-Down Actions | 46 | `web/src/hooks/useDrillDown.actions.ts` |
-| Cards with Drill-Down wired | 53 | non-test card files importing `useDrillDownActions` |
+| Cards with Drill-Down wired | 55 | non-test card files importing `useDrillDownActions` |
 | Stat Block Registry entries | 25 | `web/src/components/ui/StatsBlockDefinitions.ts` |
 | Dashboard stats types | 25 | `web/src/components/ui/StatsBlockDefinitions.ts` |
 | Cards with Demo Data | 44 | per-domain `demoDataCards` sets in `cardRegistry.*.ts` |
@@ -147,8 +147,8 @@ Source: `web/src/components/ui/StatsBlockDefinitions.ts`. Every stat block id us
 
 ## 4. Routes
 
-- 96 route constants in `web/src/config/routes.ts` (`ROUTES.*`).
-- 74 of them carry browser-tab/GA4 titles in `web/src/routes/routeTitles.ts` (`ROUTE_TITLES`).
+- 97 route constants in `web/src/config/routes.ts` (`ROUTES.*`).
+- 75 of them carry browser-tab/GA4 titles in `web/src/routes/routeTitles.ts` (`ROUTE_TITLES`).
 - Route tree: `web/src/routes/AppRoutes.tsx` (LightweightShell landing pages, the Layout-hosted dashboard routes, and the `/enterprise/*` compliance portal).
 
 ---
@@ -205,9 +205,9 @@ Source: `web/src/hooks/useDrillDown.actions.ts` (`useDrillDownActions()`). The p
 
 ---
 
-## 7. Cards with Drill-Down (53 wired)
+## 7. Cards with Drill-Down (55 wired)
 
-53 distinct cards import `useDrillDownActions` (non-test files under `web/src/components/cards/`). Spot list of long-standing ones: AppStatus, ArgoCDApplications, ClusterComparison, ClusterCosts, ClusterFocus, ClusterLocations, ComputeOverview, DeploymentIssues, DeploymentProgress, DeploymentStatus, EventStream, GPUInventory, GPUNamespaceAllocations, GPUOverview, GPUStatus, GPUWorkloads, HelmHistory, HelmReleaseStatus, HelmValuesDiff, KubecostOverview, KustomizationStatus, KyvernoPolicies, NamespaceEvents, NamespaceMonitor, NamespaceOverview, NamespaceRBAC, NetworkOverview, OpenCostOverview, OperatorStatus, OperatorSubscriptions, OverlayComparison, PodIssues, ProactiveGPUNodeHealthMonitor, ResourceCapacity, ResourceUsage, SecurityIssues, ServiceStatus, TopPods, TrestleScan, UpgradeStatus, UserManagement — plus newer suite cards (buildpacks-status, change_timeline, cilium_status, cluster-resource-tree, console-missions, cubefs_status, harbor_status, jaeger_status, kyverno, trestlescan).
+55 non-test card files under `web/src/components/cards/` import `useDrillDownActions` (42 flat card files plus 13 suite files: buildpacks-status, change_timeline, cilium_status, cluster-resource-tree, cubefs_status, harbor_status, jaeger_status; the console-missions suite has 4 wired cards - ConsoleHealthCheckCard, ConsoleIssuesCard, ConsoleKubeconfigAuditCard, ConsoleOfflineDetectionCard; the kyverno suite has a second wired file beyond KyvernoPolicies (KyvernoDetailModal), as does trestlescan (TrestleScanProfiles)). Spot list of long-standing ones: AppStatus, ArgoCDApplications, ClusterComparison, ClusterCosts, ClusterFocus, ClusterLocations, ComputeOverview, DeploymentIssues, DeploymentProgress, DeploymentStatus, EventStream, GPUInventory, GPUNamespaceAllocations, GPUOverview, GPUStatus, GPUWorkloads, HelmHistory, HelmReleaseStatus, HelmValuesDiff, KubecostOverview, KustomizationStatus, KyvernoPolicies, NamespaceEvents, NamespaceMonitor, NamespaceOverview, NamespaceRBAC, NetworkOverview, OpenCostOverview, OperatorStatus, OperatorSubscriptions, OverlayComparison, PodIssues, ProactiveGPUNodeHealthMonitor, ResourceCapacity, ResourceUsage, SecurityIssues, ServiceStatus, TopPods, TrestleScan, UpgradeStatus, UserManagement.
 
 ---
 
