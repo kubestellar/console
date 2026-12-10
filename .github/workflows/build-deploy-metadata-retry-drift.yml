@@ -1,0 +1,52 @@
+name: Build Deploy Metadata Retry Drift
+
+# Drift gate for the docker/metadata-action retry ladders in
+# .github/workflows/build-deploy.yml (console#25659): main push run
+# #48496228666 failed the arm64 leg of the build job at the
+# "Extract metadata" step with a bare "Server Error" (GitHub API 5xx
+# inside docker/metadata-action) while the amd64 twin on the same
+# commit succeeded - no build step ever ran. The suite pins the
+# continue-on-error first attempt, the backoff, the gated second
+# attempt with the same pinned action SHA, the hard-fail when both
+# attempts fail, and the label fallback chain in the build steps.
+#
+# Same wiring model as build-deploy-crash-evidence-drift.yml: the
+# suite runs on the paths that can move either side of what it pins.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-deploy.yml'
+      - '.github/workflows/build-deploy-metadata-retry-drift.yml'
+      - 'docs/runbooks/build-deploy-metadata-retry.md'
+      - 'docs/runbooks/README.md'
+      - 'docs/README.md'
+      - 'scripts/__tests__/build-deploy-metadata-retry-drift.test.sh'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-deploy.yml'
+      - '.github/workflows/build-deploy-metadata-retry-drift.yml'
+      - 'docs/runbooks/build-deploy-metadata-retry.md'
+      - 'docs/runbooks/README.md'
+      - 'docs/README.md'
+      - 'scripts/__tests__/build-deploy-metadata-retry-drift.test.sh'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  metadata-retry-drift:
+    name: build-deploy metadata extraction retries
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build-deploy metadata retry drift suite
+        run: bash scripts/__tests__/build-deploy-metadata-retry-drift.test.sh

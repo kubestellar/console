@@ -107,12 +107,39 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # The metadata action resolves tags through the GitHub API and can
+      # fail with a bare "Server Error" (GitHub 5xx) on one leg of the
+      # matrix while its twin on the same commit succeeds — run
+      # #48496228666 (issue #25659) lost the arm64 leg this way 25s in,
+      # before any build step ran. Same retry shape as the build steps
+      # below: one re-attempt after a short backoff, then fail for real.
       - name: Extract metadata
-        id: meta
+        id: meta1
+        continue-on-error: true
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+
+      - name: Back off before metadata retry
+        if: steps.meta1.outcome == 'failure'
+        run: |
+          echo "::warning::Metadata extraction failed (likely a transient GitHub API 5xx, see run #48496228666); retrying in 30s"
+          sleep 30
+
+      - name: Extract metadata (attempt 2/2)
+        id: meta
+        if: steps.meta1.outcome == 'failure'
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+
+      - name: Fail on metadata extraction failure
+        if: steps.meta1.outcome == 'failure' && steps.meta.outcome == 'failure'
+        run: |
+          echo "::error::Metadata extraction failed twice (GitHub API 5xx, see run #48496228666 / issue #25659)"
+          exit 1
 
       # Retry up to 3 attempts: anonymous pulls from public.ecr.aws can hit
       # 429 Too Many Requests on shared runner IPs. Backoff is 90s then 180s,
@@ -125,7 +152,7 @@ jobs:
         with:
           context: .
           platforms: ${{ matrix.platform }}
-          labels: ${{ steps.meta.outputs.labels }}
+          labels: ${{ steps.meta1.outputs.labels || steps.meta.outputs.labels }}
           build-args: |
             APP_VERSION=main-${{ github.sha }}
             COMMIT_HASH=${{ github.sha }}
@@ -154,7 +181,7 @@ jobs:
         with:
           context: .
           platforms: ${{ matrix.platform }}
-          labels: ${{ steps.meta.outputs.labels }}
+          labels: ${{ steps.meta1.outputs.labels || steps.meta.outputs.labels }}
           build-args: |
             APP_VERSION=main-${{ github.sha }}
             COMMIT_HASH=${{ github.sha }}
@@ -182,7 +209,7 @@ jobs:
         with:
           context: .
           platforms: ${{ matrix.platform }}
-          labels: ${{ steps.meta.outputs.labels }}
+          labels: ${{ steps.meta1.outputs.labels || steps.meta.outputs.labels }}
           build-args: |
             APP_VERSION=main-${{ github.sha }}
             COMMIT_HASH=${{ github.sha }}
@@ -245,8 +272,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Same transient GitHub API 5xx guard as the build job's metadata
+      # step (run #48496228666, issue #25659): one re-attempt, then fail
+      # for real so the failure stays attributable to this step.
       - name: Extract metadata
-        id: meta
+        id: meta1
+        continue-on-error: true
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: |
@@ -260,6 +291,35 @@ jobs:
             # diverged from both the stable and nightly release channels.
             # :latest is owned by release.yml's manifest step, which moves
             # it only on non-prerelease (weekly/manual stable) releases.
+
+      - name: Back off before metadata retry
+        if: steps.meta1.outcome == 'failure'
+        run: |
+          echo "::warning::Metadata extraction failed (likely a transient GitHub API 5xx, see run #48496228666); retrying in 30s"
+          sleep 30
+
+      - name: Extract metadata (attempt 2/2)
+        id: meta
+        if: steps.meta1.outcome == 'failure'
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=,format=long
+            # No :latest on default-branch pushes (console#25244): a raw
+            # main push is never gated by a release test suite, so serving
+            # it as :latest gave unpinned pulls an untested build that
+            # diverged from both the stable and nightly release channels.
+            # :latest is owned by release.yml's manifest step, which moves
+            # it only on non-prerelease (weekly/manual stable) releases.
+
+      - name: Fail on metadata extraction failure
+        if: steps.meta1.outcome == 'failure' && steps.meta.outcome == 'failure'
+        run: |
+          echo "::error::Metadata extraction failed twice (GitHub API 5xx, see run #48496228666 / issue #25659)"
+          exit 1
 
       - name: Create manifest list and push
         working-directory: ${{ runner.temp }}/digests
