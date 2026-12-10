@@ -186,10 +186,15 @@ truncated window - the red was the contract working, not the patrol
 broken. The cap was raised to 30 pages and the over-ceiling slice walk
 landed the same day, so the burst-size that red the first run is now
 walkable (MAX_SLICES=24 slices x 30 pages x 100 runs = 72,000 runs
-before the exhausted-slice contract fires). On a clean window it posts the
-all-clear comment the tracker's close condition waits for — the patrol
-deliberately does not close the issue itself, so ending an incident
-stays a human act. The search-then-reduce dedup block the five
+before the exhausted-slice contract fires). `list-runs` drops runs created
+before the repository Actions policy that allows `pull_request_target`
+was created (read from `repos/<owner>/<repo>/actions/policies`, falling
+back to the `POLICY_CUTOFF` override and then a recorded activation
+instant), so a resolved burst's pre-fix history can never count as
+current evidence and re-file a settled issue (the 2026-12-10 re-filing of
+five repositories). On a clean window it posts the all-clear comment the
+tracker's close condition waits for and closes the tracker, with that
+comment recorded as the evidence. The search-then-reduce dedup block the five
 alerting workflow sites pasted inline (this workflow's own two sites
 included) is extracted once into a tested `select-tracker` mode
 of the patrol script (issue #25598, the accepted

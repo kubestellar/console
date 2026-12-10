@@ -74,14 +74,24 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
+          # The configurable cutoff override: unset by default, so
+          # list-runs derives the cutoff from this repository's Actions
+          # policy created_at. Set the repository variable
+          # STARTUP_PATROL_POLICY_CUTOFF (ISO-8601) only if the policy
+          # lookup is unavailable and the built-in default is wrong.
+          POLICY_CUTOFF: ${{ vars.STARTUP_PATROL_POLICY_CUTOFF }}
         # Delegated to the tested list-runs mode of
         # scripts/startup-failure-patrol.mjs (pinned by
         # scripts/__tests__/startup-failure-patrol.test.mjs): queries the
         # Actions API with a server-side --jq projection (the raw
         # 2026-12-04/05 burst page exceeded the 1 MiB default
         # maxBuffer), filters to the burst class (event
-        # pull_request_target) and the 26-hour lookback, and prints one
-        # TSV line per run: <run-id>\t<workflow-name>\t<created-at>\t<branch>.
+        # pull_request_target) and the 26-hour lookback, drops runs
+        # created before the repository policy that allows
+        # pull_request_target was created (settled history, via
+        # `gh api repos/<owner>/<repo>/actions/policies` created_at,
+        # falling back to POLICY_CUTOFF), and prints one TSV line per
+        # run: <run-id>\t<workflow-name>\t<created-at>\t<branch>.
         # Prints nothing (exit 0) when the window is clean. Exits 1 on a
         # failed query so a dead patrol fails the job instead of
         # reporting a false all-clear.
@@ -181,7 +191,7 @@ jobs:
           rm -f "$BODY_FILE"
           echo "PATROL_ACTION=issue" >> "$GITHUB_ENV"
 
-      - name: Comment clean window on open tracker
+      - name: Close open tracker on a clean window
         # The resolution half of the burst-tracking issue's close
         # condition ("the burst clears and a patrol window reports a
         # clean pass", the runbook's Recovery section): the burst steps
@@ -189,11 +199,12 @@ jobs:
         # open tracker would otherwise wait forever for the all-clear
         # its own close condition names. Reuses the same dedup mode
         # the check step uses so a clean window finds the open tracker
-        # before commenting. Body rendering delegated to the tested
-        # clean-window-body mode. The mode deliberately does not close
-        # the issue: ending an incident stays a human act, so a
-        # maintainer closes the tracker with that comment as the
-        # evidence.
+        # before resolving it. Body rendering delegated to the tested
+        # clean-window-body mode. On a clean window the patrol posts
+        # that all-clear and closes the tracker (the recurring-report
+        # generators' dedupe-and-close convention): the close is only
+        # reached here, with the evidence comment recorded, and a later
+        # burst files or comments as usual.
         if: steps.list.outputs.run_count == '0'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -206,6 +217,7 @@ jobs:
             BODY_FILE="$GITHUB_WORKSPACE/clean-window-comment.md"
             node scripts/startup-failure-patrol.mjs clean-window-body > "$BODY_FILE"
             gh issue comment "$EXISTING" --repo "$REPOSITORY" --body-file "$BODY_FILE"
+            gh issue close "$EXISTING" --repo "$REPOSITORY" --reason completed
             rm -f "$BODY_FILE"
             echo "PATROL_ACTION=clean_window" >> "$GITHUB_ENV"
           else

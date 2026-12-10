@@ -57,6 +57,12 @@ import {
   ENUMERATION_ITEM_LIMIT,
   windowSlices,
   BODY_BYTE_BUDGET,
+  buildPoliciesUrl,
+  parsePolicyList,
+  policyAllowsEvent,
+  resolvePolicyCutoffMs,
+  filterRunsAfterCutoff,
+  DEFAULT_POLICY_CUTOFF_ISO,
 } from '../lib/startup-failure-patrol.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -276,7 +282,9 @@ test('renderCleanWindowBody names the close condition and the runbook', () => {
   assert.match(body, /## Clean window: pull_request_target startup_failure burst/)
   assert.match(body, /\*\*zero\*\* `pull_request_target` workflow runs/)
   assert.match(body, /close condition this issue was waiting on/)
-  assert.match(body, /deliberately does not close it itself/)
+  // Recovery closes the tracker (the recurring-report convention), with
+  // this comment as the recorded evidence.
+  assert.match(body, /closes the issue with this comment as the recorded evidence/)
   assert.match(body, /26-hour lookback/)
 })
 
@@ -335,10 +343,19 @@ test('buildPatrolSummaryRecord: bounded keys, run_count stays a string', () => {
  *
  * A request beyond the scripted pages fails so a query-shape change
  * in the CLI is caught as a failed query, not silently satisfied.
+ * The Actions-policy endpoints (`.../actions/policies` and
+ * `.../actions/policies/<id>`) are served from `policy` so every
+ * list-runs case exercises the real cutoff lookup rather than a
+ * fallback: the default policy allows pull_request_target from
+ * 2026-01-01, older than every run fixture, so untouched cases keep
+ * their full windows. A case that pins an activation instant passes its
+ * own `policy`; `policy: null` makes the lookup fail so the
+ * POLICY_CUTOFF / default fallback is exercised.
  * @param {string} dir
  * @param {Array<string|{page: number, range: string, body: string}>} pages
+ * @param {{created_at?: string, allow?: boolean, enforcement?: string}|null} [policy]
  */
-function makeFakeGh(dir, pages) {
+function makeFakeGh(dir, pages, policy = undefined) {
   const gh = join(dir, 'gh')
   // Normalize to {page, range, body}: a bare string takes the next
   // sequential page number (the pre-range fixture's shape).
@@ -372,6 +389,57 @@ function makeFakeGh(dir, pages) {
       return `      if [[ "$page" -eq ${entry.page}${rangeGuard} ]]; then cat "${file}"; exit 0; fi`
     })
     .join('\n')
+  // The policy fixtures: a list response pointing at policy id 28092
+  // and that policy's detail. `policy` null = the lookup must fail
+  // (the fake gh exits 1 on the policies path) so the fallback arms are
+  // reachable.
+  const policyFixture =
+    policy === null
+      ? null
+      : {
+          created_at: (policy && policy.created_at) || '2026-01-01T00:00:00Z',
+          allow: policy === undefined || policy.allow !== false,
+          enforcement: (policy && policy.enforcement) || 'active',
+        }
+  const policyArms = policyFixture
+    ? [
+        '    repos/*/actions/policies/*)',
+        `      cat "${join(dir, 'policy-detail')}"; exit 0 ;;`,
+        '    repos/*/actions/policies)',
+        `      cat "${join(dir, 'policy-list')}"; exit 0 ;;`,
+      ]
+    : [
+        '    repos/*/actions/policies*)',
+        '      echo "fake gh: policy lookup unavailable" >&2',
+        '      exit 1 ;;',
+      ]
+  if (policyFixture) {
+    writeFileSync(
+      join(dir, 'policy-list'),
+      JSON.stringify({
+        total_count: 1,
+        policies: [{ id: 28092, created_at: policyFixture.created_at, enforcement: policyFixture.enforcement }],
+      }),
+    )
+    writeFileSync(
+      join(dir, 'policy-detail'),
+      JSON.stringify({
+        id: 28092,
+        created_at: policyFixture.created_at,
+        enforcement: policyFixture.enforcement,
+        rules: [
+          {
+            type: 'restrict_action_events',
+            parameters: {
+              allowed_events: policyFixture.allow
+                ? ['issues', 'pull_request_target', 'workflow_dispatch']
+                : ['issues', 'workflow_dispatch'],
+            },
+          },
+        ],
+      }),
+    )
+  }
   writeFileSync(
     gh,
     [
@@ -379,6 +447,7 @@ function makeFakeGh(dir, pages) {
       'set -u',
       'for arg in "$@"; do',
       '  case "$arg" in',
+      ...policyArms,
       '    repos/*/actions/runs*)',
       '      page=1',
       '      case "$arg" in',
@@ -1492,4 +1561,217 @@ test('CLI select-tracker: LABEL override reaches the query argv', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+// ── 11. Policy-activation cutoff (the 2026-12-10 re-filing fix) ────────────
+//
+// On 2026-12-10 the patrol re-filed a settled burst in five repos: the
+// 26-hour lookback still held runs created 15:01-15:14Z on 2026-12-09,
+// before the repository policy that allows pull_request_target was
+// created at 15:27Z. The cutoff below drops those runs so the burst
+// gate carries "at least one post-policy startup_failure" by
+// construction, and the workflow's existing open-tracker dedupe handles
+// repeats. These cases pin (a) pre-policy-only windows file nothing,
+// (b) an open tracker is commented on/closed rather than duplicated,
+// and (c) a genuine post-policy run still files.
+
+const POLICY_NOW = new Date('2026-12-10T08:30:00Z')
+const POLICY_ACTIVATED = '2026-12-09T15:27:20Z'
+
+function policyDetail(createdAt, { allow = true, enforcement = 'active' } = {}) {
+  return {
+    id: 28092,
+    created_at: createdAt,
+    enforcement,
+    rules: [
+      {
+        type: 'restrict_action_events',
+        parameters: {
+          allowed_events: allow ? ['issues', 'pull_request_target'] : ['issues'],
+        },
+      },
+    ],
+  }
+}
+
+test('buildPoliciesUrl/buildPolicyUrl name the policy list and detail endpoints', () => {
+  assert.equal(buildPoliciesUrl('kubestellar/console'), 'repos/kubestellar/console/actions/policies')
+  assert.equal(
+    buildPoliciesUrl('kubestellar/console') + '/28092',
+    'repos/kubestellar/console/actions/policies/28092',
+  )
+})
+
+test('parsePolicyList keeps id/created_at/enforcement and throws on a malformed response', () => {
+  const list = parsePolicyList(
+    JSON.stringify({
+      total_count: 1,
+      policies: [{ id: 28092, created_at: POLICY_ACTIVATED, enforcement: 'active' }],
+    }),
+  )
+  assert.deepEqual(list, [{ id: 28092, created_at: POLICY_ACTIVATED, enforcement: 'active' }])
+  assert.throws(() => parsePolicyList('not json'))
+  assert.throws(() => parsePolicyList(JSON.stringify({ total_count: 0 })))
+})
+
+test('policyAllowsEvent: only an allow-list naming the event permits it', () => {
+  assert.equal(policyAllowsEvent(policyDetail(POLICY_ACTIVATED)), true)
+  assert.equal(policyAllowsEvent(policyDetail(POLICY_ACTIVATED, { allow: false })), false)
+  assert.equal(policyAllowsEvent({ rules: [{ type: 'other', parameters: {} }] }), false)
+  assert.equal(policyAllowsEvent(null), false)
+})
+
+test('resolvePolicyCutoffMs: the EARLIEST active enabling policy sets the cutoff', () => {
+  const ms = resolvePolicyCutoffMs([
+    policyDetail('2026-12-09T16:00:00Z'),
+    policyDetail(POLICY_ACTIVATED),
+  ])
+  assert.equal(ms, Date.parse(POLICY_ACTIVATED))
+  // A disallowing or inactive policy contributes nothing.
+  assert.equal(resolvePolicyCutoffMs([policyDetail(POLICY_ACTIVATED, { allow: false })]), null)
+  assert.equal(resolvePolicyCutoffMs([policyDetail(POLICY_ACTIVATED, { enforcement: 'disabled' })]), null)
+  assert.equal(resolvePolicyCutoffMs([]), null)
+  assert.equal(resolvePolicyCutoffMs(null), null)
+})
+
+test('filterRunsAfterCutoff drops settled history, keeps post-policy runs and markers', () => {
+  const tsv =
+    '# window_total 3\n# page_runs 3\n' +
+    '1\tHold Issue Guard\t2026-12-09T15:01:24Z\tbr\n' +
+    '2\tHold Issue Guard\t2026-12-09T15:27:20Z\tbr\n' +
+    '3\tGreetings\t2026-12-09T16:00:00Z\tbr\n' +
+    '4\tGreetings\tnot-a-date\tbr\n'
+  const out = filterRunsAfterCutoff(tsv, Date.parse(POLICY_ACTIVATED))
+  const lines = out.trim().split('\n')
+  // Markers pass through; the exact-cutoff run is kept; the malformed
+  // timestamp cannot be shown post-policy, so it is dropped.
+  assert.ok(lines.includes('# window_total 3'))
+  assert.ok(lines.includes('# page_runs 3'))
+  assert.ok(!out.includes('\t2026-12-09T15:01:24Z\t'))
+  assert.ok(out.includes('\t2026-12-09T15:27:20Z\t'))
+  assert.ok(out.includes('\t2026-12-09T16:00:00Z\t'))
+  assert.ok(!out.includes('not-a-date'))
+})
+
+// A one-page window fixture: the whole-window probe and the page walk
+// both read page 1, and the marker counts keep the walk's completeness
+// check satisfied.
+function onePage(runs) {
+  return [`# window_total ${runs.length}`, `# page_runs ${runs.length}`, ...runs].join('\n') + '\n'
+}
+
+test('CLI list-runs: runs entirely before the policy activation file no issue (a)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cutoff-'))
+  try {
+    const page = onePage([
+      '48333781976\tHold Issue Guard\t2026-12-09T15:14:28Z\tops/dec9',
+      '48331261922\tHold Issue Guard\t2026-12-09T15:02:28Z\tscanner/fix-25602',
+    ])
+    const { gh } = makeFakeGh(dir, [page], { created_at: POLICY_ACTIVATED })
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: POLICY_NOW.toISOString(),
+    })
+    assert.equal(r.code, 0, r.out)
+    // Empty stdout => run_count 0 => the workflow's clean-window path,
+    // never an issue: the settled history must not count toward a burst.
+    assert.equal(r.out.trim(), '')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI list-runs: a genuine post-policy startup_failure still files (c)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cutoff-'))
+  try {
+    const page = onePage([
+      '1\tHold Issue Guard\t2026-12-09T15:01:24Z\tbr-old',
+      '2\tGreetings\t2026-12-09T16:00:00Z\tbr-new',
+    ])
+    const { gh } = makeFakeGh(dir, [page], { created_at: POLICY_ACTIVATED })
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: POLICY_NOW.toISOString(),
+    })
+    assert.equal(r.code, 0, r.out)
+    const lines = r.out.trim().split('\n').filter(Boolean)
+    assert.equal(lines.length, 1)
+    assert.match(lines[0], /^2\tGreetings\t2026-12-09T16:00:00Z\tbr-new$/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI list-runs: an unreadable policy endpoint falls back to POLICY_CUTOFF', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cutoff-'))
+  try {
+    const page = onePage(['1\tHold Issue Guard\t2026-12-09T15:01:24Z\tbr-old'])
+    const { gh } = makeFakeGh(dir, [page], null)
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: POLICY_NOW.toISOString(),
+      POLICY_CUTOFF: POLICY_ACTIVATED,
+    })
+    assert.equal(r.code, 0, r.out)
+    // No TSV run line survives the fallback cutoff (runCli concatenates
+    // stderr, where the loud fallback warning lives).
+    assert.ok(!r.out.includes('\t2026-12-09T15:01:24Z\t'))
+    // The fallback is loud: a silent one would hide a token change that
+    // pins the cutoff to the built-in default.
+    assert.match(r.out, /policy lookup failed/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI list-runs: with no policy and no override, the default cutoff still drops settled history', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cutoff-'))
+  try {
+    const page = onePage(['1\tHold Issue Guard\t2026-12-09T15:01:24Z\tbr-old'])
+    const { gh } = makeFakeGh(dir, [page], null)
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: POLICY_NOW.toISOString(),
+    })
+    assert.equal(r.code, 0, r.out)
+    assert.ok(!r.out.includes('\t2026-12-09T15:01:24Z\t'))
+    assert.ok(Number.isFinite(Date.parse(DEFAULT_POLICY_CUTOFF_ISO)))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI list-runs: a malformed POLICY_CUTOFF exits 1 instead of widening the window', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cutoff-'))
+  try {
+    const page = onePage(['1\tHold Issue Guard\t2026-12-09T15:01:24Z\tbr-old'])
+    const { gh } = makeFakeGh(dir, [page], null)
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: POLICY_NOW.toISOString(),
+      POLICY_CUTOFF: 'not-a-date',
+    })
+    assert.equal(r.code, 1, r.out)
+    assert.match(r.out, /invalid POLICY_CUTOFF 'not-a-date'/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the workflow dedupes an open tracker (comment) instead of filing, and closes it on a clean window (b)', () => {
+  const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
+  // The comment path is gated on an existing open tracker AND a burst;
+  // the open path on no tracker AND a burst: they are mutually
+  // exclusive, so a second patrol cannot file a duplicate.
+  assert.match(wf, /if: steps\.list\.outputs\.run_count != '0' && steps\.check\.outputs\.exists == 'true'/)
+  assert.match(wf, /if: steps\.list\.outputs\.run_count != '0' && steps\.check\.outputs\.exists == 'false'/)
+  // Recovery closes the tracker only on a clean window, after the
+  // evidence comment.
+  assert.match(wf, /gh issue close "\$EXISTING" --repo "\$REPOSITORY" --reason completed/)
+  assert.match(wf, /if: steps\.list\.outputs\.run_count == '0'/)
 })
