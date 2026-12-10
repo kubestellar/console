@@ -108,6 +108,25 @@ time in this repository. Do not treat the Dec-10 slot's non-zero count
 as a regression; treat a `startup_failure` run created after 2026-12-09
 15:27:52 UTC as one.
 
+**Resolved as predicted (recorded 2026-12-10).** The Dec-10 slot ran
+[green](https://github.com/kubestellar/console/actions/runs/48504943860)
+(08:28 UTC, run id 48504943860): its `PATROL_SUMMARY` reported
+`{"status":"burst","run_count":"219","action":"issue"}` - the 219 runs
+are all pre-fix (the window's oldest run is the last startup_failure
+48333781976 at 2026-12-09 15:14:28 UTC; the lookback reached back to
+Dec-9 06:13 UTC), and `action: issue` means the patrol found no open
+tracker under the stable title (the burst ended before the patrol's
+first scheduled run could file one) and opened
+[#25661](https://github.com/kubestellar/console/issues/25661)
+("Workflow failure: pull_request_target startup_failure burst") - the
+first tracker this patrol has ever filed in this repository, carrying
+the full 219-run table under the byte budget. Zero `startup_failure`
+runs were created after the 2026-12-09 15:27:52 UTC boundary, so the
+non-zero count is exactly the predicted lookback artifact, not a
+recurrence. What remains for the close contract is only the Dec-11
+08:13 UTC slot's clean-window all-clear comment on #25661 and the
+maintainer's close on that evidence.
+
 ## Why This Class Is Dangerous
 
 1. **The hold-label safety control is one of the dark workflows.** Hold Issue
