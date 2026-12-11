@@ -49,7 +49,6 @@ describe('AddClusterDialog', () => {
     // The dialog's public visibility prop is isOpen (the BaseModal/EmbedCodeDialog
     // convention #25027 established); rendering with the old `open` prop shape
     // must not mount the dialog.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { container } = render(<AddClusterDialog isOpen={false} onClose={() => {}} />)
     expect(container).toBeEmptyDOMElement()
   })
