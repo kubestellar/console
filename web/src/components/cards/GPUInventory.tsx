@@ -7,6 +7,7 @@ import { ClusterBadge } from '../ui/ClusterBadge'
 import { CardClusterFilter } from '../../lib/cards/CardComponents'
 import { CardControls } from '../ui/CardControls'
 import { Pagination } from '../ui/Pagination'
+import { StatGrid } from '../ui/StatGrid'
 import { Skeleton } from '../ui/Skeleton'
 import { useCardData, commonComparators } from '../../lib/cards/cardHooks'
 import { CardSearchInput } from '../../lib/cards/CardComponents'
@@ -133,11 +134,11 @@ export function GPUInventory({ config }: GPUInventoryProps) {
           <Skeleton variant="text" width={100} height={16} />
           <Skeleton variant="rounded" width={80} height={28} />
         </div>
-        <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 mb-4">
+        <StatGrid cols={3} gap={2} className="mb-4">
           {[1, 2, 3].map(i => (
             <Skeleton key={i} variant="rounded" height={50} />
           ))}
-        </div>
+        </StatGrid>
         <div className="space-y-2">
           {[1, 2, 3].map(i => (
             <Skeleton key={i} variant="rounded" height={70} />
@@ -225,7 +226,7 @@ export function GPUInventory({ config }: GPUInventoryProps) {
       />
 
       {/* Summary */}
-      <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 mb-4">
+      <StatGrid cols={3} gap={2} className="mb-4">
         <div className="p-2 rounded-lg bg-secondary/30 text-center">
           <p className="text-lg font-bold text-foreground">{stats.totalGPUs}</p>
           <p className="text-xs text-muted-foreground">{t('common:common.total')}</p>
@@ -238,7 +239,7 @@ export function GPUInventory({ config }: GPUInventoryProps) {
           <p className="text-lg font-bold text-green-400">{stats.availableGPUs}</p>
           <p className="text-xs text-muted-foreground">{t('common:common.available')}</p>
         </div>
-      </div>
+      </StatGrid>
 
       {/* Node list */}
       <div ref={containerRef} className="flex-1 space-y-2 overflow-y-auto" style={containerStyle}>
