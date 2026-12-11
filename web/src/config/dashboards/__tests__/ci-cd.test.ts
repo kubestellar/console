@@ -1,4 +1,4 @@
-import * as moduleExports from '../ci-cd'
+import { ciCdDashboardConfig } from '../ci-cd'
 import { registerDashboardConfigTest } from './dashboard-config-test-helpers'
 
-registerDashboardConfigTest('ci-cd', moduleExports)
+registerDashboardConfigTest('ci-cd', { ciCdDashboardConfig })

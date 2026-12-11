@@ -1,4 +1,4 @@
-import * as moduleExports from '../siem'
+import { siemDashboardConfig } from '../siem'
 import { registerDashboardConfigTest } from './dashboard-config-test-helpers'
 
-registerDashboardConfigTest('siem', moduleExports)
+registerDashboardConfigTest('siem', { siemDashboardConfig })
