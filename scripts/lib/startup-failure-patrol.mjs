@@ -855,6 +855,18 @@ export function patrolStatus(runCount) {
  * $GITHUB_STEP_SUMMARY table when that variable is set. `run_count`
  * stays a string so the literal `unknown` (a failed query) can never be
  * parsed as a clean `0` by anything reading the record numerically.
+ *
+ * The record carries TWO windows, because one patrol run measures two:
+ * the startup_failure burst window (`list-runs`, the `status` /
+ * `run_count` legs) and the run-that-never-starts window
+ * (`stuck-queued-count`, the "Check for stuck queued runs" step, issue
+ * #25720's wiring half #25732). The stuck legs are additive: a record
+ * from a caller that passes no stuck inputs (the pre-#25732 shape, and
+ * any sibling port that has not wired them yet) keeps its exact
+ * previous field set except `stuck_status`/`stuck_run_count`, which
+ * default to the literal `unknown` — never `clean`/`0` — so an absent
+ * measurement can never read as a measured clean window, the same
+ * polarity rule `run_count`'s `unknown` carries.
  * @param {object} options
  * @param {'pass'|'burst'|'query_error'} options.status - from
  *        {@link patrolStatus}
@@ -864,6 +876,12 @@ export function patrolStatus(runCount) {
  * @param {string} [options.action] - what the workflow did about the
  *        window ("none", "issue", "comment", "clean_window",
  *        "skipped"); defaults to "unknown"
+ * @param {'clean'|'stuck'|'query_error'} [options.stuckStatus] - from
+ *        {@link stuckQueuedStatus}; defaults to "unknown" (no stuck
+ *        measurement in this record)
+ * @param {string} [options.stuckRunCount] - the stuck window's
+ *        `run_count` output, or the literal "unknown"; defaults to
+ *        "unknown"
  * @returns {Record<string, string|number>} the bounded record
  */
 export function buildPatrolSummaryRecord({
@@ -871,11 +889,15 @@ export function buildPatrolSummaryRecord({
   runCount,
   lookbackHours = DEFAULT_LOOKBACK_HOURS,
   action = 'unknown',
+  stuckStatus = 'unknown',
+  stuckRunCount = 'unknown',
 } = {}) {
   return {
-    level: status === 'query_error' ? 'error' : 'info',
+    level: status === 'query_error' || stuckStatus === 'query_error' ? 'error' : 'info',
     status,
     run_count: String(runCount),
+    stuck_status: String(stuckStatus),
+    stuck_run_count: String(stuckRunCount),
     lookback_hours: lookbackHours,
     action,
   }
@@ -885,10 +907,15 @@ export function buildPatrolSummaryRecord({
  * The (label, record key) pairs the patrol's step-summary table
  * renders, in table order. Lives beside the record builder so the
  * in-process table the CLI appends cannot drift from the record.
+ * The stuck legs follow the burst legs they shadow, so the table reads
+ * burst window first, stuck window second — the same order the
+ * workflow's steps measure them in.
  */
 export const PATROL_SUMMARY_ROWS = [
   ['status', 'Status'],
   ['run_count', 'Runs in window'],
+  ['stuck_status', 'Stuck-queued status'],
+  ['stuck_run_count', 'Runs stuck queued'],
   ['lookback_hours', 'Lookback (h)'],
   ['action', 'Action'],
 ]

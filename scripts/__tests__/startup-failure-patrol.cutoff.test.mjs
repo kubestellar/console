@@ -40,7 +40,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync, rmSync, readFileSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { CLI, NOW, runCli, makeFakeGh } from './startup-failure-patrol.helpers.mjs'
+import { CLI, NOW, REPO_ROOT, runCli, makeFakeGh } from './startup-failure-patrol.helpers.mjs'
 import {
   parsePolicyList,
   policyAllowsEvent,
@@ -510,4 +510,54 @@ test('CLI: the unknown-mode message lists stuck-queued-count', () => {
   const r = runCli(['nonsense'], { REPOSITORY: 'kubestellar/console' })
   assert.equal(r.code, 1)
   assert.match(r.out, /stuck-queued-count/)
+})
+
+// ── 13. the stuck legs' workflow wiring (the #25697 recorded-broken-state
+// convention: the pin lands with the script half, the workflows-capable lane
+// flips the constant when it lands the env lines) ────────────────────────────
+
+test('the summary step binds the stuck legs once the workflow half lands (recorded-broken state, issue #25697 convention)', () => {
+  // The stuck-queued canary step (#25732, PR #25734) measures the
+  // stuck window, but its measurement reaches the outcome record only
+  // through the summary step's env: STUCK_STATUS and STUCK_RUN_COUNT.
+  // The script half of that wiring (the record fields, the vocabulary
+  // validation, the exit contract) landed with the stuck-legs record
+  // PR; the workflow half - two env lines - waits on a workflows-
+  // capable lane because this lane's token cannot push
+  // .github/workflows/**. Until it lands, every patrol run emits
+  // stuck_status: unknown, which is the correct absent-measurement
+  // encoding (never clean) but not the intended one. This pin holds
+  // the class in both directions the way the #25697 pin did: while
+  // the env lines are absent the constant below records that state,
+  // and when a workflows-capable lane lands them it MUST flip the
+  // constant in the same change - if this test fails with the
+  // flip message, either the env lines were lost again (true state)
+  // or the constant was flipped on a head that still lacks them
+  // (false state). The workflows lane landed the two env lines with
+  // the stuck step's $GITHUB_OUTPUT capture (issue #25736), so the
+  // recorded state is now true.
+  const SUMMARY_STEP_BINDS_STUCK_LEGS = true
+  const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
+  // walk the workflow's steps the way the engine does
+  const steps = wf.split(/^ {6}- /m).slice(1)
+  const summaryStep = steps.find((s) => /Write patrol outcome record/.test(s.split('\n')[0]))
+  assert.ok(summaryStep !== undefined, 'the patrol workflow has a summary step')
+  const envHeader = /\n {8}env:\n/.exec(summaryStep)
+  let binds = false
+  if (envHeader !== null) {
+    const envLines = summaryStep.slice(envHeader.index + envHeader[0].length).split('\n')
+    for (const line of envLines) {
+      if (line.trim() === '') continue
+      const indent = line.length - line.trimStart().length
+      if (indent <= 8) break
+      if (/^ {10}STUCK_(STATUS|RUN_COUNT):/.test(line)) { binds = true; break }
+    }
+  }
+  assert.equal(
+    binds,
+    SUMMARY_STEP_BINDS_STUCK_LEGS,
+    binds
+      ? 'the summary step binds the stuck legs as the constant expects (true once the workflows lane lands the env lines): if this fails, SUMMARY_STEP_BINDS_STUCK_LEGS was flipped to true on a head that still carries the env lines - restore the constant to the recorded state or land the env lines with it'
+      : 'the summary step does not yet bind STUCK_STATUS/STUCK_RUN_COUNT (the stuck-legs record PR left the workflow half to a workflows-capable lane): when that lane lands the two env lines, it must flip SUMMARY_STEP_BINDS_STUCK_LEGS to true in the same change',
+  )
 })

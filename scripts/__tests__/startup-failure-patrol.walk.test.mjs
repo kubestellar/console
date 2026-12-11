@@ -721,7 +721,10 @@ test('CLI patrol-summary: pass and burst exit 0, query_error exits 1 after emitt
     RUN_COUNT: '0',
   })
   assert.equal(ok.code, 0)
-  assert.match(ok.out, /PATROL_SUMMARY: \{"level":"info","status":"pass","run_count":"0","lookback_hours":26,"action":"unknown"\}/)
+  // the stuck legs ride the record as unknown when unset (no stuck
+  // measurement was bound; never clean, the absent-measurement
+  // polarity) - the pre-#25732 record plus the two new legs
+  assert.match(ok.out, /PATROL_SUMMARY: \{"level":"info","status":"pass","run_count":"0","stuck_status":"unknown","stuck_run_count":"unknown","lookback_hours":26,"action":"unknown"\}/)
 
   const burst = runCli(['patrol-summary'], {
     REPOSITORY: 'kubestellar/console',
@@ -751,6 +754,68 @@ test('CLI patrol-summary: an unknown status value is rejected, not emitted', () 
   })
   assert.equal(r.code, 1)
   assert.match(r.out, /invalid PATROL_STATUS 'green'/)
+})
+
+test('CLI patrol-summary: STUCK_STATUS and STUCK_RUN_COUNT ride the record when set', () => {
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    PATROL_ACTION: 'clean_window',
+    STUCK_STATUS: 'stuck',
+    STUCK_RUN_COUNT: '35',
+  })
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /"stuck_status":"stuck"/)
+  assert.match(r.out, /"stuck_run_count":"35"/)
+})
+
+test('CLI patrol-summary: an invalid STUCK_STATUS is rejected, not emitted', () => {
+  // The vocabulary validation PATROL_STATUS already carries: a typo in
+  // the workflow's env wiring must fail the step instead of emitting a
+  // record nothing can interpret.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    STUCK_STATUS: 'green',
+    STUCK_RUN_COUNT: '35',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /invalid STUCK_STATUS 'green'/)
+})
+
+test('CLI patrol-summary: a stuck query_error reds the summary step after emitting the record', () => {
+  // The exit contract extended: the stuck step reds the job on its own
+  // dead query, and the summary step (if: always()) must not wash that
+  // red out by exiting 0 over a record whose stuck_status is
+  // query_error - the same reason PATROL_STATUS=query_error returns 1.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    STUCK_STATUS: 'query_error',
+    STUCK_RUN_COUNT: 'unknown',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /"stuck_status":"query_error"/)
+})
+
+test('CLI patrol-summary: a detected stuck window exits 0 (the incident is marked, not failed)', () => {
+  // A stuck detection is the patrol detecting its class: the alarm
+  // branch (exit 1) belongs to the stuck step that filed the tracker,
+  // not the record. The summary step over a stuck window stays green
+  // so the record line and the filed tracker are the outcome.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    STUCK_STATUS: 'stuck',
+    STUCK_RUN_COUNT: '35',
+  })
+  assert.equal(r.code, 0)
+  assert.match(r.out, /"status":"pass"/)
+  assert.match(r.out, /"stuck_status":"stuck"/)
 })
 
 test('CLI: unknown mode exits 1', () => {

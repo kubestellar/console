@@ -237,6 +237,7 @@ jobs:
           fi
 
       - name: Check for stuck queued runs
+        id: stuck
         # The run-that-never-starts leg (#25720's workflow half): a run
         # that enters `queued` and never starts has no conclusion, no
         # jobs and no events, so every other detector is blind to it -
@@ -250,10 +251,14 @@ jobs:
         # the count is zero or non-zero (the alarm branch belongs to
         # this step), 1 on a failed or unparsable query or a malformed
         # threshold, which under set -euo pipefail reds the patrol job
-        # instead of reading as a clean window. The sed pipe reads the
-        # count line only (the mode also prints a `status=` line; a
-        # plain $(...) capture would carry both lines into the -gt 0
-        # guard and break it).
+        # instead of reading as a clean window. The run block captures
+        # the whole two-line output in one pass and reads each line out
+        # of it (a second invocation would re-query the Actions API;
+        # a plain $(...) capture of both lines would carry them into
+        # the -eq 0 guard and break it), then writes count/status to
+        # $GITHUB_OUTPUT before any alarm branch so the summary step's
+        # stuck legs (#25736) survive this step's exit 1 on a detected
+        # window.
         if: always() && steps.list.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -267,8 +272,23 @@ jobs:
           SEARCH_TITLE: "Workflow failure: run stuck in queued and never started"
         run: |
           set -euo pipefail
-          COUNT=$(node scripts/startup-failure-patrol.mjs stuck-queued-count | sed -n 's/^run_count=//p')
+          # One pass, both lines (#25736's workflow half): the mode
+          # prints run_count= and status= back to back, so capture the
+          # whole output once and read each line out of it - a second
+          # invocation would re-query the Actions API and could disagree
+          # with the first. Written to $GITHUB_OUTPUT before any alarm
+          # branch so the summary step's stuck legs survive a detected
+          # window's exit 1 below; a dead query exits 1 before any
+          # output, which leaves both legs at their safe 'unknown'
+          # default (never clean) in the record.
+          STUCK_OUT="$(node scripts/startup-failure-patrol.mjs stuck-queued-count)"
+          COUNT="$(printf '%s\n' "$STUCK_OUT" | sed -n 's/^run_count=//p')"
+          STUCK_ST="$(printf '%s\n' "$STUCK_OUT" | sed -n 's/^status=//p')"
           echo "Runs stuck queued older than the threshold: $COUNT"
+          {
+            echo "count=$COUNT"
+            echo "status=$STUCK_ST"
+          } >> "$GITHUB_OUTPUT"
           if [ "$COUNT" -eq 0 ]; then
             exit 0
           fi
@@ -306,4 +326,17 @@ jobs:
           PATROL_STATUS: ${{ steps.list.outcome == 'success' && (steps.list.outputs.run_count == '0' && 'pass' || 'burst') || 'query_error' }}
           RUN_COUNT: ${{ steps.list.outputs.run_count || 'unknown' }}
           PATROL_ACTION: ${{ env.PATROL_ACTION || 'unknown' }}
+          # The stuck window's legs (#25736's workflow half): read from
+          # the stuck step's outputs when it wrote them, 'unknown' when
+          # it did not - the absent-measurement encoding the record
+          # contract requires (never 'clean', so a future workflow edit
+          # dropping the bindings cannot read every patrol as an
+          # all-clear for the stuck class). The stuck step writes both
+          # outputs before its alarm branch, so a detected window
+          # (stuck) and a clean one reach the record identically; only
+          # a dead stuck query leaves the 'unknown' default, which the
+          # summary step surfaces at error level via the stuck leg's
+          # own query_error vocabulary word.
+          STUCK_STATUS: ${{ steps.stuck.outputs.status || 'unknown' }}
+          STUCK_RUN_COUNT: ${{ steps.stuck.outputs.count || 'unknown' }}
         run: node scripts/startup-failure-patrol.mjs patrol-summary
