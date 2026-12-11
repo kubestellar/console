@@ -2413,16 +2413,30 @@ jobs:
             sort | uniq -c | sort -rn | head -30 || true)
 
           # Find inconsistent status colors (success should be green, error should be red, etc.)
-          # Check for red being used for success or green for errors
+          # Check for red being used for success or green for errors.
+          # Every finding run 48791370843 filed here (#25715) was a heuristic
+          # false positive: a ternary or state-mapping legitimately puts the
+          # success color and the failure color on one line
+          # (healthy ? 'bg-green-400' : 'bg-red-400', badgeColors { healthy:
+          # green, error: red }, !cluster.healthy && 'hover:bg-red-500/15').
+          # A line only counts when the non-green class is not the opposite
+          # state's branch: exclude lines carrying a ternary, a negation, an
+          # object-literal opposite key, or a sibling opposite-state word.
           WRONG_SUCCESS=$(grep -rn "success\|Success\|healthy\|Healthy" src/components --include="*.tsx" 2>/dev/null | \
-            grep -i "red-\|orange-\|yellow-" | grep -v "node_modules" | head -10 || true)
+            grep -i "red-\|orange-\|yellow-" | grep -v "node_modules" | \
+            grep -viE "\?|: *'|!|unhealthy|error|failed|warning|critical" | head -10 || true)
 
           if [ -n "$WRONG_SUCCESS" ]; then
             ISSUES="${ISSUES}### Success/healthy states using non-green colors\n\`\`\`\n${WRONG_SUCCESS}\n\`\`\`\n\n"
           fi
 
+          # Same opposite-state exclusion for the error half (#25715): a
+          # ternary's success branch (isHealthy ? green : red), an Succeeded/
+          # podHealthy sibling, or a negation guard legitimately pairs green
+          # with the error word on one line.
           WRONG_ERROR=$(grep -rn "error\|Error\|failed\|Failed\|critical\|Critical" src/components --include="*.tsx" 2>/dev/null | \
-            grep -i "green-\|blue-" | grep -v "node_modules\|ErrorBoundary\|errorMessage" | head -10 || true)
+            grep -i "green-\|blue-" | grep -v "node_modules\|ErrorBoundary\|errorMessage" | \
+            grep -viE "\?|!|healthy|success|Succeeded|isComplete|isRunning|isDemoData|podHealthy" | head -10 || true)
 
           if [ -n "$WRONG_ERROR" ]; then
             ISSUES="${ISSUES}### Error/failed states using non-red colors\n\`\`\`\n${WRONG_ERROR}\n\`\`\`\n\n"
