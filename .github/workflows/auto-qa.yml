@@ -1183,15 +1183,19 @@ jobs:
           fi
 
           # Check for inline color styles
-          INLINE_COLORS=$(grep -rn "style={{" src/ --include="*.tsx" 2>/dev/null | \
-            grep -iE "background|color" | \
-            grep -v "backgroundColor: 'transparent'" | \
-            grep -v "var(--" | \
-            grep -v "node_modules" | \
-            head -10 || true)
+          # Tag-aware scan (scripts/theme-swatch-scan.mjs): the previous
+          # line-oriented grep matched the `style={{ color: ... }}` line alone
+          # and never saw the `bg-current bg-clip-padding` className on a
+          # neighbouring line of the same JSX tag, so it re-flagged the very
+          # theme-aware swatch form PR #25146 landed as the fix for #25145 —
+          # the same multiline-tag false-positive class as #23748/#25096. The
+          # scanner evaluates the whole opening tag and skips theme-aware
+          # forms (bg-current fill, CSS-custom-property classes, var(--...)
+          # values) and ai-quality-ignore markers.
+          INLINE_COLORS=$(node ../scripts/theme-swatch-scan.mjs src --max 10 2>/dev/null || true)
 
           if [ -n "$INLINE_COLORS" ]; then
-            ISSUES="${ISSUES}### Inline color styles (won't adapt to dark mode)\n\`\`\`\n${INLINE_COLORS}\n\`\`\`\n\n"
+            ISSUES="${ISSUES}${INLINE_COLORS}\n"
           fi
 
           if [ -n "$ISSUES" ]; then
