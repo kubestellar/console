@@ -168,6 +168,7 @@ jobs:
                       scripts/__tests__/stellar-ga-criterion1-verify.test.mjs \
                       scripts/__tests__/theme-swatch-scan.test.mjs
           python3 scripts/__tests__/auto-qa-console-errors.test.py
+          python3 scripts/__tests__/auto-qa-feedback-gaps.test.py
           python3 scripts/__tests__/auto-qa-loading-states.test.py
           python3 scripts/__tests__/auto-qa-modal-safety.test.py
           python3 scripts/__tests__/check-api-list-pagination.test.py
