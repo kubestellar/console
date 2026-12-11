@@ -7,6 +7,10 @@ describe('resolveInitialChartKey', () => {
     expect(resolveInitialChartKey('')).toBe(DEFAULT_CHART_KEY)
   })
 
+  it.each(Object.keys(CHART_PRESETS))('resolves the exact preset key %s', chartType => {
+    expect(resolveInitialChartKey(chartType)).toBe(chartType)
+  })
+
   it('matches a preset key contained in chartType', () => {
     expect(resolveInitialChartKey('pareto-gpuScaling')).toBe('gpuScaling')
   })

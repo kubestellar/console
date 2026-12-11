@@ -198,9 +198,10 @@ export const CHART_PRESETS: Record<string, ChartPreset> = {
 
 export const DEFAULT_CHART_KEY = 'throughputVsLatency'
 
-/** Resolve the initial preset key from a card config chartType (substring match). */
+/** Resolve an exact chartType, with a substring fallback for decorated values. */
 export function resolveInitialChartKey(chartType?: string): string {
   if (!chartType) return DEFAULT_CHART_KEY
-  const found = Object.keys(CHART_PRESETS).find(k => chartType.includes(k))
-  return found ?? DEFAULT_CHART_KEY
+  const keys = Object.keys(CHART_PRESETS)
+  if (keys.includes(chartType)) return chartType
+  return keys.find(key => chartType.includes(key)) ?? DEFAULT_CHART_KEY
 }
