@@ -124,6 +124,16 @@ def _workflow_with_body(body):
     )
 
 
+def _two_run_blocks(first_body, second_body):
+    """One workflow, two named steps, one run block each."""
+    return (
+        "name: W\non: [push]\njobs:\n  build:\n    runs-on: ubuntu-latest\n"
+        "    steps:\n"
+        "      - name: Step one\n        run: |\n" + first_body
+        + "      - name: Step two\n        run: |\n" + second_body
+    )
+
+
 class GateUnitTests(unittest.TestCase):
     """check_all() against synthetic trees."""
 
@@ -424,7 +434,12 @@ class LandingInvariants(unittest.TestCase):
 # real drifted copies, the founding class - were suppressed by a skip
 # meant for one run block's own sibling commands; the skip now
 # compares run-block identity, and site labels carry the job so a
-# repeated step name stays findable.
+# repeated step name stays findable. The review of the identity skip's
+# first landing caught a fifth: comparing only each variant's FIRST
+# site's block silenced the cross-block pair a run block carrying
+# sibling variants A and B alongside a later run block carrying a copy
+# of A forms - the skip now requires that NO cross-block combination
+# exists between the two variants' site lists.
 
 THREE_STEP_WORKFLOW = """name: W
 on: [push]
@@ -479,6 +494,58 @@ class SiteAttributionTests(unittest.TestCase):
                 _workflow_with_body(body),
             )
             self.assertEqual(GATE.check_all(GATE.Path(root)), [])
+
+    def test_sibling_pair_plus_later_copy_still_reports_the_cross_block_pair(self):
+        # The review finding on the identity skip's first landing: it
+        # compared only each text variant's FIRST site's block, so a
+        # run block carrying sibling variants A and B (the shape the
+        # skip exists for) alongside a later run block carrying a
+        # copy of A was skipped entirely — both first representatives
+        # sat in the sibling block, and the real cross-block pair
+        # (the later copy vs the sibling block's other variant) was
+        # silenced. At merge-base the shape at least surfaced as the
+        # noisy same-step pair; the skip turned it into complete
+        # silence. The skip must hold for EVERY site combination of
+        # the two variants, so any single cross-block pairing between
+        # the two lists is reported.
+        variant_a = (
+            "          gh label create \"label-one\" --color \"ff0000\" "
+            "--description \"First description here long enough\" "
+            "--repo \"$REPOSITORY\" 2>/dev/null || true\n"
+        )
+        variant_b = (
+            "          gh label create \"label-two\" --color \"00ff00\" "
+            "--description \"Second description here long enough\" "
+            "--repo \"$REPOSITORY\" 2>/dev/null || true\n"
+        )
+        for copy_label, copied in (
+            ("variant A", variant_a),
+            ("variant B", variant_b),
+        ):
+            for first_block, second_block in (
+                # the sibling pair first, the copy in a later block
+                (variant_a + variant_b, copied),
+                # the copy first, the sibling pair in a later block
+                (copied, variant_a + variant_b),
+            ):
+                with tempfile.TemporaryDirectory() as root:
+                    _write(
+                        root, ".github/workflows/a.yml",
+                        _two_run_blocks(first_block, second_block),
+                    )
+                    violations = GATE.check_all(GATE.Path(root))
+                    self.assertEqual(
+                        len(violations), 1,
+                        f"a sibling pair plus a copy of {copy_label} in a "
+                        f"different run block must report the cross-block "
+                        f"pair, not silence it",
+                    )
+                    site_a, site_b, _ta, _tb = violations[0]
+                    # the pair must name the two DIFFERENT steps, and
+                    # the copy's block must be one member of it
+                    self.assertIn("Step one", site_a + site_b)
+                    self.assertIn("Step two", site_a + site_b)
+                    self.assertNotEqual(site_a, site_b)
 
     def test_same_named_steps_in_different_jobs_do_drift_report(self):
         # The review finding on this suite's first landing: the

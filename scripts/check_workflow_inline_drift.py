@@ -70,7 +70,12 @@ misattributed):
    drifted copies of one paste) form — invisible even after a
    ``WARNING_ONLY`` enforcement flip. Site labels therefore carry the
    job component, so a warning names the job a repeated step name
-   lives in.
+   lives in. The identity comparison must hold for EVERY site
+   combination of the two variants, not just each variant's first
+   representative: a sibling pair in one block plus a copy of one
+   variant in another block is a real cross-block pair, and a
+   first-site-only comparison (this fix's review finding) skipped it
+   entirely.
 5. **``*.lock.yml`` files are out of scope.** They are gh-aw COMPILED
    artifacts ("DO NOT EDIT", regenerated from their sources): a
    divergence between two locks is a compiler-version or source
@@ -391,10 +396,31 @@ def check_all(root: Path) -> list[tuple[str, str, str, str]]:
             # drifted copies of one paste, exactly the founding
             # class, and the label-based skip made them permanently
             # unreported.
-            if first_sites[0][1] == other_sites[0][1]:
+            #
+            # The skip holds only when NO cross-block combination
+            # exists between the two variants' site lists — a pure
+            # sibling pair. The first landing of this skip compared
+            # only each variant's FIRST site's block, so a run block
+            # carrying sibling variants A and B alongside a later run
+            # block carrying a copy of A was skipped entirely (both
+            # first sites were the sibling block), silencing the real
+            # cross-block pair A@blk2 vs B@blk1 — same identity key,
+            # divergent text, different blocks, exactly this gate's
+            # drifted-copy definition. Any single cross-block pairing
+            # between the two lists is therefore reported.
+            pair = next(
+                (
+                    (a, b)
+                    for a in first_sites
+                    for b in other_sites
+                    if a[1] != b[1]
+                ),
+                None,
+            )
+            if pair is None:
                 continue
             violations.append(
-                (first_sites[0][0], other_sites[0][0], first_text, other_text)
+                (pair[0][0], pair[1][0], first_text, other_text)
             )
     return violations
 
