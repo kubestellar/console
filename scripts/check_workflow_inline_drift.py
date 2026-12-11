@@ -40,8 +40,11 @@ repository's 125 workflows:
 Three further calibrations were added when the docs repository's
 audit of the same ported gate (kubestellar/docs#7892) found the
 walker misnaming sites, and the audit was repeated here (measured on
-this tree at the fix landing: 60 warning pairs, 23 of them a step
-paired against itself, the rest largely misattributed):
+this tree at the fix landing: 60 warning pairs, 25 of them removed
+by the sibling skip — 23 genuine same-run-block sibling pairs plus
+the two cross-job drift pairs the label-comparing first version of
+that skip wrongly bundled with them — the rest largely
+misattributed):
 
 3. **Site attribution must not skip the terminator line.** The
    original loop advanced past the line that ends a run block, so the
@@ -53,11 +56,21 @@ paired against itself, the rest largely misattributed):
    window``). A warning that names the wrong step sends the
    maintainer to the wrong place, and the founding-class value of the
    gate is the site names.
-4. **A step cannot drift against itself.** Two same-shaped statements
-   inside ONE run block (``auto-qa.yml``'s same-step check-command
-   family) are sibling commands of one step, not copies at two sites;
-   the drift class is copies at DIFFERENT sites, so same-site pairs
-   are skipped.
+4. **A run block cannot drift against itself.** Two same-shaped
+   statements inside ONE run block (``auto-qa.yml``'s same-step
+   check-command family) are sibling commands of one step, not copies
+   at two sites; the drift class is copies at DIFFERENT sites, so
+   same-run-block pairs are skipped. The skip compares run-block
+   IDENTITY (file name + per-file run ordinal), never the site label:
+   a label is ``file + job + step name`` and step names repeat across
+   jobs (15 workflows in this tree), so the first landing of this skip
+   compared labels and suppressed the two REAL cross-job drift pairs
+   ``auto-qa-tuner.yml``'s three ``Commit tuning config`` steps
+   (``daily-feedback``/``weekly-analysis``/``cncf-intelligence``,
+   drifted copies of one paste) form — invisible even after a
+   ``WARNING_ONLY`` enforcement flip. Site labels therefore carry the
+   job component, so a warning names the job a repeated step name
+   lives in.
 5. **``*.lock.yml`` files are out of scope.** They are gh-aw COMPILED
    artifacts ("DO NOT EDIT", regenerated from their sources): a
    divergence between two locks is a compiler-version or source
@@ -85,7 +98,7 @@ which is the ratchet holding, not a miss.
 Deliberately out of scope: ``uses:``/``with:`` blocks, ``env:`` maps,
 comment lines, ``echo``/``printf`` statements, statements below
 the token floor (a two-token line is not a copy, it is the language),
-same-site statement pairs, and compiled ``*.lock.yml`` artifacts.
+same-run-block statement pairs, and compiled ``*.lock.yml`` artifacts.
 The gate compares only shell statements inside ``run:`` blocks, which
 is where the pasted-logic class lives.
 
@@ -149,10 +162,20 @@ _DROP_RE = re.compile(
     re.VERBOSE,
 )
 
-# The step-site label a violation names: file + step name when the
-# enclosing `- name:` is parseable, else file + run-block ordinal.
+# The step-site label a violation names: file + job + step name when
+# the enclosing ``- name:`` is parseable, else file + run-block
+# ordinal. The JOB component is load-bearing, not decoration: step
+# names repeat across jobs (15 workflows in this tree carry a
+# duplicated ``- name:``), and a label without the job made the
+# cross-job sibling-skip suppress real drift pairs (the
+# auto-qa-tuner.yml ``Commit tuning config`` family) and made every
+# warning naming two same-named steps unreadable as "X and X".
 _NAME_LINE_RE = re.compile(r"^\s*-\s*name:\s*(.+?)\s*$")
 _RUN_LINE_RE = re.compile(r"^\s*run:\s*[|>]?\s*$")
+# A job key under ``jobs:``: two-space indented ``name:`` (jobs nest at
+# exactly two spaces; deeper two-space-looking keys like a job's
+# ``defaults:`` are past the run-block walker's concerns).
+_JOB_LINE_RE = re.compile(r"^  ([A-Za-z_][\w-]*):\s*(?:#.*)?$")
 
 
 def _split_statements(block: str) -> list[str]:
@@ -222,13 +245,34 @@ def _normalize(statement: str) -> str | None:
 
 
 def _iter_run_blocks(workflow: Path):
-    """Yield ``(site_label, run_body)`` for every run: block."""
+    """Yield ``(site_label, block_id, run_body)`` for every run: block.
+
+    ``block_id`` is the run block's identity for the sibling skip: the
+    pair ``(file name, run ordinal)``, unique per run block in the
+    tree. It is NOT the site label — labels carry the step name for
+    the human and repeat when a step name repeats across jobs, which
+    is exactly why the skip must compare identity, not labels (the
+    pre-identity skip suppressed auto-qa-tuner.yml's three cross-job
+    ``Commit tuning config`` pastes, the founding drift class).
+    """
     lines = workflow.read_text(encoding="utf-8").splitlines()
     step_name = ""
+    job_name = ""
     run_index = 0
+    in_jobs = False
     i = 0
     while i < len(lines):
         line = lines[i]
+        if line.strip() and not line[0].isspace():
+            # A top-level key: track only whether jobs: began, so a
+            # 2-space key under some OTHER top-level section (env:,
+            # defaults:) is never mistaken for a job.
+            if not line.startswith("#"):
+                in_jobs = line.split("#", 1)[0].rstrip() == "jobs:"
+        else:
+            job_match = _JOB_LINE_RE.match(line)
+            if in_jobs and job_match:
+                job_name = job_match.group(1)
         name_match = _NAME_LINE_RE.match(line)
         if name_match:
             step_name = name_match.group(1)
@@ -248,16 +292,30 @@ def _iter_run_blocks(workflow: Path):
                     i += 1
                     continue
                 break
-            site = f"{workflow.name}: {step_name or f'run #{run_index}'}"
-            yield site, "\n".join(body)
+            step = step_name or f"run #{run_index}"
+            # The job component disambiguates repeated step names
+            # across jobs (15 workflows here); a run block parsed
+            # before any job key (none in this tree) keeps the
+            # job-less form rather than mislabeling.
+            site = (
+                f"{workflow.name}: {job_name}/{step}"
+                if job_name
+                else f"{workflow.name}: {step}"
+            )
+            yield site, (workflow.name, run_index), "\n".join(body)
             continue
         i += 1
 
 
-def collect_copies(root: Path) -> dict[str, list[tuple[str, str]]]:
-    """Map each fingerprint to its ``[(site, normalized_text)]`` sites."""
+def collect_copies(root: Path) -> dict[str, list[tuple[str, tuple[str, int], str]]]:
+    """Map each fingerprint to its ``[(site, block_id, normalized_text)]``.
+
+    ``block_id`` rides along so the sibling skip in :func:`check_all`
+    can compare run-block identity (file + run ordinal) — never the
+    site label, which repeats when a step name repeats across jobs.
+    """
     workflow_dir = root / WORKFLOW_DIR
-    copies: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    copies: dict[str, list[tuple[str, tuple[str, int], str]]] = defaultdict(list)
     if not workflow_dir.is_dir():
         return copies
     # ``*.lock.yml`` files are gh-aw COMPILED artifacts ("DO NOT
@@ -271,13 +329,13 @@ def collect_copies(root: Path) -> dict[str, list[tuple[str, str]]]:
     for workflow in sorted(
         p for p in workflow_dir.glob("*.yml") if not p.name.endswith(".lock.yml")
     ):
-        for site, body in _iter_run_blocks(workflow):
+        for site, block_id, body in _iter_run_blocks(workflow):
             for statement in _split_statements(body):
                 normalized = _normalize(statement)
                 if normalized is None:
                     continue
                 key = _identity_key(normalized)
-                copies[key].append((site, normalized))
+                copies[key].append((site, block_id, normalized))
     return copies
 
 
@@ -309,25 +367,34 @@ def check_all(root: Path) -> list[tuple[str, str, str, str]]:
     for _key, sites in sorted(copies.items()):
         if len(sites) < 2:
             continue
-        texts: dict[str, list[str]] = defaultdict(list)
-        for site, text in sites:
-            texts[text].append(site)
+        texts: dict[str, list[tuple[str, tuple[str, int]]]] = defaultdict(list)
+        for site, block_id, text in sites:
+            texts[text].append((site, block_id))
         if len(texts) < 2:
             continue
         variants = sorted(texts.items())
         first_text, first_sites = variants[0]
         for other_text, other_sites in variants[1:]:
-            # A step cannot drift against itself: two same-shaped
-            # statements inside ONE run block are sibling commands of
-            # one step, not copies at two sites. The drift class is
-            # copies at DIFFERENT sites (docs #7892 records the
-            # audited landing-day shape: healthz-monitor's site-outage
-            # + kind/incident label pair reported as a drifted pair
-            # of one step with itself).
-            if first_sites[0] == other_sites[0]:
+            # A run block cannot drift against itself: two
+            # same-shaped statements inside ONE run block are sibling
+            # commands of one step, not copies at two sites. The
+            # drift class is copies at DIFFERENT sites (docs #7892
+            # records the audited landing-day shape: healthz-monitor's
+            # site-outage + kind/incident label pair reported as a
+            # drifted pair of one step with itself). The comparison
+            # is run-block IDENTITY (file + run ordinal), never the
+            # site label: labels repeat when a step name repeats
+            # across jobs (15 workflows in this tree), and comparing
+            # them suppressed auto-qa-tuner.yml's two REAL cross-job
+            # drift pairs — its daily-feedback/weekly-analysis/
+            # cncf-intelligence ``Commit tuning config`` steps are
+            # drifted copies of one paste, exactly the founding
+            # class, and the label-based skip made them permanently
+            # unreported.
+            if first_sites[0][1] == other_sites[0][1]:
                 continue
             violations.append(
-                (first_sites[0], other_sites[0], first_text, other_text)
+                (first_sites[0][0], other_sites[0][0], first_text, other_text)
             )
     return violations
 
