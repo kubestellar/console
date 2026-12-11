@@ -118,7 +118,7 @@ jobs:
         # /tmp/test-coverage-gaps.md collision that kept it out.
         # check-workflow-inline-drift (the #25598 follow-up): the suite
         # pins the gate's contract, the gate itself runs beside it
-        # warning-only (60 drifted pairs today print as ::warning:: and
+        # warning-only (37 drifted pairs today print as ::warning:: and
         # exit 0; the WARNING_ONLY flip waits for a green release window
         # per the #1200 ruling shape and is NOT part of this wiring).
         run: |
