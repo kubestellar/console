@@ -4,6 +4,7 @@ import { loadMissionPrompt } from '../cards/multi-tenancy/missionLoader'
 import { FilterTabs, ClusterGrid } from './components'
 import { EmptyClusterState } from './EmptyClusterState'
 import { ClusterGroupsSection } from './ClusterGroupsSection'
+import { CompactErrorBoundary } from '../CompactErrorBoundary'
 import { ClusterCardSkeleton } from '../ui/ClusterCardSkeleton'
 import { refreshSingleCluster } from '../../hooks/useMCP'
 import { isInClusterMode } from '../../hooks/useBackendHealth'
@@ -170,55 +171,61 @@ export function ClustersBeforeCards({
             </>
           ) : (
             <>
-              <FilterTabs
-                stats={stats}
-                filter={filter}
-                onFilterChange={setFilter}
-                sortBy={sortBy}
-                onSortByChange={setSortBy}
-                sortAsc={sortAsc}
-                onSortAscChange={setSortAsc}
-                layoutMode={layoutMode}
-                onLayoutModeChange={setLayoutMode}
-                onAddCluster={() => setShowAddCluster(true)}
-                onCreateClusterWithAI={() => {
-                  createCheckKeyAndRun(async () => {
-                    const prompt = await loadMissionPrompt(
-                      'create-cluster',
-                      'Help me create a new Kubernetes cluster. Ask me about the provider (kind, k3d, EKS, GKE, AKS, OpenShift), cluster name, node count, and Kubernetes version. Then generate and execute the appropriate commands to create the cluster and add it to my kubeconfig.',
-                    )
-                    startMission({
-                      title: t('cluster.createClusterWithAI'),
-                      description: 'AI-guided cluster creation across any provider',
-                      type: 'deploy',
-                      initialPrompt: prompt,
-                      context: AI_CLUSTER_CREATION_CONTEXT,
-                    })
-                    openSidebar()
-                  })
-                }}
-              />
-              {filteredClusters.length === 0 && !isLoading && !showSkeletonContent ? (
-                <EmptyClusterState
-                  onAddCluster={() => setShowAddCluster(true)}
-                  agentConnected={isConnected}
-                  agentDegraded={isDegraded}
-                  inClusterMode={isInClusterMode()}
-                />
-              ) : (
-                <ClusterGrid
-                  clusters={filteredClusters}
+              <CompactErrorBoundary context="FilterTabs">
+                <FilterTabs
+                  stats={stats}
+                  filter={filter}
+                  onFilterChange={setFilter}
+                  sortBy={sortBy}
+                  onSortByChange={setSortBy}
+                  sortAsc={sortAsc}
+                  onSortAscChange={setSortAsc}
                   layoutMode={layoutMode}
-                  gpuByCluster={gpuByCluster}
-                  isConnected={isConnected}
-                  permissionsLoading={permissionsLoading}
-                  isClusterAdmin={isClusterAdmin}
-                  onSelectCluster={setSelectedCluster}
-                  onRenameCluster={setRenamingCluster}
-                  onRefreshCluster={refreshSingleCluster}
-                  onRemoveCluster={setRemovingCluster}
-                  onReorder={handleReorder}
+                  onLayoutModeChange={setLayoutMode}
+                  onAddCluster={() => setShowAddCluster(true)}
+                  onCreateClusterWithAI={() => {
+                    createCheckKeyAndRun(async () => {
+                      const prompt = await loadMissionPrompt(
+                        'create-cluster',
+                        'Help me create a new Kubernetes cluster. Ask me about the provider (kind, k3d, EKS, GKE, AKS, OpenShift), cluster name, node count, and Kubernetes version. Then generate and execute the appropriate commands to create the cluster and add it to my kubeconfig.',
+                      )
+                      startMission({
+                        title: t('cluster.createClusterWithAI'),
+                        description: 'AI-guided cluster creation across any provider',
+                        type: 'deploy',
+                        initialPrompt: prompt,
+                        context: AI_CLUSTER_CREATION_CONTEXT,
+                      })
+                      openSidebar()
+                    })
+                  }}
                 />
+              </CompactErrorBoundary>
+              {filteredClusters.length === 0 && !isLoading && !showSkeletonContent ? (
+                <CompactErrorBoundary context="EmptyClusterState">
+                  <EmptyClusterState
+                    onAddCluster={() => setShowAddCluster(true)}
+                    agentConnected={isConnected}
+                    agentDegraded={isDegraded}
+                    inClusterMode={isInClusterMode()}
+                  />
+                </CompactErrorBoundary>
+              ) : (
+                <CompactErrorBoundary context="ClusterGrid">
+                  <ClusterGrid
+                    clusters={filteredClusters}
+                    layoutMode={layoutMode}
+                    gpuByCluster={gpuByCluster}
+                    isConnected={isConnected}
+                    permissionsLoading={permissionsLoading}
+                    isClusterAdmin={isClusterAdmin}
+                    onSelectCluster={setSelectedCluster}
+                    onRenameCluster={setRenamingCluster}
+                    onRefreshCluster={refreshSingleCluster}
+                    onRemoveCluster={setRemovingCluster}
+                    onReorder={handleReorder}
+                  />
+                </CompactErrorBoundary>
               )}
             </>
           )
