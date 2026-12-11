@@ -236,12 +236,10 @@ describe('TeamMemberManager', () => {
       />,
     )
 
-    // Remove buttons are icon-only (no text content); filter out text-bearing buttons
-    const removeButtons = screen.getAllByRole('button').filter(btn => {
-      const svg = btn.querySelector('svg')
-      const text = btn.textContent?.trim()
-      return svg !== null && !text
-    })
+    // Remove buttons are icon-only; their accessible name comes from the
+    // shared Button's aria-label (actions.remove), so getByRole({ name })
+    // both finds them and pins the migration off raw <button> (#25691).
+    const removeButtons = screen.getAllByRole('button', { name: 'actions.remove' })
 
     if (removeButtons.length > 0) {
       fireEvent.click(removeButtons[0])
