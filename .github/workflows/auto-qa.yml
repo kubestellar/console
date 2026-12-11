@@ -3238,16 +3238,38 @@ jobs:
           echo "Checking for modal safety issues..."
           ISSUES=""
 
-          # Find modals with forms that allow backdrop close
-          UNSAFE_MODALS=$(grep -rln "Modal\|BaseModal" src/ --include="*.tsx" 2>/dev/null | while read f; do
+          # Find modals with forms that allow backdrop close.
+          # Every finding run 48791370843 filed here (10 of them, #25718) was
+          # a heuristic false positive on current main, four classes:
+          #   1. Test files (.test.tsx mocks) render components under test,
+          #      not the app; now excluded like the other focus days.
+          #   2. Bare substring "Modal" matches import names and
+          #      extracted-fragment provenance comments (ResourceRequestFields
+          #      "Extracted from ReservationFormModal.tsx", addCardModal.utils)
+          #      in files that render no modal of their own. HAS_MODAL now
+          #      requires the file to actually render a modal: a
+          #      <BaseModal/<ConfirmDialog/<*Modal JSX tag or createPortal.
+          #   3. Form-bearing fragments rendered inside a parent modal that
+          #      sets closeOnBackdrop={false} (ScheduleSelector lives inside
+          #      ReservationFormModal) are safe: the parent's prop governs.
+          #      The PREVENTS_CLOSE word list now recognises handleBackdropClick
+          #      and stopPropagation on backdrop handlers (FeedbackModal's own
+          #      guard) alongside the closeOnBackdrop prop shapes.
+          #   4. Dev test routes (pages/*Test.tsx mounted by AppRoutes as
+          #      ROUTES.TEST_*) are pages with a <select>, not modals.
+          UNSAFE_MODALS=$(find src -name "*.tsx" 2>/dev/null | grep -v node_modules | grep -vE "\.test\.|\.spec\.|__tests__" | grep -vE "pages/.*Test\.tsx$" | while read f; do
             # Check if file has form elements
             HAS_FORM=$(grep -l "<form\|<input\|<textarea\|<select" "$f" 2>/dev/null || true)
             if [ -n "$HAS_FORM" ]; then
-              # Check if backdrop close is prevented
-              PREVENTS_CLOSE=$(grep -l "closeOnBackdrop={false}\|closeOnBackdropClick={false}\|disableBackdropClose" "$f" 2>/dev/null || true)
-              if [ -z "$PREVENTS_CLOSE" ]; then
-                RELATIVE=$(echo "$f" | sed 's|^src/||')
-                echo "  - \`${RELATIVE}\`"
+              # Check if the file actually renders a modal, not just names one
+              HAS_MODAL=$(grep -lE "<[A-Za-z]*Modal[ />]|<BaseModal|<ConfirmDialog|createPortal" "$f" 2>/dev/null || true)
+              if [ -n "$HAS_MODAL" ]; then
+                # Check if backdrop close is prevented
+                PREVENTS_CLOSE=$(grep -lE "closeOnBackdrop=\{false\}|closeOnBackdropClick=\{false\}|disableBackdropClose|handleBackdropClick|onMouseDown=\{[^}]*stopPropagation" "$f" 2>/dev/null || true)
+                if [ -z "$PREVENTS_CLOSE" ]; then
+                  RELATIVE=$(echo "$f" | sed 's|^src/||')
+                  echo "  - \`${RELATIVE}\`"
+                fi
               fi
             fi
           done | head -10 || true)
@@ -3256,15 +3278,25 @@ jobs:
             ISSUES="${ISSUES}### Modals with forms that allow accidental close\nThese modals have forms but allow backdrop click to close:\n${UNSAFE_MODALS}\n\n"
           fi
 
-          # Find modals without escape key handling
-          MODAL_NO_ESCAPE=$(grep -rln "isOpen\|isVisible\|showModal" src/ --include="*.tsx" 2>/dev/null | while read f; do
+          # Find modals without escape key handling.
+          # Every finding run 48791370843 filed here (5 of them, #25718) was
+          # a test file: .test.tsx mocks mock the modal away (BaseModal mocks
+          # note "Mock the BaseModal", createPortal is mocked to render
+          # inline, useNPSSurvey is mocked without its Escape effect) so the
+          # file matches isVisible/portal words while the component under
+          # test carries the real Escape handler. Test files are now excluded
+          # like the other focus days.
+          MODAL_NO_ESCAPE=$(find src -name "*.tsx" 2>/dev/null | grep -v node_modules | grep -vE "\.test\.|\.spec\.|__tests__" | while read f; do
             # Check if it's a modal-like component
-            IS_MODAL=$(grep -l "portal\|Portal\|overlay\|backdrop\|fixed.*inset" "$f" 2>/dev/null || true)
+            IS_MODAL=$(grep -l "isOpen\|isVisible\|showModal" "$f" 2>/dev/null || true)
             if [ -n "$IS_MODAL" ]; then
-              HAS_ESCAPE=$(grep -l "Escape\|onKeyDown\|useEscape\|closeOnEscape" "$f" 2>/dev/null || true)
-              if [ -z "$HAS_ESCAPE" ]; then
-                RELATIVE=$(echo "$f" | sed 's|^src/||')
-                echo "  - \`${RELATIVE}\`"
+              HAS_PORTAL=$(grep -l "portal\|Portal\|overlay\|backdrop\|fixed.*inset" "$f" 2>/dev/null || true)
+              if [ -n "$HAS_PORTAL" ]; then
+                HAS_ESCAPE=$(grep -l "Escape\|onKeyDown\|useEscape\|closeOnEscape" "$f" 2>/dev/null || true)
+                if [ -z "$HAS_ESCAPE" ]; then
+                  RELATIVE=$(echo "$f" | sed 's|^src/||')
+                  echo "  - \`${RELATIVE}\`"
+                fi
               fi
             fi
           done | head -5 || true)
