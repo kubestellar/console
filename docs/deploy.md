@@ -134,7 +134,9 @@ bash deploy.sh --github-oauth
 
 ### Enable Claude AI and pass extra Helm values
 
-Pin `image.tag` to a stable release (for example `v0.4.0`); `latest` tracks the newest published image, which can be a nightly pre-release:
+Pin `image.tag` to a specific stable release, such as `v0.4.0`. The `latest`
+tag follows weekly and manual stable releases. Use `nightly` to follow the
+nightly pre-release channel.
 
 ```bash
 export CLAUDE_API_KEY=your-claude-key

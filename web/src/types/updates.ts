@@ -11,8 +11,8 @@ export type UpdateChannel = 'stable' | 'unstable' | 'developer'
  * Release type derived from the version tag pattern.
  *
  * - nightly: v0.0.1-nightly.YYYYMMDD
- * - weekly: v0.0.1-weekly.YYYYMMDD
- * - stable: vX.Y.Z (semantic versioning without suffix)
+ * - weekly: legacy classification for dated weekly tags accepted by the parser
+ * - stable: vX.Y.Z, including weekly releases whose GitHub release name is vX.Y.Z-weekly
  */
 export type ReleaseType = 'nightly' | 'weekly' | 'stable'
 
