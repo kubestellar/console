@@ -98,6 +98,21 @@ describe('ClusterFocus', () => {
     expect(screen.getByText('prod')).toBeInTheDocument()
   })
 
+  it('uses the status color tokens for the cluster health dot (#25715)', () => {
+    const healthy = [{ name: 'prod', healthy: true, reachable: true, nodeCount: 5, podCount: 30, cpuCores: 32, memoryGB: 128, server: 'https://prod.api.example.com' }]
+    mockClusters.mockReturnValue({ deduplicatedClusters: healthy, isLoading: false, isRefreshing: false, isFailed: false, consecutiveFailures: 0, lastRefresh: null } as ReturnType<typeof useClusters>)
+    const { container } = render(<ClusterFocus config={{ cluster: 'prod' }} />)
+    // The semantic bg-status-success token, not a hardcoded palette shade.
+    expect(container.querySelector('.bg-status-success')).toBeTruthy()
+    expect(container.querySelector('.bg-green-400')).toBeNull()
+
+    const unhealthy = [{ name: 'prod', healthy: false, reachable: false, nodeCount: 5, podCount: 30, cpuCores: 32, memoryGB: 128, server: 'https://prod.api.example.com' }]
+    mockClusters.mockReturnValue({ deduplicatedClusters: unhealthy, isLoading: false, isRefreshing: false, isFailed: false, consecutiveFailures: 0, lastRefresh: null } as ReturnType<typeof useClusters>)
+    const { container: unhealthyContainer } = render(<ClusterFocus config={{ cluster: 'prod' }} />)
+    expect(unhealthyContainer.querySelector('.bg-status-error')).toBeTruthy()
+    expect(unhealthyContainer.querySelector('.bg-red-400')).toBeNull()
+  })
+
   it('renders without crashing', () => {
     const { container } = render(<ClusterFocus />)
     expect(container.firstChild).toBeTruthy()

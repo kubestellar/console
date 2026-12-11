@@ -135,7 +135,7 @@ export function ClusterFocus({ config }: ClusterFocusProps) {
       <CardHeaderRow>
         <CardHeaderActions className="min-w-0 flex-1">
           <span className="text-sm font-medium text-foreground truncate">{clusterName}</span>
-          <div className={`w-2 h-2 rounded-full shrink-0 ${cluster?.healthy ? 'bg-green-400' : 'bg-red-400'}`} />
+          <div className={`w-2 h-2 rounded-full shrink-0 ${cluster?.healthy ? 'bg-status-success' : 'bg-status-error'}`} />
           {/* #6217: freshness indicator using the OLDEST of the 4 cache
               timestamps so users see the staler half of the data.
               #6244: include cluster cache timestamp — ClusterFocus reads
