@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowLeft, Trash2, Shield } from 'lucide-react'
 import { Button } from '../ui/Button'
+import { TOUCH_TARGET_SIZE_CLASS } from '../../lib/constants/ui'
 import { ConfirmDialog } from '../../lib/modals'
 import { TeamMemberManager } from './TeamMemberManager'
 import { TeamAccessGrants } from './TeamAccessGrants'
@@ -29,7 +30,7 @@ export function TeamDetail({ team, onBack, onUpdateTeam: _onUpdateTeam, onDelete
   return (
     <div>
       <div className="flex items-center gap-2 mb-4">
-        <Button variant="ghost" size="md" icon={<ArrowLeft className="w-4 h-4" />} onClick={onBack}>
+        <Button variant="ghost" size="md" className={TOUCH_TARGET_SIZE_CLASS} icon={<ArrowLeft className="w-4 h-4" />} onClick={onBack}>
           {t('common.back')}
         </Button>
         <div className="flex-1">

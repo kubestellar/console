@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { useTranslation } from 'react-i18next'
 import { TeamDetail } from '../TeamDetail'
+import { TOUCH_TARGET_SIZE_CLASS } from '../../../lib/constants/ui'
 import type { TeamWithMembers } from '../../../types/teams'
 
 vi.mock('react-i18next', () => ({
@@ -114,6 +115,15 @@ describe('TeamDetail', () => {
     const backButton = screen.getByText('Back')
     fireEvent.click(backButton)
     expect(onBack).toHaveBeenCalled()
+  })
+
+  it('back button keeps the 44px touch target after the Button migration', () => {
+    render(<TeamDetail {...defaultProps} />)
+    const backButton = screen.getByText('Back').closest('button')
+    expect(backButton).not.toBeNull()
+    expect(backButton?.className).toContain('min-h-11')
+    expect(backButton?.className).toContain('min-w-11')
+    expect(backButton?.className).toContain(TOUCH_TARGET_SIZE_CLASS)
   })
 
   it('shows confirmation dialog before delete', () => {
