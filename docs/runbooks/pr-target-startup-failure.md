@@ -206,6 +206,43 @@ here so the paragraph above cannot be read as an open expectation:
   runs), not replay; the response is the runbook's normal burst triage,
   not a comment citing the replay ruling.
 
+### The 2026-12-11 slot: clean window, red job (the check-step env regression)
+
+The window half of the prediction above arrived exactly: the Dec-11
+slot ([run 48744897213](https://github.com/kubestellar/console/actions/runs/48744897213),
+08:26:50 UTC) read `run_count 0` - the first patrol window in this
+repository's history with zero in-class runs, the cutoff (PR 25668)
+and the elapsed lookback both holding. The green-and-silent half did
+not: the job concluded **failure** at the *Check for existing open
+issue* step with `startup-failure-patrol.mjs: missing required env var
+SEARCH_TITLE`, and the summary record logged `action: unknown` in
+place of the predicted `none`. The
+[auto-filed workflow-failure issue](https://github.com/kubestellar/console/issues/25697)
+carries the full diagnosis; the shape in brief: the #25598 rewiring
+replaced this step's inline dedup search with the tested
+`select-tracker` mode but carried only `GH_TOKEN` and `REPOSITORY`
+into the step's env block (the pre-rewiring inline code set the title
+inside the run block), while the clean-window step later in the same
+workflow did get the `SEARCH_TITLE` env line. The step runs
+unconditionally on a successful list step, so every patrol run from
+this one reds until the one-line env addition lands - and on a burst
+window the failure is worse than a red job: `steps.check.outputs.exists`
+stays unset, so both gated burst steps skip (comment needs
+`exists == 'true'`, open needs `exists == 'false'`) and the patrol
+would leave only its summary record - no comment, no filing, the
+detection layer this runbook exists for going quiet on the exact class
+it guards. On today's clean window with no open tracker the missed
+consequence was only the red job and the skipped no-op resolution
+step. The workflow fix is the one `SEARCH_TITLE` env line named in
+issue #25697 (a workflows-capable lane must land it; the pin that
+guards the class - the select-tracker env walk in
+`scripts/__tests__/startup-failure-patrol.test.mjs` - landed with
+this record and holds the recorded state in both directions: every
+other `select-tracker` step must keep its `SEARCH_TITLE` env, and the
+check step must match the recorded `CHECK_STEP_HAS_SEARCH_TITLE`
+constant until the PR that lands the env line flips it, so neither
+half can drift silently).
+
 ## Why This Class Is Dangerous
 
 1. **The hold-label safety control is one of the dark workflows.** Hold Issue
