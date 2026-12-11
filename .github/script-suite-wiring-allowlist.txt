@@ -37,3 +37,8 @@
 # checker in this workflow) is applied by this same PR, so the entry is
 # dropped here rather than carried: a wired suite with an allowlist line
 # is a stale entry the ratchet fails on.
+
+# (empty): the inventory-count-drift suite (#25685 option A) is wired by
+# .github/workflows/inventory-count-drift.yml in the same PR that first
+# landed it; its former entry here is dropped rather than carried, the
+# same as the check-api-list-pagination entry above.
