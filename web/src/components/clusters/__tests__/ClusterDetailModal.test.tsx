@@ -147,4 +147,27 @@ describe('ClusterDetailModal', () => {
       initialPrompt: expect.stringContaining('and 7.58 GB memory.'),
     }))
   })
+
+  it('a render error inside ClusterDetailHeader is caught by the section boundary and the modal survives (#25692)', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.resetModules()
+    vi.doMock('../ClusterDetailHeader', () => ({
+      ClusterDetailHeader: (): React.ReactElement => {
+        throw new Error('header render exploded')
+      },
+    }))
+    try {
+      const { ClusterDetailModal: ModalWithCrashingHeader } = await import('../ClusterDetailModal')
+      render(<ModalWithCrashingHeader clusterName="prod-cluster" onClose={vi.fn()} />)
+      // The crashing section is swallowed by its CompactErrorBoundary...
+      expect(screen.queryByTestId('cluster-detail-server-address')).not.toBeInTheDocument()
+      // ...while the modal shell (and the sections below it) stay mounted.
+      expect(screen.getByTestId('base-modal')).toBeInTheDocument()
+      expect(screen.getByTestId('cluster-status-details')).toBeInTheDocument()
+    } finally {
+      vi.doUnmock('../ClusterDetailHeader')
+      vi.resetModules()
+      consoleError.mockRestore()
+    }
+  })
 })
