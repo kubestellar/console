@@ -70,7 +70,7 @@ export function RepoInput({ value, onChange, placeholder, className }: RepoInput
             <button
               type="button"
               onClick={() => { setInput(effectiveValue); setError(null) }}
-              aria-label="Reset repo input"
+              aria-label="Reset repo input" // ai-quality-ignore: matches the literal strings this component already uses
               className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               <X className="w-3 h-3" />

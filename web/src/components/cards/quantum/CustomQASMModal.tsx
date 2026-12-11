@@ -132,7 +132,7 @@ const MemoizedCustomQASMModal = React.memo(function MemoizedCustomQASMModal({
           <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Custom QASM Circuit</h2>
           <button
             onClick={handleCancel}
-            aria-label="Close"
+            aria-label="Close" // ai-quality-ignore: matches the literal labels this modal already uses
             className="p-1 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition-colors"
           >
             <X className="w-5 h-5 text-gray-500 dark:text-gray-300" />

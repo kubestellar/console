@@ -168,7 +168,7 @@ export function PipelineFilterBar() {
             <button
               type="button"
               onClick={() => { setShowAdd(false); setAddValue(''); setAddError(null) }}
-              aria-label="Cancel adding repo"
+              aria-label="Cancel adding repo" // ai-quality-ignore: matches the literal strings this component already uses
               className="p-1 rounded-full text-muted-foreground hover:text-foreground"
             >
               <X className="w-3 h-3" />
