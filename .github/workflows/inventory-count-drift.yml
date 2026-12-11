@@ -1,0 +1,67 @@
+name: Inventory Count Drift
+
+# Source-driven drift gate for the docs/INVENTORY.md Summary counts
+# (console#25685, option A): every count in the Summary table names the
+# file it is derived from, and this check recomputes each one from that
+# source, failing in the PR that moves either side. Three audited
+# instances of the class (#25653, homebrew-tap #952, #25685's 88-vs-90 and
+# 8-vs-16) were each caught by hand days or months after the drift
+# landed.
+#
+# Same wiring model as docs-index-drift.yml: the check and its own
+# regression suite run on the paths that can move either side of the
+# comparison. The source-side paths are the derivations' inputs
+# (web/src/config, web/src/components, web/src/routes,
+# web/src/hooks/useDrillDown.actions.ts,
+# web/src/components/ui/StatsBlockDefinitions.ts); the doc side is
+# docs/INVENTORY.md.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docs/INVENTORY.md'
+      - 'web/src/config/**'
+      - 'web/src/components/**'
+      - 'web/src/routes/**'
+      - 'web/src/hooks/**'
+      - '.github/workflows/inventory-count-drift.yml'
+      - 'scripts/check-inventory-count-drift.sh'
+      - 'scripts/__tests__/check-inventory-count-drift.test.sh'
+  push:
+    branches: [main]
+    paths:
+      - 'docs/INVENTORY.md'
+      - 'web/src/config/**'
+      - 'web/src/components/**'
+      - 'web/src/routes/**'
+      - 'web/src/hooks/**'
+      - '.github/workflows/inventory-count-drift.yml'
+      - 'scripts/check-inventory-count-drift.sh'
+      - 'scripts/__tests__/check-inventory-count-drift.test.sh'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  inventory-count-drift:
+    name: INVENTORY.md Summary counts match their named sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.1.0
+
+      - name: Check INVENTORY.md Summary counts against their sources
+        run: |
+          chmod +x scripts/check-inventory-count-drift.sh
+          ./scripts/check-inventory-count-drift.sh
+
+      - name: Inventory count drift suite regression tests
+        # The suite's own logic guard: a drifted Count cell, a
+        # source-side change, a deleted row, and composite-count parsing
+        # must all behave (sandbox-based, no repo mutation).
+        run: bash scripts/__tests__/check-inventory-count-drift.test.sh
