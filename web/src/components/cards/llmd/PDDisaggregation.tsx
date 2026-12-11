@@ -25,6 +25,7 @@ import { useTranslation } from 'react-i18next'
 import { POLL_INTERVAL_FAST_MS, PACKET_SPAWN_INTERVAL_MS } from '../../../lib/constants/network'
 import { ServerCard } from './PDDisaggregation.ServerCard'
 import {
+  PACKET_ANIMATION_INTERVAL_MS,
   WAVE_PERIOD_MS,
   generateServerStats,
   type ServerStats,
@@ -174,7 +175,7 @@ export function PDDisaggregation() {
           .map(p => ({ ...p, progress: p.progress + 0.05 }))
           .filter(p => p.progress < 1)
       )
-    }, 50)
+    }, PACKET_ANIMATION_INTERVAL_MS)
     return () => clearInterval(animate)
   }, [])
 

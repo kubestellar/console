@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { emitGameStarted, emitGameEnded } from '../../lib/analytics'
 import { useGameKeys } from '../../hooks/useGameKeys'
 import {
-  CANVAS_WIDTH, CELL_SIZE, ROWS, PLAYER_SIZE, LANES,
+  CANVAS_WIDTH, CELL_SIZE, ROWS, PLAYER_SIZE, LANES, GAME_LOOP_MS,
   createVehicles, createLogs, createHomeSlots,
   type Player, type Vehicle, type Log, type HomeSlot,
 } from './PodCrosser.constants'
@@ -261,7 +261,7 @@ export function usePodCrosserGame(isExpanded: boolean) {
       }
 
       draw()
-    }, 33)
+    }, GAME_LOOP_MS)
 
     return () => {
       if (gameLoopRef.current) {
