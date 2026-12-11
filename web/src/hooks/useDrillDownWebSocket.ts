@@ -32,7 +32,24 @@ interface KubectlMessage {
  * - Auto-closes connections on component unmount
  * - Safe JSON parsing with try-catch
  * - Configurable timeout per request
+ *
+ * Connection failures dispatch a `drilldown-ws-error` CustomEvent that
+ * ErrorToastListener renders as a user-visible toast (#25716) — the same
+ * bridge pattern kubectlProxy.connection.ts and services/stellar.ts use.
  */
+
+/** Window event ErrorToastListener listens for to surface drilldown WS failures. */
+const DRILLDOWN_WS_ERROR_EVENT = 'drilldown-ws-error'
+
+function reportDrillDownWsError(operation: string, err: unknown): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent(DRILLDOWN_WS_ERROR_EVENT, {
+    detail: {
+      operation,
+      error: err instanceof Error ? err.message : String(err),
+    },
+  }))
+}
 export function useDrillDownWebSocket(cluster: string) {
   const activeWsRef = useRef(new Set<WebSocket>())
 
@@ -64,6 +81,7 @@ export function useDrillDownWebSocket(cluster: string) {
       return JSON.parse(raw) as KubectlMessage
     } catch (err) {
       console.error('[useDrillDownWebSocket] Failed to parse WebSocket message:', err)
+      reportDrillDownWsError('parse agent message', err)
       return null
     }
   }, [])
@@ -85,6 +103,7 @@ export function useDrillDownWebSocket(cluster: string) {
       ws = await openTrackedWs()
     } catch (err) {
       console.error('[useDrillDownWebSocket] Failed to open WebSocket:', err)
+      reportDrillDownWsError('open agent connection', err)
       return ''
     }
 

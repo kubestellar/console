@@ -1,1 +1,0 @@
-- Added `docs/components/GPUOverview.md`, the contributor-facing reference for the `gpu_overview` GPU Reservations dashboard card (data sources, UI states, aggregation logic, registration sites, and the #8080/#8081 partial-failure and #9502 cluster-dedup behaviors), plus its `docs/README.md` index row required by the docs-index drift gate.

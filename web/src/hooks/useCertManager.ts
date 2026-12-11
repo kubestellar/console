@@ -27,8 +27,26 @@ function safeJsonParse<T>(raw: string, fallback: T, context: string): T {
     return JSON.parse(raw) as T
   } catch (err) {
     console.error(`[useCertManager] Failed to parse ${context}, using default`, err)
+    reportCertManagerParseError(context, err)
     return fallback
   }
+}
+
+/**
+ * #25716 — surface a corrupted cert-manager cache parse to the user
+ * (ErrorToastListener renders `storage-error` toasts) instead of silently
+ * falling back to defaults.
+ */
+function reportCertManagerParseError(context: string, err: unknown): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent('storage-error', {
+    detail: {
+      operation: 'parse',
+      key: encodeURIComponent(context),
+      error: err instanceof Error ? err.message : String(err),
+      severity: 'critical',
+    },
+  }))
 }
 
 function loadFromCache(): CacheData | null {
@@ -374,6 +392,16 @@ export function useCertManager() {
           const isDemoError = err instanceof Error && err.message.includes('demo mode')
           if (!isDemoError) {
             console.error(`[useCertManager] Error fetching from ${cluster}:`, err)
+            // #25716 — surface per-cluster fetch failures to the user instead
+            // of console-only; keeps demo-mode noise suppressed as before.
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('drilldown-ws-error', {
+                detail: {
+                  operation: `fetch cert-manager issuers for ${cluster}`,
+                  error: err instanceof Error ? err.message : String(err),
+                },
+              }))
+            }
           }
         }
       }

@@ -3,7 +3,7 @@
 Last Updated: 2026-12-11  
 Last Verified: 2026-12-11 (source-driven recount; every number below names the file it is derived from)
 
-> **How to verify these counts**: each section names its mechanical source.  
+> **How to verify these counts**: each section names its mechanical source, and `scripts/check-inventory-count-drift.sh` (issue #25685) recomputes every Summary-table count from the source its row names, failing CI in the PR that moves either side.  
 > Card types: `web/src/components/cards/card-registry-manifest.json` (the checked-in contract kept in sync by `cardRegistryManifest.test.ts`).  
 > Dashboard pages: the registry in `web/src/config/dashboards/index.ts`. Routes: `web/src/config/routes.ts` + `web/src/routes/routeTitles.ts`.  
 > Stat blocks: `web/src/components/ui/StatsBlockDefinitions.ts`. Drill-down views: `web/src/components/drilldown/views/`.  

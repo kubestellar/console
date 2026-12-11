@@ -195,8 +195,26 @@ function safeJsonParse<T>(raw: string, fallback: T, context: string): T {
     return JSON.parse(raw) as T
   } catch (err) {
     console.error(`[useSearchIndex] Failed to parse ${context}, using default`, err)
+    reportSearchIndexParseError(context, err)
     return fallback
   }
+}
+
+/**
+ * #25716 — surface a corrupted-dashboard-config parse failure to the user
+ * (ErrorToastListener renders `storage-error` toasts) instead of silently
+ * falling back to defaults.
+ */
+function reportSearchIndexParseError(context: string, err: unknown): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent('storage-error', {
+    detail: {
+      operation: 'parse',
+      key: encodeURIComponent(context),
+      error: err instanceof Error ? err.message : String(err),
+      severity: 'critical',
+    },
+  }))
 }
 
 /**

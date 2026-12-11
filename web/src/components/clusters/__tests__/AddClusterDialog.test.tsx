@@ -41,13 +41,21 @@ import { AddClusterDialog } from '../AddClusterDialog'
 
 describe('AddClusterDialog', () => {
   it('renders without crashing', () => {
-    const { container } = render(<AddClusterDialog open={false} onClose={() => {}} />)
+    const { container } = render(<AddClusterDialog isOpen={false} onClose={() => {}} />)
     expect(container).toBeTruthy()
+  })
+
+  it('names its visibility prop isOpen per the modal convention (#25691)', () => {
+    // The dialog's public visibility prop is isOpen (the BaseModal/EmbedCodeDialog
+    // convention #25027 established); rendering with the old `open` prop shape
+    // must not mount the dialog.
+    const { container } = render(<AddClusterDialog isOpen={false} onClose={() => {}} />)
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('closes dialog when Escape key is pressed (#17149)', () => {
   const onClose = vi.fn()
-  render(<AddClusterDialog open={true} onClose={onClose} />)
+  render(<AddClusterDialog isOpen={true} onClose={onClose} />)
 
   const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
   document.dispatchEvent(event)
@@ -60,7 +68,7 @@ describe('AddClusterDialog', () => {
   // / resetImportState() which cleared user input on every tab switch.
   it('preserves import-tab kubeconfig textarea across tab switches (#8913)', () => {
     const { getByPlaceholderText, getByText } = render(
-      <AddClusterDialog open={true} onClose={() => {}} />
+      <AddClusterDialog isOpen={true} onClose={() => {}} />
     )
 
     // Start on the default tab, switch to Import, type something, then switch

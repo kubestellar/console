@@ -5350,7 +5350,9 @@
         "twoHours": "2h",
         "fourHours": "4h",
         "eightHours": "8h"
-      }
+      },
+      "connected": "Stellar connected",
+      "disconnected": "Stellar disconnected"
     },
     "catchUp": {
       "title": "While you were away",

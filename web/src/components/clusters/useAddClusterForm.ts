@@ -6,7 +6,7 @@ import { useConnectTabState } from './add-cluster/useConnectTabState'
 import type { TabId, ImportState, ConnectStep, ConnectState, PreviewContext, CloudProvider, CloudCLIInfo } from './add-cluster/types'
 
 interface UseAddClusterFormOptions {
-  open: boolean
+  isOpen: boolean
   onClose: () => void
 }
 
@@ -15,7 +15,7 @@ interface UseAddClusterFormOptions {
  * tab's cloud CLI status, the import tab's kubeconfig preview/import flow,
  * and the connect tab's cluster registration flow (via useConnectTabState).
  */
-export function useAddClusterForm({ open, onClose }: UseAddClusterFormOptions) {
+export function useAddClusterForm({ isOpen, onClose }: UseAddClusterFormOptions) {
   const [activeTab, setActiveTab] = useState<TabId>('command-line')
   const [kubeconfigYaml, setKubeconfigYaml] = useState('')
   const [importState, setImportState] = useState<ImportState>('idle')
@@ -52,12 +52,12 @@ export function useAddClusterForm({ open, onClose }: UseAddClusterFormOptions) {
 
   // Fetch cloud CLI status from the agent
   useEffect(() => {
-    if (!open) return
+    if (!isOpen) return
     agentFetch(`${LOCAL_AGENT_HTTP_URL}/cloud-cli-status`, { signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS) })
       .then(res => res.json())
       .then(data => setCloudCLIs(data.clis || []))
       .catch(() => { /* non-critical — just won't show cloud quick connect */ })
-  }, [open])
+  }, [isOpen])
 
   // Derived loading state — true while any async operation is in progress
   const isLoading = importState === 'previewing' || importState === 'importing' ||
@@ -69,11 +69,11 @@ export function useAddClusterForm({ open, onClose }: UseAddClusterFormOptions) {
         onClose()
       }
     }
-    if (open) {
+    if (isOpen) {
       document.addEventListener('keydown', handleKeyDown)
     }
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [open, isLoading, onClose])
+  }, [isOpen, isLoading, onClose])
 
   const resetConnectState = () => {
     setConnectStep(1)
@@ -282,12 +282,12 @@ export function useAddClusterForm({ open, onClose }: UseAddClusterFormOptions) {
   // Also reset per-tab form state on close so the next open starts fresh.
   // (During a single open session, state is preserved across tab switches — see #8913.)
   useEffect(() => {
-    if (!open) {
+    if (!isOpen) {
       if (closeTimerRef.current !== undefined) clearTimeout(closeTimerRef.current)
       resetConnectState()
       resetImportState()
     }
-  }, [open])
+  }, [isOpen])
 
   return {
     activeTab,
