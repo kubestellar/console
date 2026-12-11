@@ -660,14 +660,34 @@ jobs:
           echo "Checking for hardcoded thresholds and magic numbers..."
           ISSUES=""
 
-          # Find numeric comparisons that look like thresholds
-          THRESHOLDS=$(grep -rn "[><=]\s*[0-9]\{2,\}" src/ --include="*.ts" --include="*.tsx" 2>/dev/null | grep -v node_modules | grep -v "\.test\." | grep -v "index\." | grep -v "z-index" | grep -v "width\|height\|padding\|margin\|size\|px\|rem\|em" | head -20 || true)
+          # Find numeric comparisons that look like thresholds.
+          # Every finding run 48791370843 filed here (#25714) was a heuristic
+          # false positive on current main, three classes:
+          #   1. NAMED CONSTANT DECLARATIONS: the '[><=]\s*[0-9]{2,}' pattern
+          #      matched the '=' in 'const STALE_CHECK_INTERVAL_MS = 120_000'
+          #      — the very fix the finding's suggestion proposes. Constant
+          #      declarations are now excluded.
+          #   2. Test/mock files and issue numbers in comments
+          #      ('#24572', '#7788' on setTimeout lines) are excluded.
+          #   3. The repository has a written gate for this class
+          #      (web/src/test/no-magic-numbers.test.ts, ratcheted, cards
+          #      dir, baseline 0) whose definition of a threshold is a
+          #      .length/.size comparison; percent color thresholds
+          #      (utilization > 80) and default-prop parameters (max = 100)
+          #      are deliberately outside it. This check now matches the
+          #      gate's definition and leaves the cards dir to the gate.
+          THRESHOLDS=$(grep -rnE "\.(length|size)\s*[><=!]+\s*[0-9]{2,}" src/ --include="*.ts" --include="*.tsx" 2>/dev/null | grep -v node_modules | grep -vE "/__tests__/|\.test\.|\.spec\.|/src/mocks/" | grep -vE "^[^:]+:[0-9]+:\s*(export )?(const|let|var) [A-Z_0-9]+ =" | grep -v "/components/cards/" | head -20 || true)
           if [ -n "$THRESHOLDS" ]; then
             ISSUES="${ISSUES}### Numeric thresholds that could be configurable\n\`\`\`\n${THRESHOLDS}\n\`\`\`\n\n"
           fi
 
-          # Find setTimeout/setInterval with magic numbers
-          TIMERS=$(grep -rn "setTimeout\|setInterval" src/ --include="*.ts" --include="*.tsx" 2>/dev/null | grep -o "[0-9]\{4,\}" | sort -u | head -10 || true)
+          # Find setTimeout/setInterval with magic numbers.
+          # Every value run 48791370843 listed here (#25714) was an issue
+          # number in a comment (#24572, #7788, #6055 on timer lines) or a
+          # test-file mock (9999/99999 placeholder delays). Comments, test
+          # files and mocks are now excluded; named-constant timer calls
+          # (setTimeout(fn, POLL_INTERVAL_MS)) never matched anyway.
+          TIMERS=$(grep -rn "setTimeout\|setInterval" src/ --include="*.ts" --include="*.tsx" 2>/dev/null | grep -vE "/__tests__/|\.test\.|\.spec\.|/src/mocks/" | grep -vE "^[^:]+:[0-9]+:\s*(//|\*|/\*)" | grep -o "[0-9]\{4,\}" | sort -u | head -10 || true)
           if [ -n "$TIMERS" ]; then
             ISSUES="${ISSUES}### Timer values that could be named constants\nValues found: ${TIMERS}\n\n"
           fi
