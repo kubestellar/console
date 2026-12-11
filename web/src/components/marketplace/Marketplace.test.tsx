@@ -56,9 +56,9 @@ vi.mock('../../hooks/useMarketplace', () => ({
 
 vi.mock('../../hooks/useSidebarConfig', () => ({
   useSidebarConfig: () => ({
-    sidebarConfig: { primaryNav: [], secondaryNav: [] },
-    addSidebarItem: vi.fn(),
-    removeSidebarItem: vi.fn(),
+    config: { primaryNav: [], secondaryNav: [] },
+    addItem: vi.fn(),
+    removeItem: vi.fn(),
   }),
 }))
 
