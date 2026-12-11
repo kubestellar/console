@@ -100,6 +100,7 @@ function ParameterSlider({ param, onChange }: ParameterSliderProps) {
         </div>
         <button
           onClick={() => onChange(!param.value)}
+          aria-label={`Toggle ${param.name}`}
           className={`w-10 h-5 rounded-full relative transition-colors ${
             param.value ? 'bg-green-500' : 'bg-border'
           }`}

@@ -260,6 +260,7 @@ export function QuotaModal({
                   />
                   <button
                     onClick={() => removeResource(index)}
+                    aria-label={t('common:common.remove')}
                     className="p-1 hover:bg-secondary rounded text-muted-foreground hover:text-red-400"
                   >
                     <Trash2 className="w-4 h-4" />

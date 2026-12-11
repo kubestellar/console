@@ -51,6 +51,7 @@ export function PingTab({
         <button
           onClick={() => addHost('ping')}
           disabled={!hostInput.trim()}
+          aria-label={t('networkUtils.addHostAria')}
           className="px-3 py-1.5 bg-primary text-primary-foreground rounded hover:bg-primary/90 disabled:opacity-50"
         >
           <Plus className="w-4 h-4" />
@@ -124,6 +125,7 @@ export function PingTab({
                 <span className="text-sm font-medium truncate flex-1 mr-2">{host}</span>
                 <button
                   onClick={() => removeHost(host, 'ping')}
+                  aria-label={t('networkUtils.removeHostAria', { host })}
                   className="p-1 hover:bg-secondary rounded text-muted-foreground hover:text-red-400"
                 >
                   <Trash2 className="w-3 h-3" />

@@ -91,6 +91,7 @@ Please proceed step by step and ask for confirmation before making any changes.`
         {onClose && (
           <button
             onClick={onClose}
+            aria-label={t('common.close')}
             className="text-muted-foreground hover:text-foreground"
           >
             <X className="w-4 h-4" />

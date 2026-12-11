@@ -279,6 +279,7 @@ export function StockMarketTicker({ config }: StockMarketTickerProps) {
                   setStockSearchInput('')
                   setShowStockDropdown(false)
                 }}
+                aria-label={t('common:common.clearSearch')}
                 className="text-muted-foreground hover:text-foreground"
               >
                 <X className="w-4 h-4" />

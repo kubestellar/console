@@ -85,6 +85,7 @@ function SortableItem({ block, onToggleVisibility }: SortableItemProps) {
       <button
         {...attributes}
         {...listeners}
+        aria-label="Drag to reorder"
         className="cursor-grab active:cursor-grabbing p-1 hover:bg-secondary rounded"
       >
         <GripVertical className="w-4 h-4 text-muted-foreground" />

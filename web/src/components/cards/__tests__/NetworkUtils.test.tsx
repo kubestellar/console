@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 
 // Standard mocks
 vi.mock('../../../lib/demoMode', () => ({
@@ -83,6 +83,13 @@ describe('NetworkUtils', () => {
     mockUseDemoMode.mockReturnValue({ isDemoMode: false, toggleDemoMode: vi.fn(), setDemoMode: vi.fn() })
     const { container } = render(<NetworkUtils />)
     expect(container).toBeTruthy()
+  })
+
+  it('names the icon-only add-host button for screen readers (#25688)', () => {
+    render(<NetworkUtils />)
+    // The ping tab's Plus button carries no visible text; its accessible name
+    // comes from the networkUtils.addHostAria aria-label.
+    expect(screen.getByRole('button', { name: 'networkUtils.addHostAria' })).toBeInTheDocument()
   })
 
 })

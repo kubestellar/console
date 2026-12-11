@@ -42,6 +42,7 @@ export function ConflictList({
               <button
                 onClick={() => onRemoveStep(index)}
                 disabled={isBusy}
+                aria-label={t('dashboard.missions.removeStepAria')}
                 className="p-1 hover:bg-red-500/20 rounded transition-colors disabled:opacity-50"
               >
                 <X className="w-4 h-4 text-muted-foreground hover:text-red-400" />

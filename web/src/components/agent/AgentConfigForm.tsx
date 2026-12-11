@@ -207,6 +207,7 @@ export function AgentConfigForm({
                   <button
                     role="switch"
                     aria-checked={!isNoneSelected}
+                    aria-label={t("agent.aiAgentToggle")}
                     onClick={() => {
                       if (isNoneSelected) {
                         const prev = previousAgentRef.current;

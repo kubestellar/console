@@ -218,6 +218,7 @@ export function InstallerCard({ mission, onImport, onSelect, onCopyLink, compact
         )}
         <button
           onClick={(e) => { e.stopPropagation(); onImport() }}
+          aria-label={t('actions.import')}
           className="px-2 py-1 text-2xs font-medium rounded bg-purple-600 hover:bg-purple-500 text-white transition-colors shrink-0"
         >
           <Download className="w-3 h-3" />

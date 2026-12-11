@@ -70,6 +70,7 @@ function CardRequestDialogInner({ missingProjects, onClose }: CardRequestDialogP
         </div>
         <button
           onClick={onClose}
+          aria-label={t('common.close')}
           className="p-0.5 hover:bg-secondary/50 rounded transition-colors"
         >
           <X className="w-3 h-3 text-muted-foreground" />
