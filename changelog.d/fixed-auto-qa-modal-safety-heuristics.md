@@ -1,0 +1,1 @@
+- Fixed every false positive in the Auto-QA modal-safety scan (#25718): form-carrying fragments inside closeOnBackdrop={false} parent modals, import-name matches on "Modal", dev test routes, and .test.tsx mocks no longer file findings; the detector now requires the file to actually render a modal, and a regression suite pins the corrected behaviour in build-gate.
