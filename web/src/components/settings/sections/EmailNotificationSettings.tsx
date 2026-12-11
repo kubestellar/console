@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Mail, Check, X } from 'lucide-react'
+import { Mail } from 'lucide-react'
 import { NotificationConfig } from '../../../types/alerts'
 import type { TestResultState } from './notificationSettings.types'
+import { NotificationTestResultBanner } from './NotificationTestResultBanner'
 
 /** Default SMTP port for email configuration */
 const DEFAULT_SMTP_PORT = 587
@@ -213,20 +214,7 @@ export function EmailNotificationSettings({
       </button>
 
       {testResult && testResult.type === 'email' && (
-        <div
-          className={`flex items-start gap-2 p-3 rounded-lg ${
-            testResult.success ? 'bg-green-500/10 border border-green-500/20' : 'bg-red-500/10 border border-red-500/20'
-          }`}
-        >
-          {testResult.success ? (
-            <Check className="w-4 h-4 text-status-success shrink-0 mt-0.5" />
-          ) : (
-            <X className="w-4 h-4 text-status-error shrink-0 mt-0.5" />
-          )}
-          <p className={`text-sm ${testResult.success ? 'text-status-success' : 'text-status-error'}`}>
-            {testResult.message}
-          </p>
-        </div>
+        <NotificationTestResultBanner testResult={testResult} />
       )}
     </div>
   )
