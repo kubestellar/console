@@ -980,12 +980,28 @@ jobs:
           echo "Checking for missing loading/error states in data-fetching components..."
           ISSUES=""
 
-          # Find fetch/useEffect with data fetching but no loading state
-          for f in $(find src -name "*.tsx" 2>/dev/null | grep -v node_modules); do
-            HAS_FETCH=$(grep -l "fetch\|axios\|useQuery\|useSWR\|useEffect.*fetch\|api\." "$f" 2>/dev/null || true)
+          # Find fetch/useEffect with data fetching but no loading state.
+          # Every finding run 48735917325 filed here (84 of them, #25689) was
+          # a heuristic false positive on current main, four classes:
+          #   1. Test files (.test.tsx mocks) render components under test,
+          #      not the app; now excluded like the other focus days.
+          #   2. Bare `fetch` substring matches `refetch(` - a refresh
+          #      callback handed to the component by its data hook, not a
+          #      data fetch in this file. HAS_FETCH now requires the actual
+          #      call shapes: fetch(, axios., useQuery(, useSWR(.
+          #   3. The loading word list missed the repo's real loading UIs:
+          #      Loader2 + animate-spin icons, RefreshIndicator, isRefreshing,
+          #      and the central useCardLoadingState/useReportCardDataState
+          #      wiring every card component goes through (CLAUDE.md card
+          #      development rules).
+          #   4. The error word list missed isFailed/consecutiveFailures (the
+          #      card cache failure state) and showToast/catch; CardErrorFallback
+          #      IS the error state and was itself flagged.
+          for f in $(find src -name "*.tsx" 2>/dev/null | grep -v node_modules | grep -vE "\.test\.|\.spec\.|__tests__"); do
+            HAS_FETCH=$(grep -lE '(^|[^a-zA-Z])fetch\(|axios\.|useQuery\(|useSWR\(' "$f" 2>/dev/null || true)
             if [ -n "$HAS_FETCH" ]; then
-              HAS_LOADING=$(grep -l "loading\|Loading\|isLoading\|spinner\|Spinner\|skeleton\|Skeleton" "$f" 2>/dev/null || true)
-              HAS_ERROR=$(grep -l "error\|Error\|isError\|errorMessage\|ErrorBoundary" "$f" 2>/dev/null || true)
+              HAS_LOADING=$(grep -lE "loading|Loading|isLoading|spinner|Spinner|skeleton|Skeleton|Loader2|animate-spin|useCardLoadingState|useReportCardDataState|RefreshIndicator|isRefreshing" "$f" 2>/dev/null || true)
+              HAS_ERROR=$(grep -lE "error|Error|isError|errorMessage|ErrorBoundary|showToast|catch|isFailed|hasFailed|[Ff]ailure" "$f" 2>/dev/null || true)
               MISSING=""
               [ -z "$HAS_LOADING" ] && MISSING="loading"
               [ -z "$HAS_ERROR" ] && MISSING="${MISSING:+$MISSING, }error"
