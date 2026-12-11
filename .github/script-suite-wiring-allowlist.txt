@@ -37,3 +37,11 @@
 # checker in this workflow) is applied by this same PR, so the entry is
 # dropped here rather than carried: a wired suite with an allowlist line
 # is a stale entry the ratchet fails on.
+
+# check-inventory-count-drift.test.sh (#25685 option A): the gate script
+# and this suite are pushable by any lane, but the PR-time workflow that
+# runs both (the docs-index-drift.yml wiring shape) lives under
+# .github/workflows/, which this lane's token cannot push. The workflow
+# spec is filed for a workflows-capable lane; that PR wires the suite and
+# removes this line in the same change.
+check-inventory-count-drift.test.sh workflow wiring pending the #25685 workflows-lane spec
