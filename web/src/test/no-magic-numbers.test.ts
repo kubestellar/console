@@ -170,8 +170,11 @@ function detectTimerMagicNumbers(line: string, stripped: string): ViolationCateg
   // constant (`}, GAME_LOOP_MS)`) does not match. The pattern is anchored to
   // the whole trimmed line, so draw-call closers (`ctx.fillRect(x, y, 12, 30)`)
   // and array/object tails (`}, 0)` — a SAFE_VALUE anyway — cannot match it.
+  // Trim the input before matching: the scan path passes an already-trimmed
+  // line, but the pinned test (and any future caller) may pass the raw line,
+  // and the ^ anchor would otherwise miss an indented closer entirely.
   const closingPattern = /^\}\s*,\s*(\d{2,})\s*\)\s*(?:\/\/.*)?$/
-  const closingMatch = stripped.match(closingPattern)
+  const closingMatch = stripped.trim().match(closingPattern)
   if (closingMatch) {
     const value = parseInt(closingMatch[1], 10)
     if (!SAFE_VALUES.has(value) && value >= MIN_FLAGGED_VALUE) {
