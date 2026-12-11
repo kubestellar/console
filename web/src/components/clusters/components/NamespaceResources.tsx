@@ -7,6 +7,7 @@ import { useNamespaceResources } from './useNamespaceResources'
 import {
   NamespaceLoadingView,
   NamespaceTimedOutView,
+  NamespaceErrorView,
   NamespaceEmptyState,
   ResourceViewToolbar,
   ListResourceRow,
@@ -36,6 +37,8 @@ export function NamespaceResources({ clusterName, namespace, onClose }: Namespac
     isInitialLoading,
     isPartiallyLoading,
     isTimedOut,
+    fetchError,
+    retryFetch,
     deploymentsLoading,
     podsRefreshing,
     podsLastRefresh,
@@ -51,6 +54,12 @@ export function NamespaceResources({ clusterName, namespace, onClose }: Namespac
   // Only show full loading screen if nothing has loaded yet
   if (isInitialLoading && pods.length === 0 && deployments.length === 0) {
     return <NamespaceLoadingView />
+  }
+
+  // Show fetch errors before the empty state — a fast failure must not be
+  // reported to the user as "no resources" (#25689).
+  if (fetchError && pods.length === 0 && deployments.length === 0) {
+    return <NamespaceErrorView message={fetchError} onRetry={retryFetch} />
   }
 
   // Show timeout message if loading took too long and we still have no data
@@ -310,3 +319,4 @@ export function NamespaceResources({ clusterName, namespace, onClose }: Namespac
     </div>
   )
 }
+

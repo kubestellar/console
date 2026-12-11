@@ -41,6 +41,25 @@ export function NamespaceTimedOutView() {
   )
 }
 
+/** Shown when the namespace resource fetch failed — distinct from an empty namespace. */
+export function NamespaceErrorView({ message, onRetry }: { message: string | null; onRetry: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <div role="alert" className="py-4 flex flex-col items-center gap-3 text-center">
+      <div className="flex items-center gap-2 text-sm text-red-400">
+        <AlertCircle className="w-4 h-4" />
+        <span>{message || t("cluster.namespaceResourcesLoadFailed", "Failed to load namespace resources")}</span>
+      </div>
+      <button
+        onClick={onRetry}
+        className="px-3 py-1.5 text-xs rounded-lg bg-primary/15 text-primary hover:bg-primary/25 transition-colors"
+      >
+        {t("common.retry", "Retry")}
+      </button>
+    </div>
+  )
+}
+
 /** Shown when a namespace has no resources at all. */
 export function NamespaceEmptyState() {
   return (
@@ -179,3 +198,4 @@ export function DeploymentTreeRow({ dep, depPods, isExpanded, onToggle, onDeploy
     </div>
   )
 }
+

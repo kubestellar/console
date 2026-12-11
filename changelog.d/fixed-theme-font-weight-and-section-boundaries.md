@@ -1,0 +1,1 @@
+Fix a potential crash applying a custom theme whose font block omits weight, and wrap the teams list/detail and cluster add-dialog/groups sections in CompactErrorBoundary so a render error in one section no longer takes down the whole page (#25692).

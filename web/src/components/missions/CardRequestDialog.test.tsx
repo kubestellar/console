@@ -76,7 +76,9 @@ describe('CardRequestDialog', () => {
     render(
       <CardRequestDialog missingProjects={['prometheus']} onClose={onClose} />
     )
-    const closeButton = screen.getByRole('button', { name: '' })
+    // The icon-only close button carries an accessible name since #25700
+    // (aria-label={t('common.close')}); the t mock returns the key itself.
+    const closeButton = screen.getByRole('button', { name: 'common.close' })
     closeButton.click()
     expect(onClose).toHaveBeenCalledOnce()
   })

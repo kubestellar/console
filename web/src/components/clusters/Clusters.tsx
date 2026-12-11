@@ -9,6 +9,7 @@ import { getDefaultCards } from '../../config/dashboards'
 import { RotatingTip } from '../ui/RotatingTip'
 import { StatusBadge } from '../ui/StatusBadge'
 import { useClustersView } from './useClustersView'
+import { CompactErrorBoundary } from '../CompactErrorBoundary'
 import { ClustersBeforeCards } from './Clusters.parts'
 
 const CLUSTERS_CARDS_KEY = 'kubestellar-clusters-cards'
@@ -162,7 +163,9 @@ export function Clusters() {
       <ApiKeyPromptModal isOpen={view.createShowKeyPrompt} onDismiss={view.createDismissPrompt} onGoToSettings={view.createGoToSettings} />
 
       {/* Add Cluster Dialog */}
-      <AddClusterDialog open={view.showAddCluster} onClose={() => view.setShowAddCluster(false)} />
+      <CompactErrorBoundary context="AddClusterDialog">
+        <AddClusterDialog open={view.showAddCluster} onClose={() => view.setShowAddCluster(false)} />
+      </CompactErrorBoundary>
     </DashboardPage>
   )
 }

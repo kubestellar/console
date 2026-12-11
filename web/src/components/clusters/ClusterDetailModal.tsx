@@ -9,6 +9,7 @@ import { ClusterStatusDetails } from './ClusterStatusDetails'
 import { ClusterAIActions } from './ClusterAIActions'
 import { ClusterIssuesList } from './ClusterIssuesList'
 import { Gauge } from '../charts/Gauge'
+import { CompactErrorBoundary } from '../CompactErrorBoundary'
 import { useClusterDetail, useClusterDetailUIState } from './useClusterDetail'
 import {
   ClusterDetailHeader,
@@ -82,20 +83,22 @@ export function ClusterDetailModal({ clusterName, clusterUser, onClose, onRename
   return (
     <BaseModal isOpen={true} onClose={onClose} size="xl" closeOnBackdrop={false}>
       <div className="p-6 h-[90vh] overflow-y-auto">
-        <ClusterDetailHeader
-          clusterName={clusterName}
-          clusterUser={clusterUser}
-          clusterInfo={clusterInfo}
-          health={health}
-          isUnreachable={isUnreachable}
-          isHealthy={isHealthy}
-          aliasList={aliasList}
-          headerAliasSummary={headerAliasSummary}
-          serverAddress={serverAddress}
-          onClose={onClose}
-          onRename={onRename}
-          onRemove={onRemove}
-        />
+        <CompactErrorBoundary context="ClusterDetailHeader">
+          <ClusterDetailHeader
+            clusterName={clusterName}
+            clusterUser={clusterUser}
+            clusterInfo={clusterInfo}
+            health={health}
+            isUnreachable={isUnreachable}
+            isHealthy={isHealthy}
+            aliasList={aliasList}
+            headerAliasSummary={headerAliasSummary}
+            serverAddress={serverAddress}
+            onClose={onClose}
+            onRename={onRename}
+            onRemove={onRemove}
+          />
+        </CompactErrorBoundary>
 
         {/* Error banner when cluster health fetch fails (issue 6772) */}
         {healthError && (
@@ -140,41 +143,47 @@ export function ClusterDetailModal({ clusterName, clusterUser, onClose, onRename
           onAsk={handleAsk}
         />
 
-        <ClusterStatsCards
-          isUnreachable={isUnreachable}
-          isLoading={isLoading}
-          health={health}
-          namespaceStats={namespaceStats}
-          clusterDeployments={clusterDeployments}
-          stableClusterGPUs={stableClusterGPUs}
-          showNodeDetails={showNodeDetails}
-          setShowNodeDetails={setShowNodeDetails}
-          showPodsByNamespace={showPodsByNamespace}
-          setShowPodsByNamespace={setShowPodsByNamespace}
-          setShowGPUDetail={setShowGPUDetail}
-        />
+        <CompactErrorBoundary context="ClusterStatsCards">
+          <ClusterStatsCards
+            isUnreachable={isUnreachable}
+            isLoading={isLoading}
+            health={health}
+            namespaceStats={namespaceStats}
+            clusterDeployments={clusterDeployments}
+            stableClusterGPUs={stableClusterGPUs}
+            showNodeDetails={showNodeDetails}
+            setShowNodeDetails={setShowNodeDetails}
+            showPodsByNamespace={showPodsByNamespace}
+            setShowPodsByNamespace={setShowPodsByNamespace}
+            setShowGPUDetail={setShowGPUDetail}
+          />
+        </CompactErrorBoundary>
 
-        <ClusterResourceMetrics
-          isUnreachable={isUnreachable}
-          isLoading={isLoading}
-          health={health}
-          setShowCPUDetail={setShowCPUDetail}
-          setShowMemoryDetail={setShowMemoryDetail}
-          setShowStorageDetail={setShowStorageDetail}
-        />
+        <CompactErrorBoundary context="ClusterResourceMetrics">
+          <ClusterResourceMetrics
+            isUnreachable={isUnreachable}
+            isLoading={isLoading}
+            health={health}
+            setShowCPUDetail={setShowCPUDetail}
+            setShowMemoryDetail={setShowMemoryDetail}
+            setShowStorageDetail={setShowStorageDetail}
+          />
+        </CompactErrorBoundary>
 
-        <ClusterWorkloadsSection
-          isUnreachable={isUnreachable}
-          showPodsByNamespace={showPodsByNamespace}
-          namespaceStats={namespaceStats}
-          showAllNamespaces={showAllNamespaces}
-          setShowAllNamespaces={setShowAllNamespaces}
-          expandedNamespace={expandedNamespace}
-          setExpandedNamespace={setExpandedNamespace}
-          clusterName={clusterName}
-          onClose={onClose}
-          nsLoading={nsLoading}
-        />
+        <CompactErrorBoundary context="ClusterWorkloadsSection">
+          <ClusterWorkloadsSection
+            isUnreachable={isUnreachable}
+            showPodsByNamespace={showPodsByNamespace}
+            namespaceStats={namespaceStats}
+            showAllNamespaces={showAllNamespaces}
+            setShowAllNamespaces={setShowAllNamespaces}
+            expandedNamespace={expandedNamespace}
+            setExpandedNamespace={setExpandedNamespace}
+            clusterName={clusterName}
+            onClose={onClose}
+            nsLoading={nsLoading}
+          />
+        </CompactErrorBoundary>
 
         {/* Issues Section */}
         <ClusterIssuesList
@@ -261,17 +270,19 @@ export function ClusterDetailModal({ clusterName, clusterUser, onClose, onRename
                       />
                     </div>
                     {isExpanded && (
-                      <NodeDetailPanel
-                        node={node}
-                        clusterName={clusterName}
-                        onClose={() =>
-                          setExpandedNodes(prev => {
-                            const next = new Set(prev)
-                            next.delete(node.name)
-                            return next
-                          })
-                        }
-                      />
+                      <CompactErrorBoundary context="NodeDetailPanel">
+                        <NodeDetailPanel
+                          node={node}
+                          clusterName={clusterName}
+                          onClose={() =>
+                            setExpandedNodes(prev => {
+                              const next = new Set(prev)
+                              next.delete(node.name)
+                              return next
+                            })
+                          }
+                        />
+                      </CompactErrorBoundary>
                     )}
                   </div>
                 )

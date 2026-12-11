@@ -109,4 +109,26 @@ describe('TeamManagementPage', () => {
     const { container } = render(<TeamManagementPage />)
     expect(container.querySelector('.min-h-full.p-6')).toBeInTheDocument()
   })
+
+  it('a render error inside TeamList is caught by the section boundary and the page survives (#25692)', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.resetModules()
+    vi.doMock('@/components/teams/TeamList', () => ({
+      TeamList: (): React.ReactElement => {
+        throw new Error('team list render exploded')
+      },
+    }))
+    try {
+      const { TeamManagementPage: PageWithCrashingList } = await import('./TeamManagement')
+      const { container } = render(<PageWithCrashingList />)
+      // The crashing section is swallowed by the CompactErrorBoundary...
+      expect(screen.queryByTestId('team-list')).not.toBeInTheDocument()
+      // ...while the page container itself stays mounted.
+      expect(container.querySelector('.min-h-full.p-6')).toBeInTheDocument()
+    } finally {
+      vi.doUnmock('@/components/teams/TeamList')
+      vi.resetModules()
+      consoleError.mockRestore()
+    }
+  })
 })

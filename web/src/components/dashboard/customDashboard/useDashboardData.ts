@@ -47,6 +47,9 @@ export function useDashboardData({ id, isActiveDashboard, sidebarItem, removeIte
   const insertAtIndexRef = useRef<number | null>(null)
   insertAtIndexRef.current = insertAtIndex
 
+  /** Error message from the last failed dashboard load; null once a retry succeeds. */
+  const [loadError, setLoadError] = useState<string | null>(null)
+
   // Storage key for this dashboard's cards
   const storageKey = `kubestellar-custom-dashboard-${id}-cards`
 
@@ -90,6 +93,8 @@ export function useDashboardData({ id, isActiveDashboard, sidebarItem, removeIte
       // Discard if a newer request has been issued while we were waiting
       if (thisRequestId !== requestIdRef.current) return
 
+      setLoadError(null)
+
       if (data) {
         setDashboard(data)
         if (data.cards && data.cards.length > 0) {
@@ -123,6 +128,11 @@ export function useDashboardData({ id, isActiveDashboard, sidebarItem, removeIte
       if (!isRefresh && !isExpectedFailure) {
         showToast(t('dashboard.toast.loadFailed', 'Failed to load dashboard'), 'error')
       }
+      // Surface initial-load failures in the UI (not just a transient toast) so
+      // the dashboard can render an inline error state with retry (#25689).
+      if (!isRefresh && thisRequestId === requestIdRef.current) {
+        setLoadError(error instanceof Error ? error.message : String(error))
+      }
     } finally {
       // Only clear loading state if this is still the latest request
       if (thisRequestId === requestIdRef.current) {
@@ -132,6 +142,7 @@ export function useDashboardData({ id, isActiveDashboard, sidebarItem, removeIte
     }
   }, [id, getDashboardWithCards, showToast, storageKey, t])
 
+  const retryLoad = useCallback(() => loadDashboard(), [loadDashboard])
   const handleRefreshDashboard = () => loadDashboard(true)
   const { showIndicator, triggerRefresh } = useRefreshIndicator(handleRefreshDashboard, id)
   const isRefreshing = dataRefreshing || showIndicator
@@ -347,6 +358,8 @@ export function useDashboardData({ id, isActiveDashboard, sidebarItem, removeIte
     cardsRef,
     isLoading,
     isRefreshing,
+    loadError,
+    retryLoad,
     isFetching,
     autoRefresh,
     setAutoRefresh,
@@ -376,3 +389,4 @@ export function useDashboardData({ id, isActiveDashboard, sidebarItem, removeIte
     handleDeleteDashboard,
   }
 }
+
