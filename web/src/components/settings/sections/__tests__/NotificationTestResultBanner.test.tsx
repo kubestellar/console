@@ -15,10 +15,16 @@ describe('NotificationTestResultBanner', () => {
     )
     const banner = container.querySelector('[role="status"]')
     expect(banner).not.toBeNull()
+    // The container carries the background/border pair; the text-status-*
+    // token lives on the message (and icon), matching the inline copies it
+    // replaces.
     expect(banner!.className).toContain('bg-green-500/10')
     expect(banner!.className).toContain('border-green-500/20')
-    expect(banner!.className).toContain('text-status-success')
-    expect(screen.getByText('sent')).toBeTruthy()
+    expect(banner!.className).not.toContain('red')
+    const message = screen.getByText('sent')
+    expect(message.className).toContain('text-status-success')
+    const icon = banner!.querySelector('svg')
+    expect(icon!.className.baseVal ?? icon!.className).toContain('text-status-success')
   })
 
   it('renders a failure banner with the design-system red classes', () => {
@@ -29,8 +35,11 @@ describe('NotificationTestResultBanner', () => {
     expect(banner).not.toBeNull()
     expect(banner!.className).toContain('bg-red-500/10')
     expect(banner!.className).toContain('border-red-500/20')
-    expect(banner!.className).toContain('text-status-error')
-    expect(screen.getByText('failed')).toBeTruthy()
+    expect(banner!.className).not.toContain('green')
+    const message = screen.getByText('failed')
+    expect(message.className).toContain('text-status-error')
+    const icon = banner!.querySelector('svg')
+    expect(icon!.className.baseVal ?? icon!.className).toContain('text-status-error')
   })
 
   it('carries the border utility exactly once (no duplicated border pair)', () => {
@@ -52,6 +61,7 @@ describe('NotificationTestResultBanner', () => {
     )
     const banner = container.querySelector('[role="status"]')!
     expect(banner.className).not.toContain('red')
+    expect(banner.querySelector('svg')!.className.baseVal ?? '').not.toContain('error')
     const { container: failContainer } = render(
       <NotificationTestResultBanner testResult={{ type: 'opsgenie', success: false, message: 'no' }} />
     )
