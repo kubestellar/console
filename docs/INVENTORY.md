@@ -1,7 +1,7 @@
 # KubeStellar Console - Complete Inventory
 
-Last Updated: 2026-12-10  
-Last Verified: 2026-12-10 (source-driven recount; every number below names the file it is derived from)
+Last Updated: 2026-12-11  
+Last Verified: 2026-12-11 (source-driven recount; every number below names the file it is derived from)
 
 > **How to verify these counts**: each section names its mechanical source.  
 > Card types: `web/src/components/cards/card-registry-manifest.json` (the checked-in contract kept in sync by `cardRegistryManifest.test.ts`).  
@@ -23,8 +23,8 @@ Last Verified: 2026-12-10 (source-driven recount; every number below names the f
 | Stat Block Registry entries | 25 | `web/src/components/ui/StatsBlockDefinitions.ts` |
 | Dashboard stats types | 25 | `web/src/components/ui/StatsBlockDefinitions.ts` |
 | Cards with Demo Data | 44 | per-domain `demoDataCards` sets in `cardRegistry.*.ts` |
-| Cards with Live Data | 88 | per-domain `liveDataCards` sets in `cardRegistry.*.ts` |
-| Standalone Modal/Dialog files | 104 (+8 infra) | `*Modal*` / `*Dialog*` component files under `web/src/components/` (non-test); `web/src/lib/modals/` |
+| Cards with Live Data | 90 | merged `LIVE_DATA_CARDS` set (per-domain `liveDataCards` sets in `cardRegistry.*.ts` plus descriptor `isLiveData` flags in `cardDescriptors.registry.ts`) |
+| Standalone Modal/Dialog files | 104 (+16 infra) | `*Modal*` / `*Dialog*` component files under `web/src/components/` (non-test); non-test files under `web/src/lib/modals/` |
 
 ---
 
@@ -211,9 +211,9 @@ Source: `web/src/hooks/useDrillDown.actions.ts` (`useDrillDownActions()`). The p
 
 ---
 
-## 8. Modal Dialogs (104 Standalone Component Files + 8 Infra)
+## 8. Modal Dialogs (104 Standalone Component Files + 16 Infra)
 
-Counted as non-test `*Modal*` / `*Dialog*` component files under `web/src/components/` (`.tsx`) (104), plus the shared modal infrastructure in `web/src/lib/modals/` (8: `BaseModal`, `ConfirmDialog`, `ModalRuntime`, `ModalSections`, `KeyValueSection`, `TableSection`, `UtilitySections`, `modalSectionRenderers`). Cards that define their own inline modals (OPAPolicies, NamespaceQuotas, NamespaceMonitor, ...) are counted with their cards, not here.
+Counted as non-test `*Modal*` / `*Dialog*` component files under `web/src/components/` (`.tsx`) (104), plus the shared modal infrastructure in `web/src/lib/modals/` (16 non-test files: top-level `BaseModal`, `ConfirmDialog`, `ModalRuntime`, `ModalSections`, `KeyValueSection`, `TableSection`, `UtilitySections`, `modalSectionRenderers`, `index`, `modalRegistry`, `types`, `useModalNavigation`, and the four files under `components/`: `ModalHeader`, `ModalLayout`, `ModalTabs`, `modalContexts`). Cards that define their own inline modals (OPAPolicies, NamespaceQuotas, NamespaceMonitor, ...) are counted with their cards, not here.
 
 Long-standing entry points (verified present): `dashboard/AddCardModal.tsx`, `dashboard/ConfigureCardModal.tsx`, `dashboard/ReplaceCardModal.tsx`, `dashboard/ResetDialog.tsx`, `dashboard/TemplatesModal.tsx`, `dashboard/CreateDashboardModal.tsx`, `dashboard/CardFactoryModal.tsx`, `dashboard/StatBlockFactoryModal.tsx`, `clusters/AddClusterDialog.tsx`, `clusters/ClusterDetailModal.tsx`, `drilldown/DrillDownModal.tsx`, `feedback/FeatureRequestModal.tsx`, `feedback/FeedbackModal.tsx`, `missions/ImproveMissionDialog.tsx`, `missions/ShareMissionDialog.tsx`, `missions/SaveResolutionDialog.tsx`, `missions/ClusterSelectionDialog.tsx`, `setup/SetupInstructionsDialog.tsx`, `setup/DeveloperSetupDialog.tsx`, `agent/AgentSetupDialog.tsx`, `agent/APIKeySettings.tsx`, `alerts/AlertRuleEditor.tsx`, `gitops/SyncDialog.tsx`, `deploy/DeployConfirmDialog.tsx`, `widgets/WidgetExportModal.tsx`.
 
@@ -252,7 +252,7 @@ Stat blocks additionally support display modes `numeric`, `sparkline`, `gauge`, 
 
 ## 10. Live Data vs Demo Data
 
-Per-domain sets in `cardRegistry.*.ts`: 88 card types are flagged live-data and 44 demo-data; 20 kagent/kagenti/kserve/kubevela/epp cards appear in both sets (the two flags are independent — see the demo-mode architecture in `web/src/components/cards/CardDataContext.tsx`: cards in `DEMO_DATA_CARDS` always render demo data, while `LIVE_DATA_CARDS` marks cards wired to live cluster data). The remaining card types are utility/static cards. Live data flows through the MCP hook layer in `web/src/hooks/mcp/` (43 modules, 34 exported `use*` hooks).
+Per-domain sets in `cardRegistry.*.ts` plus the descriptor flags in `cardDescriptors.registry.ts`: 90 card types are flagged live-data (88 from the per-domain `liveDataCards` sets plus `thanos_status` and `cilium_status`, which carry `isLiveData: true` on their descriptors) and 44 demo-data; 20 kagent/kagenti/kserve/kubevela/epp cards appear in both sets (the two flags are independent — see the demo-mode architecture in `web/src/components/cards/CardDataContext.tsx`: cards in `DEMO_DATA_CARDS` always render demo data, while `LIVE_DATA_CARDS` marks cards wired to live cluster data). The remaining card types are utility/static cards. Live data flows through the MCP hook layer in `web/src/hooks/mcp/` (43 modules, 34 exported `use*` hooks).
 
 ---
 
