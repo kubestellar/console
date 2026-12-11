@@ -70,15 +70,8 @@ export function AddClusterDialog({ isOpen, onClose }: AddClusterDialogProps) {
             icon={<X className="w-5 h-5" />}
             onClick={onClose}
             aria-label={t('common.close')}
-<<<<<<< HEAD
-            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-=======
             className="p-1.5 hover:bg-black/5 dark:hover:bg-white/10"
           />
->>>>>>> 095362d (refactor(consistency): isOpen prop for AddClusterDialog, shared Button in teams (#25691))
         </div>
 
         {/* Tabs */}
