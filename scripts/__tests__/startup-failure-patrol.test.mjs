@@ -1239,10 +1239,27 @@ test('the patrol workflow check step carries the recorded SEARCH_TITLE env state
   let checkStepEnvHasTitle = null
   for (const step of steps) {
     if (!/startup-failure-patrol\.mjs select-tracker/.test(step)) continue
-    // the step's env block: "env:" at 8-space step-key indent with
-    // variables at 10 spaces, directly inside this step
-    const envBlock = /\n {8}env:\n((?: {10}[A-Z_]+:.*\n)+)/.exec(step)
-    const hasTitle = envBlock !== null && /^ {10}SEARCH_TITLE:/m.test(envBlock[1])
+    // the step's env block: "env:" at 8-space step-key indent. The
+    // block is collected by indent, not by a variables-only regex:
+    // the landed fix (#25697 workflow half, PR #25698) binds
+    // SEARCH_TITLE below a comment group inside the env block, and a
+    // variables-only pattern cannot see past the comment lines - the
+    // first cut of this pin read that exact shape as "no title" and
+    // would have failed against the fix it was written to guard once
+    // its constant flipped. A commented-out `SEARCH_TITLE:` line
+    // still reads as absent: the match requires the variable at line
+    // start, so a `#` before it cannot satisfy it.
+    const envHeader = /\n {8}env:\n/.exec(step)
+    let hasTitle = false
+    if (envHeader !== null) {
+      const envLines = step.slice(envHeader.index + envHeader[0].length).split('\n')
+      for (const line of envLines) {
+        if (line.trim() === '') continue
+        const indent = line.length - line.trimStart().length
+        if (indent <= 8) break // the env block ended (run:, the next step, ...)
+        if (/^ {10}SEARCH_TITLE:/.test(line)) { hasTitle = true; break }
+      }
+    }
     const stepName = step.split('\n')[0].replace(/^name:\s*/, '')
     if (stepName === 'Check for existing open issue') {
       checkStepEnvHasTitle = hasTitle
