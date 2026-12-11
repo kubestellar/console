@@ -2064,11 +2064,17 @@ jobs:
             grep -v "node_modules\|\.test\.\|try\|catch" | head -20 || true)
 
           # Cross-reference with files that don't have error handling
+          # grep -c exits 1 on zero matches, and `|| echo "0"` then APPENDS a
+          # second 0 (the command substitution keeps grep's own "0" line), so
+          # the value becomes a two-line "0\n0" and `[ "$HAS_CATCH" -eq 0 ]`
+          # errors with "integer expression expected" (#25692): the file is
+          # silently dropped from the report. Read the count through a single
+          # arithmetic always-numeric expression instead.
           ASYNC_NO_ERROR=""
           for f in $(echo "$UNHANDLED_ASYNC" | cut -d: -f1 | sort -u | head -15); do
             if [ -n "$f" ] && [ -f "$f" ]; then
-              HAS_CATCH=$(grep -c "\.catch\|try.*catch\|onError" "$f" 2>/dev/null || echo "0")
-              HAS_ASYNC=$(grep -c "async\s*(" "$f" 2>/dev/null || echo "0")
+              HAS_CATCH=$(( $(grep -c "\.catch\|try.*catch\|onError" "$f" 2>/dev/null || true) + 0 ))
+              HAS_ASYNC=$(( $(grep -c "async\s*(" "$f" 2>/dev/null || true) + 0 ))
               if [ "$HAS_ASYNC" -gt 0 ] && [ "$HAS_CATCH" -eq 0 ]; then
                 ASYNC_NO_ERROR="${ASYNC_NO_ERROR}  - \`${f}\` (${HAS_ASYNC} async functions, no error handling)\n"
               fi
@@ -2080,10 +2086,11 @@ jobs:
           fi
 
           # Find fetch/API calls without error handling
+          # Same grep -c || echo "0" double-zero fix as the async loop above (#25692).
           FETCH_NO_ERROR=""
           for f in $(grep -rln "fetch(\|axios\.\|api\." src/ --include="*.tsx" --include="*.ts" 2>/dev/null | head -20); do
             if [ -f "$f" ]; then
-              HAS_CATCH=$(grep -c "\.catch\|try.*catch\|onError\|error:" "$f" 2>/dev/null || echo "0")
+              HAS_CATCH=$(( $(grep -c "\.catch\|try.*catch\|onError\|error:" "$f" 2>/dev/null || true) + 0 ))
               if [ "$HAS_CATCH" -eq 0 ]; then
                 FETCH_NO_ERROR="${FETCH_NO_ERROR}  - \`$(basename "$f")\`\n"
               fi
@@ -2102,6 +2109,16 @@ jobs:
           # A component also counts as wrapped when the parent that renders it
           # (`<Name`) uses an ErrorBoundary, or, for `X.parts.tsx`, when the
           # sibling `X.tsx` that composes the parts uses one (#25065).
+          # A component whose render chain reaches a PAGE or a CARD is also
+          # wrapped (#25692): every page route mounts inside
+          # SuspenseRoute -> PageErrorBoundary (AppRoutes.tsx:75) and every
+          # registered card renders inside DynamicCardErrorBoundary
+          # (DynamicCard.tsx:88 — the same rationale as the cards/ exclusion
+          # below). The per-file parent grep stopped one level short, so team
+          # components under TeamManagement.tsx and cluster components under
+          # ClusterDetailModal.tsx (rendered by the registered ClusterHealth
+          # card) were reported as unwrapped while their crashes render the
+          # boundary recovery UI.
           BOUNDARY_PATTERN='ErrorBoundary\|error.*boundary\|componentDidCatch'
           COMPLEX_NO_BOUNDARY=$(for f in $(find src/components -name "*.tsx" -not -path "*/cards/*" \
               -not -path "*/__tests__/*" -not -name "*.test.tsx" -not -name "*.spec.tsx" 2>/dev/null | head -30); do
@@ -2118,6 +2135,29 @@ jobs:
                 xargs -r grep -l "$BOUNDARY_PATTERN" 2>/dev/null | grep -q .; then
               continue
             fi
+            # Walk up the render chain (bounded depth): reaching a page, a
+            # card, or the router itself means a route-level or card-level
+            # boundary covers us. Files like X.parts.tsx export differently
+            # named symbols (ClustersBeforeCards), so resolve the next hop by
+            # the file's exported component names, not just its basename.
+            wrapped_by_chain=false
+            candidate="$f"
+            for _ in 1 2 3 4 5; do
+              case "$candidate" in
+                src/pages/*|src/components/cards/*|src/routes/AppRoutes.tsx) wrapped_by_chain=true; break ;;
+              esac
+              base=$(basename "$candidate" .tsx)
+              export_names=$(grep -oE "export (function|const) [A-Z][A-Za-z0-9_]*" "$candidate" 2>/dev/null | \
+                  awk '{print $3}' | sort -u | tr '\n' '|' | sed 's/|$//')
+              search_names="$base"
+              [ -n "$export_names" ] && search_names="${base}|${export_names}"
+              next=$(grep -rlE "<(${search_names})([[:space:]/>]|$)" src/ --include="*.tsx" \
+                  --exclude="*.test.tsx" --exclude="*.spec.tsx" 2>/dev/null | \
+                  grep -v "^${candidate}$" | head -1 || true)
+              [ -n "$next" ] || break
+              candidate="$next"
+            done
+            [ "$wrapped_by_chain" = true ] && continue
             echo "  - \`$(basename "$f")\` (${LINES} lines)"
           done | head -10)
 
@@ -2131,7 +2171,11 @@ jobs:
           # always on the next line, not the same one, so a line-only grep -v
           # misses them. Patterns excluded: showToast, setError, set<Name>Error,
           # setYamlContent, generateMock* fallbacks, fallback/Fallback.
-          HANDLER_PATTERN='showToast|set([A-Z][a-zA-Z_]*)?Error|setYamlContent|generateMock|[Ff]allback'
+          # dispatchEvent counts: ThemeContext's invalid-theme console.error
+          # dispatches 'theme-error' on the next line, which
+          # ErrorToastListener turns into a user-visible toast — the toast
+          # lives in another file, so the window grep needs the dispatch (#25692).
+          HANDLER_PATTERN='showToast|set([A-Z][a-zA-Z_]*)?Error|setYamlContent|generateMock|[Ff]allback|dispatchEvent'
           # src/lib/logger.ts is the logging wrapper itself, not a call site.
           CONSOLE_ERROR_CANDIDATES=$(grep -rn "console\.error" src/ --include="*.tsx" --include="*.ts" 2>/dev/null | \
             grep -v "node_modules\|test\|spec" | \
@@ -2160,8 +2204,15 @@ jobs:
           # Require identifiers between dots: spread/rest syntax is not property access.
           # Collection methods on `.current` (refs initialised with useRef(new Map()),
           # useRef([]), ...) are never undefined, so skip them (#25065).
+          # Template-literal lines are locale KEY strings (`a.b.c.${x}`), not
+          # property access, and `this.state.error.message` renders inside a
+          # `{this.state.error && ...}` guard whose bound-class state is typed
+          # `Error | null` — both were reported as deep-access risks while
+          # being safe (#25692).
           UNSAFE_ACCESS=$(grep -rnE '\b[[:alpha:]_$][[:alnum:]_$]*(\.[[:alpha:]_$][[:alnum:]_$]*){3,}' src/ --include="*.tsx" --exclude="*.test.tsx" --exclude="*.spec.tsx" 2>/dev/null | \
             grep -v "node_modules\|\?\.\|&&\|import\|from\|console\|window\." | \
+            grep -v '`' | \
+            grep -v 'this\.state\.error\.' | \
             grep -vE '\.current\.(entries|values|keys|clear|delete|has|get|set|add|forEach|size|length|push|shift|splice)\b' | head -15 || true)
 
           if [ -n "$UNSAFE_ACCESS" ]; then
