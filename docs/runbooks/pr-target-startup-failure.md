@@ -237,7 +237,7 @@ step. The workflow fix is the one `SEARCH_TITLE` env line named in
 issue #25697, landed by the workflows-capable scanner lane in the same
 change that flipped the recorded constant; the pin that guards the
 class - the select-tracker env walk in
-`scripts/__tests__/startup-failure-patrol.test.mjs` - landed with
+`scripts/__tests__/startup-failure-patrol.core.test.mjs` - landed with
 this record and holds the state in both directions: every
 `select-tracker` step must keep its `SEARCH_TITLE` env (the check
 step included, now that the env line is here), and the check step
@@ -292,8 +292,9 @@ The scheduled Actions-API patrol is the automated detector (issue #25210,
 landed 2026-12-08): `.github/workflows/startup-failure-patrol.yml` runs
 daily at 08:13 UTC, queries the Actions API over a 26-hour lookback via
 the regression-tested `scripts/startup-failure-patrol.mjs` (suite:
-`scripts/__tests__/startup-failure-patrol.test.mjs`, wired into
-build-gate), and files or comments on one deduplicated burst-tracking
+`scripts/__tests__/startup-failure-patrol.*.test.mjs`, four parts
+wired into build-gate since the #25704 split), and files or comments
+on one deduplicated burst-tracking
 issue titled "Workflow failure: pull_request_target startup_failure
 burst" (label `workflow-failure`). The patrol's own
 first scheduled run ([48261073240](https://github.com/kubestellar/console/actions/runs/48261073240),
