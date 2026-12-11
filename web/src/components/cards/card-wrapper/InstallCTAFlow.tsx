@@ -7,7 +7,7 @@ import { ClusterSelectionDialog } from '../../missions/ClusterSelectionDialog'
 import { ConfirmMissionPromptDialog } from '../../missions/ConfirmMissionPromptDialog'
 import { useMissions } from '../../../hooks/useMissions'
 import { useLocalAgent } from '../../../hooks/useLocalAgent'
-import { useModalState } from '../../../lib/modals'
+import { useModalState, useModalNavigation } from '../../../lib/modals'
 import { useDemoMode } from '../../../hooks/useDemoMode'
 
 /** Timeout for fetching KB guide data (ms) */
@@ -42,6 +42,15 @@ export function InstallCTAFlow({ cardType, title }: InstallCTAFlowProps) {
     prompt: string
     clusters: string[]
   } | null>(null)
+  // #25718 — the manual install-guide modal is a backdrop dialog rendered
+  // inline (not BaseModal), so it needs the shared keyboard-navigation hook
+  // for Escape-to-close; backdrop clicks already close it.
+  useModalNavigation({
+    isOpen: showInstallGuide !== null,
+    onClose: () => setShowInstallGuide(null),
+    enableEscape: true,
+    enableBackspace: false,
+  })
   const [isPreparingInstall, setIsPreparingInstall] = useState(false)
   const [installError, setInstallError] = useState<string | null>(null)
 
