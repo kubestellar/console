@@ -1775,3 +1775,73 @@ test('the workflow dedupes an open tracker (comment) instead of filing, and clos
   assert.match(wf, /gh issue close "\$EXISTING" --repo "\$REPOSITORY" --reason completed/)
   assert.match(wf, /if: steps\.list\.outputs\.run_count == '0'/)
 })
+
+test('every select-tracker invocation in this workflow sits in a step whose env: block binds SEARCH_TITLE', () => {
+  // The #25697 regression: 9bc53c5d8 rewired the check step to the
+  // mode and dropped its inline `export SEARCH_TITLE` without
+  // re-adding the value in the step's env: map (the clean-window
+  // step below it got its copy), so every scheduled run after the
+  // merge failed at "missing required env var SEARCH_TITLE" before
+  // any query. Nothing existing caught it: the wiring pin above
+  // matched on the mode invocation, and the drift gate compares
+  // run: blocks only - env: maps are deliberately out of its scope.
+  // This pin walks each select-tracker invocation up to its owning
+  // step's header and requires the binding in that step's env: map,
+  // so the same class of drop fails CI instead of the next
+  // scheduled patrol.
+  const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
+  const lines = wf.split('\n')
+  const invocationRe = /startup-failure-patrol\.mjs select-tracker/
+  const invocationLines = []
+  lines.forEach((line, idx) => {
+    if (invocationRe.test(line)) invocationLines.push(idx)
+  })
+  assert.ok(
+    invocationLines.length >= 2,
+    'expected at least two select-tracker invocations (burst check + clean-window); ' +
+      `found ${invocationLines.length} - the rewiring regressed (issue #25598)`,
+  )
+  for (const idx of invocationLines) {
+    // Walk upwards past the run: block header to the step's start
+    // (- name:), collecting the env: header between them if one
+    // exists (env: sits between the step name and run: in this
+    // workflow's steps, but is matched by structure, not position:
+    // the first env: line above the run: header belongs to this
+    // step because the step header stops the walk).
+    let cursor = idx
+    let envHeader = null
+    while (cursor > 0) {
+      cursor -= 1
+      const text = lines[cursor]
+      if (/^\s*-[ ]name:/.test(text)) break
+      if (envHeader === null && /^\s{6,10}env:\s*$/.test(text)) envHeader = cursor
+    }
+    assert.notEqual(
+      envHeader, null,
+      `the step owning select-tracker at line ${idx + 1} declares no env: map ` +
+        '(issue #25697: select-tracker reads SEARCH_TITLE via requireEnv and exits 1 ' +
+        'without it, so the step must bind the value in env:)',
+    )
+    // Collect the env: block's lines (indent-greater, until dedent).
+    const envIndent = lines[envHeader].length - lines[envHeader].trimStart().length
+    const envBlock = []
+    let scan = envHeader + 1
+    while (scan < lines.length) {
+      const text = lines[scan]
+      if (text.trim() === '') { scan += 1; continue }
+      const indent = text.length - text.trimStart().length
+      if (indent <= envIndent) break
+      envBlock.push(text)
+      scan += 1
+    }
+    assert.ok(
+      envBlock.length > 0,
+      `the env: block of the step owning select-tracker at line ${idx + 1} is empty`,
+    )
+    assert.ok(
+      envBlock.some((l) => /^\s+SEARCH_TITLE:\s*"?Workflow failure: pull_request_target startup_failure burst/.test(l)),
+      `the env: block of the step owning select-tracker at line ${idx + 1} does not ` +
+        'bind SEARCH_TITLE to the stable tracker title (issue #25697)',
+    )
+  }
+})
