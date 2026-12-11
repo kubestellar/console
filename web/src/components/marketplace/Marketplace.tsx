@@ -4,6 +4,7 @@ import { Store, Search, Tag, Loader2, HandHelping } from 'lucide-react'
 import { useMarketplace, MarketplaceItem, MarketplaceItemType } from '../../hooks/useMarketplace'
 import { useSidebarConfig } from '../../hooks/useSidebarConfig'
 import { useToast } from '../ui/Toast'
+import { ConfirmDialog } from '../../lib/modals'
 import { Input } from '../ui/Input'
 import { DashboardHeader } from '../shared/DashboardHeader'
 import { RotatingTip } from '../ui/RotatingTip'
@@ -203,6 +204,14 @@ export function Marketplace() {
     }
   }
 
+  // #25717 — removing an installed marketplace item permanently deletes the
+  // custom dashboard it installed (api.delete in useMarketplace's removeItem),
+  // so it needs the same confirm dialog every other destructive action in the
+  // repo carries (ClusterGroups, TeamDetail, NamespaceManager).
+  const [removeConfirmItem, setRemoveConfirmItem] = useState<MarketplaceItem | null>(null)
+
+  const requestRemove = (item: MarketplaceItem) => setRemoveConfirmItem(item)
+
   return (
     <div className="space-y-6">
       <DashboardHeader
@@ -358,7 +367,7 @@ export function Marketplace() {
                 items={categoryItems}
                 viewMode={viewMode}
                 onInstall={handleInstall}
-                onRemove={handleRemove}
+                onRemove={requestRemove}
                 isInstalled={isInstalled}
               />
             </div>
@@ -369,13 +378,29 @@ export function Marketplace() {
           items={sortedItems}
           viewMode={viewMode}
           onInstall={handleInstall}
-          onRemove={handleRemove}
+          onRemove={requestRemove}
           isInstalled={isInstalled}
         />
       )}
 
       {/* Contribute Footer */}
       <MarketplaceContributeFooter helpWanted={cncfStats.helpWanted} />
+
+      <ConfirmDialog
+        isOpen={removeConfirmItem !== null}
+        onClose={() => setRemoveConfirmItem(null)}
+        onConfirm={() => {
+          if (removeConfirmItem) {
+            void handleRemove(removeConfirmItem)
+            setRemoveConfirmItem(null)
+          }
+        }}
+        title={t('common.marketplaceRemoveTitle')}
+        message={t('common.marketplaceRemoveMessage', { name: removeConfirmItem?.name ?? '' })}
+        confirmLabel={t('common.remove')}
+        cancelLabel={t('common.cancel')}
+        variant="danger"
+      />
     </div>
   )
 }

@@ -2413,16 +2413,30 @@ jobs:
             sort | uniq -c | sort -rn | head -30 || true)
 
           # Find inconsistent status colors (success should be green, error should be red, etc.)
-          # Check for red being used for success or green for errors
+          # Check for red being used for success or green for errors.
+          # Every finding run 48791370843 filed here (#25715) was a heuristic
+          # false positive: a ternary or state-mapping legitimately puts the
+          # success color and the failure color on one line
+          # (healthy ? 'bg-green-400' : 'bg-red-400', badgeColors { healthy:
+          # green, error: red }, !cluster.healthy && 'hover:bg-red-500/15').
+          # A line only counts when the non-green class is not the opposite
+          # state's branch: exclude lines carrying a ternary, a negation, an
+          # object-literal opposite key, or a sibling opposite-state word.
           WRONG_SUCCESS=$(grep -rn "success\|Success\|healthy\|Healthy" src/components --include="*.tsx" 2>/dev/null | \
-            grep -i "red-\|orange-\|yellow-" | grep -v "node_modules" | head -10 || true)
+            grep -i "red-\|orange-\|yellow-" | grep -v "node_modules" | \
+            grep -viE "\?|: *'|!|unhealthy|error|failed|warning|critical" | head -10 || true)
 
           if [ -n "$WRONG_SUCCESS" ]; then
             ISSUES="${ISSUES}### Success/healthy states using non-green colors\n\`\`\`\n${WRONG_SUCCESS}\n\`\`\`\n\n"
           fi
 
+          # Same opposite-state exclusion for the error half (#25715): a
+          # ternary's success branch (isHealthy ? green : red), an Succeeded/
+          # podHealthy sibling, or a negation guard legitimately pairs green
+          # with the error word on one line.
           WRONG_ERROR=$(grep -rn "error\|Error\|failed\|Failed\|critical\|Critical" src/components --include="*.tsx" 2>/dev/null | \
-            grep -i "green-\|blue-" | grep -v "node_modules\|ErrorBoundary\|errorMessage" | head -10 || true)
+            grep -i "green-\|blue-" | grep -v "node_modules\|ErrorBoundary\|errorMessage" | \
+            grep -viE "\?|!|healthy|success|Succeeded|isComplete|isRunning|isDemoData|podHealthy" | head -10 || true)
 
           if [ -n "$WRONG_ERROR" ]; then
             ISSUES="${ISSUES}### Error/failed states using non-red colors\n\`\`\`\n${WRONG_ERROR}\n\`\`\`\n\n"
@@ -2970,12 +2984,43 @@ jobs:
             fi
           fi
 
-          # Find form submissions without feedback
-          FORMS_NO_FEEDBACK=$(grep -rln "onSubmit=" src/ --include="*.tsx" 2>/dev/null | while read f; do
-            HAS_FEEDBACK=$(grep -l "toast\|Toast\|showSuccess\|setSuccess\|setMessage" "$f" 2>/dev/null || true)
-            if [ -z "$HAS_FEEDBACK" ]; then
-              RELATIVE=$(echo "$f" | sed 's|^src/||')
-              echo "  - \`${RELATIVE}\`"
+          # Find form submissions without feedback.
+          # Every finding run 48791370843 filed here (3 of them, #25717) was
+          # a heuristic false positive on current main, three classes:
+          #   1. Test files (.test.tsx) render components under test, not the
+          #      app; now excluded like the other focus days.
+          #   2. The feedback word list missed the repo's actual success-UI
+          #      affordances: *SuccessView components (FeedbackModal renders
+          #      FeedbackSuccessView on submit) and the success prop shape.
+          #   3. Form fragments split from their handler hook
+          #      (QuantumControlPanel's <form> submits through
+          #      useQuantumControls.ts, which toasts). A presentational
+          #      fragment whose sibling hook file (same basename with a
+          #      hooks/ or ./hooks/ prefix, or a use*.ts sibling in the same
+          #      tree) carries the toast is covered; the feedback check now
+          #      also looks at the co-located hook's basename.
+          FORMS_NO_FEEDBACK=$(find src -name "*.tsx" 2>/dev/null | grep -v node_modules | grep -vE "\.test\.|\.spec\.|__tests__" | while read f; do
+            HAS_SUBMIT=$(grep -l "onSubmit=" "$f" 2>/dev/null || true)
+            if [ -n "$HAS_SUBMIT" ]; then
+              HAS_FEEDBACK=$(grep -lE "toast|Toast|showSuccess|setSuccess|setMessage|SuccessView|success\b" "$f" 2>/dev/null || true)
+              if [ -z "$HAS_FEEDBACK" ]; then
+                # Fragment split: check the use* hook files this component
+                # itself imports (useQuantumControls for QuantumControlPanel)
+                # before filing.
+                HOOK_FEEDBACK=""
+                for hook in $(grep -oE "from ['\"][^'\"]*use[A-Za-z0-9_]+['\"]" "$f" 2>/dev/null | grep -oE "use[A-Za-z0-9_]+" | sort -u); do
+                  for hookfile in $(find src -name "${hook}.ts" -o -name "${hook}.tsx" 2>/dev/null); do
+                    if grep -lqE "toast|Toast|showSuccess|setSuccess|setMessage" "$hookfile" 2>/dev/null; then
+                      HOOK_FEEDBACK="$hookfile"
+                      break 2
+                    fi
+                  done
+                done
+                if [ -z "$HOOK_FEEDBACK" ]; then
+                  RELATIVE=$(echo "$f" | sed 's|^src/||')
+                  echo "  - \`${RELATIVE}\`"
+                fi
+              fi
             fi
           done | head -10 || true)
 
@@ -2983,15 +3028,92 @@ jobs:
             ISSUES="${ISSUES}### Forms without success feedback\n${FORMS_NO_FEEDBACK}\n\n"
           fi
 
-          # Find delete handlers without confirmation
-          DELETE_NO_CONFIRM=$(grep -rn "handleDelete\|onDelete\|deleteItem\|removeItem" src/ --include="*.tsx" 2>/dev/null | while read line; do
+          # Find delete handlers without confirmation.
+          # Every finding run 48791370843 filed here (10 of them, #25717) was
+          # a heuristic false positive on current main, four classes:
+          #   1. Test files (.test.tsx) render components under test; excluded
+          #      like the other focus days.
+          #   2. Container/fragment split: the delete callback is defined in a
+          #      parent and handed to the child that renders the confirm
+          #      dialog (TeamManagement passes onDeleteTeam=handleDelete to
+          #      TeamDetail, whose showDeleteConfirm + ConfirmDialog guard
+          #      it). A file whose delete-prop is consumed by a component
+          #      carrying its own ConfirmDialog is covered; the whole-file
+          #      confirm check now looks at the file's full text, not a
+          #      15-line window around the definition site.
+          #   3. Non-user-data deletes: localStorage.removeItem /
+          #      sessionStorage.removeItem clear cached flags and tokens
+          #      (tour-completed, stale auth cache), not user content; the
+          #      delete-word list no longer matches removeItem and instead
+          #      requires a user-data delete shape.
+          #   4. Interface/prop declarations (onDeleteGroup: (groupId) in a
+          #      Props interface) are not actions; only call sites
+          #      (onDelete*={...} or handleDelete(/deleteItem( invocations)
+          #      count.
+          DELETE_NO_CONFIRM=$(grep -rnE "handleDelete\(|onDelete[A-Za-z]*=\{|deleteItem\(|removeItem\(" src/ --include="*.tsx" 2>/dev/null | grep -vE "\.test\.|\.spec\.|__tests__" | grep -v "localStorage.removeItem\|sessionStorage.removeItem" | while read line; do
             FILE=$(echo "$line" | cut -d: -f1)
             LINE_NO=$(echo "$line" | cut -d: -f2)
-            CONTEXT=$(sed -n "$((LINE_NO > 5 ? LINE_NO - 5 : 1)),$((LINE_NO + 10))p" "$FILE" 2>/dev/null)
-            HAS_CONFIRM=$(echo "$CONTEXT" | grep -iE "confirm|Confirm|dialog|Dialog|modal|Modal" || true)
+            # Whole-file confirm check: the guard may live in the child the
+            # prop is passed to, in the same file, or as the dialog the
+            # handler opens.
+            HAS_CONFIRM=$(grep -lE "Confirm|confirm|Dialog" "$FILE" 2>/dev/null || true)
             if [ -z "$HAS_CONFIRM" ]; then
-              RELATIVE=$(echo "$FILE" | sed 's|^src/||')
-              echo "  - \`${RELATIVE}:${LINE_NO}\`"
+              # Container split: a delete prop handed to a child component
+              # (onDeleteTeam={handleDelete}) is guarded when the child's own
+              # file carries a confirm dialog.
+              CHILD_GUARDED=""
+              PROP_NAME=$(echo "$line" | grep -oE "on[A-Z][a-zA-Z]*=" | head -1 | tr -d '=' || true)
+              if [ -n "$PROP_NAME" ]; then
+                # Direct child mapping: onDeleteTeam={...} → TeamDetail-style
+                # component files whose name matches the on-stripped prop.
+                CHILD_COMPONENT=$(echo "$PROP_NAME" | sed 's/^on//')
+                for child in $(find src -name "${CHILD_COMPONENT}.tsx" 2>/dev/null | grep -vE "\.test\.|\.spec\.|__tests__"); do
+                  if grep -lqE "Confirm|confirm|Dialog" "$child" 2>/dev/null; then
+                    CHILD_GUARDED="$child"
+                    break
+                  fi
+                done
+                # Prop consumer mapping: onRemoveMember={handleRemoveMember} is
+                # forwarded down to a component that declares the same prop
+                # and renders the ConfirmDialog guarding it
+                # (TeamMemberManager). Any consumer file declaring this prop
+                # name with a confirm dialog counts as guarded.
+                if [ -z "$CHILD_GUARDED" ]; then
+                  for consumer in $(grep -rln "${PROP_NAME}[ :] *[:(]" src/ --include="*.tsx" 2>/dev/null | grep -vE "\.test\.|\.spec\.|__tests__"); do
+                    if grep -lqE "Confirm|confirm|Dialog" "$consumer" 2>/dev/null; then
+                      CHILD_GUARDED="$consumer"
+                      break
+                    fi
+                  done
+                fi
+              fi
+              # Callback-prop split: onDelete={() => onDeleteResource(...)} —
+              # the guard lives in the file that defines the arrow body's
+              # callback (DrasiReactiveGraph's deleteResource opens the
+              # pendingConfirm ConfirmDialog). Follow the invoked on*/delete*
+              # identifier to its defining file before filing.
+              if [ -z "$CHILD_GUARDED" ]; then
+                CALLBACK=$(echo "$line" | grep -oE "=>\s*[a-zA-Z]+\(" | head -1 | sed 's/[=> (]//g' || true)
+                # The arrow may invoke a prop received as onDeleteResource
+                # (defined as deleteResource at the parent); follow both the
+                # literal name and its on-stripped, lowercase-first variant.
+                CALLBACK_NAMES="$CALLBACK"
+                case "$CALLBACK" in
+                  on[A-Z]*) CALLBACK_NAMES="$CALLBACK $(echo "$CALLBACK" | sed 's/^on//;s/^\(.\)/\l\1/')" ;;
+                esac
+                for cb in $CALLBACK_NAMES; do
+                  for def in $(grep -rln "const ${cb}\|function ${cb}" src/ --include="*.ts" --include="*.tsx" 2>/dev/null | grep -vE "\.test\.|\.spec\.|__tests__"); do
+                    if grep -lqE "Confirm|confirm|Dialog" "$def" 2>/dev/null; then
+                      CHILD_GUARDED="$def"
+                      break 2
+                    fi
+                  done
+                done
+              fi
+              if [ -z "$CHILD_GUARDED" ]; then
+                RELATIVE=$(echo "$FILE" | sed 's|^src/||')
+                echo "  - \`${RELATIVE}:${LINE_NO}\`"
+              fi
             fi
           done | head -10 || true)
 

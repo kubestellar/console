@@ -114,4 +114,26 @@ describe('DNSHealth', () => {
     expect(mockUseCardLoadingState).toHaveBeenCalled()
   })
 
+  it('uses the semantic status tokens for the per-cluster health dot (#25715)', () => {
+    // The sibling EtcdStatus card renders its identical per-cluster health
+    // dot with bg-status-success/bg-status-error; DNSHealth had drifted to
+    // the raw palette classes bg-green-400/bg-red-400, which the Auto-QA
+    // color-consistency scan flagged. Pin the semantic tokens so the two
+    // cards cannot drift apart again.
+    mockPods.mockReturnValue({
+      pods: [
+        { name: 'coredns-abc', namespace: 'kube-system', cluster: 'cluster-1', status: 'Running' },
+        { name: 'coredns-def', namespace: 'kube-system', cluster: 'cluster-2', status: 'CrashLoopBackOff' },
+      ],
+      isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0, error: false, lastRefresh: Date.now(),
+    })
+    const { container } = render(<DNSHealth />)
+    const dots = container.querySelectorAll('.rounded-full')
+    expect(dots.length).toBe(2)
+    expect(dots[0].className).toContain('bg-status-success')
+    expect(dots[0].className).not.toContain('bg-green-400')
+    expect(dots[1].className).toContain('bg-status-error')
+    expect(dots[1].className).not.toContain('bg-red-400')
+  })
+
 })
