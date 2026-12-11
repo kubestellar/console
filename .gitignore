@@ -119,3 +119,4 @@ reviewer_log.md
 .npm-cache/
 .npm-caveman-cache/
 web/coverage/
+scripts/__pycache__/

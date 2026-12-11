@@ -124,6 +124,16 @@ def _workflow_with_body(body):
     )
 
 
+def _two_run_blocks(first_body, second_body):
+    """One workflow, two named steps, one run block each."""
+    return (
+        "name: W\non: [push]\njobs:\n  build:\n    runs-on: ubuntu-latest\n"
+        "    steps:\n"
+        "      - name: Step one\n        run: |\n" + first_body
+        + "      - name: Step two\n        run: |\n" + second_body
+    )
+
+
 class GateUnitTests(unittest.TestCase):
     """check_all() against synthetic trees."""
 
@@ -402,6 +412,286 @@ class LandingInvariants(unittest.TestCase):
             f"startup-failure-patrol.yml carries only "
             f"{patrol_invocations} select-tracker invocation(s); the "
             f"clean-window resolution site lost its dedup",
+        )
+
+
+# ── Site-attribution calibrations (docs #7892's port to this tree) ────────
+#
+# The gate's value is the SITE NAMES its warnings carry: a maintainer
+# acting on "extract this block" goes to the named steps. The docs
+# #7892 audit found three defects in the ported walker that made the
+# names untrustworthy or the pairs meaningless, all measured here
+# before the fix: statements after a workflow's first run block were
+# attributed to the first step's name (the terminator-line skip; this
+# tree's 60-pair landing-day set included pairs named for steps that
+# do not carry them), a step could be reported against itself (23 of
+# the 60 pairs were same-run-block sibling pairs, e.g. auto-qa.yml's
+# same-step check commands), and gh-aw compiled *.lock.yml artifacts
+# were in the glob's scope. The review of this suite's first landing
+# caught a fourth: the sibling skip compared SITE LABELS (file + step
+# name), which repeat across jobs (15 workflows here), so
+# auto-qa-tuner.yml's three cross-job "Commit tuning config" pastes -
+# real drifted copies, the founding class - were suppressed by a skip
+# meant for one run block's own sibling commands; the skip now
+# compares run-block identity, and site labels carry the job so a
+# repeated step name stays findable. The review of the identity skip's
+# first landing caught a fifth: comparing only each variant's FIRST
+# site's block silenced the cross-block pair a run block carrying
+# sibling variants A and B alongside a later run block carrying a copy
+# of A forms - the skip now requires that NO cross-block combination
+# exists between the two variants' site lists.
+
+THREE_STEP_WORKFLOW = """name: W
+on: [push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Alpha step
+        run: |
+          echo "alpha body"
+      - name: Beta step
+        run: |
+          gh label create "label-one" --color "ff0000" --description "First description here long enough" --repo "$REPOSITORY" 2>/dev/null || true
+      - name: Gamma step
+        run: |
+          gh label create "label-two" --color "00ff00" --description "Second description here long enough" --repo "$REPOSITORY" 2>/dev/null || true
+"""
+
+
+class SiteAttributionTests(unittest.TestCase):
+    """The walker must name the steps that actually carry each pair."""
+
+    def test_attributes_a_drifted_pair_to_the_steps_that_carry_it(self):
+        # The drifted pair lives in the SECOND and THIRD steps; the
+        # pre-fix walker reported it as "Alpha step and Alpha step"
+        # (the terminator-line skip meant the - name: lines after the
+        # first run block were never matched).
+        with tempfile.TemporaryDirectory() as root:
+            _write(root, ".github/workflows/a.yml", THREE_STEP_WORKFLOW)
+            violations = GATE.check_all(GATE.Path(root))
+            self.assertEqual(len(violations), 1)
+            site_a, site_b, _ta, _tb = violations[0]
+            self.assertIn("Beta step", site_a)
+            self.assertIn("Gamma step", site_b)
+
+    def test_a_step_is_never_reported_against_itself(self):
+        # Two same-shaped statements inside ONE run block are sibling
+        # commands of one step, not copies at two sites (the
+        # auto-qa.yml same-step shape the pre-fix set reported 23
+        # times as a step paired with itself).
+        body = (
+            "          gh label create \"label-one\" --color \"ff0000\" "
+            "--description \"First description here long enough\" "
+            "--repo \"$REPOSITORY\" 2>/dev/null || true\n"
+            "          gh label create \"label-two\" --color \"00ff00\" "
+            "--description \"Second description here long enough\" "
+            "--repo \"$REPOSITORY\" 2>/dev/null || true\n"
+        )
+        with tempfile.TemporaryDirectory() as root:
+            _write(
+                root, ".github/workflows/a.yml",
+                _workflow_with_body(body),
+            )
+            self.assertEqual(GATE.check_all(GATE.Path(root)), [])
+
+    def test_sibling_pair_plus_later_copy_still_reports_the_cross_block_pair(self):
+        # The review finding on the identity skip's first landing: it
+        # compared only each text variant's FIRST site's block, so a
+        # run block carrying sibling variants A and B (the shape the
+        # skip exists for) alongside a later run block carrying a
+        # copy of A was skipped entirely — both first representatives
+        # sat in the sibling block, and the real cross-block pair
+        # (the later copy vs the sibling block's other variant) was
+        # silenced. At merge-base the shape at least surfaced as the
+        # noisy same-step pair; the skip turned it into complete
+        # silence. The skip must hold for EVERY site combination of
+        # the two variants, so any single cross-block pairing between
+        # the two lists is reported.
+        variant_a = (
+            "          gh label create \"label-one\" --color \"ff0000\" "
+            "--description \"First description here long enough\" "
+            "--repo \"$REPOSITORY\" 2>/dev/null || true\n"
+        )
+        variant_b = (
+            "          gh label create \"label-two\" --color \"00ff00\" "
+            "--description \"Second description here long enough\" "
+            "--repo \"$REPOSITORY\" 2>/dev/null || true\n"
+        )
+        for copy_label, copied in (
+            ("variant A", variant_a),
+            ("variant B", variant_b),
+        ):
+            for first_block, second_block in (
+                # the sibling pair first, the copy in a later block
+                (variant_a + variant_b, copied),
+                # the copy first, the sibling pair in a later block
+                (copied, variant_a + variant_b),
+            ):
+                with tempfile.TemporaryDirectory() as root:
+                    _write(
+                        root, ".github/workflows/a.yml",
+                        _two_run_blocks(first_block, second_block),
+                    )
+                    violations = GATE.check_all(GATE.Path(root))
+                    self.assertEqual(
+                        len(violations), 1,
+                        f"a sibling pair plus a copy of {copy_label} in a "
+                        f"different run block must report the cross-block "
+                        f"pair, not silence it",
+                    )
+                    site_a, site_b, _ta, _tb = violations[0]
+                    # the pair must name the two DIFFERENT steps, and
+                    # the copy's block must be one member of it
+                    self.assertIn("Step one", site_a + site_b)
+                    self.assertIn("Step two", site_a + site_b)
+                    self.assertNotEqual(site_a, site_b)
+
+    def test_same_named_steps_in_different_jobs_do_drift_report(self):
+        # The review finding on this suite's first landing: the
+        # sibling skip compared SITE LABELS (file + step name), and a
+        # step name repeated across jobs made two DIFFERENT run
+        # blocks look like one, so the skip suppressed their drift
+        # pair. auto-qa-tuner.yml's real shape: three jobs each carry
+        # a "Commit tuning config" step whose run body is a drifted
+        # copy of the other two (the daily/weekly/cncf literals).
+        # The skip must compare run-block identity, and the warning
+        # must name the job each repeated step name lives in (a bare
+        # "Commit tuning config and Commit tuning config" warning is
+        # unfindable and reads as a self-pair).
+        workflow = """name: W
+on: [push]
+jobs:
+  daily-feedback:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Commit tuning config
+        run: |
+          gh pr create --title "chore: update tuning config (daily feedback) $(date +%Y-%m-%d)" --body "daily body here long enough to clear the token floor" --label "auto-tuning"
+  weekly-analysis:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Commit tuning config
+        run: |
+          gh pr create --title "chore: update tuning config (weekly analysis) $(date +%Y-%m-%d)" --body "weekly body here long enough to clear the token floor" --label "auto-tuning"
+"""
+        with tempfile.TemporaryDirectory() as root:
+            _write(root, ".github/workflows/a.yml", workflow)
+            violations = GATE.check_all(GATE.Path(root))
+            self.assertEqual(
+                len(violations), 1,
+                "a drifted copy pair across two same-named steps in "
+                "different jobs must be reported, not suppressed by "
+                "the same-block sibling skip",
+            )
+            site_a, site_b, _ta, _tb = violations[0]
+            self.assertIn("daily-feedback", site_a + site_b)
+            self.assertIn("weekly-analysis", site_a + site_b)
+            self.assertNotEqual(site_a, site_b)
+
+    def test_compiled_lock_files_are_out_of_scope(self):
+        # *.lock.yml files are gh-aw compiler output ("DO NOT EDIT"):
+        # a divergence between two locks is a compiler-version or
+        # source difference, never hand drift, and reporting it sends
+        # a maintainer to edit a file the header forbids editing.
+        # The lock file here carries the same Beta/Gamma label-create
+        # family as the hand-authored workflow: pre-fix, the glob
+        # matched it and its statements formed extra pairs naming
+        # generated.lock.yml; post-fix the file is invisible to the
+        # gate and only a.yml's own pair remains.
+        with tempfile.TemporaryDirectory() as root:
+            _write(
+                root, ".github/workflows/a.yml",
+                THREE_STEP_WORKFLOW.replace("Alpha step", "Real step"),
+            )
+            _write(
+                root, ".github/workflows/generated.lock.yml",
+                THREE_STEP_WORKFLOW.replace("name: W", "name: Generated")
+                .replace("label-one", "compiler-label-one")
+                .replace("label-two", "compiler-label-two"),
+            )
+            violations = GATE.check_all(GATE.Path(root))
+            self.assertEqual(len(violations), 1)
+            for site in (violations[0][0], violations[0][1]):
+                self.assertNotIn("generated.lock.yml", site)
+
+    def test_real_tree_warnings_never_pair_a_step_with_itself(self):
+        # The audited real-tree contract (docs #7892's port): every
+        # warning's two sites are different step names, no warning
+        # names a compiled lock file, and the count is at or below the
+        # audited 37 pairs (the landing-day 60 included 23 same-block
+        # sibling pairs and misattributed names; the label-based skip
+        # of the first landing additionally suppressed the two
+        # cross-job auto-qa-tuner.yml "Commit tuning config" pairs,
+        # restored when the skip began comparing run-block identity.
+        # The count may shrink as pairs are extracted, never silently
+        # grow). The self-pair guard compares the full job-qualified
+        # labels, NOT the run-block identity the skip compares - the
+        # review of the first landing found the audit could not see
+        # the cross-job suppression because it checked the same labels
+        # the skip did.
+        res = subprocess.run(
+            [sys.executable, SUT, "--root", REPO_ROOT],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        warnings = [
+            line for line in res.stdout.splitlines()
+            if "drifted inline copy:" in line
+        ]
+        self.assertGreater(len(warnings), 0)
+        self.assertLessEqual(len(warnings), 37)
+        for line in warnings:
+            self.assertNotIn(".lock.yml:", line)
+            prefix = "drifted inline copy: "
+            body = line[line.index(prefix) + len(prefix):]
+            sites = body.split(" carry the same block")[0]
+            self.assertIn(" and ", sites)
+            left, right = sites.split(" and ", 1)
+            self.assertNotEqual(
+                left.strip(), right.strip(),
+                f"a step is paired with itself: {line}",
+            )
+
+    def test_real_tree_reports_the_cross_job_commit_tuning_family(self):
+        # The pair family the label-based skip suppressed (the review
+        # finding): auto-qa-tuner.yml's three jobs (daily-feedback,
+        # weekly-analysis, cncf-intelligence) each carry a "Commit
+        # tuning config" step whose run body is a drifted copy of the
+        # other two. These are real copies at three different sites -
+        # the founding drift class - and the warning set must carry
+        # the two pairs they form, with job-qualified site names.
+        res = subprocess.run(
+            [sys.executable, SUT, "--root", REPO_ROOT],
+            capture_output=True, text=True,
+        )
+        commit_pairs = [
+            line for line in res.stdout.splitlines()
+            if "Commit tuning config" in line
+            and "drifted inline copy:" in line
+        ]
+        self.assertEqual(
+            len(commit_pairs), 2,
+            "expected the two cross-job Commit tuning config drift "
+            f"pairs, got {len(commit_pairs)}: {commit_pairs}",
+        )
+        # The three steps form a triangle of drifted copies: the two
+        # reported pairs name cncf-intelligence against each of the
+        # other two jobs, and every site name is job-qualified.
+        named_jobs = set()
+        for line in commit_pairs:
+            self.assertIn("cncf-intelligence/Commit tuning config", line)
+            self.assertIn("auto-qa-tuner.yml:", line)
+            named_jobs.update(
+                job for job in (
+                    "daily-feedback", "weekly-analysis", "cncf-intelligence",
+                )
+                if f"{job}/Commit tuning config" in line
+            )
+        self.assertEqual(
+            named_jobs,
+            {"daily-feedback", "weekly-analysis", "cncf-intelligence"},
+            f"the pair family must name all three jobs, saw: {named_jobs}",
         )
 
 
