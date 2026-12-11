@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useCallback } from 'react'
 import { usePods, useDeployments, useServices, useJobs, useHPAs, useConfigMaps, useSecrets, useServiceAccounts } from '../../../hooks/useMCP'
 import type { PodInfo, Deployment, Service, Job, HPA, ConfigMap, Secret, ServiceAccount, PVC } from '../../../hooks/useMCP'
 import { useCachedPVCs } from '../../../hooks/useCachedData'
@@ -27,6 +27,10 @@ export interface UseNamespaceResourcesResult {
   isInitialLoading: boolean
   isPartiallyLoading: boolean
   isTimedOut: boolean
+  /** Error from the primary fetches (pods/deployments); null when healthy or still loading. */
+  fetchError: string | null
+  /** Re-runs the primary fetches (pods + deployments) after a failure. */
+  retryFetch: () => void
   deploymentsLoading: boolean
   podsRefreshing: boolean
   podsLastRefresh: Date | null
@@ -44,8 +48,8 @@ export function useNamespaceResources(
   namespace: string,
   onClose?: () => void,
 ): UseNamespaceResourcesResult {
-  const { pods, isLoading: podsLoading, isRefreshing: podsRefreshing, lastRefresh: podsLastRefresh } = usePods(clusterName, namespace, 'name', 100)
-  const { deployments, isLoading: deploymentsLoading } = useDeployments(clusterName, namespace)
+  const { pods, isLoading: podsLoading, isRefreshing: podsRefreshing, lastRefresh: podsLastRefresh, error: podsError, refetch: refetchPods } = usePods(clusterName, namespace, 'name', 100)
+  const { deployments, isLoading: deploymentsLoading, error: deploymentsError, refetch: refetchDeployments } = useDeployments(clusterName, namespace)
   const { services, isLoading: servicesLoading } = useServices(clusterName, namespace)
   const { jobs, isLoading: jobsLoading } = useJobs(clusterName, namespace)
   const { hpas, isLoading: hpasLoading } = useHPAs(clusterName, namespace)
@@ -82,6 +86,16 @@ export function useNamespaceResources(
 
   // Show content as soon as pods and deployments (the most important resources) are loaded
   const isInitialLoading = podsLoading && deploymentsLoading && !loadingTimedOut
+  // Surface fetch errors only once loading has settled and there is no data to
+  // show — otherwise a fast failure renders the misleading "no resources" empty state.
+  const fetchError = !isInitialLoading && pods.length === 0 && deployments.length === 0
+    ? (podsError ?? deploymentsError)
+    : null
+  const retryFetch = useCallback(() => {
+    void refetchPods()
+    void refetchDeployments()
+  }, [refetchPods, refetchDeployments])
+
   const isPartiallyLoading = (
     podsLoading || deploymentsLoading || servicesLoading || jobsLoading ||
     hpasLoading || configmapsLoading || secretsLoading || serviceAccountsLoading || pvcsLoading
@@ -175,6 +189,8 @@ export function useNamespaceResources(
     isInitialLoading,
     isPartiallyLoading,
     isTimedOut: loadingTimedOut,
+    fetchError,
+    retryFetch,
     deploymentsLoading,
     podsRefreshing: podsRefreshing ?? false,
     podsLastRefresh: podsLastRefresh ?? null,
@@ -187,3 +203,5 @@ export function useNamespaceResources(
     handleResourceClick,
   }
 }
+
+

@@ -161,6 +161,29 @@ describe('CustomDashboard Component', () => {
     expect(screen.queryByTestId('card-grid')).not.toBeInTheDocument()
   })
 
+  it('renders an inline error banner with retry when the initial load fails', () => {
+    useDashboardData.mockReturnValue({ ...baseDashboardData, cards: [], loadError: 'dash load failed: HTTP 500', retryLoad: vi.fn() })
+
+    render(<MemoryRouter><CustomDashboard /></MemoryRouter>)
+
+    // Error banner replaces the misleading "add cards" empty state (#25689).
+    const alert = screen.getByRole('alert')
+    expect(alert).toBeVisible()
+    expect(alert).toHaveTextContent('Failed to load dashboard')
+    expect(alert).toHaveTextContent('dash load failed: HTTP 500')
+    expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-grid')).not.toBeInTheDocument()
+  })
+
+  it('renders the empty state rather than the error banner once the error clears', () => {
+    useDashboardData.mockReturnValue({ ...baseDashboardData, cards: [], loadError: null, retryLoad: vi.fn() })
+
+    render(<MemoryRouter><CustomDashboard /></MemoryRouter>)
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByTestId('empty-state')).toBeVisible()
+  })
+
   it('renders the card grid when cards are present', () => {
     useDashboardData.mockReturnValue({
       ...baseDashboardData,
@@ -173,3 +196,4 @@ describe('CustomDashboard Component', () => {
     expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument()
   })
 })
+

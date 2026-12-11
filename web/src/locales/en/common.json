@@ -1689,6 +1689,7 @@
       "unknownError": "Unknown error",
       "cardRestored": "Restored \"{{name}}\" card",
       "loadFailed": "Failed to load dashboard",
+      "loadErrorTitle": "Failed to load dashboard",
       "persistFailed": "Failed to persist card to backend",
       "updateWidthFailed": "Failed to update card width",
       "updateHeightFailed": "Failed to update card height",
@@ -4094,6 +4095,7 @@
     "loadingNamespaceResources": "Loading namespace resources...",
     "loadingTimedOut": "Loading timed out. The cluster may be unreachable.",
     "noResourcesFound": "No resources found in this namespace",
+    "namespaceResourcesLoadFailed": "Failed to load namespace resources",
     "repairPod": "Repair Pod",
     "launchAIRepairMission": "Launch AI repair mission",
     "labelsAndAnnotations": "Labels & Annotations",
@@ -5660,3 +5662,5 @@
     "copyCommands": "Copy installation commands"
   }
 }
+
+

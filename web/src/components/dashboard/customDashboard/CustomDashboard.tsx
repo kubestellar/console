@@ -1,5 +1,5 @@
 import { useParams, useLocation } from 'react-router-dom'
-import { Trash2 } from 'lucide-react'
+import { Trash2, AlertTriangle, Loader2, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSidebarConfig } from '../../../hooks/useSidebarConfig'
 import { useDashboardLoadedTracking } from '../useDashboardLoadedTracking'
@@ -10,6 +10,7 @@ import { MissionSuggestions } from '../MissionSuggestions'
 import { TemplatesModal } from '../TemplatesModal'
 import { FloatingDashboardActions } from '../FloatingDashboardActions'
 import { useModalState } from '../../../lib/modals'
+import { Button } from '../../ui/Button'
 import { StatsOverview } from '../../ui/StatsOverview'
 import { DashboardHeader } from '../../shared/DashboardHeader'
 import { DashboardHealthIndicator } from '../DashboardHealthIndicator'
@@ -47,6 +48,8 @@ export function CustomDashboard() {
     cardsRef,
     isLoading,
     isRefreshing,
+    loadError,
+    retryLoad,
     isFetching,
     autoRefresh,
     setAutoRefresh,
@@ -159,7 +162,26 @@ export function CustomDashboard() {
       <MissionSuggestions />
 
       {/* Empty state or card grid */}
-      {cards.length === 0 ? (
+      {loadError && cards.length === 0 ? (
+        <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 mb-4 flex flex-col gap-3">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="flex-1 text-sm">
+              <p className="font-medium text-red-400">{t('dashboard.loadErrorTitle', 'Failed to load dashboard')}</p>
+              <p className="text-muted-foreground text-xs mt-1" title={loadError}>{loadError}</p>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={retryLoad}
+              disabled={isFetching}
+              icon={isFetching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+            >
+              {t('common.retry', 'Retry')}
+            </Button>
+          </div>
+        </div>
+      ) : cards.length === 0 ? (
         <DashboardEmptyState
           onAddCard={() => openAddCard()}
           onOpenTemplates={() => openTemplates()}
@@ -237,3 +259,4 @@ export function CustomDashboard() {
     </div>
   )
 }
+
