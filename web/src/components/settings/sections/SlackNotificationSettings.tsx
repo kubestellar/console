@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, X } from 'lucide-react'
 import { Slack } from '@/lib/icons'
 import { NotificationConfig } from '../../../types/alerts'
 import type { TestResultState } from './notificationSettings.types'
+import { NotificationTestResultBanner } from './NotificationTestResultBanner'
 
 // Strict Slack incoming webhook URL: https://hooks.slack.com/services/<token>.
 // Blocks arbitrary text/URLs from being POSTed to a non-Slack endpoint.
@@ -134,20 +134,7 @@ export function SlackNotificationSettings({
       </button>
 
       {testResult && testResult.type === 'slack' && (
-        <div
-          className={`flex items-start gap-2 p-3 rounded-lg ${
-            testResult.success ? 'bg-green-500/10 border border-green-500/20' : 'bg-red-500/10 border border-red-500/20'
-          }`}
-        >
-          {testResult.success ? (
-            <Check className="w-4 h-4 text-status-success shrink-0 mt-0.5" />
-          ) : (
-            <X className="w-4 h-4 text-status-error shrink-0 mt-0.5" />
-          )}
-          <p className={`text-sm ${testResult.success ? 'text-status-success' : 'text-status-error'}`}>
-            {testResult.message}
-          </p>
-        </div>
+        <NotificationTestResultBanner testResult={testResult} />
       )}
     </div>
   )
