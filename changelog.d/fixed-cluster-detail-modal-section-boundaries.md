@@ -1,1 +1,0 @@
-Wrap the cluster-detail modal's header, stats cards, resource metrics, workloads, and node-detail sections in CompactErrorBoundary so a render error in one section no longer takes down the whole modal (#25692).
