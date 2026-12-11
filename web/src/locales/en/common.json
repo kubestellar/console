@@ -1379,7 +1379,8 @@
       "confirmDeleteResolution": "This will permanently delete this resolution. This action cannot be undone.",
       "aiSummaryFailed": "Failed to generate AI summary",
       "aiSummaryFallbackNotice": "AI summary unavailable — using basic extraction.",
-      "aiSummaryFallbackDetail": "AI summary unavailable — using basic extraction. {{error}}"
+      "aiSummaryFallbackDetail": "AI summary unavailable — using basic extraction. {{error}}",
+      "removeStepAria": "Remove step"
     },
     "recommendations": {
       "addCard": "Add \"{{title}}\" card to dashboard",
@@ -1662,7 +1663,8 @@
       "header": "AI Assist",
       "generate": "Generate",
       "generating": "Generating...",
-      "applied": "Applied!"
+      "applied": "Applied!",
+      "collapseAria": "Collapse AI Assist"
     },
     "preview": {
       "header": "Preview",
@@ -1940,7 +1942,9 @@
     "yes": "Yes",
     "no": "No",
     "diagnosticsNote": "Full network diagnostics (traceroute, DNS lookup, port scanning) require backend API support due to browser security restrictions.",
-    "noHostsWarning": "Add at least one host before starting"
+    "noHostsWarning": "Add at least one host before starting",
+    "addHostAria": "Add host",
+    "removeHostAria": "Remove host {{host}}"
   },
   "cardFactory": {
     "formatText": "Text",
@@ -3389,7 +3393,8 @@
       "namespaceIssueCount_one": "{{count}} issue",
       "namespaceIssueCount_other": "{{count}} issues",
       "gpuAllocatedSummary": "{{allocated}}/{{total}} GPUs"
-    }
+    },
+    "viewClusterAria": "View cluster {{cluster}}"
   },
   "resourcesDrillDown": {
     "dragToReorder": "Drag to reorder",
@@ -5520,10 +5525,13 @@
     "filteredSummary": "Showing {{shown}} of {{total}} missions (filtered)",
     "noMissionsMatchFilters": "No missions match your filters.",
     "clearAllFiltersAction": "Clear all filters",
+    "cancelAria": "Cancel",
     "removeWatchedRepoTitle": "Remove watched repository?",
     "removeWatchedRepoMessage": "Remove {{path}} from your watched repositories?",
     "removeWatchedPathTitle": "Remove watched path?",
-    "removeWatchedPathMessage": "Remove {{path}} from your watched paths?"
+    "removeWatchedPathMessage": "Remove {{path}} from your watched paths?",
+    "addWatchedRepoAria": "Add watched repository",
+    "addWatchedPathAria": "Add watched path"
   },
   "confirmDialog": {
     "resetDashboardTitle": "Reset Dashboard to Defaults?",

@@ -183,6 +183,7 @@ function SudokuGameInternal({ config: _config }: SudokuGameProps) {
               <h3 className="text-sm font-medium">New Game</h3>
               <button
                 onClick={() => setShowSettings(false)}
+                aria-label={t('common.close')}
                 className="p-1 hover:bg-secondary rounded transition-colors"
               >
                 <X className="w-4 h-4" />

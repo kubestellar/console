@@ -268,6 +268,7 @@ export function MobileBrowser() {
                 {urlInput && (
                   <button
                     onClick={() => setUrlInput('')}
+                    aria-label={t('mobileBrowser.clearUrlAria')}
                     className="text-muted-foreground hover:text-gray-600"
                   >
                     <X className="w-3 h-3" />

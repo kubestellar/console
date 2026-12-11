@@ -18,6 +18,7 @@ const LABEL_ADD_REPO = 'Add repo'
 const LABEL_REMOVE_REPO = 'Remove repo'
 const PLACEHOLDER_REPO = 'owner/repo'
 const LABEL_RESET = 'Reset to defaults'
+const LABEL_MANAGE_REPOS = 'Manage repos'
 
 /** Minimum length for a valid owner/repo string */
 const MIN_REPO_LENGTH = 3
@@ -167,6 +168,7 @@ export function PipelineFilterBar() {
             <button
               type="button"
               onClick={() => { setShowAdd(false); setAddValue(''); setAddError(null) }}
+              aria-label="Cancel adding repo"
               className="p-1 rounded-full text-muted-foreground hover:text-foreground"
             >
               <X className="w-3 h-3" />
@@ -188,6 +190,7 @@ export function PipelineFilterBar() {
           <div className="relative" ref={manageRef}>
             <button
               type="button"
+              aria-label={LABEL_MANAGE_REPOS}
               onClick={() => isDemoMode ? showInstallGate() : setShowManage(!showManage)}
               className={cn(
                 'px-2 py-1 rounded-full text-xs border transition-colors',

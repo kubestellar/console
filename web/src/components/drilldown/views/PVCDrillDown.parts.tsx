@@ -132,6 +132,7 @@ export function PVCDrillDownHeader({
             <div className="flex items-center gap-2 mt-0.5">
               <button
                 onClick={onClusterClick}
+                aria-label={t('drilldown.viewClusterAria', { cluster })}
                 className="text-sm text-muted-foreground hover:text-foreground transition-colors"
               >
                 <ClusterBadge cluster={cluster} size="sm" />

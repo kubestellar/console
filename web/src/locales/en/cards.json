@@ -4843,7 +4843,8 @@
     "nonCompliantWorkloads": "{{count}} Non-Compliant Workloads",
     "searchWorkloads": "Search workloads...",
     "allCompliant": "All workloads are compliant",
-    "noMatchingWorkloads": "No matching workloads"
+    "noMatchingWorkloads": "No matching workloads",
+    "clearSearchAria": "Clear search"
   },
   "changeTimeline": {
     "range1h": "1h",
@@ -4940,7 +4941,10 @@
     "forward": "Forward",
     "addBookmark": "Add bookmark",
     "bookmarked": "Bookmarked",
-    "tabs": "Tabs"
+    "tabs": "Tabs",
+    "closeTabAria": "Close tab",
+    "removeBookmarkAria": "Remove bookmark",
+    "clearUrlAria": "Clear address"
   },
   "quantumWorkloadBanner": {
     "workloadRunning": "quantum-kc-demo is running",

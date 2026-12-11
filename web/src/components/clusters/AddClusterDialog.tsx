@@ -65,6 +65,7 @@ export function AddClusterDialog({ open, onClose }: AddClusterDialogProps) {
           <h2 id="add-cluster-dialog-title" className="text-lg font-semibold text-foreground">{t('cluster.addClusterTitle')}</h2>
           <button
             onClick={onClose}
+            aria-label={t('common.close')}
             className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
           >
             <X className="w-5 h-5" />

@@ -100,6 +100,7 @@ export function PortsTab({
         <button
           onClick={() => addHost('port')}
           disabled={!hostInput.trim()}
+          aria-label={t('networkUtils.addHostAria')}
           className="px-3 py-1.5 bg-primary text-primary-foreground rounded hover:bg-primary/90 disabled:opacity-50"
         >
           <Plus className="w-4 h-4" />
@@ -124,6 +125,7 @@ export function PortsTab({
                   <span className="text-sm">{host}:{port}</span>
                   <button
                     onClick={() => removeHost(host, 'port', port)}
+                    aria-label={t('networkUtils.removeHostAria', { host: `${host}:${port}` })}
                     className="p-1 hover:bg-secondary rounded text-muted-foreground hover:text-red-400"
                   >
                     <Trash2 className="w-3 h-3" />
