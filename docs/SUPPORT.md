@@ -38,7 +38,7 @@ Security vulnerabilities should be reported per [SECURITY.md](../SECURITY.md). T
 |-----------|-------------------|
 | **Kubernetes** | 1.28+ |
 | **OpenShift** | 4.14+ |
-| **Go** | 1.26.11+ |
+| **Go** | 1.26.12+ |
 | **Node.js** | 22.22.2+ (22.x), 24.15.0+ (24.x), or 26+ |
 | **Browsers** | Latest 2 versions of Chrome, Firefox, Safari, Edge |
 
