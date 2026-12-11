@@ -129,6 +129,7 @@ export function NotificationBadge() {
                     onClick={handleMarkAllRead}
                     className="p-1 rounded text-xs text-muted-foreground hover:text-foreground"
                     title="Mark all as read"
+                    aria-label="Mark all as read"
                   >
                     <Check className="w-4 h-4" />
                   </button>
@@ -136,6 +137,7 @@ export function NotificationBadge() {
                 <button
                   onClick={close}
                   className="p-1 rounded hover:bg-secondary/50 text-muted-foreground"
+                  aria-label="Close"
                 >
                   <X className="w-4 h-4" />
                 </button>

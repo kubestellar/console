@@ -248,6 +248,7 @@ export function StackSelector() {
                   {searchQuery && (
                     <button
                       onClick={() => setSearchQuery('')}
+                      aria-label={t('common.clearSearch')}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded hover:bg-secondary text-muted-foreground hover:text-white"
                     >
                       <X className="w-3 h-3" />

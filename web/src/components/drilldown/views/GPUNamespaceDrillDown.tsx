@@ -114,6 +114,7 @@ export function GPUNamespaceDrillDown({ data }: Props) {
                 <button
                   key={c}
                   onClick={() => drillToCluster(c)}
+                  aria-label={`View cluster ${c}`}
                   className={cn('cursor-pointer rounded transition-opacity hover:opacity-80', TOUCH_TARGET_SIZE_CLASS)}
                 >
                   <ClusterBadge cluster={c} size="sm" />

@@ -159,6 +159,11 @@ export function MatchGame(_props: CardComponentProps) {
                 key={card.id}
                 onClick={() => handleCardClick(card.id)}
                 disabled={isFlipped || isPaused}
+                aria-label={card.matched
+                  ? `Matched: ${icon?.id || 'card'}`
+                  : isFlipped
+                    ? `Flipped: ${icon?.id || 'card'}`
+                    : 'Hidden card'}
                 className="relative w-full aspect-square max-w-[60px] max-h-[60px] perspective-1000"
                 style={{ opacity: isPaused ? 0.5 : 1 }}
               >

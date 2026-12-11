@@ -136,6 +136,7 @@ export function InlineAIAssist<T>({
         </div>
         <button
           onClick={() => { setPhase('collapsed'); setError(null) }}
+          aria-label={t('dashboard.aiAssist.collapseAria')}
           className="p-0.5 text-muted-foreground/50 hover:text-foreground transition-colors"
         >
           <ChevronUp className="w-3 h-3" />

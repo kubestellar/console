@@ -355,6 +355,7 @@ function KubeChessInternal() {
           </button>
           <button
             onClick={() => setShowSettings(!showSettings)}
+            aria-label="Settings" // ai-quality-ignore: game component, no translator
             className={`flex items-center gap-1 px-3 py-1 rounded text-sm ${
               showSettings ? 'bg-primary/20 text-primary' : 'bg-secondary hover:bg-secondary/80'
             }`}

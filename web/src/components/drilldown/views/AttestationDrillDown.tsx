@@ -204,6 +204,7 @@ export function AttestationDrillDown({ data }: Props) {
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
+                aria-label={t('runtimeAttestation.clearSearchAria')}
                 className="absolute right-2 top-1/2 -translate-y-1/2 p-1 hover:bg-secondary rounded"
               >
                 <X className="w-3 h-3 text-muted-foreground" />

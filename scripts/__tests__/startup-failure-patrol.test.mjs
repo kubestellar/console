@@ -1211,6 +1211,61 @@ test('the workflow half exists and wires the tested modes', () => {
   assert.match(wf, /steps\.list\.outputs\.run_count == '0'/)
 })
 
+test('the patrol workflow check step carries the recorded SEARCH_TITLE env state (issue #25697)', () => {
+  // The 9bc53c5 rewiring (#25598) replaced the inline dedup search at
+  // five sites with the tested select-tracker mode. Four sites carried
+  // SEARCH_TITLE into their step env; the patrol workflow's own check
+  // step kept only GH_TOKEN and REPOSITORY (the pre-rewiring inline
+  // code set the title inside the run block), so the mode exited 1 on
+  // every patrol run from 2026-12-11 (run 48744897213, issue #25697).
+  // The pin landed first in the recorded-broken state (#25699, constant
+  // false) while the one-line workflow fix waited on a workflows-capable
+  // lane; this PR is that lane, so the constant flips to true in the
+  // same change that lands the env line, exactly as the false-state
+  // failure message prescribes. The pin still holds the class in both
+  // directions (the mp #1200 warning-first lesson, in assert form):
+  // every OTHER select-tracker step must carry the env (those are
+  // fixed and must stay fixed), and the check step must match the
+  // constant below - true now that the env line is here - so neither
+  // state can drift silently. If this test fails with the flip message,
+  // the workflow env line was lost again.
+  const CHECK_STEP_HAS_SEARCH_TITLE = true
+  const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
+  // walk the workflow's steps the way the engine does: split on the
+  // step bullet at 6-space indent
+  const steps = wf.split(/^ {6}- /m).slice(1)
+  assert.ok(steps.length > 0, 'the patrol workflow has steps to walk')
+  const offenders = []
+  let checkStepEnvHasTitle = null
+  for (const step of steps) {
+    if (!/startup-failure-patrol\.mjs select-tracker/.test(step)) continue
+    // the step's env block: "env:" at 8-space step-key indent with
+    // variables at 10 spaces, directly inside this step
+    const envBlock = /\n {8}env:\n((?: {10}[A-Z_]+:.*\n)+)/.exec(step)
+    const hasTitle = envBlock !== null && /^ {10}SEARCH_TITLE:/m.test(envBlock[1])
+    const stepName = step.split('\n')[0].replace(/^name:\s*/, '')
+    if (stepName === 'Check for existing open issue') {
+      checkStepEnvHasTitle = hasTitle
+      continue
+    }
+    if (!hasTitle) offenders.push(stepName)
+  }
+  // every site except the recorded-broken check step must carry the env
+  assert.deepEqual(
+    offenders,
+    [],
+    `select-tracker steps without SEARCH_TITLE in their env block: ${offenders.join(', ')} (the mode requires it; issue #25697)`,
+  )
+  // the check step's state must match the recorded constant
+  assert.equal(
+    checkStepEnvHasTitle,
+    CHECK_STEP_HAS_SEARCH_TITLE,
+    checkStepEnvHasTitle
+      ? 'the check step carries SEARCH_TITLE as the constant expects (true since the workflow half landed): if this fails, CHECK_STEP_HAS_SEARCH_TITLE was flipped back to false on a head that still carries the env line (issue #25697)'
+      : 'the check step still lacks SEARCH_TITLE (issue #25697, run 48744897213): the env line landed here and must not be dropped again - restore SEARCH_TITLE in the check step env block (the patrol reds daily without it)',
+  )
+})
+
 test('the watch table carries the patrol (the liveness inversion: a patrol that stops triggering pages)', () => {
   const liveness = readFileSync(join(REPO_ROOT, 'scripts/scheduled_workflow_liveness.sh'), 'utf8')
   assert.match(liveness, /startup-failure-patrol\.yml:Startup Failure Patrol:24:36/)

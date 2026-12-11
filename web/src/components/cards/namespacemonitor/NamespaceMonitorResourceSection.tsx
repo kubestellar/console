@@ -64,6 +64,7 @@ function ResourceItemRow({
         {item.status}
       </span>
       <button
+        aria-label={`Open resource ${item.name}`}
         onClick={event => {
           event.stopPropagation()
           onItemAction(item.name)

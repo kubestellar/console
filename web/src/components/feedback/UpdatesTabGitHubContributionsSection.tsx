@@ -60,6 +60,7 @@ export function GitHubContributionsSection({
           <button
             onClick={onRefreshGitHub}
             disabled={isGitHubRefreshing}
+            aria-label="Refresh GitHub contributions"
             className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 disabled:opacity-50"
           >
             <RefreshCw className={`w-3 h-3 ${isGitHubRefreshing ? 'animate-spin' : ''}`} />

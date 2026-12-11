@@ -201,6 +201,7 @@ export function MissionBrowserSidebar({
                     />
                     <button
                       type="button"
+                      aria-label={t('missionBrowser.addWatchedRepoAria')}
                       onClick={() => {
                         const val = newRepoValue.trim()
                         if (val && !watchedRepos.includes(val)) {
@@ -216,6 +217,7 @@ export function MissionBrowserSidebar({
                     </button>
                     <button
                       type="button"
+                      aria-label={t('missionBrowser.cancelAria', { defaultValue: 'Cancel' })}
                       onClick={() => {
                         setAddingRepo(false)
                         setNewRepoValue('')
@@ -258,6 +260,7 @@ export function MissionBrowserSidebar({
                     />
                     <button
                       type="button"
+                      aria-label={t('missionBrowser.addWatchedPathAria')}
                       onClick={() => {
                         const val = newPathValue.trim()
                         if (val && !watchedPaths.includes(val)) {
@@ -273,6 +276,7 @@ export function MissionBrowserSidebar({
                     </button>
                     <button
                       type="button"
+                      aria-label={t('missionBrowser.cancelAria', { defaultValue: 'Cancel' })}
                       onClick={() => {
                         setAddingPath(false)
                         setNewPathValue('')
