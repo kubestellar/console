@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { emitGameStarted, emitGameEnded } from '../../lib/analytics'
 import { useToast } from '../ui/Toast'
 import type { Difficulty, GameState, HistoryState, BestTimes } from './sudoku.types'
-import { DIFFICULTIES, STORAGE_KEY, BEST_TIMES_KEY, MAX_HISTORY_LENGTH } from './sudoku.constants'
+import { DIFFICULTIES, STORAGE_KEY, BEST_TIMES_KEY, MAX_HISTORY_LENGTH, TIMER_TICK_MS } from './sudoku.constants'
 import { generatePuzzle, updateConflicts, isBoardComplete } from './sudoku.utils'
 
 export function useSudokuGame() {
@@ -58,7 +58,7 @@ export function useSudokuGame() {
     if (!isTimerRunning) return
     const interval = setInterval(() => {
       setGameState(prev => prev ? { ...prev, timer: prev.timer + 1 } : null)
-    }, 1000)
+    }, TIMER_TICK_MS)
     return () => clearInterval(interval)
   }, [isTimerRunning])
 

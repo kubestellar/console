@@ -7,6 +7,8 @@ export const CELL_SIZE = 16
 export const MAZE_WIDTH = 19
 export const MAZE_HEIGHT = 21
 export const POWER_MODE_DURATION_MS = 5000
+/** Game-loop tick — 60 FPS for smooth animation (#25714). */
+export const GAME_LOOP_MS = 16
 
 // Ghost names and behaviors
 export type GhostName = 'Blinky' | 'Pinky' | 'Inky' | 'Clyde'

@@ -16,6 +16,8 @@ export const PLAYER_WIDTH = 16
 export const PLAYER_HEIGHT = 24
 export const BARREL_SIZE = 14
 export const BOSS_FRAME_RESET_MS = 300
+/** Game-loop tick — ~30 FPS, the MissileCommand GAME_LOOP_MS cadence (#25714). */
+export const GAME_LOOP_MS = 33
 
 // Sloped platform structure - like classic DK
 export interface Platform {

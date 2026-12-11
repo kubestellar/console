@@ -3,6 +3,9 @@
 
 export const WAVE_PERIOD_MS = 5_000
 
+/** Packet-animation tick — 20 steps/s, the 0.05-per-tick progress pace (#25714). */
+export const PACKET_ANIMATION_INTERVAL_MS = 50
+
 export interface ServerStats {
   id: string
   name: string
