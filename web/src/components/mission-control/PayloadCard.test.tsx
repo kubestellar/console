@@ -135,4 +135,27 @@ describe('PayloadCard', () => {
 
     expect(screen.getByText('Needs deploy')).toBeInTheDocument()
   })
+
+  it('renders the priority menu on the semantic z-critical layer, not an arbitrary z-index', () => {
+    const onRemove = vi.fn()
+    const onUpdatePriority = vi.fn()
+
+    render(
+      <PayloadCard
+        project={mockProject}
+        onRemove={onRemove}
+        onUpdatePriority={onUpdatePriority}
+      />
+    )
+
+    // The priority button's text is the current priority value.
+    fireEvent.click(screen.getByRole('button', { name: /required/i }))
+
+    const menu = screen.getByRole('menu', { name: 'Prometheus' })
+    // The tailwind.config.js z-index scale says to use semantic layers instead
+    // of arbitrary z-[N] values on fixed elements: this menu portalls above
+    // the z-modal MissionControlDialog, so it must use z-critical (600).
+    expect(menu.className).toContain('z-critical')
+    expect(menu.className).not.toMatch(/z-\[\d+\]/)
+  })
 })
