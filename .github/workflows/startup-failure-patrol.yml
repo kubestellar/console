@@ -19,7 +19,7 @@
 # for scheduled-workflow-liveness.yml): the query, lookback filter and
 # body rendering live in the regression-tested
 # scripts/startup-failure-patrol.mjs (pinned by
-# scripts/__tests__/startup-failure-patrol.test.mjs, run in build-gate);
+# scripts/__tests__/startup-failure-patrol.*.test.mjs, run in build-gate);
 # only the orchestration — dedup by title search against the stable
 # title below, the same shape workflow-failure-issue.yml's check step
 # uses — is inline here.
@@ -82,7 +82,7 @@ jobs:
           POLICY_CUTOFF: ${{ vars.STARTUP_PATROL_POLICY_CUTOFF }}
         # Delegated to the tested list-runs mode of
         # scripts/startup-failure-patrol.mjs (pinned by
-        # scripts/__tests__/startup-failure-patrol.test.mjs): queries the
+        # scripts/__tests__/startup-failure-patrol.walk.test.mjs): queries the
         # Actions API with a server-side --jq projection (the raw
         # 2026-12-04/05 burst page exceeded the 1 MiB default
         # maxBuffer), filters to the burst class (event

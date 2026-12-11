@@ -1,0 +1,513 @@
+/**
+ * Unit tests for the startup-failure-patrol policy-cutoff and
+ * stuck-queued-count modes — part 4 of the console-side
+ * startup-failure patrol suite.
+ *
+ * Split from the single-file suite by console#25704 (a mechanical
+ * split: no behaviour change). The shared scaffold (CLI path, pinned
+ * clock, runCli, the range-keyed fake gh) lives in
+ * startup-failure-patrol.helpers.mjs.
+ *
+ * This part carries the original two section-11 blocks:
+ *
+ *  - The policy-activation cutoff (the 2026-12-10 re-filing fix): on
+ *    2026-12-10 the patrol re-filed a settled burst in five repos; the
+ *    26-hour lookback still held runs created 15:01-15:14Z on
+ *    2026-12-09, before the repository policy that allows
+ *    pull_request_target was created at 15:27Z. The cutoff drops those
+ *    runs so the burst gate carries "at least one post-policy
+ *    startup_failure" by construction, and the workflow's existing
+ *    open-tracker dedupe handles repeats. These cases pin (a)
+ *    pre-policy-only windows file nothing, (b) an open tracker is
+ *    commented on/closed rather than duplicated, and (c) a genuine
+ *    post-policy run still files.
+ *
+ *  - stuck-queued-count (issue #25720, the run-that-never-starts
+ *    class, the port of kubestellar-mcp's #1552 and docs' #7905): a
+ *    run that enters `queued` and never starts has no conclusion, no
+ *    jobs and no events, so no other detector in this repository can
+ *    see it. These cases pin the mode's contract: the query shape,
+ *    the exit polarity (a non-zero count is the DETECTED state and
+ *    still exits 0 - the alarm branch is the caller's), the threshold
+ *    guard, and the status vocabulary.
+ *
+ * Runner: node:test, run from the repo root with
+ *   node --test scripts/__tests__/startup-failure-patrol.cutoff.test.mjs
+ */
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, writeFileSync, rmSync, readFileSync, chmodSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { CLI, NOW, runCli, makeFakeGh } from './startup-failure-patrol.helpers.mjs'
+import {
+  parsePolicyList,
+  policyAllowsEvent,
+  resolvePolicyCutoffMs,
+  filterRunsAfterCutoff,
+  buildPoliciesUrl,
+  DEFAULT_POLICY_CUTOFF_ISO,
+  DEFAULT_LOOKBACK_HOURS,
+} from '../lib/startup-failure-patrol.mjs'
+// ── 11. Policy-activation cutoff (the 2026-12-10 re-filing fix) ────────────
+//
+// On 2026-12-10 the patrol re-filed a settled burst in five repos: the
+// 26-hour lookback still held runs created 15:01-15:14Z on 2026-12-09,
+// before the repository policy that allows pull_request_target was
+// created at 15:27Z. The cutoff below drops those runs so the burst
+// gate carries "at least one post-policy startup_failure" by
+// construction, and the workflow's existing open-tracker dedupe handles
+// repeats. These cases pin (a) pre-policy-only windows file nothing,
+// (b) an open tracker is commented on/closed rather than duplicated,
+// and (c) a genuine post-policy run still files.
+
+const POLICY_NOW = new Date('2026-12-10T08:30:00Z')
+const POLICY_ACTIVATED = '2026-12-09T15:27:20Z'
+
+function policyDetail(createdAt, { allow = true, enforcement = 'active' } = {}) {
+  return {
+    id: 28092,
+    created_at: createdAt,
+    enforcement,
+    rules: [
+      {
+        type: 'restrict_action_events',
+        parameters: {
+          allowed_events: allow ? ['issues', 'pull_request_target'] : ['issues'],
+        },
+      },
+    ],
+  }
+}
+
+test('buildPoliciesUrl/buildPolicyUrl name the policy list and detail endpoints', () => {
+  assert.equal(buildPoliciesUrl('kubestellar/console'), 'repos/kubestellar/console/actions/policies')
+  assert.equal(
+    buildPoliciesUrl('kubestellar/console') + '/28092',
+    'repos/kubestellar/console/actions/policies/28092',
+  )
+})
+
+test('parsePolicyList keeps id/created_at/enforcement and throws on a malformed response', () => {
+  const list = parsePolicyList(
+    JSON.stringify({
+      total_count: 1,
+      policies: [{ id: 28092, created_at: POLICY_ACTIVATED, enforcement: 'active' }],
+    }),
+  )
+  assert.deepEqual(list, [{ id: 28092, created_at: POLICY_ACTIVATED, enforcement: 'active' }])
+  assert.throws(() => parsePolicyList('not json'))
+  assert.throws(() => parsePolicyList(JSON.stringify({ total_count: 0 })))
+})
+
+test('policyAllowsEvent: only an allow-list naming the event permits it', () => {
+  assert.equal(policyAllowsEvent(policyDetail(POLICY_ACTIVATED)), true)
+  assert.equal(policyAllowsEvent(policyDetail(POLICY_ACTIVATED, { allow: false })), false)
+  assert.equal(policyAllowsEvent({ rules: [{ type: 'other', parameters: {} }] }), false)
+  assert.equal(policyAllowsEvent(null), false)
+})
+
+test('resolvePolicyCutoffMs: the EARLIEST active enabling policy sets the cutoff', () => {
+  const ms = resolvePolicyCutoffMs([
+    policyDetail('2026-12-09T16:00:00Z'),
+    policyDetail(POLICY_ACTIVATED),
+  ])
+  assert.equal(ms, Date.parse(POLICY_ACTIVATED))
+  // A disallowing or inactive policy contributes nothing.
+  assert.equal(resolvePolicyCutoffMs([policyDetail(POLICY_ACTIVATED, { allow: false })]), null)
+  assert.equal(resolvePolicyCutoffMs([policyDetail(POLICY_ACTIVATED, { enforcement: 'disabled' })]), null)
+  assert.equal(resolvePolicyCutoffMs([]), null)
+  assert.equal(resolvePolicyCutoffMs(null), null)
+})
+
+test('filterRunsAfterCutoff drops settled history, keeps post-policy runs and markers', () => {
+  const tsv =
+    '# window_total 3\n# page_runs 3\n' +
+    '1\tHold Issue Guard\t2026-12-09T15:01:24Z\tbr\n' +
+    '2\tHold Issue Guard\t2026-12-09T15:27:20Z\tbr\n' +
+    '3\tGreetings\t2026-12-09T16:00:00Z\tbr\n' +
+    '4\tGreetings\tnot-a-date\tbr\n'
+  const out = filterRunsAfterCutoff(tsv, Date.parse(POLICY_ACTIVATED))
+  const lines = out.trim().split('\n')
+  // Markers pass through; the exact-cutoff run is kept; the malformed
+  // timestamp cannot be shown post-policy, so it is dropped.
+  assert.ok(lines.includes('# window_total 3'))
+  assert.ok(lines.includes('# page_runs 3'))
+  assert.ok(!out.includes('\t2026-12-09T15:01:24Z\t'))
+  assert.ok(out.includes('\t2026-12-09T15:27:20Z\t'))
+  assert.ok(out.includes('\t2026-12-09T16:00:00Z\t'))
+  assert.ok(!out.includes('not-a-date'))
+})
+
+// A one-page window fixture: the whole-window probe and the page walk
+// both read page 1, and the marker counts keep the walk's completeness
+// check satisfied.
+function onePage(runs) {
+  return [`# window_total ${runs.length}`, `# page_runs ${runs.length}`, ...runs].join('\n') + '\n'
+}
+
+test('CLI list-runs: runs entirely before the policy activation file no issue (a)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cutoff-'))
+  try {
+    const page = onePage([
+      '48333781976\tHold Issue Guard\t2026-12-09T15:14:28Z\tops/dec9',
+      '48331261922\tHold Issue Guard\t2026-12-09T15:02:28Z\tscanner/fix-25602',
+    ])
+    const { gh } = makeFakeGh(dir, [page], { created_at: POLICY_ACTIVATED })
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: POLICY_NOW.toISOString(),
+    })
+    assert.equal(r.code, 0, r.out)
+    // Empty stdout => run_count 0 => the workflow's clean-window path,
+    // never an issue: the settled history must not count toward a burst.
+    assert.equal(r.out.trim(), '')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI list-runs: a genuine post-policy startup_failure still files (c)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cutoff-'))
+  try {
+    const page = onePage([
+      '1\tHold Issue Guard\t2026-12-09T15:01:24Z\tbr-old',
+      '2\tGreetings\t2026-12-09T16:00:00Z\tbr-new',
+    ])
+    const { gh } = makeFakeGh(dir, [page], { created_at: POLICY_ACTIVATED })
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: POLICY_NOW.toISOString(),
+    })
+    assert.equal(r.code, 0, r.out)
+    const lines = r.out.trim().split('\n').filter(Boolean)
+    assert.equal(lines.length, 1)
+    assert.match(lines[0], /^2\tGreetings\t2026-12-09T16:00:00Z\tbr-new$/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI list-runs: an unreadable policy endpoint falls back to POLICY_CUTOFF', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cutoff-'))
+  try {
+    const page = onePage(['1\tHold Issue Guard\t2026-12-09T15:01:24Z\tbr-old'])
+    const { gh } = makeFakeGh(dir, [page], null)
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: POLICY_NOW.toISOString(),
+      POLICY_CUTOFF: POLICY_ACTIVATED,
+    })
+    assert.equal(r.code, 0, r.out)
+    // No TSV run line survives the fallback cutoff (runCli concatenates
+    // stderr, where the loud fallback warning lives).
+    assert.ok(!r.out.includes('\t2026-12-09T15:01:24Z\t'))
+    // The fallback is loud: a silent one would hide a token change that
+    // pins the cutoff to the built-in default.
+    assert.match(r.out, /policy lookup failed/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI list-runs: with no policy and no override, the default cutoff still drops settled history', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cutoff-'))
+  try {
+    const page = onePage(['1\tHold Issue Guard\t2026-12-09T15:01:24Z\tbr-old'])
+    const { gh } = makeFakeGh(dir, [page], null)
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: POLICY_NOW.toISOString(),
+    })
+    assert.equal(r.code, 0, r.out)
+    assert.ok(!r.out.includes('\t2026-12-09T15:01:24Z\t'))
+    assert.ok(Number.isFinite(Date.parse(DEFAULT_POLICY_CUTOFF_ISO)))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI list-runs: a malformed POLICY_CUTOFF exits 1 instead of widening the window', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cutoff-'))
+  try {
+    const page = onePage(['1\tHold Issue Guard\t2026-12-09T15:01:24Z\tbr-old'])
+    const { gh } = makeFakeGh(dir, [page], null)
+    const r = runCli(['list-runs'], {
+      REPOSITORY: 'kubestellar/console',
+      GH: gh,
+      NOW: POLICY_NOW.toISOString(),
+      POLICY_CUTOFF: 'not-a-date',
+    })
+    assert.equal(r.code, 1, r.out)
+    assert.match(r.out, /invalid POLICY_CUTOFF 'not-a-date'/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// ── 11. stuck-queued-count (issue #25720, the
+// run-that-never-starts class) ────────────────────────────────────────────
+//
+// A run that enters `queued` and never starts has no conclusion, no
+// jobs and no events, so no other detector in this repository can
+// see it: stuck-detection.yml queries runs with status ==
+// "in_progress" (a never-started run has no in_progress run either),
+// the liveness patrol reads each workflow's newest run created_at (a
+// zombie queued run UPDATES that timestamp, so a stuck workflow
+// reads as alive), list-runs queries runs that CONCLUDED
+// startup_failure, and workflow-failure-issue.yml fires on a
+// completed run's failure conclusion. This repository carries 35
+// such runs (oldest 2026-03-05, all zero jobs, measured live
+// 2026-12-11 on issue #25720). The worst case is a PR-gating
+// workflow stuck this way: a pending check no gate can red silently
+// blocking the merge. These cases pin the mode's contract: the query
+// shape (the repository-wide runs endpoint, status=queued,
+// server-side upper-bound window, total_count as the count), the
+// exit polarity (a non-zero count is the DETECTED state and still
+// exits 0 - the alarm branch is the caller's; a failed or
+// unparsable query exits 1 with no count line, so a dead query can
+// never read as a clean window), the threshold guard (malformed
+// STUCK_THRESHOLD_HOURS fails loudly), and the status vocabulary.
+
+// The section-11 symbols are imported dynamically (the same red-first
+// discipline loadSelectExports established in the select-tracker part):
+// a static import of a missing export is a module-level SyntaxError
+// that fails the whole suite before ANY test runs, which would take
+// the pre-existing green cases down with them and hide which contract
+// arms fail. Each case imports through this helper and fails
+// individually when the pristine lib lacks the export.
+async function loadStuckQueuedExports() {
+  const mod = await import('../lib/startup-failure-patrol.mjs')
+  return {
+    buildStuckQueuedUrl: mod.buildStuckQueuedUrl,
+    stuckQueuedStatus: mod.stuckQueuedStatus,
+    DEFAULT_STUCK_THRESHOLD_HOURS: mod.DEFAULT_STUCK_THRESHOLD_HOURS,
+  }
+}
+
+// A fake gh that answers ONLY the stuck-queued `gh api` invocation.
+// argv recorded to <dir>/gh.argv so the query shape (the
+// repository-wide runs endpoint, status=queued, the server-side
+// upper-bound window, per_page=1, the .total_count projection) is
+// assertable; anything else fails the stub so a mode regression that
+// switches endpoints is caught.
+function makeFakeStuckGh(dir, output, exitCode = 0) {
+  const gh = join(dir, 'gh')
+  writeFileSync(
+    gh,
+    [
+      '#!/bin/bash',
+      'printf \'%s\n\' "$*" > "' + join(dir, 'gh.argv') + '"',
+      'if [ "$1" != "api" ]; then',
+      '  echo "unexpected gh invocation: $*" >&2',
+      '  exit 99',
+      'fi',
+      'printf \'%s\' ' + JSON.stringify(String(output)).replaceAll("'", "'\\''"),
+      'exit ' + exitCode,
+      '',
+    ].join('\n'),
+  )
+  chmodSync(gh, 0o755)
+  return gh
+}
+
+// The stuck-queued spawn shape: separated stdout/stderr (not runCli,
+// which merges them) so the no-count-line-on-a-dead-query contract is
+// under assertion - a caller parsing run_count must break on a dead
+// query, never read a partial or stale value as a window.
+function runStuckCli(gh, env) {
+  return spawnSync('node', [CLI, 'stuck-queued-count'], {
+    encoding: 'utf8',
+    env: { ...process.env, GH: gh, ...env },
+  })
+}
+
+test('buildStuckQueuedUrl targets the repository-wide runs endpoint, status=queued, upper-bound window, per_page=1', async () => {
+  const { buildStuckQueuedUrl } = await loadStuckQueuedExports()
+  assert.equal(
+    buildStuckQueuedUrl('kubestellar/console', '2026-12-08T06:00:00Z'),
+    'repos/kubestellar/console/actions/runs?status=queued&created=*..2026-12-08T06:00:00Z&per_page=1',
+  )
+})
+
+test('no workflow filter: the stuck-run class spans every workflow in the repository', async () => {
+  const { buildStuckQueuedUrl } = await loadStuckQueuedExports()
+  // Pinning one workflow would read as a clean window while a zombie
+  // sat on every other workflow: this repository's 35 live instances
+  // cover 24 distinct workflows (Hold Issue Guard, Triage Command,
+  // Netlify Deploy Failure Reporter, CodeQL, GA4 Error Monitor and
+  // more). The URL must carry the repository-wide runs path with no
+  // workflow segment and no event filter - unlike buildRunsUrl, whose
+  // class is one event.
+  const url = buildStuckQueuedUrl('kubestellar/console', '2026-12-08T06:00:00Z')
+  assert.ok(url.startsWith('repos/kubestellar/console/actions/runs?'))
+  assert.ok(!url.includes('/actions/workflows/'))
+  assert.ok(!url.includes('event='))
+})
+
+test('the default threshold is 6h, independent of the lookback window', async () => {
+  const { DEFAULT_STUCK_THRESHOLD_HOURS } = await loadStuckQueuedExports()
+  assert.equal(DEFAULT_STUCK_THRESHOLD_HOURS, 6)
+  assert.notEqual(DEFAULT_STUCK_THRESHOLD_HOURS, DEFAULT_LOOKBACK_HOURS)
+  assert.notEqual(DEFAULT_STUCK_THRESHOLD_HOURS, 24)
+})
+
+test('stuckQueuedStatus: only a well-formed 0 reads as clean; unknown never reads as a window', async () => {
+  const { stuckQueuedStatus } = await loadStuckQueuedExports()
+  assert.equal(stuckQueuedStatus(0), 'clean')
+  assert.equal(stuckQueuedStatus('0'), 'clean')
+  assert.equal(stuckQueuedStatus(1), 'stuck')
+  assert.equal(stuckQueuedStatus('35'), 'stuck')
+  assert.equal(stuckQueuedStatus('unknown'), 'query_error')
+  assert.equal(stuckQueuedStatus(''), 'query_error')
+  assert.equal(stuckQueuedStatus(undefined), 'query_error')
+  assert.equal(stuckQueuedStatus('NaN'), 'query_error')
+  assert.equal(stuckQueuedStatus(-1), 'query_error')
+})
+
+test('CLI stuck-queued-count: a stuck window prints run_count, status, and exits 0 (the alarm branch is the caller\'s)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-stuck-count-'))
+  try {
+    const gh = makeFakeStuckGh(dir, '35')
+    const res = runStuckCli(gh, { REPOSITORY: 'kubestellar/console' })
+    assert.equal(res.status, 0)
+    assert.deepEqual((res.stdout || '').trim().split('\n'), [
+      'run_count=35',
+      'status=stuck',
+    ])
+    // the query shape: the repository-wide runs endpoint, status=
+    // queued, the server-side upper-bound window, per_page=1, and
+    // the total_count projection
+    const argv = readFileSync(join(dir, 'gh.argv'), 'utf8')
+    assert.ok(argv.includes('api'))
+    assert.ok(argv.includes('repos/kubestellar/console/actions/runs'))
+    assert.match(argv, /status=queued/)
+    assert.match(argv, /created=\*\.\.\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z/)
+    assert.ok(argv.includes('per_page=1'))
+    assert.ok(argv.includes('--jq .total_count'))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-count: a clean window (zero stuck runs) prints run_count=0, status=clean, exits 0', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-stuck-clean-'))
+  try {
+    const gh = makeFakeStuckGh(dir, '0')
+    const res = runStuckCli(gh, { REPOSITORY: 'kubestellar/console' })
+    assert.equal(res.status, 0)
+    assert.deepEqual((res.stdout || '').trim().split('\n'), [
+      'run_count=0',
+      'status=clean',
+    ])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-count: a failed query exits 1 with NO count line on stdout', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-stuck-dead-'))
+  try {
+    const gh = makeFakeStuckGh(dir, 'gh: HTTP 403', 1)
+    const res = runStuckCli(gh, { REPOSITORY: 'kubestellar/console' })
+    assert.equal(res.status, 1)
+    // no count line: a caller parsing run_count must break on a dead
+    // query, never read a partial or stale value as a window
+    assert.doesNotMatch(res.stdout || '', /run_count=/)
+    assert.match(res.stderr || '', /stuck-queued-count: gh api failed/)
+    assert.match(res.stderr || '', /repo=kubestellar\/console status=queued/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-count: an unparsable response exits 1 rather than printing as a count', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-stuck-bad-'))
+  try {
+    // total_count is a JSON number; anything non-numeric is a
+    // corrupt or stub-drifted response and fails loudly rather than
+    // reading as a clean window. The diagnostic must name the mode
+    // and its query context (status=queued), so an operator reading
+    // the failure knows which detector died.
+    const gh = makeFakeStuckGh(dir, 'not-a-number')
+    const res = runStuckCli(gh, { REPOSITORY: 'kubestellar/console' })
+    assert.equal(res.status, 1)
+    assert.doesNotMatch(res.stdout || '', /run_count=/)
+    assert.match(res.stderr || '', /stuck-queued-count: gh api failed for repo=kubestellar\/console status=queued/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-count: a missing gh binary exits 1 (the dead-query path a missing binary takes)', () => {
+  const res = runStuckCli('/nonexistent/gh', { REPOSITORY: 'kubestellar/console' })
+  assert.equal(res.status, 1)
+  assert.match(res.stderr || '', /stuck-queued-count: gh api failed for repo=kubestellar\/console status=queued/)
+})
+
+test('CLI stuck-queued-count: missing REPOSITORY exits 1', () => {
+  const res = runStuckCli('gh', {})
+  assert.equal(res.status, 1)
+  assert.match(res.stderr || '', /missing required env var REPOSITORY/)
+  // the mode-scoped diagnostic must not have been reached: the env
+  // guard fires before any query, so the stuck-queued context line
+  // cannot appear
+  assert.doesNotMatch(res.stderr || '', /status=queued/)
+})
+
+test('CLI stuck-queued-count: invalid STUCK_THRESHOLD_HOURS exits 1 rather than widening or narrowing the window', () => {
+  const res = runStuckCli('gh', {
+    REPOSITORY: 'kubestellar/console',
+    STUCK_THRESHOLD_HOURS: 'NaN',
+  })
+  assert.equal(res.status, 1)
+  assert.match(res.stderr || '', /invalid STUCK_THRESHOLD_HOURS 'NaN'/)
+})
+
+test('CLI stuck-queued-count: NOW overrides the window clock so the server-side upper bound is testable', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-stuck-now-'))
+  try {
+    const gh = makeFakeStuckGh(dir, '3')
+    const res = runStuckCli(gh, {
+      REPOSITORY: 'kubestellar/console',
+      NOW: NOW.toISOString(),
+    })
+    assert.equal(res.status, 0)
+    const argv = readFileSync(join(dir, 'gh.argv'), 'utf8')
+    // 6h before the pinned clock (2026-12-08T12:00:00Z): the
+    // upper-bound window boundary is derived from the same env clock
+    // every other mode reads, so the mode cannot drift onto a
+    // different clock shape
+    assert.ok(argv.includes('created=*..2026-12-08T06:00:00Z'), `window boundary not 6h before NOW: ${argv}`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-count: a custom STUCK_THRESHOLD_HOURS moves the window boundary', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-stuck-custom-'))
+  try {
+    const gh = makeFakeStuckGh(dir, '3')
+    const res = runStuckCli(gh, {
+      REPOSITORY: 'kubestellar/console',
+      NOW: NOW.toISOString(),
+      STUCK_THRESHOLD_HOURS: '48',
+    })
+    assert.equal(res.status, 0)
+    const argv = readFileSync(join(dir, 'gh.argv'), 'utf8')
+    assert.ok(argv.includes('created=*..2026-12-06T12:00:00Z'), `window boundary not 48h before NOW: ${argv}`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI: the unknown-mode message lists stuck-queued-count', () => {
+  const r = runCli(['nonsense'], { REPOSITORY: 'kubestellar/console' })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /stuck-queued-count/)
+})
