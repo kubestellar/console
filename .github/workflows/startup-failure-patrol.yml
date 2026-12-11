@@ -236,6 +236,61 @@ jobs:
             echo "PATROL_ACTION=none" >> "$GITHUB_ENV"
           fi
 
+      - name: Check for stuck queued runs
+        # The run-that-never-starts leg (#25720's workflow half): a run
+        # that enters `queued` and never starts has no conclusion, no
+        # jobs and no events, so every other detector is blind to it -
+        # list-runs queries runs that CONCLUDED startup_failure, and a
+        # zombie queued run never concludes. The count comes from the
+        # regression-tested stuck-queued-count mode of
+        # scripts/startup-failure-patrol.mjs (#25722): the server-side
+        # created=*.. window (STUCK_THRESHOLD_HOURS, default 6)
+        # excludes legitimately-queued young runs, and the exit
+        # contract mirrors list-runs - 0 on a successful query whether
+        # the count is zero or non-zero (the alarm branch belongs to
+        # this step), 1 on a failed or unparsable query or a malformed
+        # threshold, which under set -euo pipefail reds the patrol job
+        # instead of reading as a clean window. The sed pipe reads the
+        # count line only (the mode also prints a `status=` line; a
+        # plain $(...) capture would carry both lines into the -gt 0
+        # guard and break it).
+        if: always() && steps.list.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          PATROL_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # select-tracker reads SEARCH_TITLE via requireEnv (#25697):
+          # the value must sit in this step's env: map, never only in
+          # an inline export the run block could drop. This step's
+          # stable title is the stuck-queued tracker's own, not the
+          # burst tracker's - a different class, a different issue.
+          SEARCH_TITLE: "Workflow failure: run stuck in queued and never started"
+        run: |
+          set -euo pipefail
+          COUNT=$(node scripts/startup-failure-patrol.mjs stuck-queued-count | sed -n 's/^run_count=//p')
+          echo "Runs stuck queued older than the threshold: $COUNT"
+          if [ "$COUNT" -eq 0 ]; then
+            exit 0
+          fi
+          # Dedup onto one stable title so a multi-day zombie comments
+          # one issue instead of filing one per day. The selection uses
+          # the patrol's own tested select-tracker mode (#25598) with
+          # the default workflow-failure label, the same label the
+          # else-branch below creates.
+          TITLE="$SEARCH_TITLE"
+          EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
+          BODY="A workflow run has been \`queued\` with zero jobs for longer than the stuck threshold (${COUNT} run(s) currently match). A run that never starts has no conclusion, so no failure-based alert can see it; on a PR-gating workflow this silently blocks the merge. Find and cancel the run(s): \`gh api \"repos/$REPOSITORY/actions/runs?status=queued&per_page=100\" --jq '.workflow_runs[] | [.id, .name, .created_at] | @tsv'\`, then \`gh api -X POST repos/$REPOSITORY/actions/runs/RUN-ID/cancel\` (a maintainer step; agents' tokens are denied the Actions write endpoints). See docs/runbooks/pr-target-startup-failure.md, 'A run that never starts (stuck queued)'. Patrol run: ${PATROL_RUN_URL}."
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "$REPOSITORY" --body "$BODY"
+          else
+            gh label create "workflow-failure" --repo "$REPOSITORY" \
+              --description "Automated: a workflow-failure class the alert gates cannot see" \
+              --color "d93f0b" 2>/dev/null || true
+            gh issue create --repo "$REPOSITORY" --title "$TITLE" \
+              --label "workflow-failure,kind/bug,lifecycle/frozen" --body "$BODY"
+          fi
+          exit 1
+
       - name: Write patrol outcome record
         # The structured outcome record, placed last with if: always()
         # so it fires on every exit path. PATROL_STATUS keys on the list

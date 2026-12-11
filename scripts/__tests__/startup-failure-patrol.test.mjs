@@ -1930,10 +1930,24 @@ test('every select-tracker invocation in this workflow sits in a step whose env:
       envBlock.length > 0,
       `the env: block of the step owning select-tracker at line ${idx + 1} is empty`,
     )
+    // The stuck-queued step (#25720's workflow half) searches its own
+    // stable title, not the burst tracker's: a different class files a
+    // different tracker. The #25697 invariant the walk guards is the
+    // BINDING itself (select-tracker reads SEARCH_TITLE via requireEnv
+    // and exits 1 without it), so the pin accepts either stable title
+    // this workflow deduplicates against.
+    const STABLE_TRACKER_TITLES = [
+      'Workflow failure: pull_request_target startup_failure burst',
+      'Workflow failure: run stuck in queued and never started',
+    ]
     assert.ok(
-      envBlock.some((l) => /^\s+SEARCH_TITLE:\s*"?Workflow failure: pull_request_target startup_failure burst/.test(l)),
+      envBlock.some((l) =>
+        STABLE_TRACKER_TITLES.some((t) =>
+          new RegExp(`^\\s+SEARCH_TITLE:\\s*"?${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(l),
+        ),
+      ),
       `the env: block of the step owning select-tracker at line ${idx + 1} does not ` +
-        'bind SEARCH_TITLE to the stable tracker title (issue #25697)',
+        'bind SEARCH_TITLE to one of the stable tracker titles (issue #25697)',
     )
   }
 })
