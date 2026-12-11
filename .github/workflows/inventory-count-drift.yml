@@ -1,0 +1,84 @@
+name: Inventory Count Drift
+
+# Source-driven drift gate for the docs/INVENTORY.md Summary table
+# (console#25685, option A): every row names the mechanical source its
+# count is derived from, and nothing compared the two - "Cards with Live
+# Data" said 88 while the runtime set held 90, and the modal-infra count
+# said 8 while the directory held 16, both caught by hand (#25685;
+# prior instances #25653 and homebrew-tap#952).
+#
+# Same wiring model as docs-index-drift.yml: the check and its own
+# regression suite run on the paths that can move either side of the
+# comparison. The script-suite wiring ratchet counts this suite wired
+# only through this file, which is why the allowlist entry
+# check-inventory-count-drift.test.sh is dropped in the same change.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docs/INVENTORY.md'
+      - '.github/workflows/inventory-count-drift.yml'
+      - 'scripts/check-inventory-count-drift.sh'
+      - 'scripts/__tests__/check-inventory-count-drift.test.sh'
+      # Every source the Summary table recomputes counts from:
+      - 'web/src/config/dashboards/index.ts'
+      - 'web/src/routes/routeTitles.ts'
+      - 'web/src/config/routes.ts'
+      - 'web/src/components/cards/card-registry-manifest.json'
+      - 'web/src/components/drilldown/views/**'
+      - 'web/src/hooks/useDrillDown.actions.ts'
+      - 'web/src/hooks/useDrillDown.ts'
+      - 'web/src/components/cards/**'
+      - 'web/src/config/StatsBlockDefinitions.ts'
+      - 'web/src/config/demoDataCards.ts'
+      - 'web/src/config/liveDataCards.ts'
+      - 'web/src/components/**'
+      - 'web/src/lib/modals/**'
+  push:
+    branches: [main]
+    paths:
+      - 'docs/INVENTORY.md'
+      - '.github/workflows/inventory-count-drift.yml'
+      - 'scripts/check-inventory-count-drift.sh'
+      - 'scripts/__tests__/check-inventory-count-drift.test.sh'
+      - 'web/src/config/dashboards/index.ts'
+      - 'web/src/routes/routeTitles.ts'
+      - 'web/src/config/routes.ts'
+      - 'web/src/components/cards/card-registry-manifest.json'
+      - 'web/src/components/drilldown/views/**'
+      - 'web/src/hooks/useDrillDown.actions.ts'
+      - 'web/src/hooks/useDrillDown.ts'
+      - 'web/src/components/cards/**'
+      - 'web/src/config/StatsBlockDefinitions.ts'
+      - 'web/src/config/demoDataCards.ts'
+      - 'web/src/config/liveDataCards.ts'
+      - 'web/src/components/**'
+      - 'web/src/lib/modals/**'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  inventory-count-drift:
+    name: docs/INVENTORY.md Summary counts match their sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check INVENTORY.md Summary counts against their sources
+        run: |
+          chmod +x scripts/check-inventory-count-drift.sh
+          ./scripts/check-inventory-count-drift.sh
+
+      - name: Inventory count drift suite regression tests
+        # The suite's own logic guard: a drifted doc cell must fail the
+        # check, a source-side change without a doc touch must fail, and
+        # a deleted row must fail instead of passing vacuously
+        # (sandbox-based, no repo mutation).
+        run: bash scripts/__tests__/check-inventory-count-drift.test.sh
