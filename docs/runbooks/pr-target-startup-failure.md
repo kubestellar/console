@@ -421,8 +421,14 @@ vocabulary line (`clean` / `stuck` / `query_error`), exits 0 whether
 the count is zero or non-zero (a non-zero count is the detected state —
 the alarm branch belongs to the caller), and exits 1 on a failed or
 unparsable query or a malformed threshold so a dead query can never
-read as a clean window. No workflow invokes the mode yet, so the
-manual backstop is the by-hand count:
+read as a clean window. The workflow half is wired too: the patrol's
+"Check for stuck queued runs" step
+(`.github/workflows/startup-failure-patrol.yml`, issue
+[#25732](https://github.com/kubestellar/console/issues/25732)) runs the
+mode on every scheduled patrol and files or comments on a deduplicated
+`workflow-failure` tracker when the count is non-zero, reds the job on
+a dead query, and exits clean on zero. The manual backstop remains the
+by-hand count:
 
 ```bash
 REPOSITORY=kubestellar/console node scripts/startup-failure-patrol.mjs stuck-queued-count
@@ -441,10 +447,13 @@ gh api "repos/kubestellar/console/actions/runs?status=queued&per_page=100" \
   | xargs -I{} gh api -X POST repos/kubestellar/console/actions/runs/{}/cancel
 ```
 
-Wiring the mode into a scheduled canary step (filing a
-`workflow-failure`-labeled issue on a non-zero count) belongs to a
-workflows-capable lane; the spec stays on issue #25720. Until it lands,
-this section and the mode are the coverage.
+The scheduled canary step landed with issue
+[#25732](https://github.com/kubestellar/console/issues/25732): the
+patrol's "Check for stuck queued runs" step runs the mode daily,
+deduplicates onto the stable tracker title, and reds the patrol job on
+a detected window (exit 1 after commenting or filing), so the class
+now has an automated detector. This section and the mode remain the
+record of the contract.
 
 ## Triage
 
