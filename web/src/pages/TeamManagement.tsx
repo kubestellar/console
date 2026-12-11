@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TeamList } from '../components/teams/TeamList'
 import { TeamDetail } from '../components/teams/TeamDetail'
+import { CompactErrorBoundary } from '../components/CompactErrorBoundary'
 import { useTeams, useTeamDetail } from '../hooks/useTeams'
 import { useToast } from '../components/ui/Toast'
 import type { TeamRole } from '../types/teams'
@@ -54,15 +55,17 @@ export function TeamManagementPage() {
     return (
       <div className="min-h-full p-6">
         <div className="min-h-full rounded-xl border border-border/50 bg-card/50 p-4">
-          <TeamDetail
-            team={team}
-            onBack={() => setSelectedTeamId(null)}
-            onUpdateTeam={() => {}}
-            onDeleteTeam={handleDelete}
-            onAddMember={handleAddMember}
-            onRemoveMember={handleRemoveMember}
-            onChangeRole={handleChangeRole}
-          />
+          <CompactErrorBoundary context="TeamDetail">
+            <TeamDetail
+              team={team}
+              onBack={() => setSelectedTeamId(null)}
+              onUpdateTeam={() => {}}
+              onDeleteTeam={handleDelete}
+              onAddMember={handleAddMember}
+              onRemoveMember={handleRemoveMember}
+              onChangeRole={handleChangeRole}
+            />
+          </CompactErrorBoundary>
         </div>
       </div>
     )
@@ -71,12 +74,14 @@ export function TeamManagementPage() {
   return (
     <div className="min-h-full p-6">
       <div className="min-h-full rounded-xl border border-border/50 bg-card/50 p-4">
-        <TeamList
-          teams={teams}
-          isLoading={isLoading}
-          onCreateTeam={handleCreate}
-          onSelectTeam={setSelectedTeamId}
-        />
+        <CompactErrorBoundary context="TeamList">
+          <TeamList
+            teams={teams}
+            isLoading={isLoading}
+            onCreateTeam={handleCreate}
+            onSelectTeam={setSelectedTeamId}
+          />
+        </CompactErrorBoundary>
       </div>
     </div>
   )

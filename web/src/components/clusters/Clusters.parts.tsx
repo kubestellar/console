@@ -4,6 +4,7 @@ import { loadMissionPrompt } from '../cards/multi-tenancy/missionLoader'
 import { FilterTabs, ClusterGrid } from './components'
 import { EmptyClusterState } from './EmptyClusterState'
 import { ClusterGroupsSection } from './ClusterGroupsSection'
+import { CompactErrorBoundary } from '../CompactErrorBoundary'
 import { ClusterCardSkeleton } from '../ui/ClusterCardSkeleton'
 import { refreshSingleCluster } from '../../hooks/useMCP'
 import { isInClusterMode } from '../../hooks/useBackendHealth'
@@ -226,13 +227,15 @@ export function ClustersBeforeCards({
       </div>
 
       {/* Cluster Groups */}
-      <ClusterGroupsSection
-        clusters={clusters}
-        clusterGroups={clusterGroups}
-        addClusterGroup={addClusterGroup}
-        deleteClusterGroup={deleteClusterGroup}
-        selectClusterGroup={selectClusterGroup}
-      />
+      <CompactErrorBoundary context="ClusterGroupsSection">
+        <ClusterGroupsSection
+          clusters={clusters}
+          clusterGroups={clusterGroups}
+          addClusterGroup={addClusterGroup}
+          deleteClusterGroup={deleteClusterGroup}
+          selectClusterGroup={selectClusterGroup}
+        />
+      </CompactErrorBoundary>
     </>
   )
 }

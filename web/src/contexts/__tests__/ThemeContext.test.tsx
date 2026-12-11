@@ -277,4 +277,25 @@ describe('ThemeContext', () => {
       expect(emitThemeChanged).toHaveBeenCalledWith('kubestellar-light', 'toggle')
     })
   })
+
+  describe('font weight handling (#25692)', () => {
+    it('does not throw when a custom theme has a font without weight', async () => {
+      const { getDefaultTheme } = await import('../../lib/themes')
+      const base = getDefaultTheme()
+      const noWeightTheme = {
+        ...base,
+        id: 'no-weight-theme',
+        name: 'No Weight Theme',
+        description: 'Custom theme whose font lacks the weight block',
+        font: { family: base.font.family, monoFamily: base.font.monoFamily },
+      }
+      localStorage.setItem('kc-custom-themes', JSON.stringify([noWeightTheme]))
+      localStorage.setItem('kubestellar-theme-id', 'no-weight-theme')
+
+      // applyTheme runs in useLayoutEffect; a throw there fails the render.
+      // Optional chaining must make the missing weight a no-op instead.
+      expect(() => renderHook(() => useTheme(), { wrapper })).not.toThrow()
+      expect(document.documentElement.getAttribute('data-theme')).toBe('no-weight-theme')
+    })
+  })
 })
