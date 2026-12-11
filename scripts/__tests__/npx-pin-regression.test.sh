@@ -13,7 +13,7 @@
 # compromised upstream release would execute in the nightly license audit.
 # kubestellar/console-marketplace pinned the same class in
 # scripts/jscpd-ratchet.mjs (JSCPD_VERSION, issue #1084); these tests pin
-# this repository's three sites so the pins cannot silently regress:
+# this repository's four sites so the pins cannot silently regress:
 #
 #   1. Makefile `duplication-check` target (run by
 #      .github/workflows/duplication-check.yml via `make duplication-check`)
@@ -21,6 +21,17 @@
 #      the web/ tree)
 #   3. scripts/license-compliance-test.sh (run by
 #      .github/workflows/nightly-test-suite.yml via run-all-tests.sh)
+#   4. .github/workflows/coverage-hourly.yml merge job (nyc, run twice)
+#
+# Site 4 and the standing check below are the option-A remainder the
+# #25319 owner ruling accepted: beyond pinning the known sites, the suite
+# also scans every CI-invoked entry point (workflows, Makefile, package
+# scripts, scripts/*.sh) for a NEW bare or floating `npx ... NAME` fetch
+# of a tool absent from web/package-lock.json, so the next instance of
+# the class fails CI instead of shipping unpinned. Tools present in the
+# lockfile are exempt: `npx vitest` / `npx playwright` resolve to the
+# committed npm ci tree, which is the stronger lockfile pin the proposal
+# itself names.
 #
 # A site counts as pinned only when the fetched package carries an exact
 # `@<x.y.z>` suffix, either as a literal or via a make/shell variable that
@@ -157,6 +168,62 @@ if [ -z "$NEG_RANGE" ] && [ -z "$NEG_TAG" ] && [ -z "$NEG_BARE" ] && [ -z "$NEG_
   pass "ranges, dist-tags, bare names and non-exact variables do not count as pins"
 else
   fail "pin matcher rejects non-exact forms" "range='${NEG_RANGE}' tag='${NEG_TAG}' bare='${NEG_BARE}' var='${NEG_VAR}' — the matcher accepts a non-exact form, so the pins above are not enforced"
+fi
+
+
+# ── Site 4: coverage-hourly.yml merge job (nyc, run twice) ──
+# nyc is not a devDependency of web/ (only its @istanbuljs/* support
+# libs are transitive), so a bare `npx nyc` resolved registry-latest.
+NYC_SITES="$(grep -cE 'npx --yes nyc@\$\{NYC_VERSION\}' "$REPO_ROOT/.github/workflows/coverage-hourly.yml" || true)"
+NYC_PIN="$(grep -E "^\s+NYC_VERSION: '[0-9]+\.[0-9]+\.[0-9]+'$" "$REPO_ROOT/.github/workflows/coverage-hourly.yml" | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" | head -1 || true)"
+if [ "$NYC_SITES" -eq 2 ] && [ -n "$NYC_PIN" ]; then
+  pass "coverage-hourly.yml pins both nyc fetches at ${NYC_PIN}"
+else
+  fail "coverage-hourly.yml pins both nyc fetches" "expected two 'npx --yes nyc@\${NYC_VERSION}' sites and an exact NYC_VERSION constant; found ${NYC_SITES} sites, pin '${NYC_PIN:-unset}'"
+fi
+
+# ── Standing check (the #25319 option-A remainder): no NEW unpinned fetch ──
+# Scan every CI-invoked entry point for an `npx ... NAME` fetch whose NAME
+# is bare, a range or a dist-tag AND is absent from web/package-lock.json
+# (a lockfile-present tool resolves to the npm ci tree, the stronger pin
+# the proposal itself names). Exact x.y.z suffixes and the constant
+# indirections this suite pins above are clean; comments are stripped
+# before matching so a doc line quoting a bare form cannot false-fire.
+NEW_UNPINNED=""
+for f in "$REPO_ROOT"/.github/workflows/*.yml "$REPO_ROOT/Makefile" "$REPO_ROOT/web/package.json" "$REPO_ROOT"/scripts/*.sh; do
+  [ -f "$f" ] || continue
+  while IFS= read -r raw; do
+    # Strip comments (YAML #, shell #, Makefile #) before matching.
+    line="${raw%%#*}"
+    tool="$(printf '%s' "$line" | grep -oE 'npx( --yes|-y)? [a-z@][a-zA-Z0-9@/._{}$()-]*' | awk '{print $NF}' || true)"
+    # A prose mention ("npx not found") extracts the word after npx as the
+    # tool; require the extracted token to contain no whitespace-words like
+    # not/no (a real package name never is).
+    case "$tool" in
+      not|no|is|the|to|and) tool="" ;;
+    esac
+    [ -n "$tool" ] || continue
+    case "$tool" in
+      # Exact x.y.z pin: clean.
+      *[0-9].[0-9].[0-9]*) continue ;;
+      # Constant indirection (jscpd@$(JSCPD_VERSION), nyc@${NYC_VERSION},
+      # license-checker@${LICENSE_CHECKER_VERSION}): the constants are
+      # pinned by the site assertions above.
+      *VERSION*|*'{'*|*'$'*) continue ;;
+      # Bare name or floating tag: check the lockfile exemption.
+    esac
+    name="${tool%%@*}"
+    [ -n "$name" ] || continue
+    if grep -q "\"node_modules/${name}\"" "$REPO_ROOT/web/package-lock.json" 2>/dev/null; then
+      continue
+    fi
+    NEW_UNPINNED="${NEW_UNPINNED:+$NEW_UNPINNED\n  }$(basename "$f"): ${raw#"${raw%%[![:space:]]*}"}"
+  done < <(grep -E 'npx( --yes|-y)? ' "$f" || true)
+done
+if [ -z "$NEW_UNPINNED" ]; then
+  pass "standing check: no unpinned npx tool fetch remains in any CI-invoked entry point"
+else
+  fail "standing check: unpinned npx fetches found" "these npx calls fetch a tool absent from web/package-lock.json with no exact pin:\n  ${NEW_UNPINNED}"
 fi
 
 echo ""
