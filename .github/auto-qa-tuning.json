@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "last_updated": "2026-12-10T03:05:34Z",
+  "last_updated": "2026-12-11T03:05:37Z",
   "rolling_window_days": 30,
   "categories": {
     "performance": {
@@ -25,32 +25,32 @@
       "last_evaluated": "2026-12-10T03:05:34Z"
     },
     "operator": {
-      "merged": 1395,
+      "merged": 1407,
       "closed": 292,
       "acceptance_rate": 0.83,
       "status": "boosted",
-      "last_evaluated": "2026-12-10T03:05:34Z"
+      "last_evaluated": "2026-12-11T03:05:37Z"
     },
     "sre": {
-      "merged": 726,
+      "merged": 727,
       "closed": 101,
       "acceptance_rate": 0.88,
       "status": "boosted",
-      "last_evaluated": "2026-12-10T03:05:34Z"
+      "last_evaluated": "2026-12-11T03:05:37Z"
     },
     "features": {
-      "merged": 82,
+      "merged": 83,
       "closed": 10,
       "acceptance_rate": 0.89,
       "status": "boosted",
-      "last_evaluated": "2026-12-09T03:05:50Z"
+      "last_evaluated": "2026-12-11T03:05:37Z"
     },
     "resilience": {
-      "merged": 174,
+      "merged": 175,
       "closed": 71,
       "acceptance_rate": 0.71,
       "status": "normal",
-      "last_evaluated": "2026-12-10T03:05:34Z"
+      "last_evaluated": "2026-12-11T03:05:37Z"
     },
     "consistency": {
       "merged": 46,
@@ -104,16 +104,6 @@
     ]
   },
   "history": [
-    {
-      "date": "2026-10-22",
-      "total_merged": 2262,
-      "total_closed": 586,
-      "categories_blocked": [],
-      "categories_boosted": [
-        "sre",
-        "features"
-      ]
-    },
     {
       "date": "2026-10-23",
       "total_merged": 2268,
@@ -414,6 +404,18 @@
     {
       "date": "2026-12-10",
       "total_merged": 2711,
+      "total_closed": 607,
+      "categories_blocked": [],
+      "categories_boosted": [
+        "a11y",
+        "operator",
+        "sre",
+        "features"
+      ]
+    },
+    {
+      "date": "2026-12-11",
+      "total_merged": 2726,
       "total_closed": 607,
       "categories_blocked": [],
       "categories_boosted": [
