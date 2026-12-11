@@ -1,4 +1,4 @@
-import * as moduleExports from '../sbom'
+import { sbomDashboardConfig } from '../sbom'
 import { registerDashboardConfigTest } from './dashboard-config-test-helpers'
 
-registerDashboardConfigTest('sbom', moduleExports)
+registerDashboardConfigTest('sbom', { sbomDashboardConfig })

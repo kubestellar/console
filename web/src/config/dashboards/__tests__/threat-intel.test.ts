@@ -1,4 +1,4 @@
-import * as moduleExports from '../threat-intel'
+import { threatIntelDashboardConfig } from '../threat-intel'
 import { registerDashboardConfigTest } from './dashboard-config-test-helpers'
 
-registerDashboardConfigTest('threat-intel', moduleExports)
+registerDashboardConfigTest('threat-intel', { threatIntelDashboardConfig })
