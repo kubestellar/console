@@ -109,9 +109,20 @@ jobs:
         # summary step instead of resolving anything on a guess.
         if: always() && steps.list.outcome == 'success'
         id: check
+        # select-tracker reads SEARCH_TITLE via requireEnv; the
+        # rewiring commit dropped the inline export this step used
+        # to carry without re-adding the value in env:, so every
+        # scheduled run after it failed with "missing required env
+        # var SEARCH_TITLE" before querying (#25697). The
+        # clean-window resolution step below already carried its
+        # copy; this is the same env-binding, same stable title.
+        # (The comment sits above env: rather than inside it so the
+        # recorded-state pin's env-block shape - consecutive
+        # VARIABLE: lines - keeps matching.)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
+          SEARCH_TITLE: "Workflow failure: pull_request_target startup_failure burst"
         # Dedup against the stable title below through the patrol's
         # own tested select-tracker mode (issue #25598) - the same
         # extraction workflow-failure-issue.yml's check step now

@@ -1218,17 +1218,18 @@ test('the patrol workflow check step carries the recorded SEARCH_TITLE env state
   // step kept only GH_TOKEN and REPOSITORY (the pre-rewiring inline
   // code set the title inside the run block), so the mode exited 1 on
   // every patrol run from 2026-12-11 (run 48744897213, issue #25697).
-  // The one-line workflow fix needs a workflows-capable lane, so this
-  // pin holds the RECORDED state in both directions instead of the
-  // desired one (the mp #1200 warning-first lesson, in assert form):
+  // The pin landed first in the recorded-broken state (#25699, constant
+  // false) while the one-line workflow fix waited on a workflows-capable
+  // lane; this PR is that lane, so the constant flips to true in the
+  // same change that lands the env line, exactly as the false-state
+  // failure message prescribes. The pin still holds the class in both
+  // directions (the mp #1200 warning-first lesson, in assert form):
   // every OTHER select-tracker step must carry the env (those are
   // fixed and must stay fixed), and the check step must match the
-  // CHECK_STEP_HAS_SEARCH_TITLE constant below - false today, flipped
-  // to true in the same PR that lands the env line, so neither state
-  // can drift silently. While the constant is false the patrol reds
-  // daily at the check step; the runbook's 2026-12-11 slot subsection
-  // is the responder's record for that red.
-  const CHECK_STEP_HAS_SEARCH_TITLE = false
+  // constant below - true now that the env line is here - so neither
+  // state can drift silently. If this test fails with the flip message,
+  // the workflow env line was lost again.
+  const CHECK_STEP_HAS_SEARCH_TITLE = true
   const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
   // walk the workflow's steps the way the engine does: split on the
   // step bullet at 6-space indent
@@ -1260,8 +1261,8 @@ test('the patrol workflow check step carries the recorded SEARCH_TITLE env state
     checkStepEnvHasTitle,
     CHECK_STEP_HAS_SEARCH_TITLE,
     checkStepEnvHasTitle
-      ? 'the check step now carries SEARCH_TITLE: flip CHECK_STEP_HAS_SEARCH_TITLE to true in this test (issue #25697 workflow half landed)'
-      : 'the check step still lacks SEARCH_TITLE (issue #25697, run 48744897213): the patrol reds daily until the workflows-lane one-liner lands',
+      ? 'the check step carries SEARCH_TITLE as the constant expects (true since the workflow half landed): if this fails, CHECK_STEP_HAS_SEARCH_TITLE was flipped back to false on a head that still carries the env line (issue #25697)'
+      : 'the check step still lacks SEARCH_TITLE (issue #25697, run 48744897213): the env line landed here and must not be dropped again - restore SEARCH_TITLE in the check step env block (the patrol reds daily without it)',
   )
 })
 
@@ -1828,4 +1829,74 @@ test('the workflow dedupes an open tracker (comment) instead of filing, and clos
   // evidence comment.
   assert.match(wf, /gh issue close "\$EXISTING" --repo "\$REPOSITORY" --reason completed/)
   assert.match(wf, /if: steps\.list\.outputs\.run_count == '0'/)
+})
+
+test('every select-tracker invocation in this workflow sits in a step whose env: block binds SEARCH_TITLE', () => {
+  // The #25697 regression: 9bc53c5d8 rewired the check step to the
+  // mode and dropped its inline `export SEARCH_TITLE` without
+  // re-adding the value in the step's env: map (the clean-window
+  // step below it got its copy), so every scheduled run after the
+  // merge failed at "missing required env var SEARCH_TITLE" before
+  // any query. Nothing existing caught it: the wiring pin above
+  // matched on the mode invocation, and the drift gate compares
+  // run: blocks only - env: maps are deliberately out of its scope.
+  // This pin walks each select-tracker invocation up to its owning
+  // step's header and requires the binding in that step's env: map,
+  // so the same class of drop fails CI instead of the next
+  // scheduled patrol.
+  const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
+  const lines = wf.split('\n')
+  const invocationRe = /startup-failure-patrol\.mjs select-tracker/
+  const invocationLines = []
+  lines.forEach((line, idx) => {
+    if (invocationRe.test(line)) invocationLines.push(idx)
+  })
+  assert.ok(
+    invocationLines.length >= 2,
+    'expected at least two select-tracker invocations (burst check + clean-window); ' +
+      `found ${invocationLines.length} - the rewiring regressed (issue #25598)`,
+  )
+  for (const idx of invocationLines) {
+    // Walk upwards past the run: block header to the step's start
+    // (- name:), collecting the env: header between them if one
+    // exists (env: sits between the step name and run: in this
+    // workflow's steps, but is matched by structure, not position:
+    // the first env: line above the run: header belongs to this
+    // step because the step header stops the walk).
+    let cursor = idx
+    let envHeader = null
+    while (cursor > 0) {
+      cursor -= 1
+      const text = lines[cursor]
+      if (/^\s*-[ ]name:/.test(text)) break
+      if (envHeader === null && /^\s{6,10}env:\s*$/.test(text)) envHeader = cursor
+    }
+    assert.notEqual(
+      envHeader, null,
+      `the step owning select-tracker at line ${idx + 1} declares no env: map ` +
+        '(issue #25697: select-tracker reads SEARCH_TITLE via requireEnv and exits 1 ' +
+        'without it, so the step must bind the value in env:)',
+    )
+    // Collect the env: block's lines (indent-greater, until dedent).
+    const envIndent = lines[envHeader].length - lines[envHeader].trimStart().length
+    const envBlock = []
+    let scan = envHeader + 1
+    while (scan < lines.length) {
+      const text = lines[scan]
+      if (text.trim() === '') { scan += 1; continue }
+      const indent = text.length - text.trimStart().length
+      if (indent <= envIndent) break
+      envBlock.push(text)
+      scan += 1
+    }
+    assert.ok(
+      envBlock.length > 0,
+      `the env: block of the step owning select-tracker at line ${idx + 1} is empty`,
+    )
+    assert.ok(
+      envBlock.some((l) => /^\s+SEARCH_TITLE:\s*"?Workflow failure: pull_request_target startup_failure burst/.test(l)),
+      `the env: block of the step owning select-tracker at line ${idx + 1} does not ` +
+        'bind SEARCH_TITLE to the stable tracker title (issue #25697)',
+    )
+  }
 })

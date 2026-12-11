@@ -234,14 +234,16 @@ detection layer this runbook exists for going quiet on the exact class
 it guards. On today's clean window with no open tracker the missed
 consequence was only the red job and the skipped no-op resolution
 step. The workflow fix is the one `SEARCH_TITLE` env line named in
-issue #25697 (a workflows-capable lane must land it; the pin that
-guards the class - the select-tracker env walk in
+issue #25697, landed by the workflows-capable scanner lane in the same
+change that flipped the recorded constant; the pin that guards the
+class - the select-tracker env walk in
 `scripts/__tests__/startup-failure-patrol.test.mjs` - landed with
-this record and holds the recorded state in both directions: every
-other `select-tracker` step must keep its `SEARCH_TITLE` env, and the
-check step must match the recorded `CHECK_STEP_HAS_SEARCH_TITLE`
-constant until the PR that lands the env line flips it, so neither
-half can drift silently).
+this record and holds the state in both directions: every
+`select-tracker` step must keep its `SEARCH_TITLE` env (the check
+step included, now that the env line is here), and the check step
+must match the recorded `CHECK_STEP_HAS_SEARCH_TITLE` constant -
+`true` since the workflow half landed - so neither half can drift
+silently.
 
 ## Why This Class Is Dangerous
 
