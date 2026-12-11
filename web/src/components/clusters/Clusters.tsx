@@ -164,7 +164,7 @@ export function Clusters() {
 
       {/* Add Cluster Dialog */}
       <CompactErrorBoundary context="AddClusterDialog">
-        <AddClusterDialog open={view.showAddCluster} onClose={() => view.setShowAddCluster(false)} />
+        <AddClusterDialog isOpen={view.showAddCluster} onClose={() => view.setShowAddCluster(false)} />
       </CompactErrorBoundary>
     </DashboardPage>
   )

@@ -55,10 +55,12 @@ export function TeamList({ teams, isLoading, onCreateTeam, onSelectTeam }: TeamL
       ) : (
         <div className="space-y-2">
           {teams.map(team => (
-            <button
+            <Button
               key={team.id}
+              variant="secondary"
+              size="lg"
               onClick={() => onSelectTeam(team.id)}
-              className="w-full p-3 rounded-lg bg-secondary/30 hover:bg-secondary/50 transition-colors text-left group"
+              className="w-full justify-start p-3 bg-secondary/30 hover:bg-secondary/50 text-left group"
             >
               <div className="flex items-center justify-between">
                 <div>
@@ -76,7 +78,7 @@ export function TeamList({ teams, isLoading, onCreateTeam, onSelectTeam }: TeamL
                   <ChevronRight className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                 </div>
               </div>
-            </button>
+            </Button>
           ))}
         </div>
       )}

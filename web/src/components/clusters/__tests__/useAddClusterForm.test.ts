@@ -37,7 +37,7 @@ import { useAddClusterForm } from '../useAddClusterForm'
 async function renderAddClusterForm(open: boolean, onClose = vi.fn()) {
   let hook!: ReturnType<typeof renderHook<ReturnType<typeof useAddClusterForm>, unknown>>
   await act(async () => {
-    hook = renderHook(() => useAddClusterForm({ open, onClose }))
+    hook = renderHook(() => useAddClusterForm({ isOpen: open, onClose }))
     await Promise.resolve()
   })
   return hook
@@ -139,7 +139,7 @@ describe('useAddClusterForm', () => {
     let hook!: ReturnType<typeof renderHook<ReturnType<typeof useAddClusterForm>, { open: boolean }>>
     await act(async () => {
       hook = renderHook(
-        ({ open }) => useAddClusterForm({ open, onClose: vi.fn() }),
+        ({ open }) => useAddClusterForm({ isOpen: open, onClose: vi.fn() }),
         { initialProps: { open: true } }
       )
       await Promise.resolve()

@@ -1,5 +1,6 @@
 import { X, Terminal, Upload, FormInput, AlertTriangle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../ui/Button'
 import { isAgentConnected } from '../../hooks/useLocalAgent'
 import { CommandLineTab } from './add-cluster/CommandLineTab'
 import { ImportTab } from './add-cluster/ImportTab'
@@ -9,11 +10,11 @@ import { useAddClusterForm } from './useAddClusterForm'
 import type { TabId } from './add-cluster/types'
 
 interface AddClusterDialogProps {
-  open: boolean
+  isOpen: boolean
   onClose: () => void
 }
 
-export function AddClusterDialog({ open, onClose }: AddClusterDialogProps) {
+export function AddClusterDialog({ isOpen, onClose }: AddClusterDialogProps) {
   const { t } = useTranslation()
   const {
     activeTab,
@@ -34,9 +35,9 @@ export function AddClusterDialog({ open, onClose }: AddClusterDialogProps) {
     cloudCLIs,
     isLoading,
     connectTabState,
-  } = useAddClusterForm({ open, onClose })
+  } = useAddClusterForm({ isOpen, onClose })
 
-  if (!open) return null
+  if (!isOpen) return null
 
   const tabs: { id: TabId; label: string; icon: React.ReactNode; disabled?: boolean }[] = [
     { id: 'command-line', label: t('cluster.addClusterCommandLine'), icon: <Terminal className="w-4 h-4" /> },
@@ -63,13 +64,14 @@ export function AddClusterDialog({ open, onClose }: AddClusterDialogProps) {
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border dark:border-white/10">
           <h2 id="add-cluster-dialog-title" className="text-lg font-semibold text-foreground">{t('cluster.addClusterTitle')}</h2>
-          <button
+          <Button
+            variant="ghost"
+            size="md"
+            icon={<X className="w-5 h-5" />}
             onClick={onClose}
             aria-label={t('common.close')}
-            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+            className="p-1.5 hover:bg-black/5 dark:hover:bg-white/10"
+          />
         </div>
 
         {/* Tabs */}
