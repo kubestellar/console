@@ -380,6 +380,72 @@ worse, across sibling repositories) is this incident class. Cross-check at
 least one sibling before escalating, since the org-wide correlation is the
 strongest signal that the cause is not repo-local.
 
+### A run that never starts (stuck `queued`)
+
+The burst class above is a run that is created and *concludes*
+`startup_failure`. Its shadow class is a run that is created and never
+starts at all: it sits in `queued` forever with **zero jobs ever created**
+(`GET .../runs/<id>/jobs` returns `total_count: 0`), no conclusion, and no
+events — so every detector named in this runbook is blind to it.
+`stuck-detection.yml` queries runs with `status == "in_progress"` older
+than 6h (a never-started run has no `in_progress` run either), the
+scheduled-workflow-liveness patrol reads each watched workflow's newest
+run's `created_at` (a zombie `queued` run **updates** that timestamp, so a
+workflow whose every run sticks `queued` reads as perfectly alive to the
+liveness patrol), `list-runs` queries runs that *concluded*
+`startup_failure`, and `workflow-failure-issue.yml` fires on a completed
+run's failure conclusion. The worst case is a PR-gating workflow stuck
+this way: the check sits `queued` on the PR forever with no failure to
+alert on, silently blocking the merge.
+
+This repository carries **35 such runs** (issue
+[#25720](https://github.com/kubestellar/console/issues/25720); measured
+live 2026-12-11): 3 from 2026-03-05, 20 from a single 2026-05-15
+07:45–08:06 UTC event burst, 5 more from 2026-08-19 / 2026-09-13 /
+2026-10-07 — including both GA4 Error Monitor zombies issue #24111
+named, whose `cancel-in-progress` fix (PR #24112) can only stop *future*
+runs from piling up and cannot cancel what already exists — and 7 from
+the same 2026-12-07 19:28–19:30 UTC event window whose `startup_failure`
+burst the Current Status section documents. This repository's queue
+latency is ~0s on every run that starts, so a run still `queued` hours
+after creation is stuck, not delayed.
+
+The tested script half is landed: the `stuck-queued-count` mode of
+`scripts/startup-failure-patrol.mjs` (the port of kubestellar-mcp's
+#1552, landed there for the same class) counts the repository's runs
+still `queued` older than `STUCK_THRESHOLD_HOURS` (default 6h) over a
+server-side `created=*..<before>` window — reading the Actions API's
+server-computed `total_count` so a fetched-page cap can never
+undercount it — prints one `run_count=<N>` line plus the status
+vocabulary line (`clean` / `stuck` / `query_error`), exits 0 whether
+the count is zero or non-zero (a non-zero count is the detected state —
+the alarm branch belongs to the caller), and exits 1 on a failed or
+unparsable query or a malformed threshold so a dead query can never
+read as a clean window. No workflow invokes the mode yet, so the
+manual backstop is the by-hand count:
+
+```bash
+REPOSITORY=kubestellar/console node scripts/startup-failure-patrol.mjs stuck-queued-count
+```
+
+A non-zero count is the alarm — cancel the named stuck run from the
+Actions UI or
+`gh api -X POST repos/kubestellar/console/actions/runs/<run-id>/cancel`
+(a maintainer step; agents' tokens are denied the Actions write
+endpoints). The full 35-run backlog (all long-dead residue, none
+serving any pending state) can be cleared in one pass:
+
+```bash
+gh api "repos/kubestellar/console/actions/runs?status=queued&per_page=100" \
+  --jq '.workflow_runs[].id' \
+  | xargs -I{} gh api -X POST repos/kubestellar/console/actions/runs/{}/cancel
+```
+
+Wiring the mode into a scheduled canary step (filing a
+`workflow-failure`-labeled issue on a non-zero count) belongs to a
+workflows-capable lane; the spec stays on issue #25720. Until it lands,
+this section and the mode are the coverage.
+
 ## Triage
 
 1. **Do not edit any workflow file in response to the burst.** The affected
