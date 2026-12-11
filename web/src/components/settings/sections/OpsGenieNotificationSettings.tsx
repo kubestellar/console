@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { ShieldAlert, Check, X } from 'lucide-react'
+import { ShieldAlert } from 'lucide-react'
 import { NotificationConfig } from '../../../types/alerts'
 import type { TestResultState } from './notificationSettings.types'
-import { cn } from '../../../lib/cn'
+import { NotificationTestResultBanner } from './NotificationTestResultBanner'
 
 interface OpsGenieNotificationSettingsProps {
   config: NotificationConfig
@@ -90,20 +90,7 @@ export function OpsGenieNotificationSettings({
       </button>
 
       {testResult && testResult.type === 'opsgenie' && (
-        <div
-          className={`flex items-start gap-2 p-3 rounded-lg border ${
-            testResult.success ? 'bg-green-500/10 border-green-500/20' : 'bg-red-500/10 border-red-500/20'
-          }`}
-        >
-          {testResult.success ? (
-            <Check className="w-4 h-4 text-status-success shrink-0 mt-0.5" />
-          ) : (
-            <X className="w-4 h-4 text-status-error shrink-0 mt-0.5" />
-          )}
-          <p className={cn('text-sm', testResult.success ? 'text-status-success' : 'text-status-error')}>
-            {testResult.message}
-          </p>
-        </div>
+        <NotificationTestResultBanner testResult={testResult} />
       )}
     </div>
   )

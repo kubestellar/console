@@ -113,6 +113,86 @@ export const BODY_BYTE_BUDGET = 60_000
 export const PATROL_EVENT = 'pull_request_target'
 
 /**
+ * The default stuck-run threshold for `stuck-queued-count`, in hours:
+ * how old a run still in `queued` must be before it counts as stuck
+ * (issue #25720, the port of kubestellar-mcp's stuck-queued-count
+ * #1552 and docs' #7905 - the run-that-never-starts class). This
+ * repository's queue latency is ~0s on every run that starts (the
+ * 2026-12-11 `queued` set includes one legitimately in-flight run
+ * that transitioned within the same second), so 6h is far above any
+ * legitimate delay while still catching a same-day zombie. The
+ * threshold is deliberately independent of the lookback window: the
+ * lookback bounds a CONCLUDED run's class, this bounds a never-
+ * started run's age, and coupling them would widen one by widening
+ * the other.
+ */
+export const DEFAULT_STUCK_THRESHOLD_HOURS = 6
+
+/**
+ * Builds the Actions API endpoint whose `.total_count` is the
+ * repository's count of runs still `queued` older than the threshold
+ * (the `stuck-queued-count` mode, issue #25720, the port of
+ * kubestellar-mcp's stuck-queued-count #1552 and docs' #7905 - the
+ * run-that-never-starts class: 35 live instances in this repository,
+ * oldest created 2026-03-05, every one with zero jobs ever created).
+ *
+ * Why `per_page=1` and a `created=*..<before>` range, not a fetched
+ * page count: the count must be the API's own server-computed
+ * `total_count` for the window, the same exact-total mechanism the
+ * walk's whole-window probe uses (`total_count` is response metadata,
+ * served beyond the enumeration ceiling - a fetched page is capped by
+ * whatever limit fetched it). The window upper bound is stated once,
+ * server-side, in the `created` parameter: every run created before
+ * it and still `queued` counts, so legitimately-queued young runs are
+ * excluded by the API itself, not by a client-side filter that could
+ * disagree with the server's boundary.
+ *
+ * Why no workflow filter (unlike buildRunsUrl's event filter, which
+ * rides the --jq projection): the stuck-run class spans every
+ * workflow in the repository - this repository's 35 live instances
+ * cover 24 distinct workflows - and pinning one workflow would read
+ * as a clean window while a zombie sat on every other workflow.
+ *
+ * @param {string} repository - e.g. "kubestellar/console"
+ * @param {string} beforeIso - the window's upper bound (now minus the
+ *        stuck threshold), an ISO-8601 instant at second precision
+ *        (lookbackCutoff's output)
+ * @returns {string} the `gh api` path+query
+ */
+export function buildStuckQueuedUrl(repository, beforeIso) {
+  return `repos/${repository}/actions/runs?status=queued&created=*..${beforeIso}&per_page=1`
+}
+
+/**
+ * The stuck-queued verdict from a measured stuck-run count (the
+ * `stuck-queued-count` mode's classification, issue #25720).
+ *
+ * `stuck` is the detected state - one or more runs still `queued`
+ * older than the threshold, the alarm a caller exists to file - not a
+ * mode failure, so a well-formed non-zero count is a valid output the
+ * mode prints (`run_count=N`, `status=stuck`, exit 0); the alarm
+ * branch (filing the issue, exiting 1 to red the caller) belongs to
+ * the caller, the same polarity `patrolStatus` gives a burst. `clean`
+ * is the healthy window. `query_error` is a failure of the mode's own
+ * query and must never read as either: an empty or non-numeric count
+ * is a broken query result, not a zero - the same polarity rule
+ * `patrolStatus` applies to the burst window (a dead query must never
+ * report a false all-clear, and never a false alarm either: both cost
+ * an operator trust in the one detector the class has).
+ *
+ * @param {number|string} runCount - the measured count, or the literal
+ *        string "unknown" when the query failed
+ * @returns {'clean'|'stuck'|'query_error'} the status vocabulary
+ */
+export function stuckQueuedStatus(runCount) {
+  if (runCount === 'unknown') return 'query_error'
+  const n = Number(runCount)
+  if (runCount === '' || runCount === undefined || runCount === null) return 'query_error'
+  if (!Number.isFinite(n) || n < 0) return 'query_error'
+  return n > 0 ? 'stuck' : 'clean'
+}
+
+/**
  * The API path of the repository's Actions policies list (the
  * "Allow pull_request_target for PR automation workflows" repository
  * policy the 2026-12-09 remediation created in each managed repo,

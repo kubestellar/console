@@ -483,4 +483,53 @@ else
     "the index row still ends on the 2026-12-09 fix without the 2026-12-10 close; a triager reaching the runbook through the index misses the disposition (issue #25673)"
 fi
 
+# --- 12. The stuck-queued class section is pinned (issue #25720) --------------
+
+# The run-that-never-startes class is this runbook's shadow class: a
+# run created and stuck in `queued` with zero jobs produces no
+# conclusion, no in_progress state and no events, so every detector
+# this runbook names is blind to it. The section recording it (the
+# landed stuck-queued-count mode, the by-hand backstop, the maintainer
+# cancel loop) must stay; while no workflow invokes the mode, the
+# manual-only caveat must stay too (the both-direction pin the
+# scheduled-workflow-liveness suite established for its own wiring).
+
+stuck_invokees=""
+for wf in "$WF_DIR"/*.yml; do
+  if grep -q "stuck-queued-count" "$wf" 2>/dev/null; then
+    stuck_invokees="${stuck_invokees} $(basename "$wf")"
+  fi
+done
+
+if grep -q "A run that never starts (stuck \`queued\`)" "$RUNBOOK" && \
+   grep -q "stuck-queued-count" "$RUNBOOK"; then
+  pass "runbook carries the stuck-queued class section and names the mode"
+else
+  fail "runbook carries the stuck-queued class section and names the mode" \
+    "the run-that-never-starts class (issue #25720: 35 queued runs with zero jobs) is invisible to every detector the runbook names; the section recording the landed stuck-queued-count mode and the by-hand backstop must stay (issue #25720)"
+fi
+
+if grep -q "REPOSITORY=kubestellar/console node scripts/startup-failure-patrol.mjs stuck-queued-count" "$RUNBOOK"; then
+  pass "the by-hand backstop command stays runnable verbatim from any checkout"
+else
+  fail "the by-hand backstop command stays runnable verbatim from any checkout" \
+    "without the verbatim command the manual backstop is prose, not a step a responder can paste (issue #25720)"
+fi
+
+if [ -n "$stuck_invokees" ]; then
+  if tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "No workflow invokes the mode yet"; then
+    fail "a workflow now invokes the stuck-queued mode but the runbook still says none does" \
+      "invokees:${stuck_invokees} - flip the manual-only caveat to the wired state in the same change that wired the mode (issue #25720)"
+  else
+    pass "a workflow invokes the stuck-queued mode and the runbook no longer claims manual-only"
+  fi
+else
+  if grep -q "No workflow invokes the mode yet" "$RUNBOOK"; then
+    pass "while the canary step is unlanded, the runbook carries the manual-only caveat"
+  else
+    fail "while the canary step is unlanded, the runbook carries the manual-only caveat" \
+      "no workflow invokes stuck-queued-count today; dropping the caveat without the wiring would let the class read as covered when only the by-hand form exists (issue #25720)"
+  fi
+fi
+
 summary

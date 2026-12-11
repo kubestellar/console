@@ -3578,6 +3578,8 @@
     "searchHardware": "Search hardware, model...",
     "searchPVCs": "Search by name, namespace, cluster, or storage class...",
     "searchMarketplace": "Search by name or description...",
+    "marketplaceRemoveTitle": "Remove installed item",
+    "marketplaceRemoveMessage": "Remove \"{{name}}\"? If this installed a custom dashboard, the dashboard is permanently deleted. This action cannot be undone.",
     "clearSearch": "Clear search",
     "filter": "Filter",
     "filterBy": "Filter by...",
