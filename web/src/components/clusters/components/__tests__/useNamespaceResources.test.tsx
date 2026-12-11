@@ -49,6 +49,10 @@ let mockPods: Array<{ name: string; namespace: string; cluster?: string; status:
 let mockDeployments: Array<{ name: string; namespace: string }> = []
 let mockPodsLoading = false
 let mockDeploymentsLoading = false
+let mockPodsError: string | null = null
+let mockDeploymentsError: string | null = null
+const mockRefetchPods = vi.fn()
+const mockRefetchDeployments = vi.fn()
 
 vi.mock('../../../../hooks/useMCP', () => ({
   usePods: () => ({
@@ -56,8 +60,10 @@ vi.mock('../../../../hooks/useMCP', () => ({
     isLoading: mockPodsLoading,
     isRefreshing: false,
     lastRefresh: null,
+    error: mockPodsError,
+    refetch: mockRefetchPods,
   }),
-  useDeployments: () => ({ deployments: mockDeployments, isLoading: mockDeploymentsLoading }),
+  useDeployments: () => ({ deployments: mockDeployments, isLoading: mockDeploymentsLoading, error: mockDeploymentsError, refetch: mockRefetchDeployments }),
   useServices: () => ({ services: [], isLoading: false }),
   useJobs: () => ({ jobs: [], isLoading: false }),
   useHPAs: () => ({ hpas: [], isLoading: false }),
@@ -101,6 +107,8 @@ beforeEach(() => {
   mockDeployments = []
   mockPodsLoading = false
   mockDeploymentsLoading = false
+  mockPodsError = null
+  mockDeploymentsError = null
   vi.clearAllMocks()
 })
 
@@ -275,3 +283,56 @@ describe('useNamespaceResources / handleResourceClick', () => {
     expect(drillToPod).toHaveBeenCalledOnce()
   })
 })
+
+// ── Fetch error state ───────────────────────────────────────────────────
+
+describe('useNamespaceResources / fetch error state', () => {
+  it('surfaces the pods fetch error once loading settles with no data', () => {
+    mockPodsError = 'agent connection refused'
+
+    const { result } = renderHook(() => useNamespaceResources('cluster-a', 'default'))
+
+    expect(result.current.fetchError).toBe('agent connection refused')
+  })
+
+  it('surfaces the deployments fetch error when pods error is null', () => {
+    mockDeploymentsError = 'HTTP 503'
+
+    const { result } = renderHook(() => useNamespaceResources('cluster-a', 'default'))
+
+    expect(result.current.fetchError).toBe('HTTP 503')
+  })
+
+  it('keeps fetchError null while the initial load is still in flight', () => {
+    mockPodsLoading = true
+    mockDeploymentsLoading = true
+    mockPodsError = 'stale error'
+
+    const { result } = renderHook(() => useNamespaceResources('cluster-a', 'default'))
+
+    // Loading state must win over a (stale) error string.
+    expect(result.current.isInitialLoading).toBe(true)
+    expect(result.current.fetchError).toBeNull()
+  })
+
+  it('keeps fetchError null when data is already on screen', () => {
+    mockPods = [makePod('api-abc')]
+    mockDeployments = [makeDeployment('api')]
+    mockPodsError = 'refresh failed'
+
+    const { result } = renderHook(() => useNamespaceResources('cluster-a', 'default'))
+
+    // A failed background refresh must not blank the visible resources.
+    expect(result.current.fetchError).toBeNull()
+  })
+
+  it('retryFetch re-runs both primary fetches', () => {
+    const { result } = renderHook(() => useNamespaceResources('cluster-a', 'default'))
+
+    act(() => result.current.retryFetch())
+
+    expect(mockRefetchPods).toHaveBeenCalled()
+    expect(mockRefetchDeployments).toHaveBeenCalled()
+  })
+})
+
