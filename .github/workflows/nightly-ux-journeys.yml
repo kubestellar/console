@@ -24,6 +24,11 @@ concurrency:
 env:
   CI: true
   NODE_VERSION: "22"
+  # Exact-version pin for the static server both UX jobs fetch (#25319):
+  # `serve` is not a devDependency of web/, so a bare `npx serve` resolves
+  # whatever the registry serves as latest and executes it in CI. Bump
+  # deliberately.
+  SERVE_VERSION: "14.2.8"
 
 jobs:
   ux-journeys:
@@ -59,7 +64,7 @@ jobs:
 
       - name: Start static server
         run: |
-          npx serve dist -l 8080 -s &
+          npx --yes serve@${SERVE_VERSION} dist -l 8080 -s &
           for i in $(seq 1 10); do
             curl -sf http://localhost:8080 > /dev/null 2>&1 && break
             sleep 1
@@ -136,7 +141,7 @@ jobs:
 
       - name: Start static server
         run: |
-          npx serve dist -l 8080 -s &
+          npx --yes serve@${SERVE_VERSION} dist -l 8080 -s &
           for i in $(seq 1 10); do
             curl -sf http://localhost:8080 > /dev/null 2>&1 && break
             sleep 1

@@ -32,6 +32,11 @@ env:
   NODE_VERSION: '22'
   GIST_ID: 'b9a9ae8469f1897a22d5a40629bc1e82'
   TOTAL_SHARDS: 12
+  # Exact-version pin for the merge job's nyc fetch (#25319): nyc is not a
+  # devDependency of web/ (only its @istanbuljs/* support libs are transitive
+  # deps), so a bare `npx nyc` resolves whatever the registry serves as
+  # latest and executes it in the coverage gate. Bump deliberately.
+  NYC_VERSION: '17.1.0'
 
 jobs:
   # Run tests in 12 shards to stay within 7GB runner memory.
@@ -257,8 +262,8 @@ jobs:
 
           echo "Merging $SHARD_COUNT shard coverage files..."
 
-          # Use nyc to merge and report
-          npx nyc report \
+          # Use nyc to merge and report (pinned, see env.NYC_VERSION)
+          npx --yes nyc@${NYC_VERSION} report \
             --temp-dir .nyc_output \
             --report-dir coverage \
             --reporter=json-summary \
@@ -269,7 +274,7 @@ jobs:
           for floor in 'src/hooks/**:20' 'src/services/**:60'; do
             dir="${floor%%:*}"
             min="${floor##*:}"
-            npx nyc check-coverage \
+            npx --yes nyc@${NYC_VERSION} check-coverage \
               --temp-dir .nyc_output \
               --include "$dir" \
               --lines "$min" --functions "$min" --branches "$min" --statements "$min" \
