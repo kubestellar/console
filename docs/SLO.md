@@ -158,7 +158,10 @@ tracker the same day on a detector-replay ruling, ahead of any clean
 window (the runbook's Current Status subsection is the record), so the
 2026-12-11 slot passes green and silent with no open tracker to
 comment on. No SLO row is proposed for this class: the patrol's
-`PATROL_SUMMARY` record (status/run_count per run) is the measurement.
+`PATROL_SUMMARY` record (status/run_count per run, plus the
+stuck-queued legs stuck_status/stuck_run_count since issue
+[#25736](https://github.com/kubestellar/console/issues/25736)) is the
+measurement.
 
 This guidance is informational only — it does not add an exporter, dashboard,
 or external data flow to this repository.

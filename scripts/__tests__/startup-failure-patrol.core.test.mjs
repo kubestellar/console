@@ -52,6 +52,7 @@ import {
   renderPatrolBody,
   renderCleanWindowBody,
   buildPatrolSummaryRecord,
+  PATROL_SUMMARY_ROWS,
   patrolStatus,
   hasMorePages,
   pageRunCount,
@@ -293,13 +294,93 @@ test('buildPatrolSummaryRecord: bounded keys, run_count stays a string', () => {
     level: 'info',
     status: 'burst',
     run_count: '87',
+    stuck_status: 'unknown',
+    stuck_run_count: 'unknown',
     lookback_hours: 26,
     action: 'comment',
   })
   const e = buildPatrolSummaryRecord({ status: 'query_error', runCount: 'unknown' })
   assert.equal(e.level, 'error')
   assert.equal(e.run_count, 'unknown')
+  // the stuck legs carry the same absent-measurement polarity
+  assert.equal(e.stuck_status, 'unknown')
+  assert.equal(e.stuck_run_count, 'unknown')
 })
+
+// ── 12. stuck-queued leg of the patrol record (the #25720 wiring half's
+// blind spot: the canary step landed via #25732/#25734 but the summary
+// record records only the burst leg) ────────────────────────────────────────
+
+test('buildPatrolSummaryRecord: the stuck-queued leg is part of the record, not a separate one', () => {
+  // A patrol run measures TWO windows: the startup_failure burst window
+  // (list-runs) and the run-that-never-starts window
+  // (stuck-queued-count, the "Check for stuck queued runs" step
+  // #25732). The record must carry both, or a detected stuck window
+  // reads as a passing patrol in the one grep-able line and the
+  // step-summary table the job leaves behind - exactly the #25720
+  // class the step exists to end, reintroduced in the record.
+  const r = buildPatrolSummaryRecord({
+    status: 'pass',
+    runCount: '0',
+    lookbackHours: 26,
+    action: 'clean_window',
+    stuckStatus: 'stuck',
+    stuckRunCount: '35',
+  })
+  assert.equal(r.stuck_status, 'stuck')
+  assert.equal(r.stuck_run_count, '35')
+  // the burst legs stay unchanged (additive, not a rename)
+  assert.equal(r.status, 'pass')
+  assert.equal(r.run_count, '0')
+})
+
+test('buildPatrolSummaryRecord: omitted stuck legs default to unknown, never clean', () => {
+  // The polarity rule every count in this record carries: an absent
+  // measurement is "unknown", never a zero. A workflow edit that drops
+  // the stuck env bindings must produce a record that cannot be read
+  // as a clean stuck window - the same reason RUN_COUNT stays the
+  // literal string "unknown" after a failed query.
+  const r = buildPatrolSummaryRecord({ status: 'pass', runCount: '0' })
+  assert.equal(r.stuck_status, 'unknown')
+  assert.equal(r.stuck_run_count, 'unknown')
+})
+
+test('buildPatrolSummaryRecord: a query_error stuck leg raises the record level', () => {
+  // The stuck step reds the job on a dead query (exit 1 under
+  // set -euo pipefail), but the record is emitted by the summary step
+  // with if: always() - the record's own level line is where a
+  // grep-able "error" appears for the dead stuck query, the same
+  // encoding PATROL_STATUS=query_error already carries for the burst
+  // leg.
+  const r = buildPatrolSummaryRecord({
+    status: 'pass',
+    runCount: '0',
+    stuckStatus: 'query_error',
+    stuckRunCount: 'unknown',
+  })
+  assert.equal(r.level, 'error')
+  // and a stuck detection is an incident marker, not a patrol failure
+  // (the same level rule the burst leg carries)
+  const s = buildPatrolSummaryRecord({
+    status: 'pass',
+    runCount: '0',
+    stuckStatus: 'stuck',
+    stuckRunCount: '35',
+  })
+  assert.equal(s.level, 'info')
+})
+
+test('PATROL_SUMMARY_ROWS renders the stuck legs beside the burst legs', () => {
+  // The rows list is what the $GITHUB_STEP_SUMMARY table renders; a
+  // record field without a row is invisible in the summary tab (the
+  // one surface a green run leaves behind).
+  const keys = PATROL_SUMMARY_ROWS.map(([key]) => key)
+  assert.ok(keys.includes('stuck_status'), 'stuck_status has no summary-table row')
+  assert.ok(keys.includes('stuck_run_count'), 'stuck_run_count has no summary-table row')
+  // order: the stuck legs follow the burst legs they shadow
+  assert.ok(keys.indexOf('stuck_status') > keys.indexOf('status'))
+})
+
 // ── 9. Workflow wiring (drift pins) ─────────────────────────────────────────
 
 test('the workflow half exists and wires the tested modes', () => {

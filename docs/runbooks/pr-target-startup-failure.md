@@ -237,7 +237,7 @@ step. The workflow fix is the one `SEARCH_TITLE` env line named in
 issue #25697, landed by the workflows-capable scanner lane in the same
 change that flipped the recorded constant; the pin that guards the
 class - the select-tracker env walk in
-`scripts/__tests__/startup-failure-patrol.core.test.mjs` - landed with
+`scripts/__tests__/startup-failure-patrol.test.mjs` - landed with
 this record and holds the state in both directions: every
 `select-tracker` step must keep its `SEARCH_TITLE` env (the check
 step included, now that the env line is here), and the check step
@@ -292,9 +292,8 @@ The scheduled Actions-API patrol is the automated detector (issue #25210,
 landed 2026-12-08): `.github/workflows/startup-failure-patrol.yml` runs
 daily at 08:13 UTC, queries the Actions API over a 26-hour lookback via
 the regression-tested `scripts/startup-failure-patrol.mjs` (suite:
-`scripts/__tests__/startup-failure-patrol.*.test.mjs`, four parts
-wired into build-gate since the #25704 split), and files or comments
-on one deduplicated burst-tracking
+`scripts/__tests__/startup-failure-patrol.test.mjs`, wired into
+build-gate), and files or comments on one deduplicated burst-tracking
 issue titled "Workflow failure: pull_request_target startup_failure
 burst" (label `workflow-failure`). The patrol's own
 first scheduled run ([48261073240](https://github.com/kubestellar/console/actions/runs/48261073240),
@@ -455,6 +454,29 @@ deduplicates onto the stable tracker title, and reds the patrol job on
 a detected window (exit 1 after commenting or filing), so the class
 now has an automated detector. This section and the mode remain the
 record of the contract.
+
+**The outcome record carries both legs.** One patrol run measures two
+windows — the burst window (`list-runs`) and this stuck window — and
+the `PATROL_SUMMARY` line and the step-summary table the run leaves
+behind must show both, or a detected stuck window reads as a passing
+patrol in the one grep-able line a log pipeline or incident timeline
+can find. Since the stuck legs landed (issue
+[#25736](https://github.com/kubestellar/console/issues/25736)) the
+record reads
+`{"status":"<burst>","run_count":"<burst>","stuck_status":"<clean|stuck|query_error|unknown>","stuck_run_count":"<N|unknown>","lookback_hours":26,"action":"<...>"}`:
+`stuck_status: stuck` with a non-zero `stuck_run_count` marks the
+detected incident (level `info`, the same encoding a detected burst
+carries); `stuck_status: query_error` sets the record's level to
+`error` and exits the summary step 1 (the dead-query polarity: the
+stuck step already red its own exit, and the `if: always()` summary
+step must not wash that red out); `unknown` on either leg means no
+stuck measurement was bound in that run's wiring — never a clean
+window, the same absent-measurement polarity `run_count`'s literal
+`unknown` carries. Reading the record: a green patrol job with
+`stuck_status: stuck` is the patrol working (the tracker it filed or
+commented on is the alarm); a red one is either a dead query on either
+leg (`status: query_error` or `stuck_status: query_error`) or the
+stuck step's own alarm exit after filing.
 
 ## Triage
 
