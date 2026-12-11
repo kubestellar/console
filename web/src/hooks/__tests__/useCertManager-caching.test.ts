@@ -307,6 +307,27 @@ describe('useCertManager', () => {
       expect(result.current.isLoading).toBe(true) // No cache = loading
     })
 
+    // #25716 — a corrupted cache must be surfaced to the user (critical
+    // storage-error event ErrorToastListener toasts), not console-only.
+    it('dispatches a critical storage-error when the cache fails to parse', async () => {
+      sessionStorage.setItem('kc-cert-manager-cache', 'NOT_VALID_JSON')
+
+      const onStorageError = vi.fn()
+      window.addEventListener('storage-error', onStorageError)
+      try {
+        const { useCertManager } = await loadModule()
+        renderHook(() => useCertManager())
+
+        expect(onStorageError).toHaveBeenCalled()
+        const critical = onStorageError.mock.calls.filter(
+          call => (call[0] as CustomEvent).detail?.severity === 'critical'
+        )
+        expect(critical.length).toBeGreaterThan(0)
+      } finally {
+        window.removeEventListener('storage-error', onStorageError)
+      }
+    })
+
     it('converts date strings back to Date objects when loading from cache', async () => {
       const futureDate = new Date(Date.now() + 60 * ONE_DAY_MS)
       const cacheData = {

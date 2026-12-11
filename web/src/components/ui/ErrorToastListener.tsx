@@ -62,11 +62,22 @@ export function ErrorToastListener() {
       )
     }
 
+    // #25716 — useDrillDownWebSocket dispatches this when the drilldown
+    // agent connection fails to open or a message fails to parse; without
+    // this listener those failures were console-only.
+    const handleDrillDownWsError = (e: CustomEvent<ErrorEventDetail>) => {
+      showToast(
+        `Drill-down failed to ${e.detail.operation ?? 'reach the agent'}: ${e.detail.error}`,
+        'error'
+      )
+    }
+
     window.addEventListener('alert-notification-error', handleAlertNotificationError as EventListener)
     window.addEventListener('storage-error', handleStorageError as EventListener)
     window.addEventListener('theme-error', handleThemeError as EventListener)
     window.addEventListener('kubectl-proxy-error', handleKubectlProxyError as EventListener)
     window.addEventListener('stellar-error', handleStellarError as EventListener)
+    window.addEventListener('drilldown-ws-error', handleDrillDownWsError as EventListener)
 
     return () => {
       window.removeEventListener('alert-notification-error', handleAlertNotificationError as EventListener)
@@ -74,6 +85,7 @@ export function ErrorToastListener() {
       window.removeEventListener('theme-error', handleThemeError as EventListener)
       window.removeEventListener('kubectl-proxy-error', handleKubectlProxyError as EventListener)
       window.removeEventListener('stellar-error', handleStellarError as EventListener)
+      window.removeEventListener('drilldown-ws-error', handleDrillDownWsError as EventListener)
     }
   }, [showToast])
 

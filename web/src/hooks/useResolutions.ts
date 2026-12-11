@@ -197,7 +197,10 @@ function calculateStringSimilarity(a: string, b: string): number {
 }
 
 /**
- * Load resolutions from localStorage
+ * Load resolutions from localStorage.
+ * #25716 — storage failures dispatch the `storage-error` event that
+ * ErrorToastListener toasts (critical severity) instead of staying
+ * console-only.
  */
 function loadResolutions(): Resolution[] {
   try {
@@ -207,6 +210,7 @@ function loadResolutions(): Resolution[] {
     }
   } catch (e: unknown) {
     console.error('Failed to load resolutions from localStorage:', e)
+    dispatchResolutionStorageError('getItem', RESOLUTIONS_STORAGE_KEY, e)
   }
   return []
 }
@@ -219,6 +223,7 @@ function saveResolutions(resolutions: Resolution[]): void {
     localStorage.setItem(RESOLUTIONS_STORAGE_KEY, JSON.stringify(resolutions))
   } catch (e: unknown) {
     console.error('Failed to save resolutions to localStorage:', e)
+    dispatchResolutionStorageError('setItem', RESOLUTIONS_STORAGE_KEY, e)
   }
 }
 
@@ -233,6 +238,7 @@ function loadSharedResolutions(): Resolution[] {
     }
   } catch (e: unknown) {
     console.error('Failed to load shared resolutions from localStorage:', e)
+    dispatchResolutionStorageError('getItem', SHARED_RESOLUTIONS_KEY, e)
   }
   return []
 }
@@ -245,7 +251,25 @@ function saveSharedResolutions(resolutions: Resolution[]): void {
     localStorage.setItem(SHARED_RESOLUTIONS_KEY, JSON.stringify(resolutions))
   } catch (e: unknown) {
     console.error('Failed to save shared resolutions to localStorage:', e)
+    dispatchResolutionStorageError('setItem', SHARED_RESOLUTIONS_KEY, e)
   }
+}
+
+/**
+ * Report a resolution-store storage failure through the shared
+ * `storage-error` window event (severity: critical — a failed save means
+ * the user's resolution data is lost, which ErrorToastListener toasts).
+ */
+function dispatchResolutionStorageError(operation: string, key: string, error: unknown): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent('storage-error', {
+    detail: {
+      operation,
+      key: encodeURIComponent(key),
+      error: error instanceof Error ? error.message : String(error),
+      severity: 'critical',
+    },
+  }))
 }
 
 function loadResolutionSnapshot(): ResolutionStoreSnapshot {

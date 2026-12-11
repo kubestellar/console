@@ -263,6 +263,39 @@ describe('loadResolutions / saveResolutions error handling', () => {
 
     vi.restoreAllMocks()
   })
+
+  // #25716 — storage failures must dispatch the storage-error event that
+  // ErrorToastListener toasts (critical severity), not stay console-only.
+  it('dispatches storage-error when localStorage.setItem throws', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const onStorageError = vi.fn()
+    window.addEventListener('storage-error', onStorageError)
+    const { result } = renderHook(() => useResolutions())
+
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError')
+    })
+
+    try {
+      act(() => {
+        result.current.saveResolution({
+          missionId: 'mission-event',
+          title: 'Event Test',
+          issueSignature: { type: 'OOMKilled' },
+          resolution: { summary: 'Fix', steps: [] },
+        })
+      })
+
+      expect(onStorageError).toHaveBeenCalled()
+      const critical = onStorageError.mock.calls.filter(
+        call => (call[0] as CustomEvent).detail?.severity === 'critical'
+      )
+      expect(critical.length).toBeGreaterThan(0)
+    } finally {
+      window.removeEventListener('storage-error', onStorageError)
+      vi.restoreAllMocks()
+    }
+  })
 })
 
 describe('useResolutions hook — findSimilarResolutions deep sorting', () => {

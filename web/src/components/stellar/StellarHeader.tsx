@@ -14,6 +14,8 @@ const SPACER_STYLE = { flex: 1 } as const
 
 interface Props {
   isConnected: boolean
+  /** #25716 — last connection error; rendered as the status-dot title so a disconnect is explained. */
+  connectionError?: string | null
   unreadCount: number
   clusterCount: number
   onCollapse?: () => void
@@ -22,6 +24,7 @@ interface Props {
 
 export function StellarHeader({
   isConnected,
+  connectionError,
   unreadCount,
   clusterCount,
   onCollapse,
@@ -61,7 +64,12 @@ export function StellarHeader({
         background: isConnected ? 'var(--s-success)' : 'var(--s-text-dim)',
         boxShadow: isConnected ? '0 0 6px var(--s-success)' : 'none',
         transition: 'all 0.3s',
-      }} />
+      }}
+        role="status"
+        aria-live="polite"
+        title={connectionError ?? (isConnected ? t('stellar.header.connected') : t('stellar.header.disconnected'))}
+        aria-label={connectionError ?? (isConnected ? t('stellar.header.connected') : t('stellar.header.disconnected'))}
+      />
 
       <span style={{
         fontFamily: 'var(--s-mono)',
