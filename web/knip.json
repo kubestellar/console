@@ -4,6 +4,7 @@
     "index.html",
     "netlify.toml",
     "scripts/check-merged-coverage.mjs",
+    "scripts/aria-name-ratchet.mjs",
     "scripts/knip-gate.mjs",
     "src/main.tsx",
     "e2e-pipeline-test.ts"
