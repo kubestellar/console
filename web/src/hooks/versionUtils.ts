@@ -80,8 +80,8 @@ export async function safeJsonParse<T>(response: Response, label: string): Promi
  *
  * Tag patterns:
  * - v0.0.1-nightly.20250124 -> { type: 'nightly', date: '20250124' }
- * - v0.0.1-weekly.20250124 -> { type: 'weekly', date: '20250124' }
- * - v1.2.3 -> { type: 'stable', date: null }
+ * - v0.0.1-weekly.20250124 -> { type: 'weekly', date: '20250124' } (legacy format)
+ * - v1.2.3 -> { type: 'stable', date: null } (weekly and manual stable releases)
  */
 export function parseReleaseTag(tag: string): { type: ReleaseType; date: string | null } {
   const nightlyMatch = tag.match(/^v[\d.]+.*-nightly\.(\d{8})$/)
@@ -183,11 +183,11 @@ export function isNewerVersion(currentTag: string, latestTag: string, channel: U
   // Don't show updates for development versions (unless on developer channel)
   if (isDevVersion(currentTag)) return false
 
-  // Extract dates from tags for nightly/weekly comparison
+  // Extract dates from nightly and legacy weekly tags.
   const currentParsed = parseReleaseTag(currentTag)
   const latestParsed = parseReleaseTag(latestTag)
 
-  // Stable channel: if user is on a nightly/weekly pre-release and a newer stable exists, show update
+  // Stable channel: offer a newer stable tag when leaving a dated pre-release.
   // e.g., current = v0.3.11-nightly.20260218, latest = v0.3.12 → update available
   if (channel === 'stable' && latestParsed.type === 'stable' && currentParsed.type !== 'stable') {
     // Extract base version from current (e.g., "0.3.11" from "v0.3.11-nightly.20260218")
@@ -205,7 +205,7 @@ export function isNewerVersion(currentTag: string, latestTag: string, channel: U
     return false
   }
 
-  // Only compare same types (nightly vs nightly, weekly vs weekly)
+  // Compare versions within the same release type.
   if (currentParsed.type !== latestParsed.type) return false
 
   // If both have dates, compare them

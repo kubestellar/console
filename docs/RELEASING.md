@@ -6,22 +6,22 @@ This document describes the automated release process for the KubeStellar Consol
 
 ### Nightly Releases
 
-- **Schedule**: Every day at midnight Eastern Time (5 AM UTC)
+- **Schedule**: Daily at 05:00 UTC
 - **Version format**: `v0.x.y-nightly.YYYYMMDD`
 - **Purpose**: Latest development builds for testing and early adopters
 - **Artifacts**:
   - Binary releases via GoReleaser
-  - Docker images tagged with `nightly` and `nightly-YYYYMMDD`
+  - Docker images tagged with `nightly` and the full version tag
   - Homebrew tap formula update
 
 ### Weekly Releases
 
-- **Schedule**: Every Sunday at midnight Eastern Time (5 AM UTC)
-- **Version format**: `v0.x.y-weekly.YYYYMMDD`
-- **Purpose**: More stable development snapshots for regular testing
+- **Schedule**: Sundays at 08:00 UTC, when there are changes since the last stable release
+- **Git tag**: The next stable patch version in `vX.Y.Z` format
+- **GitHub release**: Named `vX.Y.Z-weekly` and published with `prerelease: false`
 - **Artifacts**:
   - Binary releases via GoReleaser
-  - Docker images tagged with `weekly` and `weekly-YYYYMMDD`
+  - Docker images tagged with `weekly` and `vX.Y.Z`, with `latest` updated to the same image
   - Homebrew tap formula update
 
 ### Production Releases
@@ -47,7 +47,7 @@ To trigger a release manually:
 3. Click **Run workflow**
 4. Choose the release type:
    - `nightly` - Creates a nightly pre-release
-   - `weekly` - Creates a weekly pre-release
+   - `weekly` - Creates a stable patch release with a `-weekly` release name
    - `patch` - Bumps patch version (0.0.X)
    - `minor` - Bumps minor version (0.X.0)
    - `major` - Bumps major version (X.0.0)
@@ -93,7 +93,9 @@ Binaries are distributed as:
 
 ### Docker Images
 
-Images are pushed to GitHub Container Registry (`ghcr.io`):
+Images are pushed to GitHub Container Registry (`ghcr.io`). The `latest` tag
+follows weekly and manual stable releases. The `weekly` and `nightly` tags track
+their respective channels:
 
 ```
 ghcr.io/kubestellar/kubestellar-console:latest
@@ -150,10 +152,13 @@ The release workflow automatically calculates the next version based on:
 1. The latest Git tag
 2. The release type selected
 
-For pre-release versions (nightly/weekly), the current version is used with a pre-release suffix.
+Weekly and manual production releases share the same sequence of stable tags.
+For example, a weekly release after `v0.4.0` uses `v0.4.1`, so the next manual
+patch release uses `v0.4.2`. Nightly releases use the next stable patch number
+with the dated `-nightly.YYYYMMDD` suffix.
 
-For production releases, the appropriate version component is bumped:
-- `patch`: 0.1.0 → 0.1.1
+The release type determines the version increment:
+- `weekly` or `patch`: 0.1.0 → 0.1.1
 - `minor`: 0.1.0 → 0.2.0
 - `major`: 0.1.0 → 1.0.0
 
