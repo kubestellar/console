@@ -37,9 +37,39 @@ repository's 125 workflows:
    ``WARNING_ONLY`` to ``False`` after a green window turns them into
    failures (the ratchet only tightens).
 
+Three further calibrations were added when the docs repository's
+audit of the same ported gate (kubestellar/docs#7892) found the
+walker misnaming sites, and the audit was repeated here (measured on
+this tree at the fix landing: 60 warning pairs, 23 of them a step
+paired against itself, the rest largely misattributed):
+
+3. **Site attribution must not skip the terminator line.** The
+   original loop advanced past the line that ends a run block, so the
+   next step's ``- name:`` was never matched and every statement
+   after the first run block in a workflow inherited the first step's
+   name (measured here: ``main-broken.yml`` statements reported under
+   ``Resolve Build Sheriff``, ``startup-failure-patrol.yml``
+   statements under ``List startup_failure runs in the lookback
+   window``). A warning that names the wrong step sends the
+   maintainer to the wrong place, and the founding-class value of the
+   gate is the site names.
+4. **A step cannot drift against itself.** Two same-shaped statements
+   inside ONE run block (``auto-qa.yml``'s same-step check-command
+   family) are sibling commands of one step, not copies at two sites;
+   the drift class is copies at DIFFERENT sites, so same-site pairs
+   are skipped.
+5. **``*.lock.yml`` files are out of scope.** They are gh-aw COMPILED
+   artifacts ("DO NOT EDIT", regenerated from their sources): a
+   divergence between two locks is a compiler-version or source
+   difference, never hand drift, and reporting it sends a maintainer
+   to edit a file the header forbids editing. This tree carries two
+   (``auto-triage.lock.yml``, ``implement-fix.lock.yml``); the
+   ``*.yml`` glob already matches them, so they are filtered out.
+
 What this gate checks
 ---------------------
-Every ``run:`` block in every workflow is split into ``run``
+Every ``run:`` block in every hand-authored workflow (``*.yml``,
+excluding ``*.lock.yml``) is split into ``run``
 statements (the same line-based split shell uses), each statement is
 normalized (assignments to ``run``-local variables like
 ``SEARCH_TITLE`` are dropped, surrounding whitespace collapsed,
@@ -53,8 +83,9 @@ are identical after ``$VAR`` masking (``main-broken``'s
 which is the ratchet holding, not a miss.
 
 Deliberately out of scope: ``uses:``/``with:`` blocks, ``env:`` maps,
-comment lines, ``echo``/``printf`` statements, and statements below
-the token floor (a two-token line is not a copy, it is the language).
+comment lines, ``echo``/``printf`` statements, statements below
+the token floor (a two-token line is not a copy, it is the language),
+same-site statement pairs, and compiled ``*.lock.yml`` artifacts.
 The gate compares only shell statements inside ``run:`` blocks, which
 is where the pasted-logic class lives.
 
@@ -219,6 +250,7 @@ def _iter_run_blocks(workflow: Path):
                 break
             site = f"{workflow.name}: {step_name or f'run #{run_index}'}"
             yield site, "\n".join(body)
+            continue
         i += 1
 
 
@@ -228,7 +260,17 @@ def collect_copies(root: Path) -> dict[str, list[tuple[str, str]]]:
     copies: dict[str, list[tuple[str, str]]] = defaultdict(list)
     if not workflow_dir.is_dir():
         return copies
-    for workflow in sorted(workflow_dir.glob("*.yml")):
+    # ``*.lock.yml`` files are gh-aw COMPILED artifacts ("DO NOT
+    # EDIT", regenerated from their source and pinned against it): a
+    # divergence between two locks is a compiler-version or source
+    # difference, never hand drift, and reporting it sends a
+    # maintainer to edit a file the header forbids editing. The
+    # founding class lives in hand-authored workflows only (docs
+    # #7892 records the same exclusion with the double-scan the docs
+    # landing additionally carried).
+    for workflow in sorted(
+        p for p in workflow_dir.glob("*.yml") if not p.name.endswith(".lock.yml")
+    ):
         for site, body in _iter_run_blocks(workflow):
             for statement in _split_statements(body):
                 normalized = _normalize(statement)
@@ -275,6 +317,15 @@ def check_all(root: Path) -> list[tuple[str, str, str, str]]:
         variants = sorted(texts.items())
         first_text, first_sites = variants[0]
         for other_text, other_sites in variants[1:]:
+            # A step cannot drift against itself: two same-shaped
+            # statements inside ONE run block are sibling commands of
+            # one step, not copies at two sites. The drift class is
+            # copies at DIFFERENT sites (docs #7892 records the
+            # audited landing-day shape: healthz-monitor's site-outage
+            # + kind/incident label pair reported as a drifted pair
+            # of one step with itself).
+            if first_sites[0] == other_sites[0]:
+                continue
             violations.append(
                 (first_sites[0], other_sites[0], first_text, other_text)
             )

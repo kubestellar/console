@@ -405,5 +405,130 @@ class LandingInvariants(unittest.TestCase):
         )
 
 
+# ── Site-attribution calibrations (docs #7892's port to this tree) ────────
+#
+# The gate's value is the SITE NAMES its warnings carry: a maintainer
+# acting on "extract this block" goes to the named steps. The docs
+# #7892 audit found three defects in the ported walker that made the
+# names untrustworthy or the pairs meaningless, all measured here
+# before the fix: statements after a workflow's first run block were
+# attributed to the first step's name (the terminator-line skip; this
+# tree's 60-pair landing-day set included pairs named for steps that
+# do not carry them), a step could be reported against itself (23 of
+# the 60 pairs were a step paired with itself - sibling commands of
+# one run block, e.g. auto-qa.yml's same-step check commands), and
+# gh-aw compiled *.lock.yml artifacts were in the glob's scope.
+
+THREE_STEP_WORKFLOW = """name: W
+on: [push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Alpha step
+        run: |
+          echo "alpha body"
+      - name: Beta step
+        run: |
+          gh label create "label-one" --color "ff0000" --description "First description here long enough" --repo "$REPOSITORY" 2>/dev/null || true
+      - name: Gamma step
+        run: |
+          gh label create "label-two" --color "00ff00" --description "Second description here long enough" --repo "$REPOSITORY" 2>/dev/null || true
+"""
+
+
+class SiteAttributionTests(unittest.TestCase):
+    """The walker must name the steps that actually carry each pair."""
+
+    def test_attributes_a_drifted_pair_to_the_steps_that_carry_it(self):
+        # The drifted pair lives in the SECOND and THIRD steps; the
+        # pre-fix walker reported it as "Alpha step and Alpha step"
+        # (the terminator-line skip meant the - name: lines after the
+        # first run block were never matched).
+        with tempfile.TemporaryDirectory() as root:
+            _write(root, ".github/workflows/a.yml", THREE_STEP_WORKFLOW)
+            violations = GATE.check_all(GATE.Path(root))
+            self.assertEqual(len(violations), 1)
+            site_a, site_b, _ta, _tb = violations[0]
+            self.assertIn("Beta step", site_a)
+            self.assertIn("Gamma step", site_b)
+
+    def test_a_step_is_never_reported_against_itself(self):
+        # Two same-shaped statements inside ONE run block are sibling
+        # commands of one step, not copies at two sites (the
+        # auto-qa.yml same-step shape the pre-fix set reported 23
+        # times as a step paired with itself).
+        body = (
+            "          gh label create \"label-one\" --color \"ff0000\" "
+            "--description \"First description here long enough\" "
+            "--repo \"$REPOSITORY\" 2>/dev/null || true\n"
+            "          gh label create \"label-two\" --color \"00ff00\" "
+            "--description \"Second description here long enough\" "
+            "--repo \"$REPOSITORY\" 2>/dev/null || true\n"
+        )
+        with tempfile.TemporaryDirectory() as root:
+            _write(
+                root, ".github/workflows/a.yml",
+                _workflow_with_body(body),
+            )
+            self.assertEqual(GATE.check_all(GATE.Path(root)), [])
+
+    def test_compiled_lock_files_are_out_of_scope(self):
+        # *.lock.yml files are gh-aw compiler output ("DO NOT EDIT"):
+        # a divergence between two locks is a compiler-version or
+        # source difference, never hand drift, and reporting it sends
+        # a maintainer to edit a file the header forbids editing.
+        # The lock file here carries the same Beta/Gamma label-create
+        # family as the hand-authored workflow: pre-fix, the glob
+        # matched it and its statements formed extra pairs naming
+        # generated.lock.yml; post-fix the file is invisible to the
+        # gate and only a.yml's own pair remains.
+        with tempfile.TemporaryDirectory() as root:
+            _write(
+                root, ".github/workflows/a.yml",
+                THREE_STEP_WORKFLOW.replace("Alpha step", "Real step"),
+            )
+            _write(
+                root, ".github/workflows/generated.lock.yml",
+                THREE_STEP_WORKFLOW.replace("name: W", "name: Generated")
+                .replace("label-one", "compiler-label-one")
+                .replace("label-two", "compiler-label-two"),
+            )
+            violations = GATE.check_all(GATE.Path(root))
+            self.assertEqual(len(violations), 1)
+            for site in (violations[0][0], violations[0][1]):
+                self.assertNotIn("generated.lock.yml", site)
+
+    def test_real_tree_warnings_never_pair_a_step_with_itself(self):
+        # The audited real-tree contract (docs #7892's port): every
+        # warning's two sites are different step names, no warning
+        # names a compiled lock file, and the count is at or below the
+        # audited 35 pairs (the landing-day 60 included 23 self-pairs
+        # and misattributed names; the count may shrink as pairs are
+        # extracted, never silently grow).
+        res = subprocess.run(
+            [sys.executable, SUT, "--root", REPO_ROOT],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        warnings = [
+            line for line in res.stdout.splitlines()
+            if "drifted inline copy:" in line
+        ]
+        self.assertGreater(len(warnings), 0)
+        self.assertLessEqual(len(warnings), 35)
+        for line in warnings:
+            self.assertNotIn(".lock.yml:", line)
+            prefix = "drifted inline copy: "
+            body = line[line.index(prefix) + len(prefix):]
+            sites = body.split(" carry the same block")[0]
+            self.assertIn(" and ", sites)
+            left, right = sites.split(" and ", 1)
+            self.assertNotEqual(
+                left.strip(), right.strip(),
+                f"a step is paired with itself: {line}",
+            )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
