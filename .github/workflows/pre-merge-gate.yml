@@ -148,8 +148,9 @@ jobs:
                       scripts/__tests__/gen-rewards-types.test.mjs \
                       scripts/__tests__/keyboard-a11y-scan.test.mjs \
                       scripts/__tests__/perf-regression-helpers.test.mjs \
+                      scripts/__tests__/startup-failure-patrol.test.mjs \
                       scripts/__tests__/stellar-ga-criterion1-verify.test.mjs \
-                      scripts/__tests__/startup-failure-patrol.test.mjs
+                      scripts/__tests__/theme-swatch-scan.test.mjs
           python3 scripts/__tests__/auto-qa-console-errors.test.py
           python3 scripts/__tests__/check-api-list-pagination.test.py
           python3 scripts/__tests__/check-workflow-action-pins.test.py
