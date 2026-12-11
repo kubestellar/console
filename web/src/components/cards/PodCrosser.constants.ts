@@ -5,6 +5,8 @@ export const CELL_SIZE = 32
 // Grid columns: Math.floor(CANVAS_WIDTH / CELL_SIZE) = 8
 export const ROWS = 10
 export const PLAYER_SIZE = 24
+/** Game-loop tick — ~30 FPS, the MissileCommand GAME_LOOP_MS cadence (#25714). */
+export const GAME_LOOP_MS = 33
 
 export interface Player {
   x: number

@@ -9,6 +9,7 @@ import {
   BOSS_FRAME_RESET_MS,
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
+  GAME_LOOP_MS,
   GRAVITY,
   JUMP_FORCE,
   KUBE_KONG_HIGHSCORE_KEY,
@@ -385,7 +386,7 @@ export function useKubeKongGame(isExpanded: boolean) {
       })
 
       drawRef.current()
-    }, 33)
+    }, GAME_LOOP_MS)
 
     return () => {
       if (gameLoopRef.current) {

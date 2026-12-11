@@ -284,10 +284,11 @@ export function PayloadCard({ project, onRemove, onUpdatePriority, onHover, onCl
             </Button>
             {showPriorityMenu && priorityMenuPosition && createPortal(
               <>
-                {/* Backdrop to close on outside click */}
-                <div className="fixed inset-0 z-[9998]" role="presentation" aria-hidden="true" onClick={closePriorityMenu} />
+                {/* Backdrop to close on outside click; z-critical sits above the
+                    z-modal MissionControlDialog this card renders inside (tailwind.config.js). */}
+                <div className="fixed inset-0 z-critical" role="presentation" aria-hidden="true" onClick={closePriorityMenu} />
                 <div
-                  className="fixed bg-slate-900 border border-border rounded-lg shadow-lg py-1 z-[9999] min-w-[100px]"
+                  className="fixed bg-slate-900 border border-border rounded-lg shadow-lg py-1 z-critical min-w-[100px]"
                   ref={priorityMenuRef}
                   role="menu"
                   aria-label={project.displayName}

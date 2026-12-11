@@ -10,6 +10,7 @@ import { WEATHER_API } from '../../../config/externalApis'
 import { useDemoMode } from '../../../hooks/useDemoMode'
 import { useKeyboardNav } from '../../../hooks/useKeyboardNav'
 import { FETCH_EXTERNAL_TIMEOUT_MS } from '../../../lib/constants'
+import { SEARCH_DEBOUNCE_MS } from './Weather.constants'
 import { Input } from '../../ui/Input'
 import { Select } from '../../ui/Select'
 import { useToast } from '../../ui/Toast'
@@ -97,7 +98,7 @@ export function WeatherSearch({
 
     searchTimeoutRef.current = setTimeout(() => {
       searchCities(citySearchInput, () => current)
-    }, 300)
+    }, SEARCH_DEBOUNCE_MS)
 
     return () => {
       current = false

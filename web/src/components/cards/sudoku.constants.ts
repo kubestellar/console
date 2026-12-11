@@ -12,3 +12,6 @@ export const BEST_TIMES_KEY = 'sudoku-best-times'
 export const MAX_HISTORY_LENGTH = 50
 export const GRID_SIZE = 9
 export const BOX_SIZE = 3
+
+/** Elapsed-time tick — one timer step per second (#25714). */
+export const TIMER_TICK_MS = 1_000

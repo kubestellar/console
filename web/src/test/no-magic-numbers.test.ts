@@ -148,6 +148,12 @@ function shouldSkipLine(line: string): boolean {
  * Detect setTimeout/setInterval with a raw numeric literal as the delay.
  * Bad:  setTimeout(fn, 3000)
  * Good: setTimeout(fn, TOOLTIP_DELAY_MS)
+ *
+ * Also detects the multi-line closing shape (`}, 300)` / `}, 300)`) that
+ * callback-body timer calls produce: a game loop or debounced search splits
+ * across lines, so the single-line `(setTimeout|setInterval)(...)` pattern
+ * cannot see its delay (#25714 — the card game loops carried bare 16/33/300
+ * delays under a gate whose baseline read 0).
  */
 function detectTimerMagicNumbers(line: string, stripped: string): ViolationCategory | null {
   const timerPattern = /(setTimeout|setInterval)\s*\([^,]+,\s*(\d{3,})\s*\)/
@@ -158,6 +164,24 @@ function detectTimerMagicNumbers(line: string, stripped: string): ViolationCateg
       return 'timer'
     }
   }
+
+  // Multi-line closing shape: the delay-only tail of a timer callback body.
+  // `}, 33)` ends a setInterval body whose delay is a bare literal; a named
+  // constant (`}, GAME_LOOP_MS)`) does not match. The pattern is anchored to
+  // the whole trimmed line, so draw-call closers (`ctx.fillRect(x, y, 12, 30)`)
+  // and array/object tails (`}, 0)` — a SAFE_VALUE anyway — cannot match it.
+  // Trim the input before matching: the scan path passes an already-trimmed
+  // line, but the pinned test (and any future caller) may pass the raw line,
+  // and the ^ anchor would otherwise miss an indented closer entirely.
+  const closingPattern = /^\}\s*,\s*(\d{2,})\s*\)\s*(?:\/\/.*)?$/
+  const closingMatch = stripped.trim().match(closingPattern)
+  if (closingMatch) {
+    const value = parseInt(closingMatch[1], 10)
+    if (!SAFE_VALUES.has(value) && value >= MIN_FLAGGED_VALUE) {
+      return 'timer'
+    }
+  }
+
   return null
 }
 
@@ -319,6 +343,22 @@ describe('Magic Numbers Ratchet (P4-A)', () => {
     /** Current count of timer-related magic number violations */
     const EXPECTED_TIMER_VIOLATIONS = 0
     expect(timerViolations.length).toBeLessThanOrEqual(EXPECTED_TIMER_VIOLATIONS)
+  })
+
+  it('detects the multi-line closing shape of a bare timer delay (#25714)', () => {
+    // A timer whose callback body spans lines ends with `}, <delay>)`, which
+    // the single-line (setTimeout|setInterval) pattern cannot see — the card
+    // game loops carried bare 16/33/50/300/1000 delays under a 0-baseline
+    // gate. Pin the closing-shape arm so it cannot be dropped silently.
+    expect(detectTimerMagicNumbers('', '    }, 33)')).toBe('timer')
+    expect(detectTimerMagicNumbers('', '    }, 33) // 60 FPS')).toBe('timer')
+    expect(detectTimerMagicNumbers('', '    }, 1000)')).toBe('timer')
+    // Named constants are the fix and must stay clean.
+    expect(detectTimerMagicNumbers('', '    }, GAME_LOOP_MS)')).toBeNull()
+    expect(detectTimerMagicNumbers('', '    }, TIMER_TICK_MS)')).toBeNull()
+    // SAFE_VALUES and non-timer closers must not match.
+    expect(detectTimerMagicNumbers('', '    }, 0)')).toBeNull()
+    expect(detectTimerMagicNumbers('', '      ctx.fillRect(bossX + 45, bossY - 20, 12, 30)')).toBeNull()
   })
 
   it('style-prop magic numbers must not increase', () => {

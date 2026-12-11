@@ -7,7 +7,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { emitGameStarted, emitGameEnded } from '../../lib/analytics'
 import { useGameKeys } from '../../hooks/useGameKeys'
 import {
-  MAZE_TEMPLATE, MAZE_WIDTH, MAZE_HEIGHT, POWER_MODE_DURATION_MS, STARTING_GHOSTS,
+  MAZE_TEMPLATE, MAZE_WIDTH, MAZE_HEIGHT, POWER_MODE_DURATION_MS, GAME_LOOP_MS, STARTING_GHOSTS,
   cloneMaze, countDots, isValidMove, oppositeDir, moveInDir,
   type Direction, type Position, type Ghost, type DeathAnimation,
 } from './kubeMan.constants'
@@ -298,7 +298,7 @@ export function useKubeManGame(isExpanded: boolean) {
 
       // Draw
       draw()
-    }, 16) // 60 FPS for smooth animation
+    }, GAME_LOOP_MS)
 
     return () => {
       if (gameLoopRef.current) {
