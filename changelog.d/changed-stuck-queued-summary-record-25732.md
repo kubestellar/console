@@ -16,7 +16,9 @@
   the two rows, and 9 red-first cases in
   `scripts/__tests__/startup-failure-patrol.test.mjs` pin the record shape,
   the vocabulary validation, both exit contracts and the workflow wiring's
-  recorded-broken state. The workflow half - binding `STUCK_STATUS` and
-  `STUCK_RUN_COUNT` in the summary step's env - is specced on the issue for
-  a workflows-capable lane; the record defaults both legs to `unknown` until
-  then.
+  recorded-broken state. The workflow half landed with it: the stuck step
+  writes its `run_count=`/`status=` pair to `$GITHUB_OUTPUT` before any
+  alarm branch, and the summary step binds `STUCK_STATUS` and
+  `STUCK_RUN_COUNT` from those outputs with an `unknown` default when the
+  stuck step never wrote them (a dead query or a dropped step - never a
+  clean window).

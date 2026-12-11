@@ -533,8 +533,10 @@ test('the summary step binds the stuck legs once the workflow half lands (record
   // constant in the same change - if this test fails with the
   // flip message, either the env lines were lost again (true state)
   // or the constant was flipped on a head that still lacks them
-  // (false state).
-  const SUMMARY_STEP_BINDS_STUCK_LEGS = false
+  // (false state). The workflows lane landed the two env lines with
+  // the stuck step's $GITHUB_OUTPUT capture (issue #25736), so the
+  // recorded state is now true.
+  const SUMMARY_STEP_BINDS_STUCK_LEGS = true
   const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
   // walk the workflow's steps the way the engine does
   const steps = wf.split(/^ {6}- /m).slice(1)
