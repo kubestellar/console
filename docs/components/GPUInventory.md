@@ -13,7 +13,7 @@ Displays a searchable, sortable inventory of GPU-equipped Kubernetes nodes acros
   - Queries `/api/mcp/gpu-nodes` via `getClusterFetcher()<'gpu-nodes'>` (single-cluster path or deduplicated multi-cluster fan-out), validated with `GPUNodesResponseSchema` / `GPUNodeSchema`.
   - Uses cache key `gpuNodes:${cluster || 'all'}` under refresh category `'gpu'`, with `throwIfPartialFailureEmpty: true` so transient partial failures preserve cached inventory instead of overwriting with `[]`, and falls back to `getDemoGPUNodes()` when demo data is active.
 - **`useGPUTaintFilter(rawNodes)`** (`web/src/components/cards/GPUTaintFilter.tsx`): derives `distinctTaints`, `toleratedKeys`, `toggle`, `clear`, and `visibleNodes` to filter out tainted GPU nodes unless tolerated.
-- **`useCardData<GPUNode, SortByOption>(...)`** (`web/src/lib/cards/useCardData`): handles search (`['name', 'cluster', 'gpuType']`), cluster filtering (`clusterField: 'cluster'`, `storageKey: 'gpu-inventory'`), sorting (`utilization`, `name`, `cluster`, `gpuType`), and pagination (`defaultLimit: 5`).
+- **`useCardData<GPUNode, SortByOption>(...)`** (`web/src/lib/cards/cardHooks.ts`, defined in `web/src/lib/cards/cardSort.ts`): handles search (`['name', 'cluster', 'gpuType']`), cluster filtering (`clusterField: 'cluster'`, `storageKey: 'gpu-inventory'`), sorting (`utilization`, `name`, `cluster`, `gpuType`), and pagination (`defaultLimit: 5`).
 - **`useDrillDownActions().drillToGPUNode`** (`web/src/hooks/useDrillDown.actions.ts`): opens the `gpu-node` drill-down view with `{ cluster, node, gpuType, gpuCount, gpuAllocated, utilization }`.
 
 ## Props / Configuration
