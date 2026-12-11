@@ -47,4 +47,29 @@ describe('StellarHeader', () => {
 
     expect(mockRunBatchNow).toHaveBeenCalledTimes(1)
   })
+
+  // #25716 — a connection failure must be visible on the status dot, not
+  // console-only.
+  it('exposes the connection error on the status dot title and label', () => {
+    render(
+      <StellarHeader
+        isConnected={false}
+        connectionError="WebSocket handshake failed"
+        unreadCount={0}
+        clusterCount={1}
+        showCollapse={false}
+      />,
+    )
+
+    const status = screen.getByRole('status')
+    expect(status).toHaveAttribute('title', 'WebSocket handshake failed')
+    expect(status).toHaveAttribute('aria-label', 'WebSocket handshake failed')
+  })
+
+  it('falls back to the connected/disconnected label when no error is set', () => {
+    render(<StellarHeader isConnected unreadCount={0} clusterCount={1} showCollapse={false} />)
+
+    const status = screen.getByRole('status')
+    expect(status).toHaveAttribute('aria-label', 'stellar.header.connected')
+  })
 })

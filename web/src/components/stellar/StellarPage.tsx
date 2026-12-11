@@ -71,6 +71,7 @@ export function StellarPage() {
   const auditRef = useRef<HTMLDivElement | null>(null)
   const {
     isConnected,
+    connectionError,
     unreadCount,
     state,
     notifications,
@@ -168,6 +169,7 @@ export function StellarPage() {
           <div className={SECTION_SHELL_CLASS}>
             <StellarHeader
               isConnected={isConnected}
+              connectionError={connectionError}
               unreadCount={unreadCount}
               clusterCount={state?.clustersWatching?.length ?? 0}
               showCollapse={false}

@@ -203,6 +203,25 @@ describe('useDrillDownWebSocket', () => {
       await expect(result.current.runKubectl(['get', 'pods'])).resolves.toBe('')
       expect(wsInstances).toHaveLength(0)
     })
+
+    // #25716 — an open failure must dispatch the drilldown-ws-error event that
+    // ErrorToastListener renders, not stay console-only.
+    it('dispatches drilldown-ws-error when openTrackedWs fails', async () => {
+      mockGetWsAuthParams.mockRejectedValueOnce(new Error('token error'))
+      const onError = vi.fn()
+      window.addEventListener('drilldown-ws-error', onError)
+      try {
+        const { result } = renderHook(() => useDrillDownWebSocket('prod'))
+
+        await expect(result.current.runKubectl(['get', 'pods'])).resolves.toBe('')
+        expect(onError).toHaveBeenCalledTimes(1)
+        const detail = (onError.mock.calls[0][0] as CustomEvent).detail
+        expect(detail.operation).toBe('open agent connection')
+        expect(detail.error).toBe('token error')
+      } finally {
+        window.removeEventListener('drilldown-ws-error', onError)
+      }
+    })
   })
 
   describe('runHelm', () => {
@@ -272,6 +291,24 @@ describe('useDrillDownWebSocket', () => {
       const { result } = renderHook(() => useDrillDownWebSocket('prod'))
       const event = new MessageEvent('message', { data: '' })
       expect(result.current.parseWsMessage(event)).toBeNull()
+    })
+
+    // #25716 — parse failures must dispatch the drilldown-ws-error event that
+    // ErrorToastListener renders, not stay console-only.
+    it('dispatches drilldown-ws-error when a message fails to parse', () => {
+      const onError = vi.fn()
+      window.addEventListener('drilldown-ws-error', onError)
+      try {
+        const { result } = renderHook(() => useDrillDownWebSocket('prod'))
+        const event = new MessageEvent('message', { data: 'not-json{{{' })
+        expect(result.current.parseWsMessage(event)).toBeNull()
+        expect(onError).toHaveBeenCalledTimes(1)
+        const detail = (onError.mock.calls[0][0] as CustomEvent).detail
+        expect(detail.operation).toBe('parse agent message')
+        expect(detail.error).toContain('not-json')
+      } finally {
+        window.removeEventListener('drilldown-ws-error', onError)
+      }
     })
   })
 
