@@ -35,6 +35,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/GPUInventory.md](components/GPUInventory.md) | Component reference for the GPU Inventory (GPU Reservations suite) dashboard card. |
 | [components/GPUOverview.md](components/GPUOverview.md) | Component reference for the GPU Overview (GPU Reservations suite) dashboard card. |
 | [components/GPUStatus.md](components/GPUStatus.md) | Component reference for the GPU Status (GPU Reservations suite) dashboard card. |
+| [components/GPUWorkloads.md](components/GPUWorkloads.md) | Component reference for the GPU Workloads (GPU Reservations suite) dashboard card. |
 | [components/KVCacheMonitor.md](components/KVCacheMonitor.md) | Component reference for the KV Cache Monitor (llm-d) dashboard card. |
 | [components/ParetoFrontier.md](components/ParetoFrontier.md) | Component reference for the Performance Explorer / Pareto Frontier (llm-d Benchmarks) dashboard card. |
 | [components/TEMPLATE.md](components/TEMPLATE.md) | Template for writing new component documentation pages. |
