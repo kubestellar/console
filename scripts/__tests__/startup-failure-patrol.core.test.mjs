@@ -1191,3 +1191,63 @@ test('the prefix-scan fallbacks run with pipefail, so a dead gh reds the step (i
     )
   }
 })
+
+test('split modules: the dependency graph is acyclic (DEFAULT_TRACKER_LABEL lives in the leaf)', async () => {
+  // Review follow-up on #25773 (issue #25769's split): the first cut
+  // shipped one back-edge - bodies imported DEFAULT_TRACKER_LABEL
+  // from the entry while the entry imported four names from bodies.
+  // It was evaluation-safe only because the constant was read as a
+  // call-time default parameter, exactly the arrangement a future
+  // edit (moving the read earlier, or adding a top-level use in
+  // bodies) turns into a TDZ ReferenceError at the call site the
+  // cycle reaches. This case pins the property the changelog
+  // fragment claims: walk the real import graph of the five split
+  // files and assert no module can reach itself.
+  const libDir = join(REPO_ROOT, 'scripts', 'lib')
+  const splitFiles = [
+    'startup-failure-patrol.mjs',
+    'startup-failure-patrol-constants.mjs',
+    'startup-failure-patrol-windows.mjs',
+    'startup-failure-patrol-bodies.mjs',
+    'startup-failure-patrol-pages.mjs',
+  ]
+  const importsOf = {}
+  for (const file of splitFiles) {
+    const source = readFileSync(join(libDir, file), 'utf8')
+    importsOf[file] = [...source.matchAll(/from '\.\/(startup-failure-patrol[a-z-]*\.mjs)'/g)].map(
+      (m) => m[1],
+    )
+  }
+  for (const start of splitFiles) {
+    // BFS from `start` following only intra-split imports; if any
+    // path returns to `start`, the graph has a cycle reachable from
+    // it. (Non-patrol imports - node: builtins, sibling helpers -
+    // are out of the split's seam and not followed.)
+    const seen = new Set()
+    const queue = [...importsOf[start]]
+    while (queue.length > 0) {
+      const current = queue.shift()
+      if (current === start) {
+        assert.fail(
+          `scripts/lib/${start} is on an import cycle (${[...seen, current].join(' -> ')}): ` +
+            'the #25769 split requires the leaf constants module to break every back-edge ' +
+            '(a constant read at module-evaluation time in one split module belongs in ' +
+            'startup-failure-patrol-constants.mjs)',
+        )
+      }
+      if (seen.has(current)) continue
+      seen.add(current)
+      queue.push(...(importsOf[current] ?? []))
+    }
+  }
+  // The constant itself must live in the import-free leaf and stay
+  // re-exported by the entry (the public API the CLI and suites pin).
+  const constantsSource = readFileSync(join(libDir, 'startup-failure-patrol-constants.mjs'), 'utf8')
+  assert.match(constantsSource, /export const DEFAULT_TRACKER_LABEL = 'workflow-failure'/)
+  assert.ok(
+    !constantsSource.includes("from './"),
+    'the constants leaf must stay import-free so nothing can cycle through it',
+  )
+  const mod = await import('../lib/startup-failure-patrol.mjs')
+  assert.equal(mod.DEFAULT_TRACKER_LABEL, 'workflow-failure')
+})

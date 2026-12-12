@@ -9,6 +9,9 @@
  * and the entry re-exports them unchanged.
  */
 
+/**
+ * Runs the Actions API will return per page (the API's maximum).
+ */
 export const PER_PAGE = 100
 
 /**
@@ -17,3 +20,14 @@ export const PER_PAGE = 100
  * workflow's own (live) coverage question, not this patrol's.
  */
 export const PATROL_EVENT = 'pull_request_target'
+
+/**
+ * The label every patrol-filed tracker carries, the default the
+ * select-tracker search and the issue-creation paths agree on. Lives
+ * in this leaf (not the entry) because the bodies module reads it at
+ * module-evaluation time as a default parameter — the one back-edge
+ * of the #25769 split's first cut, closed by moving the constant
+ * here so the split's dependency graph is acyclic as its changelog
+ * fragment claims.
+ */
+export const DEFAULT_TRACKER_LABEL = 'workflow-failure'
