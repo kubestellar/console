@@ -106,6 +106,7 @@ export {
   useCachedHelmValues,
   useCachedOperators,
   useCachedOperatorSubscriptions,
+  useCachedOperatorFramework,
   useCachedGitOpsDrifts,
   useCachedBuildpackImages,
   useCachedK8sRoles,

@@ -23,6 +23,8 @@ func (s *Server) setupGitOpsRoutes(api fiber.Router) {
 	api.Get("/gitops/operators/stream", gitopsHandlers.StreamOperators)
 	api.Get("/gitops/operator-subscriptions", gitopsHandlers.ListOperatorSubscriptions)
 	api.Get("/gitops/operator-subscriptions/stream", gitopsHandlers.StreamOperatorSubscriptions)
+	api.Get("/gitops/operator-framework", gitopsHandlers.ListOperatorFramework)
+	api.Get("/gitops/operator-framework/stream", gitopsHandlers.StreamOperatorFramework)
 	api.Get("/gitops/helm-releases/stream", gitopsHandlers.StreamHelmReleases)
 	// POST /gitops/detect-drift, /gitops/sync, /gitops/helm-rollback,
 	// /gitops/helm-uninstall, and /gitops/helm-upgrade moved to kc-agent in

@@ -16,6 +16,7 @@ const { cachedDataHooks, hookRegistry, mcpHooks, mcsHooks, mockUseDemoMode } = v
       useCachedStatefulSets: resource('statefulsets'),
       useCachedDaemonSets: resource('daemonsets'),
       useCachedCronJobs: resource('cronjobs'),
+      useCachedOperatorFramework: resource('operatorFramework'),
     },
     hookRegistry: new Map<string, (params?: Record<string, unknown>) => unknown>(),
     mcpHooks: {

@@ -148,6 +148,7 @@ import { openfeatureStatusConfig } from './openfeature-status'
 import { opencostOverviewConfig } from './opencost-overview'
 import { operatorStatusConfig } from './operator-status'
 import { operatorSubscriptionStatusConfig } from './operator-subscription-status'
+import { operatorFrameworkStatusConfig } from './operator-framework-status'
 import { overlayComparisonConfig } from './overlay-comparison'
 import { podBrothersConfig } from './pod-brothers'
 import { podCrosserConfig } from './pod-crosser'
@@ -368,6 +369,7 @@ export const CARD_CONFIGS: CardConfigRegistry = {
   opencost_overview: opencostOverviewConfig,
   operator_status: operatorStatusConfig,
   operator_subscription_status: operatorSubscriptionStatusConfig,
+  operator_framework_status: operatorFrameworkStatusConfig,
   overlay_comparison: overlayComparisonConfig,
   pod_brothers: podBrothersConfig,
   pod_crosser: podCrosserConfig,
