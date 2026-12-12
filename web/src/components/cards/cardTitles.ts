@@ -82,6 +82,7 @@ export const CARD_TITLES: Record<string, string> = {
   operator_status: 'Operator Status',
   operator_subscriptions: 'Operator Subscriptions',
   operator_subscription_status: 'Operator Subscription Status',
+  operator_framework_status: 'Operator Framework',
   crd_health: 'CRD Health',
   configmap_status: 'ConfigMap Status',
 

@@ -268,6 +268,8 @@ func TestSetupGitOpsRoutes_RegistersRepresentativeEndpoints(t *testing.T) {
 		{http.MethodGet, "/api/gitops/operators/stream"},
 		{http.MethodGet, "/api/gitops/operator-subscriptions"},
 		{http.MethodGet, "/api/gitops/operator-subscriptions/stream"},
+		{http.MethodGet, "/api/gitops/operator-framework"},
+		{http.MethodGet, "/api/gitops/operator-framework/stream"},
 		{http.MethodGet, "/api/gitops/helm-releases/stream"},
 		// Self-upgrade (still on backend)
 		{http.MethodGet, "/api/self-upgrade/status"},

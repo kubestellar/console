@@ -315,6 +315,22 @@ export interface OperatorSubscription {
   cluster?: string
 }
 
+/**
+ * One Operator Framework resource row: an OLM install plan or a catalog
+ * source (console-marketplace#1324), the two OLM kinds the operator_status
+ * and operator_subscriptions cards do not cover.
+ */
+export interface OperatorFrameworkResource {
+  kind: 'InstallPlan' | 'CatalogSource'
+  name: string
+  namespace: string
+  /** Install plan status.phase, or catalog source connection state. */
+  phase: string
+  /** Install plan spec.sourceName, or catalog source spec.image. */
+  source?: string
+  cluster?: string
+}
+
 export interface HelmRelease {
   name: string
   namespace: string

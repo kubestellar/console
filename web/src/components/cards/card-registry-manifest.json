@@ -241,6 +241,7 @@
     "openfga_status",
     "openkruise_status",
     "openyurt_status",
+    "operator_framework_status",
     "operator_status",
     "operator_subscription_status",
     "operator_subscriptions",
