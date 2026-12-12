@@ -110,7 +110,7 @@ Source of truth: `web/src/components/cards/card-registry-manifest.json` — the 
 
 | Registry | Count | File |
 |----------|-------|------|
-| Core / Cluster | 76 | `cardRegistry.core.ts` |
+| Core / Cluster | 77 | `cardRegistry.core.ts` |
 | Compliance & Security | 83 | `cardRegistry.compliance.ts` |
 | Multi-Tenancy | 8 | `cardRegistry.multiTenancy.ts` |
 | Observability | 22 | `cardRegistry.observability.ts` |
