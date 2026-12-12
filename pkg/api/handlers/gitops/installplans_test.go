@@ -1,11 +1,14 @@
 package gitops
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/url"
 	"testing"
+	"time"
 
+	"github.com/gofiber/fiber/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -260,4 +263,184 @@ fi
 	assert.Contains(t, body, "event: cluster_data")
 	assert.Contains(t, body, `"single-cs"`)
 	assert.Contains(t, body, "event: done")
+}
+
+// -----------------------------------------------------------------------------
+// Operator-framework error paths: the clusterErrors / cluster_error plumbing
+// only fires when fetchOperatorFrameworkFromCluster surfaces a both-kinds
+// failure (#7545, #7546), mirroring the sibling OLM cards.
+// -----------------------------------------------------------------------------
+
+func TestStreamOperatorFramework_AllClustersSSE_ClusterError(t *testing.T) {
+	// kubectl exits non-zero for both resource kinds, so every cluster emits
+	// a cluster_error SSE event instead of cluster_data (#7546 behaviour).
+	writeFakeKubectl(t, `#!/bin/sh
+echo "kubectl mock failure" >&2
+exit 1
+`)
+	env := setupTestEnv(t)
+	handler := NewGitOpsHandlers(nil, env.K8sClient, env.Store)
+	env.App.Get("/api/gitops/operator-framework/stream", handler.StreamOperatorFramework)
+
+	req, err := http.NewRequest(http.MethodGet, "/api/gitops/operator-framework/stream", nil)
+	require.NoError(t, err)
+	req.Host = "localhost"
+
+	resp, err := env.App.Test(req, fiberTestTimeout)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+
+	body := readSSEBody(t, resp)
+	assert.Contains(t, body, "event: connected")
+	assert.Contains(t, body, "event: cluster_error")
+	assert.Contains(t, body, "event: done")
+}
+
+func TestListOperatorFramework_ClusterErrorFanOut(t *testing.T) {
+	// Every cluster query fails: the response still returns 200 with an
+	// empty row list plus a clusterErrors entry (#7545 behaviour).
+	writeFakeKubectl(t, `#!/bin/sh
+echo "kubectl mock failure" >&2
+exit 1
+`)
+	env := setupTestEnv(t)
+	handler := NewGitOpsHandlers(nil, env.K8sClient, env.Store)
+	env.App.Get("/api/gitops/operator-framework", handler.ListOperatorFramework)
+
+	req, err := http.NewRequest(http.MethodGet, "/api/gitops/operator-framework", nil)
+	require.NoError(t, err)
+	req.Host = "localhost"
+
+	resp, err := env.App.Test(req, fiberTestTimeout)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+
+	var body struct {
+		OperatorFramework []OperatorFrameworkResource `json:"operatorFramework"`
+		ClusterErrors     []string                    `json:"clusterErrors"`
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+	assert.Empty(t, body.OperatorFramework)
+	require.NotEmpty(t, body.ClusterErrors)
+	assert.Contains(t, body.ClusterErrors[0], "failed to fetch operator framework resources")
+}
+
+func TestListOperatorFramework_SingleClusterFetchError(t *testing.T) {
+	// A failing single-cluster fetch is logged and returned as a
+	// clusterErrors entry rather than a 500.
+	writeFakeKubectl(t, `#!/bin/sh
+echo "kubectl mock failure" >&2
+exit 1
+`)
+	env := setupTestEnv(t)
+	handler := NewGitOpsHandlers(nil, env.K8sClient, env.Store)
+	env.App.Get("/api/gitops/operator-framework", handler.ListOperatorFramework)
+
+	req, err := http.NewRequest(http.MethodGet, "/api/gitops/operator-framework?cluster=test-cluster", nil)
+	require.NoError(t, err)
+	req.Host = "localhost"
+
+	resp, err := env.App.Test(req, fiberTestTimeout)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+
+	var body struct {
+		OperatorFramework []OperatorFrameworkResource `json:"operatorFramework"`
+		ClusterErrors     []string                    `json:"clusterErrors"`
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+	assert.Empty(t, body.OperatorFramework)
+	require.NotEmpty(t, body.ClusterErrors)
+}
+
+// -----------------------------------------------------------------------------
+// queryClusterRows / getOperatorFrameworkForCluster — parse and error edges
+// -----------------------------------------------------------------------------
+
+func TestQueryClusterRows_MalformedRowsSkipped(t *testing.T) {
+	// Rows with fewer than four tab-separated fields are skipped rather
+	// than parsed into partial rows; short rows and blank lines both drop.
+	writeFakeKubectl(t, `#!/bin/sh
+found_ip=0
+for arg in "$@"; do
+    if [ "$arg" = "installplans.operators.coreos.com" ]; then
+        found_ip=1
+    fi
+done
+if [ "$found_ip" -eq 1 ]; then
+    printf "install-ok\toperators\tcommunity-operators\tComplete\n"
+    printf "short-row\toperators\n"
+    printf "\n"
+    printf "   \n"
+fi
+`)
+	env := setupTestEnv(t)
+	handler := NewGitOpsHandlers(nil, env.K8sClient, env.Store)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	rows, err := handler.queryClusterRows(ctx, "test-cluster",
+		"installplans.operators.coreos.com",
+		`{range .items[*]}{.metadata.name}{"\t"}{.metadata.namespace}{"\t"}{.spec.sourceName}{"\t"}{.status.phase}{"\n"}{end}`,
+		operatorFrameworkKindInstallPlan)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "install-ok", rows[0].Name)
+	assert.Equal(t, operatorFrameworkKindInstallPlan, rows[0].Kind)
+	assert.Equal(t, "test-cluster", rows[0].Cluster)
+}
+
+func TestQueryClusterRows_EmptyOutput(t *testing.T) {
+	writeFakeKubectl(t, `#!/bin/sh
+echo ''
+`)
+	env := setupTestEnv(t)
+	handler := NewGitOpsHandlers(nil, env.K8sClient, env.Store)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	rows, err := handler.queryClusterRows(ctx, "test-cluster",
+		"catalogsources.operators.coreos.com",
+		`{range .items[*]}{.metadata.name}{"\t"}{.metadata.namespace}{"\t"}{.spec.image}{"\t"}{.status.connectionState.lastObservedState}{"\n"}{end}`,
+		operatorFrameworkKindCatalogSource)
+	require.NoError(t, err)
+	assert.Empty(t, rows)
+}
+
+func TestQueryClusterRows_KubectlFailure(t *testing.T) {
+	writeFakeKubectl(t, `#!/bin/sh
+echo "kubectl mock failure" >&2
+exit 1
+`)
+	env := setupTestEnv(t)
+	handler := NewGitOpsHandlers(nil, env.K8sClient, env.Store)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	rows, err := handler.queryClusterRows(ctx, "test-cluster",
+		"installplans.operators.coreos.com",
+		`{range .items[*]}{.metadata.name}{"\n"}{end}`,
+		operatorFrameworkKindInstallPlan)
+	require.Error(t, err)
+	assert.Empty(t, rows)
+}
+
+func TestGetOperatorFrameworkForCluster_LoggingPath(t *testing.T) {
+	// The logging (non-error-returning) wrapper swallows the fetch error
+	// and returns whatever rows the fetch produced (here: none).
+	writeFakeKubectl(t, `#!/bin/sh
+echo "kubectl mock failure" >&2
+exit 1
+`)
+	env := setupTestEnv(t)
+	handler := NewGitOpsHandlers(nil, env.K8sClient, env.Store)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	rows := handler.getOperatorFrameworkForCluster(ctx, "test-cluster")
+	assert.Empty(t, rows)
 }

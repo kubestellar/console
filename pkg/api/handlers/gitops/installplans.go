@@ -251,24 +251,31 @@ func (h *GitOpsHandlers) getOperatorFrameworkForClusterWithError(ctx context.Con
 func (h *GitOpsHandlers) fetchOperatorFrameworkFromCluster(ctx context.Context, cluster string) ([]OperatorFrameworkResource, error) {
 	resources := make([]OperatorFrameworkResource, 0)
 
-	installPlans, err := h.queryClusterRows(ctx, cluster,
+	installPlans, installPlanErr := h.queryClusterRows(ctx, cluster,
 		"installplans.operators.coreos.com",
 		`{range .items[*]}{.metadata.name}{"\t"}{.metadata.namespace}{"\t"}{.spec.sourceName}{"\t"}{.status.phase}{"\n"}{end}`,
 		operatorFrameworkKindInstallPlan)
-	if err != nil {
-		slog.Warn("[GitOps] kubectl get installplans failed", "cluster", cluster, "error", err)
+	if installPlanErr != nil {
+		slog.Warn("[GitOps] kubectl get installplans failed", "cluster", cluster, "error", installPlanErr)
 	} else {
 		resources = append(resources, installPlans...)
 	}
 
-	catalogSources, err := h.queryClusterRows(ctx, cluster,
+	catalogSources, catalogSourceErr := h.queryClusterRows(ctx, cluster,
 		"catalogsources.operators.coreos.com",
 		`{range .items[*]}{.metadata.name}{"\t"}{.metadata.namespace}{"\t"}{.spec.image}{"\t"}{.status.connectionState.lastObservedState}{"\n"}{end}`,
 		operatorFrameworkKindCatalogSource)
-	if err != nil {
-		slog.Warn("[GitOps] kubectl get catalogsources failed", "cluster", cluster, "error", err)
+	if catalogSourceErr != nil {
+		slog.Warn("[GitOps] kubectl get catalogsources failed", "cluster", cluster, "error", catalogSourceErr)
 	} else {
 		resources = append(resources, catalogSources...)
+	}
+
+	// A cluster without OLM answers both queries with a not-found error, so
+	// neither kind returned rows: report that as the cluster's error, matching
+	// the sibling OLM cards' per-cluster error surfacing (#7545, #7546).
+	if len(installPlans) == 0 && len(catalogSources) == 0 && installPlanErr != nil && catalogSourceErr != nil {
+		return resources, fmt.Errorf("operator framework query failed for both resource kinds: %w", installPlanErr)
 	}
 
 	return resources, nil

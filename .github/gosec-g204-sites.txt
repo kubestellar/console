@@ -86,7 +86,7 @@ pkg/api/handlers/gitops/argo.go:108 helm validateK8sName(cluster,release,namespa
 pkg/api/handlers/gitops/argo.go:49 helm validateK8sName(cluster,release,namespace) at handler entry
 pkg/api/handlers/gitops/handler.go:532 helm validateK8sName(cluster) at ListHelmReleases/StreamHelmReleases entry; cluster-from-kubeconfig-otherwise
 pkg/api/handlers/gitops/handler.go:633 kubectl validateK8sName(cluster) at ListKustomizations entry; cluster-from-kubeconfig-otherwise
-pkg/api/handlers/gitops/installplans.go:288 kubectl validateK8sName(cluster) at ListOperatorFramework/StreamOperatorFramework entry; cluster-from-kubeconfig-otherwise (resource/jsonpath argv elements are handler constants)
+pkg/api/handlers/gitops/installplans.go:295 kubectl validateK8sName(cluster) at ListOperatorFramework/StreamOperatorFramework entry; cluster-from-kubeconfig-otherwise (resource/jsonpath argv elements are handler constants)
 pkg/api/handlers/gitops/operators.go:434 kubectl validateK8sName(cluster) at ListOperators/StreamOperators entry; cluster-from-kubeconfig-otherwise
 pkg/api/handlers/gitops/subscriptions.go:246 kubectl validateK8sName(cluster) at subscriptions entry; cluster-from-kubeconfig-otherwise
 pkg/api/handlers/proxy/youtube.go:233 yt-dlp const-argv (playlistID is a repo constant; URL built by fmt)
