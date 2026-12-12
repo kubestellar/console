@@ -54,9 +54,9 @@ export function CoreDNSStatus({ config }: CoreDNSStatusProps) {
   if (showSkeleton) {
     return (
       <div className="h-full flex flex-col min-h-card gap-3">
-        <div className="grid grid-cols-2 @md:grid-cols-3 gap-2">
+        <StatGrid cols={3} gap={2}>
           {[1, 2, 3].map(i => <Skeleton key={i} variant="rounded" height={52} />)}
-        </div>
+        </StatGrid>
         <Skeleton variant="rounded" height={64} />
         <Skeleton variant="rounded" height={64} />
       </div>

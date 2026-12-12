@@ -4,6 +4,7 @@ import {
   RefreshCw, ChevronDown, ChevronRight,
   Box, Activity } from 'lucide-react'
 import { Skeleton } from '../../ui/Skeleton'
+import { StatGrid } from '../../ui/StatGrid'
 import { useClusters } from '../../../hooks/useMCP'
 import { useCachedPodIssues, useCachedDeploymentIssues } from '../../../hooks/useCachedData'
 import { useGlobalFilters } from '../../../hooks/useGlobalFilters'
@@ -206,11 +207,11 @@ export function ClusterHealthMonitor({ config: _config }: ClusterHealthMonitorPr
     return (
       <div className="space-y-3">
         <Skeleton variant="text" width={160} height={20} />
-        <div className="grid grid-cols-2 @md:grid-cols-3 gap-2">
+        <StatGrid cols={3} gap={2}>
           {Array.from({ length: 3 }).map((_, i) => (
             <Skeleton key={i} variant="rounded" height={48} />
           ))}
-        </div>
+        </StatGrid>
         <Skeleton variant="rounded" height={40} />
         <Skeleton variant="rounded" height={40} />
       </div>
@@ -238,7 +239,7 @@ export function ClusterHealthMonitor({ config: _config }: ClusterHealthMonitorPr
       </div>
 
       {/* Stats grid */}
-      <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 mb-3">
+      <StatGrid cols={3} gap={2} className="mb-3">
         <div className="rounded-md bg-card/50 border border-border p-2 text-center">
           <p className="text-lg font-semibold text-foreground">{stats.totalNodes}</p>
           <p className="text-2xs text-muted-foreground">{t('common:common.nodes')}</p>
@@ -251,7 +252,7 @@ export function ClusterHealthMonitor({ config: _config }: ClusterHealthMonitorPr
           <p className="text-lg font-semibold text-orange-400">{stats.totalDeployIssues}</p>
           <p className="text-2xs text-muted-foreground">Deploy Issues</p>
         </div>
-      </div>
+      </StatGrid>
 
       {/* Cluster list */}
       <div className="flex-1 overflow-y-auto space-y-0.5">

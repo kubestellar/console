@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { ProgressRing } from '../../ui/ProgressRing'
 import { CardSearchInput } from '../../../lib/cards/CardComponents'
+import { StatGrid } from '../../ui/StatGrid'
 import { useCardLoadingState } from '../CardDataContext'
 import { useTranslation } from 'react-i18next'
 import { DynamicCardErrorBoundary } from '../DynamicCardErrorBoundary'
@@ -196,11 +197,11 @@ function IntotoSupplyChainInternal({ config: _config }: IntotoSupplyChainProps) 
       {isLoading && !hasData && (
         <div className="space-y-3 animate-pulse">
           <div className="h-10 bg-secondary/50 rounded-lg" />
-          <div className="grid grid-cols-2 @md:grid-cols-3 gap-2">
+          <StatGrid cols={3} gap={2}>
             <div className="h-12 bg-secondary/50 rounded-lg" />
             <div className="h-12 bg-secondary/50 rounded-lg" />
             <div className="h-12 bg-secondary/50 rounded-lg" />
-          </div>
+          </StatGrid>
           <div className="h-8 bg-secondary/50 rounded-lg" />
           <div className="space-y-2">
             <div className="h-16 bg-secondary/50 rounded-lg" />
@@ -298,7 +299,7 @@ function IntotoSupplyChainInternal({ config: _config }: IntotoSupplyChainProps) 
       )}
 
       {/* Stats */}
-      <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 mb-3">
+      <StatGrid cols={3} gap={2} className="mb-3">
         <div className="p-2 rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-center">
           <p className="text-2xs text-cyan-400">{t('intoto_supply_chain.statsLayouts')}</p>
           <p className="text-lg font-bold text-foreground">{stats.totalLayouts}</p>
@@ -311,7 +312,7 @@ function IntotoSupplyChainInternal({ config: _config }: IntotoSupplyChainProps) 
           <p className="text-2xs text-red-400">{t('intoto_supply_chain.statsFailed')}</p>
           <p className="text-lg font-bold text-foreground">{stats.failedSteps}</p>
         </div>
-      </div>
+      </StatGrid>
 
       {/* Local Search */}
       <CardSearchInput

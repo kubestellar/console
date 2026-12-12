@@ -31,6 +31,7 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { MetricTile } from '../../../lib/cards/CardComponents'
 import { Skeleton, SkeletonList, SkeletonStats } from '../../ui/Skeleton'
+import { StatGrid } from '../../ui/StatGrid'
 import { useCachedOpenfeature } from '../../../hooks/useCachedOpenfeature'
 import { useReportCardDataState } from '../CardDataContext'
 import type {
@@ -262,7 +263,7 @@ export function OpenFeatureStatus() {
       </div>
 
       {/* Summary tiles */}
-      <div className="grid grid-cols-2 @md:grid-cols-3 gap-2">
+      <StatGrid cols={3} gap={2}>
         <MetricTile
           label={t('openFeature.providers', 'Providers')}
           value={`${providers.length}`}
@@ -291,7 +292,7 @@ export function OpenFeatureStatus() {
           }
           icon={<Activity className="w-4 h-4 text-cyan-400" />}
         />
-      </div>
+      </StatGrid>
 
       {/* Error rate warning */}
       {data.featureFlags.total > 0 &&

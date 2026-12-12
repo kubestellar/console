@@ -5,6 +5,7 @@
 import { Shield, FileText, Activity, Lock, CheckCircle2, XCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useCardLoadingState } from '../CardDataContext'
+import { StatGrid } from '../../ui/StatGrid'
 import { ScoreRing, CardShell, MiniStat } from './shared'
 import { useSummaryData } from './useSummaryData'
 
@@ -73,11 +74,11 @@ export function GxPCard() {
               : <XCircle className="w-4 h-4 text-red-400" />}
             <span className="text-sm text-muted-foreground">Hash Chain {data.chain_integrity ? 'Intact' : 'Broken'}</span>
           </div>
-          <div className="grid grid-cols-2 @md:grid-cols-3 gap-2">
+          <StatGrid cols={3} gap={2}>
             <MiniStat label="Records" value={Number(data.total_records ?? 0)} />
             <MiniStat label="Signatures" value={Number(data.total_signatures ?? 0)} />
             <MiniStat label="Pending" value={Number(data.pending_signatures ?? 0)} color="text-yellow-400" />
-          </div>
+          </StatGrid>
         </div>
       )}
     </CardShell>

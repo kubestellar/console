@@ -13,6 +13,7 @@ import { Acronym } from './shared/PortalTooltip'
 import { useTranslation } from 'react-i18next'
 import { UI_FEEDBACK_TIMEOUT_MS } from '../../../lib/constants/network'
 import { copyToClipboard } from '../../../lib/clipboard'
+import { StatGrid } from '../../ui/StatGrid'
 import { clickableCardKeyboardProps } from '../../../lib/cards/clickableCardKeyboardProps'
 
 const CATEGORY_ICONS = {
@@ -273,7 +274,7 @@ ${Object.entries(params).map(([k, v]) => `    ${k}: ${v}`).join('\n')}`
             </div>
 
             {/* Expected impact */}
-            <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 mb-4">
+            <StatGrid cols={3} gap={2} className="mb-4">
               <div className="bg-green-500/10 border border-green-500/20 rounded-lg p-2 text-center">
                 <div className="text-xs text-muted-foreground"><Acronym term="TTFT" /> Improvement</div>
                 <div className="text-lg font-bold text-green-400">
@@ -299,7 +300,7 @@ ${Object.entries(params).map(([k, v]) => `    ${k}: ${v}`).join('\n')}`
                   {selectedPreset.expectedImpact.costChange}%
                 </div>
               </div>
-            </div>
+            </StatGrid>
 
             {/* Config export */}
             <div className="bg-background rounded-lg p-3 border border-border">

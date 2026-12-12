@@ -27,6 +27,7 @@ import { usePipelinePulse, usePipelineMatrix, type Conclusion } from '../../../h
 import { usePipelineFilter } from './PipelineFilterContext'
 import { formatTimeAgo } from '../../../lib/formatters'
 import { sanitizeUrl } from '../../../lib/utils/sanitizeUrl'
+import { StatGrid } from '../../ui/StatGrid'
 import { usePipelineData } from './PipelineDataContext'
 import { RepoSubtitle } from './RepoSubtitle'
 import { EmbedButton } from './EmbedButton'
@@ -154,7 +155,7 @@ export function NightlyReleasePulse() {
           )}
         </div>
 
-        <div className="grid grid-cols-2 @md:grid-cols-3 gap-2">
+        <StatGrid cols={3} gap={2}>
           <div className="rounded-lg bg-secondary/30 px-3 py-2">
             <div className="text-xs text-muted-foreground">Streak</div>
             <div className={cn('text-sm font-medium mt-0.5',
@@ -170,7 +171,7 @@ export function NightlyReleasePulse() {
             <div className="text-xs text-muted-foreground">Overall</div>
             <div className="mt-0.5"><TrendIndicator passRate={overallPassRate} trend={overallTrend} /></div>
           </div>
-        </div>
+        </StatGrid>
 
         <div className="flex-1 min-h-0 overflow-auto">
           {workflows.length === 0 ? (

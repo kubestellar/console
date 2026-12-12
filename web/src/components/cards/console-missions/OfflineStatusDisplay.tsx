@@ -1,5 +1,6 @@
 import { Info, RefreshCw, Sparkles, TrendingUp } from 'lucide-react'
 import { cn } from '../../../lib/cn'
+import { StatGrid } from '../../ui/StatGrid'
 import type { TFunction } from 'i18next'
 
 interface OfflineStatusDisplayProps {
@@ -44,7 +45,7 @@ export function OfflineStatusDisplay({
   t,
 }: OfflineStatusDisplayProps) {
   return (
-    <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 mb-4" data-demo={isDemoData || undefined}>
+    <StatGrid cols={3} gap={2} className="mb-4" data-demo={isDemoData || undefined}>
       <div
         role={firstCurrentIssueCluster ? 'button' : undefined}
         tabIndex={firstCurrentIssueCluster ? 0 : undefined}
@@ -136,6 +137,6 @@ ${aiEnabled ? '\nClick to run AI analysis now' : ''}`}
           <Info className="w-3 h-3 opacity-60" />
         </div>
       </div>
-    </div>
+    </StatGrid>
   )
 }
