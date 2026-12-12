@@ -30,6 +30,7 @@ import {
   formatHours,
   extractHomebrewRows,
   writeHomebrewSection,
+  collectHomebrewInstalls,
 } from '../collect-adoption-metrics.mjs'
 
 // ── medianHours / formatHours ───────────────────────────────────────────────
@@ -495,4 +496,62 @@ test('writeHomebrewSection throws on a partial snapshot rather than rendering a 
     '365d': { 'kubestellar/tap/kc-agent': 20, 'kubestellar/tap/kubestellar-ops': 5, 'kubestellar/tap/kubestellar-deploy': 4 },
   }
   assert.throws(() => writeHomebrewSection(homebrewDoc, partial), /missing a 90d count/)
+})
+
+test('collectHomebrewInstalls keys are tap-qualified so writeHomebrewSection can render them', async () => {
+  // The #25749 dry-run catch: the collector stored bare formula keys
+  // (`kc-agent`) while writeHomebrewSection looks rows up by the
+  // tap-qualified name (`kubestellar/tap/kc-agent`), so the first live
+  // run of the workflow step threw "missing a 30d count" at the render.
+  // The unit fixtures all hand writeHomebrewSection qualified keys, so
+  // only a round-trip through the real collector exposes the shape.
+  // This test stubs global fetch with formulae.brew.sh-shaped payloads
+  // (items array, string counts, unrelated formulas interleaved) and
+  // feeds the collected snapshot straight into the renderer.
+  const windowPayload = (extra = []) => ({
+    category: 'formula_install',
+    items: [
+      { number: 1, formula: 'ca-certificates', count: '517,108', percent: '2' },
+      { number: 2, formula: 'kubestellar/tap/kc-agent', count: '119', percent: '0' },
+      ...extra,
+    ],
+  })
+  const payloads = {
+    '30d': windowPayload([
+      { number: 3, formula: 'kubestellar/tap/kubestellar-ops', count: '9', percent: '0' },
+      { number: 4, formula: 'kubestellar/tap/kubestellar-deploy', count: '8', percent: '0' },
+    ]),
+    '90d': windowPayload([
+      { number: 3, formula: 'kubestellar/tap/kubestellar-ops', count: '10', percent: '0' },
+      { number: 4, formula: 'kubestellar/tap/kubestellar-deploy', count: '10', percent: '0' },
+    ]),
+    '365d': windowPayload([
+      { number: 3, formula: 'kubestellar/tap/kubestellar-ops', count: '48', percent: '0' },
+      { number: 4, formula: 'kubestellar/tap/kubestellar-deploy', count: '43', percent: '0' },
+      { number: 5, formula: 'kubestellar/tap/kkc-agent', count: '11', percent: '0' },
+    ]),
+  }
+  const realFetch = globalThis.fetch
+  const requested = []
+  globalThis.fetch = async (url) => {
+    requested.push(String(url))
+    const window = String(url).match(/(30d|90d|365d)\.json$/)?.[1]
+    return { ok: true, status: 200, json: async () => payloads[window] }
+  }
+  try {
+    const perWindow = await collectHomebrewInstalls()
+    // The renderer is the assertion: it throws "missing a <window>
+    // count for <formula>" unless every key it looks up exists.
+    const { text, changed } = writeHomebrewSection(homebrewDoc, perWindow)
+    assert.ok(changed)
+    assert.ok(text.includes('| `kubestellar/tap/kc-agent` | 119 | 119 | 119 |'))
+    assert.ok(text.includes('| `kubestellar/tap/kubestellar-ops` | 9 | 10 | 48 |'))
+    assert.ok(text.includes('| `kubestellar/tap/kubestellar-deploy` | 8 | 10 | 43 |'))
+    // The dead name rides along under its own qualified key.
+    assert.ok(text.includes('`kubestellar/tap/kkc-agent` 11'))
+    // All three windows were fetched exactly once each.
+    assert.equal(new Set(requested).size, 3)
+  } finally {
+    globalThis.fetch = realFetch
+  }
 })

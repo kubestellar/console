@@ -333,7 +333,7 @@ export function extractHomebrewRows(items, tapPrefix = HOMEBREW_TAP_PREFIX) {
  *  Honest failure handling mirrors collectDockerHubPulls: a non-2xx fails
  *  the run; a live formula missing from a window reports 0 only when the
  *  window's array was fetched successfully. */
-async function collectHomebrewInstalls() {
+export async function collectHomebrewInstalls() {
   const perWindow = {}
   for (const window of HOMEBREW_WINDOWS) {
     const body = await fetchJson(`${HOMEBREW_ANALYTICS_BASE}${window}.json`, {
@@ -346,7 +346,15 @@ async function collectHomebrewInstalls() {
     const rows = extractHomebrewRows(items)
     perWindow[window] = {}
     for (const formula of HOMEBREW_FORMULAS) {
-      perWindow[window][formula] = rows.get(`${HOMEBREW_TAP_PREFIX}${formula}`) ?? 0
+      // Store tap-qualified keys: writeHomebrewSection's cell lookup and
+      // the dead-name footnote both address rows by the qualified name
+      // (`kubestellar/tap/kc-agent`), so a bare `kc-agent` key here makes
+      // the renderer throw "missing a <window> count" on the first live
+      // run - exactly what the dry-run of the workflow step this file
+      // feeds (#25749) caught before landing (the unit fixtures use
+      // qualified keys, so the suite could not see the mismatch).
+      perWindow[window][`${HOMEBREW_TAP_PREFIX}${formula}`] =
+        rows.get(`${HOMEBREW_TAP_PREFIX}${formula}`) ?? 0
     }
     // Dead names: any tap-qualified row that is not a live formula. Only
     // meaningful on the longest window; recorded whenever they appear.
