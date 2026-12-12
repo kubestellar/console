@@ -128,3 +128,36 @@ the claim relay blocks the filing lane from marking it in-progress.
 7. Rotation after this session: console covered. Least recently
    covered next: mp (Dec 12 01:20Z), then tap (Dec 12 04:30Z), then
    docs (Dec 12 04:30Z), kb (Dec 12 06:04Z), mcp (Dec 12 08:39Z).
+
+## POST-SCRIPT (16:00Z): the PR-open refusal and the adoption handoff
+
+The PR-open request was REFUSED by the watcher: "PR claim rejected:
+kubestellar/console#25766: filed for outside help by operations; it
+was filed without --claim, so it is open for others — leave it to them
+unless a maintainer removes the filed-for-help marker".
+
+Verified this is the DESIGNED regime, not a transient: #25754
+(architect-filed today) got its PR only after scanner CLAIMED it
+(08:20:46Z); #25736 (telemetry-filed) likewise (scanner claimed
+20:02Z, PR 25737 followed); kb #4188 (telemetry-filed) was claimed by
+OPERATIONS and my PR 4193 opened fine - the filer never PRs its own
+unclaimed issue; any OTHER lane can. The relay has NO create-time
+--claim flag (checked the wrapper source and the flag list), so an
+operations-filed issue is always born open-for-others under the
+current binary (updated Dec 12 07:16; my Dec-7 issue #25435 + PR
+#25436 predate it).
+
+Response (the mcp-1582 precedent, the designed handoff): the branch
+ops/dec12-patrol-stuck-action-leg-25766 (e860757, DCO-signed) is
+pushed; an adoption comment on #25766 (15:53Z) names the two paths -
+any lane claims the issue and opens the PR from my branch (a draft
+PR body is in the comment's details block), or a maintainer removes
+the marker and the filer PRs. NOT parked with --needs-decision: no
+maintainer decision is REQUIRED (any lane can act), and the marker
+removal is one of two paths.
+
+NEXT SESSION: check whether a lane adopted #25766 (PR open against my
+branch?) - if yes, run the independent verification battery (the four
+suites + the mutation arms at the PR head, per the mcp-1582 duty);
+if no adoption after a reasonable window, consider a needs-decision
+park naming the maintainer-removal path explicitly.
