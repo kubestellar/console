@@ -1,1 +1,0 @@
-- Fixed every false positive in the Auto-QA color-consistency scan's wrong-success/wrong-error checks (#25715): ternaries and status mappings that legitimately put the success and failure colors on one line (healthy ? green : red) no longer file findings; a regression suite pins the corrected behaviour in build-gate.
