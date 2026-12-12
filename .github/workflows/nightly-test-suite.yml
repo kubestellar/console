@@ -296,8 +296,16 @@ jobs:
         if: always() && steps.tests.outputs.failed != '0' && steps.tests.outputs.failed != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
           RESULT_FILE: ${{ steps.tests.outputs.result_file }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # select-tracker reads SEARCH_TITLE and LABEL via requireEnv
+          # (issue #25754, the #25598 ruling's remainder): the open
+          # issue dedup inside the per-suite loop below rebinds
+          # SEARCH_TITLE per iteration (the suite name is the run's
+          # own output, and the title crosses via env.SEARCH_TITLE
+          # per the #13720 injection hardening).
+          LABEL: 'nightly-regression'
         run: |
           # Ensure labels exist
           gh label create "nightly-regression" --color "B60205" \
@@ -314,11 +322,17 @@ jobs:
           for suite in $FAILING_SUITES; do
             ISSUE_TITLE="Nightly regression: ${suite}"
 
-            # Check for existing open issue
-            EXISTING=$(gh issue list --state open \
-              --label "nightly-regression" \
-              --search "in:title \"${ISSUE_TITLE}\"" \
-              --json number --jq '.[0].number // empty')
+            # Check for existing open issue: the tested select-tracker
+            # mode (issue #25754) instead of the inline
+            # search-then-reduce paste - a multi-match reduces to the
+            # oldest open tracker with a warning instead of
+            # `.[0].number` on an unsorted list, a dead query exits 1
+            # instead of reading as no-open-issue, and the per-suite
+            # title crosses via env.SEARCH_TITLE (the #13720
+            # injection hardening), not an unescaped jq
+            # interpolation.
+            export SEARCH_TITLE="$ISSUE_TITLE"
+            EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
 
             if [ -n "$EXISTING" ]; then
               echo "Issue #${EXISTING} already open for ${suite} — adding comment"
@@ -327,7 +341,13 @@ jobs:
             fi
 
             # Check for recently-closed issue (within dedup window) to avoid
-            # creating duplicate issues for the same recurring regression
+            # creating duplicate issues for the same recurring regression.
+            # Accepted divergence (issue #25754): the closed-state +
+            # closed-after window query is a second query shape the
+            # select-tracker mode does not carry (it selects open
+            # trackers only, by design - a closed tracker is the
+            # reopen decision, not the dedup selection); the reason is
+            # recorded here rather than in the mode.
             RECENT_CLOSED=$(gh issue list --state closed \
               --label "nightly-regression" \
               --search "in:title \"${ISSUE_TITLE}\" closed:>${DEDUP_CUTOFF}" \
