@@ -73,12 +73,28 @@ describe('Metal3Status', () => {
     })
     render(<Metal3Status />)
     expect(screen.getByText('metal3.notDetected')).toBeInTheDocument()
+    expect(screen.getByText('metal3.notDetectedHint')).toBeInTheDocument()
+  })
+
+  it('shows the fetch error state when the live fetch failed with no data', () => {
+    mockUseCachedMetal3Status.mockReturnValue({
+      data: { status: 'NotInstalled', hosts: [] },
+      isLoading: false,
+      isRefreshing: false,
+      isDemoFallback: false,
+      isFailed: true,
+      consecutiveFailures: 2,
+      lastRefresh: Date.now(),
+    })
+    render(<Metal3Status />)
+    expect(screen.getByText('metal3.fetchError')).toBeInTheDocument()
+    expect(screen.queryByText('metal3.notDetected')).not.toBeInTheDocument()
   })
 
   it('renders provisioning state badges', () => {
     render(<Metal3Status />)
-    // The mocked t() returns the key (or the raw state string it was given
-    // as its default value), so the badges carry the lowercase state.
+    // The badge renders t(`metal3.state_${state}`, state); the i18n mock
+    // returns the fallback, which is the raw state string.
     expect(screen.getByText('provisioned')).toBeInTheDocument()
     expect(screen.getByText('available')).toBeInTheDocument()
   })

@@ -27,10 +27,11 @@ import type { KubeflowStatus as KubeflowStatusData } from '../../../../types/kub
 const HEALTHY_DATA: KubeflowStatusData = {
   status: 'Healthy',
   runs: [
-    { name: 'training-run-1', namespace: 'kubeflow', status: 'Succeeded' },
+    // Live data carries the Ready/Succeeded condition status vocabulary.
+    { name: 'training-run-1', namespace: 'kubeflow', status: 'True' },
     { name: 'training-run-2', namespace: 'kubeflow', status: 'Running' },
   ],
-  notebooks: [{ name: 'jupyter-user-1', namespace: 'kubeflow', status: 'Running' }],
+  notebooks: [{ name: 'jupyter-user-1', namespace: 'kubeflow', status: 'True' }],
   experiments: 4,
 }
 
@@ -81,6 +82,37 @@ describe('KubeflowStatus', () => {
     })
     render(<KubeflowStatus />)
     expect(screen.getByText('kubeflow.notDetected')).toBeInTheDocument()
+    expect(screen.getByText('kubeflow.notDetectedHint')).toBeInTheDocument()
+  })
+
+  it('shows the fetch error state when the live fetch failed with no data', () => {
+    mockUseCachedKubeflowStatus.mockReturnValue({
+      data: { status: 'NotInstalled', runs: [], notebooks: [], experiments: 0 },
+      isLoading: false,
+      isRefreshing: false,
+      isDemoFallback: false,
+      isFailed: true,
+      consecutiveFailures: 2,
+      lastRefresh: Date.now(),
+    })
+    render(<KubeflowStatus />)
+    expect(screen.getByText('kubeflow.fetchError')).toBeInTheDocument()
+    expect(screen.queryByText('kubeflow.notDetected')).not.toBeInTheDocument()
+  })
+
+  it('keeps showing data when a refresh fails but data exists', () => {
+    mockUseCachedKubeflowStatus.mockReturnValue({
+      data: HEALTHY_DATA,
+      isLoading: false,
+      isRefreshing: false,
+      isDemoFallback: false,
+      isFailed: true,
+      consecutiveFailures: 1,
+      lastRefresh: Date.now(),
+    })
+    render(<KubeflowStatus />)
+    expect(screen.getByText('training-run-1')).toBeInTheDocument()
+    expect(screen.queryByText('kubeflow.fetchError')).not.toBeInTheDocument()
   })
 
   it('renders demo data when in demo fallback', () => {

@@ -584,12 +584,15 @@ export const getDemoJaegerStatus = (): JaegerStatus => ({
 export const getDemoKubeflowStatus = (): KubeflowStatus => ({
   status: 'Healthy',
   runs: [
-    { name: 'training-run-1', namespace: 'kubeflow', status: 'Succeeded', cluster: 'cluster-1' },
+    // The backend reports the Ready/Succeeded condition's status string
+    // ("True"/"False") when a condition exists, with the phase as fallback,
+    // so the demo data mirrors that vocabulary.
+    { name: 'training-run-1', namespace: 'kubeflow', status: 'True', cluster: 'cluster-1' },
     { name: 'training-run-2', namespace: 'kubeflow', status: 'Running', cluster: 'cluster-1' },
-    { name: 'pipeline-eval-1', namespace: 'kubeflow', status: 'Succeeded', cluster: 'cluster-1' },
+    { name: 'pipeline-eval-1', namespace: 'kubeflow', status: 'True', cluster: 'cluster-1' },
   ],
   notebooks: [
-    { name: 'jupyter-user-1', namespace: 'kubeflow', status: 'Running', cluster: 'cluster-1' },
+    { name: 'jupyter-user-1', namespace: 'kubeflow', status: 'True', cluster: 'cluster-1' },
     { name: 'jupyter-user-2', namespace: 'kubeflow', status: 'Running', cluster: 'cluster-2' },
   ],
   experiments: 4,

@@ -231,7 +231,12 @@ func kubeflowAggregateStatus(runs []kubeflowRun, notebooks []kubeflowNotebook) s
 		return "NotInstalled"
 	}
 	for _, run := range runs {
-		if run.Status == "Failed" || run.Status == "Error" {
+		// kubeflowItemStatus reports the Ready/Succeeded condition's status
+		// string ("True"/"False") when a condition exists, and falls back to
+		// the phase ("Failed"/"Error") otherwise. A "False" Succeeded
+		// condition means the run finished without success, so it is a
+		// failure, not in-flight.
+		if run.Status == "Failed" || run.Status == "Error" || run.Status == "False" {
 			return "Unhealthy"
 		}
 	}

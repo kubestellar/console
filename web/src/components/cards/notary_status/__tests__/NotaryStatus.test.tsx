@@ -74,6 +74,22 @@ describe('NotaryStatus', () => {
     })
     render(<NotaryStatus />)
     expect(screen.getByText('notary.notDetected')).toBeInTheDocument()
+    expect(screen.getByText('notary.notDetectedHint')).toBeInTheDocument()
+  })
+
+  it('shows the fetch error state when the live fetch failed with no data', () => {
+    mockUseCachedNotaryStatus.mockReturnValue({
+      data: { status: 'NotInstalled', pods: [], signerCount: 0 },
+      isLoading: false,
+      isRefreshing: false,
+      isDemoFallback: false,
+      isFailed: true,
+      consecutiveFailures: 2,
+      lastRefresh: Date.now(),
+    })
+    render(<NotaryStatus />)
+    expect(screen.getByText('notary.fetchError')).toBeInTheDocument()
+    expect(screen.queryByText('notary.notDetected')).not.toBeInTheDocument()
   })
 
   it('renders signer count', () => {

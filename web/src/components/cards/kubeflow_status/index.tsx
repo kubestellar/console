@@ -21,6 +21,10 @@ const RUN_STATUS_ICONS: Record<string, React.ReactNode> = {
   Succeeded: <CheckCircle className="w-3.5 h-3.5 text-green-400" />,
   Failed: <XCircle className="w-3.5 h-3.5 text-red-400" />,
   Error: <XCircle className="w-3.5 h-3.5 text-red-400" />,
+  // The backend reports the Ready/Succeeded condition's status string when
+  // a condition exists, so live rows mostly carry these keys.
+  True: <CheckCircle className="w-3.5 h-3.5 text-green-400" />,
+  False: <XCircle className="w-3.5 h-3.5 text-red-400" />,
 }
 
 /**
@@ -62,9 +66,20 @@ export const KubeflowStatus: React.FC<CardComponentProps> = () => {
     )
   }
 
+  // A live fetch that failed before returning any data must read as an
+  // error, not "not detected": the hook's initial status is NotInstalled.
+  if (isFailed && !isDemoData && !hasAnyData) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center text-muted-foreground gap-2 p-4" data-demo="false">
+        <AlertTriangle className="w-6 h-6 text-red-400" />
+        <p className="text-sm text-red-400">{t('kubeflow.fetchError')}</p>
+      </div>
+    )
+  }
+
   if (data.status === 'NotInstalled' && !isDemoData) {
     return (
-      <div className="h-full flex flex-col items-center justify-center text-muted-foreground gap-2 p-4" data-demo={isDemoData ? 'true' : 'false'}>
+      <div className="h-full flex flex-col items-center justify-center text-muted-foreground gap-2 p-4" data-demo="false">
         <FlaskConical className="w-8 h-8 text-muted-foreground/40" />
         <p className="text-sm font-medium">{t('kubeflow.notDetected')}</p>
         <p className="text-xs text-center max-w-xs">{t('kubeflow.notDetectedHint')}</p>

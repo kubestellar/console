@@ -116,8 +116,10 @@ func TestServer_HandleKubeflowStatus(t *testing.T) {
 		t.Fatalf("Failed to decode response: %v", err)
 	}
 
-	if resp.Status != "Healthy" {
-		t.Errorf("Expected status Healthy, got %s", resp.Status)
+	// training-run-2 carries a Succeeded: False condition, so the aggregate
+	// must report Unhealthy, not Healthy.
+	if resp.Status != "Unhealthy" {
+		t.Errorf("Expected status Unhealthy, got %s", resp.Status)
 	}
 	if len(resp.Runs) != 2 {
 		t.Fatalf("Expected 2 runs, got %d", len(resp.Runs))
@@ -136,6 +138,9 @@ func TestKubeflowAggregateStatus(t *testing.T) {
 	}
 	if got := kubeflowAggregateStatus([]kubeflowRun{{Status: "Failed"}}, nil); got != "Unhealthy" {
 		t.Errorf("failed run = %s, want Unhealthy", got)
+	}
+	if got := kubeflowAggregateStatus([]kubeflowRun{{Status: "False"}}, nil); got != "Unhealthy" {
+		t.Errorf("run with Succeeded: False condition = %s, want Unhealthy", got)
 	}
 	if got := kubeflowAggregateStatus(nil, []kubeflowNotebook{{Status: "False"}}); got != "Degraded" {
 		t.Errorf("not-ready notebook = %s, want Degraded", got)

@@ -57,9 +57,20 @@ export const NotaryStatus: React.FC<CardComponentProps> = () => {
     )
   }
 
+  // A live fetch that failed before returning any data must read as an
+  // error, not "not detected": the hook's initial status is NotInstalled.
+  if (isFailed && !isDemoData && !hasAnyData) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center text-muted-foreground gap-2 p-4" data-demo="false">
+        <AlertTriangle className="w-6 h-6 text-red-400" />
+        <p className="text-sm text-red-400">{t('notary.fetchError')}</p>
+      </div>
+    )
+  }
+
   if (data.status === 'NotInstalled' && !isDemoData) {
     return (
-      <div className="h-full flex flex-col items-center justify-center text-muted-foreground gap-2 p-4" data-demo={isDemoData ? 'true' : 'false'}>
+      <div className="h-full flex flex-col items-center justify-center text-muted-foreground gap-2 p-4" data-demo="false">
         <ShieldCheck className="w-8 h-8 text-muted-foreground/40" />
         <p className="text-sm font-medium">{t('notary.notDetected')}</p>
         <p className="text-xs text-center max-w-xs">{t('notary.notDetectedHint')}</p>
