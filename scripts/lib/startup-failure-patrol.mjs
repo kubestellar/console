@@ -129,6 +129,17 @@ export const PATROL_EVENT = 'pull_request_target'
 export const DEFAULT_STUCK_THRESHOLD_HOURS = 6
 
 /**
+ * The default page-walk bound for the `stuck-queued-cancel` sweep
+ * (the self-heal half of the run-that-never-starts class, issue
+ * #25755, the owner-approved direction): how many pages of stuck run
+ * ids one sweep may list and cancel, at PER_PAGE ids per page. A
+ * count beyond the walk is cancelled by later patrol runs over the
+ * same window, so a partial sweep converges instead of growing
+ * without bound.
+ */
+export const DEFAULT_STUCK_CANCEL_MAX_PAGES = 10
+
+/**
  * Builds the Actions API endpoint whose `.total_count` is the
  * repository's count of runs still `queued` older than the threshold
  * (the `stuck-queued-count` mode, issue #25720, the port of
