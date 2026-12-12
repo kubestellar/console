@@ -130,15 +130,26 @@ jobs:
           LEVEL: ${{ steps.badge.outputs.level }}
           MIN: ${{ steps.badge.outputs.min_level }}
         run: |
+          # The prefix-scan pipeline below pipes `| sort -n | head -1`:
+          # under the Actions default shell (bash -e, no pipefail) a
+          # dead gh would be masked by head's exit 0, leaving the
+          # selection empty and the step green - the dead-query
+          # swallow this rewire removes (the trailing `|| echo ""` the
+          # inline shape carried could never fire for the same reason:
+          # head does not fail). pipefail makes the pipeline carry
+          # gh's failure to the step.
+          set -o pipefail
           # Dedup selection is the patrol's tested select-tracker mode
           # (issue #25754). The regression title embeds the live level
           # (L${LEVEL} of required L${MIN}), so a later drop to a
           # lower level must still dedup onto the already-open
           # tracker: the mode's SELECT_JQ compares the EXACT title, so
-          # this step selects on the current title first, and when the
-          # mode's exit is non-zero OR the selection is empty falls
-          # back to a prefix scan over the label (the mode exits 1 on
-          # a dead query, never reads it as no-open-issue).
+          # this step selects on the current title first, and falls
+          # back to a prefix scan over the label only when that
+          # selection comes back empty - a dead mode call needs no
+          # fallback because the mode exits 1 on a dead query (never
+          # reads it as no-open-issue), which under bash -e ends the
+          # step red before the fallback runs.
           CURRENT_TITLE="🔴 ACMM regression: badge dropped to L${LEVEL} (required L${MIN})"
           export SEARCH_TITLE="$CURRENT_TITLE"
           EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
@@ -154,7 +165,7 @@ jobs:
               --label "acmm-regression" \
               --json number,title \
               --jq ".[] | select(.title | startswith(env.SEARCH_TITLE_PREFIX)) | .number" \
-              | sort -n | head -1 || echo "")
+              | sort -n | head -1)
           fi
           echo "number=$EXISTING" >> "$GITHUB_OUTPUT"
 

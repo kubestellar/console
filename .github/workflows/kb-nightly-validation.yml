@@ -124,6 +124,14 @@ jobs:
           SEARCH_TITLE_PREFIX: 'KB Validation: critical gaps'
           LABEL: 'kb-gap'
         run: |
+          # The prefix-scan pipeline below pipes `| sort -n | head -1`:
+          # under the Actions default shell (bash -e, no pipefail) a
+          # dead gh would be masked by head's exit 0, leaving the
+          # selection empty and the step green - the dead-query
+          # swallow this rewire removes. pipefail makes the pipeline
+          # carry gh's failure to the step (the mode call above
+          # already does: its exit 1 reds the step).
+          set -o pipefail
           TITLE="KB Validation: critical gaps detected $(date -u +%Y-%m-%d)"
           export SEARCH_TITLE="$TITLE"
           EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
@@ -133,7 +141,8 @@ jobs:
             # second. The prefix is a fixed literal (the date never
             # crosses into jq); a dead query exits non-zero and reds
             # this step (the inline shape's unguarded `.[0].number //
-            # empty` could not distinguish a dead query from none).
+            # empty` could not distinguish a dead query from none) -
+            # pipefail above makes that true of the pipe too.
             EXISTING=$(gh issue list \
               --state open \
               --label "kb-gap" \

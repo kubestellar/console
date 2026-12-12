@@ -26,6 +26,20 @@ jobs:
           # inside the run block, exported there before the call.
           LABEL: 'gh-aw-update'
         run: |
+          # NOTE on pipefail scoping: this block carries sibling
+          # pipelines whose failure is a DESIGNED graceful path - the
+          # `gh release list ... 2>/dev/null` fetch of the latest tag
+          # (github/gh-aw is private; the token often lacks access,
+          # and the notice-and-exit-0 below is that case's contract)
+          # and the `grep -A1 "Breaking"` notes scan (no Breaking
+          # section in release notes is normal, not a failure). A
+          # block-level `set -o pipefail` would red both, so the
+          # dedup fallback below scopes pipefail to its own pipeline
+          # instead: `| sort -n | head -1` masks a dead gh under the
+          # Actions default shell (bash -e, no pipefail) exactly like
+          # the review found, and the scoped pipefail makes that one
+          # pipeline carry gh's failure to the step (the mode call
+          # above it already does: its exit 1 reds the step).
           # Extract current pinned version from actions-lock.json
           CURRENT_VERSION=$(grep -oP '"github/gh-aw-actions/setup@v\K[^"]+' .github/aw/actions-lock.json | head -1)
           if [ -z "$CURRENT_VERSION" ]; then
@@ -90,8 +104,10 @@ jobs:
             # the stable prefix before filing a second. The prefix is
             # a fixed literal (no version data), so the jq needs no
             # env crossing; a dead query here still exits non-zero
-            # and reds the step (no swallow back).
-            EXISTING=$(gh issue list \
+            # and reds the step (no swallow back) - the pipefail
+            # scoped to this pipeline makes that true of the pipe too
+            # (head's exit 0 cannot mask gh's failure).
+            EXISTING=$(set -o pipefail; gh issue list \
               --state open \
               --label "gh-aw-update" \
               --json number,title \

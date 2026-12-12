@@ -893,7 +893,6 @@ test('both nightly dedup sites invoke the tested select-tracker mode with their 
           break
         }
       }
-      const runBlock2 = lines.slice(runHeaderIdx2, runEnd2).join('\n')
       const stepBlock = lines.slice(stepHeaderIdx, runEnd2).join('\n')
       assert.ok(
         /export\s+SEARCH_TITLE\b/.test(stepBlock) || /^\s+SEARCH_TITLE:/m.test(stepBlock),
@@ -971,7 +970,6 @@ test('the nightly-llmd-guides report job checks out the repo for the mode (issue
 // divergence entry whose site later gains the mode fails the census
 // instead of living on as a stale exemption.
 test('the dedup census is closed: every gh issue list in a run block is a mode site or a recorded divergence (issue #25754)', () => {
-  const censusFiles = new Set(NIGHTLY_DEDUP_SITES.map((s) => s.file))
   const workflowDir = join(REPO_ROOT, '.github/workflows')
   const workflows = readdirSync(workflowDir).filter(
     (f) => f.endsWith('.yml') && !f.endsWith('.lock.yml'),
@@ -1087,4 +1085,109 @@ test('the acmm-level-monitor check job checks out the repo for the mode (issue #
     'the check-acmm-level job checks out the repo before invoking the mode - without the ' +
       'checkout node cannot read scripts/startup-failure-patrol.mjs (issue #25754)',
   )
+})
+
+test('the prefix-scan fallbacks run with pipefail, so a dead gh reds the step (issue #25754 review)', () => {
+  // The #25754 census removed every dead-query swallow from the mode
+  // sites, but three of them keep a RECORDED prefix-scan fallback
+  // beside the mode (the divergences above), and those fallbacks
+  // select via `gh issue list ... | sort -n | head -1`. Under the
+  // Actions default step shell (bash -e, no pipefail) a pipeline's
+  // exit status is the LAST command's, so a dead gh was masked by
+  // head's exit 0: EXISTING came back empty, the step stayed green
+  // and the create branch filed a duplicate tracker - the exact
+  // swallow class the rewiring claims to remove, surviving one layer
+  // down (verified locally: `bash -e -c 'X=$(sh -c "exit 1" |
+  // sort -n | head -1)'` returns 0, `bash -eo pipefail` returns 1).
+  // The fix is `set -o pipefail` at the top of each fallback's run
+  // block; this pin holds it in place so the pipe cannot silently
+  // regrow the swallow.
+  const FALLBACK_SITES = [
+    {
+      file: '.github/workflows/acmm-level-monitor.yml',
+      step: 'Check for existing regression issue',
+    },
+    {
+      file: '.github/workflows/kb-nightly-validation.yml',
+      step: 'File issue on failure',
+    },
+    {
+      file: '.github/workflows/nightly-gh-aw-version-check.yml',
+      step: 'Check gh-aw version currency',
+    },
+  ]
+  for (const site of FALLBACK_SITES) {
+    const wf = readFileSync(join(REPO_ROOT, site.file), 'utf8')
+    const lines = wf.split('\n')
+    const stepHeaderIdx = lines.findIndex((l) => l.includes(`name: ${site.step}`))
+    assert.ok(
+      stepHeaderIdx >= 0,
+      `${site.file}: no step named "${site.step}" - the fallback site moved or was renamed ` +
+        '(issue #25754 review; update the fallback-site list)',
+    )
+    // The run block owning the step: the next `run: |` header at or
+    // after the step header, ending where the step's indentation
+    // class resumes (the same walk the census test uses).
+    const runHeaderIdx = lines.findIndex(
+      (l, i) => i >= stepHeaderIdx && /^\s+run:\s*\|/.test(l),
+    )
+    assert.ok(runHeaderIdx > 0, `${site.file}: step "${site.step}" has no run block`)
+    let runEnd = lines.length
+    for (let i = runHeaderIdx + 1; i < lines.length; i += 1) {
+      const text = lines[i]
+      if (text.trim() === '') continue
+      const indent = text.length - text.trimStart().length
+      if (indent <= lines[stepHeaderIdx].length - lines[stepHeaderIdx].trimStart().length) {
+        runEnd = i
+        break
+      }
+    }
+    const runBlock = lines.slice(runHeaderIdx, runEnd).join('\n')
+    assert.ok(
+      /gh issue list/.test(runBlock),
+      `${site.file}: step "${site.step}" carries no inline gh issue list - the recorded ` +
+        'prefix-scan fallback moved or was rewired (issue #25754 review; update the ' +
+        'fallback-site list)',
+    )
+    // pipefail must guard the pipe: either a block-level `set -o
+    // pipefail` before the query, or a pipefail scoped to the query's
+    // own command substitution (the gh-aw step's block carries sibling
+    // pipelines whose failure is a DESIGNED graceful path - the
+    // private-repo notice-and-exit-0 fetch and the no-Breaking-notes
+    // grep - so a block-level set would red those; the scoped form
+    // guards exactly the dedup pipe). Either way `head`'s exit 0 can
+    // no longer mask a dead gh.
+    const codeLines = runBlock
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l !== '' && !l.startsWith('#'))
+    const pipefailLine = codeLines.find((l) => /set -o pipefail/.test(l))
+    const queryLine = codeLines.find((l) => /gh issue list/.test(l))
+    assert.ok(
+      pipefailLine !== undefined,
+      `${site.file}: the "${site.step}" step's run block pipes a gh issue list through ` +
+        '`sort -n | head -1` with no pipefail - under the Actions default shell ' +
+        '(bash -e) head masks a dead gh, the selection reads empty and the step stays ' +
+        'green, so the create branch files a duplicate tracker (issue #25754 review; ' +
+        'use a block-level `set -o pipefail` or scope it to the query pipeline)',
+    )
+    // The block-level form must precede the query; the scoped form
+    // must sit ON the query line itself.
+    assert.ok(
+      pipefailLine === queryLine || codeLines.indexOf(pipefailLine) < codeLines.indexOf(queryLine),
+      `${site.file}: the "${site.step}" step's pipefail sits after the gh issue list it ` +
+        'must guard (issue #25754 review)',
+    )
+    // The dead `|| echo ""` tail the review found on the acmm copy:
+    // it can only fire if head fails, which it cannot, so it is at
+    // best dead code and at worst reads as a swallow guard that does
+    // not exist. None of the fallbacks may carry it (comments citing
+    // the shape are fine; the CODE line is what swallows).
+    assert.ok(
+      !codeLines.some((l) => /\|\|\s*echo\s+""/.test(l)),
+      `${site.file}: the "${site.step}" step's prefix scan carries \`|| echo ""\` after ` +
+        'the pipe - head never fails, so the tail is dead code that cannot mask a dead ' +
+        'gh and only suggests the swallow is handled (issue #25754 review)',
+    )
+  }
 })
