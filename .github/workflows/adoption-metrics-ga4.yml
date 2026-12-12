@@ -60,6 +60,21 @@ jobs:
       - name: Install googleapis
         run: npm ci --ignore-scripts --prefix .github/ga4-scripts
 
+      - name: Run public-API adoption-metrics collector
+        # The public arm of #25749, ahead of the GA4 step by design: this
+        # collector's setLastUpdated() rewrites the **Last updated:** line
+        # to the single-arm form and the GA4 collector's rewrites it to the
+        # two-arm form, so public-first leaves the correct final line in
+        # one commit (the reverse order would drop the GA4 attribution).
+        # No secrets needed: its GitHub API calls ride the workflow's
+        # ambient GITHUB_TOKEN for the rate limit, and a source-API error
+        # fails the run visibly (measured-or-nothing, same contract as the
+        # GA4 step below). The --dry-run dispatch input gates both
+        # collector steps the same way.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/collect-adoption-metrics.mjs ${{ inputs.dry_run && '--dry-run' || '' }}
+
       - name: Run GA4 adoption-metrics collector
         env:
           NODE_PATH: .github/ga4-scripts/node_modules
@@ -74,8 +89,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/ADOPTION-METRICS.md
           if git diff --cached --quiet; then
-            echo "No GA4 field changes to commit"
+            echo "No adoption-metrics field changes to commit"
           else
-            git commit -s -m "docs(metrics): refresh the GA4 adoption-metrics snapshot"
+            git commit -s -m "docs(metrics): refresh the adoption-metrics snapshot (public-API and GA4 arms)"
             git push
           fi

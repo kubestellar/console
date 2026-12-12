@@ -368,26 +368,29 @@ This document should be updated:
 - **Quarterly** for community engagement and marketplace activity
 - **Before each CNCF review milestone** with a comprehensive snapshot
 
-> **Cadence status (2026-12-12):** the GA4 arm is now scheduled —
-> `.github/workflows/adoption-metrics-ga4.yml` (#25488) runs the collector
-> weekly Monday 08:17 UTC (the doc's "Last 30 days" rolling windows make a
-> weekly refresh finer-grained than the monthly target above) and commits
-> the measured rows back to this document; rows read `_TBD_` until a run
-> actually measures them. The public-API arm (`collect-adoption-metrics.mjs`)
-> still has no scheduled trigger: it has run exactly twice, both times by
-> hand and both folded into unrelated PR sessions (2026-12-05, #25276;
-> 2026-12-08, inside #25582's gate-fix PR, which is where the current
-> `Last updated` date comes from). The automation ask — one step added to
-> `adoption-metrics-ga4.yml` ahead of the GA4 step, plus the honesty-suite
-> pin for it — is tracked in
-> [#25749](https://github.com/kubestellar/console/issues/25749).
+> **Cadence status (2026-12-12):** both arms are now scheduled —
+> `.github/workflows/adoption-metrics-ga4.yml` (#25488) runs the public-API
+> collector first and the GA4 collector second, weekly Monday 08:17 UTC
+> (the doc's "Last 30 days" rolling windows make a weekly refresh
+> finer-grained than the monthly target above), committing the measured
+> rows from both arms back to this document in one commit; rows read
+> `_TBD_` until a run actually measures them. The public-API arm
+> (`collect-adoption-metrics.mjs`) had no scheduled trigger until
+> [#25749](https://github.com/kubestellar/console/issues/25749) landed its
+> step: it ran exactly twice, both times by hand and both folded into
+> unrelated PR sessions (2026-12-05, #25276; 2026-12-08, inside #25582's
+> gate-fix PR, which is where the 2026-12-08 `Last updated` date came
+> from). The step runs ahead of the GA4 step so the `Last updated` line's
+> two-arm attribution survives (the public collector's `setLastUpdated`
+> writes the single-arm form; the GA4 collector's rewrites it to the
+> two-arm form).
 
 ### Automation
 
 Where possible, metrics should be collected via automated scripts:
 - GitHub metrics: GitHub REST/GraphQL API
 - Container pulls: Docker Hub API (`/v2/repositories/{namespace}/{name}/`)
-- Public-API fields (repo counts, contributors, issue/PR velocity, Homebrew formula installs, marketplace/KB raw counts): `scripts/collect-adoption-metrics.mjs`, run by hand until #25749 lands its workflow step — the same `adoption-metrics-ga4.yml` run that refreshes the GA4 rows will run it first (the ordering keeps the `Last updated` line's two-arm attribution intact)
+- Public-API fields (repo counts, contributors, issue/PR velocity, Homebrew formula installs, marketplace/KB raw counts): `scripts/collect-adoption-metrics.mjs` — **Scheduled:** `adoption-metrics-ga4.yml` runs it first, ahead of the GA4 collector, weekly Monday 08:17 UTC and on `workflow_dispatch` (dry-run input), so the `Last updated` line keeps its two-arm attribution (#25749; previously run by hand only — twice, folded into unrelated PR sessions)
 - GA4: Google Analytics Data API (v1), querying the `ksc_*` events listed in the GA4 event columns above — implemented by `scripts/collect-adoption-metrics-ga4.mjs` (`GA4_SERVICE_ACCOUNT_KEY` + `GA4_PROPERTY_ID`, production hostname only). **Scheduled:** `adoption-metrics-ga4.yml` runs the collector weekly Monday 08:17 UTC and on `workflow_dispatch` (dry-run input), committing the refreshed rows back to this document (see the Cadence status note above and #25488)
 
 ### GA4 Event Inventory
