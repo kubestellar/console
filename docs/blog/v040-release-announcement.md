@@ -2,6 +2,16 @@
 
 > *Draft for kubestellar.io and the CNCF blog — see the v0.4.0 release at
 > [github.com/kubestellar/console/releases/tag/v0.4.0](https://github.com/kubestellar/console/releases/tag/v0.4.0).*
+>
+> **Where the release line is now (postscript, December 12, 2026):** this post
+> announces v0.4.0 and is kept as written. Since then, **v0.4.1** shipped on
+> December 6, 2026 as the latest stable release (its release notes list one
+> change: a Community section in the README), and nightly pre-releases are now
+> cut from the **v0.4.2** line. For a new install, use the latest stable tag:
+> the Helm chart and `brew install kubestellar/tap/kc-agent` below are unchanged,
+> and the quick-start script and container image are also published for v0.4.1.
+> See all releases at
+> [github.com/kubestellar/console/releases](https://github.com/kubestellar/console/releases).
 
 ---
 
