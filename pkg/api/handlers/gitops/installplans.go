@@ -31,10 +31,7 @@ type OperatorFrameworkResource struct {
 	// Source names the install plan's catalog source, or the catalog
 	// source's image registry.
 	Source string `json:"source,omitempty"`
-	// CSVNames are the cluster service versions an install plan installs,
-	// joined for display.
-	CSVNames string `json:"csvNames,omitempty"`
-	Cluster  string `json:"cluster,omitempty"`
+	Cluster string `json:"cluster,omitempty"`
 }
 
 // installPlanPerClusterTimeout bounds per-cluster OLM install plan and
@@ -246,8 +243,10 @@ func (h *GitOpsHandlers) getOperatorFrameworkForClusterWithError(ctx context.Con
 // fetchOperatorFrameworkFromCluster runs the two kubectl jsonpath queries
 // (install plans, catalog sources) and merges the parsed rows. A query
 // failure on one resource kind is logged and yields an empty list for that
-// kind, not a whole-cluster failure — mirroring how the two existing OLM
-// cards tolerate a cluster without OLM installed.
+// kind, not a whole-cluster failure. A cluster answering both queries with
+// an error (a cluster without OLM installed) is surfaced as that cluster's
+// error, matching the sibling OLM cards' per-cluster error surfacing
+// (#7545, #7546).
 func (h *GitOpsHandlers) fetchOperatorFrameworkFromCluster(ctx context.Context, cluster string) ([]OperatorFrameworkResource, error) {
 	resources := make([]OperatorFrameworkResource, 0)
 

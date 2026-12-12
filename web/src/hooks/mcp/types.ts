@@ -328,7 +328,6 @@ export interface OperatorFrameworkResource {
   phase: string
   /** Install plan spec.sourceName, or catalog source spec.image. */
   source?: string
-  csvNames?: string
   cluster?: string
 }
 
