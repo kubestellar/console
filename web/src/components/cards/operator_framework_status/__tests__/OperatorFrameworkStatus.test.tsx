@@ -65,6 +65,7 @@ vi.mock('../../../lib/cards/cardHooks', () => ({
 }))
 
 vi.mock('../../../lib/cards/CardComponents', () => ({
+  // eslint-disable-next-line no-restricted-syntax -- test mock for CardSearchInput; raw <input> never renders in the app
   CardSearchInput: () => <input data-testid="search" />,
   CardControlsRow: () => <div data-testid="controls-row" />,
   CardPaginationFooter: () => <div data-testid="pagination" />,
