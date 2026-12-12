@@ -179,6 +179,15 @@ export function OperatorFrameworkStatus({ config: _config }: OperatorFrameworkSt
           clusterIndicator={localClusterFilter.length > 0 ? {
             selectedCount: localClusterFilter.length,
             totalCount: availableClusters.length } : undefined}
+          clusterFilter={{
+            availableClusters,
+            selectedClusters: localClusterFilter,
+            onToggle: toggleClusterFilter,
+            onClear: clearClusterFilter,
+            isOpen: showClusterFilter,
+            setIsOpen: setShowClusterFilter,
+            containerRef: clusterFilterRef,
+            minClusters: 1 }}
           cardControls={{
             limit: itemsPerPage,
             onLimitChange: setItemsPerPage,

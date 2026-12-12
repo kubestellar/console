@@ -16,7 +16,7 @@ Last Verified: 2026-12-11 (source-driven recount; every number below names the f
 | Dashboard Configs | 59 (1 main + 58 dedicated) | `web/src/config/dashboards/index.ts` |
 | Named Routes (titled) | 75 | `web/src/routes/routeTitles.ts` |
 | Route Constants | 97 | `web/src/config/routes.ts` |
-| Card Types | 359 | `web/src/components/cards/card-registry-manifest.json` |
+| Card Types | 360 | `web/src/components/cards/card-registry-manifest.json` |
 | Drill-Down Views | 31 | `web/src/components/drilldown/views/` (one file per `*DrillDown` view) |
 | Drill-Down Actions | 46 | `web/src/hooks/useDrillDown.actions.ts` |
 | Cards with Drill-Down wired | 55 | non-test card files importing `useDrillDownActions` |
@@ -102,7 +102,7 @@ Notes:
 
 ---
 
-## 2. Card Types (359 Total)
+## 2. Card Types (360 Total)
 
 Source of truth: `web/src/components/cards/card-registry-manifest.json` — the checked-in, schema-versioned contract of every card type id registered in `CARD_COMPONENTS`. The full sorted list is the manifest itself; this section summarizes the registry composition.
 
@@ -119,7 +119,7 @@ Source of truth: `web/src/components/cards/card-registry-manifest.json` — the 
 | Misc | 88 | `cardRegistry.misc.ts` |
 | Quantum | 5 | `cardRegistry.quantum.ts` |
 | Descriptor cards (unique) | 5 | `cardDescriptors.registry.ts` |
-| **Total** | **359** | matches `card-registry-manifest.json` |
+| **Total** | **360** | matches `card-registry-manifest.json` |
 
 Descriptor ids `nats_status`, `cubefs_status`, `harbor_status` are counted once, under their domain registries (they are declared in both files).
 
