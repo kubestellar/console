@@ -71,6 +71,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [integrations/flux.md](integrations/flux.md) | Partner-facing integration guide for the console's Flux GitOps observability coverage (#18689). |
 | [integrations/kagent.md](integrations/kagent.md) | Partner-facing integration guide for the kagent agent-fleet card suite, the kagent.dev CRDs it reads, and code pointers. |
 | [integrations/kagenti-tool-integration.md](integrations/kagenti-tool-integration.md) | Explains Kagenti tool integration and cluster context injection. |
+| [integrations/kyverno.md](integrations/kyverno.md) | Partner-facing integration guide for the console's Kyverno policy integration: the Kyverno Policies card, detection, drill-down modal, and AI install missions. |
 | [integrations/llm-d.md](integrations/llm-d.md) | Integration guide for the llm-d inference-serving monitoring suite, data sources, and code pointers. |
 | [kagenti-deployment-guide.md](kagenti-deployment-guide.md) | Deployment guide for Kagenti controller and agent topologies. |
 | [kagenti-tools.md](kagenti-tools.md) | Overview of Kagenti tool integration and supported tooling. |
