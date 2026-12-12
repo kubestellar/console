@@ -478,6 +478,38 @@ commented on is the alarm); a red one is either a dead query on either
 leg (`status: query_error` or `stuck_status: query_error`) or the
 stuck step's own alarm exit after filing.
 
+**The record's action legs are two, one per arm (issue
+[#25766](https://github.com/kubestellar/console/issues/25766)).** The
+`action` leg names what the BURST arm's steps did (`none`, `issue`,
+`comment`, `clean_window`, `skipped`) — only they write
+`PATROL_ACTION`. The stuck arm's alarm branch (it comments on or files
+the stuck tracker and exits 1) never writes it, so until the stuck
+action leg landed, a run that filed the stuck tracker recorded
+`action: "none"` (run
+[48952130560](https://github.com/kubestellar/console/actions/runs/48952130560)
+created tracker
+[#25755](https://github.com/kubestellar/console/issues/25755) at
+2026-12-12T08:25:32Z and recorded `action:"none"` one second later —
+the same class the mcp sibling's #1573 review caught on its alert
+canary, fixed there by keying the action on every filing step's
+outcome). The record now carries `stuck_action` beside the stuck
+measurements:
+`"stuck_action":"<none|issue|comment|cancel_clean|unknown>"` — `none`
+is a MEASURED clean window, `issue`/`comment` name the alarm branch's
+filing, `cancel_clean` is reserved for the self-heal sweep's
+cleared-everything outcome ([#25765](https://github.com/kubestellar/console/pull/25765)'s
+wiring), and `unknown` means no stuck action was bound in that run's
+wiring — never `none`, the same absent-measurement polarity the other
+stuck legs carry. The script half of the binding (the record field,
+the vocabulary validation, the summary-table row) is on main; the
+workflow half — the stuck step writing `stuck_action` to
+`$GITHUB_OUTPUT` on each exit path, and the summary step binding
+`STUCK_ACTION` from it — is specced on the issue for a
+workflows-capable lane, and the recorded-state pin in
+`startup-failure-patrol.cutoff.test.mjs` holds it in both directions
+(the #25697 convention). Until that lands, every record reads
+`stuck_action: "unknown"`, the correct not-yet-measured encoding.
+
 ## Triage
 
 1. **Do not edit any workflow file in response to the burst.** The affected
