@@ -723,8 +723,11 @@ test('CLI patrol-summary: pass and burst exit 0, query_error exits 1 after emitt
   assert.equal(ok.code, 0)
   // the stuck legs ride the record as unknown when unset (no stuck
   // measurement was bound; never clean, the absent-measurement
-  // polarity) - the pre-#25732 record plus the two new legs
-  assert.match(ok.out, /PATROL_SUMMARY: \{"level":"info","status":"pass","run_count":"0","stuck_status":"unknown","stuck_run_count":"unknown","lookback_hours":26,"action":"unknown"\}/)
+  // polarity) - the pre-#25732 record plus the three stuck legs
+  // (status, count, action - the action leg is issue #25766's, which
+  // this branch's builder places after `action`, each arm's action
+  // beside the arm's own measurements in the step-summary table)
+  assert.match(ok.out, /PATROL_SUMMARY: \{"level":"info","status":"pass","run_count":"0","stuck_status":"unknown","stuck_run_count":"unknown","lookback_hours":26,"action":"unknown","stuck_action":"unknown"\}/)
 
   const burst = runCli(['patrol-summary'], {
     REPOSITORY: 'kubestellar/console',
