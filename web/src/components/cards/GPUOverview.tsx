@@ -4,6 +4,7 @@ import { useCachedGPUNodes } from '../../hooks/useCachedData'
 import { useGlobalFilters } from '../../hooks/useGlobalFilters'
 import { useDrillDownActions } from '../../hooks/useDrillDown'
 import { Skeleton } from '../ui/Skeleton'
+import { StatGrid } from '../ui/StatGrid'
 import { useCardData, commonComparators } from '../../lib/cards/cardHooks'
 import { CardControlsRow, CardSearchInput } from '../../lib/cards/CardComponents'
 import { useCardLoadingState } from './CardDataContext'
@@ -113,11 +114,11 @@ export function GPUOverview({ config: _config }: GPUOverviewProps) {
         <div className="flex justify-center mb-4">
           <Skeleton variant="circular" width={128} height={128} />
         </div>
-        <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 mb-4">
+        <StatGrid cols={3} gap={2} className="mb-4">
           {[1, 2, 3].map(i => (
             <Skeleton key={i} variant="rounded" height={50} />
           ))}
-        </div>
+        </StatGrid>
       </div>
     )
   }
@@ -294,7 +295,7 @@ export function GPUOverview({ config: _config }: GPUOverviewProps) {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 mb-4">
+      <StatGrid cols={3} gap={2} className="mb-4">
         <button
           type="button"
           className={`text-center ${totalGPUs > 0 ? 'cursor-pointer hover:bg-secondary/50 rounded-lg' : 'cursor-default'} transition-colors p-1`}
@@ -325,7 +326,7 @@ export function GPUOverview({ config: _config }: GPUOverviewProps) {
           <p className="text-lg font-bold text-green-400">{clusterCount}</p>
           <p className="text-xs text-muted-foreground">{t('common:common.clusters')}</p>
         </button>
-      </div>
+      </StatGrid>
 
       {/* GPU Types */}
       {sortedGpuTypes.length > 0 && (
