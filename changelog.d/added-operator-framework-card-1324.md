@@ -15,3 +15,7 @@
   (RequiresApproval / Failed / non-READY connection states), unified-card
   config, browse-catalog and card-registry-manifest entries, and English
   i18n keys.
+- Registered in `cardRegistry.core.ts` (the live core domain registry
+  that cardRegistry.index composes), not only the superseded
+  `cardRegistry.cluster.ts` split, so the card resolves at runtime and
+  passes the knip dead-code gate.
