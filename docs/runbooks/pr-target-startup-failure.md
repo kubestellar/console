@@ -500,15 +500,15 @@ filing, `cancel_clean` is reserved for the self-heal sweep's
 cleared-everything outcome ([#25765](https://github.com/kubestellar/console/pull/25765)'s
 wiring), and `unknown` means no stuck action was bound in that run's
 wiring — never `none`, the same absent-measurement polarity the other
-stuck legs carry. The script half of the binding (the record field,
-the vocabulary validation, the summary-table row) is on main; the
-workflow half — the stuck step writing `stuck_action` to
-`$GITHUB_OUTPUT` on each exit path, and the summary step binding
-`STUCK_ACTION` from it — is specced on the issue for a
-workflows-capable lane, and the recorded-state pin in
-`startup-failure-patrol.cutoff.test.mjs` holds it in both directions
-(the #25697 convention). Until that lands, every record reads
-`stuck_action: "unknown"`, the correct not-yet-measured encoding.
+stuck legs carry. The binding is wired end to end: the stuck step
+writes `stuck_action` to `$GITHUB_OUTPUT` on each of its exit paths
+(`none` on the measured-clean branch, `comment`/`issue` on the alarm
+branch's two filings, each before the exit 1 so the summary step
+reads it), and the summary step binds `STUCK_ACTION` from it, with
+the recorded-state pin in `startup-failure-patrol.cutoff.test.mjs`
+holding both directions (the #25697 convention). Only a dead stuck
+query, which exits the step before any output, leaves the leg at
+`stuck_action: "unknown"` — the correct not-measured encoding.
 
 ## Triage
 

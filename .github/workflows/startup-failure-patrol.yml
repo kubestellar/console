@@ -290,6 +290,13 @@ jobs:
             echo "status=$STUCK_ST"
           } >> "$GITHUB_OUTPUT"
           if [ "$COUNT" -eq 0 ]; then
+            # The stuck window is measured-clean, so the stuck arm did
+            # nothing about it - a MEASURED did-nothing (the leg's
+            # 'none' vocabulary word, issue #25766), never an absent
+            # measurement. Written on this exit path too so the
+            # summary step's STUCK_ACTION binding reads a value on
+            # every non-error path.
+            echo "stuck_action=none" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # Dedup onto one stable title so a multi-day zombie comments
@@ -301,8 +308,17 @@ jobs:
           EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
           BODY="A workflow run has been \`queued\` with zero jobs for longer than the stuck threshold (${COUNT} run(s) currently match). A run that never starts has no conclusion, so no failure-based alert can see it; on a PR-gating workflow this silently blocks the merge. Find and cancel the run(s): \`gh api \"repos/$REPOSITORY/actions/runs?status=queued&per_page=100\" --jq '.workflow_runs[] | [.id, .name, .created_at] | @tsv'\`, then \`gh api -X POST repos/$REPOSITORY/actions/runs/RUN-ID/cancel\` (a maintainer step; agents' tokens are denied the Actions write endpoints). See docs/runbooks/pr-target-startup-failure.md, 'A run that never starts (stuck queued)'. Patrol run: ${PATROL_RUN_URL}."
           if [ -n "$EXISTING" ]; then
+            # The stuck arm's action leg (issue #25766): the alarm
+            # branch's own filing is named in the record, written
+            # BEFORE the exit 1 the branch ends on so the summary
+            # step reads it - the class run 48952130560 caught (it
+            # filed #25755 and recorded action "none" one second
+            # later, because only the burst arm's steps wrote
+            # PATROL_ACTION).
+            echo "stuck_action=comment" >> "$GITHUB_OUTPUT"
             gh issue comment "$EXISTING" --repo "$REPOSITORY" --body "$BODY"
           else
+            echo "stuck_action=issue" >> "$GITHUB_OUTPUT"
             gh label create "workflow-failure" --repo "$REPOSITORY" \
               --description "Automated: a workflow-failure class the alert gates cannot see" \
               --color "d93f0b" 2>/dev/null || true
@@ -339,4 +355,16 @@ jobs:
           # own query_error vocabulary word.
           STUCK_STATUS: ${{ steps.stuck.outputs.status || 'unknown' }}
           STUCK_RUN_COUNT: ${{ steps.stuck.outputs.count || 'unknown' }}
+          # The stuck arm's action leg (issue #25766's workflow half):
+          # what the stuck step's alarm branch (or, once #25765's
+          # self-heal sweep lands, its cancel arm) did about the window
+          # the stuck legs measured. Read from the stuck step's
+          # stuck_action output when it wrote one, 'unknown' when it
+          # did not - the same absent-measurement polarity the two legs
+          # above carry (never 'none', which is the MEASURED clean
+          # window word; an absent binding must not read as a measured
+          # did-nothing). The stuck step writes the output on every
+          # non-error exit path, so only a dead stuck query leaves the
+          # 'unknown' default here.
+          STUCK_ACTION: ${{ steps.stuck.outputs.stuck_action || 'unknown' }}
         run: node scripts/startup-failure-patrol.mjs patrol-summary

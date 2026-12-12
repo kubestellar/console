@@ -854,10 +854,10 @@ test('CLI patrol-summary: an invalid STUCK_ACTION is rejected, not emitted', () 
 })
 
 test('CLI patrol-summary: STUCK_ACTION absent reads unknown, never none', () => {
-  // The absent-measurement polarity: until the workflow half binds
-  // the env (the #25736 two-half split), unset STUCK_ACTION is
-  // "unknown" - an absent binding must not read as a measured
-  // did-nothing.
+  // The absent-measurement polarity: a caller that binds no
+  // STUCK_ACTION (a by-hand run, or the wired workflow's dead-query
+  // exit path) carries "unknown" - an absent binding must not read
+  // as a measured did-nothing.
   const r = runCli(['patrol-summary'], {
     REPOSITORY: 'kubestellar/console',
     PATROL_STATUS: 'pass',
