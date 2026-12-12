@@ -20,6 +20,7 @@
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { PREFIX_TO_SECTION } from './assemble-changelog.mjs'
 
 export const REQUIRED_PREFIXES = Object.freeze([
   'web/src/',
@@ -33,7 +34,8 @@ export const EXEMPT_PATHS = Object.freeze([
   '.github/auto-qa-tuning.json',
 ])
 
-const FRAGMENT_RE = /^changelog\.d\/[a-z]+-.+\.md$/
+const VALID_PREFIXES = Object.keys(PREFIX_TO_SECTION)
+const FRAGMENT_RE = new RegExp(`^changelog\\.d\\/(${VALID_PREFIXES.join('|')})-.+\\.md$`)
 
 export function checkChangedFiles(files) {
   const normalized = files
@@ -62,7 +64,7 @@ function main(argv = process.argv.slice(2)) {
   const result = checkChangedFiles(files)
   if (!result.ok) {
     process.stderr.write(
-      `check-changelog-fragment: PR touches user-facing path(s) (${result.matchedUserFacing.slice(0, 5).join(', ')}) without a changelog.d/<category>-<slug>.md fragment (see CONTRIBUTING.md and docs/RELEASING.md)\n`,
+      `check-changelog-fragment: PR touches user-facing path(s) (${result.matchedUserFacing.slice(0, 5).join(', ')}) without a valid changelog.d/<prefix>-<slug>.md fragment (valid prefixes: ${VALID_PREFIXES.join(', ')}; see CONTRIBUTING.md and docs/RELEASING.md)\n`,
     )
     return 1
   }

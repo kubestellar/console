@@ -49,6 +49,14 @@ test('changelog.d/README.md alone does not satisfy the fragment requirement', ()
   assert.equal(res.ok, false)
 })
 
+test('unknown changelog.d prefix does not satisfy the fragment requirement', () => {
+  const res = checkChangedFiles([
+    'web/src/App.tsx',
+    'changelog.d/misc-x.md',
+  ])
+  assert.equal(res.ok, false)
+})
+
 test('passes without a fragment for exempt chore and workflow-only changes', () => {
   assert.equal(checkChangedFiles(['.github/auto-qa-tuning.json']).ok, true)
   assert.equal(checkChangedFiles(['.github/workflows/pre-merge-gate.yml']).ok, true)
