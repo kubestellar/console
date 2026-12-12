@@ -749,3 +749,43 @@ test('the summary step binds the stuck legs once the workflow half lands (record
       : 'the summary step does not yet bind STUCK_STATUS/STUCK_RUN_COUNT (the stuck-legs record PR left the workflow half to a workflows-capable lane): when that lane lands the two env lines, it must flip SUMMARY_STEP_BINDS_STUCK_LEGS to true in the same change',
   )
 })
+
+// ── 14. the stuck arm's action leg's workflow wiring (issue #25766, the
+// same #25697 recorded-state convention; this lane's token holds the
+// Workflows permission, so both halves land in one change and the
+// constant records the landed state) ────────────────────────────────
+
+test('the stuck step writes stuck_action on every exit path and the summary step binds it (issue #25766)', () => {
+  // The run that filed the stuck tracker #25755 (patrol run
+  // 48952130560) recorded action "none" because only the burst arm's
+  // steps ever write PATROL_ACTION. The stuck arm's action must reach
+  // the record on EVERY exit path: written to $GITHUB_OUTPUT beside
+  // count=/status= before any alarm branch (so it survives the exit 1
+  // that follows a filing) and bound by the summary step's env with an
+  // 'unknown' default. This pin holds the class in both directions:
+  // the constant records the landed state, and a workflow edit that
+  // drops the output writes or the env binding reds it.
+  const STUCK_STEP_WRITES_STUCK_ACTION = true
+  const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
+  const steps = wf.split(/^ {6}- /m).slice(1)
+  const stuckStep = steps.find((s) => /Check for stuck queued runs/.test(s.split('\n')[0]))
+  assert.ok(stuckStep !== undefined, 'the patrol workflow has a stuck step')
+  // the vocabulary the stuck arm's branch can take: none (clean
+  // count), cancel_clean (the sweep cleared the window), comment and
+  // issue (the tracker branches). Each is written to $GITHUB_OUTPUT,
+  // never echoed into a log only.
+  const writes = stuckStep.match(/stuck_action=/g) || []
+  assert.equal(
+    writes.length >= 4,
+    STUCK_STEP_WRITES_STUCK_ACTION,
+    'the stuck step must write stuck_action to $GITHUB_OUTPUT on each of its exit paths (none, cancel_clean, comment, issue)',
+  )
+  // and the summary step binds it from the outputs, 'unknown' default
+  const summaryStep = steps.find((s) => /Write patrol outcome record/.test(s.split('\n')[0]))
+  assert.ok(summaryStep !== undefined, 'the patrol workflow has a summary step')
+  assert.match(
+    summaryStep,
+    /STUCK_ACTION: \$\{\{ steps\.stuck\.outputs\.stuck_action \|\| 'unknown' \}\}/,
+    "the summary step must bind STUCK_ACTION from the stuck step's output with an 'unknown' default",
+  )
+})

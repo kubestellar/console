@@ -476,7 +476,7 @@ patrol in the one grep-able line a log pipeline or incident timeline
 can find. Since the stuck legs landed (issue
 [#25736](https://github.com/kubestellar/console/issues/25736)) the
 record reads
-`{"status":"<burst>","run_count":"<burst>","stuck_status":"<clean|stuck|query_error|unknown>","stuck_run_count":"<N|unknown>","lookback_hours":26,"action":"<...>"}`:
+`{"status":"<burst>","run_count":"<burst>","stuck_status":"<clean|stuck|query_error|unknown>","stuck_run_count":"<N|unknown>","lookback_hours":26,"action":"<...>","stuck_action":"<none|issue|comment|cancel_clean|unknown>"}`:
 `stuck_status: stuck` with a non-zero `stuck_run_count` marks the
 detected incident (level `info`, the same encoding a detected burst
 carries); `stuck_status: query_error` sets the record's level to
@@ -490,6 +490,23 @@ window, the same absent-measurement polarity `run_count`'s literal
 commented on is the alarm); a red one is either a dead query on either
 leg (`status: query_error` or `stuck_status: query_error`) or the
 stuck step's own alarm exit after filing.
+
+**Each arm's action is its own leg.** The record's `action` names what
+the *burst* arm's steps did (`comment`, `issue`, `clean_window`,
+`none`); it cannot name the stuck arm's filing, because only the burst
+steps write it — the run that filed the stuck tracker
+[#25755](https://github.com/kubestellar/console/issues/25755) recorded
+`action: "none"` (issue
+[#25766](https://github.com/kubestellar/console/issues/25766)).
+`stuck_action` names what the stuck arm's own branch did, with the
+vocabulary `none` (a clean count — measured and did nothing), `issue`
+(filed the tracker), `comment` (commented on it) and `cancel_clean`
+(the self-heal sweep cleared every zombie). It is written beside the
+measurements on every exit path, so it survives the alarm exit that
+follows a filing. `stuck_action: unknown` means no stuck action was
+bound in that run's wiring — never `none` — so an absent binding
+cannot read as a measured did-nothing, the same absent-measurement
+polarity the other stuck legs carry.
 
 ## Triage
 
