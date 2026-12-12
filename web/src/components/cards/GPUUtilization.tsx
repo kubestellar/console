@@ -3,6 +3,7 @@ import { TrendingUp, Clock, Server } from 'lucide-react'
 import { CardClusterFilter } from '../../lib/cards/CardComponents'
 import { useGPUTaintFilter, GPUTaintFilterControl } from './GPUTaintFilter'
 import { Skeleton, SkeletonStats } from '../ui/Skeleton'
+import { StatGrid } from '../ui/StatGrid'
 import { RefreshIndicator } from '../ui/RefreshIndicator'
 import { LazyEChart } from '../charts/LazyEChart'
 import { useClusters } from '../../hooks/useMCP'
@@ -345,7 +346,7 @@ const GPUUtilization = memo(function GPUUtilization() {
             <span className="text-sm font-bold text-foreground">{currentStats.utilization}%</span>
           </div>
         </div>
-        <div className="flex-1 grid grid-cols-2 @md:grid-cols-3 gap-2">
+        <StatGrid cols={3} gap={2} className="flex-1">
           <div className="p-2 rounded-lg bg-purple-500/10 border border-purple-500/20">
             <div className="text-xs text-purple-400 mb-1">{t('common.allocated')}</div>
             <span className="text-lg font-bold text-foreground">{currentStats.allocated}</span>
@@ -358,7 +359,7 @@ const GPUUtilization = memo(function GPUUtilization() {
             <div className="text-xs text-muted-foreground mb-1">{t('common.total')}</div>
             <span className="text-lg font-bold text-foreground">{currentStats.total}</span>
           </div>
-        </div>
+        </StatGrid>
       </div>
 
       {/* Trend Chart */}
