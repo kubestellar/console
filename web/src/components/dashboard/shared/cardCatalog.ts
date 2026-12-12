@@ -149,6 +149,7 @@ export const CARD_CATALOG = {
   ],
   'Provisioning': [
     { type: 'harbor_status', title: 'Harbor Registry', description: 'Harbor registry projects, repositories, and vulnerability scan results', visualization: 'status' },
+    { type: 'metal3_status', title: 'Metal3', description: 'Bare metal host provisioning state, BMC power, and pool health', visualization: 'status' },
   ],
   'Network': [
     { type: 'network_overview', title: 'Network Overview', description: 'Services breakdown by type and namespace', visualization: 'status' },
@@ -222,6 +223,7 @@ export const CARD_CATALOG = {
     { type: 'role_binding_status', title: 'Role Bindings', description: 'RoleBindings linking subjects to roles', visualization: 'table' },
     { type: 'process_trace', title: 'Process Traces', description: 'Live process execution tracing via Inspektor Gadget eBPF', visualization: 'table' },
     { type: 'security_audit', title: 'Security Audit', description: 'Security audit using Inspektor Gadget eBPF-based runtime analysis', visualization: 'table' },
+    { type: 'notary_status', title: 'Notary', description: 'Container image signing components and trust policy health', visualization: 'status' },
   ],
   'Live Trends': [
     { type: 'events_timeline', title: 'Events Timeline', description: 'Warning vs normal events over time with live data', visualization: 'timeseries' },
@@ -249,6 +251,7 @@ export const CARD_CATALOG = {
   ],
   'AI/ML': [
     { type: 'kserve_status', title: 'KServe', description: 'KServe InferenceService readiness, predictor replica status, canary traffic split, and serving throughput / latency', visualization: 'status' },
+    { type: 'kubeflow_status', title: 'Kubeflow', description: 'ML pipeline runs, notebook servers, and experiments', visualization: 'status' },
   ],
   'Alerting': [
     { type: 'alert_rules', title: 'Alert Rules', description: 'Manage alert rules and notification channels', visualization: 'table' },

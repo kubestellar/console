@@ -61,6 +61,11 @@ func (s *Server) registerRoutes(mux *http.ServeMux) {
 	// Cilium status — aggregated eBPF networking health across all clusters (#9400)
 	mux.HandleFunc("/cilium-status", s.handleCiliumStatus)
 
+	// CNCF ecosystem card endpoints (kubeflow/metal3/notary)
+	mux.HandleFunc("/kubeflow-status", s.handleKubeflowStatus)
+	mux.HandleFunc("/metal3-status", s.handleMetal3Status)
+	mux.HandleFunc("/notary-status", s.handleNotaryStatus)
+
 	// Jaeger status — distributed tracing health and metrics (#10243)
 	mux.HandleFunc("/jaeger-status", s.handleJaegerStatus)
 

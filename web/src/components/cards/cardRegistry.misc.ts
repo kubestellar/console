@@ -57,6 +57,9 @@ const KubeVelaStatus = safeLazy(() => import('./kubevela_status'), 'KubeVelaStat
 const Kubectl = safeLazy(() => import('./Kubectl'), 'Kubectl')
 const Kubedle = safeLazy(() => _arcadeBundle, 'Kubedle')
 const LimaStatus = safeLazy(() => import('./lima_status'), 'LimaStatus')
+const KubeflowStatus = safeLazy(() => import('./kubeflow_status'), 'KubeflowStatus')
+const Metal3Status = safeLazy(() => import('./metal3_status'), 'Metal3Status')
+const NotaryStatus = safeLazy(() => import('./notary_status'), 'NotaryStatus')
 const MaintenanceWindows = safeLazy(() => _clusterAdminBundle, 'MaintenanceWindows')
 const MatchGame = safeLazy(() => _arcadeBundle, 'MatchGame')
 const MissileCommand = safeLazy(() => _arcadeBundle, 'MissileCommand')
@@ -104,7 +107,8 @@ const WasmcloudStatus = safeLazy(() => import('./wasmcloud_status'), 'WasmcloudS
  * github_activity, iframe_embed, issue_activity_chart, karmada_status, keda_status,
  * knative_status, kserve_status, kube_bert, kube_chess, kube_doom, kube_galaga, kube_kart,
  * kube_kong, kube_man, kube_pong, kube_snake, kubectl, kubedle, kuberay_fleet, kubevela_status,
- * lima_status, maintenance_windows, match_game, missile_command, mobile_browser, network_utils,
+ * kubeflow_status, lima_status, maintenance_windows, match_game, metal3_status, missile_command, mobile_browser, network_utils,
+ * notary_status,
  * node_conditions, node_debug, node_invaders, openfeature_status, openkruise_status,
  * openyurt_status, pod_brothers, pod_crosser, pod_pitfall, pod_sweeper, predictive_health,
  * quota_heatmap, rbac_explorer, resource_imbalance_detector, restart_correlation_matrix,
@@ -173,6 +177,9 @@ const components: Record<string, CardComponent> = {
   kuberay_fleet: KubeRayFleet,
   kubevela_status: KubeVelaStatus,
   lima_status: LimaStatus,
+  kubeflow_status: KubeflowStatus,
+  metal3_status: Metal3Status,
+  notary_status: NotaryStatus,
   maintenance_windows: MaintenanceWindows,
   match_game: MatchGame,
   missile_command: MissileCommand,
@@ -228,6 +235,9 @@ export const miscCardRegistry: CardRegistryDomain = {
   ]),
   liveDataCards: new Set([
     'artifact_hub_status',
+    'kubeflow_status',
+    'metal3_status',
+    'notary_status',
     'change_timeline',
     'chaos_mesh_status',
     'cluster_changelog',
@@ -300,6 +310,9 @@ export const miscCardRegistry: CardRegistryDomain = {
     kuberay_fleet: () => import('./kuberay_fleet'),
     kubevela_status: () => import('./kubevela_status'),
     lima_status: () => import('./lima_status'),
+    kubeflow_status: () => import('./kubeflow_status'),
+    metal3_status: () => import('./metal3_status'),
+    notary_status: () => import('./notary_status'),
     maintenance_windows: () => import('./cluster-admin-bundle'),
     match_game: () => import('./arcade-bundle'),
     missile_command: () => import('./arcade-bundle'),
@@ -383,7 +396,7 @@ export const miscCardRegistry: CardRegistryDomain = {
     kubedle: 6,
     kuberay_fleet: 6,
     kubevela_status: 6,
-    lima_status: 6,
+    lima_status: 6, kubeflow_status: 6, metal3_status: 6, notary_status: 6,
     maintenance_windows: 6,
     match_game: 6,
     missile_command: 6,

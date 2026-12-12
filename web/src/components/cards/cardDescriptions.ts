@@ -206,6 +206,9 @@ export const CARD_DESCRIPTIONS: Record<string, string> = {
   fluentd_status: 'Fluentd log collector pod health, buffer status, and throughput.',
   // Lima VM
   lima_status: 'Lima VM instance status, resource usage, and configuration.',
+  kubeflow_status: 'Kubeflow ML pipeline runs, notebook servers, and experiments.',
+  metal3_status: 'Metal3 bare metal host provisioning state, BMC power, and pool health.',
+  notary_status: 'Notary container image signing components and trust policy health.',
   // OpenFeature feature-flag management
   openfeature_status: 'OpenFeature feature flags: provider status (flagd, LaunchDarkly, ...), flag definitions by type (boolean/string/number/json), and evaluation metrics.',
   // OpenKruise advanced workloads

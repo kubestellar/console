@@ -47,6 +47,9 @@ import type {
 } from '../mcp/types.workloads'
 import type { BuildpackImage } from '../mcp/buildpacks'
 import type { Workload } from '../useWorkloads'
+import type { KubeflowStatus } from '../../types/kubeflow'
+import type { Metal3Status } from '../../types/metal3'
+import type { NotaryStatus } from '../../types/notary'
 import type { CiliumStatus } from '../../types/cilium'
 import type { JaegerStatus } from '../../types/jaeger'
 
@@ -572,4 +575,48 @@ export const getDemoJaegerStatus = (): JaegerStatus => ({
     spansDroppedLastHour: 15, // Realistic small number of dropped spans
     avgQueueLength: 42,
   },
+})
+
+// ============================================================================
+// Kubeflow demo data
+// ============================================================================
+
+export const getDemoKubeflowStatus = (): KubeflowStatus => ({
+  status: 'Healthy',
+  runs: [
+    { name: 'training-run-1', namespace: 'kubeflow', status: 'Succeeded', cluster: 'cluster-1' },
+    { name: 'training-run-2', namespace: 'kubeflow', status: 'Running', cluster: 'cluster-1' },
+    { name: 'pipeline-eval-1', namespace: 'kubeflow', status: 'Succeeded', cluster: 'cluster-1' },
+  ],
+  notebooks: [
+    { name: 'jupyter-user-1', namespace: 'kubeflow', status: 'Running', cluster: 'cluster-1' },
+    { name: 'jupyter-user-2', namespace: 'kubeflow', status: 'Running', cluster: 'cluster-2' },
+  ],
+  experiments: 4,
+})
+
+// ============================================================================
+// Metal3 demo data
+// ============================================================================
+
+export const getDemoMetal3Status = (): Metal3Status => ({
+  status: 'Healthy',
+  hosts: [
+    { name: 'node-a', namespace: 'metal3', provisioningState: 'provisioned', bmcPowered: 'true', online: true, cluster: 'cluster-1' },
+    { name: 'node-b', namespace: 'metal3', provisioningState: 'available', bmcPowered: 'false', online: false, cluster: 'cluster-1' },
+    { name: 'node-c', namespace: 'metal3', provisioningState: 'provisioning', bmcPowered: 'true', online: true, cluster: 'cluster-2' },
+  ],
+})
+
+// ============================================================================
+// Notary demo data
+// ============================================================================
+
+export const getDemoNotaryStatus = (): NotaryStatus => ({
+  status: 'Healthy',
+  pods: [
+    { name: 'notary-signer-abc', namespace: 'notary', status: 'Running', ready: '2/2', component: 'signer', cluster: 'cluster-1' },
+    { name: 'notary-server-xyz', namespace: 'notary', status: 'Running', ready: '1/1', component: 'server', cluster: 'cluster-1' },
+  ],
+  signerCount: 1,
 })

@@ -21,6 +21,7 @@ import { envoyStatusConfig } from '../envoy-status'
 import { flatcarStatusConfig } from '../flatcar-status'
 import { grpcStatusConfig } from '../grpc-status'
 import { harborStatusConfig } from '../harbor-status'
+import { metal3StatusConfig } from '../metal3-status'
 import { kedaStatusConfig } from '../keda-status'
 import { keycloakStatusConfig } from '../keycloak-status'
 import { kserveStatusConfig } from '../kserve-status'
@@ -58,6 +59,7 @@ const ecosystemCards = [
   { name: 'flatcarStatus', config: flatcarStatusConfig },
   { name: 'grpcStatus', config: grpcStatusConfig },
   { name: 'harborStatus', config: harborStatusConfig },
+  { name: 'metal3Status', config: metal3StatusConfig },
   { name: 'kedaStatus', config: kedaStatusConfig },
   { name: 'keycloakStatus', config: keycloakStatusConfig },
   { name: 'kserveStatus', config: kserveStatusConfig },

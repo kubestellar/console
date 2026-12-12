@@ -69,6 +69,9 @@ import { useCachedCloudCustodian } from '../../../hooks/useCachedCloudCustodian'
 import { useCachedVitess } from '../../../hooks/useCachedVitess'
 import { useCachedWasmcloud } from '../../../hooks/useCachedWasmcloud'
 import { useCachedVolcano } from '../../../hooks/useCachedVolcano'
+import { useCachedKubeflowStatus } from '../../../hooks/useCachedKubeflowStatus'
+import { useCachedMetal3Status } from '../../../hooks/useCachedMetal3Status'
+import { useCachedNotaryStatus } from '../../../hooks/useCachedNotaryStatus'
 
 export const RESOURCE_HOOKS: Array<ResourceHookConfig & { name: string }> = [
   { name: 'useCachedPodIssues', useHook: useCachedPodIssues, dataField: 'data', arity: 'cluster+namespace', wrapRefetch: true },
@@ -136,4 +139,7 @@ export const CACHED_STATUS_HOOKS: Array<CachedStatusHookConfig & { name: string 
   { name: 'useCachedVitess', useCachedHook: useCachedVitess, dataField: 'keyspaces', loadingField: 'isLoading', errorMode: 'passthrough' },
   { name: 'useCachedWasmcloud', useCachedHook: useCachedWasmcloud, dataField: 'hosts', loadingField: 'showSkeleton', errorMode: 'message', errorMsg: 'Failed to fetch wasmCloud status', wrapRefetch: true },
   { name: 'useCachedVolcano', useCachedHook: useCachedVolcano, dataField: 'jobs', loadingField: 'showSkeleton', errorMode: 'message', errorMsg: 'Failed to fetch Volcano status', wrapRefetch: true },
+  { name: 'useCachedKubeflowStatus', useCachedHook: useCachedKubeflowStatus, dataField: 'runs', loadingField: 'isLoading', errorMode: 'isFailed', errorMsg: 'Failed to fetch Kubeflow status', wrapRefetch: true },
+  { name: 'useCachedMetal3Status', useCachedHook: useCachedMetal3Status, dataField: 'hosts', loadingField: 'isLoading', errorMode: 'isFailed', errorMsg: 'Failed to fetch Metal3 status', wrapRefetch: true },
+  { name: 'useCachedNotaryStatus', useCachedHook: useCachedNotaryStatus, dataField: 'pods', loadingField: 'isLoading', errorMode: 'isFailed', errorMsg: 'Failed to fetch Notary status', wrapRefetch: true },
 ]

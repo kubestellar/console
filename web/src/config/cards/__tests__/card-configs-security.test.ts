@@ -20,6 +20,7 @@ import { serviceAccountStatusConfig } from '../service-account-status'
 import { crossClusterPolicyComparisonConfig } from '../cross-cluster-policy-comparison'
 import { recommendedPoliciesConfig } from '../recommended-policies'
 import { fleetComplianceHeatmapConfig } from '../fleet-compliance-heatmap'
+import { notaryStatusConfig } from '../notary-status'
 
 const securityCards = [
   { name: 'securityIssues', config: securityIssuesConfig },
@@ -40,6 +41,7 @@ const securityCards = [
   { name: 'crossClusterPolicyComparison', config: crossClusterPolicyComparisonConfig },
   { name: 'recommendedPolicies', config: recommendedPoliciesConfig },
   { name: 'fleetComplianceHeatmap', config: fleetComplianceHeatmapConfig },
+  { name: 'notaryStatus', config: notaryStatusConfig },
 ]
 
 describe('Security & compliance card configs', () => {
