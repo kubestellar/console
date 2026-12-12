@@ -126,6 +126,7 @@ func (s *Server) queryNotaryCluster(ctx context.Context, contextName string) []n
 	})
 	if err != nil {
 		slog.Debug("notary: pod query failed", "cluster", sanitize.LogString(contextName), "error", err)
+		list = &corev1.PodList{}
 	}
 
 	legacyList, legacyErr := client.CoreV1().Pods("").List(ctx, metav1.ListOptions{
@@ -133,6 +134,7 @@ func (s *Server) queryNotaryCluster(ctx context.Context, contextName string) []n
 	})
 	if legacyErr != nil {
 		slog.Debug("notary: legacy pod query failed", "cluster", sanitize.LogString(contextName), "error", legacyErr)
+		legacyList = &corev1.PodList{}
 	}
 
 	seen := make(map[string]bool)
