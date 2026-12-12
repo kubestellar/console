@@ -296,6 +296,7 @@ test('buildPatrolSummaryRecord: bounded keys, run_count stays a string', () => {
     run_count: '87',
     stuck_status: 'unknown',
     stuck_run_count: 'unknown',
+    stuck_action: 'unknown',
     lookback_hours: 26,
     action: 'comment',
   })
@@ -379,6 +380,52 @@ test('PATROL_SUMMARY_ROWS renders the stuck legs beside the burst legs', () => {
   assert.ok(keys.includes('stuck_run_count'), 'stuck_run_count has no summary-table row')
   // order: the stuck legs follow the burst legs they shadow
   assert.ok(keys.indexOf('stuck_status') > keys.indexOf('status'))
+})
+
+// ── 12b. the stuck arm's action leg (issue #25766: a run whose stuck
+// alarm filed or commented on a tracker must not record action "none",
+// the class the mcp sibling's #1573 review caught on its canary) ─────────────
+
+test('buildPatrolSummaryRecord: the stuck arm action leg names what the stuck arm did', () => {
+  // Run 48952130560 (2026-12-12 08:25 UTC) created tracker #25755 at
+  // 08:25:32 and recorded action "none" at 08:25:33, because only the
+  // burst arm's steps write PATROL_ACTION. The stuck arm needs its own
+  // action leg so the record can name the filing the same run made.
+  const r = buildPatrolSummaryRecord({
+    status: 'pass',
+    runCount: '0',
+    lookbackHours: 26,
+    action: 'none',
+    stuckStatus: 'stuck',
+    stuckRunCount: '35',
+    stuckAction: 'issue',
+  })
+  assert.equal(r.stuck_action, 'issue')
+  // the burst arm's action stays its own leg (additive, not a rename):
+  // a clean burst window beside a filing stuck arm reads exactly this
+  assert.equal(r.action, 'none')
+})
+
+test('buildPatrolSummaryRecord: omitted stuck action defaults to unknown, never none', () => {
+  // The absent-measurement polarity every stuck leg carries: unset is
+  // "unknown" (no stuck action was bound in this run's wiring), never
+  // "none" (a measured did-nothing) - the same reason STUCK_STATUS
+  // defaults to unknown, never clean. Only a dead stuck query leaves
+  // this state on the wired workflow (it exits the stuck step before
+  // any output), which is the correct encoding of "not measured".
+  const r = buildPatrolSummaryRecord({ status: 'pass', runCount: '0' })
+  assert.equal(r.stuck_action, 'unknown')
+})
+
+test('PATROL_SUMMARY_ROWS renders the stuck action beside the stuck measurements', () => {
+  // A record field without a row is invisible in the summary tab; the
+  // stuck action row sits beside the stuck measurements it names, so
+  // the table reads status, count, action for the stuck window just as
+  // it already does for the burst window.
+  const keys = PATROL_SUMMARY_ROWS.map(([key]) => key)
+  assert.ok(keys.includes('stuck_action'), 'stuck_action has no summary-table row')
+  assert.ok(keys.indexOf('stuck_action') > keys.indexOf('stuck_run_count'), 'the stuck action row follows the stuck count')
+  assert.ok(keys.indexOf('stuck_action') < keys.indexOf('action'), 'the stuck arm rows precede the burst action row')
 })
 
 // ── 9. Workflow wiring (drift pins) ─────────────────────────────────────────

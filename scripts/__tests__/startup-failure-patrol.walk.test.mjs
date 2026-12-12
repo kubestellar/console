@@ -723,8 +723,9 @@ test('CLI patrol-summary: pass and burst exit 0, query_error exits 1 after emitt
   assert.equal(ok.code, 0)
   // the stuck legs ride the record as unknown when unset (no stuck
   // measurement was bound; never clean, the absent-measurement
-  // polarity) - the pre-#25732 record plus the two new legs
-  assert.match(ok.out, /PATROL_SUMMARY: \{"level":"info","status":"pass","run_count":"0","stuck_status":"unknown","stuck_run_count":"unknown","lookback_hours":26,"action":"unknown"\}/)
+  // polarity) - the pre-#25732 record plus the three stuck legs
+  // (status, count, action - the action leg is issue #25766's)
+  assert.match(ok.out, /PATROL_SUMMARY: \{"level":"info","status":"pass","run_count":"0","stuck_status":"unknown","stuck_run_count":"unknown","stuck_action":"unknown","lookback_hours":26,"action":"unknown"\}/)
 
   const burst = runCli(['patrol-summary'], {
     REPOSITORY: 'kubestellar/console',
@@ -816,6 +817,56 @@ test('CLI patrol-summary: a detected stuck window exits 0 (the incident is marke
   assert.equal(r.code, 0)
   assert.match(r.out, /"status":"pass"/)
   assert.match(r.out, /"stuck_status":"stuck"/)
+})
+
+test('CLI patrol-summary: STUCK_ACTION rides the record when set (issue #25766)', () => {
+  // The stuck arm's action leg: a run whose stuck alarm filed a
+  // tracker (run 48952130560 created #25755) must be able to record
+  // what it did, instead of the burst-only action leg reading "none"
+  // beside the filing.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    PATROL_ACTION: 'none',
+    STUCK_STATUS: 'stuck',
+    STUCK_RUN_COUNT: '35',
+    STUCK_ACTION: 'issue',
+  })
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /"stuck_action":"issue"/)
+  // the burst leg keeps its own value beside it
+  assert.match(r.out, /"action":"none"/)
+})
+
+test('CLI patrol-summary: an invalid STUCK_ACTION is rejected, not emitted', () => {
+  // The vocabulary validation PATROL_STATUS and STUCK_STATUS already
+  // carry: a typo in the workflow's env wiring must fail the step
+  // instead of emitting a record nothing can interpret.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    STUCK_ACTION: 'filed',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /invalid STUCK_ACTION 'filed'/)
+})
+
+test('CLI patrol-summary: STUCK_ACTION absent reads unknown, never none', () => {
+  // The absent-measurement polarity: a caller that binds no
+  // STUCK_ACTION (a by-hand run, or the wired workflow's dead-query
+  // exit path) carries "unknown" - an absent binding must not read
+  // as a measured did-nothing.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    STUCK_STATUS: 'stuck',
+    STUCK_RUN_COUNT: '35',
+  })
+  assert.equal(r.code, 0)
+  assert.match(r.out, /"stuck_action":"unknown"/)
 })
 
 test('CLI: unknown mode exits 1', () => {
