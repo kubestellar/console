@@ -52,4 +52,10 @@ describe('Security & compliance card configs', () => {
     expect(config.content).toBeDefined()
     expect(config.dataSource).toBeDefined()
   })
+
+  it.each(securityCards)('$name has loading and empty states', ({ config }) => {
+    expect(config.loadingState).toBeDefined()
+    expect(config.emptyState).toBeDefined()
+    expect(config.emptyState.title).toBeTruthy()
+  })
 })

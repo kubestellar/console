@@ -24,6 +24,16 @@ export const notaryStatusConfig: UnifiedCardConfig = {
     type: 'custom',
     componentName: 'NotaryStatus',
   },
+  emptyState: {
+    icon: 'ShieldCheck',
+    title: 'Notary not detected',
+    message:
+      'No Notary signing components found on connected clusters. Deploy Notary to monitor image signing and trust policies.',
+    variant: 'info',
+  },
+  loadingState: {
+    type: 'custom',
+  },
 }
 
 export default notaryStatusConfig
