@@ -169,6 +169,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # The dedup selection now runs the patrol's tested select-tracker
+      # mode (issue #25677, the #25598 port's two missed sites), so this
+      # job needs the tree - the report job never had a checkout (the
+      # inline block only needed gh), the same gap the founding site's
+      # rewiring (issue #25598) closed with this checkout step.
+      - name: Check out the repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Download all result artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -282,26 +289,31 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          # select-tracker reads SEARCH_TITLE and LABEL via requireEnv
+          # (issue #25677, the #25598 port's two missed sites): the
+          # values were inline locals TITLE/LABEL before, and the mode
+          # reads env, not locals.
+          SEARCH_TITLE: 'Nightly llm-d Guide E2E Results'
+          LABEL: 'nightly-llmd-guides'
         run: |
-          LABEL="${TRACKING_ISSUE_LABEL}"
-          TITLE="${TRACKING_ISSUE_TITLE}"
-
           # Ensure labels exist (|| true already on label create, also create hold)
-          gh label create "$LABEL" \
+          gh label create "${TRACKING_ISSUE_LABEL}" \
             --description "Nightly llm-d guide E2E results" \
             --color "5319e7" 2>/dev/null || true
           gh label create "hold" \
             --description "Hold: do not auto-close" \
             --color "e4e669" 2>/dev/null || true
 
-          # Find existing open issue
-          EXISTING=$(gh issue list \
-            --state open \
-            --label "$LABEL" \
-            --search "in:title \"${TITLE}\"" \
-            --json number,title \
-            --jq ".[] | select(.title == \"${TITLE}\") | .number" \
-            | head -1)
+          # Find existing open issue: the tested select-tracker mode
+          # (issue #25677, the #25598 ruling's last two sites) instead
+          # of the inline search-then-reduce paste - a multi-match
+          # reduces to the oldest open tracker with a warning instead
+          # of `| head -1` on an unsorted list, a dead query exits 1
+          # instead of reading as no-open-issue, and the title crosses
+          # via env.SEARCH_TITLE (the #13720 injection hardening), not
+          # an unescaped jq interpolation.
+          EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
 
           if [ -n "$EXISTING" ]; then
             echo "issue_number=$EXISTING" >> "$GITHUB_OUTPUT"
@@ -321,7 +333,7 @@ jobs:
             ISSUE_BODY+="_Results are posted as comments below, newest first._"
             # Capture URL; grep exits 1 on no match so guard with || true
             ISSUE_URL=$(gh issue create \
-              --title "$TITLE" \
+              --title "$SEARCH_TITLE" \
               --label "$LABEL" \
               --label "hold" \
               --body "$ISSUE_BODY") || true

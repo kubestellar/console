@@ -216,23 +216,28 @@ jobs:
         id: issue
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          # select-tracker reads SEARCH_TITLE and LABEL via requireEnv
+          # (issue #25677, the #25598 port's two missed sites): the
+          # values were inline locals TITLE/LABEL before, and the mode
+          # reads env, not locals.
+          SEARCH_TITLE: 'Nightly Test Suite Results'
+          LABEL: 'nightly-tests'
         run: |
-          LABEL="nightly-tests"
-          TITLE="Nightly Test Suite Results"
-
           # Ensure label exists
           gh label create "$LABEL" \
             --description "Automated nightly test suite results" \
             --color "0075ca" 2>/dev/null || true
 
-          # Find existing open issue
-          EXISTING=$(gh issue list \
-            --state open \
-            --label "$LABEL" \
-            --search "in:title \"${TITLE}\"" \
-            --json number,title \
-            --jq ".[] | select(.title == \"${TITLE}\") | .number" \
-          )
+          # Find existing open issue: the tested select-tracker mode
+          # (issue #25677, the #25598 ruling's last two sites) instead
+          # of the inline search-then-reduce paste - a multi-match
+          # reduces to the oldest open tracker with a warning instead
+          # of bare `.[0].number` on an unsorted list, a dead query
+          # exits 1 instead of reading as no-open-issue, and the title
+          # crosses via env.SEARCH_TITLE (the #13720 injection
+          # hardening), not an unescaped jq interpolation.
+          EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
 
           if [ -n "$EXISTING" ]; then
             echo "issue_number=$EXISTING" >> "$GITHUB_OUTPUT"
@@ -240,7 +245,7 @@ jobs:
           else
             # Create new tracking issue
             NEW_ISSUE=$(gh issue create \
-              --title "$TITLE" \
+              --title "$SEARCH_TITLE" \
               --label "$LABEL" \
               --body "$(cat <<'EOF'
           ## Nightly Test Suite Tracking

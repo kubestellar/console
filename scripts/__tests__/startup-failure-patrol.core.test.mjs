@@ -589,3 +589,146 @@ test('every select-tracker invocation in this workflow sits in a step whose env:
     )
   }
 })
+
+// ── 12. The #25677 port: the two nightly dedup sites invoke the mode ────────
+//
+// The accepted console-marketplace#1245 ruling (issue #25598) landed its
+// console port in #25601 + #25666 with five sites rewired to the tested
+// select-tracker mode — but the ruling's class statement still had two
+// unported instances in the nightly reporting pair, and the pair had
+// ALREADY drifted (the llm-d site piped `| head -1`, the test-suite site
+// did not), which is the exact failure mode the ruling names and the
+// exact shape that made the inline-drift gate blind to them
+// (fingerprints no longer collide once the copies differ). This pin
+// holds the port in both directions, the same class of pin the five
+// founding sites got: each nightly site must invoke the mode, and the
+// step's env: map must bind REPOSITORY, SEARCH_TITLE and LABEL — the
+// mode reads all three via requireEnv and exits 1 without them (the
+// #25697 lesson: a rewired site that drops the env binding fails every
+// scheduled run before any query, and nothing existing caught it).
+const NIGHTLY_DEDUP_SITES = [
+  {
+    file: '.github/workflows/nightly-llmd-guides.yml',
+    job: 'report',
+    step: 'Find or create tracking issue',
+    title: 'Nightly llm-d Guide E2E Results',
+    label: 'nightly-llmd-guides',
+  },
+  {
+    file: '.github/workflows/nightly-test-suite.yml',
+    job: 'test',
+    step: 'Find or create tracking issue',
+    title: 'Nightly Test Suite Results',
+    label: 'nightly-tests',
+  },
+]
+
+test('both nightly dedup sites invoke the tested select-tracker mode with their env bindings (issue #25677)', () => {
+  for (const site of NIGHTLY_DEDUP_SITES) {
+    const wf = readFileSync(join(REPO_ROOT, site.file), 'utf8')
+    const lines = wf.split('\n')
+    // Locate the step's run block: the step header, then the invocation.
+    const invocationRe = /startup-failure-patrol\.mjs select-tracker/
+    const invocationIdx = lines.findIndex((l) => invocationRe.test(l))
+    assert.ok(
+      invocationIdx >= 0,
+      `${site.file}: no select-tracker invocation found - the inline search-then-reduce ` +
+        'paste is back (issue #25677; the ruling names this exact site)',
+    )
+    // Walk upwards from the invocation to the owning step header.
+    let stepHeaderIdx = -1
+    for (let i = invocationIdx; i >= 0; i -= 1) {
+      if (/^\s*- name:/.test(lines[i])) { stepHeaderIdx = i; break }
+    }
+    assert.ok(
+      stepHeaderIdx >= 0,
+      `${site.file}: the select-tracker invocation has no owning step header`,
+    )
+    assert.ok(
+      lines[stepHeaderIdx].includes(site.step),
+      `${site.file}: the select-tracker invocation sits in the "${site.step}" step ` +
+        `(found "${lines[stepHeaderIdx].trim()}") - it moved to a different step, ` +
+        'whose env: bindings this pin does not verify',
+    )
+    // Collect the env: block between the step header and the run: header
+    // by indent (the #25709 lesson: a variables-only regex cannot see
+    // past comment lines inside the env block, and a commented-out
+    // binding must still read as absent).
+    const envHeaderIdx = lines.findIndex((l, i) => i > stepHeaderIdx && /^\s+env:\s*$/.test(l))
+    assert.ok(
+      envHeaderIdx >= 0 && envHeaderIdx < invocationIdx,
+      `${site.file}: the "${site.step}" step declares no env: map above the run block ` +
+        '(select-tracker reads REPOSITORY/SEARCH_TITLE/LABEL via requireEnv and exits 1 ' +
+        'without them - the #25697 regression class)',
+    )
+    const envIndent = lines[envHeaderIdx].length - lines[envHeaderIdx].trimStart().length
+    const envBindings = []
+    for (let i = envHeaderIdx + 1; i < lines.length; i += 1) {
+      const text = lines[i]
+      if (text.trim() === '') continue
+      const indent = text.length - text.trimStart().length
+      if (indent <= envIndent) break
+      envBindings.push(text)
+    }
+    for (const [key, expected] of [
+      ['REPOSITORY', null],
+      ['SEARCH_TITLE', site.title],
+      ['LABEL', site.label],
+    ]) {
+      const binding = envBindings.find((l) => new RegExp(`^\\s+${key}:`).test(l))
+      assert.ok(
+        binding !== undefined,
+        `${site.file}: the "${site.step}" step's env: map does not bind ${key} ` +
+          '(select-tracker exits 1 without it - the #25697 regression class)',
+      )
+      if (expected !== null) {
+        assert.ok(
+          binding.includes(expected),
+          `${site.file}: ${key} is "${binding.trim()}" but the site's constant is ` +
+            `"${expected}" - a wrong binding silently deduplicates against another ` +
+            'tracker (the multi-match flap the mode exists to prevent)',
+        )
+      }
+    }
+    // The inline shape must not come back beside the mode: the same
+    // step's run block must not carry the pasted gh-issue-list dedup.
+    const runHeaderIdx = lines.findIndex((l, i) => i > stepHeaderIdx && /^\s+run:\s*\|/.test(l))
+    assert.ok(runHeaderIdx >= 0, `${site.file}: the "${site.step}" step has no run block`)
+    let runEnd = lines.length
+    for (let i = runHeaderIdx + 1; i < lines.length; i += 1) {
+      const text = lines[i]
+      if (text.trim() === '') continue
+      const indent = text.length - text.trimStart().length
+      if (indent <= lines[stepHeaderIdx].length - lines[stepHeaderIdx].trimStart().length) {
+        runEnd = i
+        break
+      }
+    }
+    const runBlock = lines.slice(runHeaderIdx, runEnd).join('\n')
+    assert.ok(
+      !/gh issue list/.test(runBlock),
+      `${site.file}: the "${site.step}" step still carries an inline gh issue list dedup ` +
+        'beside the mode - the drifted paste is back (issue #25677)',
+    )
+  }
+})
+
+test('the nightly-llmd-guides report job checks out the repo for the mode (issue #25677)', () => {
+  // The report job never had a checkout (the inline block only needed
+  // gh); the mode reads scripts/startup-failure-patrol.mjs off the
+  // tree, so without a checkout the step fails with ENOENT every
+  // night - the same gap the founding site's rewiring closed with a
+  // checkout step (workflow-failure-issue.yml, issue #25598).
+  const wf = readFileSync(join(REPO_ROOT, '.github/workflows/nightly-llmd-guides.yml'), 'utf8')
+  const lines = wf.split('\n')
+  const reportJobIdx = lines.findIndex((l) => /^\s{2}report:/.test(l))
+  assert.ok(reportJobIdx >= 0, 'nightly-llmd-guides.yml has no report job')
+  const invocationIdx = lines.findIndex((l) => /startup-failure-patrol\.mjs select-tracker/.test(l))
+  assert.ok(invocationIdx > reportJobIdx, 'the report job carries the select-tracker invocation')
+  const jobBlock = lines.slice(reportJobIdx, invocationIdx).join('\n')
+  assert.ok(
+    /actions\/checkout@/.test(jobBlock),
+    'the report job checks out the repo before invoking the mode - without the checkout ' +
+      'node cannot read scripts/startup-failure-patrol.mjs (issue #25677)',
+  )
+})
