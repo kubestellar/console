@@ -267,11 +267,13 @@ func writeShim(t *testing.T, dir, name, script string) {
 }
 
 // assertKubectlArgs reads the argv the fake kubectl recorded and checks
-// the flag-injection contract: every expected flag/value pair is present
-// and the "--" separator appears before the manifest path, so a
-// user-controlled path can never be parsed as a kubectl flag (the
+// the flag-injection contract: the "--" separator appears before the
+// manifest path (argv positions 0-3 are subcommand, file flag, --, path),
+// so a user-controlled path can never be parsed as a kubectl flag (the
 // invariant .github/gosec-g204-sites.txt pins at server_gitops.go:165
-// and :293).
+// and :293), and every expected flag/value pair is present anywhere in
+// the argv - server_gitops.go appends -n/--context/--dry-run AFTER the
+// separator by design, so they are not "before --".
 func assertKubectlArgs(t *testing.T, argsFile string, wantFlags map[string]string, wantLiterals ...string) {
 	t.Helper()
 	raw, err := os.ReadFile(argsFile)
@@ -290,16 +292,22 @@ func assertKubectlArgs(t *testing.T, argsFile string, wantFlags map[string]strin
 	if separatorIdx == -1 {
 		t.Fatalf("kubectl argv missing -- separator: %v", args)
 	}
+	if separatorIdx != 2 {
+		t.Fatalf("expected -- at argv index 2 (subcommand, file flag, separator, manifest path), got index %d: %v", separatorIdx, args)
+	}
+	if len(args) < separatorIdx+2 || !strings.HasPrefix(args[separatorIdx+1], "/") {
+		t.Errorf("expected the manifest path right after --, got: %v", args)
+	}
 	for flag, want := range wantFlags {
 		found := false
-		for i := 0; i < separatorIdx; i++ {
-			if args[i] == flag && i+1 < len(args) && args[i+1] == want {
+		for i := 0; i+1 < len(args); i++ {
+			if args[i] == flag && args[i+1] == want {
 				found = true
 				break
 			}
 		}
 		if !found {
-			t.Errorf("kubectl argv missing %s %s before -- : %v", flag, want, args)
+			t.Errorf("kubectl argv missing %s %s: %v", flag, want, args)
 		}
 	}
 	for _, lit := range wantLiterals {
