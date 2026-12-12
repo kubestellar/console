@@ -1,0 +1,3 @@
+### Added
+
+- `pkg/agent`: offline CI tests for the four gitops/helm kc-agent handlers (`handleDetectDrift`, `handleGitopsSync`, `handleHelmRollback`, `handleHelmUninstall`) that previously had no coverage because every reaching test was gated behind `KC_INTEGRATION_TESTS`, which no workflow sets. Fake `git`/`kubectl`/`helm` scripts on a temp `PATH` (the `TestServer_HandleVClusterCheck` technique) drive the real handlers end to end, pinning the drift exit-code contract, the sync backend-parity `200`/`success=false` contract, the `--` separator and flag-placement invariants, and the security-boundary tables (#25743).
