@@ -28,9 +28,10 @@
  *      skipped as a duplicate (the fragment is still consumed), so a
  *      re-run after a partial fold is idempotent.
  *   4. Fragments are consumed (deleted) in the same run that folds them.
- *   5. A fragment that is empty, has no recognized prefix, or parses to
- *      zero bullet lines fails the run naming the file — malformed input
- *      must not fold silently.
+ *   5. A fragment that is empty, has no recognized prefix, carries its own
+ *      Markdown section headers (`# ...` through `###### ...`), or parses
+ *      to zero bullet lines fails the run naming the file — malformed
+ *      input must not fold silently.
  *
  * Usage:
  *   node scripts/assemble-changelog.mjs [--dry-run] [--check]
@@ -116,6 +117,15 @@ export function parseFragment(fileName, text) {
     .filter((p) => p.length > 0)
   if (paragraphs.length === 0) {
     throw new Error(`${fileName}: fragment is empty`)
+  }
+  for (const paragraph of paragraphs) {
+    for (const line of paragraph.split('\n')) {
+      if (/^#{1,6}(?:[ \t]|$)/.test(line)) {
+        throw new Error(
+          `${fileName}: fragments must not carry their own section headers — the filename prefix already encodes the category`,
+        )
+      }
+    }
   }
 
   const bullets = []
