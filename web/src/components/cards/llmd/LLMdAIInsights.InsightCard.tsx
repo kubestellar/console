@@ -3,6 +3,7 @@ import { Lightbulb, AlertTriangle, TrendingUp, Gauge, ChevronRight } from 'lucid
 import { useTranslation } from 'react-i18next'
 import type { AIInsight } from '../../../lib/llmd/mockData'
 import { clickableCardKeyboardProps } from '../../../lib/cards/clickableCardKeyboardProps'
+import { StatGrid } from '../../ui/StatGrid'
 
 const INSIGHT_ICONS = {
   optimization: Lightbulb,
@@ -76,14 +77,14 @@ export function InsightCard({ insight, isExpanded, onToggle }: InsightCardProps)
 
               {/* Metrics */}
               {insight.metrics && (
-                <div className="grid grid-cols-2 @md:grid-cols-3 gap-2">
+                <StatGrid cols={3} gap={2}>
                   {Object.entries(insight.metrics).map(([key, value]) => (
                     <div key={key} className="bg-secondary rounded p-2 text-center">
                       <div className="text-xs text-muted-foreground truncate">{key}</div>
                       <div className="text-sm font-mono text-white">{value}</div>
                     </div>
                   ))}
-                </div>
+                </StatGrid>
               )}
 
               {/* Timestamp */}

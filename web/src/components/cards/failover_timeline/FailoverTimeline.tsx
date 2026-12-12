@@ -7,6 +7,7 @@ import {
   Shield } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Skeleton, SkeletonStats, SkeletonList } from '../../ui/Skeleton'
+import { StatGrid } from '../../ui/StatGrid'
 import { RefreshIndicator } from '../../ui/RefreshIndicator'
 import { useFailoverTimeline } from './useFailoverTimeline'
 import { formatTimeAgo } from '../../../lib/formatters'
@@ -233,7 +234,7 @@ export function FailoverTimeline() {
       </div>
 
       {/* ── Summary stats ── */}
-      <div className="grid grid-cols-2 @md:grid-cols-3 gap-2">
+      <StatGrid cols={3} gap={2}>
         <div className="p-2 rounded-lg bg-secondary/30 border border-red-500/20">
           <span className="text-xs text-red-400 block">
             {t('failoverTimeline.clusterDown', 'Down Events')}
@@ -258,7 +259,7 @@ export function FailoverTimeline() {
             {events.filter(e => e.eventType === 'cluster_recovery').length}
           </span>
         </div>
-      </div>
+      </StatGrid>
 
       {/* ── Timeline ── */}
       <div className="flex-1 overflow-y-auto pr-1">

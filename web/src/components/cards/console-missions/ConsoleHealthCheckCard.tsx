@@ -5,6 +5,7 @@ import { useCachedPodIssues, useCachedDeploymentIssues } from '../../../hooks/us
 import { useGlobalFilters } from '../../../hooks/useGlobalFilters'
 import { useDrillDownActions } from '../../../hooks/useDrillDown'
 import { cn } from '../../../lib/cn'
+import { StatGrid } from '../../ui/StatGrid'
 import { useApiKeyCheck, ApiKeyPromptModal } from './shared'
 import type { ConsoleMissionCardProps } from './shared'
 import { useCardLoadingState } from '../CardDataContext'
@@ -177,7 +178,7 @@ Please provide:
       </div>
 
       {/* Quick Stats */}
-      <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 mb-2 text-center">
+      <StatGrid cols={3} gap={2} className="mb-2 text-center">
         <div
           role={healthyClusters > 0 ? 'button' : undefined}
           tabIndex={healthyClusters > 0 ? 0 : undefined}
@@ -223,7 +224,7 @@ Please provide:
           <div className="text-lg font-bold text-yellow-400">{unreachableClusters}</div>
           <div className="text-2xs text-muted-foreground">{t('common.offline')}</div>
         </div>
-      </div>
+      </StatGrid>
 
       {/* Issues Summary */}
       {totalIssues > 0 && (

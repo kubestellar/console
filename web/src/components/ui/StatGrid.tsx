@@ -1,5 +1,5 @@
 import { cn } from '@/lib/cn'
-import type { ReactNode } from 'react'
+import { type ComponentPropsWithoutRef, type ReactNode } from 'react'
 
 /**
  * StatGrid - Responsive grid wrapper for stat tile layouts
@@ -14,9 +14,8 @@ import type { ReactNode } from 'react'
 type StatGridCols = 2 | 3 | 4
 type StatGridGap = 2 | 3
 
-interface StatGridProps {
+interface StatGridProps extends Omit<ComponentPropsWithoutRef<'div'>, 'children'> {
   children: ReactNode
-  className?: string
   /** Number of columns at the `@md` container breakpoint (mobile is always 2). */
   cols?: StatGridCols
   gap?: StatGridGap
@@ -33,9 +32,9 @@ const GAP_MAP: Record<StatGridGap, string> = {
   3: 'gap-3',
 }
 
-export function StatGrid({ children, className, cols = 4, gap = 2 }: StatGridProps) {
+export function StatGrid({ children, className, cols = 4, gap = 2, ...props }: StatGridProps) {
   return (
-    <div className={cn('grid grid-cols-2', COLS_MAP[cols], GAP_MAP[gap], className)}>
+    <div className={cn('grid grid-cols-2', COLS_MAP[cols], GAP_MAP[gap], className)} {...props}>
       {children}
     </div>
   )

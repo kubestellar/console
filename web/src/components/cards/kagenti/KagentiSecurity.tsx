@@ -1,6 +1,7 @@
 import { Shield, ShieldCheck, ShieldAlert, AlertTriangle } from 'lucide-react'
 import { useKagentiCards, type KagentiCard } from '../../../hooks/mcp/kagenti'
 import { useCardLoadingState } from '../CardDataContext'
+import { StatGrid } from '../../ui/StatGrid'
 
 export function KagentiSecurity({ config }: { config?: Record<string, unknown> }) {
   const cluster = config?.cluster as string | undefined
@@ -51,7 +52,7 @@ export function KagentiSecurity({ config }: { config?: Record<string, unknown> }
           </div>
           <span className="text-lg font-bold text-white">{stats.pct}%</span>
         </div>
-        <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 text-center">
+        <StatGrid cols={3} gap={2} className="text-center">
           <div className="rounded bg-green-500/10 py-1.5">
             <div className="text-sm font-bold text-green-400">{stats.strict}</div>
             <div className="text-xs text-muted-foreground">Strict</div>
@@ -64,7 +65,7 @@ export function KagentiSecurity({ config }: { config?: Record<string, unknown> }
             <div className="text-sm font-bold text-red-400">{stats.unbound}</div>
             <div className="text-xs text-muted-foreground">Unbound</div>
           </div>
-        </div>
+        </StatGrid>
       </div>
 
       {/* Unbound warnings */}

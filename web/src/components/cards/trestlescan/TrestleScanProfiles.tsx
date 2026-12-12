@@ -1,6 +1,7 @@
 import { Shield, ChevronRight, CheckCircle, XCircle, Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '../../ui/StatusBadge'
+import { StatGrid } from '../../ui/StatGrid'
 import type { OscalProfile } from '../../../hooks/useTrestle'
 import type { useDrillDownActions } from '../../../hooks/useDrillDown'
 import { SCORE_GOOD_THRESHOLD, SCORE_WARNING_THRESHOLD } from '../TrestleScan.constants'
@@ -81,7 +82,7 @@ export function TrestleScanProfiles({ allProfiles, expandedProfile, setExpandedP
 
             {/* Expanded details */}
             {isExpanded && (
-              <div className="mt-2 grid grid-cols-2 @md:grid-cols-3 gap-2 text-xs">
+              <StatGrid cols={3} gap={2} className="mt-2 text-xs">
                 <button
                   onClick={(e) => { e.stopPropagation(); drillToCompliance('pass', { profile: profile.name }) }}
                   className="flex items-center gap-1 text-green-400 hover:opacity-80 transition-opacity cursor-pointer"
@@ -106,7 +107,7 @@ export function TrestleScanProfiles({ allProfiles, expandedProfile, setExpandedP
                   <Info className="w-3 h-3" />
                   <span>{profile.controlsOther} {t('cards:trestleScan.other')}</span>
                 </button>
-              </div>
+              </StatGrid>
             )}
           </div>
         )
