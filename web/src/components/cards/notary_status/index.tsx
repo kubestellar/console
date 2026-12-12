@@ -37,7 +37,7 @@ export const NotaryStatus: React.FC<CardComponentProps> = () => {
 
   const hasAnyData = data.pods.length > 0
 
-  const { showSkeleton, showEmptyState } = useCardLoadingState({
+  const { showSkeleton } = useCardLoadingState({
     isLoading: isLoading && !hasAnyData,
     isRefreshing,
     hasAnyData,

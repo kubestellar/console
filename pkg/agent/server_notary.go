@@ -160,22 +160,29 @@ func (s *Server) queryNotaryCluster(ctx context.Context, contextName string) []n
 }
 
 // notaryReadySummary renders the container-ready summary "n/m" for display.
+// A nil pod (defensive: the caller ranges over client-go lists) reads as 0/0.
 func notaryReadySummary(pod *corev1.Pod) string {
+	if pod == nil {
+		return "0/0"
+	}
+	statuses := pod.Status.ContainerStatuses
+	if statuses == nil {
+		return "0/0"
+	}
 	ready := 0
-	total := len(pod.Status.ContainerStatuses)
-	for i := range pod.Status.ContainerStatuses {
-		if pod.Status.ContainerStatuses[i].Ready {
+	for i := range statuses {
+		if statuses[i].Ready {
 			ready++
 		}
 	}
-	if total == 0 {
-		return "0/0"
-	}
-	return strconv.Itoa(ready) + "/" + strconv.Itoa(total)
+	return strconv.Itoa(ready) + "/" + strconv.Itoa(len(statuses))
 }
 
 // notaryComponent extracts the app.kubernetes.io/component label.
 func notaryComponent(pod *corev1.Pod) string {
+	if pod == nil {
+		return ""
+	}
 	if pod.Labels == nil {
 		return ""
 	}

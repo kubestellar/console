@@ -9,7 +9,6 @@ import { StatGrid } from '../../ui/StatGrid'
 import { StatTile } from '../shared/StatTile'
 import { cn } from '../../../lib/cn'
 import { CardComponentProps } from '../cardRegistry.types'
-import type { KubeflowStatus } from '../../../types/kubeflow'
 
 const STATUS_CONFIG = {
   Healthy: { color: 'text-green-400', bg: 'bg-green-500/15' },
@@ -43,7 +42,7 @@ export const KubeflowStatus: React.FC<CardComponentProps> = () => {
 
   const hasAnyData = data.runs.length > 0 || data.notebooks.length > 0 || data.experiments > 0
 
-  const { showSkeleton, showEmptyState } = useCardLoadingState({
+  const { showSkeleton } = useCardLoadingState({
     isLoading: isLoading && !hasAnyData,
     isRefreshing,
     hasAnyData,

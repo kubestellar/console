@@ -9,7 +9,6 @@ import { StatGrid } from '../../ui/StatGrid'
 import { StatTile } from '../shared/StatTile'
 import { cn } from '../../../lib/cn'
 import { CardComponentProps } from '../cardRegistry.types'
-import type { Metal3Host } from '../../../types/metal3'
 
 const STATUS_CONFIG = {
   Healthy: { color: 'text-green-400', bg: 'bg-green-500/15' },
@@ -47,7 +46,7 @@ export const Metal3Status: React.FC<CardComponentProps> = () => {
 
   const hasAnyData = data.hosts.length > 0
 
-  const { showSkeleton, showEmptyState } = useCardLoadingState({
+  const { showSkeleton } = useCardLoadingState({
     isLoading: isLoading && !hasAnyData,
     isRefreshing,
     hasAnyData,
@@ -81,7 +80,6 @@ export const Metal3Status: React.FC<CardComponentProps> = () => {
   const isHealthy = data.status === 'Healthy'
 
   const provisionedCount = data.hosts.filter(h => h.provisioningState === 'provisioned').length
-  const availableCount = data.hosts.filter(h => h.provisioningState === 'available').length
   const errorCount = data.hosts.filter(h => h.provisioningState === 'error').length
 
   return (

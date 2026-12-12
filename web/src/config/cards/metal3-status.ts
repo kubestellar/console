@@ -11,7 +11,7 @@ import type { UnifiedCardConfig } from '../../lib/unified/types'
 export const metal3StatusConfig: UnifiedCardConfig = {
   type: 'metal3_status',
   title: 'Metal3',
-  category: 'provisioning',
+  category: 'storage',
   description: 'Metal3 bare metal host provisioning state, BMC power, and pool health.',
   icon: 'Server',
   iconColor: 'text-blue-400',
