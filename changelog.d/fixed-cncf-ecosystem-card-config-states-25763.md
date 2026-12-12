@@ -1,0 +1,1 @@
+- Fixed the three Coverage Suite failures #25759 left behind on main (#25763): the `kubeflow_status` card type is now recognized by the AI/ML keyword assertion (`kubeflow` joins the list the same way `kserve` did), and the `kubeflow_status` and `metal3_status` configs declare their `emptyState`/`loadingState` the way every sibling ecosystem status card does.

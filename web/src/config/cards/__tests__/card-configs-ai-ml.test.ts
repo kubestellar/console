@@ -67,6 +67,7 @@ describe('AI/ML card configs', () => {
         lowerType.includes('llm') ||
         lowerType.includes('ml') ||
         lowerType.includes('kserve') ||
+        lowerType.includes('kubeflow') ||
         lowerType.includes('inference') ||
         lowerType.includes('model') ||
         lowerType.includes('console_ai')

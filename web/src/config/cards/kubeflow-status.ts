@@ -24,6 +24,15 @@ export const kubeflowStatusConfig: UnifiedCardConfig = {
     type: 'custom',
     componentName: 'KubeflowStatus',
   },
+  emptyState: {
+    icon: 'FlaskConical',
+    title: 'Kubeflow not detected',
+    message: 'No Kubeflow pipelines or notebooks CRDs found on connected clusters. Install Kubeflow to monitor ML workflows.',
+    variant: 'info',
+  },
+  loadingState: {
+    type: 'custom',
+  },
 }
 
 export default kubeflowStatusConfig

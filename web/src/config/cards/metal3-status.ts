@@ -24,6 +24,15 @@ export const metal3StatusConfig: UnifiedCardConfig = {
     type: 'custom',
     componentName: 'Metal3Status',
   },
+  emptyState: {
+    icon: 'Server',
+    title: 'Metal3 not detected',
+    message: 'No BareMetalHost CRDs found on connected clusters. Install Metal3 to monitor bare metal provisioning.',
+    variant: 'info',
+  },
+  loadingState: {
+    type: 'custom',
+  },
 }
 
 export default metal3StatusConfig
