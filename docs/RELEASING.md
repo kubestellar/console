@@ -75,7 +75,7 @@ node scripts/assemble-changelog.mjs             # fold into [Unreleased] and del
 git add CHANGELOG.md changelog.d/ && git commit # commit the fold in the same change
 ```
 
-The script fails naming the file on a fragment that is empty or has no recognized prefix, skips a bullet whose text already exists under `[Unreleased]` (so a re-run after a partial fold is safe), and `--check` exits non-zero while any fragment is unconsumed. After the fold, promote the whole `[Unreleased]` section to the new version heading (`## [vX.Y.Z] - YYYY-MM-DD`) and move its compare link, the same move the v0.4.0 and v0.4.1 sections record. The assembler's contract is pinned by `scripts/__tests__/assemble-changelog.test.mjs` (issue #25362).
+The script fails naming the file on a fragment that is empty, has no recognized prefix, or carries its own Markdown section headers (`#`–`######` — a fragment's body must be bullets or prose only, because the filename prefix already encodes the category), skips a bullet whose text already exists under `[Unreleased]` (so a re-run after a partial fold is safe), and `--check` exits non-zero while any fragment is unconsumed. After the fold, promote the whole `[Unreleased]` section to the new version heading (`## [vX.Y.Z] - YYYY-MM-DD`) and move its compare link, the same move the v0.4.0 and v0.4.1 sections record. The assembler's contract is pinned by `scripts/__tests__/assemble-changelog.test.mjs` (issue #25362).
 
 ### Binary Distributions
 

@@ -138,6 +138,17 @@ test('parseFragment fails on an unrecognized prefix, naming the file and the exp
   )
 })
 
+test('parseFragment fails on an intra-file section header, naming the file', () => {
+  assert.throws(
+    () => parseFragment('added-header.md', '## What changed\n\n- Added thing.'),
+    /added-header\.md: fragments must not carry their own section headers/,
+  )
+  assert.throws(
+    () => parseFragment('fixed-header.md', '### Fixed\n- Fixed thing.'),
+    /fixed-header\.md: fragments must not carry their own section headers/,
+  )
+})
+
 // ── extractUnreleased ───────────────────────────────────────────────────────
 
 test('extractUnreleased returns the section body and stops at the next release heading', () => {
