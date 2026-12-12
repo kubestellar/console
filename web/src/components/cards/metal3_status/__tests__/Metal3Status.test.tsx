@@ -72,13 +72,15 @@ describe('Metal3Status', () => {
       lastRefresh: Date.now(),
     })
     render(<Metal3Status />)
-    expect(screen.getByText('Metal3 Not Detected')).toBeInTheDocument()
+    expect(screen.getByText('metal3.notDetected')).toBeInTheDocument()
   })
 
   it('renders provisioning state badges', () => {
     render(<Metal3Status />)
-    expect(screen.getByText('Provisioned')).toBeInTheDocument()
-    expect(screen.getByText('Available')).toBeInTheDocument()
+    // The mocked t() returns the key (or the raw state string it was given
+    // as its default value), so the badges carry the lowercase state.
+    expect(screen.getByText('provisioned')).toBeInTheDocument()
+    expect(screen.getByText('available')).toBeInTheDocument()
   })
 
   it('passes isDemoData and consecutiveFailures through to useCardLoadingState', () => {

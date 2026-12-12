@@ -80,7 +80,7 @@ describe('KubeflowStatus', () => {
       lastRefresh: Date.now(),
     })
     render(<KubeflowStatus />)
-    expect(screen.getByText('Kubeflow Not Detected')).toBeInTheDocument()
+    expect(screen.getByText('kubeflow.notDetected')).toBeInTheDocument()
   })
 
   it('renders demo data when in demo fallback', () => {

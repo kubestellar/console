@@ -73,7 +73,7 @@ describe('NotaryStatus', () => {
       lastRefresh: Date.now(),
     })
     render(<NotaryStatus />)
-    expect(screen.getByText('Notary Not Detected')).toBeInTheDocument()
+    expect(screen.getByText('notary.notDetected')).toBeInTheDocument()
   })
 
   it('renders signer count', () => {
