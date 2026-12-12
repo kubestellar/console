@@ -410,10 +410,9 @@ test('buildPatrolSummaryRecord: omitted stuck action defaults to unknown, never 
   // The absent-measurement polarity every stuck leg carries: unset is
   // "unknown" (no stuck action was bound in this run's wiring), never
   // "none" (a measured did-nothing) - the same reason STUCK_STATUS
-  // defaults to unknown, never clean. Until the workflow half lands
-  // (the #25736 two-half split: the env binding needs a
-  // workflows-capable lane), every record reads stuck_action unknown,
-  // which is the correct encoding of "not yet measured".
+  // defaults to unknown, never clean. Only a dead stuck query leaves
+  // this state on the wired workflow (it exits the stuck step before
+  // any output), which is the correct encoding of "not measured".
   const r = buildPatrolSummaryRecord({ status: 'pass', runCount: '0' })
   assert.equal(r.stuck_action, 'unknown')
 })

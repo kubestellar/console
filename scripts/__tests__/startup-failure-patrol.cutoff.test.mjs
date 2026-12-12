@@ -563,10 +563,11 @@ test('the summary step binds the stuck legs once the workflow half lands (record
 })
 
 // ── 14. the stuck action leg's workflow wiring (issue #25766, the same
-// #25697 recorded-broken-state convention as the pin above: this lane's
-// token cannot push .github/workflows/**, so the pin lands with the
-// script half at false and the workflows-capable lane flips it in the
-// same change that lands the env line) ────────────────────────────────────────
+// #25697 recorded-broken-state convention as the pin above: the pin
+// landed with the script half at false, and this lane - which can push
+// .github/workflows/** - flips it to true in the same change that
+// lands the stuck step's stuck_action output and the summary step's
+// STUCK_ACTION binding) ───────────────────────────────────────────────────────
 
 test('the summary step binds STUCK_ACTION once the workflow half lands (recorded-broken state, issue #25766)', () => {
   // The stuck arm's action reaches the record only through the
@@ -574,15 +575,14 @@ test('the summary step binds STUCK_ACTION once the workflow half lands (recorded
   // stuck_action output (written before any alarm branch so it
   // survives the exit 1, exactly the way count=/status= already are).
   // The script half (the record field, the vocabulary validation, the
-  // row) landed with this PR; the workflow half - one env line plus
-  // the stuck step's output writes - waits on a workflows-capable
-  // lane. Until it lands, every record reads stuck_action: unknown,
-  // the correct absent-measurement encoding. This pin holds the class
-  // in both directions the way the #25697 pin did: while the env line
-  // is absent the constant below records that state, and when a
-  // workflows-capable lane lands it, it MUST flip the constant in the
-  // same change.
-  const SUMMARY_STEP_BINDS_STUCK_ACTION = false
+  // row) landed with the script-half commit; this PR is the
+  // workflows-capable lane, so the env line and the stuck step's
+  // output writes land here and the constant flips to true in the
+  // same change. This pin holds the class in both directions the way
+  // the #25697 pin did: while the env line is absent the constant
+  // records that state, and when the binding is present the constant
+  // must be true - neither state can drift silently.
+  const SUMMARY_STEP_BINDS_STUCK_ACTION = true
   const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
   // walk the workflow's steps the way the engine does
   const steps = wf.split(/^ {6}- /m).slice(1)
@@ -603,7 +603,34 @@ test('the summary step binds STUCK_ACTION once the workflow half lands (recorded
     binds,
     SUMMARY_STEP_BINDS_STUCK_ACTION,
     binds
-      ? 'the summary step binds STUCK_ACTION as the constant expects: if this fails, SUMMARY_STEP_BINDS_STUCK_ACTION was flipped to true on a head that still carries the env line - restore the constant to the recorded state or land the env line with it'
+      ? 'the summary step binds STUCK_ACTION as the constant expects (true since the workflows-capable lane landed the stuck step\'s stuck_action output and the env line): if this fails, SUMMARY_STEP_BINDS_STUCK_ACTION was flipped to true on a head that still carries the env line - restore the constant to the recorded state or land the env line with it'
       : 'the summary step does not yet bind STUCK_ACTION (the stuck-action record PR left the workflow half to a workflows-capable lane): when that lane lands the stuck step\'s stuck_action output and the summary step\'s STUCK_ACTION binding, it must flip SUMMARY_STEP_BINDS_STUCK_ACTION to true in the same change (issue #25766)',
   )
+})
+
+test('the stuck step writes stuck_action on every non-error exit path (issue #25766)', () => {
+  // The binding above is only half the wiring: the stuck step must
+  // actually WRITE the output the summary step binds, on each of its
+  // exit paths - none on the measured-clean branch, comment/issue on
+  // the alarm branch's two filings, each BEFORE the exit 1 it follows
+  // so the output survives into steps.stuck.outputs (the exact way
+  // count=/status= are written, the #25736 one-pass capture shape).
+  // A dead query exits the step before any output, which is the
+  // correct not-measured encoding (the leg stays at its 'unknown'
+  // default); this pin asserts only the writes that must exist, not
+  // the absence of one on the dead-query path.
+  const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
+  const steps = wf.split(/^ {6}- /m).slice(1)
+  const stuckStep = steps.find((s) => /Check for stuck queued runs/.test(s.split('\n')[0]))
+  assert.ok(stuckStep !== undefined, 'the patrol workflow has a stuck step')
+  const writes = [...stuckStep.matchAll(/^ {10,}echo "stuck_action=([a-z_]+)" >> "\$GITHUB_OUTPUT"$/gm)].map((m) => m[1])
+  // none (measured clean window), comment and issue (the alarm
+  // branch's two filings) - the three vocabulary words the wired
+  // arms produce; cancel_clean joins when #25765's sweep lands.
+  for (const word of ['none', 'comment', 'issue']) {
+    assert.ok(
+      writes.includes(word),
+      `the stuck step must write stuck_action=${word} on its ${word === 'none' ? 'measured-clean' : 'alarm filing'} exit path (issue #25766): a run that filed the stuck tracker with no stuck_action write records the leg at 'unknown' beside a real filing - the exact action "none" class this leg closed, reintroduced one layer up`,
+    )
+  }
 })
