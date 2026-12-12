@@ -8,13 +8,13 @@ import { StatusBadge } from '../ui/StatusBadge'
 import { cn } from '../../lib/cn'
 import { sanitizeUrl } from '../../lib/utils/sanitizeUrl'
 import {
-import { StatGrid } from '../ui/StatGrid'
   CLOUD_PRICING,
   PROVIDER_ICONS,
   type CloudPricing,
   type CloudProvider,
   type PricingMode,
 } from './ClusterCosts.constants'
+import { StatGrid } from '../ui/StatGrid'
 
 interface ClusterCostsRatesPanelProps {
   showRatesInfo: boolean
