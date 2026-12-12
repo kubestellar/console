@@ -434,12 +434,25 @@ by-hand count:
 REPOSITORY=kubestellar/console node scripts/startup-failure-patrol.mjs stuck-queued-count
 ```
 
-A non-zero count is the alarm — cancel the named stuck run from the
-Actions UI or
+A non-zero count is the alarm. The patrol's stuck step now also
+carries the self-heal half (issue
+[#25755](https://github.com/kubestellar/console/issues/25755), the
+owner-approved direction): before filing, it runs the
+`stuck-queued-cancel` mode of `scripts/startup-failure-patrol.mjs`,
+which cancels every run in the SAME server-side window through the
+repository's own `GITHUB_TOKEN` (the patrol job holds
+`actions: write`, a scope agent tokens are denied — the automation
+that detects the zombie is the one identity that can also clear it).
+The sweep is idempotent (a 409/404 answer counts as done) and
+bounded per run (`STUCK_CANCEL_MAX_PAGES`, default 10 pages at 100
+runs per page), so a partial sweep converges on later patrol runs;
+the step re-measures after the sweep and only files the tracker when
+runs remain queued. Anything the sweep could not clear (most likely
+a `GITHUB_TOKEN` permission change) still needs the manual cancel
+from the Actions UI or
 `gh api -X POST repos/kubestellar/console/actions/runs/<run-id>/cancel`
-(a maintainer step; agents' tokens are denied the Actions write
-endpoints). The full 35-run backlog (all long-dead residue, none
-serving any pending state) can be cleared in one pass:
+(a maintainer step), and the full remaining backlog can be cleared in
+one pass:
 
 ```bash
 gh api "repos/kubestellar/console/actions/runs?status=queued&per_page=100" \
@@ -463,7 +476,7 @@ patrol in the one grep-able line a log pipeline or incident timeline
 can find. Since the stuck legs landed (issue
 [#25736](https://github.com/kubestellar/console/issues/25736)) the
 record reads
-`{"status":"<burst>","run_count":"<burst>","stuck_status":"<clean|stuck|query_error|unknown>","stuck_run_count":"<N|unknown>","lookback_hours":26,"action":"<...>"}`:
+`{"status":"<burst>","run_count":"<burst>","stuck_status":"<clean|stuck|query_error|unknown>","stuck_run_count":"<N|unknown>","lookback_hours":26,"action":"<...>","stuck_action":"<none|issue|comment|cancel_clean|unknown>"}`:
 `stuck_status: stuck` with a non-zero `stuck_run_count` marks the
 detected incident (level `info`, the same encoding a detected burst
 carries); `stuck_status: query_error` sets the record's level to
@@ -477,6 +490,23 @@ window, the same absent-measurement polarity `run_count`'s literal
 commented on is the alarm); a red one is either a dead query on either
 leg (`status: query_error` or `stuck_status: query_error`) or the
 stuck step's own alarm exit after filing.
+
+**Each arm's action is its own leg.** The record's `action` names what
+the *burst* arm's steps did (`comment`, `issue`, `clean_window`,
+`none`); it cannot name the stuck arm's filing, because only the burst
+steps write it — the run that filed the stuck tracker
+[#25755](https://github.com/kubestellar/console/issues/25755) recorded
+`action: "none"` (issue
+[#25766](https://github.com/kubestellar/console/issues/25766)).
+`stuck_action` names what the stuck arm's own branch did, with the
+vocabulary `none` (a clean count — measured and did nothing), `issue`
+(filed the tracker), `comment` (commented on it) and `cancel_clean`
+(the self-heal sweep cleared every zombie). It is written beside the
+measurements on every exit path, so it survives the alarm exit that
+follows a filing. `stuck_action: unknown` means no stuck action was
+bound in that run's wiring — never `none` — so an absent binding
+cannot read as a measured did-nothing, the same absent-measurement
+polarity the other stuck legs carry.
 
 ## Triage
 

@@ -298,6 +298,7 @@ test('buildPatrolSummaryRecord: bounded keys, run_count stays a string', () => {
     stuck_run_count: 'unknown',
     lookback_hours: 26,
     action: 'comment',
+    stuck_action: 'unknown',
   })
   const e = buildPatrolSummaryRecord({ status: 'query_error', runCount: 'unknown' })
   assert.equal(e.level, 'error')
@@ -345,6 +346,47 @@ test('buildPatrolSummaryRecord: omitted stuck legs default to unknown, never cle
   assert.equal(r.stuck_run_count, 'unknown')
 })
 
+// ── 12b. the stuck arm's action leg (issue #25766: the run that filed
+// the stuck tracker #25755 recorded action "none" because only the burst
+// arm's steps ever wrote PATROL_ACTION) ─────────────────────────────────────
+
+test('buildPatrolSummaryRecord: a stuck arm that filed records its own action, not the burst none', () => {
+  // Live evidence, patrol run 48952130560 (the 2026-12-12 08:25 UTC
+  // slot): the stuck arm filed tracker #25755 and the record read
+  // action "none", because only the burst steps write PATROL_ACTION.
+  // The stuck arm's filing must be nameable in the one grep-able
+  // outcome line, as its own leg - the record keys on every arm, not
+  // just the first one.
+  const r = buildPatrolSummaryRecord({
+    status: 'pass',
+    runCount: '0',
+    action: 'none',
+    stuckStatus: 'stuck',
+    stuckRunCount: '35',
+    stuckAction: 'issue',
+  })
+  assert.equal(r.stuck_action, 'issue')
+  // the burst leg stays the burst arm's own word (additive, not a rename)
+  assert.equal(r.action, 'none')
+})
+
+test('buildPatrolSummaryRecord: an omitted stuck action defaults to unknown, never none', () => {
+  // The same absent-measurement polarity the other stuck legs carry,
+  // pointed at "none": a caller that binds no stuck action (a sibling
+  // port, a by-hand run) must not read as a measured did-nothing on
+  // the stuck arm - "unknown" says no binding, "none" says a clean
+  // count was measured.
+  const r = buildPatrolSummaryRecord({ status: 'pass', runCount: '0' })
+  assert.equal(r.stuck_action, 'unknown')
+  const s = buildPatrolSummaryRecord({
+    status: 'pass',
+    runCount: '0',
+    stuckStatus: 'stuck',
+    stuckRunCount: '35',
+  })
+  assert.equal(s.stuck_action, 'unknown')
+})
+
 test('buildPatrolSummaryRecord: a query_error stuck leg raises the record level', () => {
   // The stuck step reds the job on a dead query (exit 1 under
   // set -euo pipefail), but the record is emitted by the summary step
@@ -377,8 +419,11 @@ test('PATROL_SUMMARY_ROWS renders the stuck legs beside the burst legs', () => {
   const keys = PATROL_SUMMARY_ROWS.map(([key]) => key)
   assert.ok(keys.includes('stuck_status'), 'stuck_status has no summary-table row')
   assert.ok(keys.includes('stuck_run_count'), 'stuck_run_count has no summary-table row')
+  assert.ok(keys.includes('stuck_action'), 'stuck_action has no summary-table row')
   // order: the stuck legs follow the burst legs they shadow
   assert.ok(keys.indexOf('stuck_status') > keys.indexOf('status'))
+  // and each arm's action reads beside that arm's own measurements
+  assert.ok(keys.indexOf('stuck_action') > keys.indexOf('action'))
 })
 
 // ── 9. Workflow wiring (drift pins) ─────────────────────────────────────────

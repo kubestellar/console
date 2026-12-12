@@ -129,6 +129,17 @@ export const PATROL_EVENT = 'pull_request_target'
 export const DEFAULT_STUCK_THRESHOLD_HOURS = 6
 
 /**
+ * The default page-walk bound for the `stuck-queued-cancel` sweep
+ * (the self-heal half of the run-that-never-starts class, issue
+ * #25755, the owner-approved direction): how many pages of stuck run
+ * ids one sweep may list and cancel, at PER_PAGE ids per page. A
+ * count beyond the walk is cancelled by later patrol runs over the
+ * same window, so a partial sweep converges instead of growing
+ * without bound.
+ */
+export const DEFAULT_STUCK_CANCEL_MAX_PAGES = 10
+
+/**
  * Builds the Actions API endpoint whose `.total_count` is the
  * repository's count of runs still `queued` older than the threshold
  * (the `stuck-queued-count` mode, issue #25720, the port of
@@ -866,7 +877,13 @@ export function patrolStatus(runCount) {
  * previous field set except `stuck_status`/`stuck_run_count`, which
  * default to the literal `unknown` — never `clean`/`0` — so an absent
  * measurement can never read as a measured clean window, the same
- * polarity rule `run_count`'s `unknown` carries.
+ * polarity rule `run_count`'s `unknown` carries. The stuck arm's own
+ * action leg (`stuck_action`) carries the same polarity against
+ * `none`: it defaults to `unknown`, never `none`, so a caller that
+ * binds no stuck action cannot read as a measured did-nothing - the
+ * exact ambiguity #25766 closes, the run that filed the stuck
+ * tracker #25755 recording `action: "none"` because only the burst
+ * arm's steps ever wrote `PATROL_ACTION`.
  * @param {object} options
  * @param {'pass'|'burst'|'query_error'} options.status - from
  *        {@link patrolStatus}
@@ -882,6 +899,13 @@ export function patrolStatus(runCount) {
  * @param {string} [options.stuckRunCount] - the stuck window's
  *        `run_count` output, or the literal "unknown"; defaults to
  *        "unknown"
+ * @param {string} [options.stuckAction] - what the stuck arm's own
+ *        branch did about its window ("none", "issue", "comment",
+ *        "cancel_clean" - the self-heal sweep's cleared-everything
+ *        exit; reserved vocabulary until #25765's sweep lands);
+ *        defaults to "unknown" - the same absent-measurement polarity
+ *        the other stuck legs carry, never "none", so a caller that
+ *        binds no stuck action cannot read as a measured did-nothing
  * @returns {Record<string, string|number>} the bounded record
  */
 export function buildPatrolSummaryRecord({
@@ -891,6 +915,7 @@ export function buildPatrolSummaryRecord({
   action = 'unknown',
   stuckStatus = 'unknown',
   stuckRunCount = 'unknown',
+  stuckAction = 'unknown',
 } = {}) {
   return {
     level: status === 'query_error' || stuckStatus === 'query_error' ? 'error' : 'info',
@@ -900,6 +925,7 @@ export function buildPatrolSummaryRecord({
     stuck_run_count: String(stuckRunCount),
     lookback_hours: lookbackHours,
     action,
+    stuck_action: String(stuckAction),
   }
 }
 
@@ -909,7 +935,9 @@ export function buildPatrolSummaryRecord({
  * in-process table the CLI appends cannot drift from the record.
  * The stuck legs follow the burst legs they shadow, so the table reads
  * burst window first, stuck window second — the same order the
- * workflow's steps measure them in.
+ * workflow's steps measure them in. `stuck_action` follows `action`
+ * for the same reason: each arm's action reads beside the arm's own
+ * measurements, not as a second burst column.
  */
 export const PATROL_SUMMARY_ROWS = [
   ['status', 'Status'],
@@ -918,6 +946,7 @@ export const PATROL_SUMMARY_ROWS = [
   ['stuck_run_count', 'Runs stuck queued'],
   ['lookback_hours', 'Lookback (h)'],
   ['action', 'Action'],
+  ['stuck_action', 'Stuck arm action'],
 ]
 
 /**
