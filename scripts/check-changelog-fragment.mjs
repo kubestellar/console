@@ -1,0 +1,74 @@
+#!/usr/bin/env node
+/**
+ * check-changelog-fragment.mjs
+ *
+ * Enforces the one-fragment-per-PR rule (#25772): any PR whose diff
+ * touches user-facing code or docs (`web/src/`, `pkg/`, `cmd/`,
+ * `docs/components/`, `docs/integrations/`) must include a changelog
+ * fragment under `changelog.d/<category>-<slug>.md`.
+ *
+ * Chore PRs that only touch exempt paths (e.g. `.github/` workflows or
+ * auto-qa tuner config) do not touch any of the required prefixes and
+ * pass without a fragment.
+ *
+ * Usage:
+ *   printf '%s\n' "${files[@]}" | node scripts/check-changelog-fragment.mjs
+ *   node scripts/check-changelog-fragment.mjs file1 file2 ...
+ *
+ * Exit codes: 0 ok, 1 missing changelog fragment.
+ */
+
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+export const REQUIRED_PREFIXES = Object.freeze([
+  'web/src/',
+  'pkg/',
+  'cmd/',
+  'docs/components/',
+  'docs/integrations/',
+])
+
+export const EXEMPT_PATHS = Object.freeze([
+  '.github/auto-qa-tuning.json',
+])
+
+const FRAGMENT_RE = /^changelog\.d\/[a-z]+-.+\.md$/
+
+export function checkChangedFiles(files) {
+  const normalized = files
+    .map((f) => f.trim().replace(/^\.\//, ''))
+    .filter((f) => f.length > 0 && !EXEMPT_PATHS.includes(f))
+
+  const matchedUserFacing = normalized.filter((f) =>
+    REQUIRED_PREFIXES.some((prefix) => f.startsWith(prefix)),
+  )
+
+  if (matchedUserFacing.length === 0) {
+    return { ok: true, matchedUserFacing: [], fragments: [] }
+  }
+
+  const fragments = normalized.filter((f) => FRAGMENT_RE.test(f))
+  if (fragments.length > 0) {
+    return { ok: true, matchedUserFacing, fragments }
+  }
+
+  return { ok: false, matchedUserFacing, fragments: [] }
+}
+
+function main(argv = process.argv.slice(2)) {
+  const files =
+    argv.length > 0 ? argv : readFileSync(0, 'utf8').split(/\r?\n/)
+  const result = checkChangedFiles(files)
+  if (!result.ok) {
+    process.stderr.write(
+      `check-changelog-fragment: PR touches user-facing path(s) (${result.matchedUserFacing.slice(0, 5).join(', ')}) without a changelog.d/<category>-<slug>.md fragment (see CONTRIBUTING.md and docs/RELEASING.md)\n`,
+    )
+    return 1
+  }
+  return 0
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  process.exit(main())
+}

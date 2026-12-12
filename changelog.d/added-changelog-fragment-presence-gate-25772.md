@@ -1,0 +1,1 @@
+- Add a `check-changelog-fragment` pre-merge gate (`scripts/check-changelog-fragment.mjs`, wired into `.github/workflows/pre-merge-gate.yml`) requiring a `changelog.d/<category>-<slug>.md` fragment whenever a PR modifies `web/src/`, `pkg/`, `cmd/`, `docs/components/`, or `docs/integrations/` (#25772).

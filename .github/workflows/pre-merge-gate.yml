@@ -86,6 +86,7 @@ jobs:
         run: |
           node --test scripts/__tests__/collect-adoption-metrics.test.mjs
           node --test scripts/__tests__/build-accm-history.test.mjs
+          node --test scripts/__tests__/check-changelog-fragment.test.mjs
           bash scripts/__tests__/scheduled-workflow-liveness.test.sh
           node --test scripts/__tests__/touch-target-scan.test.mjs
           bash scripts/__tests__/knip-gate-membership.test.sh
@@ -105,6 +106,16 @@ jobs:
         # backlog is now empty: the allowlist cannot be repopulated
         # without failing CI, per section C of the option-A spec.
         run: bash scripts/check-script-suite-wiring.sh --strict
+
+      - name: Check changelog fragment presence
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          CHANGED=$(gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files" --paginate --jq '.[].filename')
+          printf '%s\n' "$CHANGED" | node scripts/check-changelog-fragment.mjs
 
       - name: Accessible-name ratchet (aria-name)
         # Gate for #25695 (owner-approved option A): the repo's own
