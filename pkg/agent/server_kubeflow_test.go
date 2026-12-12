@@ -9,10 +9,22 @@ import (
 	"github.com/kubestellar/console/pkg/k8s"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/dynamic/fake"
 	fakek8s "k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/tools/clientcmd/api"
 )
+
+// kubeflowListKinds registers the list kind for every GVR the handler lists.
+// The fake dynamic client panics on List of a GVR it has no list kind for, and
+// NewSimpleDynamicClient only derives kinds from seeded objects, so both the
+// seeded and the empty (Kubeflow-not-installed) cluster need the full map -
+// the kagent_crds_test.go summary-test shape.
+var kubeflowListKinds = map[schema.GroupVersionResource]string{
+	{Group: kubeflowPipelinesGroup, Version: kubeflowCRDVersion, Resource: kubeflowPipelineRunsResource}: "RunList",
+	{Group: kubeflowPipelinesGroup, Version: kubeflowCRDVersion, Resource: kubeflowExperimentsResource}:  "ExperimentList",
+	{Group: kubeflowNotebooksGroup, Version: kubeflowCRDVersion, Resource: kubeflowNotebooksResource}:    "NotebookList",
+}
 
 func TestServer_HandleKubeflowStatus(t *testing.T) {
 	k8sClient, _ := k8s.NewMultiClusterClient("")
@@ -36,7 +48,7 @@ func TestServer_HandleKubeflowStatus(t *testing.T) {
 
 	// Mock cluster 1: has Kubeflow pipelines CRDs.
 	scheme := runtime.NewScheme()
-	fakeDyn1 := fake.NewSimpleDynamicClient(scheme,
+	fakeDyn1 := fake.NewSimpleDynamicClientWithCustomListKinds(scheme, kubeflowListKinds,
 		&unstructured.Unstructured{
 			Object: map[string]interface{}{
 				"apiVersion": "pipelines.kubeflow.org/v1beta1",
@@ -85,7 +97,7 @@ func TestServer_HandleKubeflowStatus(t *testing.T) {
 	// Mock cluster 2: no Kubeflow.
 	fakeCS2 := fakek8s.NewSimpleClientset()
 	k8sClient.SetClient("ctx-2", fakeCS2)
-	fakeDyn2 := fake.NewSimpleDynamicClient(scheme)
+	fakeDyn2 := fake.NewSimpleDynamicClientWithCustomListKinds(scheme, kubeflowListKinds)
 	k8sClient.SetDynamicClient("ctx-2", fakeDyn2)
 
 	req := httptest.NewRequest("GET", "/kubeflow-status", nil)

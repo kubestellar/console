@@ -9,10 +9,20 @@ import (
 	"github.com/kubestellar/console/pkg/k8s"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/dynamic/fake"
 	fakek8s "k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/tools/clientcmd/api"
 )
+
+// metal3ListKinds registers the list kind for the BareMetalHost GVR the
+// handler lists. The fake dynamic client panics on List of a GVR it has no
+// list kind for, and an empty cluster must still list the GVR (returning an
+// empty list), so the seeded and the empty cluster both need the map - the
+// kagent_crds_test.go summary-test shape.
+var metal3ListKinds = map[schema.GroupVersionResource]string{
+	{Group: metal3Group, Version: metal3CRDVersion, Resource: metal3HostResource}: "BareMetalHostList",
+}
 
 func TestServer_HandleMetal3Status(t *testing.T) {
 	k8sClient, _ := k8s.NewMultiClusterClient("")
@@ -35,7 +45,7 @@ func TestServer_HandleMetal3Status(t *testing.T) {
 	k8sClient.SetRawConfig(config)
 
 	scheme := runtime.NewScheme()
-	fakeDyn1 := fake.NewSimpleDynamicClient(scheme,
+	fakeDyn1 := fake.NewSimpleDynamicClientWithCustomListKinds(scheme, metal3ListKinds,
 		&unstructured.Unstructured{
 			Object: map[string]interface{}{
 				"apiVersion": "metal3.io/v1alpha1",
@@ -72,7 +82,7 @@ func TestServer_HandleMetal3Status(t *testing.T) {
 
 	// Cluster 2: no Metal3.
 	k8sClient.SetClient("ctx-2", fakek8s.NewSimpleClientset())
-	k8sClient.SetDynamicClient("ctx-2", fake.NewSimpleDynamicClient(scheme))
+	k8sClient.SetDynamicClient("ctx-2", fake.NewSimpleDynamicClientWithCustomListKinds(scheme, metal3ListKinds))
 
 	req := httptest.NewRequest("GET", "/metal3-status", nil)
 	req.Host = "localhost"
