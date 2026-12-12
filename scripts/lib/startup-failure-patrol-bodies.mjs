@@ -8,7 +8,7 @@
  * its parser/argv builders) every alerting site shares.
  */
 
-import { DEFAULT_TRACKER_LABEL } from './startup-failure-patrol.mjs'
+import { DEFAULT_TRACKER_LABEL } from './startup-failure-patrol-constants.mjs'
 
 /** The runbook section the patrol body links an operator to. */
 export const RUNBOOK_INCIDENT_URL =
@@ -76,33 +76,6 @@ export function newestFirstRuns(runs) {
     })
     .map((entry) => entry.run)
 }
-
-/**
- * Renders the markdown body for the burst issue/comment from the TSV
- * list-runs produced (the sibling patrol-body mode, Node-shaped).
- *
- * Used for both the new-issue and the comment-on-existing paths, like
- * workflow-failure-issue.yml's comment/issue body pair.
- * @param {object} options
- * @param {string} options.repository - e.g. "kubestellar/console"
- * @param {string} options.tsv - the list-runs output
- * @param {number} [options.lookbackHours]
- * @param {string} [options.now] - timestamp line, overridable by tests
- * @param {string} [options.patrolRunUrl] - link to the patrol run,
- *   appended when set (the workflow passes $GITHUB_SERVER_URL/...)
- * @returns {string}
- */
-/**
- * The header-plus-trailer byte overhead of renderPatrolBody's output
- * (everything but the run-table rows): the body's fixed sections must
- * fit inside BODY_BYTE_BUDGET before any row is added, so the row
- * budget the renderer caps at is the total budget minus this. Measured
- * on the rendered skeleton (empty TSV) rather than hardcoded, so the
- * budget tracks body edits without a second constant to drift.
- * @param {string} repository - e.g. "kubestellar/console"
- * @returns {number} bytes (UTF-8 approximated by code units; body
- *   text is ASCII apart from escaped fields, which only shrink rows)
- */
 
 /**
  * Renders one TSV line per run: `id\tworkflow-name\tcreated_at\thead_branch`.

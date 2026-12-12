@@ -28,10 +28,14 @@
  * No exporter, metrics backend, or off-box data flow: the callers print
  * stdout only. The query helper builds a URL; the caller decides how
  * to fetch it (the CLI uses `gh api`, overridable for tests).
- */
-
-/**
- * Runs the Actions API will return per page (the API's maximum).
+ *
+ * Post-split seam note (#25769): the body-renderer family spans this
+ * entry and startup-failure-patrol-bodies.mjs — renderPatrolBody and
+ * its trailerBytes budget helper live here, while the TSV helpers they
+ * consume (newestFirstRuns, parseRunTsv, mdEscapeField) live in the
+ * bodies module. A future move of either half should move the family
+ * together: trailerBytes measures the skeleton renderPatrolBody emits,
+ * so the two are one unit.
  */
 
 import {
@@ -281,6 +285,17 @@ export const PATROL_SUMMARY_ROWS = [
   ['action', 'Action'],
 ]
 
+/**
+ * The header-plus-trailer byte overhead of renderPatrolBody's output
+ * (everything but the run-table rows): the body's fixed sections must
+ * fit inside BODY_BYTE_BUDGET before any row is added, so the row
+ * budget the renderer caps at is the total budget minus this. Measured
+ * on the rendered skeleton (empty TSV) rather than hardcoded, so the
+ * budget tracks body edits without a second constant to drift.
+ * @param {string} repository - e.g. "kubestellar/console"
+ * @returns {number} bytes (UTF-8 approximated by code units; body
+ *   text is ASCII apart from escaped fields, which only shrink rows)
+ */
 function trailerBytes(repository) {
   return renderPatrolBody({
     repository,
@@ -288,6 +303,21 @@ function trailerBytes(repository) {
   }).length
 }
 
+/**
+ * Renders the markdown body for the burst issue/comment from the TSV
+ * list-runs produced (the sibling patrol-body mode, Node-shaped).
+ *
+ * Used for both the new-issue and the comment-on-existing paths, like
+ * workflow-failure-issue.yml's comment/issue body pair.
+ * @param {object} options
+ * @param {string} options.repository - e.g. "kubestellar/console"
+ * @param {string} options.tsv - the list-runs output
+ * @param {number} [options.lookbackHours]
+ * @param {string} [options.now] - timestamp line, overridable by tests
+ * @param {string} [options.patrolRunUrl] - link to the patrol run,
+ *   appended when set (the workflow passes $GITHUB_SERVER_URL/...)
+ * @returns {string}
+ */
 export function renderPatrolBody({
   repository,
   tsv,
@@ -418,9 +448,7 @@ export function renderCleanWindowBody({
   return `${lines.join('\n')}\n`
 }
 
-export const DEFAULT_TRACKER_LABEL = 'workflow-failure'
-
-export { PATROL_EVENT, PER_PAGE } from './startup-failure-patrol-constants.mjs'
+export { PATROL_EVENT, PER_PAGE, DEFAULT_TRACKER_LABEL } from './startup-failure-patrol-constants.mjs'
 export {
   DEFAULT_STUCK_THRESHOLD_HOURS,
   buildPoliciesUrl,
