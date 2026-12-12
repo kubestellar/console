@@ -250,4 +250,55 @@ else
     "the adoption-metrics doc lost its index row - docs-index-drift also guards this, but the reader path to the gate's evidence runs through the index"
 fi
 
+# --- 8. The public-API arm's runner state matches its cadence claim (issue #25749) ---
+
+# The gap class tests 2-5 guard for the GA4 arm, applied to the
+# public-API arm: the doc must not claim the public collector is
+# hand-run-only while a workflow invokes it, and must not claim a
+# schedule while none does. The exact-script match is
+# `scripts/collect-adoption-metrics.mjs` (the `-ga4` variant is a
+# different script; a substring match on the bare name would fire on
+# either). While the automation ask (#25749) is unlanded, the doc's
+# Cadence status note must keep the hand-run caveat and name the
+# tracker; once the step lands, the note must name the runner and this
+# test's landed branch flips in the same change (the #25697
+# recorded-broken-state convention).
+public_arm_runner=""
+for wf in "$WF_DIR"/*.yml; do
+  # Quote the script path and require the word boundary so the -ga4
+  # script does not satisfy the match.
+  if grep -qE "collect-adoption-metrics\.mjs( |$)" "$wf" 2>/dev/null; then
+    public_arm_runner="$(basename "$wf")"
+    break
+  fi
+done
+
+if [ -n "$public_arm_runner" ]; then
+  # A workflow runs the public collector: the doc must name it as the
+  # runner and carry no hand-run-only caveat.
+  if grep -q "still has no scheduled trigger" "$DOC"; then
+    fail "public-API arm's hand-run caveat is stale now a workflow runs it" \
+      "${public_arm_runner} invokes scripts/collect-adoption-metrics.mjs but the Cadence status note still says the arm has no scheduled trigger - update the note to name the runner and flip this test's landed branch in the same change (issue #25749)"
+  elif grep -q "$public_arm_runner" "$DOC"; then
+    pass "doc names the public-API arm's runner workflow (${public_arm_runner})"
+  else
+    fail "doc names the public-API arm's runner workflow (${public_arm_runner})" \
+      "a workflow (${public_arm_runner}) runs scripts/collect-adoption-metrics.mjs but docs/ADOPTION-METRICS.md does not name it - update the Cadence status note and the Automation section to the real runner (issue #25749)"
+  fi
+else
+  # No workflow runs the public collector: the doc must say so and name
+  # the tracker, and must not claim a schedule for the arm.
+  if grep -q "still has no scheduled trigger" "$DOC" && grep -q "#25749" "$DOC"; then
+    if grep -qE "collect-adoption-metrics\.mjs.*(Scheduled|scheduled)" "$DOC"; then
+      fail "public-API arm claims a schedule while no workflow runs it" \
+        "the Automation section must not suggest the public collector is scheduled - restore the hand-run-only status and the #25749 tracker pointer (issue #25749)"
+    else
+      pass "Cadence status note states the public-API arm has no trigger and names tracker #25749"
+    fi
+  else
+    fail "Cadence status note states the public-API arm has no trigger and names tracker #25749" \
+      "docs/ADOPTION-METRICS.md must keep the public-API arm's no-trigger caveat and name issue #25749 (the automation ask) while no workflow invokes scripts/collect-adoption-metrics.mjs (issue #25749)"
+  fi
+fi
+
 summary
