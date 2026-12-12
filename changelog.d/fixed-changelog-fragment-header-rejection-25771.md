@@ -1,0 +1,1 @@
+- Reject `changelog.d/` fragments that carry Markdown section headers (`#`–`######`) in `scripts/assemble-changelog.mjs`, document the rule in `CONTRIBUTING.md` and `docs/RELEASING.md`, and strip the `## What changed` headers from the existing fragments (#25771).
