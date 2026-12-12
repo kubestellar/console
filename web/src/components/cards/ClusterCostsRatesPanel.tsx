@@ -14,6 +14,7 @@ import {
   type CloudProvider,
   type PricingMode,
 } from './ClusterCosts.constants'
+import { StatGrid } from '../ui/StatGrid'
 
 interface ClusterCostsRatesPanelProps {
   showRatesInfo: boolean
@@ -73,7 +74,7 @@ export function ClusterCostsRatesPanel({
               </a>
             )}
           </div>
-          <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 mb-2">
+          <StatGrid cols={3} gap={2} className="mb-2">
             <div className="p-2 rounded bg-secondary/50">
               <p className="text-muted-foreground mb-0.5">{t('common:common.cpu')}</p>
               <p className="text-foreground font-medium">${cpuCost.toFixed(3)}/hr</p>
@@ -89,7 +90,7 @@ export function ClusterCostsRatesPanel({
               <p className="text-foreground font-medium">${gpuCost.toFixed(2)}/hr</p>
               <p className="text-2xs text-muted-foreground">{t('cards:clusterCosts.perGPU')}</p>
             </div>
-          </div>
+          </StatGrid>
           <p className="text-muted-foreground italic">{t(`cards:clusterCosts.notes.${selectedProvider}`, { defaultValue: pricing.notes })}</p>
         </>
       ) : (

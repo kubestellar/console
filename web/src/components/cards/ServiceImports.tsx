@@ -10,6 +10,7 @@ import { useCardLoadingState } from './CardDataContext'
 import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
 import { useTranslation } from 'react-i18next'
 import { useServiceImportsCard } from '../../hooks/useServiceImportsCard'
+import { StatGrid } from '../ui/StatGrid'
 
 const getEndpointStatus = (endpoints: number) => {
   if (endpoints > 0) {
@@ -197,7 +198,7 @@ function ServiceImportsInternal({ config: _config }: ServiceImportsProps) {
       )}
 
       {/* Stats */}
-      <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 mb-3">
+      <StatGrid cols={3} gap={2} className="mb-3">
         <div className="p-2 rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-center">
           <p className="text-2xs text-cyan-400">{t('serviceImports.imports')}</p>
           <p className="text-lg font-bold text-foreground">{stats.totalImports}</p>
@@ -210,7 +211,7 @@ function ServiceImportsInternal({ config: _config }: ServiceImportsProps) {
           <p className="text-2xs text-red-400">{t('serviceImports.noEndpoints')}</p>
           <p className="text-lg font-bold text-foreground">{stats.noEndpoints}</p>
         </div>
-      </div>
+      </StatGrid>
 
       {/* Local Search */}
       <CardSearchInput

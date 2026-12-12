@@ -5,6 +5,7 @@ import { kubectlProxy } from '../../lib/kubectlProxy'
 import { useCardLoadingState, useCardDemoState } from './CardDataContext'
 import { useTranslation } from 'react-i18next'
 import { KUBECTL_DEFAULT_TIMEOUT_MS, METRICS_SERVER_TIMEOUT_MS, DEFAULT_REFRESH_INTERVAL_MS } from '../../lib/constants/network'
+import { StatGrid } from '../ui/StatGrid'
 
 interface CardConfig {
   config?: Record<string, unknown>
@@ -217,7 +218,7 @@ export function ExternalSecrets({ config: _config }: CardConfig) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 text-center text-xs">
+      <StatGrid cols={3} gap={2} className="text-center text-xs">
         <div className="p-2 rounded-lg bg-green-500/10">
           <CheckCircle2 className="w-4 h-4 text-green-400 mx-auto mb-1" />
           <p className="font-medium text-foreground">{esoStatus.synced}</p>
@@ -233,7 +234,7 @@ export function ExternalSecrets({ config: _config }: CardConfig) {
           <p className="font-medium text-foreground">{esoStatus.pending}</p>
           <p className="text-muted-foreground">{t('common.pending')}</p>
         </div>
-      </div>
+      </StatGrid>
 
       <div className="flex flex-wrap items-center justify-between gap-y-2 text-xs">
         <span className="text-muted-foreground">Secret Stores</span>

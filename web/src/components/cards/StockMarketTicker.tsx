@@ -15,6 +15,7 @@ import type { StockSearchResult, SavedStock, StockData, StockMarketTickerProps, 
 import { SEARCH_DEBOUNCE_MS, SAVED_STOCKS_STORAGE_KEY, SORT_OPTIONS, SORT_COMPARATORS, DEFAULT_SYMBOLS } from './StockMarketTicker.constants'
 import { fetchRealStockData, searchStocks, getMarketStatus, generateMockStockData } from './StockMarketTicker.data'
 import { StockRow } from './stock-market-ticker/StockMarketTickerParts'
+import { StatGrid } from '../ui/StatGrid'
 
 export function StockMarketTicker({ config }: StockMarketTickerProps) {
   const { t } = useTranslation(['cards', 'common'])
@@ -314,7 +315,7 @@ export function StockMarketTicker({ config }: StockMarketTickerProps) {
       </div>
 
       {/* Portfolio summary */}
-      <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 mb-3 p-2 bg-accent/30 rounded-lg text-xs">
+      <StatGrid cols={3} gap={2} className="mb-3 p-2 bg-accent/30 rounded-lg text-xs">
         <div className="text-center">
           <div className="text-muted-foreground">{t('stockMarket.avgChange')}</div>
           <div className={`font-semibold ${portfolioSummary.avgChange >= 0 ? 'text-green-500' : 'text-red-500'}`}>
@@ -329,7 +330,7 @@ export function StockMarketTicker({ config }: StockMarketTickerProps) {
           <div className="text-muted-foreground">{t('stockMarket.losers')}</div>
           <div className="font-semibold text-red-500">{portfolioSummary.losers}</div>
         </div>
-      </div>
+      </StatGrid>
 
       {/* Stock list */}
       {isLoadingData && stockData.length === 0 ? (

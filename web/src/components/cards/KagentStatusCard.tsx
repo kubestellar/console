@@ -4,6 +4,7 @@ import { Bot, Wrench, Cpu, Server } from 'lucide-react'
 import { useKagentCRDAgents, useKagentCRDTools, useKagentCRDModels } from '../../hooks/mcp/kagent_crds'
 import { useCardLoadingState } from './CardDataContext'
 import { Skeleton } from '../ui/Skeleton'
+import { StatGrid } from '../ui/StatGrid'
 
 interface KagentStatusCardProps {
   config?: {
@@ -115,11 +116,11 @@ export function KagentStatusCard({ config }: KagentStatusCardProps) {
   if (showSkeleton) {
     return (
       <div className="space-y-3 p-1">
-        <div className="grid grid-cols-2 @md:grid-cols-3 gap-2">
+        <StatGrid cols={3} gap={2}>
           {Array.from({ length: SKELETON_TILE_COUNT }, (_, index) => (
             <Skeleton key={index} className="h-16 rounded-lg" />
           ))}
-        </div>
+        </StatGrid>
         <Skeleton className="h-24 rounded-lg" />
         <Skeleton className="h-20 rounded-lg" />
       </div>
@@ -143,7 +144,7 @@ export function KagentStatusCard({ config }: KagentStatusCardProps) {
   return (
     <div className="space-y-3 p-1">
       {/* Metric tiles */}
-      <div className="grid grid-cols-2 @md:grid-cols-3 gap-2">
+      <StatGrid cols={3} gap={2}>
         <MetricTile
           icon={Bot}
           label={t('kagent.agents')}
@@ -165,7 +166,7 @@ export function KagentStatusCard({ config }: KagentStatusCardProps) {
           sub={t('kagent.providerCount', { count: stats.providerCount })}
           accent="bg-emerald-500/20 text-emerald-400"
         />
-      </div>
+      </StatGrid>
 
       {/* Runtime distribution */}
       {runtimeEntries.length > 0 && (

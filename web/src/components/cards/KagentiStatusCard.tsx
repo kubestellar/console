@@ -4,6 +4,7 @@ import { Bot, Hammer, Wrench, Server } from 'lucide-react'
 import { useKagentiAgents, useKagentiBuilds, useKagentiTools } from '../../hooks/useMCP'
 import { useCardLoadingState } from './CardDataContext'
 import { Skeleton } from '../ui/Skeleton'
+import { StatGrid } from '../ui/StatGrid'
 
 interface KagentiStatusCardProps {
   config?: {
@@ -131,11 +132,11 @@ export function KagentiStatusCard({ config }: KagentiStatusCardProps) {
   if (showSkeleton) {
     return (
       <div className="space-y-3 p-1">
-        <div className="grid grid-cols-2 @md:grid-cols-3 gap-2">
+        <StatGrid cols={3} gap={2}>
           {Array.from({ length: SKELETON_TILE_COUNT }, (_, index) => (
             <Skeleton key={index} className="h-16 rounded-lg" />
           ))}
-        </div>
+        </StatGrid>
         <Skeleton className="h-24 rounded-lg" />
         <Skeleton className="h-20 rounded-lg" />
       </div>
@@ -157,7 +158,7 @@ export function KagentiStatusCard({ config }: KagentiStatusCardProps) {
   return (
     <div className="space-y-3 p-1">
       {/* Metric tiles */}
-      <div className="grid grid-cols-2 @md:grid-cols-3 gap-2">
+      <StatGrid cols={3} gap={2}>
         <MetricTile
           icon={Bot}
           label={t('kagenti.agents')}
@@ -178,7 +179,7 @@ export function KagentiStatusCard({ config }: KagentiStatusCardProps) {
           sub={stats.activeBuilds > 0 ? t('kagenti.activeCount', { count: stats.activeBuilds }) : undefined}
           accent="bg-blue-500/20 text-blue-400"
         />
-      </div>
+      </StatGrid>
 
       {/* Framework distribution */}
       {maxFramework.length > 0 && (
