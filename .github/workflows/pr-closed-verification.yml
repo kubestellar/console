@@ -156,19 +156,21 @@ jobs:
         id: check_issue
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          # select-tracker reads SEARCH_TITLE and LABEL via requireEnv
+          # (issue #25754). The create step below titles the tracker
+          # with the bug emoji prefix, so the search title composes to
+          # that exact title inside the run block; the PR number is
+          # numeric run data, not title interpolation into jq.
+          LABEL: 'kind/bug'
         run: |
-          SEARCH_TITLE="Build broken after merging PR #${PR_NUMBER}"
-          EXISTING=$(gh issue list \
-            --repo "${{ github.repository }}" \
-            --state open \
-            --label "kind/bug" \
-            --search "in:title \"${SEARCH_TITLE}\"" \
-            --json number,title \
-            --jq ".[] | select(.title | contains(\"PR #${PR_NUMBER}\")) | .number" \
-          )
+          SEARCH_TITLE="$(printf '\xF0\x9F\x90\x9B') Build broken after merging PR #${PR_NUMBER}"
+          export SEARCH_TITLE
+          EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
           if [ -n "$EXISTING" ]; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "issue_number=$EXISTING" >> "$GITHUB_OUTPUT"
             echo "Found existing issue #${EXISTING}, skipping creation"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"

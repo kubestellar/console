@@ -20,7 +20,26 @@ jobs:
       - name: Check gh-aw version currency
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          # select-tracker reads SEARCH_TITLE and LABEL via requireEnv
+          # (issue #25754): the value is the versioned title composed
+          # inside the run block, exported there before the call.
+          LABEL: 'gh-aw-update'
         run: |
+          # NOTE on pipefail scoping: this block carries sibling
+          # pipelines whose failure is a DESIGNED graceful path - the
+          # `gh release list ... 2>/dev/null` fetch of the latest tag
+          # (github/gh-aw is private; the token often lacks access,
+          # and the notice-and-exit-0 below is that case's contract)
+          # and the `grep -A1 "Breaking"` notes scan (no Breaking
+          # section in release notes is normal, not a failure). A
+          # block-level `set -o pipefail` would red both, so the
+          # dedup fallback below scopes pipefail to its own pipeline
+          # instead: `| sort -n | head -1` masks a dead gh under the
+          # Actions default shell (bash -e, no pipefail) exactly like
+          # the review found, and the scoped pipefail makes that one
+          # pipeline carry gh's failure to the step (the mode call
+          # above it already does: its exit 1 reds the step).
           # Extract current pinned version from actions-lock.json
           CURRENT_VERSION=$(grep -oP '"github/gh-aw-actions/setup@v\K[^"]+' .github/aw/actions-lock.json | head -1)
           if [ -z "$CURRENT_VERSION" ]; then
@@ -62,9 +81,40 @@ jobs:
             fi
           done
 
-          # Check for existing open issue
-          EXISTING=$(gh issue list --state open --label "gh-aw-update" --json number --jq '.[0].number' 2>/dev/null)
-          if [ -n "$EXISTING" ] && [ "$EXISTING" != "null" ]; then
+          # Check for existing open issue: the tested select-tracker
+          # mode (issue #25754, the #25598 ruling's remainder) instead
+          # of the inline label-list paste - a dead query exits 1
+          # instead of reading as no-open-issue (the inline shape's
+          # `2>/dev/null` swallowed exactly that, and its jq ran
+          # unguarded so a failing query could print literal `null`,
+          # the `!= "null"` guard this replaces fought), and the title
+          # crosses via env.SEARCH_TITLE (the #13720 injection
+          # hardening). The create step below composes a versioned
+          # title, so the search binds the stable prefix and this
+          # step passes the full current title through it: a tracker
+          # from an older version pair still dedupes via the prefix
+          # scan that follows.
+          GH_SEARCH_TITLE="⚠️ gh-aw outdated: v${CURRENT_VERSION} → v${LATEST_VERSION}"
+          export SEARCH_TITLE="$GH_SEARCH_TITLE"
+          EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
+          if [ -z "$EXISTING" ]; then
+            # One tracker per failure mode: a tracker titled with an
+            # older version pair (the create step's title embeds both
+            # versions) still holds the class, so scan the label for
+            # the stable prefix before filing a second. The prefix is
+            # a fixed literal (no version data), so the jq needs no
+            # env crossing; a dead query here still exits non-zero
+            # and reds the step (no swallow back) - the pipefail
+            # scoped to this pipeline makes that true of the pipe too
+            # (head's exit 0 cannot mask gh's failure).
+            EXISTING=$(set -o pipefail; gh issue list \
+              --state open \
+              --label "gh-aw-update" \
+              --json number,title \
+              --jq '.[] | select(.title | startswith("⚠️ gh-aw outdated:")) | .number' \
+              | sort -n | head -1)
+          fi
+          if [ -n "$EXISTING" ]; then
             echo "Existing issue #${EXISTING} already open, updating..."
             gh issue comment "$EXISTING" --body "Version check update: still on v${CURRENT_VERSION}, latest is v${LATEST_VERSION} (${VERSIONS_BEHIND} minor versions behind)."
             exit 0

@@ -967,11 +967,31 @@ jobs:
 
       - name: Report advisory live semantic failure
         if: ${{ !cancelled() && steps.live_semantic.outcome == 'failure' }}
+        # continue-on-error keeps the #24937 green-run contract for the
+        # advisory gate's REPORTING half too: a dead dedup query must
+        # surface (the mode exits 1 and the step is marked failed, so
+        # the failure is visible in the run and the runbook's
+        # manual-detection commands catch it) without turning the
+        # whole promote run red, which the advisory ruling made green
+        # by design. The inline `|| true` this replaces swallowed the
+        # same failure invisibly instead.
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ROLLED_BACK: ${{ env.PROMOTE_PRODUCTION == 'true' && steps.live-state.outputs.skip != 'true' && steps.live-revision.outputs.revision != '' }}
           PREVIOUS_REVISION: ${{ steps.live-revision.outputs.revision }}
           TRACKING_TITLE: 'Console Live Promote: live semantic gate failing against the live MCP backend'
+          # select-tracker reads REPOSITORY, SEARCH_TITLE and LABEL
+          # via requireEnv (issue #25754): the mode replaces this
+          # step's inline title-search dedup, so the bindings the mode
+          # needs land here rather than only GH_TOKEN. LABEL carries
+          # the label the create branch below sets (`ci`), and
+          # SEARCH_TITLE re-exports TRACKING_TITLE inside the run
+          # block (the env indirection is the #13720 injection
+          # hardening: the title crosses via env.SEARCH_TITLE, not an
+          # unescaped jq interpolation).
+          REPOSITORY: ${{ github.repository }}
+          LABEL: 'ci'
         shell: bash
         run: |
           set -euo pipefail
@@ -1041,7 +1061,15 @@ jobs:
             'groundtruth-reader RBAC.' \
             '' \
             '<!-- console-live-promote:advisory-semantic-gate -->')"
-          existing="$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$TRACKING_TITLE\" in:title" --json number --jq '.[0].number // empty' || true)"
+          # Dedup selection is the patrol's tested select-tracker mode
+          # (issue #25754, the #25598 ruling's remainder): number on
+          # stdout, multi-match warning on stderr, exit 1 on a dead
+          # query so a broken dedup never reads as no-open-issue. The
+          # inline shape this replaces piped `|| true`, so a dead
+          # query took the create branch and filed a second tracking
+          # issue beside the first; the mode reds the step instead.
+          export SEARCH_TITLE="$TRACKING_TITLE"
+          existing="$(node scripts/startup-failure-patrol.mjs select-tracker)"
           if [ -n "$existing" ]; then
             gh issue edit "$existing" -R "$GITHUB_REPOSITORY" --body "$body" \
               || echo "::warning::Could not refresh tracking issue #$existing"

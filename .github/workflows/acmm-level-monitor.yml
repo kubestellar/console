@@ -21,6 +21,13 @@ jobs:
     permissions:
       issues: write
     steps:
+      # The dedup selections below run the patrol's select-tracker mode
+      # (issue #25754, the #25598 port's remainder outside the drifted
+      # pairs), so the job needs the tree - this job never had a
+      # checkout (the inline block only needed gh); the same gap the
+      # nightly-llmd-guides report job's rewiring closed (#25677).
+      - name: Check out the repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Fetch ACMM badge score
         id: badge
         env:
@@ -50,13 +57,21 @@ jobs:
         if: ${{ steps.badge.outputs.unreachable == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          # select-tracker reads SEARCH_TITLE and LABEL via requireEnv
+          # (issue #25754, the #25598 ruling's remainder): the mode's
+          # exact-title contract needs the stable title this step's
+          # else-branch creates, not the dated one the old inline
+          # query's `in:title` substring shape tolerated.
+          SEARCH_TITLE: '⚠️ ACMM badge endpoint unreachable — level check skipped'
+          LABEL: 'acmm-monitor-unreachable'
         run: |
-          EXISTING=$(gh issue list \
-            --repo kubestellar/console \
-            --state open \
-            --label "acmm-monitor-unreachable" \
-            --json number \
-            --jq '.[0].number // empty' 2>/dev/null || echo "")
+          # Dedup selection is the patrol's tested select-tracker mode
+          # (issue #25754): number on stdout, multi-match warning on
+          # stderr, exit 1 on a dead query so a broken dedup never
+          # reads as no-open-issue (the inline block's
+          # `2>/dev/null || echo ""` swallowed exactly that).
+          EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
           echo "number=$EXISTING" >> "$GITHUB_OUTPUT"
 
       - name: Open unreachable issue
@@ -99,13 +114,59 @@ jobs:
         if: ${{ steps.badge.outputs.unreachable == 'false' && fromJson(steps.badge.outputs.level) < fromJson(steps.badge.outputs.min_level) }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          # select-tracker reads SEARCH_TITLE and LABEL via requireEnv
+          # (issue #25754): the mode dedupes on the exact title, so
+          # the level/minimum the else-branch interpolates into its
+          # title can ride the search via SEARCH_TITLE_PREFIX below
+          # instead - see the comment in the run block.
+          SEARCH_TITLE_PREFIX: '🔴 ACMM regression: badge dropped to'
+          LABEL: 'acmm-regression'
+          # The live title is composed inside the run block from these
+          # step outputs, the same env-passing shape the create and
+          # comment steps below already use (expression-injection
+          # hardening: the badge API's data never reaches a jq
+          # interpolation).
+          LEVEL: ${{ steps.badge.outputs.level }}
+          MIN: ${{ steps.badge.outputs.min_level }}
         run: |
-          EXISTING=$(gh issue list \
-            --repo kubestellar/console \
-            --state open \
-            --label "acmm-regression" \
-            --json number \
-            --jq '.[0].number // empty' 2>/dev/null || echo "")
+          # The prefix-scan pipeline below pipes `| sort -n | head -1`:
+          # under the Actions default shell (bash -e, no pipefail) a
+          # dead gh would be masked by head's exit 0, leaving the
+          # selection empty and the step green - the dead-query
+          # swallow this rewire removes (the trailing `|| echo ""` the
+          # inline shape carried could never fire for the same reason:
+          # head does not fail). pipefail makes the pipeline carry
+          # gh's failure to the step.
+          set -o pipefail
+          # Dedup selection is the patrol's tested select-tracker mode
+          # (issue #25754). The regression title embeds the live level
+          # (L${LEVEL} of required L${MIN}), so a later drop to a
+          # lower level must still dedup onto the already-open
+          # tracker: the mode's SELECT_JQ compares the EXACT title, so
+          # this step selects on the current title first, and falls
+          # back to a prefix scan over the label only when that
+          # selection comes back empty - a dead mode call needs no
+          # fallback because the mode exits 1 on a dead query (never
+          # reads it as no-open-issue), which under bash -e ends the
+          # step red before the fallback runs.
+          CURRENT_TITLE="🔴 ACMM regression: badge dropped to L${LEVEL} (required L${MIN})"
+          export SEARCH_TITLE="$CURRENT_TITLE"
+          EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
+          if [ -z "$EXISTING" ] && [ -n "$SEARCH_TITLE_PREFIX" ]; then
+            # A regression tracker may carry an older level in its
+            # title (L4 when the badge has since read L3): select on
+            # the prefix so one tracker holds the class, the same
+            # one-tracker-per-failure-mode contract the stable-title
+            # sites get for free.
+            EXISTING=$(gh issue list \
+              --repo kubestellar/console \
+              --state open \
+              --label "acmm-regression" \
+              --json number,title \
+              --jq ".[] | select(.title | startswith(env.SEARCH_TITLE_PREFIX)) | .number" \
+              | sort -n | head -1)
+          fi
           echo "number=$EXISTING" >> "$GITHUB_OUTPUT"
 
       - name: Open regression issue

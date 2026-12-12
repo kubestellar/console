@@ -111,18 +111,49 @@ jobs:
         if: failure()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # select-tracker reads SEARCH_TITLE and LABEL via requireEnv
+          # (issue #25754, the #25598 ruling's remainder). The create
+          # step below embeds the date in its title, so the search
+          # title is the stable prefix the run block composes with
+          # today's date appended: the exact-title select finds a
+          # same-day tracker, and the prefix scan below catches a
+          # tracker from an earlier day (one tracker per gap class,
+          # not one per day).
+          SEARCH_TITLE_PREFIX: 'KB Validation: critical gaps'
+          LABEL: 'kb-gap'
         run: |
+          # The prefix-scan pipeline below pipes `| sort -n | head -1`:
+          # under the Actions default shell (bash -e, no pipefail) a
+          # dead gh would be masked by head's exit 0, leaving the
+          # selection empty and the step green - the dead-query
+          # swallow this rewire removes. pipefail makes the pipeline
+          # carry gh's failure to the step (the mode call above
+          # already does: its exit 1 reds the step).
+          set -o pipefail
           TITLE="KB Validation: critical gaps detected $(date -u +%Y-%m-%d)"
-
-          EXISTING=$(gh issue list \
-            --state open \
-            --label "kb-gap" \
-            --search "in:title \"KB Validation: critical gaps\"" \
-            --json number --jq '.[0].number // empty')
+          export SEARCH_TITLE="$TITLE"
+          EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
+          if [ -z "$EXISTING" ]; then
+            # A tracker filed on an earlier day still holds the class:
+            # scan the label for the stable prefix before filing a
+            # second. The prefix is a fixed literal (the date never
+            # crosses into jq); a dead query exits non-zero and reds
+            # this step (the inline shape's unguarded `.[0].number //
+            # empty` could not distinguish a dead query from none) -
+            # pipefail above makes that true of the pipe too.
+            EXISTING=$(gh issue list \
+              --state open \
+              --label "kb-gap" \
+              --json number,title \
+              --jq '.[] | select(.title | startswith(env.SEARCH_TITLE_PREFIX)) | .number' \
+              | sort -n | head -1)
+          fi
 
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" \
-              --body "Still failing as of $(date -u +%Y-%m-%d). [Run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+              --body "Still failing as of $(date -u +%Y-%m-%d). [Run](${RUN_URL})"
           else
             gh label create "kb-gap" --color "B60205" \
               --description "KB coverage gap detected by nightly validation" 2>/dev/null || true
@@ -135,7 +166,7 @@ jobs:
               gh issue create \
                 --title "$TITLE" \
                 --label "kb-gap,triage/needed,help wanted" \
-                --body "KB Nightly Validation failed. No gap report was generated. See workflow run for details: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+                --body "KB Nightly Validation failed. No gap report was generated. See workflow run for details: ${RUN_URL}"
             fi
           fi
 

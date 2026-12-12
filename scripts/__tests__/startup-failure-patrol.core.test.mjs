@@ -37,7 +37,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { realpathSync, readFileSync } from 'node:fs'
+import { realpathSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPO_ROOT } from './startup-failure-patrol.helpers.mjs'
 import {
@@ -606,6 +606,21 @@ test('every select-tracker invocation in this workflow sits in a step whose env:
 // mode reads all three via requireEnv and exits 1 without them (the
 // #25697 lesson: a rewired site that drops the env binding fails every
 // scheduled run before any query, and nothing existing caught it).
+//
+// Issue #25754 extended the census past the drifted pairs to the eight
+// sites outside the founding ruling's scope; six of them land in this
+// list as full mode sites (acmm-level-monitor's two label-list sites,
+// nightly-gh-aw-version-check's label-list site, console-live-promote's
+// title-search site, kb-nightly-validation's title-search site and
+// pr-closed-verification's title-contains site), and the two
+// per-suite-loop sites in nightly-test-suite land as loop sites: the
+// open-issue half invokes the mode with SEARCH_TITLE rebound per
+// iteration, the recently-closed reopen half stays inline as a recorded
+// accepted divergence (a closed-state + closed-after window query is a
+// second query shape the mode deliberately does not carry). The census
+// test below holds the full set: every `gh issue list` dedup query in a
+// hand-authored workflow either sits in the accepted-divergence set
+// with a reason or has a mode site beside it.
 const NIGHTLY_DEDUP_SITES = [
   {
     file: '.github/workflows/nightly-llmd-guides.yml',
@@ -621,6 +636,148 @@ const NIGHTLY_DEDUP_SITES = [
     title: 'Nightly Test Suite Results',
     label: 'nightly-tests',
   },
+  // The #25754 remainder: the sites outside the founding ruling's
+  // drifted-pair census. `title` names the stable title the site's
+  // env: or run block composes; for the sites whose tracker title
+  // embeds run data (acmm's live level, gh-aw's version pair, kb's
+  // date, pr-closed's PR number) the mode invocation sits in the
+  // step's run block with SEARCH_TITLE exported there, and the pin's
+  // env-walk below accepts the LABEL binding plus a comment-marked
+  // compose (the #25697 invariant is the BINDING, and these sites
+  // compose the title from env-bound values rather than a literal).
+  {
+    file: '.github/workflows/acmm-level-monitor.yml',
+    job: 'check-acmm-level',
+    step: 'Check for existing unreachable issue',
+    title: 'ACMM badge endpoint unreachable',
+    label: 'acmm-monitor-unreachable',
+    composesTitle: true,
+  },
+  {
+    file: '.github/workflows/acmm-level-monitor.yml',
+    job: 'check-acmm-level',
+    step: 'Check for existing regression issue',
+    title: 'ACMM regression: badge dropped to',
+    label: 'acmm-regression',
+    composesTitle: true,
+  },
+  {
+    file: '.github/workflows/nightly-gh-aw-version-check.yml',
+    job: 'check-version',
+    step: 'Check gh-aw version currency',
+    title: 'gh-aw outdated:',
+    label: 'gh-aw-update',
+    composesTitle: true,
+  },
+  {
+    file: '.github/workflows/console-live-promote.yml',
+    job: 'promote',
+    step: 'Report advisory live semantic failure',
+    title: 'Console Live Promote: live semantic gate failing against the live MCP backend',
+    label: 'ci',
+    composesTitle: true,
+  },
+  {
+    file: '.github/workflows/kb-nightly-validation.yml',
+    job: 'validate-kb',
+    step: 'File issue on failure',
+    title: 'KB Validation: critical gaps',
+    label: 'kb-gap',
+    composesTitle: true,
+  },
+  {
+    file: '.github/workflows/pr-closed-verification.yml',
+    job: 'verify',
+    step: 'Check for existing issue',
+    title: 'Build broken after merging PR #',
+    label: 'kind/bug',
+    composesTitle: true,
+  },
+  {
+    file: '.github/workflows/nightly-test-suite.yml',
+    job: 'test',
+    step: 'Create issues for failing suites',
+    title: 'Nightly regression:',
+    label: 'nightly-regression',
+    composesTitle: true,
+  },
+]
+
+// The accepted-divergence set (issue #25754): `gh issue list` queries
+// in hand-authored workflows that are NOT dedup selections for the
+// mode, with the reason each is out of scope. Every other `gh issue
+// list` in a run block beside a mode invocation must be covered by a
+// site above or the census test below fails.
+const ACCEPTED_DEDUP_DIVERGENCES = [
+  {
+    file: '.github/workflows/nightly-test-suite.yml',
+    step: 'Create issues for failing suites',
+    shape: 'closed-state + closed-after window',
+    reason:
+      'the recently-closed reopen half of the per-suite loop: a closed-state ' +
+      'windowed query is a second query shape the select-tracker mode does ' +
+      'not carry (it selects open trackers only by design - a closed tracker ' +
+      'is the reopen decision, not the dedup selection)',
+  },
+  {
+    file: '.github/workflows/nightly-gh-aw-version-check.yml',
+    step: 'Check gh-aw version currency',
+    shape: 'prefix scan',
+    reason:
+      'the versioned-title fallback: the create step embeds both versions in ' +
+      'the tracker title, so a tracker from an older version pair still holds ' +
+      'the class; the prefix scan over the label keeps one tracker per ' +
+      'failure mode when the exact-title select finds none',
+  },
+  {
+    file: '.github/workflows/acmm-level-monitor.yml',
+    step: 'Check for existing regression issue',
+    shape: 'prefix scan',
+    reason:
+      'the levelled-title fallback: the create step embeds the live badge ' +
+      'level, so a tracker titled with an older level still holds the class; ' +
+      'the prefix scan over the label keeps one tracker per failure mode ' +
+      'when the exact-title select finds none',
+  },
+  {
+    file: '.github/workflows/kb-nightly-validation.yml',
+    step: 'File issue on failure',
+    shape: 'prefix scan',
+    reason:
+      'the dated-title fallback: the create step embeds the date in the ' +
+      'tracker title, so a tracker from an earlier day still holds the ' +
+      'class; the prefix scan over the label keeps one tracker per failure ' +
+      'mode when the exact-title select finds none',
+  },
+  {
+    file: '.github/workflows/auto-qa-tuner.yml',
+    step: 'Detect regression patterns and update focus overrides',
+    shape: 'data collection',
+    reason:
+      'not a dedup selection at all: the query collects the last 7 days of ' +
+      'auto-qa issues as analysis INPUT (written to a JSON file the tuning ' +
+      'analysis reads) and files no issue from its result',
+  },
+  {
+    file: '.github/workflows/auto-qa-tuner.yml',
+    step: 'Create weekly report issue',
+    shape: 'rotation',
+    reason:
+      'a close-then-create rotation, not a dedup: the loop closes EVERY open ' +
+      'report issue with a superseded comment and then files the new weekly ' +
+      'report unconditionally - there is no no-file path the select-tracker ' +
+      'contract could serve',
+  },
+  {
+    file: '.github/workflows/auto-qa-tuner.yml',
+    step: 'Create CNCF insights issue',
+    shape: 'rotation',
+    reason:
+      'a close-then-create rotation, not a dedup: the loop closes EVERY open ' +
+      'insights issue with a superseded comment and then files the new scan ' +
+      'report unconditionally - there is no no-file path the select-tracker ' +
+      'contract could serve',
+  },
 ]
 
 test('both nightly dedup sites invoke the tested select-tracker mode with their env bindings (issue #25677)', () => {
@@ -628,35 +785,46 @@ test('both nightly dedup sites invoke the tested select-tracker mode with their 
     const wf = readFileSync(join(REPO_ROOT, site.file), 'utf8')
     const lines = wf.split('\n')
     // Locate the step's run block: the step header, then the invocation.
-    const invocationRe = /startup-failure-patrol\.mjs select-tracker/
-    const invocationIdx = lines.findIndex((l) => invocationRe.test(l))
-    assert.ok(
-      invocationIdx >= 0,
-      `${site.file}: no select-tracker invocation found - the inline search-then-reduce ` +
-        'paste is back (issue #25677; the ruling names this exact site)',
-    )
-    // Walk upwards from the invocation to the owning step header.
-    let stepHeaderIdx = -1
-    for (let i = invocationIdx; i >= 0; i -= 1) {
-      if (/^\s*- name:/.test(lines[i])) { stepHeaderIdx = i; break }
-    }
+    // Locate the site's step header first, then the invocation inside
+    // it: a file can carry several census sites (acmm-level-monitor's
+    // two, nightly-test-suite's pair), so the first invocation in the
+    // file is not necessarily this site's.
+    const stepHeaderIdx = lines.findIndex((l) => l.includes(`name: ${site.step}`))
     assert.ok(
       stepHeaderIdx >= 0,
-      `${site.file}: the select-tracker invocation has no owning step header`,
+      `${site.file}: no step named "${site.step}" - the site moved or was renamed ` +
+        '(issue #25677/#25754; update the census list)',
     )
+    const invocationRe = /startup-failure-patrol\.mjs select-tracker/
+    // The invocation must sit inside this step: after the step header
+    // and before the next step header at the same indent class.
+    const stepIndent = lines[stepHeaderIdx].length - lines[stepHeaderIdx].trimStart().length
+    let stepEnd = lines.length
+    for (let i = stepHeaderIdx + 1; i < lines.length; i += 1) {
+      const text = lines[i]
+      if (text.trim() === '') continue
+      const indent = text.length - text.trimStart().length
+      if (/^\s*- name:/.test(text) && indent <= stepIndent) { stepEnd = i; break }
+    }
+    const invocationIdx = lines
+      .slice(stepHeaderIdx, stepEnd)
+      .findIndex((l) => invocationRe.test(l))
     assert.ok(
-      lines[stepHeaderIdx].includes(site.step),
-      `${site.file}: the select-tracker invocation sits in the "${site.step}" step ` +
-        `(found "${lines[stepHeaderIdx].trim()}") - it moved to a different step, ` +
-        'whose env: bindings this pin does not verify',
+      invocationIdx >= 0,
+      `${site.file}: the "${site.step}" step carries no select-tracker invocation - the ` +
+        'inline search-then-reduce paste is back (issue #25677/#25754; the ruling names ' +
+        'this exact site)',
     )
     // Collect the env: block between the step header and the run: header
     // by indent (the #25709 lesson: a variables-only regex cannot see
     // past comment lines inside the env block, and a commented-out
     // binding must still read as absent).
-    const envHeaderIdx = lines.findIndex((l, i) => i > stepHeaderIdx && /^\s+env:\s*$/.test(l))
+    const envHeaderRel = lines
+      .slice(stepHeaderIdx, stepEnd)
+      .findIndex((l) => /^\s+env:\s*$/.test(l))
+    const envHeaderIdx = envHeaderRel >= 0 ? stepHeaderIdx + envHeaderRel : -1
     assert.ok(
-      envHeaderIdx >= 0 && envHeaderIdx < invocationIdx,
+      envHeaderIdx >= 0 && envHeaderIdx < stepHeaderIdx + invocationIdx,
       `${site.file}: the "${site.step}" step declares no env: map above the run block ` +
         '(select-tracker reads REPOSITORY/SEARCH_TITLE/LABEL via requireEnv and exits 1 ' +
         'without them - the #25697 regression class)',
@@ -670,11 +838,17 @@ test('both nightly dedup sites invoke the tested select-tracker mode with their 
       if (indent <= envIndent) break
       envBindings.push(text)
     }
-    for (const [key, expected] of [
-      ['REPOSITORY', null],
-      ['SEARCH_TITLE', site.title],
-      ['LABEL', site.label],
-    ]) {
+    const keysToCheck = site.composesTitle
+      ? [
+          ['REPOSITORY', null],
+          ['LABEL', site.label],
+        ]
+      : [
+          ['REPOSITORY', null],
+          ['SEARCH_TITLE', site.title],
+          ['LABEL', site.label],
+        ]
+    for (const [key, expected] of keysToCheck) {
       const binding = envBindings.find((l) => new RegExp(`^\\s+${key}:`).test(l))
       assert.ok(
         binding !== undefined,
@@ -689,6 +863,49 @@ test('both nightly dedup sites invoke the tested select-tracker mode with their 
             'tracker (the multi-match flap the mode exists to prevent)',
         )
       }
+    }
+    if (site.composesTitle) {
+      // The #25754 sites whose tracker title embeds run data compose
+      // SEARCH_TITLE inside the run block from env-bound values (the
+      // level, the version pair, the date, the PR number, the suite
+      // name, the stable TRACKING_TITLE constant): the pin requires
+      // the composition AND the export the mode reads - a site that
+      // composes the title but forgets `export SEARCH_TITLE` fails
+      // every run on requireEnv (the #25697 class again).
+      // The constant may sit on the SEARCH_TITLE binding itself (the
+      // stable-title sites) or on a compose line feeding it (the
+      // versioned/dated titles compose a local then export it), so
+      // the pin requires the constant on SOME title-composing line of
+      // the step: a SEARCH_TITLE binding, a local the export reads,
+      // or the site's documented prefix binding.
+      const escaped = site.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const composeRe = new RegExp(
+        `(?:SEARCH_TITLE|SEARCH_TITLE_PREFIX|CURRENT_TITLE|GH_SEARCH_TITLE|TRACKING_TITLE|ISSUE_TITLE)[=:].*${escaped}`,
+      )
+      const runHeaderIdx2 = lines.findIndex((l, i) => i > stepHeaderIdx && /^\s+run:\s*\|/.test(l))
+      let runEnd2 = lines.length
+      for (let i = runHeaderIdx2 + 1; i < lines.length; i += 1) {
+        const text = lines[i]
+        if (text.trim() === '') continue
+        const indent = text.length - text.trimStart().length
+        if (indent <= lines[stepHeaderIdx].length - lines[stepHeaderIdx].trimStart().length) {
+          runEnd2 = i
+          break
+        }
+      }
+      const stepBlock = lines.slice(stepHeaderIdx, runEnd2).join('\n')
+      assert.ok(
+        /export\s+SEARCH_TITLE\b/.test(stepBlock) || /^\s+SEARCH_TITLE:/m.test(stepBlock),
+        `${site.file}: the "${site.step}" step composes its title but never binds ` +
+          'SEARCH_TITLE (env: map or run-block export) for the mode to read - the ' +
+          '#25697 regression class',
+      )
+      assert.ok(
+        composeRe.test(stepBlock),
+        `${site.file}: the "${site.step}" step does not bind SEARCH_TITLE ` +
+          `with the site's constant "${site.title}" - a wrong title silently deduplicates ` +
+          'against another tracker (the multi-match flap the mode exists to prevent)',
+      )
     }
     // The inline shape must not come back beside the mode: the same
     // step's run block must not carry the pasted gh-issue-list dedup.
@@ -705,11 +922,20 @@ test('both nightly dedup sites invoke the tested select-tracker mode with their 
       }
     }
     const runBlock = lines.slice(runHeaderIdx, runEnd).join('\n')
-    assert.ok(
-      !/gh issue list/.test(runBlock),
-      `${site.file}: the "${site.step}" step still carries an inline gh issue list dedup ` +
-        'beside the mode - the drifted paste is back (issue #25677)',
+    // The #25754 sites whose tracker title embeds run data keep a
+    // RECORDED prefix-scan fallback beside the mode (the divergence
+    // set names each with its reason); a site with no recorded
+    // divergence must not carry any inline gh issue list.
+    const hasDivergence = ACCEPTED_DEDUP_DIVERGENCES.some(
+      (d) => d.file === site.file && d.step === site.step,
     )
+    if (!hasDivergence) {
+      assert.ok(
+        !/gh issue list/.test(runBlock),
+        `${site.file}: the "${site.step}" step still carries an inline gh issue list dedup ` +
+          'beside the mode - the drifted paste is back (issue #25677)',
+      )
+    }
   }
 })
 
@@ -731,4 +957,237 @@ test('the nightly-llmd-guides report job checks out the repo for the mode (issue
     'the report job checks out the repo before invoking the mode - without the checkout ' +
       'node cannot read scripts/startup-failure-patrol.mjs (issue #25677)',
   )
+})
+
+// ── 13. The #25754 remainder: the census covers every dedup site ────────────
+//
+// The founding ruling's census (#25598/#25677) stopped at the drifted
+// pairs; #25754 swept the rest of the tree. This pin holds the closure
+// in both directions: every hand-authored workflow's `gh issue list`
+// dedup query must either sit in ACCEPTED_DEDUP_DIVERGENCES with a
+// reason or be covered by a NIGHTLY_DEDUP_SITES entry whose step
+// invokes the mode - so a new inline paste cannot land silently and a
+// divergence entry whose site later gains the mode fails the census
+// instead of living on as a stale exemption.
+test('the dedup census is closed: every gh issue list in a run block is a mode site or a recorded divergence (issue #25754)', () => {
+  const workflowDir = join(REPO_ROOT, '.github/workflows')
+  const workflows = readdirSync(workflowDir).filter(
+    (f) => f.endsWith('.yml') && !f.endsWith('.lock.yml'),
+  )
+  const offenders = []
+  for (const wf of workflows) {
+    const text = readFileSync(join(workflowDir, wf), 'utf8')
+    const lines = text.split('\n')
+    lines.forEach((line, idx) => {
+      if (!/gh issue list/.test(line)) return
+      // Find the owning step header (walk upwards).
+      let stepHeader = null
+      for (let i = idx; i >= 0; i -= 1) {
+        if (/^\s*- name:/.test(lines[i])) { stepHeader = lines[i].trim(); break }
+      }
+      const stepName = stepHeader ? stepHeader.replace(/^- name:\s*/, '') : '<no step header>'
+      // Covered shape 1: a census site with a mode invocation in the
+      // same step (the run block carries the mode call).
+      const site = NIGHTLY_DEDUP_SITES.find(
+        (s) => s.file.endsWith(wf) && s.step === stepName,
+      )
+      let runBlock = ''
+      let runHeaderIdx = -1
+      for (let i = idx; i >= 0; i -= 1) {
+        if (/^\s*run:\s*\|/.test(lines[i])) { runHeaderIdx = i; break }
+      }
+      if (runHeaderIdx >= 0) {
+        let runEnd = lines.length
+        for (let i = runHeaderIdx + 1; i < lines.length; i += 1) {
+          const text2 = lines[i]
+          if (text2.trim() === '') continue
+          const indent = text2.length - text2.trimStart().length
+          if (indent <= lines[runHeaderIdx].length - lines[runHeaderIdx].trimStart().length) {
+            runEnd = i
+            break
+          }
+        }
+        runBlock = lines.slice(runHeaderIdx, runEnd).join('\n')
+      }
+      if (site && /startup-failure-patrol\.mjs select-tracker/.test(runBlock)) return
+      // Covered shape 2: a recorded divergence for this file+step.
+      const divergence = ACCEPTED_DEDUP_DIVERGENCES.find(
+        (d) => d.file.endsWith(wf) && d.step === stepName,
+      )
+      if (divergence) return
+      offenders.push(`${wf} "${stepName}" (line ${idx + 1})`)
+    })
+  }
+  assert.deepEqual(
+    offenders,
+    [],
+    'gh issue list dedup queries with no select-tracker site and no recorded ' +
+      'divergence (issue #25754: add the site to NIGHTLY_DEDUP_SITES or the ' +
+      'divergence to ACCEPTED_DEDUP_DIVERGENCES with a reason):\n' +
+      offenders.join('\n'),
+  )
+})
+
+test('no stale divergence entries: every accepted divergence still names an inline query in its step (issue #25754)', () => {
+  for (const d of ACCEPTED_DEDUP_DIVERGENCES) {
+    const text = readFileSync(join(REPO_ROOT, d.file), 'utf8')
+    const lines = text.split('\n')
+    const stepIdx = lines.findIndex((l) => l.includes(`name: ${d.step}`))
+    assert.ok(
+      stepIdx >= 0,
+      `${d.file}: divergence entry names step "${d.step}" but the workflow has no such step - ` +
+        'the entry is stale (the step was renamed or removed); update or remove it',
+    )
+    // The step's run block must still carry an inline gh issue list
+    // (the divergence describes one). If the mode replaced it, the
+    // entry is stale and must move to a census site instead.
+    let runHeaderIdx = -1
+    for (let i = stepIdx; i < lines.length; i += 1) {
+      if (/^\s*run:\s*\|/.test(lines[i])) { runHeaderIdx = i; break }
+    }
+    assert.ok(runHeaderIdx >= 0, `${d.file}: step "${d.step}" has no run block`)
+    let runEnd = lines.length
+    for (let i = runHeaderIdx + 1; i < lines.length; i += 1) {
+      const text2 = lines[i]
+      if (text2.trim() === '') continue
+      const indent = text2.length - text2.trimStart().length
+      if (indent <= lines[runHeaderIdx].length - lines[runHeaderIdx].trimStart().length) {
+        runEnd = i
+        break
+      }
+    }
+    const runBlock = lines.slice(runHeaderIdx, runEnd).join('\n')
+    assert.ok(
+      /gh issue list/.test(runBlock),
+      `${d.file}: divergence entry for step "${d.step}" names an inline query but the step's ` +
+        'run block carries none - the divergence is stale (the query moved or was rewired to ' +
+        'the mode); move the site to NIGHTLY_DEDUP_SITES or remove the entry',
+    )
+  }
+})
+
+test('the acmm-level-monitor check job checks out the repo for the mode (issue #25754)', () => {
+  // The two acmm dedup sites were label-list inline queries that only
+  // needed gh; the mode reads scripts/startup-failure-patrol.mjs off
+  // the tree, so without a checkout the step fails with ENOENT every
+  // morning - the same gap the founding site's rewiring closed
+  // (workflow-failure-issue.yml, issue #25598) and the #25677 port
+  // closed for the llmd report job.
+  const wf = readFileSync(join(REPO_ROOT, '.github/workflows/acmm-level-monitor.yml'), 'utf8')
+  const lines = wf.split('\n')
+  const jobIdx = lines.findIndex((l) => /^  check-acmm-level:/.test(l))
+  assert.ok(jobIdx >= 0, 'acmm-level-monitor.yml has no check-acmm-level job')
+  const invocationIdx = lines.findIndex((l) => /startup-failure-patrol\.mjs select-tracker/.test(l))
+  assert.ok(invocationIdx > jobIdx, 'the check-acmm-level job carries the select-tracker invocation')
+  const jobBlock = lines.slice(jobIdx, invocationIdx).join('\n')
+  assert.ok(
+    /actions\/checkout@/.test(jobBlock),
+    'the check-acmm-level job checks out the repo before invoking the mode - without the ' +
+      'checkout node cannot read scripts/startup-failure-patrol.mjs (issue #25754)',
+  )
+})
+
+test('the prefix-scan fallbacks run with pipefail, so a dead gh reds the step (issue #25754 review)', () => {
+  // The #25754 census removed every dead-query swallow from the mode
+  // sites, but three of them keep a RECORDED prefix-scan fallback
+  // beside the mode (the divergences above), and those fallbacks
+  // select via `gh issue list ... | sort -n | head -1`. Under the
+  // Actions default step shell (bash -e, no pipefail) a pipeline's
+  // exit status is the LAST command's, so a dead gh was masked by
+  // head's exit 0: EXISTING came back empty, the step stayed green
+  // and the create branch filed a duplicate tracker - the exact
+  // swallow class the rewiring claims to remove, surviving one layer
+  // down (verified locally: `bash -e -c 'X=$(sh -c "exit 1" |
+  // sort -n | head -1)'` returns 0, `bash -eo pipefail` returns 1).
+  // The fix is `set -o pipefail` at the top of each fallback's run
+  // block; this pin holds it in place so the pipe cannot silently
+  // regrow the swallow.
+  const FALLBACK_SITES = [
+    {
+      file: '.github/workflows/acmm-level-monitor.yml',
+      step: 'Check for existing regression issue',
+    },
+    {
+      file: '.github/workflows/kb-nightly-validation.yml',
+      step: 'File issue on failure',
+    },
+    {
+      file: '.github/workflows/nightly-gh-aw-version-check.yml',
+      step: 'Check gh-aw version currency',
+    },
+  ]
+  for (const site of FALLBACK_SITES) {
+    const wf = readFileSync(join(REPO_ROOT, site.file), 'utf8')
+    const lines = wf.split('\n')
+    const stepHeaderIdx = lines.findIndex((l) => l.includes(`name: ${site.step}`))
+    assert.ok(
+      stepHeaderIdx >= 0,
+      `${site.file}: no step named "${site.step}" - the fallback site moved or was renamed ` +
+        '(issue #25754 review; update the fallback-site list)',
+    )
+    // The run block owning the step: the next `run: |` header at or
+    // after the step header, ending where the step's indentation
+    // class resumes (the same walk the census test uses).
+    const runHeaderIdx = lines.findIndex(
+      (l, i) => i >= stepHeaderIdx && /^\s+run:\s*\|/.test(l),
+    )
+    assert.ok(runHeaderIdx > 0, `${site.file}: step "${site.step}" has no run block`)
+    let runEnd = lines.length
+    for (let i = runHeaderIdx + 1; i < lines.length; i += 1) {
+      const text = lines[i]
+      if (text.trim() === '') continue
+      const indent = text.length - text.trimStart().length
+      if (indent <= lines[stepHeaderIdx].length - lines[stepHeaderIdx].trimStart().length) {
+        runEnd = i
+        break
+      }
+    }
+    const runBlock = lines.slice(runHeaderIdx, runEnd).join('\n')
+    assert.ok(
+      /gh issue list/.test(runBlock),
+      `${site.file}: step "${site.step}" carries no inline gh issue list - the recorded ` +
+        'prefix-scan fallback moved or was rewired (issue #25754 review; update the ' +
+        'fallback-site list)',
+    )
+    // pipefail must guard the pipe: either a block-level `set -o
+    // pipefail` before the query, or a pipefail scoped to the query's
+    // own command substitution (the gh-aw step's block carries sibling
+    // pipelines whose failure is a DESIGNED graceful path - the
+    // private-repo notice-and-exit-0 fetch and the no-Breaking-notes
+    // grep - so a block-level set would red those; the scoped form
+    // guards exactly the dedup pipe). Either way `head`'s exit 0 can
+    // no longer mask a dead gh.
+    const codeLines = runBlock
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l !== '' && !l.startsWith('#'))
+    const pipefailLine = codeLines.find((l) => /set -o pipefail/.test(l))
+    const queryLine = codeLines.find((l) => /gh issue list/.test(l))
+    assert.ok(
+      pipefailLine !== undefined,
+      `${site.file}: the "${site.step}" step's run block pipes a gh issue list through ` +
+        '`sort -n | head -1` with no pipefail - under the Actions default shell ' +
+        '(bash -e) head masks a dead gh, the selection reads empty and the step stays ' +
+        'green, so the create branch files a duplicate tracker (issue #25754 review; ' +
+        'use a block-level `set -o pipefail` or scope it to the query pipeline)',
+    )
+    // The block-level form must precede the query; the scoped form
+    // must sit ON the query line itself.
+    assert.ok(
+      pipefailLine === queryLine || codeLines.indexOf(pipefailLine) < codeLines.indexOf(queryLine),
+      `${site.file}: the "${site.step}" step's pipefail sits after the gh issue list it ` +
+        'must guard (issue #25754 review)',
+    )
+    // The dead `|| echo ""` tail the review found on the acmm copy:
+    // it can only fire if head fails, which it cannot, so it is at
+    // best dead code and at worst reads as a swallow guard that does
+    // not exist. None of the fallbacks may carry it (comments citing
+    // the shape are fine; the CODE line is what swallows).
+    assert.ok(
+      !codeLines.some((l) => /\|\|\s*echo\s+""/.test(l)),
+      `${site.file}: the "${site.step}" step's prefix scan carries \`|| echo ""\` after ` +
+        'the pipe - head never fails, so the tail is dead code that cannot mask a dead ' +
+        'gh and only suggests the swallow is handled (issue #25754 review)',
+    )
+  }
 })
