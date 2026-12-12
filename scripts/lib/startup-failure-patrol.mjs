@@ -116,7 +116,6 @@ export const DEFAULT_LOOKBACK_HOURS = 26
 export const BODY_BYTE_BUDGET = 60_000
 
 /**
-/**
  * The default page-walk bound for the `stuck-queued-cancel` sweep
  * (the self-heal half of the run-that-never-starts class, issue
  * #25755, the owner-approved direction): how many pages of stuck run
@@ -130,6 +129,7 @@ export const BODY_BYTE_BUDGET = 60_000
  */
 export const DEFAULT_STUCK_CANCEL_MAX_PAGES = 10
 
+/**
  * Builds the Actions API endpoint whose `.total_count` is the
  * repository's count of runs still `queued` older than the threshold
  * (the `stuck-queued-count` mode, issue #25720, the port of
