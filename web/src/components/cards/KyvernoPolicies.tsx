@@ -21,6 +21,7 @@ import { RefreshIndicator } from '../ui/RefreshIndicator'
 import { KyvernoDetailModal } from './kyverno/KyvernoDetailModal'
 import { useDrillDownActions } from '../../hooks/useDrillDown'
 import type { KyvernoPolicy } from '../../hooks/useKyverno'
+import { StatGrid } from '../ui/StatGrid'
 
 interface KyvernoPoliciesProps {
   config?: Record<string, unknown>
@@ -257,7 +258,7 @@ Please proceed step by step.`,
       )}
 
       {/* Stats */}
-      <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 mb-3">
+      <StatGrid cols={3} gap={2} className="mb-3">
         <div className="p-2 rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-center">
           <p className="text-2xs text-cyan-400">Policies</p>
           <p className="text-lg font-bold text-foreground">{stats.totalPolicies}</p>
@@ -270,7 +271,7 @@ Please proceed step by step.`,
           <p className="text-2xs text-yellow-400">Violations</p>
           <p className="text-lg font-bold text-foreground">{stats.totalViolations}</p>
         </div>
-      </div>
+      </StatGrid>
 
       {/* Local Search */}
       <CardSearchInput

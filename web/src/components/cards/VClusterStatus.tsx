@@ -11,6 +11,7 @@ import { useLocalAgent } from '../../hooks/useLocalAgent'
 import { useDemoMode } from '../../hooks/useDemoMode'
 import { MS_PER_DAY } from '../../lib/constants/time'
 import { DEFAULT_PAGE_SIZE } from '../../lib/constants/ui'
+import { StatGrid } from '../ui/StatGrid'
 
 type VClusterStatusType = 'Running' | 'Paused' | 'Failed' | 'Unknown'
 
@@ -159,11 +160,11 @@ export function VClusterStatus({ config: _config }: VClusterStatusProps) {
         />
       </div>
       <CardSearchInput value={localSearch} onChange={setLocalSearch} placeholder={t('vclusterStatus.searchPlaceholder')} className="mb-3" />
-      <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 mb-3">
+      <StatGrid cols={3} gap={2} className="mb-3">
         <div className="p-2 rounded-lg bg-purple-500/10 border border-purple-500/20 text-center"><p className="text-2xs text-purple-400">{t('vclusterStatus.total')}</p><p className="text-lg font-bold text-foreground">{stats.totalVClusters}</p></div>
         <div className="p-2 rounded-lg bg-green-500/10 border border-green-500/20 text-center"><p className="text-2xs text-green-400">{t('vclusterStatus.running')}</p><p className="text-lg font-bold text-foreground">{stats.runningCount}</p></div>
         <div className="p-2 rounded-lg bg-yellow-500/10 border border-yellow-500/20 text-center"><p className="text-2xs text-yellow-400">{t('vclusterStatus.paused')}</p><p className="text-lg font-bold text-foreground">{stats.pausedCount}</p></div>
-      </div>
+      </StatGrid>
       {stats.failedCount > 0 && (
         <div className="flex items-start gap-2 p-2 mb-3 rounded-lg bg-red-500/10 border border-red-500/20 text-xs">
           <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />

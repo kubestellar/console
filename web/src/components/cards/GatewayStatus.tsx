@@ -10,6 +10,7 @@ import { useCardLoadingState } from './CardDataContext'
 import { useTranslation } from 'react-i18next'
 import { useGatewayStatus as useGatewayStatusHook } from '../../hooks/useGatewayStatus'
 import type { Gateway } from '../../hooks/useGatewayStatus'
+import { StatGrid } from '../ui/StatGrid'
 
 // Gateway status types
 type GatewayStatusType = 'Programmed' | 'Accepted' | 'Pending' | 'NotAccepted' | 'Unknown'
@@ -211,7 +212,7 @@ export function GatewayStatus({ config: _config }: GatewayStatusProps) {
       )}
 
       {/* Stats */}
-      <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 mb-3">
+      <StatGrid cols={3} gap={2} className="mb-3">
         <div className="p-2 rounded-lg bg-purple-500/10 border border-purple-500/20 text-center">
           <p className="text-2xs text-purple-400">{t('gatewayStatus.gateways')}</p>
           <p className="text-lg font-bold text-foreground">{stats.totalGateways}</p>
@@ -224,7 +225,7 @@ export function GatewayStatus({ config: _config }: GatewayStatusProps) {
           <p className="text-2xs text-blue-400">{t('gatewayStatus.routes')}</p>
           <p className="text-lg font-bold text-foreground">{stats.totalRoutes}</p>
         </div>
-      </div>
+      </StatGrid>
 
       {/* Gateways list */}
       <div ref={containerRef} className="flex-1 overflow-y-auto space-y-2" style={containerStyle}>

@@ -10,6 +10,7 @@ import { useCardLoadingState } from './CardDataContext'
 import { useTranslation } from 'react-i18next'
 import { useServiceExports } from '../../hooks/useServiceExports'
 import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
+import { StatGrid } from '../ui/StatGrid'
 
 const getStatusIcon = (status: ServiceExportStatus) => {
   switch (status) {
@@ -213,7 +214,7 @@ function ServiceExportsInternal({ config: _config }: ServiceExportsProps) {
       )}
 
       {/* Stats */}
-      <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 mb-3">
+      <StatGrid cols={3} gap={2} className="mb-3">
         <div className="p-2 rounded-lg bg-blue-500/10 border border-blue-500/20 text-center">
           <p className="text-2xs text-blue-400">{t('serviceExports.exports')}</p>
           <p className="text-lg font-bold text-foreground">{totalItems}</p>
@@ -226,7 +227,7 @@ function ServiceExportsInternal({ config: _config }: ServiceExportsProps) {
           <p className="text-2xs text-yellow-400">{t('common:common.pending')}</p>
           <p className="text-lg font-bold text-foreground">{pendingCount}</p>
         </div>
-      </div>
+      </StatGrid>
 
       {/* Local Search */}
       <CardSearchInput

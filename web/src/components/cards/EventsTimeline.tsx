@@ -9,6 +9,7 @@ import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
 import { CHART_HEIGHT_STANDARD } from '../../lib/constants'
 import { useCardLoadingState } from './CardDataContext'
 import { useEventsTimeline, type TimeRange } from './useEventsTimeline'
+import { StatGrid } from '../ui/StatGrid'
 
 const CLUSTER_FILTER_MIN_CLUSTERS = 1
 const CHART_CONTAINER_STYLE = { width: '100%', minHeight: CHART_HEIGHT_STANDARD, height: CHART_HEIGHT_STANDARD } as const
@@ -115,7 +116,7 @@ function EventsTimelineInternal() {
       </div>
 
       {/* Stats row */}
-      <div className="grid grid-cols-2 @md:grid-cols-3 gap-2 mb-4">
+      <StatGrid cols={3} gap={2} className="mb-4">
         <div className="p-2 rounded-lg bg-orange-500/10 border border-orange-500/20">
           <div className="flex items-center gap-1.5 mb-1">
             <AlertTriangle className="w-3 h-3 text-orange-400" aria-hidden="true" />
@@ -137,7 +138,7 @@ function EventsTimelineInternal() {
           </div>
           <span className="text-lg font-bold text-foreground">{peakEvents}</span>
         </div>
-      </div>
+      </StatGrid>
 
       {/* Stacked Area Chart */}
       <div className="flex-1 min-h-[160px]">
