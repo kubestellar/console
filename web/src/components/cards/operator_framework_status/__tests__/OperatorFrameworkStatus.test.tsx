@@ -16,11 +16,11 @@ vi.mock('../../CardDataContext', () => ({
 }))
 
 const mockUseCachedOperatorFramework = vi.fn()
-vi.mock('../../../hooks/useCachedData', () => ({
+vi.mock('../../../../hooks/useCachedData', () => ({
   useCachedOperatorFramework: (...args: unknown[]) => mockUseCachedOperatorFramework(...args),
 }))
 
-vi.mock('../../../hooks/useMCP', () => ({
+vi.mock('../../../../hooks/useMCP', () => ({
   useClusters: () => ({
     clusters: [{ name: 'cluster-1' }],
     deduplicatedClusters: [{ name: 'cluster-1' }],
@@ -28,7 +28,7 @@ vi.mock('../../../hooks/useMCP', () => ({
   }),
 }))
 
-vi.mock('../../../lib/cards/cardHooks', () => ({
+vi.mock('../../../../lib/cards/cardHooks', () => ({
   useCardData: (items: unknown[]) => ({
     items,
     totalItems: (items as unknown[]).length,
@@ -64,23 +64,23 @@ vi.mock('../../../lib/cards/cardHooks', () => ({
   },
 }))
 
-vi.mock('../../../lib/cards/CardComponents', () => ({
+vi.mock('../../../../lib/cards/CardComponents', () => ({
   // eslint-disable-next-line no-restricted-syntax -- test mock for CardSearchInput; raw <input> never renders in the app
   CardSearchInput: () => <input data-testid="search" />,
   CardControlsRow: () => <div data-testid="controls-row" />,
   CardPaginationFooter: () => <div data-testid="pagination" />,
 }))
 
-vi.mock('../../../ui/Skeleton', () => ({
+vi.mock('../../../../ui/Skeleton', () => ({
   Skeleton: () => <div data-testid="skeleton" />,
   SkeletonCardWithRefresh: () => <div data-testid="skeleton-card-with-refresh" />,
 }))
 
-vi.mock('../../../ui/ClusterBadge', () => ({
+vi.mock('../../../../ui/ClusterBadge', () => ({
   ClusterBadge: ({ cluster }: { cluster: string }) => <span>{cluster}</span>,
 }))
 
-vi.mock('../../../ui/StatusBadge', () => ({
+vi.mock('../../../../ui/StatusBadge', () => ({
   StatusBadge: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
 }))
 
