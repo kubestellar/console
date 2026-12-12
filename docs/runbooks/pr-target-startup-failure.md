@@ -434,12 +434,25 @@ by-hand count:
 REPOSITORY=kubestellar/console node scripts/startup-failure-patrol.mjs stuck-queued-count
 ```
 
-A non-zero count is the alarm — cancel the named stuck run from the
-Actions UI or
+A non-zero count is the alarm. The patrol's stuck step now also
+carries the self-heal half (issue
+[#25755](https://github.com/kubestellar/console/issues/25755), the
+owner-approved direction): before filing, it runs the
+`stuck-queued-cancel` mode of `scripts/startup-failure-patrol.mjs`,
+which cancels every run in the SAME server-side window through the
+repository's own `GITHUB_TOKEN` (the patrol job holds
+`actions: write`, a scope agent tokens are denied — the automation
+that detects the zombie is the one identity that can also clear it).
+The sweep is idempotent (a 409/404 answer counts as done) and
+bounded per run (`STUCK_CANCEL_MAX_PAGES`, default 10 pages at 100
+runs per page), so a partial sweep converges on later patrol runs;
+the step re-measures after the sweep and only files the tracker when
+runs remain queued. Anything the sweep could not clear (most likely
+a `GITHUB_TOKEN` permission change) still needs the manual cancel
+from the Actions UI or
 `gh api -X POST repos/kubestellar/console/actions/runs/<run-id>/cancel`
-(a maintainer step; agents' tokens are denied the Actions write
-endpoints). The full 35-run backlog (all long-dead residue, none
-serving any pending state) can be cleared in one pass:
+(a maintainer step), and the full remaining backlog can be cleared in
+one pass:
 
 ```bash
 gh api "repos/kubestellar/console/actions/runs?status=queued&per_page=100" \
