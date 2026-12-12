@@ -74,6 +74,8 @@ import { rookStatusConfig } from './rook-status'
 import { spireStatusConfig } from './spire-status'
 import { tikvStatusConfig } from './tikv-status'
 import { tufStatusConfig } from './tuf-status'
+import { metal3StatusConfig } from './metal3-status'
+import { notaryStatusConfig } from './notary-status'
 import { vitessStatusConfig } from './vitess-status'
 import { nightlyReleasePulseConfig } from './nightly-release-pulse'
 import { workflowMatrixConfig } from './workflow-matrix'
@@ -122,6 +124,7 @@ import { kvcacheMonitorConfig } from './kvcache-monitor'
 import { llmInferenceConfig } from './llm-inference'
 import { llmModelsConfig } from './llm-models'
 import { llmdStackMonitorConfig } from './llmd-stack-monitor'
+import { kubeflowStatusConfig } from './kubeflow-status'
 import { modelEndpointHealthConfig } from './model-endpoint-health'
 import { matchGameConfig } from './match-game'
 import { mlJobsConfig } from './ml-jobs'
@@ -293,6 +296,8 @@ export const CARD_CONFIGS: CardConfigRegistry = {
   spire_status: spireStatusConfig,
   tikv_status: tikvStatusConfig,
   tuf_status: tufStatusConfig,
+  metal3_status: metal3StatusConfig,
+  notary_status: notaryStatusConfig,
   vitess_status: vitessStatusConfig,
   nightly_release_pulse: nightlyReleasePulseConfig,
   workflow_matrix: workflowMatrixConfig,
@@ -339,6 +344,7 @@ export const CARD_CONFIGS: CardConfigRegistry = {
   llm_inference: llmInferenceConfig,
   llm_models: llmModelsConfig,
   llmd_stack_monitor: llmdStackMonitorConfig,
+  kubeflow_status: kubeflowStatusConfig,
   match_game: matchGameConfig,
   ml_jobs: mlJobsConfig,
   ml_notebooks: mlNotebooksConfig,

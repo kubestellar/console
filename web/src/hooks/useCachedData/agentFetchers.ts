@@ -253,3 +253,101 @@ export async function fetchJaegerStatus(): Promise<unknown> {
     return null
   }
 }
+// ============================================================================
+// Kubeflow status fetcher
+// ============================================================================
+
+/**
+ * Fetch aggregated Kubeflow status from the local agent.
+ * Matches backend handler at /kubeflow-status.
+ */
+export async function fetchKubeflowStatus(): Promise<unknown> {
+  // Rule: Check if agent is available before attempting fetch
+  if (isAgentUnavailable()) return null
+
+  // Rule: Authorization via bearer token
+  const token = await getStoredAuthToken()
+  if (!token || token === 'demo-token') return null
+
+  try {
+    const res = await agentFetch(`${LOCAL_AGENT_HTTP_URL}/kubeflow-status`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
+    })
+
+    if (!res.ok) return null
+    return await res.json().catch(() => null)
+  } catch {
+    // Suppress console noise on expected fetch timeouts
+    return null
+  }
+}
+
+// ============================================================================
+// Metal3 status fetcher
+// ============================================================================
+
+/**
+ * Fetch aggregated Metal3 BareMetalHost status from the local agent.
+ * Matches backend handler at /metal3-status.
+ */
+export async function fetchMetal3Status(): Promise<unknown> {
+  // Rule: Check if agent is available before attempting fetch
+  if (isAgentUnavailable()) return null
+
+  // Rule: Authorization via bearer token
+  const token = await getStoredAuthToken()
+  if (!token || token === 'demo-token') return null
+
+  try {
+    const res = await agentFetch(`${LOCAL_AGENT_HTTP_URL}/metal3-status`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
+    })
+
+    if (!res.ok) return null
+    return await res.json().catch(() => null)
+  } catch {
+    // Suppress console noise on expected fetch timeouts
+    return null
+  }
+}
+
+// ============================================================================
+// Notary status fetcher
+// ============================================================================
+
+/**
+ * Fetch aggregated Notary signing/trust-pod status from the local agent.
+ * Matches backend handler at /notary-status.
+ */
+export async function fetchNotaryStatus(): Promise<unknown> {
+  // Rule: Check if agent is available before attempting fetch
+  if (isAgentUnavailable()) return null
+
+  // Rule: Authorization via bearer token
+  const token = await getStoredAuthToken()
+  if (!token || token === 'demo-token') return null
+
+  try {
+    const res = await agentFetch(`${LOCAL_AGENT_HTTP_URL}/notary-status`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
+    })
+
+    if (!res.ok) return null
+    return await res.json().catch(() => null)
+  } catch {
+    // Suppress console noise on expected fetch timeouts
+    return null
+  }
+}

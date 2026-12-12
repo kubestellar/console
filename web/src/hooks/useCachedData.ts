@@ -168,6 +168,24 @@ export * from './useCachedCiliumStatus'
 export * from './useCachedJaegerStatus'
 
 // ============================================================================
+// Kubeflow ML Pipelines — useCachedKubeflowStatus.ts
+// ============================================================================
+
+export * from './useCachedKubeflowStatus'
+
+// ============================================================================
+// Metal3 Bare Metal — useCachedMetal3Status.ts
+// ============================================================================
+
+export * from './useCachedMetal3Status'
+
+// ============================================================================
+// Notary Image Signing — useCachedNotaryStatus.ts
+// ============================================================================
+
+export * from './useCachedNotaryStatus'
+
+// ============================================================================
 // Rook Cloud-Native Storage (Ceph) — useCachedRook.ts
 // ============================================================================
 // Named re-export (avoids `__testables` export-name collision with TiKV).

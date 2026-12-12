@@ -10,6 +10,7 @@ import { llmdStackMonitorConfig } from '../llmd-stack-monitor'
 import { mlJobsConfig } from '../ml-jobs'
 import { mlNotebooksConfig } from '../ml-notebooks'
 import { kserveStatusConfig } from '../kserve-status'
+import { kubeflowStatusConfig } from '../kubeflow-status'
 import { consoleAiHealthCheckConfig } from '../console-ai-health-check'
 import { consoleAiIssuesConfig } from '../console-ai-issues'
 import { consoleAiKubeconfigAuditConfig } from '../console-ai-kubeconfig-audit'
@@ -22,6 +23,7 @@ const aiMlCards = [
   { name: 'mlJobs', config: mlJobsConfig },
   { name: 'mlNotebooks', config: mlNotebooksConfig },
   { name: 'kserveStatus', config: kserveStatusConfig },
+  { name: 'kubeflowStatus', config: kubeflowStatusConfig },
   { name: 'consoleAiHealthCheck', config: consoleAiHealthCheckConfig },
   { name: 'consoleAiIssues', config: consoleAiIssuesConfig },
   { name: 'consoleAiKubeconfigAudit', config: consoleAiKubeconfigAuditConfig },

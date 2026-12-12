@@ -328,6 +328,9 @@ export const CARD_TITLES: Record<string, string> = {
   fluentd_status: 'Fluentd',
   // Lima VM
   lima_status: 'Lima',
+  kubeflow_status: 'Kubeflow',
+  metal3_status: 'Metal3',
+  notary_status: 'Notary',
   // OpenFeature feature-flag management
   openfeature_status: 'OpenFeature',
   // OpenKruise advanced workloads

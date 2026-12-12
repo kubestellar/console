@@ -149,8 +149,8 @@ fi
 
 # --- 3. A DRIFTED doc count fails and the row is named ------------------------
 
-# The exact #25685 instance: the doc says 88, the source holds 90.
-sed -i 's/| Cards with Live Data | 90 |/| Cards with Live Data | 88 |/' "$SANDBOX/docs/INVENTORY.md"
+# The #25685-instance shape: drift the live 'Cards with Live Data' count (93 at the time of writing) down to a stale 88.
+sed -i 's/| Cards with Live Data | 93 |/| Cards with Live Data | 88 |/' "$SANDBOX/docs/INVENTORY.md"
 OUT="$(run_checker)"; RC=$?
 if [ "$RC" -eq 1 ] && echo "$OUT" | grep -q "Cards with Live Data"; then
   pass "a drifted Count cell fails the check and the row is named in the output"
@@ -160,7 +160,7 @@ fi
 
 # --- 4. Fixing the doc number back passes --------------------------------------
 
-sed -i 's/| Cards with Live Data | 88 |/| Cards with Live Data | 90 |/' "$SANDBOX/docs/INVENTORY.md"
+sed -i 's/| Cards with Live Data | 88 |/| Cards with Live Data | 93 |/' "$SANDBOX/docs/INVENTORY.md"
 OUT="$(run_checker)"; RC=$?
 if [ "$RC" -eq 0 ]; then
   pass "correcting the doc count in the same PR passes the check"
