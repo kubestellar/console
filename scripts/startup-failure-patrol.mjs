@@ -125,6 +125,20 @@
  *                     STUCK_STATUS (0 pairs with clean, a positive
  *                     integer with stuck, "unknown" with
  *                     query_error); a disagreeing pair exits 1.
+ *   STUCK_ACTION    - patrol-summary only: what the stuck arm's own
+ *                     branch did about its window ("none" - a clean
+ *                     count, "issue" - filed the stuck tracker,
+ *                     "comment" - commented on it, "cancel_clean" -
+ *                     the self-heal sweep cleared every zombie).
+ *                     Optional: unset means no stuck action was
+ *                     bound in this run's wiring and the record
+ *                     carries "unknown" - never "none" - so an
+ *                     absent binding cannot read as a measured
+ *                     did-nothing (issue #25766: the run that filed
+ *                     stuck tracker #25755 recorded action "none"
+ *                     because only the burst arm writes
+ *                     PATROL_ACTION). A set value is validated
+ *                     against the vocabulary; a typo exits 1.
  *   SEARCH_TITLE    - select-tracker only: the exact issue title to
  *                     dedup against (required; exported so the --jq
  *                     filter reads it via env.SEARCH_TITLE, the same
@@ -756,6 +770,28 @@ export function main(mode, env = process.env, stdout = process.stdout) {
           process.exit(1)
         }
       }
+      // The stuck arm's action leg (issue #25766): the burst arm's
+      // steps are the only ones that write PATROL_ACTION, so a run
+      // that detected stuck runs and filed or commented on the stuck
+      // tracker recorded action "none" - the run's own filing was
+      // invisible in the one grep-able outcome line. STUCK_ACTION
+      // names what the stuck arm's own branch did, and is validated
+      // against its vocabulary for the same reason STUCK_STATUS is:
+      // a typo in the workflow's env wiring fails the step instead
+      // of emitting a record nothing can interpret. Unset or empty
+      // means no stuck action was bound in this run's wiring, and
+      // the record carries "unknown" - never "none" - so an absent
+      // binding cannot read as a measured did-nothing (the same
+      // absent-measurement polarity the other stuck legs carry).
+      const stuckAction = env.STUCK_ACTION === undefined || env.STUCK_ACTION === '' ? 'unknown' : env.STUCK_ACTION
+      if (stuckAction !== 'unknown') {
+        if (!['none', 'issue', 'comment', 'cancel_clean'].includes(stuckAction)) {
+          process.stderr.write(
+            `startup-failure-patrol.mjs: invalid STUCK_ACTION '${stuckAction}' (expected none|issue|comment|cancel_clean)\n`,
+          )
+          process.exit(1)
+        }
+      }
       const record = buildPatrolSummaryRecord({
         status,
         runCount,
@@ -763,6 +799,7 @@ export function main(mode, env = process.env, stdout = process.stdout) {
         action: env.PATROL_ACTION || 'unknown',
         stuckStatus,
         stuckRunCount,
+        stuckAction,
       })
       stdout.write(`PATROL_SUMMARY: ${JSON.stringify(record)}\n`)
       if (env.GITHUB_STEP_SUMMARY) {

@@ -818,6 +818,55 @@ test('CLI patrol-summary: a detected stuck window exits 0 (the incident is marke
   assert.match(r.out, /"stuck_status":"stuck"/)
 })
 
+test('CLI patrol-summary: STUCK_ACTION rides the record when set (issue #25766)', () => {
+  // The run that filed the stuck tracker #25755 recorded
+  // action "none" because only the burst arm's steps write
+  // PATROL_ACTION; STUCK_ACTION names what the stuck arm's own
+  // branch did, in the same record line.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    PATROL_ACTION: 'none',
+    STUCK_STATUS: 'stuck',
+    STUCK_RUN_COUNT: '35',
+    STUCK_ACTION: 'issue',
+  })
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /"action":"none"/)
+  assert.match(r.out, /"stuck_action":"issue"/)
+})
+
+test('CLI patrol-summary: an unset STUCK_ACTION records unknown, never none', () => {
+  // The absent-measurement polarity the other stuck legs carry:
+  // no binding must not read as a measured did-nothing.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    STUCK_STATUS: 'stuck',
+    STUCK_RUN_COUNT: '35',
+  })
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /"stuck_action":"unknown"/)
+})
+
+test('CLI patrol-summary: an invalid STUCK_ACTION is rejected, not emitted', () => {
+  // The vocabulary validation STUCK_STATUS already carries: a typo in
+  // the workflow's env wiring must fail the step instead of emitting
+  // a record nothing can interpret.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    STUCK_STATUS: 'stuck',
+    STUCK_RUN_COUNT: '35',
+    STUCK_ACTION: 'filed',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /invalid STUCK_ACTION 'filed'/)
+})
+
 test('CLI: unknown mode exits 1', () => {
   const r = runCli(['nonsense'], { REPOSITORY: 'kubestellar/console' })
   assert.equal(r.code, 1)

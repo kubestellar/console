@@ -288,6 +288,13 @@ jobs:
           {
             echo "count=$COUNT"
             echo "status=$STUCK_ST"
+            # The stuck arm's action leg (#25766): written beside the
+            # measurements on EVERY exit path below (never inside the
+            # branch that takes it), so the summary step's record can
+            # name what this arm did even on the exit 1 that follows
+            # a filing - the same survival rule count=/status= carry.
+            # none = a clean count: this arm measured and did nothing.
+            echo "stuck_action=none"
           } >> "$GITHUB_OUTPUT"
           if [ "$COUNT" -eq 0 ]; then
             exit 0
@@ -320,6 +327,11 @@ jobs:
           # the sweep could not clear.
           COUNT_AFTER="$(node scripts/startup-failure-patrol.mjs stuck-queued-count | sed -n 's/^run_count=//p')"
           if [ "$COUNT_AFTER" -eq 0 ]; then
+            # The sweep cleared every zombie: the arm acted and the
+            # window resolved, the stuck arm's own did-something word
+            # for the record (written before the exit so the summary
+            # step reads it).
+            echo "stuck_action=cancel_clean" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # Dedup onto one stable title so a multi-day zombie comments
@@ -332,12 +344,14 @@ jobs:
           BODY="A workflow run has been \`queued\` with zero jobs for longer than the stuck threshold (${COUNT} run(s) matched; this patrol's self-heal sweep cancelled ${CANCELLED:-unknown} of them and ${COUNT_AFTER} remain queued). A run that never starts has no conclusion, so no failure-based alert can see it; on a PR-gating workflow this silently blocks the merge. The remaining run(s) need a manual cancel: \`gh api \"repos/$REPOSITORY/actions/runs?status=queued&per_page=100\" --jq '.workflow_runs[] | [.id, .name, .created_at] | @tsv'\`, then \`gh api -X POST repos/$REPOSITORY/actions/runs/RUN-ID/cancel\` (a maintainer step; the self-heal sweep could not clear them, most likely a permissions change on the GITHUB_TOKEN). See docs/runbooks/pr-target-startup-failure.md, 'A run that never starts (stuck queued)'. Patrol run: ${PATROL_RUN_URL}."
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --repo "$REPOSITORY" --body "$BODY"
+            echo "stuck_action=comment" >> "$GITHUB_OUTPUT"
           else
             gh label create "workflow-failure" --repo "$REPOSITORY" \
               --description "Automated: a workflow-failure class the alert gates cannot see" \
               --color "d93f0b" 2>/dev/null || true
             gh issue create --repo "$REPOSITORY" --title "$TITLE" \
               --label "workflow-failure,kind/bug,lifecycle/frozen" --body "$BODY"
+            echo "stuck_action=issue" >> "$GITHUB_OUTPUT"
           fi
           exit 1
 
@@ -369,4 +383,11 @@ jobs:
           # own query_error vocabulary word.
           STUCK_STATUS: ${{ steps.stuck.outputs.status || 'unknown' }}
           STUCK_RUN_COUNT: ${{ steps.stuck.outputs.count || 'unknown' }}
+          # The stuck arm's action leg (#25766): read from the stuck
+          # step's output when it wrote one, 'unknown' when it did not
+          # (a dead query exits before the first output write) - the
+          # same absent-measurement encoding, never 'none', so a
+          # future workflow edit dropping this binding cannot read
+          # every patrol as a measured did-nothing on the stuck arm.
+          STUCK_ACTION: ${{ steps.stuck.outputs.stuck_action || 'unknown' }}
         run: node scripts/startup-failure-patrol.mjs patrol-summary
