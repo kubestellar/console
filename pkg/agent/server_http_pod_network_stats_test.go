@@ -53,12 +53,22 @@ func podNetworkInterfaceStatsFromFixture(rx, tx int64) []podNetworkInterfaceStat
 		if ps.PodRef.Name == "pod-1" && ps.PodRef.Namespace == "default" && ps.Network != nil {
 			result := make([]podNetworkInterfaceStats, 0, len(ps.Network.Interfaces))
 			for _, iface := range ps.Network.Interfaces {
+				// Same nil-guarded dereference as fetchPodNetworkInterfaceStats:
+				// kubelet may omit either counter, and the fixture path must
+				// parse through the same *int64 fields the handler reads.
+				var rxBytes, txBytes int64
+				if iface.RxBytes != nil {
+					rxBytes = *iface.RxBytes
+				}
+				if iface.TxBytes != nil {
+					txBytes = *iface.TxBytes
+				}
 				result = append(result, podNetworkInterfaceStats{
 					Name:          iface.Name,
-					RxBytes:       iface.RxBytes,
-					TxBytes:       iface.TxBytes,
-					RxBytesPerSec: iface.RxBytes / podNetworkStatsPollIntervalSec,
-					TxBytesPerSec: iface.TxBytes / podNetworkStatsPollIntervalSec,
+					RxBytes:       rxBytes,
+					TxBytes:       txBytes,
+					RxBytesPerSec: rxBytes / podNetworkStatsPollIntervalSec,
+					TxBytesPerSec: txBytes / podNetworkStatsPollIntervalSec,
 				})
 			}
 			return result

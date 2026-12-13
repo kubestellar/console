@@ -103,7 +103,10 @@ func TestBuildDrasiHealth(t *testing.T) {
 }
 
 // TestBuildDrasiPipelines verifies the pipelines aggregation: one entry per
-// query with its reaction count and running/pending status.
+// query with its reaction count and running/stopped status. The status
+// vocabulary is pinned to the card's STATUS_CONFIG keys (running | stopped |
+// error, DrasiPipelines.tsx) so an unhealthy query can never emit a value
+// the card's no-fallback lookup cannot render.
 func TestBuildDrasiPipelines(t *testing.T) {
 	s := &Server{}
 	sources, queries, reactions := drasiTestResources()
@@ -119,6 +122,18 @@ func TestBuildDrasiPipelines(t *testing.T) {
 	}
 	if pipeline.Status != "running" {
 		t.Errorf("Expected running status for a healthy query, got %q", pipeline.Status)
+	}
+
+	// An unhealthy query must map to "stopped" (in STATUS_CONFIG), never
+	// a value the card cannot render.
+	unhealthy := []drasiResource{{ID: "fraud-detect", Spec: map[string]interface{}{
+		"kind":    "Cypher",
+		"sources": []interface{}{"pg-orders"},
+		"status":  "error",
+	}}}
+	resp = s.buildDrasiPipelines(sources, unhealthy, reactions)
+	if len(resp.Pipelines) != 1 || resp.Pipelines[0].Status != "stopped" {
+		t.Errorf("Expected stopped status for an unhealthy query, got %+v", resp.Pipelines)
 	}
 }
 
