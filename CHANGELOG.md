@@ -2,7 +2,7 @@
 
 ## [v0.4.2] - 2026-12-13
 
-The week of 2026-12-07, folded from `changelog.d/` before the Sunday weekly-stable tag rather than after it (the v0.4.1 section records what shipping without the fold looks like). 31 fragments, 9 Added / 5 Changed / 17 Fixed, plus the two, fifteen, thirty-three, nineteen, twenty-two, twenty-three, and four fragments that merged after the initial fold and the December 7, 8, 9, 10, 11, and 12 follow-up folds (121 fragments total; the section's subsections now carry 71 Added / 53 Changed / 161 Fixed / 6 Security bullets) - the December 13 pre-tag fold consumed the last four and promoted the accumulated [Unreleased] bullets (the December 12 and 13 folds both left them in [Unreleased]) so the Sunday tag's pre-flight exits 0 and the section holds the whole week. If the weekly release lands on a different date than this heading, the tag day governs; the compare links below carry the version pair regardless.
+The week of 2026-12-07, folded from `changelog.d/` before the Sunday weekly-stable tag rather than after it (the v0.4.1 section records what shipping without the fold looks like). 31 fragments, 9 Added / 5 Changed / 17 Fixed, plus the two, fifteen, thirty-three, nineteen, twenty-two, twenty-three, four, and seven fragments that merged after the initial fold and the December 7, 8, 9, 10, 11, 12, and 13 follow-up folds (128 fragments total; the section's subsections now carry 77 Added / 55 Changed / 164 Fixed / 6 Security bullets) - the December 13 pre-tag folds consumed the last four and then the seven that merged after them (three of the seven carried intra-file `## What changed` headers, stripped on fold per the #25771 discipline pending PR #25774's assembler guard) and promoted the accumulated [Unreleased] bullets so the Sunday tag's pre-flight exits 0 and the section holds the whole week. If the weekly release lands on a different date than this heading, the tag day governs; the compare links below carry the version pair regardless.
 
 ### Added
 
@@ -97,6 +97,27 @@ backstop (issue #25732).
 - All three follow the lima_status/cilium_status reference shape: `useCardLoadingState` skeleton/empty/error contract with `isDemoData` and `consecutiveFailures` passed through, demo fallback data, `t()` for every user-facing string, English i18n keys, unified card configs, browse-catalog entries, and the external `card-registry-manifest.json` contract refreshed (359 card types).
 - `docs/INVENTORY.md` counts updated to match the named sources (Card Types 359, Cards with Live Data 93, Misc registry 88).
 - Review fixes: the Kubeflow aggregate now treats a `Succeeded: False` condition (the vocabulary `kubeflowItemStatus` actually returns for live runs) as a failure instead of reporting Healthy; the run-row icons, the Kubeflow demo data, and the component test fixtures use the same `True`/`False` condition vocabulary the backend delivers so a failed run renders one coherent red row; and each card now renders its `fetchError` locale key when the live fetch fails with no data, so "agent unreachable" no longer masquerades as "not detected".
+- Add a `check-changelog-fragment` pre-merge gate (`scripts/check-changelog-fragment.mjs`, wired into `.github/workflows/pre-merge-gate.yml`) requiring a `changelog.d/<category>-<slug>.md` fragment whenever a PR modifies `web/src/`, `pkg/`, `cmd/`, `docs/components/`, or `docs/integrations/` (#25772).
+- New `operator_framework_status` card (Operator Framework) covering the two
+  OLM resource kinds the existing `operator_status` (ClusterServiceVersions)
+  and `operator_subscriptions` cards leave unmonitored: install plans and
+  catalog sources (console-marketplace#1324).
+- Backend: `GET /api/gitops/operator-framework` plus its `/stream` SSE twin
+  list `installplans.operators.coreos.com` and
+  `catalogsources.operators.coreos.com` per cluster via kubectl, following
+  the operator-subscriptions handler pattern (cluster-name validation,
+  per-cluster timeouts, subprocess semaphore, per-cluster error surfacing).
+- Frontend: `useCachedOperatorFramework` GitOps SSE hook (progressive SSE
+  with REST fallback and demo fallback), the `OperatorFrameworkStatus`
+  component with search/sort/pagination and attention-badged rows
+  (RequiresApproval / Failed / non-READY connection states), unified-card
+  config, browse-catalog and card-registry-manifest entries, and English
+  i18n keys.
+- Registered in `cardRegistry.core.ts` (the live core domain registry
+  that cardRegistry.index composes), not only the superseded
+  `cardRegistry.cluster.ts` split, so the card resolves at runtime and
+  passes the knip dead-code gate.
+- Added the `stuck-queued-cancel` mode to `scripts/startup-failure-patrol.mjs` and wired it into the startup-failure patrol's `Check for stuck queued runs` step (issue #25755, the owner-approved self-heal for the run-that-never-starts class): the mode lists every run still `queued` older than `STUCK_THRESHOLD_HOURS` over the SAME server-side `created=*..<before>` window the `stuck-queued-count` mode reads (so the detector and the remedy can never disagree about which runs are stuck) and cancels each through the Actions cancel endpoint, printing one `cancelled=<run-id>` line per run plus a `cancelled_count=<N>` line. The patrol's stuck step now runs the sweep between the count and the alarm branch - the repository's own `GITHUB_TOKEN` carries `actions: write` (a scope agent tokens are denied, re-verified as HTTP 403 `mode_denied` on #25755), so the automation that detects the zombie is the one identity that can also clear it - then re-measures and only files the `Workflow failure: run stuck in queued and never started` tracker when runs remain queued after the sweep, with the tracker body reporting the pre-sweep count, the cancelled count and the remainder. The sweep is idempotent (a 409 Conflict or 404 Not Found answer counts as already-done, so a re-run after a partial sweep converges instead of re-reding) and bounded per run (`STUCK_CANCEL_MAX_PAGES`, default 10 pages at `PER_PAGE` runs per page); a failed list query exits 1 before any cancel, and any cancel that failed outright exits 1 after the sweep ran, so the patrol stays red until every zombie is gone. Ten new regression checks in `scripts/__tests__/startup-failure-patrol.cutoff.test.mjs` (24 -> 35 CLI cases there) pin the list and cancel query shapes, the per-run and summary lines, the clean-window no-op, failed-list fatality, 409/404 idempotence, the failed-cancel polarity, both env guards and the default page bound, red-first verified against the pristine script (11 failures with the change stashed); the unknown-mode message and its pin gained `stuck-queued-cancel`, and the runbook's "A run that never starts (stuck queued)" section records the self-heal with its manual fallback.
 
 ### Changed
 
@@ -215,6 +236,30 @@ backstop (issue #25732).
   stuck step never wrote them (a dead query or a dropped step - never a
   clean window).
 - `scripts/lib/startup-failure-patrol.mjs` (1195 lines, a named merge hotspot: 8 distinct PRs in 7 days, 3 concurrent pairs) is split into four modules with no behaviour change and the exported API unchanged (#25769): the entry `startup-failure-patrol.mjs` keeps the summary-record, body-renderer and status helpers and re-exports everything moved; `startup-failure-patrol-windows.mjs` carries the lookback/slice arithmetic, the window filters and the policy-cutoff resolution; `startup-failure-patrol-bodies.mjs` carries the TSV render/parse round-trip, the newest-first normalization, the markdown escaping and the dedup-selection query shapes; `startup-failure-patrol-pages.mjs` carries the Actions-API page contract (RUNS_JQ, the marker constants and readers, the runs-URL builder). The constants more than one module reads at evaluation time (`PATROL_EVENT`, `PER_PAGE`, and `DEFAULT_TRACKER_LABEL`, which the review follow-up moved off the entry to close the bodies module's one back-edge) live in a leaf `startup-failure-patrol-constants.mjs` so the dependency graph stays acyclic, and the entry re-exports them unchanged. Every import path keeps working unchanged: the CLI and the four test parts import `../lib/startup-failure-patrol.mjs` exactly as before. Tests did not move: the existing four suites already cover the split units' boundaries (core/walk/select-tracker/cutoff), and all 95 cases pass on the split tree.
+- The `PATROL_SUMMARY` record's status/action pairs are validated, not just the individual words: an incoherent binding now exits 1 before emission instead of riding the record green. The stuck pair (`stuck_status`/`stuck_action`) gained the check the fleet's other siblings already carry (kubestellar-mcp#1573's review class, console-kb#4189, docs#7938): a `stuck` window requires a filing or sweeping action (never `none` — the arm that measured a stuck window and recorded doing nothing is the invisible-action shape the `stuck_action` leg exists to prevent), a `clean` window only carries `none`/`cancel_clean`/`unknown`, a `query_error` requires the literal `unknown`, and a bound `STUCK_RUN_COUNT` with an unknown `STUCK_STATUS` is refused (the count is the measurement the status summarizes; the workflow writes both lines from one capture, so the pair splitting is a broken binding — the console-kb#4189 guard-shape class). An unknown status keeps any in-vocabulary action, the same one-sided rule the count checks carry. The burst pair (`PATROL_STATUS`/`PATROL_ACTION`) gains the same rule plus the vocabulary validation every other leg already had: `PATROL_ACTION_VOCABULARY` (`none|issue|comment|clean_window|unknown`) is exported beside the stuck leg's constant, a `burst` requires a filing action, and a `pass` cannot carry `issue`. Eleven new suite cases (ten in the walk suite's CLI spawn battery, one vocabulary pin in the core suite; red-first: the same cases fail 7+1 with the source changes stashed), an eight-arm mutation battery each red on its own check, and the runbook/SLO reading-guide rows name the pair rule.
+- Added the stuck arm's own action leg to the startup-failure patrol's
+  `PATROL_SUMMARY` outcome record (issue #25766): one patrol run arms two
+  alarms - the startup_failure burst arm and the stuck-queued arm - and the
+  record's `action` leg carried only what the burst arm's steps did, so the
+  2026-12-12 08:25 UTC run that filed stuck tracker #25755 recorded
+  `action: "none"` while its stuck arm was commenting on the tracker it had
+  just filed. The record now carries `stuck_action`
+  (`none`/`issue`/`comment`/`cancel_clean`, plus `unknown` when no stuck
+  action is bound - never `none`, the same absent-measurement polarity the
+  other stuck legs carry, so an absent binding cannot read as a measured
+  did-nothing), a bound `STUCK_ACTION` is validated against the vocabulary
+  the way `STUCK_STATUS` already is (a typo in the workflow's env wiring
+  exits 1 instead of emitting a record nothing can interpret), and the
+  summary table gains the "Stuck arm action" row. The workflow half lands
+  with it: the stuck step writes `stuck_action` to `$GITHUB_OUTPUT` on each
+  of its exit paths (`none` on a clean count, `cancel_clean` when the
+  self-heal sweep clears the window, `comment`/`issue` on the tracker
+  branches - always before the alarm exit so the output survives it), and
+  the summary step binds `STUCK_ACTION` from that output with an `unknown`
+  default. Red-first cases in the existing core, walk and cutoff suites pin
+  the record shape, the default polarity, the vocabulary validation and the
+  workflow wiring, and the runbook's outcome-record section and the SLO
+  record-shape note name the leg's vocabulary.
 
 ### Fixed
 
@@ -388,6 +433,9 @@ backstop (issue #25732).
 - The three CNCF cards from #25759 (`kubeflow_status`, `metal3_status`, `notary_status`) shipped unified card configs without the `loadingState`/`emptyState` blocks every sibling in their families carries, so the AI/ML and ecosystem family tests failed on Coverage Suite run #5505 (#25763): `kubeflowStatus` tripped the loading-state assertion and `metal3Status` the loading-and-empty assertion. All three configs now declare the family-standard blocks (`emptyState` mirroring the component's existing not-detected i18n copy, `loadingState` as the `stats` skeleton the `StatGrid` tile layouts imply), which `UnifiedCard` consumes for its skeleton and empty renders. Notary passed only because the security family test never asserted these fields; that test now enforces the same loading/empty-state contract its AI/ML and ecosystem siblings already enforce, so the fourth card of the family cannot ship half-configured again.
 - `kubeflow_status` also failed the AI/ML keyword assertion. The `type` string is pinned by the external `card-registry-manifest.json` contract marketplace presets validate against, so the keyword list is where the gap was: it now recognizes `kubeflow` alongside the existing `kserve` CNCF-platform special case.
 - Fixed the three Coverage Suite failures #25759 left behind on main (#25763): the `kubeflow_status` card type is now recognized by the AI/ML keyword assertion (`kubeflow` joins the list the same way `kserve` did), and the `kubeflow_status` and `metal3_status` configs declare their `emptyState`/`loadingState` the way every sibling ecosystem status card does.
+- The four analytics-accm `isoWeek` fixtures (and the aggregation "rounds rate" fixture downstream of them) built their dates from date-only strings (`new Date("2026-01-05")`), which parse as UTC midnight and land on the previous local calendar day west of UTC, so the suite failed deterministically for every developer in the Americas (`TZ=America/New_York`: 4 failed / 39 passed; `TZ=UTC`: 49 passed) while CI stayed green because runners are UTC (#25778). The fixtures now construct the calendar date explicitly (`new Date(2026, 0, 5)`), and the rounding fixture's timestamps moved to mid-day UTC so their local date cannot cross a week boundary in any offset from UTC-11 to UTC+14; the suite passes under all six timezones verified (UTC, New York, Los Angeles, Berlin, Tokyo, Kiritimati).
+- `isoWeek` itself now computes the week entirely in one frame: the local calendar day is read once and the Thursday shift, year start and week number all use local-calendar constructors and getters, replacing the previous local-read-then-UTC-arithmetic mix (`Date.UTC(localParts)` plus `getUTCDay`/`setUTCDate`). Output is unchanged for every input (verified equal across a full-year sweep of UTC-midnight and local-noon instants in four timezones); the point is the contract is now stated in code, documented at the function, and no future edit can reintroduce the mixed frame that made the fixture failures look like an application bug.
+- Corrected the OPA data-source sentence in `docs/integrations/kyverno.md`'s "Kyverno Versus OPA" section: it named `OPAConstraint`/`OPAPolicy` resources, which do not exist in the console or in Gatekeeper's API - the OPA Policies card is Gatekeeper-based (detects the `gatekeeper-system` namespace, then reads Gatekeeper `constraints` and ConstraintTemplates per `web/src/components/cards/OPAPolicies.utils.ts` and `web/src/components/cards/opa/types.ts`). The section now names the real resources and files so the contrast with the Kyverno CRDs is accurate.
 
 ### Security
 
