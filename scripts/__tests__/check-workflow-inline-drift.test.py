@@ -362,6 +362,50 @@ class LandingInvariants(unittest.TestCase):
         # lowering it fires on shell vocabulary.
         self.assertEqual(GATE.MIN_STATEMENT_TOKENS, 12)
 
+    def test_patrol_selfheal_comment_no_longer_reads_409_as_done(self):
+        # Issue #25810 (the docs #7957 / kubestellar-mcp #1611
+        # sibling class): the #25804 correction chain removed the
+        # falsified "Idempotent per run (409/404 count as done)"
+        # reading from the script, the runbook and the tracker body,
+        # but the workflow's own self-heal comment block above the
+        # CANCEL_OUT invocation survived with it - the summary a
+        # maintainer editing that step reads first, re-teaching the
+        # reading the arms below it stopped implementing. Pinned in
+        # BOTH directions: the falsified idempotence sentence must
+        # stay out of startup-failure-patrol.yml, and the corrected
+        # split (only a 404 is the already-done rail; a 409 is
+        # terminal residue on the refused_count leg) must stay in.
+        patrol_text = (
+            GATE.Path(REPO_ROOT)
+            / ".github"
+            / "workflows"
+            / "startup-failure-patrol.yml"
+        ).read_text(encoding="utf-8")
+        self.assertNotRegex(
+            patrol_text,
+            r"Idempotent per run \(409/404",
+            "the falsified idempotence sentence is back in "
+            "startup-failure-patrol.yml (issue #25810)",
+        )
+        self.assertNotRegex(
+            patrol_text,
+            r"409/404 count as\s*\n\s*#\s*done",
+            "the falsified idempotence sentence is back in "
+            "startup-failure-patrol.yml (issue #25810)",
+        )
+        self.assertRegex(
+            patrol_text,
+            r"only a 404 answer counts as done",
+            "the corrected 404-only already-done rail is gone from "
+            "startup-failure-patrol.yml (issue #25810)",
+        )
+        self.assertRegex(
+            patrol_text,
+            r"refused_count leg below \(#25804\)",
+            "the corrected refusal split is gone from "
+            "startup-failure-patrol.yml (issue #25810)",
+        )
+
     def test_the_founding_five_sites_were_rewired_to_the_mode(self):
         # The #25598 follow-up on the real tree: all five dedup sites
         # now invoke the tested select-tracker mode instead of pasting
