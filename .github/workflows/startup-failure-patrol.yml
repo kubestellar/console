@@ -327,16 +327,28 @@ jobs:
           # permissions.
           REFUSED="$(printf '%s\n' "$CANCEL_OUT" | sed -n 's/^refused_count=//p')"
           echo "Refused (terminal residue) this sweep: ${REFUSED:-unknown}"
-          # Re-measure after the sweep: a sweep that cleared every
-          # zombie leaves the window clean, so the tracker comment
-          # below reports the resolved state (cancelled_count and a
-          # clean re-read) instead of the pre-sweep detection, and
-          # the next patrol run goes green on its own count. A
-          # non-zero re-read (a cancel that has not landed yet, or a
-          # page-walk bound hit) still files the tracker and reds
-          # the run, so the alarm contract is unchanged for anything
-          # the sweep could not clear.
-          COUNT_AFTER="$(node scripts/startup-failure-patrol.mjs stuck-queued-count | sed -n 's/^run_count=//p')"
+          # Re-measure after the sweep (#25756, the re-measure defect
+          # run 49086980681 exposed): the cancel POST is asynchronous
+          # on GitHub's side - a run keeps status=queued until the
+          # cancel lands, and for runs that never started (zero jobs)
+          # the transition can take arbitrarily long or never
+          # complete. Measured live: all 35 zombies answered 409
+          # already-cancelled on every sweep yet still read
+          # status=queued, so a re-measure with stuck-queued-count
+          # re-read the pre-transition state by construction and filed
+          # a self-contradictory body ("cancelled 35 of them and 35
+          # remain queued") daily. The residue mode re-reads the SAME
+          # window but classifies each run by the sweep's own
+          # convergent semantics: zero jobs plus a 409/404 cancel
+          # probe is resolved residue (exactly what the sweep counts
+          # as done), a run with jobs is a runner-capacity wait
+          # (#25788) that still needs the tracker's manual fallback,
+          # and anything else (a live cancel path, a dead query)
+          # still counts - so the alarm contract is unchanged for
+          # anything the sweep could not clear, and a sweep that
+          # delivered every cancel reads the window resolved and
+          # exits green here.
+          COUNT_AFTER="$(node scripts/startup-failure-patrol.mjs stuck-queued-residue-count | sed -n 's/^run_count=//p')"
           if [ "$COUNT_AFTER" -eq 0 ]; then
             # The sweep cleared every zombie: the arm acted and the
             # window resolved, the stuck arm's own did-something word
@@ -352,7 +364,7 @@ jobs:
           # else-branch below creates.
           TITLE="$SEARCH_TITLE"
           EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
-          BODY="A workflow run has been \`queued\` with zero jobs for longer than the stuck threshold (${COUNT} run(s) matched; this patrol's self-heal sweep cancelled ${CANCELLED:-unknown} of them, the endpoint refused ${REFUSED:-unknown} (terminal residue, issue #25804), and ${COUNT_AFTER} remain queued). A run that never starts has no conclusion, so no failure-based alert can see it; on a PR-gating workflow this silently blocks the merge. A refused run cannot be cancelled by hand either (the same 409 comes back); it clears only by GitHub-side expiry or a support request. Anything not refused still needs a manual cancel: \`gh api \"repos/$REPOSITORY/actions/runs?status=queued&per_page=100\" --jq '.workflow_runs[] | [.id, .name, .created_at] | @tsv'\`, then \`gh api -X POST repos/$REPOSITORY/actions/runs/RUN-ID/cancel\` (a maintainer step; a permission change would show as 403s in the sweep output, not the 409 refusals above). See docs/runbooks/pr-target-startup-failure.md, 'A run that never starts (stuck queued)'. Patrol run: ${PATROL_RUN_URL}."
+          BODY="A workflow run has been \`queued\` with zero jobs for longer than the stuck threshold (${COUNT} run(s) matched; this patrol's self-heal sweep cancelled ${CANCELLED:-unknown} of them, the endpoint refused ${REFUSED:-unknown} (terminal residue, issue #25804), and ${COUNT_AFTER} remain queued). A run that never starts has no conclusion, so no failure-based alert can see it; on a PR-gating workflow this silently blocks the merge. A refused run cannot be cancelled by hand either (the same 409 comes back); it clears only by GitHub-side expiry or a support request. Anything not refused still needs a manual cancel: \`gh api \"repos/$REPOSITORY/actions/runs?status=queued&per_page=100\" --jq '.workflow_runs[] | [.id, .name, .created_at] | @tsv'\`, then \`gh api -X POST repos/$REPOSITORY/actions/runs/RUN-ID/cancel\` (a maintainer step; a permission change would show as 403s in the sweep output, not the 409 refusals above). Before cancelling by hand, confirm the zero-jobs signature (\`gh api repos/$REPOSITORY/actions/runs/RUN-ID/jobs --jq '.total_count'\` returns 0): a run that stays queued WITH jobs is a runner-capacity wait, not this class - it must not be cancelled, it needs a free runner. See docs/runbooks/pr-target-startup-failure.md, 'A run that never starts (stuck queued)'. Patrol run: ${PATROL_RUN_URL}."
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --repo "$REPOSITORY" --body "$BODY"
             echo "stuck_action=comment" >> "$GITHUB_OUTPUT"

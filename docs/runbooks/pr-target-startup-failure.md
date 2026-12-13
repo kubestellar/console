@@ -480,6 +480,53 @@ gh api "repos/kubestellar/console/actions/runs?status=queued&per_page=100" \
   | xargs -I{} gh api -X POST repos/kubestellar/console/actions/runs/{}/cancel
 ```
 
+**The sweep applies the class signature before each cancel (issue
+[#25788](https://github.com/kubestellar/console/issues/25788)).** The
+age window alone cannot see jobs, so the `stuck-queued-cancel` sweep
+queries `GET .../runs/<id>/jobs?per_page=1` before each cancel POST and
+requires `total_count == 0` (the same zero-jobs signature that defines
+this class everywhere else in this runbook): a queued run **with jobs**
+is a runner-capacity wait (a deploy held for a busy `[self-hosted, kc,
+openshift]` runner pool), not a zombie of this class. The sweep skips it
+(`skipped=<id> jobs=<n>` in the sweep's output) without cancelling, and
+the skip stays `queued`, so the re-measure still counts it. A responder
+following the manual fallback above must apply the same signature:
+confirm `gh api repos/kubestellar/console/actions/runs/<run-id>/jobs
+--jq '.total_count'` returns 0 before cancelling by hand; a run that
+stays queued with jobs needs a free runner (a capacity problem), not a
+cancel. A jobs query that fails or answers something unparsable counts
+as a sweep failure and reds the patrol run: an unmeasured run is never
+cancelled.
+
+**The re-measure classifies residue by the sweep's own convergent
+semantics (issue
+[#25756](https://github.com/kubestellar/console/issues/25756)).** The
+cancel POST is asynchronous on GitHub's side: a run keeps
+`status=queued` until the cancel *lands*, and for runs that never
+started (zero jobs) the transition can take arbitrarily long or never
+complete — the run sits in a terminal-but-immutable state the list
+endpoint keeps reporting as `queued`. Measured live 2026-12-13 (run
+[49086980681](https://github.com/kubestellar/console/actions/runs/49086980681)):
+all 35 zombies answered `409 already cancelled` on every sweep
+attempt yet still read `status=queued` in the API, so the original
+re-measure (`stuck-queued-count`, which trusts the list endpoint's
+status field) re-read the pre-transition state by construction and
+filed a self-contradictory tracker body daily ("cancelled 35 of them
+and 35 remain queued") with no end state. The re-measure is now the
+`stuck-queued-residue-count` mode of
+`scripts/startup-failure-patrol.mjs`: it reads the SAME server-side
+window but classifies each run individually — a run with **zero jobs
+plus a 409/404 answer on the cancel endpoint is resolved residue**
+(exactly what the sweep's idempotence rail counts as done), a run
+**with jobs** counts as remaining (the runner-capacity wait the
+manual fallback below addresses, #25788), and anything else (a live
+cancel path, or a dead per-run query) also counts as remaining, so
+the alarm contract is unchanged for anything the sweep could not
+clear and a dead re-measure can never read as a resolved window. A
+sweep that delivered every cancel therefore reads the window
+resolved and the patrol exits green; the tracker only fires for runs
+that genuinely still need action.
+
 The scheduled canary step landed with issue
 [#25732](https://github.com/kubestellar/console/issues/25732): the
 patrol's "Check for stuck queued runs" step runs the mode daily,

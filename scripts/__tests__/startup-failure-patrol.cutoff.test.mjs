@@ -738,6 +738,25 @@ test('CLI stuck-queued-cancel: an error merely containing "Conflict"/"Not Found"
   }
 })
 
+test("the patrol workflow's stuck tracker body names the with-jobs runner-capacity distinction (#25788)", () => {
+  // The alarm body is the only text a responder reading the tracker
+  // sees before reaching for the manual cancel commands it prints.
+  // The sweep already refuses to cancel a run with jobs; the body the
+  // sweep's residue branch prints must teach the same distinction, or
+  // the by-hand fallback it hands off to can cancel a legitimately
+  // long-queued run with jobs (a capacity wait on the self-hosted
+  // pool) using the exact commands the body provides.
+  const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
+  const steps = wf.split(/^ {6}- /m).slice(1)
+  const stuckStep = steps.find((s) => /Check for stuck queued runs/.test(s.split('\n')[0]))
+  assert.ok(stuckStep !== undefined, 'the patrol workflow has a stuck step')
+  const bodyLine = stuckStep.split('\n').find((l) => /^ {10}BODY=/.test(l))
+  assert.ok(bodyLine !== undefined, 'the stuck step defines its tracker BODY')
+  assert.match(bodyLine, /is a runner-capacity wait, not this class/)
+  assert.match(bodyLine, /must not be cancelled/)
+  assert.match(bodyLine, /jobs --jq '\.total_count'/)
+})
+
 test('CLI stuck-queued-cancel: missing REPOSITORY exits 1', () => {
   const res = runCancelCli('gh', {})
   assert.equal(res.status, 1)
@@ -765,6 +784,208 @@ test('CLI stuck-queued-cancel: invalid STUCK_CANCEL_MAX_PAGES exits 1 before any
 test('the default STUCK_CANCEL_MAX_PAGES is 10 pages', async () => {
   const { DEFAULT_STUCK_CANCEL_MAX_PAGES } = await import('../lib/startup-failure-patrol.mjs')
   assert.equal(DEFAULT_STUCK_CANCEL_MAX_PAGES, 10)
+})
+
+// ── 12b. stuck-queued-residue-count (issue #25756, the re-measure defect
+// run 49086980681 exposed: the sweep's cancel is asynchronous, so a
+// re-measure that trusts the list endpoint's status field re-reads the
+// pre-transition state by construction and filed a self-contradictory
+// tracker daily). The fake gh below answers the three call shapes the
+// mode makes: the id list (status=queued window), the per-run jobs
+// total_count, and the per-run cancel POST probe. ───────────────────
+
+// A fake gh for the residue-count mode: `ids` serves the list query,
+// `jobs` maps run id -> jobs total_count (a run not named answers 0),
+// and `cancels` maps run id -> the cancel probe's outcome ('ok' for a
+// 2xx, '409'/'404' for the convergent statuses, anything else for a
+// live failure path).
+function makeFakeResidueGh(dir, ids, jobs = {}, cancels = {}) {
+  const gh = join(dir, 'gh')
+  const idFile = join(dir, 'ids')
+  writeFileSync(idFile, ids.join('\n') + '\n')
+  for (const [id, count] of Object.entries(jobs)) {
+    writeFileSync(join(dir, 'jobs-' + id), String(count) + '\n')
+  }
+  for (const [id, behavior] of Object.entries(cancels)) {
+    writeFileSync(join(dir, 'cancel-' + id), behavior + '\n')
+  }
+  writeFileSync(
+    gh,
+    [
+      '#!/bin/bash',
+      'printf \'%s\\n\' "$*" >> "' + join(dir, 'gh.allargv') + '"',
+      'if [ "$1" = "api" ] && [ "$3" = "--jq" ] && [[ "$2" == repos/kubestellar/console/actions/runs/*/jobs* ]]; then',
+      '  jid="${2#repos/kubestellar/console/actions/runs/}"',
+      '  jid="${jid%%/jobs*}"',
+      '  if [ -f "' + dir + '/jobs-$jid" ]; then cat "' + dir + '/jobs-$jid"; else echo 0; fi',
+      '  exit 0',
+      'fi',
+      'if [ "$1" = "api" ] && [ "$3" = "--jq" ]; then',
+      '  printf \'%s\\n\' "$*" > "' + join(dir, 'gh.argv') + '"',
+      '  case "$2" in',
+      '    repos/kubestellar/console/actions/runs?status=queued*)',
+      '      cat "' + idFile + '"',
+      '      exit 0',
+      '      ;;',
+      '  esac',
+      'fi',
+      'if [ "$1" = "api" ] && [ "$2" = "-X" ] && [ "$3" = "POST" ]; then',
+      '  cid="${4##*/runs/}"',
+      '  cid="${cid%%/cancel}"',
+      '  cb="ok"',
+      '  if [ -f "' + dir + '/cancel-$cid" ]; then cb="$(cat "' + dir + '/cancel-$cid" | tr -d \'[:space:]\')"; fi',
+      '  case "$cb" in',
+      '    ok) exit 0 ;;',
+      '    409) echo "gh: Conflict (HTTP 409)" >&2; exit 1 ;;',
+      '    404) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;',
+      '    *) echo "gh: Forbidden (HTTP 403)" >&2; exit 1 ;;',
+      '  esac',
+      'fi',
+      'echo "unexpected gh invocation: $*" >&2',
+      'exit 99',
+      '',
+    ].join('\n'),
+  )
+  chmodSync(gh, 0o755)
+  return gh
+}
+
+function runResidueCli(gh, env) {
+  return spawnSync('node', [CLI, 'stuck-queued-residue-count'], {
+    encoding: 'utf8',
+    env: { ...process.env, GH: gh, ...env },
+  })
+}
+
+test('CLI stuck-queued-residue-count: 409/404-answered zero-jobs runs are resolved residue, not remaining (#25756)', () => {
+  // The live defect this mode exists for: all 35 zombies answered 409
+  // already-cancelled on every sweep yet still read status=queued, so
+  // the count-mode re-measure filed "cancelled 35 of them and 35
+  // remain queued" daily with no end state. The residue mode must
+  // classify those runs as resolved (run_count=0, status=clean).
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-residue-409-'))
+  try {
+    const gh = makeFakeResidueGh(dir, ['22727557026', '47900798727'], {}, { 22727557026: '409', 47900798727: '404' })
+    const res = runResidueCli(gh, { REPOSITORY: 'kubestellar/console', NOW: NOW.toISOString() })
+    assert.equal(res.status, 0)
+    assert.match(res.stdout || '', /^resolved=22727557026 already_cancelled$/m)
+    assert.match(res.stdout || '', /^resolved=47900798727 gone$/m)
+    assert.match(res.stdout || '', /^run_count=0$/m)
+    assert.match(res.stdout || '', /^status=clean$/m)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-residue-count: a run with jobs counts as remaining (the runner-capacity wait, #25788)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-residue-jobs-'))
+  try {
+    const gh = makeFakeResidueGh(dir, ['22727557026'], { 22727557026: 3 })
+    const res = runResidueCli(gh, { REPOSITORY: 'kubestellar/console' })
+    assert.equal(res.status, 0)
+    assert.match(res.stdout || '', /^jobs_waiting=22727557026 jobs=3$/m)
+    assert.match(res.stdout || '', /^run_count=1$/m)
+    assert.match(res.stdout || '', /^status=stuck$/m)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-residue-count: a live cancel path counts as remaining (the alarm contract is unchanged)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-residue-live-'))
+  try {
+    // 22727557026's cancel probe answers 403 (the sweep could not
+    // clear it - e.g. a GITHUB_TOKEN permission change): it must
+    // still count, so the tracker still fires. 47900798727 answers
+    // 409 and is resolved.
+    const gh = makeFakeResidueGh(dir, ['22727557026', '47900798727'], {}, { 22727557026: '403', 47900798727: '409' })
+    const res = runResidueCli(gh, { REPOSITORY: 'kubestellar/console' })
+    assert.equal(res.status, 0)
+    assert.match(res.stdout || '', /^run_count=1$/m)
+    assert.match(res.stderr || '', /run 22727557026 still actionable/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-residue-count: a fresh cancel landing counts as resolved', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-residue-ok-'))
+  try {
+    // The run transitioned between the list read and the probe: the
+    // cancel POST succeeds here (a 2xx), which is the sweep's own
+    // success shape - resolved, not remaining.
+    const gh = makeFakeResidueGh(dir, ['22727557026'])
+    const res = runResidueCli(gh, { REPOSITORY: 'kubestellar/console' })
+    assert.equal(res.status, 0)
+    assert.match(res.stdout || '', /^resolved=22727557026 cancel_accepted$/m)
+    assert.match(res.stdout || '', /^run_count=0$/m)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-residue-count: a failed list query exits 1 (a dead re-measure never reads as resolved)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-residue-dead-'))
+  try {
+    const gh = makeFakeStuckGh(dir, 'gh: HTTP 403', 1)
+    const res = runResidueCli(gh, { REPOSITORY: 'kubestellar/console' })
+    assert.equal(res.status, 1)
+    assert.doesNotMatch(res.stdout || '', /run_count=/)
+    assert.match(res.stderr || '', /stuck-queued-residue-count: gh api failed/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-residue-count: a failed jobs query counts the run as remaining, never resolved', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-residue-jobs-dead-'))
+  try {
+    // An unparsable jobs answer must not read as a measured zero
+    // (the same polarity the cancel mode's jobs pre-check carries):
+    // the run counts as remaining.
+    const gh = makeFakeResidueGh(dir, ['22727557026'])
+    // poison the jobs answer with non-numeric output
+    writeFileSync(join(dir, 'jobs-22727557026'), 'NaN\n')
+    const res = runResidueCli(gh, { REPOSITORY: 'kubestellar/console' })
+    assert.equal(res.status, 0)
+    assert.match(res.stderr || '', /jobs query failed for run 22727557026, counted as remaining/)
+    assert.match(res.stdout || '', /^run_count=1$/m)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-residue-count: missing REPOSITORY exits 1', () => {
+  const res = runResidueCli('gh', {})
+  assert.equal(res.status, 1)
+  assert.match(res.stderr || '', /missing required env var REPOSITORY/)
+})
+
+test('the patrol workflow re-measures with stuck-queued-residue-count, not stuck-queued-count (#25756)', () => {
+  // The wiring pin: the post-sweep re-measure must invoke the residue
+  // mode. A revert to the count mode re-files the self-contradictory
+  // tracker daily (the live defect on run 49086980681).
+  const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
+  const steps = wf.split(/^ {6}- /m).slice(1)
+  const stuckStep = steps.find((s) => /Check for stuck queued runs/.test(s.split('\n')[0]))
+  assert.ok(stuckStep !== undefined, 'the patrol workflow has a stuck step')
+  assert.match(
+    stuckStep,
+    /stuck-queued-residue-count \| sed -n 's\/\^run_count=\/\/p'/,
+    'the post-sweep re-measure must read run_count from the residue-count mode',
+  )
+  // The count mode may remain only as the PRE-sweep measurement: the
+  // count invocation that runs before the sweep is a plain
+  // capture (no pipe on its line); every piped run_count= read after
+  // the sweep must be the residue mode.
+  const residueReads = stuckStep.match(/stuck-queued-residue-count \| sed -n 's\/\^run_count=\/\/p'/g) || []
+  assert.equal(residueReads.length, 1, 'exactly one post-sweep re-measure read, and it is the residue mode')
+  const countPipedReads = stuckStep.match(/stuck-queued-count \| sed/g) || []
+  assert.equal(
+    countPipedReads.length,
+    0,
+    'stuck-queued-count must not pipe run_count out after the sweep; the post-sweep re-measure is stuck-queued-residue-count',
+  )
 })
 
 test('CLI: the unknown-mode message lists stuck-queued-count and stuck-queued-cancel', () => {

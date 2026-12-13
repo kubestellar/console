@@ -591,4 +591,44 @@ else
     "the record's cancel_clean word means the sweep CLEARED the window; refused residue exits the re-measure non-zero and can never produce it - a reader without that scope can read a refused-only sweep as a resolved window (issue #25804)"
 fi
 
+# --- 15. The re-measure classifies residue by the sweep's own convergent
+# semantics (issue #25756) -----------------------------------------------
+
+# The cancel POST is asynchronous on GitHub's side: a zero-jobs run can
+# answer 409 already-cancelled on every sweep yet still read
+# status=queued (the terminal-but-immutable state run 49086980681
+# measured on all 35 zombies). The runbook must record that the
+# post-sweep re-measure is the stuck-queued-residue-count mode and what
+# it classifies as resolved residue, or a reader debugging a tracker
+# that says "cancelled N of them and N remain queued" concludes the
+# sweep failed when it succeeded.
+
+if tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "The re-measure classifies residue by the sweep's own convergent" && \
+   tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "stuck-queued-residue-count" && \
+   tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "zero jobs.*plus a 409/404 answer on the cancel endpoint.*is resolved" && \
+   tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "a dead re-measure can never read as a resolved window"; then
+  pass "runbook names the residue re-measure mode and its resolved-residue classification"
+else
+  fail "runbook names the residue re-measure mode and its resolved-residue classification" \
+    "the post-sweep re-measure is the stuck-queued-residue-count mode (issue #25756, run 49086980681's live defect); without the runbook paragraph a reader debugging the tracker's 'cancelled 35 of them and 35 remain queued' body concludes the sweep failed when every cancel was accepted (409), and the residue semantics - zero jobs plus 409/404 is resolved, jobs or a live cancel path is remaining - are nowhere stated"
+fi
+
+# --- 16. The sweep's zero-jobs guard is named (issue #25788) ------------------
+
+# The age window the stuck modes read cannot see jobs, so the sweep
+# guards each cancel with the class's own signature (zero jobs). The
+# runbook's self-heal paragraph must record the guard and its manual
+# corollary, or a responder following the by-hand fallback cancels a
+# legitimately long-queued run with jobs (a runner-capacity wait) and
+# the runbook keeps teaching the sweep it documents as unguarded.
+
+if tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "The sweep applies the class signature before each cancel" && \
+   tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "a queued run.*with jobs.*is a runner-capacity wait" && \
+   tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "an unmeasured run is never cancelled"; then
+  pass "runbook names the sweep's zero-jobs guard and the with-jobs runner-capacity distinction"
+else
+  fail "runbook names the sweep's zero-jobs guard and the with-jobs runner-capacity distinction" \
+    "the stuck-queued-cancel sweep guards each cancel POST with the jobs query (issue #25788, PR #25790); without the runbook paragraph a responder following the manual fallback cancels a legitimately queued run with jobs - a capacity wait, not this class - and the manual corollary (confirm total_count 0 before cancelling by hand) is nowhere stated"
+fi
+
 summary
