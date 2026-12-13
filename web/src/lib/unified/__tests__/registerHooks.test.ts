@@ -43,6 +43,7 @@ vi.mock('../../../hooks/useCachedData', () => ({
   useCachedStatefulSets: vi.fn().mockReturnValue({ statefulsets: [], isLoading: false, error: null, refetch: vi.fn() }),
   useCachedDaemonSets: vi.fn().mockReturnValue({ daemonsets: [], isLoading: false, error: null, refetch: vi.fn() }),
   useCachedCronJobs: vi.fn().mockReturnValue({ cronjobs: [], isLoading: false, error: null, refetch: vi.fn() }),
+  useCachedOperatorFramework: vi.fn().mockReturnValue({ operatorFramework: [], isLoading: false, error: null, refetch: vi.fn() }),
 }))
 
 vi.mock('../../../hooks/mcp', () => ({

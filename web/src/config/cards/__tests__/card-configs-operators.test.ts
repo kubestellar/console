@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest'
 import { operatorStatusConfig } from '../operator-status'
 import { operatorSubscriptionStatusConfig } from '../operator-subscription-status'
+import { operatorFrameworkStatusConfig } from '../operator-framework-status'
 import { kedaStatusConfig } from '../keda-status'
 import { kubeVelaStatusConfig } from '../kubevela-status'
 import { strimziStatusConfig } from '../strimzi-status'
@@ -16,6 +17,7 @@ import { dragonflyStatusConfig } from '../dragonfly-status'
 const operatorCards = [
   { name: 'operatorStatus', config: operatorStatusConfig },
   { name: 'operatorSubscriptionStatus', config: operatorSubscriptionStatusConfig },
+  { name: 'operatorFrameworkStatus', config: operatorFrameworkStatusConfig },
   { name: 'kedaStatus', config: kedaStatusConfig },
   { name: 'kubevelaStatus', config: kubeVelaStatusConfig },
   { name: 'strimziStatus', config: strimziStatusConfig },

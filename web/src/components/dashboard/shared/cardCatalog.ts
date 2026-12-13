@@ -195,6 +195,7 @@ export const CARD_CATALOG = {
     { type: 'operator_subscriptions', title: 'Operator Subscriptions', description: 'Subscriptions and pending upgrades', visualization: 'table' },
     { type: 'crd_health', title: 'CRD Health', description: 'Custom resource definitions status', visualization: 'status' },
     { type: 'operator_subscription_status', title: 'Operator Subscription Status', description: 'OLM subscriptions with install plans and approval status', visualization: 'table' },
+    { type: 'operator_framework_status', title: 'Operator Framework', description: 'OLM install plans and catalog sources', visualization: 'table' },
   ],
   'Namespaces': [
     { type: 'namespace_monitor', title: 'Namespace Monitor', description: 'Real-time resource monitoring with change detection and animations', visualization: 'table' },
@@ -599,6 +600,7 @@ export function generateCardSuggestions(query: string): CardSuggestion[] {
     return [
       { type: 'operator_status', title: 'Operator Status', description: 'OLM operator health', visualization: 'status', config: {} },
       { type: 'operator_subscriptions', title: 'Operator Subscriptions', description: 'Subscriptions and pending upgrades', visualization: 'table', config: {} },
+      { type: 'operator_framework_status', title: 'Operator Framework', description: 'OLM install plans and catalog sources', visualization: 'table', config: {} },
       { type: 'crd_health', title: 'CRD Health', description: 'Custom resource definitions status', visualization: 'status', config: {} },
     ]
   }

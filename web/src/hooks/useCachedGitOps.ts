@@ -24,6 +24,7 @@ import {
   getDemoHelmValues,
   getDemoOperators,
   getDemoOperatorSubscriptions,
+  getDemoOperatorFramework,
   getDemoGitOpsDrifts,
   getDemoBuildpackImages,
   getDemoK8sRoles,
@@ -35,6 +36,7 @@ import type {
   HelmHistoryEntry,
   Operator,
   OperatorSubscription,
+  OperatorFrameworkResource,
   GitOpsDrift,
   BuildpackImage,
   K8sRole,
@@ -217,6 +219,17 @@ export const useCachedOperatorSubscriptions = createGitOpsSseHook<OperatorSubscr
   aliasKey: 'subscriptions',
   defaultCategory: 'operators',
   getDemoData: getDemoOperatorSubscriptions,
+  fetchOptions: { throwIfPartialFailureEmpty: true },
+  fallbackToDemoOnError: true,
+})
+
+export const useCachedOperatorFramework = createGitOpsSseHook<OperatorFrameworkResource>({
+  cacheKeyPrefix: 'operatorFramework',
+  apiEndpoint: 'operator-framework',
+  responseKey: 'operatorFramework',
+  aliasKey: 'operatorFramework',
+  defaultCategory: 'operators',
+  getDemoData: getDemoOperatorFramework,
   fetchOptions: { throwIfPartialFailureEmpty: true },
   fallbackToDemoOnError: true,
 })

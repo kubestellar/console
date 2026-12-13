@@ -38,6 +38,7 @@ const NamespaceEvents = safeLazy(() => import('./NamespaceEvents'), 'NamespaceEv
 const NamespaceMonitor = safeLazy(() => import('./NamespaceMonitor'), 'NamespaceMonitor')
 const OperatorStatus = safeLazy(() => import('./OperatorStatus'), 'OperatorStatus')
 const OperatorSubscriptions = safeLazy(() => import('./OperatorSubscriptions'), 'OperatorSubscriptions')
+const OperatorFrameworkStatus = safeLazy(() => import('./operator_framework_status'), 'OperatorFrameworkStatus')
 const CRDHealth = safeLazy(() => import('./CRDHealth'), 'CRDHealth')
 const HelmReleaseStatus = safeLazy(() => _deployBundle, 'HelmReleaseStatus')
 const HelmValuesDiff = safeLazy(() => import('./HelmValuesDiff'), 'HelmValuesDiff')
@@ -75,7 +76,7 @@ export const clusterCardRegistry: CardRegistryCategory = {
     cluster_comparison: ClusterComparison, cluster_costs: ClusterCosts, cluster_network: ClusterNetwork,
     cluster_locations: ClusterLocations, namespace_overview: NamespaceOverview, namespace_quotas: NamespaceQuotas,
     namespace_rbac: NamespaceRBAC, namespace_events: NamespaceEvents, namespace_monitor: NamespaceMonitor,
-    operator_status: OperatorStatus, operator_subscriptions: OperatorSubscriptions, crd_health: CRDHealth,
+    operator_status: OperatorStatus, operator_subscriptions: OperatorSubscriptions, operator_framework_status: OperatorFrameworkStatus, crd_health: CRDHealth,
     helm_release_status: HelmReleaseStatus, helm_values_diff: HelmValuesDiff, helm_history: HelmHistory,
     chart_versions: ChartVersions, kustomization_status: KustomizationStatus, flux_status: FluxStatus,
     overlay_comparison: OverlayComparison, argocd_applications: ArgoCDApplications,
@@ -103,7 +104,7 @@ export const clusterCardRegistry: CardRegistryCategory = {
     namespace_overview: () => import('./NamespaceOverview'), namespace_quotas: () => import('./NamespaceQuotas'),
     namespace_rbac: () => import('./NamespaceRBAC'), namespace_events: () => import('./NamespaceEvents'),
     namespace_monitor: () => import('./NamespaceMonitor'), operator_status: () => import('./OperatorStatus'),
-    operator_subscriptions: () => import('./OperatorSubscriptions'), crd_health: () => import('./CRDHealth'),
+    operator_subscriptions: () => import('./OperatorSubscriptions'), operator_framework_status: () => import('./operator_framework_status'), crd_health: () => import('./CRDHealth'),
     helm_release_status: () => import('./deploy-bundle'), helm_values_diff: () => import('./HelmValuesDiff'),
     helm_history: () => import('./deploy-bundle'), chart_versions: () => import('./deploy-bundle'),
     kustomization_status: () => import('./deploy-bundle'), flux_status: () => import('./flux_status'),
@@ -122,7 +123,7 @@ export const clusterCardRegistry: CardRegistryCategory = {
     user_management: 6, service_topology: 8, workload_deployment: 6, cluster_groups: 4, deployment_missions: 5,
     resource_marshall: 6, pvc_status: 6, gpu_status: 6, gpu_inventory: 6, gpu_workloads: 6, gpu_namespace_allocations: 6,
     namespace_overview: 6, namespace_events: 6, namespace_quotas: 5, namespace_rbac: 6, namespace_monitor: 8,
-    operator_status: 6, operator_subscriptions: 6, crd_health: 5, helm_release_status: 6, helm_values_diff: 8,
+    operator_status: 6, operator_subscriptions: 6, operator_framework_status: 6, crd_health: 5, helm_release_status: 6, helm_values_diff: 8,
     helm_history: 8, chart_versions: 6, gitops_drift: 6, kustomization_status: 6, flux_status: 6, overlay_comparison: 8, argocd_applications: 6,
     argocd_applicationsets: 6, argocd_sync_status: 6, argocd_health: 6, opencost_overview: 8, kubecost_overview: 8,
     pod_logs: 12, pod_issues: 6, deployment_status: 6, deployment_issues: 6, deployment_progress: 5, top_pods: 6,

@@ -20,6 +20,7 @@ import type {
   GitOpsDrift,
   Operator,
   OperatorSubscription,
+  OperatorFrameworkResource,
   HelmRelease,
   HelmHistoryEntry,
 } from '../mcp/types'
@@ -492,6 +493,12 @@ export const getDemoOperators = (): Operator[] => [
 export const getDemoOperatorSubscriptions = (): OperatorSubscription[] => [
   { name: 'prometheus-sub', namespace: 'monitoring', channel: 'stable', source: 'community-operators', installPlanApproval: 'Automatic', currentCSV: 'prometheusoperator.0.72.0', cluster: 'eks-prod-us-east-1' },
   { name: 'cert-manager-sub', namespace: 'cert-manager', channel: 'stable', source: 'community-operators', installPlanApproval: 'Manual', currentCSV: 'cert-manager.v1.14.0', pendingUpgrade: 'cert-manager.v1.15.0', cluster: 'eks-prod-us-east-1' },
+]
+
+export const getDemoOperatorFramework = (): OperatorFrameworkResource[] => [
+  { kind: 'InstallPlan', name: 'install-abc', namespace: 'operators', phase: 'Complete', source: 'community-operators', cluster: 'eks-prod-us-east-1' },
+  { kind: 'InstallPlan', name: 'install-def', namespace: 'operators', phase: 'RequiresApproval', source: 'community-operators', cluster: 'eks-prod-us-east-1' },
+  { kind: 'CatalogSource', name: 'operatorhubio-catalog', namespace: 'olm', phase: 'READY', source: 'quay.io/operatorhubio/catalog:latest', cluster: 'eks-prod-us-east-1' },
 ]
 
 export const getDemoGitOpsDrifts = (): GitOpsDrift[] => [

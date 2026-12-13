@@ -67,6 +67,7 @@ export const CARD_DESCRIPTIONS: Record<string, string> = {
   operator_status: 'Status of installed Kubernetes operators.',
   operator_subscriptions: 'Operator subscriptions and update channels.',
   operator_subscription_status: 'Detailed status of Operator Lifecycle Manager subscriptions.',
+  operator_framework_status: 'OLM install plans and catalog sources across clusters.',
   crd_health: 'Custom Resource Definitions (CRDs) extend Kubernetes with new resource types. This card shows which CRDs are installed, whether they are serving correctly, and if any have version conflicts or schema issues.',
   configmap_status: 'Status of ConfigMaps including size and update times.',
   gitops_drift: 'Detects when your live cluster state has drifted from what is defined in Git. GitOps tools like Flux or ArgoCD should keep clusters in sync with Git — this card highlights any discrepancies that may indicate manual changes or sync failures.',

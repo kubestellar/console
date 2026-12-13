@@ -28,6 +28,7 @@ vi.mock('../useCachedData/demoData', () => ({
   getDemoHelmValues: () => ({ values: {} }),
   getDemoOperators: () => [{ name: 'demo-operator', namespace: 'demo', version: '1.0.0', status: 'Succeeded', cluster: 'demo-cluster' }],
   getDemoOperatorSubscriptions: () => [{ name: 'demo-subscription', namespace: 'demo', channel: 'stable', source: 'demo', installPlanApproval: 'Automatic', currentCSV: 'demo.v1.0.0', cluster: 'demo-cluster' }],
+  getDemoOperatorFramework: () => [{ kind: 'InstallPlan', name: 'demo-install', namespace: 'demo', phase: 'Complete', source: 'demo-catalog', cluster: 'demo-cluster' }],
   getDemoGitOpsDrifts: () => [],
   getDemoBuildpackImages: () => [],
   getDemoK8sRoles: () => [],
@@ -41,6 +42,7 @@ import {
   useCachedHelmValues,
   useCachedOperators,
   useCachedOperatorSubscriptions,
+  useCachedOperatorFramework,
   useCachedGitOpsDrifts,
   useCachedBuildpackImages,
   useCachedK8sRoles,
@@ -220,6 +222,48 @@ describe('useCachedOperatorSubscriptions', () => {
 
     await expect(cacheConfig.progressiveFetcher(vi.fn())).resolves.toEqual([])
     expect(fetchGitOpsAPI).toHaveBeenCalledWith('operator-subscriptions', undefined)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// useCachedOperatorFramework
+// ---------------------------------------------------------------------------
+
+describe('useCachedOperatorFramework', () => {
+  it('exposes operatorFramework field', () => {
+    mockUseCache.mockReturnValue(defaultCache({ data: [] }))
+    const { result } = renderHook(() => useCachedOperatorFramework())
+    expect(result.current).toHaveProperty('operatorFramework')
+    expect(Array.isArray(result.current.operatorFramework)).toBe(true)
+  })
+
+  it('falls back to demo data when the live fetch fails without cached data', () => {
+    const retryFetch = vi.fn()
+    mockUseCache.mockReturnValue(defaultCache({
+      isLoading: true,
+      error: 'API error: 503',
+      consecutiveFailures: 4,
+      isFailed: true,
+      retryFetch,
+    }))
+
+    const { result } = renderHook(() => useCachedOperatorFramework())
+    expect(result.current.operatorFramework).toEqual([
+      { kind: 'InstallPlan', name: 'demo-install', namespace: 'demo', phase: 'Complete', source: 'demo-catalog', cluster: 'demo-cluster' },
+    ])
+    expect(result.current.isDemoFallback).toBe(true)
+    expect(result.current.isFailed).toBe(false)
+    expect(result.current.refetch).toBe(retryFetch)
+  })
+
+  it('falls back to REST for non-partial SSE failures', async () => {
+    renderHook(() => useCachedOperatorFramework())
+    const cacheConfig = mockUseCache.mock.calls[0][0]
+    vi.mocked(fetchViaGitOpsSSE).mockRejectedValueOnce(new Error('SSE connection failed'))
+    vi.mocked(fetchGitOpsAPI).mockResolvedValueOnce({ operatorFramework: [] })
+
+    await expect(cacheConfig.progressiveFetcher(vi.fn())).resolves.toEqual([])
+    expect(fetchGitOpsAPI).toHaveBeenCalledWith('operator-framework', undefined)
   })
 })
 

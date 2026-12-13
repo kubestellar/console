@@ -43,6 +43,7 @@ const NetworkOverview = safeLazy(() => import('./NetworkOverview'), 'NetworkOver
 const OpenCostOverview = safeLazy(() => import('./OpenCostOverview'), 'OpenCostOverview')
 const OperatorStatus = safeLazy(() => import('./OperatorStatus'), 'OperatorStatus')
 const OperatorSubscriptions = safeLazy(() => import('./OperatorSubscriptions'), 'OperatorSubscriptions')
+const OperatorFrameworkStatus = safeLazy(() => import('./operator_framework_status'), 'OperatorFrameworkStatus')
 const PVCStatus = safeLazy(() => import('./PVCStatus'), 'PVCStatus')
 const PodHealthTrend = safeLazy(() => import('./PodHealthTrend'), 'PodHealthTrend')
 const PodLogs = safeLazy(() => import('./PodLogs'), 'PodLogs')
@@ -69,8 +70,9 @@ const WorkloadMonitor = safeLazy(() => _workloadMonitorBundle, 'WorkloadMonitor'
  * gpu_usage_trend, gpu_utilization, gpu_workloads, hardware_health, hpa_status, ingress_status,
  * job_status, kubecost_overview, limit_range_status, memory_trend, memory_usage, namespace_events,
  * namespace_monitor, namespace_overview, namespace_quotas, namespace_status, network_overview,
- * node_status, opencost_overview, operator_status, operator_subscription_status,
- * operator_subscriptions, pod_health_trend, pod_issues, pod_list, pod_logs, pod_status, pv_status,
+ * node_status, opencost_overview, operator_framework_status, operator_status,
+ * operator_subscription_status, operator_subscriptions, pod_health_trend, pod_issues, pod_list,
+ * pod_logs, pod_status, pv_status,
  * pvc_status, recent_events, replicaset_status, resource_capacity, resource_quota_status,
  * resource_trend, resource_usage, service_status, statefulset_status, storage_overview,
  * top_cpu_pods, top_pods, upgrade_status, warning_events, workload_monitor, workload_status
@@ -141,6 +143,7 @@ const components: Record<string, CardComponent> = {
   opencost_overview: OpenCostOverview,
   operator_status: OperatorStatus,
   operator_subscriptions: OperatorSubscriptions,
+  operator_framework_status: OperatorFrameworkStatus,
   pod_health_trend: PodHealthTrend,
   pod_issues: PodIssues,
   pod_list: TopPods,
@@ -257,6 +260,7 @@ export const coreCardRegistry: CardRegistryDomain = {
     opencost_overview: () => import('./OpenCostOverview'),
     operator_status: () => import('./OperatorStatus'),
     operator_subscriptions: () => import('./OperatorSubscriptions'),
+    operator_framework_status: () => import('./operator_framework_status'),
     pod_health_trend: () => import('./PodHealthTrend'),
     pod_issues: () => import('./PodIssues'),
     pod_logs: () => import('./PodLogs'),
@@ -312,6 +316,7 @@ export const coreCardRegistry: CardRegistryDomain = {
     opencost_overview: 8,
     operator_status: 6,
     operator_subscriptions: 6,
+    operator_framework_status: 6,
     pod_health_trend: 8,
     pod_issues: 6,
     pod_logs: 12,

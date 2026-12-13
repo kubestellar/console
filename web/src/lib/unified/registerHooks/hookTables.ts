@@ -46,6 +46,7 @@ import { useCachedBackstage } from '../../../hooks/useCachedBackstage'
 import { useCachedContainerd } from '../../../hooks/useCachedContainerd'
 import { useCachedCortex } from '../../../hooks/useCachedCortex'
 import { useCachedDapr } from '../../../hooks/useCachedDapr'
+import { useCachedOperatorFramework } from '../../../hooks/useCachedData'
 import { useCachedDragonfly } from '../../../hooks/useCachedDragonfly'
 import { useCachedEnvoy } from '../../../components/cards/envoy_status/useCachedEnvoy'
 import { useCachedGrpc } from '../../../hooks/useCachedGrpc'
@@ -135,6 +136,7 @@ export const CACHED_STATUS_HOOKS: Array<CachedStatusHookConfig & { name: string 
   { name: 'useCachedFlatcar', useCachedHook: useCachedFlatcar, dataField: 'nodes', loadingField: 'showSkeleton', errorMode: 'message', errorMsg: 'Failed to fetch Flatcar status', wrapRefetch: true },
   { name: 'useCachedTikv', useCachedHook: useCachedTikv, dataField: 'stores', loadingField: 'isLoading', errorMode: 'passthrough' },
   { name: 'useCachedTuf', useCachedHook: useCachedTuf, dataField: 'roles', loadingField: 'isLoading', errorMode: 'passthrough' },
+  { name: 'useCachedOperatorFramework', useCachedHook: useCachedOperatorFramework, dataField: 'operatorFramework', loadingField: 'isLoading', errorMode: 'isFailed', errorMsg: 'Failed to fetch Operator Framework resources', wrapRefetch: true },
   { name: 'useCachedCloudCustodian', useCachedHook: useCachedCloudCustodian, dataField: 'policies', loadingField: 'isLoading', errorMode: 'passthrough' },
   { name: 'useCachedVitess', useCachedHook: useCachedVitess, dataField: 'keyspaces', loadingField: 'isLoading', errorMode: 'passthrough' },
   { name: 'useCachedWasmcloud', useCachedHook: useCachedWasmcloud, dataField: 'hosts', loadingField: 'showSkeleton', errorMode: 'message', errorMsg: 'Failed to fetch wasmCloud status', wrapRefetch: true },
