@@ -306,9 +306,13 @@ jobs:
           # repository's own GITHUB_TOKEN carries actions:write (the
           # job permission below), which agent tokens are denied - the
           # automation that detects the zombie is the one identity
-          # that can clear it. Idempotent per run (409/404 count as
-          # done) and bounded per sweep (STUCK_CANCEL_MAX_PAGES), so
-          # a partial sweep converges on later patrol runs. The mode
+          # that can clear it. Bounded per sweep
+          # (STUCK_CANCEL_MAX_PAGES), so a partial sweep converges on
+          # later patrol runs: only a 404 answer counts as done (the
+          # already-gone rail), while a 409 is a refusal the server
+          # still lists queued - terminal residue counted on the
+          # refused_count leg below (#25804), never on the cancelled
+          # count. The mode
           # exits 1 only when a cancel failed outright, which under
           # set -euo pipefail reds this step AFTER the sweep ran -
           # every zombie still got its cancel attempt.
