@@ -33,6 +33,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/FluxStatus.md](components/FluxStatus.md) | Component reference for the Flux Status (Flux CD GitOps suite) dashboard card. |
 | [components/GITHUB_ACTIVITY_CARD.md](components/GITHUB_ACTIVITY_CARD.md) | Design and implementation notes for the GitHub Activity card. |
 | [components/GPUInventory.md](components/GPUInventory.md) | Component reference for the GPU Inventory (GPU Reservations suite) dashboard card. |
+| [components/GPUInventoryHistory.md](components/GPUInventoryHistory.md) | Component reference for the GPU Inventory History (GPU Reservations suite) dashboard card. |
 | [components/GPUNamespaceAllocations.md](components/GPUNamespaceAllocations.md) | Component reference for the GPU Namespace Allocations (GPU Reservations suite) dashboard card. |
 | [components/GPUOverview.md](components/GPUOverview.md) | Component reference for the GPU Overview (GPU Reservations suite) dashboard card. |
 | [components/GPUStatus.md](components/GPUStatus.md) | Component reference for the GPU Status (GPU Reservations suite) dashboard card. |
