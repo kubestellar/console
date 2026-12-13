@@ -101,6 +101,13 @@ Starts backend on `:8080` and frontend on `:5174` with a mock `dev-user` account
    ```bash
    git commit -s -m "Fix: describe your change"
    ```
+   If your change touches `web/src/`, `pkg/`, `cmd/`, `docs/components/`, or `docs/integrations/`, add its changelog fragment **before pushing** (step 4, not after a red build): `changelog.d/<category>-<slug>.md`, one per PR, bullets or prose only — no section headers. The pre-merge gate fails a PR that touches those paths without one, and the fix is always a one-file commit, so adding it up front saves a force-push cycle:
+   ```bash
+   cat > changelog.d/fixed-my-change.md << 'EOF'
+   - One bullet describing the user-visible change, `Fixes #<issue>` if applicable.
+   EOF
+   git add changelog.d/ && git commit -s --amend --no-edit
+   ```
 5. **Push to your fork**:
    ```bash
    git push origin fix/issue-name
