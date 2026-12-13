@@ -1114,13 +1114,22 @@ export function main(mode, env = process.env, stdout = process.stdout) {
           stdout.write(`cancelled=${runId}\n`)
         } catch (err) {
           cancelErr = err.stderr?.toString() || err.message || ''
-          if (/409|Conflict|already/i.test(cancelErr)) {
+          // The idempotence rails match the HTTP status line gh prints
+          // ("gh: Conflict (HTTP 409)"), not bare substrings: the
+          // unanchored shapes the finding called out (#25788's optional
+          // step 4) counted ANY error text containing "Conflict" or
+          // "Not Found" - including a live 500 whose hint mentioned the
+          // words - as already-done, silently dropping a failed cancel
+          // from the sweep's failure count. The anchored forms keep
+          // the semantics: only the two convergent statuses count as
+          // done; every other failure still reds the patrol run.
+          if (/HTTP 409/.test(cancelErr)) {
             cancelledCount++
             stdout.write(`cancelled=${runId}\n`)
             process.stderr.write(
               `startup-failure-patrol.mjs: stuck-queued-cancel: run ${runId} already cancelled (409), counted as done\n`,
             )
-          } else if (/404|Not Found/i.test(cancelErr)) {
+          } else if (/HTTP 404/.test(cancelErr)) {
             cancelledCount++
             stdout.write(`cancelled=${runId}\n`)
             process.stderr.write(
