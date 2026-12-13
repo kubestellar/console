@@ -552,4 +552,43 @@ else
     "the SLO reading guide says the PATROL_SUMMARY record is the measurement for this class; without the pair-validation clause a reader cannot know a green record's pairs are checked, not just its words (issue #25779)"
 fi
 
+# --- 14. The sweep's 409 semantics is pinned (issue #25804) -------------------
+
+# The first armed sweep (2026-12-13 run 49086980681) answered 409 on all
+# 35 zombies and left all 35 queued: a 409 on a run the server still
+# lists queued is terminal residue the endpoint cannot move, not a
+# convergent re-run of somebody's earlier cancel. The runbook must
+# record that reading and the refused_count leg that carries it, in
+# BOTH directions: the falsified "409/404 answer counts as done"
+# sentence must stay out (reverting the semantics would make the next
+# sweep print cancelled_count=35 over a queue that never cleared
+# again), and the correction plus the manual-fallback warning must
+# stay in (a responder reading only the runbook needs to know the
+# one-pass cancel loop cannot clear refused residue).
+
+if grep -q "a 409/404 answer counts as done" "$RUNBOOK"; then
+  fail "the runbook no longer reads a 409 as already-done" \
+    "the first armed sweep (2026-12-13 run 49086980681, issue #25804) proved a 409 lands on runs nobody cancelled: no other identity could have (agent tokens get 403), and all 35 stayed queued with unchanged updated_at; the runbook sentence re-introducing that reading would send a responder to re-run the manual cancel loop over residue that cannot move"
+else
+  pass "the runbook no longer reads a 409 as already-done"
+fi
+
+if grep -q "A \*\*409 is not \"already cancelled\"\*\*" "$RUNBOOK" && \
+   grep -q "terminal residue" "$RUNBOOK" && \
+   grep -q 'refused_count=<N>' "$RUNBOOK" && \
+   grep -q "cannot clear" "$RUNBOOK" && \
+   grep -q "refused residue either" "$RUNBOOK"; then
+  pass "runbook records the 409-refusal reading, the refused_count leg and the manual-fallback limit"
+else
+  fail "runbook records the 409-refusal reading, the refused_count leg and the manual-fallback limit" \
+    "without the corrected 409 semantics (terminal residue, refused_count, the manual cancel loop returning the same 409), a responder facing the daily stuck tracker re-files the contradictory body or re-runs a cancel pass that cannot clear (issue #25804)"
+fi
+
+if grep -q "which 409-refused residue can never" "$RUNBOOK"; then
+  pass "runbook scopes cancel_clean to an accepted cancel the re-measure confirmed"
+else
+  fail "runbook scopes cancel_clean to an accepted cancel the re-measure confirmed" \
+    "the record's cancel_clean word means the sweep CLEARED the window; refused residue exits the re-measure non-zero and can never produce it - a reader without that scope can read a refused-only sweep as a resolved window (issue #25804)"
+fi
+
 summary
