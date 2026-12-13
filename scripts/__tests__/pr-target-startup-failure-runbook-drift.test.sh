@@ -552,4 +552,22 @@ else
     "the SLO reading guide says the PATROL_SUMMARY record is the measurement for this class; without the pair-validation clause a reader cannot know a green record's pairs are checked, not just its words (issue #25779)"
 fi
 
+# --- 14. The sweep's zero-jobs guard is named (issue #25788) ------------------
+
+# The age window the stuck modes read cannot see jobs, so the sweep
+# guards each cancel with the class's own signature (zero jobs). The
+# runbook's self-heal paragraph must record the guard and its manual
+# corollary, or a responder following the by-hand fallback cancels a
+# legitimately long-queued run with jobs (a runner-capacity wait) and
+# the runbook keeps teaching the sweep it documents as unguarded.
+
+if tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "The sweep applies the class signature before each cancel" && \
+   tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "a queued run.*with jobs.*is a runner-capacity wait" && \
+   tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "an unmeasured run is never cancelled"; then
+  pass "runbook names the sweep's zero-jobs guard and the with-jobs runner-capacity distinction"
+else
+  fail "runbook names the sweep's zero-jobs guard and the with-jobs runner-capacity distinction" \
+    "the stuck-queued-cancel sweep guards each cancel POST with the jobs query (issue #25788, PR #25790); without the runbook paragraph a responder following the manual fallback cancels a legitimately queued run with jobs - a capacity wait, not this class - and the manual corollary (confirm total_count 0 before cancelling by hand) is nowhere stated"
+fi
+
 summary

@@ -717,6 +717,25 @@ test('CLI stuck-queued-cancel: an error merely containing "Conflict"/"Not Found"
   }
 })
 
+test('the patrol workflow\'s stuck tracker body names the with-jobs runner-capacity distinction (#25788)', () => {
+  // The alarm body is the only text a responder reading the tracker
+  // sees before reaching for the manual cancel commands it prints.
+  // The sweep already refuses to cancel a run with jobs; the body the
+  // sweep's residue branch prints must teach the same distinction, or
+  // the by-hand fallback it hands off to can cancel a legitimately
+  // long-queued run with jobs (a capacity wait on the self-hosted
+  // pool) using the exact commands the body provides.
+  const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
+  const steps = wf.split(/^ {6}- /m).slice(1)
+  const stuckStep = steps.find((s) => /Check for stuck queued runs/.test(s.split('\n')[0]))
+  assert.ok(stuckStep !== undefined, 'the patrol workflow has a stuck step')
+  const bodyLine = stuckStep.split('\n').find((l) => /^ {10}BODY=/.test(l))
+  assert.ok(bodyLine !== undefined, 'the stuck step defines its tracker BODY')
+  assert.match(bodyLine, /is a runner-capacity wait, not this class/)
+  assert.match(bodyLine, /must not be cancelled/)
+  assert.match(bodyLine, /jobs --jq '\.total_count'/)
+})
+
 test('CLI stuck-queued-cancel: missing REPOSITORY exits 1', () => {
   const res = runCancelCli('gh', {})
   assert.equal(res.status, 1)
