@@ -297,6 +297,11 @@ func TestSetupRoutes_RegistersPublicRoutes(t *testing.T) {
 		{http.MethodPost, "/api/active-users"},
 		{http.MethodGet, "/api/medium/blog"},
 		{http.MethodGet, "/api/youtube/playlist"},
+		// CSP violation reports (#25824): the report-uri target browsers POST
+		// to fire-and-forget; unauthenticated by contract, twin of the
+		// csp-report Netlify Function. Without the registration, self-hosted
+		// deployments 404 every report the CSP middleware asks for.
+		{http.MethodPost, "/api/csp-report"},
 	}
 
 	for _, tc := range expected {

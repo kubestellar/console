@@ -137,7 +137,13 @@ func (s *Server) setupMiddleware() {
 				"connect-src 'self' "+kcAgentLoopback+" "+kcAgentLoopbackWS+" "+kcAgentLocalhost+" "+kcAgentLocalhostWS+customKCAgentConnectSrc+" https://console.kubestellar.io https://api.github.com https://raw.githubusercontent.com https://www.google-analytics.com https://www.googletagmanager.com https://cdn.jsdelivr.net; "+
 				"font-src 'self' data: https://fonts.gstatic.com; "+
 				"object-src 'none'; "+
-				"base-uri 'self'")
+				"base-uri 'self'; "+
+				// CSP violation reporting (issue #25824): same contract the
+				// Netlify deployment has via netlify.toml's report-uri. The
+				// route is registered in pkg/api/route_group_public.go and
+				// handled by ops.CSPReportHandler; without this directive
+				// self-hosted deployments silently drop every violation.
+				"report-uri /api/csp-report")
 
 		// Strict-Transport-Security: instruct browsers to always use HTTPS.
 		// Only emitted when the request arrived over TLS (or via a TLS-terminating

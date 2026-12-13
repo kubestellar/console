@@ -19,6 +19,7 @@ export function createIntegrationHandlers() {
   http.all('/api/rewards/badge/*', () => passthrough()),
   http.all('/api/rewards/bonus', () => passthrough()),
   http.all('/api/nps', () => passthrough()),
+  http.all('/api/csp-report', () => passthrough()),
   http.all('/api/acmm/scan', () => passthrough()),
   http.all('/api/acmm/badge/*', () => passthrough()),
   http.all('/api/github-pipelines', () => passthrough()),

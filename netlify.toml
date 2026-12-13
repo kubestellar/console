@@ -82,6 +82,14 @@
   to = "/.netlify/functions/feedback-app"
   status = 200
 
+# CSP violation report collector — the report-uri target of the
+# Content-Security-Policy headers above. Without this rule the reports fell
+# through to the SPA catch-all (a 200 HTML response) and were discarded.
+[[redirects]]
+  from = "/api/csp-report"
+  to = "/.netlify/functions/csp-report"
+  status = 200
+
 # Missions API — proxy to Netlify Function (console-kb knowledge base)
 [[redirects]]
   from = "/api/missions/file"
