@@ -508,6 +508,22 @@ bound in that run's wiring — never `none` — so an absent binding
 cannot read as a measured did-nothing, the same absent-measurement
 polarity the other stuck legs carry.
 
+**How to read the pair, not just the word**:: `stuck_action` is
+coherent with `stuck_status` by construction — the workflow writes
+the action on the exit path its own measurement selected — so the
+`patrol-summary` mode now *rejects* an incoherent binding instead of
+emitting it: a `stuck` window requires a filing or sweeping action
+(never `none`), a `clean` window only carries `none`, `cancel_clean`
+or `unknown`, a `query_error` requires the literal `unknown`, and a
+bound `STUCK_RUN_COUNT` with an unknown status is refused (the count
+is the measurement the status summarizes; bind both or neither).
+The burst pair carries the same rule: a `burst` `PATROL_STATUS`
+requires a filing `PATROL_ACTION`, a `pass` cannot carry `issue`, and
+`PATROL_ACTION` itself is validated against its vocabulary
+(`none|issue|comment|clean_window|unknown`). If a record shows an
+incoherent pair, the wiring that produced it is broken — do not
+treat it as a measurement.
+
 ## Triage
 
 1. **Do not edit any workflow file in response to the burst.** The affected

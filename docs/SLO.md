@@ -164,7 +164,10 @@ stuck-queued legs stuck_status/stuck_run_count since issue
 each arm's own action leg — `action` for the burst arm,
 `stuck_action` since issue
 [#25766](https://github.com/kubestellar/console/issues/25766)) is the
-measurement.
+measurement. The status/action pairs are validated, not just the
+words: an incoherent binding (a stuck window with a did-nothing
+action, a filing on a clean window, a count without its status word)
+exits 1 before emission, so a green record's pairs are trustworthy.
 
 This guidance is informational only — it does not add an exporter, dashboard,
 or external data flow to this repository.
