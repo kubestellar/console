@@ -498,7 +498,7 @@ and 35 remain queued") with no end state. The re-measure is now the
 `stuck-queued-residue-count` mode of
 `scripts/startup-failure-patrol.mjs`: it reads the SAME server-side
 window but classifies each run individually — a run with **zero jobs
-plus a 409/404 answer on the cancel endpoint** is *resolved residue*
+plus a 409/404 answer on the cancel endpoint is resolved residue**
 (exactly what the sweep's idempotence rail counts as done), a run
 **with jobs** counts as remaining (the runner-capacity wait the
 manual fallback below addresses, #25788), and anything else (a live
