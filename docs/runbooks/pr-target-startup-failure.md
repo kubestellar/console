@@ -480,6 +480,24 @@ gh api "repos/kubestellar/console/actions/runs?status=queued&per_page=100" \
   | xargs -I{} gh api -X POST repos/kubestellar/console/actions/runs/{}/cancel
 ```
 
+**The sweep applies the class signature before each cancel (issue
+[#25788](https://github.com/kubestellar/console/issues/25788)).** The
+age window alone cannot see jobs, so the `stuck-queued-cancel` sweep
+queries `GET .../runs/<id>/jobs?per_page=1` before each cancel POST and
+requires `total_count == 0` (the same zero-jobs signature that defines
+this class everywhere else in this runbook): a queued run **with jobs**
+is a runner-capacity wait (a deploy held for a busy `[self-hosted, kc,
+openshift]` runner pool), not a zombie of this class. The sweep skips it
+(`skipped=<id> jobs=<n>` in the sweep's output) without cancelling, and
+the skip stays `queued`, so the re-measure still counts it. A responder
+following the manual fallback above must apply the same signature:
+confirm `gh api repos/kubestellar/console/actions/runs/<run-id>/jobs
+--jq '.total_count'` returns 0 before cancelling by hand; a run that
+stays queued with jobs needs a free runner (a capacity problem), not a
+cancel. A jobs query that fails or answers something unparsable counts
+as a sweep failure and reds the patrol run: an unmeasured run is never
+cancelled.
+
 **The re-measure classifies residue by the sweep's own convergent
 semantics (issue
 [#25756](https://github.com/kubestellar/console/issues/25756)).** The
