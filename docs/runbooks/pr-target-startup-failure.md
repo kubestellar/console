@@ -443,15 +443,35 @@ which cancels every run in the SAME server-side window through the
 repository's own `GITHUB_TOKEN` (the patrol job holds
 `actions: write`, a scope agent tokens are denied — the automation
 that detects the zombie is the one identity that can also clear it).
-The sweep is idempotent (a 409/404 answer counts as done) and
+The sweep is idempotent on 404 (a gone run counts as done) and
 bounded per run (`STUCK_CANCEL_MAX_PAGES`, default 10 pages at 100
 runs per page), so a partial sweep converges on later patrol runs;
 the step re-measures after the sweep and only files the tracker when
-runs remain queued. Anything the sweep could not clear (most likely
-a `GITHUB_TOKEN` permission change) still needs the manual cancel
-from the Actions UI or
+runs remain queued. A **409 is not "already cancelled"**: the first
+armed sweep (2026-12-13, run
+[49086980681](https://github.com/kubestellar/console/actions/runs/49086980681),
+tracker [#25804](https://github.com/kubestellar/console/issues/25804))
+answered 409 on all 35 zombies minutes after its own first-ever
+cancel attempts — no other identity could have cancelled them first
+(agent tokens get 403 on the endpoint, and no earlier patrol run was
+armed) — and all 35 still read `queued` with unchanged `updated_at`
+an hour later. A 409 on a run the server still lists `queued` is
+**terminal residue**: a zombie whose queued record the platform
+cannot transition, which the cancel endpoint refuses to move. The
+mode counts these on their own `refused=<run-id>` lines and
+`refused_count=<N>` leg (never as `cancelled_count`, the
+self-contradiction the first sweep's tracker body carried), and
+refused residue does not exit the mode non-zero — the re-measure is
+the caller's alarm. **The manual cancel fallback cannot clear
+refused residue either**: the same 409 comes back for a human's
+cancel as for the sweep's, so this cohort clears only by GitHub-side
+expiry or a support request. It is still worth one manual attempt
+before concluding refusal (the 2026-12-13 cohort was verified only
+through the patrol's own token); anything the sweep could not clear
+for a different reason (a `GITHUB_TOKEN` permission change shows as
+403s, not 409s) still needs the manual cancel from the Actions UI or
 `gh api -X POST repos/kubestellar/console/actions/runs/<run-id>/cancel`
-(a maintainer step), and the full remaining backlog can be cleared in
+(a maintainer step), and a cancellable backlog can be cleared in
 one pass:
 
 ```bash
@@ -501,7 +521,9 @@ steps write it — the run that filed the stuck tracker
 `stuck_action` names what the stuck arm's own branch did, with the
 vocabulary `none` (a clean count — measured and did nothing), `issue`
 (filed the tracker), `comment` (commented on it) and `cancel_clean`
-(the self-heal sweep cleared every zombie). It is written beside the
+(the self-heal sweep cleared every zombie — an accepted cancel the
+re-measure confirmed gone, which 409-refused residue can never
+produce). It is written beside the
 measurements on every exit path, so it survives the alarm exit that
 follows a filing. `stuck_action: unknown` means no stuck action was
 bound in that run's wiring — never `none` — so an absent binding

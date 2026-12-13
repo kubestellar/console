@@ -196,7 +196,13 @@
  * zero or non-zero (a non-zero count is the detected state, the
  * alarm branch is the caller's) and 1 on a failed or unparsable
  * query or a malformed STUCK_THRESHOLD_HOURS, so a dead query can
- * never read as a clean window.
+ * never read as a clean window; stuck-queued-cancel 0 on a clean
+ * sweep whether or not anything was cancelled (a non-zero
+ * cancelled_count is the self-heal working, a non-zero
+ * refused_count is terminal residue the endpoint cannot move,
+ * issue #25804 - neither is a mode failure, the alarm branch is the
+ * caller's) and 1 on a failed list query or any cancel that failed
+ * outright.
  *
  * Stdout-only structured output: no exporter, metrics backend, or
  * off-box data flow is added. The query uses `gh api` with the
@@ -1008,9 +1014,11 @@ export function main(mode, env = process.env, stdout = process.stdout) {
       // count mode reads (so the detector and the remedy can never
       // disagree about which runs are stuck) and cancels each through
       // the Actions cancel endpoint, printing one
-      // `cancelled=<run-id>` line per run plus a final
-      // `cancelled_count=<N>` line. A run still `queued` past the
-      // threshold has zero jobs and no conclusion by definition
+      // `cancelled=<run-id>` line per accepted cancel, one
+      // `refused=<run-id>` line per 409 refusal, plus a final
+      // `cancelled_count=<N>` and `refused_count=<M>` pair. A run
+      // still `queued` past the threshold has zero jobs and no
+      // conclusion by definition
       // (#25720's census verified this live on every cohort: 0 jobs,
       // no events, never started), so cancelling it clears long-dead
       // residue and loses nothing. The mode exists because the cancel
@@ -1065,11 +1073,15 @@ export function main(mode, env = process.env, stdout = process.stdout) {
         runIds.push(...pageIds)
         if (pageIds.length < PER_PAGE) break
       }
-      // Cancel each stuck run. A 409/404 answer is already-done (the
+      // Cancel each stuck run. A 404 answer is already-done (the
       // idempotence rail: a re-run after a partial sweep converges);
-      // any other failure counts to failedCount and reds the patrol
+      // a 409 answer is a refusal the server still lists queued
+      // (#25804's terminal-residue class, counted on its own
+      // refused_count= leg so it can never read as cancelled); any
+      // other failure counts to failedCount and reds the patrol
       // run after the sweep (every zombie still got its cancel).
       let cancelledCount = 0
+      let refusedCount = 0
       let failedCount = 0
       for (const runId of runIds) {
         // The class guard (#25788): the zombie class is defined by the
@@ -1114,20 +1126,36 @@ export function main(mode, env = process.env, stdout = process.stdout) {
           stdout.write(`cancelled=${runId}\n`)
         } catch (err) {
           cancelErr = err.stderr?.toString() || err.message || ''
-          // The idempotence rails match the HTTP status line gh prints
+          // The status rails match the HTTP status line gh prints
           // ("gh: Conflict (HTTP 409)"), not bare substrings: the
           // unanchored shapes the finding called out (#25788's optional
           // step 4) counted ANY error text containing "Conflict" or
           // "Not Found" - including a live 500 whose hint mentioned the
           // words - as already-done, silently dropping a failed cancel
           // from the sweep's failure count. The anchored forms keep
-          // the semantics: only the two convergent statuses count as
-          // done; every other failure still reds the patrol run.
+          // the semantics: only 404 counts as done, 409 carries its
+          // own refusal leg, and every other failure still reds the
+          // patrol run.
           if (/HTTP 409/.test(cancelErr)) {
-            cancelledCount++
-            stdout.write(`cancelled=${runId}\n`)
+            // A 409 on a run the server still lists in this window's
+            // status=queued answer is terminal residue, not a
+            // convergent re-run (#25804): the endpoint refuses to
+            // move a zombie whose queued record the platform cannot
+            // transition (the first armed sweep, 2026-12-13 run
+            // 49086980681, got 409 on all 35 zombies minutes after
+            // its own first-ever cancel attempts, and all 35 still
+            // read queued with unchanged updated_at an hour later).
+            // The line is its own refused= word and its own
+            // refused_count= leg so a caller can never read this
+            // cohort as cancelled: counted separately, still exits 0
+            // (the alarm branch is the caller's), and the
+            // re-measure that follows is what separates a
+            // refused-forever residue from an accepted-but-slow
+            // cancel.
+            refusedCount++
+            stdout.write(`refused=${runId}\n`)
             process.stderr.write(
-              `startup-failure-patrol.mjs: stuck-queued-cancel: run ${runId} already cancelled (409), counted as done\n`,
+              `startup-failure-patrol.mjs: stuck-queued-cancel: run ${runId} cancel refused (409), server still lists it queued\n`,
             )
           } else if (/HTTP 404/.test(cancelErr)) {
             cancelledCount++
@@ -1144,6 +1172,7 @@ export function main(mode, env = process.env, stdout = process.stdout) {
         }
       }
       stdout.write(`cancelled_count=${cancelledCount}\n`)
+      stdout.write(`refused_count=${refusedCount}\n`)
       if (failedCount > 0) {
         process.stderr.write(
           `startup-failure-patrol.mjs: stuck-queued-cancel: ${failedCount} cancel(s) failed for repo=${repository} window=*..${beforeIso}\n`,
