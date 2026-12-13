@@ -863,3 +863,45 @@ test('the stuck step writes stuck_action on every exit path and the summary step
     "the summary step must bind STUCK_ACTION from the stuck step's output with an 'unknown' default",
   )
 })
+
+// ── 15. the stuck step's tracker body reports 409 refusals as terminal
+// residue, not as cancelled-with-a-permissions-guess (issue #25804,
+// the workflow half the script half's refused_count leg left open) ───
+
+test('the stuck step captures the sweep refused_count leg and its tracker body names terminal residue (issue #25804)', () => {
+  // The first armed sweep (2026-12-13 run 49086980681) answered 409 on
+  // all 35 zombies minutes after its own first-ever cancel attempts
+  // and printed cancelled_count=35 over a queue that never cleared,
+  // so the filed tracker body read "cancelled 35 of them and 35
+  // remain queued" with a stated cause ("most likely a permissions
+  // change on the GITHUB_TOKEN") that would show as 403s, not the
+  // 409s the log contains. The script half (this branch's
+  // startup-failure-patrol.mjs change) counts refusals on their own
+  // refused_count leg; this pin holds the workflow half actually
+  // reading that leg and reporting it as what it is, in both
+  // directions: the capture line and the terminal-residue wording
+  // must stay, and the falsified permissions guess must stay out.
+  const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
+  const steps = wf.split(/^ {6}- /m).slice(1)
+  const stuckStep = steps.find((s) => /Check for stuck queued runs/.test(s.split('\n')[0]))
+  assert.ok(stuckStep !== undefined, 'the patrol workflow has a stuck step')
+  assert.match(
+    stuckStep,
+    /s\/\^refused_count=\/\/p/,
+    "the stuck step must capture the sweep's refused_count leg beside its CANCELLED capture (issue #25804); without it the tracker body interpolates an empty \${REFUSED:-unknown} that reads 'unknown' forever",
+  )
+  assert.match(
+    stuckStep,
+    /terminal residue, issue #25804/,
+    "the stuck step's tracker body must report endpoint refusals as terminal residue (issue #25804), not fold them into the cancelled count",
+  )
+  assert.match(
+    stuckStep,
+    /A refused run cannot be cancelled by hand either/,
+    "the tracker body must state the manual-fallback limit: a refused run returns the same 409 for a hand cancel (issue #25804)",
+  )
+  assert.ok(
+    !/most likely a permissions change on the GITHUB_TOKEN/.test(stuckStep),
+    'the falsified permissions guess must stay out of the tracker body (issue #25804): a permission change shows as 403s in the sweep output, not the 409 refusals the first armed sweep logged',
+  )
+})
