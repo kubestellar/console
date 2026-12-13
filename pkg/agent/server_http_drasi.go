@@ -453,7 +453,13 @@ func (s *Server) buildDrasiPipelines(sources, queries, reactions []drasiResource
 			}
 		}
 
-		status := "pending"
+		// The card's STATUS_CONFIG (web/src/components/cards/
+		// DrasiPipelines.tsx) defines only running | stopped | error with
+		// no fallback lookup, so the handler must never emit a status the
+		// card cannot render (a "pending" value would crash the pipelines
+		// list on real data). An unhealthy query maps to the card's
+		// "stopped" state; healthy maps to "running".
+		status := "stopped"
 		if drasiResourceHealthy(q) {
 			status = "running"
 		}
