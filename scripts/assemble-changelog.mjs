@@ -57,7 +57,7 @@ const CHANGELOG_PATH = join(REPO_ROOT, 'CHANGELOG.md')
 // Filename prefix -> CHANGELOG subsection. Keep a Changelog's canonical
 // set is Added/Changed/Deprecated/Removed/Fixed/Security; this file's
 // existing sections use Added/Changed/Fixed/Security only.
-const PREFIX_TO_SECTION = Object.freeze({
+export const PREFIX_TO_SECTION = Object.freeze({
   added: 'Added',
   changed: 'Changed',
   fixed: 'Fixed',
