@@ -92,7 +92,7 @@ The card footer links to the [Kyverno documentation](https://kyverno.io/docs/int
 
 ## Kyverno Versus OPA
 
-The compliance dashboards carry two policy engines side by side: **OPA Policies** (`opa_policies`) and **Kyverno Policies** (`kyverno_policies`). They are separate cards over separate data sources (the OPA card reads OPAConstraint/OPAPolicy resources; the Kyverno card reads the Kyverno CRDs above), and the fleet heatmap combines Kyverno with Trivy and Kubescape scans. If you run both engines, both cards appear on the same dashboard with their own badges and drill-downs.
+The compliance dashboards carry two policy engines side by side: **OPA Policies** (`opa_policies`) and **Kyverno Policies** (`kyverno_policies`). They are separate cards over separate data sources (the OPA card is Gatekeeper-based: it detects the `gatekeeper-system` namespace and reads Gatekeeper `constraints` and ConstraintTemplates - see `web/src/components/cards/OPAPolicies.utils.ts`; the Kyverno card reads the Kyverno CRDs above), and the fleet heatmap combines Kyverno with Trivy and Kubescape scans. If you run both engines, both cards appear on the same dashboard with their own badges and drill-downs.
 
 ---
 
