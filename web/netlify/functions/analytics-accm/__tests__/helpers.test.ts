@@ -11,35 +11,39 @@ import {
 } from "../helpers";
 
 describe("isoWeek", () => {
+  // Date-only strings ("2026-01-05") parse as UTC midnight, whose LOCAL date
+  // is one day earlier west of UTC. The fixtures below construct the calendar
+  // date explicitly so the suite pins the local-frame contract
+  // timezone-independently (#25778).
   it("returns correct ISO week for a known date", () => {
     // 2026-01-05 is a Monday in W02
-    expect(isoWeek(new Date("2026-01-05"))).toBe("2026-W02");
+    expect(isoWeek(new Date(2026, 0, 5))).toBe("2026-W02");
   });
 
   it("returns W01 for first days of January that fall in week 1", () => {
     // 2026-01-01 is a Thursday — still W01
-    expect(isoWeek(new Date("2026-01-01"))).toBe("2026-W01");
+    expect(isoWeek(new Date(2026, 0, 1))).toBe("2026-W01");
   });
 
   it("handles year boundary — late December may be W01 of next year", () => {
     // 2025-12-29 is a Monday — ISO week 01 of 2026
-    expect(isoWeek(new Date("2025-12-29"))).toBe("2026-W01");
+    expect(isoWeek(new Date(2025, 11, 29))).toBe("2026-W01");
   });
 
   it("returns W52 or W53 for late December dates in their own year", () => {
     // 2025-12-22 is a Monday — W52 of 2025
-    expect(isoWeek(new Date("2025-12-22"))).toBe("2025-W52");
+    expect(isoWeek(new Date(2025, 11, 22))).toBe("2025-W52");
   });
 
   it("handles mid-year date correctly", () => {
     // 2026-07-01 is a Wednesday
-    const result = isoWeek(new Date("2026-07-01"));
+    const result = isoWeek(new Date(2026, 6, 1));
     expect(result).toMatch(/^2026-W2[67]$/);
   });
 
   it("pads single-digit week numbers with zero", () => {
     // 2026-01-02 is a Friday — W01
-    const result = isoWeek(new Date("2026-01-02"));
+    const result = isoWeek(new Date(2026, 0, 2));
     expect(result).toMatch(/^2026-W0\d$/);
   });
 });

@@ -157,10 +157,13 @@ describe("aggregateCIPassRates", () => {
   });
 
   it("rounds rate to one decimal place", () => {
+    // Mid-day UTC timestamps: their local calendar date is March 2 in every
+    // timezone from UTC-11 to UTC+12, so the fixture cannot land on a week
+    // boundary west of UTC (#25778).
     const runs = [
-      makeRun({ created_at: "2026-03-02T01:00:00Z", conclusion: "success" }),
-      makeRun({ created_at: "2026-03-02T02:00:00Z", conclusion: "success" }),
-      makeRun({ created_at: "2026-03-02T03:00:00Z", conclusion: "failure" }),
+      makeRun({ created_at: "2026-03-02T12:00:00Z", conclusion: "success" }),
+      makeRun({ created_at: "2026-03-02T12:30:00Z", conclusion: "success" }),
+      makeRun({ created_at: "2026-03-02T13:00:00Z", conclusion: "failure" }),
     ];
     const result = aggregateCIPassRates(runs, [], weeks);
     // 2/3 = 66.666... -> 66.7
