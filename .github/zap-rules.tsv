@@ -32,20 +32,17 @@
 10099	OUTOFSCOPE	https://console\.kubestellar\.io/api/github-pipelines.*
 
 # CSP rule 10055: DO NOT blanket-IGNORE (#6321 follow-up to #6318).
-# Rule 10055 covers EVERY CSP sub-alert, so IGNOREing it would hide
-# future CSP regressions (e.g. accidentally adding 'unsafe-eval' to
-# style-src, dropping object-src 'none', introducing a broad host
-# wildcard). Keep the rule active — the workflow filters the specific
-# documented finding NAMES in its JSON parse step
+# The two current findings (script-src unsafe-eval + style-src
+# unsafe-inline) are documented exceptions in netlify.toml:148-168,
+# BUT rule 10055 covers EVERY CSP sub-alert, so IGNOREing it would
+# hide future CSP regressions (e.g. accidentally adding 'unsafe-eval'
+# to style-src, dropping object-src 'none', introducing a broad host
+# wildcard). Keep the rule active — the workflow now filters the two
+# specific finding NAMES in its JSON parse step
 # (.github/workflows/nightly-dast.yml) rather than silencing the
 # rule here. That preserves visibility for new CSP findings while
 # silencing only the documented exceptions.
 #
 # The rule is not listed below (no override) so ZAP treats it at its
 # default severity. The workflow filter, not this file, is now the
-# source of truth for "which CSP alerts are expected". The one
-# documented exception still standing is style-src unsafe-inline
-# (netlify.toml's global headers block; #6321) — script-src
-# 'unsafe-eval' was removed from the policy on 2026-06-28 (#19853),
-# so its entry in the workflow's DOCUMENTED_CSP_EXCEPTIONS list is a
-# stale-but-inert leftover, flagged for removal on #25824.
+# source of truth for "which CSP alerts are expected".
