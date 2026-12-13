@@ -53,11 +53,6 @@ func (s *Server) handlePodLogsHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.k8sClient == nil {
-		writeJSON(w, podLogsResponse{Logs: "", Source: "agent"})
-		return
-	}
-
 	query := r.URL.Query()
 	cluster := query.Get("cluster")
 	namespace := query.Get("namespace")
@@ -99,6 +94,15 @@ func (s *Server) handlePodLogsHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		tailLines = parsed
+	}
+
+	// Parameter validation runs before the nil-client short-circuit so the
+	// request contract (required params, name guards, tail bounds) is
+	// enforced identically with and without a cluster connection - the
+	// backend handler validates before any data path for the same reason.
+	if s.k8sClient == nil {
+		writeJSON(w, podLogsResponse{Logs: "", Source: "agent"})
+		return
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), podLogsFetchTimeout)

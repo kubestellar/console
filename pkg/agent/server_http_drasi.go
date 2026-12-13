@@ -158,8 +158,16 @@ func (s *Server) handleDrasiReadHTTP(kind drasiResourceKind) http.HandlerFunc {
 
 		cluster, err := s.drasiClusterForRequest(r)
 		if err != nil {
+			// "No cluster to read from" is the not-installed answer for
+			// Drasi exactly as an unreachable platform is: the three hooks
+			// call fixed paths with no connection parameters, and a
+			// deployment with zero healthy clusters has no Drasi to read.
+			// The empty-but-OK payload keeps the cards on their empty
+			// states instead of a 3-strike failure banner (the same
+			// contract writeDrasiNotInstalled serves for a lookup that
+			// fails on a resolvable cluster).
 			slog.Warn("drasi: cluster resolution failed", "error", sanitize.LogString(err.Error()))
-			writeJSONError(w, http.StatusServiceUnavailable, "unable to list clusters")
+			s.writeDrasiNotInstalled(w, "", err)
 			return
 		}
 
