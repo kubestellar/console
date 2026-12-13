@@ -975,13 +975,55 @@ export function main(mode, env = process.env, stdout = process.stdout) {
         runIds.push(...pageIds)
         if (pageIds.length < PER_PAGE) break
       }
-      // Cancel each stuck run. A 409/404 answer is already-done (the
-      // idempotence rail: a re-run after a partial sweep converges);
-      // any other failure counts to failedCount and reds the patrol
-      // run after the sweep (every zombie still got its cancel).
+      // Cancel each stuck run, but only after applying the class
+      // signature the runbook states (issue #25788, the zero-jobs
+      // guard): a run in this class has ZERO jobs ever created (GET
+      // .../runs/<id>/jobs -> total_count: 0, docs/runbooks/
+      // pr-target-startup-failure.md "Signature (how to recognize this
+      // class)"). The window query above cannot see jobs, and this
+      // repository runs build-deploy.yml's deploy-vllm-d job and
+      // nightly-llmd-guides.yml on [self-hosted, kc, openshift]
+      // runners, so a LEGITIMATE run waiting for a busy self-hosted
+      // runner can age past the threshold while queued. Cancelling
+      // that run is the false positive the guard exists to prevent:
+      // the run is skipped (a skipped=<id> jobs=<n> line, no cancel
+      // POST) so a runner-capacity wait stays visible in the sweep's
+      // output instead of being silently cancelled on the green
+      // cancel_clean path. A dead pre-check is fatal for that run
+      // BEFORE its cancel (an unmeasured run must never read as a
+      // zombie), counting to failedCount so the patrol reds.
       let cancelledCount = 0
       let failedCount = 0
       for (const runId of runIds) {
+        let jobCount
+        try {
+          jobCount = execFileSync(
+            ghBin,
+            ['api', `repos/${repository}/actions/runs/${runId}/jobs?per_page=1`, '--jq', '.total_count'],
+            {
+              encoding: 'utf8',
+              maxBuffer: MAX_BUFFER_BYTES,
+              stdio: ['ignore', 'pipe', 'ignore'],
+            },
+          ).trim()
+        } catch (err) {
+          process.stderr.write(
+            `startup-failure-patrol.mjs: stuck-queued-cancel: jobs pre-check failed for run ${runId}: ${err.message}\n`,
+          )
+          failedCount++
+          continue
+        }
+        if (!/^\d+$/.test(jobCount)) {
+          process.stderr.write(
+            `startup-failure-patrol.mjs: stuck-queued-cancel: unparsable jobs total '${jobCount}' for run ${runId}\n`,
+          )
+          failedCount++
+          continue
+        }
+        if (jobCount !== '0') {
+          stdout.write(`skipped=${runId} jobs=${jobCount}\n`)
+          continue
+        }
         let cancelErr = ''
         try {
           execFileSync(ghBin, ['api', '-X', 'POST', `repos/${repository}/actions/runs/${runId}/cancel`], {

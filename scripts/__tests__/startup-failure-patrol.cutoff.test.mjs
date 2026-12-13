@@ -526,10 +526,19 @@ function makeFakeCancelGh(dir, ids, cancelResult) {
       '#!/bin/bash',
       'printf \'%s\\n\' "$*" >> "' + join(dir, 'gh.allargv') + '"',
       'if [ "$1" = "api" ] && [ "$3" = "--jq" ]; then',
-      '  printf \'%s\\n\' "$*" > "' + join(dir, 'gh.argv') + '"',
+      '  printf \'%s\\n\' "$*" >> "' + join(dir, 'gh.argv') + '"',
       '  case "$2" in',
       '    repos/kubestellar/console/actions/runs?status=queued*)',
+      '      printf \'%s\\n\' "$*" > "' + join(dir, 'gh.argv') + '"',
       '      cat "' + idFile + '"',
+      '      exit 0',
+      '      ;;',
+      '    */jobs?per_page=1)',
+      '      # the zero-jobs guard (issue #25788): this fake answers the',
+      '      # pre-check with the zombie shape (zero jobs ever created),',
+      '      # so every listed id proceeds to its cancel POST; the',
+      '      # guard-specific fake below answers non-zero counts.',
+      '      echo 0',
       '      exit 0',
       '      ;;',
       '  esac',
@@ -691,6 +700,152 @@ test('CLI stuck-queued-cancel: invalid STUCK_CANCEL_MAX_PAGES exits 1 before any
 test('the default STUCK_CANCEL_MAX_PAGES is 10 pages', async () => {
   const { DEFAULT_STUCK_CANCEL_MAX_PAGES } = await import('../lib/startup-failure-patrol.mjs')
   assert.equal(DEFAULT_STUCK_CANCEL_MAX_PAGES, 10)
+})
+
+// ── 11c. the zero-jobs guard (issue #25788): the sweep must apply the
+// class signature it documents (a zombie has zero jobs ever created,
+// docs/runbooks/pr-target-startup-failure.md "Signature") before each
+// cancel POST. A run still queued past the threshold WITH jobs is a
+// runner-capacity wait, not the run-that-never-starts class: this
+// repository runs build-deploy.yml's deploy-vllm-d and
+// nightly-llmd-guides.yml on [self-hosted, kc, openshift] runners, so a
+// legitimate run can age past STUCK_THRESHOLD_HOURS while queued. The
+// guard skips those runs (a skipped= line, no cancel POST) instead of
+// cancelling them silently. ──────────────────────────────────────────
+
+// A fake gh that answers the jobs pre-check per run id: each id in
+// `jobCounts` (id -> total_count) gets that answer, ids absent from
+// the map default to zero (the zombie shape). The jobs query is
+// distinguished by the /jobs suffix in the URL argv.
+function makeFakeJobsGh(dir, ids, jobCounts) {
+  const gh = join(dir, 'gh')
+  const idFile = join(dir, 'ids')
+  writeFileSync(idFile, ids.join('\n') + '\n')
+  const countsFile = join(dir, 'jobcounts')
+  const entries = Object.entries(jobCounts || {})
+  writeFileSync(
+    countsFile,
+    entries.length > 0
+      ? entries.map(([id, n]) => id + ' ' + n).join('\n') + '\n'
+      : '\n',
+  )
+  writeFileSync(
+    gh,
+    [
+      '#!/bin/bash',
+      'printf \'%s\\n\' "$*" >> "' + join(dir, 'gh.allargv') + '"',
+      'if [ "$1" = "api" ] && [ "$3" = "--jq" ]; then',
+      '  case "$2" in',
+      '    repos/kubestellar/console/actions/runs?status=queued*)',
+      '      cat "' + idFile + '"',
+      '      exit 0',
+      '      ;;',
+      '  esac',
+      'fi',
+      'if [ "$1" = "api" ] && [ "$3" = "--jq" ]; then',
+      '  printf \'%s\\n\' "$*" >> "' + join(dir, 'jobs.argv') + '"',
+      '  runid="${2#repos/kubestellar/console/actions/runs/}"',
+      '  runid="${runid%%/*}"',
+      '  n="$(grep -E "^${runid} " "' + countsFile + '" | awk \'{print $2}\')"',
+      '  if [ -z "$n" ]; then n=0; fi',
+      '  echo "$n"',
+      '  exit 0',
+      'fi',
+      'if [ "$1" = "api" ] && [ "$2" = "-X" ] && [ "$3" = "POST" ]; then',
+      '  printf \'%s\\n\' "$*" >> "' + join(dir, 'cancel.argv') + '"',
+      '  exit 0',
+      'fi',
+      'echo "unexpected gh invocation: $*" >&2',
+      'exit 99',
+      '',
+    ].join('\n'),
+  )
+  chmodSync(gh, 0o755)
+  return gh
+}
+
+test('CLI stuck-queued-cancel: a run with jobs is skipped, not cancelled (issue #25788 zero-jobs guard)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cancel-jobs-'))
+  try {
+    const gh = makeFakeJobsGh(dir, ['22727557026', '47900798727'], {
+      // one zombie (zero jobs) and one legitimate runner-capacity wait
+      // (one job created, still queued on the self-hosted pool)
+      '47900798727': 1,
+    })
+    const res = runCancelCli(gh, { REPOSITORY: 'kubestellar/console', NOW: NOW.toISOString() })
+    assert.equal(res.status, 0)
+    // the zombie is cancelled; the run with jobs is skipped
+    assert.match(res.stdout || '', /cancelled=22727557026/)
+    assert.match(res.stdout || '', /skipped=47900798727 jobs=1/)
+    assert.doesNotMatch(res.stdout || '', /cancelled=47900798727/)
+    // the jobs pre-check queried both runs (per_page=1, the total is
+    // all the guard needs)
+    const jobsArgv = readFileSync(join(dir, 'jobs.argv'), 'utf8')
+    assert.ok(jobsArgv.includes('repos/kubestellar/console/actions/runs/22727557026/jobs?per_page=1'))
+    assert.ok(jobsArgv.includes('repos/kubestellar/console/actions/runs/47900798727/jobs?per_page=1'))
+    // exactly the zombie received a cancel POST
+    const cancelArgv = readFileSync(join(dir, 'cancel.argv'), 'utf8')
+    assert.ok(cancelArgv.includes('repos/kubestellar/console/actions/runs/22727557026/cancel'))
+    assert.ok(!cancelArgv.includes('repos/kubestellar/console/actions/runs/47900798727/cancel'),
+      'a run with jobs must not receive a cancel POST')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-cancel: every run with zero jobs is still cancelled (the guard must not over-skip)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cancel-zero-'))
+  try {
+    const gh = makeFakeJobsGh(dir, ['22727557026', '47900798727'], {})
+    const res = runCancelCli(gh, { REPOSITORY: 'kubestellar/console', NOW: NOW.toISOString() })
+    assert.equal(res.status, 0)
+    assert.match(res.stdout || '', /cancelled=22727557026/)
+    assert.match(res.stdout || '', /cancelled=47900798727/)
+    assert.doesNotMatch(res.stdout || '', /skipped=/)
+    assert.match(res.stdout || '', /cancelled_count=2/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-cancel: a dead jobs pre-check exits 1 before that run is cancelled', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cancel-jobs-dead-'))
+  try {
+    const gh = join(dir, 'gh')
+    writeFileSync(
+      gh,
+      [
+        '#!/bin/bash',
+        'if [ "$1" = "api" ] && [ "$3" = "--jq" ]; then',
+        '  case "$2" in',
+        '    repos/kubestellar/console/actions/runs?status=queued*)',
+        '      printf \'%s\\n\' 22727557026',
+        '      exit 0',
+        '      ;;',
+        '  esac',
+        'fi',
+        'if [ "$1" = "api" ] && [ "$3" = "--jq" ]; then',
+        '  echo "gh: HTTP 403 Forbidden" >&2',
+        '  exit 1',
+        'fi',
+        'if [ "$1" = "api" ] && [ "$2" = "-X" ] && [ "$3" = "POST" ]; then',
+        '  printf \'%s\\n\' "$*" >> "' + join(dir, 'cancel.argv') + '"',
+        '  exit 0',
+        'fi',
+        'echo "unexpected gh invocation: $*" >&2',
+        'exit 99',
+        '',
+      ].join('\n'),
+    )
+    chmodSync(gh, 0o755)
+    const res = runCancelCli(gh, { REPOSITORY: 'kubestellar/console' })
+    assert.equal(res.status, 1)
+    assert.match(res.stderr || '', /jobs pre-check failed for run 22727557026/)
+    // a dead pre-check must not read as a zombie: no cancel POST
+    assert.ok(!existsSync(join(dir, 'cancel.argv')), 'a dead jobs pre-check may not cancel the run')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('CLI: the unknown-mode message lists stuck-queued-count and stuck-queued-cancel', () => {

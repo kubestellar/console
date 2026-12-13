@@ -443,7 +443,18 @@ which cancels every run in the SAME server-side window through the
 repository's own `GITHUB_TOKEN` (the patrol job holds
 `actions: write`, a scope agent tokens are denied — the automation
 that detects the zombie is the one identity that can also clear it).
-The sweep is idempotent (a 409/404 answer counts as done) and
+The sweep applies the class signature before each cancel POST (issue
+[#25788](https://github.com/kubestellar/console/issues/25788)): it
+queries `GET .../runs/<id>/jobs?per_page=1` and cancels only runs
+with `total_count == 0`: a run still queued past the threshold
+*with* jobs is a runner-capacity wait (this repository runs
+`build-deploy.yml`'s deploy job and `nightly-llmd-guides.yml` on
+`[self-hosted, kc, openshift]` runners, where that wait can exceed
+the threshold), not the run-that-never-starts class, so the sweep
+prints `skipped=<id> jobs=<n>` for it and leaves it alone; a dead
+jobs pre-check fails that run loudly instead of cancelling it
+unmeasured. The sweep is idempotent (a 409/404 answer counts as
+done) and
 bounded per run (`STUCK_CANCEL_MAX_PAGES`, default 10 pages at 100
 runs per page), so a partial sweep converges on later patrol runs;
 the step re-measures after the sweep and only files the tracker when
