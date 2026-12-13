@@ -61,6 +61,39 @@ func (s *Server) registerRoutes(mux *http.ServeMux) {
 	// Cilium status — aggregated eBPF networking health across all clusters (#9400)
 	mux.HandleFunc("/cilium-status", s.handleCiliumStatus)
 
+	// Resource reads the pod-SA -> kc-agent migration (#7993 phase 4.5)
+	// moved the frontend onto before the agent side existed (#25816):
+	// the contracts were served by the /api/mcp/* handlers and the
+	// frontend URLs were swapped to ${LOCAL_AGENT_HTTP_URL} as
+	// "URL-only" changes. Registered here with the same response
+	// shapes those handlers emit; see the per-file headers for each
+	// contract. The route-parity drift suite
+	// (scripts/__tests__/agent-route-parity-drift.test.sh) pins this
+	// list against the frontend call sites.
+	mux.HandleFunc("/custom-resources", s.handleCustomResourcesHTTP)
+	mux.HandleFunc("/pods/logs", s.handlePodLogsHTTP)
+	mux.HandleFunc("/flatcar/nodes", s.handleFlatcarNodesHTTP)
+	mux.HandleFunc("/pod-network-stats", s.handlePodNetworkStatsHTTP)
+
+	// SLO target configuration for the slo_compliance card (#25816): no
+	// backend ever served /slo-targets, so the card could not fetch its
+	// config; the agent serves the static default set docs/SLO.md defines.
+	mux.HandleFunc("/slo-targets", s.handleSLOTargetsHTTP)
+
+	// Drasi read endpoints for the Drasi dashboard cards (#25816): the
+	// three useCachedDrasi* hooks call these fixed paths; data comes from
+	// the drasi-api Service via the Kubernetes API server proxy, the same
+	// mechanism the backend's /api/drasi/proxy uses for target=platform.
+	mux.HandleFunc("/drasi/topology", s.handleDrasiReadHTTP(drasiKindSource))
+	mux.HandleFunc("/drasi/health", s.handleDrasiReadHTTP(drasiKindQuery))
+	mux.HandleFunc("/drasi/pipelines", s.handleDrasiReadHTTP(drasiKindReaction))
+
+	// Per-cluster health by path (#25816 addendum): the last-resort
+	// fallback in fetchSingleClusterHealth composes this prefix route; the
+	// primary /cluster-health query-parameter route answers the same
+	// payload. A subtree pattern so /clusters/<any>/health dispatches here.
+	mux.HandleFunc("/clusters/", s.handleClusterHealthByPathHTTP)
+
 	// CNCF ecosystem card endpoints (kubeflow/metal3/notary)
 	mux.HandleFunc("/kubeflow-status", s.handleKubeflowStatus)
 	mux.HandleFunc("/metal3-status", s.handleMetal3Status)
