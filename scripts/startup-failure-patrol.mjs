@@ -982,6 +982,37 @@ export function main(mode, env = process.env, stdout = process.stdout) {
       let cancelledCount = 0
       let failedCount = 0
       for (const runId of runIds) {
+        // The class guard (#25788): the zombie class is defined by the
+        // zero-jobs check, and the queued window alone cannot see jobs.
+        // A legitimately long-queued run (e.g. a deploy waiting on a
+        // busy self-hosted pool) has jobs or is not the class, so it is
+        // skipped, not cancelled. A jobs query that fails or answers
+        // something unparsable is a failure, never a zero: no cancel.
+        let jobCount
+        try {
+          jobCount = execFileSync(
+            ghBin,
+            ['api', `repos/${repository}/actions/runs/${runId}/jobs?per_page=1`, '--jq', '.total_count'],
+            {
+              encoding: 'utf8',
+              maxBuffer: MAX_BUFFER_BYTES,
+              stdio: ['ignore', 'pipe', 'ignore'],
+            },
+          ).trim()
+          if (!/^\d+$/.test(jobCount)) {
+            throw new Error(`unexpected jobs output ${JSON.stringify(jobCount)}`)
+          }
+        } catch (err) {
+          failedCount++
+          process.stderr.write(
+            `startup-failure-patrol.mjs: stuck-queued-cancel: jobs query failed for run ${runId}, not cancelled: ${err.message}\n`,
+          )
+          continue
+        }
+        if (Number(jobCount) > 0) {
+          stdout.write(`skipped=${runId} jobs=${jobCount}\n`)
+          continue
+        }
         let cancelErr = ''
         try {
           execFileSync(ghBin, ['api', '-X', 'POST', `repos/${repository}/actions/runs/${runId}/cancel`], {
