@@ -11,28 +11,11 @@
 #
 # Enforced by scripts/__tests__/agent-route-parity-drift.test.sh.
 #
-# These nine paths are the drift issue #25816 documents: the frontend
-# call sites were migrated to kc-agent in #7993 phases 4.5a/4.5b (PRs
-# #8171, #8173) as URL-only swaps, and the agent-side routes never
-# landed. Every entry's fix is the same: register the route in
-# pkg/agent/server_routes.go implementing the contract the /api/mcp/*
-# handler (or, for slo-targets, a new source) already defines, then
-# DELETE the entry here - the suite fails on a stale entry, so the
-# ratchet only tightens. Do not add a new entry without a reason and
-# a tracking issue.
-#
-# Verified green on main 56ac417c by the scanner lane landing this
-# suite (12 passed, 0 failed); the telemetry lane's original spec
-# escaped the first three entry paths as \/ for markdown, which the
-# ledger parser reads literally, so the scanner landing normalizes
-# them to plain /-prefixed paths.
-
-/custom-resources #25816: 8 cards fetch CRDs through it (karmada, failover, keda, cubefs, fluid, knative, openfeature, openkruise); Go contract lives at pkg/api/handlers/mcp/custom_resources.go
-/slo-targets #25816: slo_compliance card's config source; no Go handler ever existed (open question in the issue: static defaults vs config file)
-/pod-network-stats #25816: tenant_topology card's bandwidth stats; Go contract lives at pkg/api/handlers/mcp (GetPodNetworkStats)
-/flatcar/nodes #25816: flatcar_status card's node list; Go contract lives at pkg/api/handlers/mcp (GetFlatcarNodes)
-/pods/logs #25816: pod_logs card (Logs dashboard preset) tails container logs; Go contract lives at pkg/api/handlers/mcp (GetPodLogs)
-/drasi/topology #25816: drasi_topology card; Go reads Drasi via /api/drasi/proxy (drasi_proxy.go), a different mechanism this hook never calls
-/drasi/health #25816: drasi_pipeline_health card; same /api/drasi/proxy note as above
-/drasi/pipelines #25816: drasi_pipelines card; same /api/drasi/proxy note as above
-/clusters/ #25816 addendum: last-resort fallback inside fetchSingleClusterHealth (sharedImpl.health.ts:118); the primary /cluster-health route is registered, so this dead branch degrades to the next fallback silently. Fix with the others or delete the dead branch.
+# The ledger is currently EMPTY: every path issue #25816 documented was
+# registered in pkg/agent/server_routes.go (custom-resources, pods/logs,
+# flatcar/nodes, pod-network-stats, slo-targets, drasi/topology,
+# drasi/health, drasi/pipelines, and the /clusters/ prefix fallback), so
+# no exemption is owed. Do not add a new entry without a reason and a
+# tracking issue - registering the route is always preferred, and the
+# suite fails on a stale entry once a route lands, so the ratchet only
+# tightens.

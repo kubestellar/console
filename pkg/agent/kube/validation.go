@@ -63,3 +63,37 @@ func containsPathTraversal(s string) bool {
 	}
 	return false
 }
+
+// dnsSubdomainRegex matches Kubernetes DNS-1123 subdomain names (labels
+// separated by dots), the shape API groups and plural resource names follow.
+var dnsSubdomainRegex = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$`)
+
+// apiVersionRegex matches served Kubernetes API versions: v1, v1beta1,
+// v2alpha2 and similar segment forms.
+var apiVersionRegex = regexp.MustCompile(`^v[0-9]+((alpha|beta)[0-9]+)?$`)
+
+// ValidateCRDIdentifier checks that an API group or plural resource name is
+// safe for use in dynamic-client GVR construction. Both follow DNS subdomain
+// rules; anything else would be rejected by the apiserver anyway, but
+// validating here keeps malformed input out of error paths and logs.
+func ValidateCRDIdentifier(field, value string) error {
+	if value == "" {
+		return fmt.Errorf("%s must not be empty", field)
+	}
+	if !dnsSubdomainRegex.MatchString(value) {
+		return fmt.Errorf("%s %q is not a valid DNS-1123 subdomain", field, value)
+	}
+	return nil
+}
+
+// ValidateCRDVersion checks that an API version string (v1, v1beta1, ...)
+// is well-formed before it is used in a GroupVersionResource.
+func ValidateCRDVersion(version string) error {
+	if version == "" {
+		return fmt.Errorf("version must not be empty")
+	}
+	if !apiVersionRegex.MatchString(version) {
+		return fmt.Errorf("version %q is not a valid Kubernetes API version", version)
+	}
+	return nil
+}
