@@ -552,6 +552,7 @@ function makeFakeCancelGh(dir, ids, cancelResult, jobCounts = {}) {
       '    409) echo "gh: Conflict (HTTP 409)" >&2; exit 1 ;;',
       '    404) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;',
       '    403) echo "gh: Forbidden (HTTP 403)" >&2; exit 1 ;;',
+      '    500) echo "gh: Internal server error while resolving conflict for queued run (Not Found in cache); retry later" >&2; exit 1 ;;',
       '  esac',
       'fi',
       'echo "unexpected gh invocation: $*" >&2',
@@ -691,6 +692,26 @@ test('CLI stuck-queued-cancel: a queued run that has jobs is skipped, never canc
       'cancelled=47900798727',
       'cancelled_count=1',
     ])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-cancel: an error merely containing "Conflict"/"Not Found" is a failure, not already-done (#25788)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cancel-wordy-'))
+  try {
+    // The 500 arm's text carries both "conflict" and "Not Found" as
+    // prose: the unanchored rails counted it as already-done/gone and
+    // silently dropped the failed cancel from the failure count. The
+    // anchored statuses keep it a real failure that reds the sweep.
+    const gh = makeFakeCancelGh(dir, ['22727557026'], '500')
+    const res = runCancelCli(gh, { REPOSITORY: 'kubestellar/console' })
+    assert.equal(res.status, 1)
+    assert.match(res.stderr || '', /cancel failed for run 22727557026/)
+    assert.match(res.stderr || '', /1 cancel\(s\) failed/)
+    assert.doesNotMatch(res.stderr || '', /already cancelled/)
+    assert.doesNotMatch(res.stderr || '', /gone \(404\)/)
+    assert.match((res.stdout || ''), /^cancelled_count=0$/m)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
