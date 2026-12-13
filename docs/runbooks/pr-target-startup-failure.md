@@ -468,6 +468,24 @@ a detected window (exit 1 after commenting or filing), so the class
 now has an automated detector. This section and the mode remain the
 record of the contract.
 
+**The sweep applies the class signature before each cancel (issue
+[#25788](https://github.com/kubestellar/console/issues/25788)).** The
+age window alone cannot see jobs, so the `stuck-queued-cancel` sweep
+queries `GET .../runs/<id>/jobs?per_page=1` before each cancel POST and
+requires `total_count == 0` (the same zero-jobs signature that defines
+this class everywhere else in this runbook): a queued run **with jobs**
+is a runner-capacity wait (a deploy held for a busy `[self-hosted, kc,
+openshift]` runner pool), not a zombie of this class. The sweep skips it
+(`skipped=<id> jobs=<n>` in the sweep's output) without cancelling, and
+the skip stays `queued`, so the re-measure still counts it. A responder
+following the manual fallback above must apply the same signature:
+confirm `gh api repos/kubestellar/console/actions/runs/<run-id>/jobs
+--jq '.total_count'` returns 0 before cancelling by hand; a run that
+stays queued with jobs needs a free runner (a capacity problem), not a
+cancel. A jobs query that fails or answers something unparsable counts
+as a sweep failure and reds the patrol run: an unmeasured run is never
+cancelled.
+
 **The outcome record carries both legs.** One patrol run measures two
 windows — the burst window (`list-runs`) and this stuck window — and
 the `PATROL_SUMMARY` line and the step-summary table the run leaves
