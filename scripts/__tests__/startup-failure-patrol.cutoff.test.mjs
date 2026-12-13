@@ -37,7 +37,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, rmSync, readFileSync, chmodSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, rmSync, readFileSync, chmodSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CLI, NOW, REPO_ROOT, runCli, makeFakeGh } from './startup-failure-patrol.helpers.mjs'
@@ -506,10 +506,198 @@ test('CLI stuck-queued-count: a custom STUCK_THRESHOLD_HOURS moves the window bo
   }
 })
 
-test('CLI: the unknown-mode message lists stuck-queued-count', () => {
+// ── 11b. stuck-queued-cancel (issue #25755, the owner-approved
+// self-heal half of the run-that-never-starts class): the sweep's
+// list query shape, its cancel POST shape, its per-run and summary
+// lines, and its exit polarity. ────────────────────────────────────
+
+// A fake gh that answers the stuck-queued-cancel LIST call with the
+// given run-id lines and records every cancel POST's argv; the two
+// call shapes are distinguished by the -X POST prefix and the --jq
+// projection respectively.
+function makeFakeCancelGh(dir, ids, cancelResult) {
+  const gh = join(dir, 'gh')
+  const idFile = join(dir, 'ids')
+  writeFileSync(idFile, ids.join('\n') + '\n')
+  const cancelBehavior = cancelResult || 'ok'
+  writeFileSync(
+    gh,
+    [
+      '#!/bin/bash',
+      'printf \'%s\\n\' "$*" >> "' + join(dir, 'gh.allargv') + '"',
+      'if [ "$1" = "api" ] && [ "$3" = "--jq" ]; then',
+      '  printf \'%s\\n\' "$*" > "' + join(dir, 'gh.argv') + '"',
+      '  case "$2" in',
+      '    repos/kubestellar/console/actions/runs?status=queued*)',
+      '      cat "' + idFile + '"',
+      '      exit 0',
+      '      ;;',
+      '  esac',
+      'fi',
+      'if [ "$1" = "api" ] && [ "$2" = "-X" ] && [ "$3" = "POST" ]; then',
+      '  printf \'%s\\n\' "$*" >> "' + join(dir, 'cancel.argv') + '"',
+      '  case "' + cancelBehavior + '" in',
+      '    ok) exit 0 ;;',
+      '    409) echo "gh: Conflict (HTTP 409)" >&2; exit 1 ;;',
+      '    404) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;',
+      '    403) echo "gh: Forbidden (HTTP 403)" >&2; exit 1 ;;',
+      '  esac',
+      'fi',
+      'echo "unexpected gh invocation: $*" >&2',
+      'exit 99',
+      '',
+    ].join('\n'),
+  )
+  chmodSync(gh, 0o755)
+  return gh
+}
+
+// The cancel spawn shape: same separated stdout/stderr contract as
+// runStuckCli so the no-count-line-on-a-dead-query contract is under
+// assertion.
+function runCancelCli(gh, env) {
+  return spawnSync('node', [CLI, 'stuck-queued-cancel'], {
+    encoding: 'utf8',
+    env: { ...process.env, GH: gh, ...env },
+  })
+}
+
+test('CLI stuck-queued-cancel: the sweep lists the same window and cancels each run, exiting 0', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cancel-base-'))
+  try {
+    const gh = makeFakeCancelGh(dir, ['22727557026', '47900798727'])
+    const res = runCancelCli(gh, { REPOSITORY: 'kubestellar/console', NOW: NOW.toISOString() })
+    assert.equal(res.status, 0)
+    assert.deepEqual((res.stdout || '').trim().split('\n'), [
+      'cancelled=22727557026',
+      'cancelled=47900798727',
+      'cancelled_count=2',
+    ])
+    // the list query shape: same endpoint, status=queued, the SAME
+    // server-side upper-bound window the count mode reads, but
+    // per_page=100 with a page walk (the ids are needed, not the
+    // total) and the run-id projection
+    const argv = readFileSync(join(dir, 'gh.argv'), 'utf8')
+    assert.ok(argv.includes('repos/kubestellar/console/actions/runs'))
+    assert.match(argv, /status=queued/)
+    assert.match(argv, /created=\*\.\.\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z/)
+    assert.ok(argv.includes('per_page=100'))
+    assert.ok(argv.includes('--jq .workflow_runs[].id'))
+    // the cancel shape: one POST per run id
+    const cancelArgv = readFileSync(join(dir, 'cancel.argv'), 'utf8')
+    assert.ok(cancelArgv.includes('repos/kubestellar/console/actions/runs/22727557026/cancel'))
+    assert.ok(cancelArgv.includes('repos/kubestellar/console/actions/runs/47900798727/cancel'))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-cancel: an empty window cancels nothing and exits 0', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cancel-clean-'))
+  try {
+    const gh = makeFakeCancelGh(dir, [])
+    const res = runCancelCli(gh, { REPOSITORY: 'kubestellar/console' })
+    assert.equal(res.status, 0)
+    assert.equal((res.stdout || '').trim(), 'cancelled_count=0')
+    assert.ok(!existsSync(join(dir, 'cancel.argv')), 'no cancel POST may fire on a clean window')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-cancel: a failed list query exits 1 before any cancel', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cancel-dead-'))
+  try {
+    const gh = makeFakeStuckGh(dir, 'gh: HTTP 403', 1)
+    const res = runCancelCli(gh, { REPOSITORY: 'kubestellar/console' })
+    assert.equal(res.status, 1)
+    assert.doesNotMatch(res.stdout || '', /cancelled_count=/)
+    assert.match(res.stderr || '', /stuck-queued-cancel: gh api failed/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-cancel: a 409 answer counts as already-done (idempotent re-run)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cancel-409-'))
+  try {
+    const gh = makeFakeCancelGh(dir, ['22727557026'], '409')
+    const res = runCancelCli(gh, { REPOSITORY: 'kubestellar/console' })
+    assert.equal(res.status, 0)
+    assert.match(res.stdout || '', /cancelled=22727557026/)
+    assert.match(res.stdout || '', /cancelled_count=1/)
+    assert.match(res.stderr || '', /already cancelled \(409\)/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-cancel: a 404 answer counts as gone (convergent re-run)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cancel-404-'))
+  try {
+    const gh = makeFakeCancelGh(dir, ['22727557026'], '404')
+    const res = runCancelCli(gh, { REPOSITORY: 'kubestellar/console' })
+    assert.equal(res.status, 0)
+    assert.match(res.stdout || '', /cancelled_count=1/)
+    assert.match(res.stderr || '', /gone \(404\)/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-cancel: an outright cancel failure exits 1 after the sweep ran', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cancel-403-'))
+  try {
+    const gh = makeFakeCancelGh(dir, ['22727557026', '47900798727'], '403')
+    const res = runCancelCli(gh, { REPOSITORY: 'kubestellar/console' })
+    assert.equal(res.status, 1)
+    assert.match(res.stderr || '', /cancel failed for run 22727557026/)
+    assert.match(res.stderr || '', /cancel failed for run 47900798727/)
+    assert.match(res.stderr || '', /2 cancel\(s\) failed/)
+    // both cancels were attempted before the exit: the sweep never
+    // aborts on the first failure
+    const cancelArgv = readFileSync(join(dir, 'cancel.argv'), 'utf8')
+    assert.ok(cancelArgv.includes('22727557026/cancel'))
+    assert.ok(cancelArgv.includes('47900798727/cancel'))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-cancel: missing REPOSITORY exits 1', () => {
+  const res = runCancelCli('gh', {})
+  assert.equal(res.status, 1)
+  assert.match(res.stderr || '', /missing required env var REPOSITORY/)
+})
+
+test('CLI stuck-queued-cancel: invalid STUCK_THRESHOLD_HOURS exits 1 before any query', () => {
+  const res = runCancelCli('gh', {
+    REPOSITORY: 'kubestellar/console',
+    STUCK_THRESHOLD_HOURS: 'NaN',
+  })
+  assert.equal(res.status, 1)
+  assert.match(res.stderr || '', /invalid STUCK_THRESHOLD_HOURS 'NaN'/)
+})
+
+test('CLI stuck-queued-cancel: invalid STUCK_CANCEL_MAX_PAGES exits 1 before any query', () => {
+  const res = runCancelCli('gh', {
+    REPOSITORY: 'kubestellar/console',
+    STUCK_CANCEL_MAX_PAGES: 'ten',
+  })
+  assert.equal(res.status, 1)
+  assert.match(res.stderr || '', /invalid STUCK_CANCEL_MAX_PAGES 'ten'/)
+})
+
+test('the default STUCK_CANCEL_MAX_PAGES is 10 pages', async () => {
+  const { DEFAULT_STUCK_CANCEL_MAX_PAGES } = await import('../lib/startup-failure-patrol.mjs')
+  assert.equal(DEFAULT_STUCK_CANCEL_MAX_PAGES, 10)
+})
+
+test('CLI: the unknown-mode message lists stuck-queued-count and stuck-queued-cancel', () => {
   const r = runCli(['nonsense'], { REPOSITORY: 'kubestellar/console' })
   assert.equal(r.code, 1)
   assert.match(r.out, /stuck-queued-count/)
+  assert.match(r.out, /stuck-queued-cancel/)
 })
 
 // ── 13. the stuck legs' workflow wiring (the #25697 recorded-broken-state
@@ -559,5 +747,45 @@ test('the summary step binds the stuck legs once the workflow half lands (record
     binds
       ? 'the summary step binds the stuck legs as the constant expects (true once the workflows lane lands the env lines): if this fails, SUMMARY_STEP_BINDS_STUCK_LEGS was flipped to true on a head that still carries the env lines - restore the constant to the recorded state or land the env lines with it'
       : 'the summary step does not yet bind STUCK_STATUS/STUCK_RUN_COUNT (the stuck-legs record PR left the workflow half to a workflows-capable lane): when that lane lands the two env lines, it must flip SUMMARY_STEP_BINDS_STUCK_LEGS to true in the same change',
+  )
+})
+
+// ── 14. the stuck arm's action leg's workflow wiring (issue #25766, the
+// same #25697 recorded-state convention; this lane's token holds the
+// Workflows permission, so both halves land in one change and the
+// constant records the landed state) ────────────────────────────────
+
+test('the stuck step writes stuck_action on every exit path and the summary step binds it (issue #25766)', () => {
+  // The run that filed the stuck tracker #25755 (patrol run
+  // 48952130560) recorded action "none" because only the burst arm's
+  // steps ever write PATROL_ACTION. The stuck arm's action must reach
+  // the record on EVERY exit path: written to $GITHUB_OUTPUT beside
+  // count=/status= before any alarm branch (so it survives the exit 1
+  // that follows a filing) and bound by the summary step's env with an
+  // 'unknown' default. This pin holds the class in both directions:
+  // the constant records the landed state, and a workflow edit that
+  // drops the output writes or the env binding reds it.
+  const STUCK_STEP_WRITES_STUCK_ACTION = true
+  const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
+  const steps = wf.split(/^ {6}- /m).slice(1)
+  const stuckStep = steps.find((s) => /Check for stuck queued runs/.test(s.split('\n')[0]))
+  assert.ok(stuckStep !== undefined, 'the patrol workflow has a stuck step')
+  // the vocabulary the stuck arm's branch can take: none (clean
+  // count), cancel_clean (the sweep cleared the window), comment and
+  // issue (the tracker branches). Each is written to $GITHUB_OUTPUT,
+  // never echoed into a log only.
+  const writes = stuckStep.match(/stuck_action=/g) || []
+  assert.equal(
+    writes.length >= 4,
+    STUCK_STEP_WRITES_STUCK_ACTION,
+    'the stuck step must write stuck_action to $GITHUB_OUTPUT on each of its exit paths (none, cancel_clean, comment, issue)',
+  )
+  // and the summary step binds it from the outputs, 'unknown' default
+  const summaryStep = steps.find((s) => /Write patrol outcome record/.test(s.split('\n')[0]))
+  assert.ok(summaryStep !== undefined, 'the patrol workflow has a summary step')
+  assert.match(
+    summaryStep,
+    /STUCK_ACTION: \$\{\{ steps\.stuck\.outputs\.stuck_action \|\| 'unknown' \}\}/,
+    "the summary step must bind STUCK_ACTION from the stuck step's output with an 'unknown' default",
   )
 })

@@ -125,6 +125,20 @@
  *                     STUCK_STATUS (0 pairs with clean, a positive
  *                     integer with stuck, "unknown" with
  *                     query_error); a disagreeing pair exits 1.
+ *   STUCK_ACTION    - patrol-summary only: what the stuck arm's own
+ *                     branch did about its window ("none" - a clean
+ *                     count, "issue" - filed the stuck tracker,
+ *                     "comment" - commented on it, "cancel_clean" -
+ *                     the self-heal sweep cleared every zombie).
+ *                     Optional: unset means no stuck action was
+ *                     bound in this run's wiring and the record
+ *                     carries "unknown" - never "none" - so an
+ *                     absent binding cannot read as a measured
+ *                     did-nothing (issue #25766: the run that filed
+ *                     stuck tracker #25755 recorded action "none"
+ *                     because only the burst arm writes
+ *                     PATROL_ACTION). A set value is validated
+ *                     against the vocabulary; a typo exits 1.
  *   SEARCH_TITLE    - select-tracker only: the exact issue title to
  *                     dedup against (required; exported so the --jq
  *                     filter reads it via env.SEARCH_TITLE, the same
@@ -207,6 +221,7 @@ import {
   MAX_BUFFER_BYTES,
   DEFAULT_LOOKBACK_HOURS,
   DEFAULT_STUCK_THRESHOLD_HOURS,
+  DEFAULT_STUCK_CANCEL_MAX_PAGES,
   DEFAULT_TRACKER_LABEL,
   MAX_PAGES,
   PER_PAGE,
@@ -267,6 +282,28 @@ function stuckThresholdHours(env) {
   if (!Number.isFinite(parsed) || parsed <= 0) {
     process.stderr.write(
       `startup-failure-patrol.mjs: invalid STUCK_THRESHOLD_HOURS '${raw}' (expected a positive number)\n`,
+    )
+    process.exit(1)
+  }
+  return parsed
+}
+
+/**
+ * The page-walk bound for `stuck-queued-cancel` (the self-heal sweep,
+ * issue #25755): how many pages of stuck run ids one sweep may list
+ * and cancel. A count beyond the walk is cancelled by later patrol
+ * runs over the same window, so a partial sweep converges instead of
+ * growing without bound.
+ * @param {object} env
+ * @returns {number}
+ */
+function stuckCancelMaxPages(env) {
+  const raw = env.STUCK_CANCEL_MAX_PAGES
+  if (raw === undefined || raw === '') return DEFAULT_STUCK_CANCEL_MAX_PAGES
+  const parsed = Number(raw)
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    process.stderr.write(
+      `startup-failure-patrol.mjs: invalid STUCK_CANCEL_MAX_PAGES '${raw}' (expected a positive integer)\n`,
     )
     process.exit(1)
   }
@@ -733,6 +770,28 @@ export function main(mode, env = process.env, stdout = process.stdout) {
           process.exit(1)
         }
       }
+      // The stuck arm's action leg (issue #25766): the burst arm's
+      // steps are the only ones that write PATROL_ACTION, so a run
+      // that detected stuck runs and filed or commented on the stuck
+      // tracker recorded action "none" - the run's own filing was
+      // invisible in the one grep-able outcome line. STUCK_ACTION
+      // names what the stuck arm's own branch did, and is validated
+      // against its vocabulary for the same reason STUCK_STATUS is:
+      // a typo in the workflow's env wiring fails the step instead
+      // of emitting a record nothing can interpret. Unset or empty
+      // means no stuck action was bound in this run's wiring, and
+      // the record carries "unknown" - never "none" - so an absent
+      // binding cannot read as a measured did-nothing (the same
+      // absent-measurement polarity the other stuck legs carry).
+      const stuckAction = env.STUCK_ACTION === undefined || env.STUCK_ACTION === '' ? 'unknown' : env.STUCK_ACTION
+      if (stuckAction !== 'unknown') {
+        if (!['none', 'issue', 'comment', 'cancel_clean'].includes(stuckAction)) {
+          process.stderr.write(
+            `startup-failure-patrol.mjs: invalid STUCK_ACTION '${stuckAction}' (expected none|issue|comment|cancel_clean)\n`,
+          )
+          process.exit(1)
+        }
+      }
       const record = buildPatrolSummaryRecord({
         status,
         runCount,
@@ -740,6 +799,7 @@ export function main(mode, env = process.env, stdout = process.stdout) {
         action: env.PATROL_ACTION || 'unknown',
         stuckStatus,
         stuckRunCount,
+        stuckAction,
       })
       stdout.write(`PATROL_SUMMARY: ${JSON.stringify(record)}\n`)
       if (env.GITHUB_STEP_SUMMARY) {
@@ -850,9 +910,121 @@ export function main(mode, env = process.env, stdout = process.stdout) {
       stdout.write(`status=${stuckQueuedStatus(count)}\n`)
       return 0
     }
+    case 'stuck-queued-cancel': {
+      // The remediation half of the run-that-never-starts class
+      // (issue #25755, the owner-approved self-heal): lists this
+      // repository's runs still `queued` older than
+      // STUCK_THRESHOLD_HOURS over the SAME server-side window the
+      // count mode reads (so the detector and the remedy can never
+      // disagree about which runs are stuck) and cancels each through
+      // the Actions cancel endpoint, printing one
+      // `cancelled=<run-id>` line per run plus a final
+      // `cancelled_count=<N>` line. A run still `queued` past the
+      // threshold has zero jobs and no conclusion by definition
+      // (#25720's census verified this live on every cohort: 0 jobs,
+      // no events, never started), so cancelling it clears long-dead
+      // residue and loses nothing. The mode exists because the cancel
+      // endpoint is denied to agent tokens (HTTP 403 mode_denied,
+      // re-verified on #25755) while the repository's own
+      // GITHUB_TOKEN in the scheduled patrol job carries
+      // actions:write - the automation that detects the zombie is
+      // the one identity that can also clear it, which is what the
+      // owner's approved direction on #25755 asked for: the queue
+      // heals itself instead of waiting for a maintainer's manual
+      // sweep of 35 zombie runs.
+      const repository = requireEnv('REPOSITORY', env)
+      const thresholdHours = stuckThresholdHours(env)
+      const now = envNow(env)
+      const beforeIso = lookbackCutoff(thresholdHours, now)
+      const ghBin = env.GH || 'gh'
+      const maxPages = stuckCancelMaxPages(env)
+      // The run list: same window as stuck-queued-count, but the ids
+      // are needed (not the total), so per_page=100 and a bounded
+      // page walk. A dead list query is fatal before any cancel
+      // (a dead query must never read as a clean queue).
+      const runIds = []
+      for (let page = 1; page <= maxPages; page++) {
+        const url = `repos/${repository}/actions/runs?status=queued&created=*..${beforeIso}&per_page=${PER_PAGE}&page=${page}`
+        let pageIds
+        try {
+          pageIds = execFileSync(ghBin, ['api', url, '--jq', '.workflow_runs[].id'], {
+            encoding: 'utf8',
+            maxBuffer: MAX_BUFFER_BYTES,
+            stdio: ['ignore', 'pipe', 'ignore'],
+          })
+            .trim()
+            .split('\n')
+            .filter((line) => line !== '')
+        } catch (err) {
+          process.stderr.write(
+            `startup-failure-patrol.mjs: stuck-queued-cancel: gh api failed for repo=${repository} status=queued window=*..${beforeIso}: ${err.message}\n`,
+          )
+          process.exit(1)
+        }
+        if (pageIds.length === 0) break
+        // An unparsable page (an id that is not a number) must not
+        // silently truncate the sweep: fail loudly instead.
+        for (const id of pageIds) {
+          if (!/^\d+$/.test(id)) {
+            process.stderr.write(
+              `startup-failure-patrol.mjs: stuck-queued-cancel: unparsable run id '${id}' for repo=${repository} status=queued\n`,
+            )
+            process.exit(1)
+          }
+        }
+        runIds.push(...pageIds)
+        if (pageIds.length < PER_PAGE) break
+      }
+      // Cancel each stuck run. A 409/404 answer is already-done (the
+      // idempotence rail: a re-run after a partial sweep converges);
+      // any other failure counts to failedCount and reds the patrol
+      // run after the sweep (every zombie still got its cancel).
+      let cancelledCount = 0
+      let failedCount = 0
+      for (const runId of runIds) {
+        let cancelErr = ''
+        try {
+          execFileSync(ghBin, ['api', '-X', 'POST', `repos/${repository}/actions/runs/${runId}/cancel`], {
+            encoding: 'utf8',
+            maxBuffer: MAX_BUFFER_BYTES,
+            stdio: ['ignore', 'ignore', 'pipe'],
+          })
+          cancelledCount++
+          stdout.write(`cancelled=${runId}\n`)
+        } catch (err) {
+          cancelErr = err.stderr?.toString() || err.message || ''
+          if (/409|Conflict|already/i.test(cancelErr)) {
+            cancelledCount++
+            stdout.write(`cancelled=${runId}\n`)
+            process.stderr.write(
+              `startup-failure-patrol.mjs: stuck-queued-cancel: run ${runId} already cancelled (409), counted as done\n`,
+            )
+          } else if (/404|Not Found/i.test(cancelErr)) {
+            cancelledCount++
+            stdout.write(`cancelled=${runId}\n`)
+            process.stderr.write(
+              `startup-failure-patrol.mjs: stuck-queued-cancel: run ${runId} gone (404), counted as done\n`,
+            )
+          } else {
+            failedCount++
+            process.stderr.write(
+              `startup-failure-patrol.mjs: stuck-queued-cancel: cancel failed for run ${runId}: ${cancelErr}\n`,
+            )
+          }
+        }
+      }
+      stdout.write(`cancelled_count=${cancelledCount}\n`)
+      if (failedCount > 0) {
+        process.stderr.write(
+          `startup-failure-patrol.mjs: stuck-queued-cancel: ${failedCount} cancel(s) failed for repo=${repository} window=*..${beforeIso}\n`,
+        )
+        return 1
+      }
+      return 0
+    }
     default:
       process.stderr.write(
-        `startup-failure-patrol.mjs: unknown mode '${mode}' (expected list-runs|patrol-body|clean-window-body|patrol-summary|select-tracker|stuck-queued-count)\n`,
+        `startup-failure-patrol.mjs: unknown mode '${mode}' (expected list-runs|patrol-body|clean-window-body|patrol-summary|select-tracker|stuck-queued-count|stuck-queued-cancel)\n`,
       )
       process.exit(1)
   }

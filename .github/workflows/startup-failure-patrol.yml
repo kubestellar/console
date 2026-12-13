@@ -59,7 +59,7 @@ concurrency:
 jobs:
   patrol:
     permissions:
-      actions: read   # needed: query this repository's workflow runs
+      actions: write  # needed: the stuck-queued self-heal sweep (#25755) cancels stuck-queued zombie runs; the read the count needs is subsumed
       issues: write   # needed: comment on / open the burst-tracking issue
       contents: read  # needed: checkout for the patrol script
     runs-on: ubuntu-latest
@@ -288,8 +288,50 @@ jobs:
           {
             echo "count=$COUNT"
             echo "status=$STUCK_ST"
+            # The stuck arm's action leg (#25766): written beside the
+            # measurements on EVERY exit path below (never inside the
+            # branch that takes it), so the summary step's record can
+            # name what this arm did even on the exit 1 that follows
+            # a filing - the same survival rule count=/status= carry.
+            # none = a clean count: this arm measured and did nothing.
+            echo "stuck_action=none"
           } >> "$GITHUB_OUTPUT"
           if [ "$COUNT" -eq 0 ]; then
+            exit 0
+          fi
+          # The self-heal half (#25755, the owner-approved direction):
+          # cancel every run the count just measured before filing
+          # anything. The stuck-queued-cancel mode reads the SAME
+          # server-side created=*.. window the count read, and the
+          # repository's own GITHUB_TOKEN carries actions:write (the
+          # job permission below), which agent tokens are denied - the
+          # automation that detects the zombie is the one identity
+          # that can clear it. Idempotent per run (409/404 count as
+          # done) and bounded per sweep (STUCK_CANCEL_MAX_PAGES), so
+          # a partial sweep converges on later patrol runs. The mode
+          # exits 1 only when a cancel failed outright, which under
+          # set -euo pipefail reds this step AFTER the sweep ran -
+          # every zombie still got its cancel attempt.
+          CANCEL_OUT="$(node scripts/startup-failure-patrol.mjs stuck-queued-cancel)"
+          echo "$CANCEL_OUT"
+          CANCELLED="$(printf '%s\n' "$CANCEL_OUT" | sed -n 's/^cancelled_count=//p')"
+          echo "Cancelled stuck-queued runs this sweep: ${CANCELLED:-unknown}"
+          # Re-measure after the sweep: a sweep that cleared every
+          # zombie leaves the window clean, so the tracker comment
+          # below reports the resolved state (cancelled_count and a
+          # clean re-read) instead of the pre-sweep detection, and
+          # the next patrol run goes green on its own count. A
+          # non-zero re-read (a cancel that has not landed yet, or a
+          # page-walk bound hit) still files the tracker and reds
+          # the run, so the alarm contract is unchanged for anything
+          # the sweep could not clear.
+          COUNT_AFTER="$(node scripts/startup-failure-patrol.mjs stuck-queued-count | sed -n 's/^run_count=//p')"
+          if [ "$COUNT_AFTER" -eq 0 ]; then
+            # The sweep cleared every zombie: the arm acted and the
+            # window resolved, the stuck arm's own did-something word
+            # for the record (written before the exit so the summary
+            # step reads it).
+            echo "stuck_action=cancel_clean" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # Dedup onto one stable title so a multi-day zombie comments
@@ -299,15 +341,17 @@ jobs:
           # else-branch below creates.
           TITLE="$SEARCH_TITLE"
           EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
-          BODY="A workflow run has been \`queued\` with zero jobs for longer than the stuck threshold (${COUNT} run(s) currently match). A run that never starts has no conclusion, so no failure-based alert can see it; on a PR-gating workflow this silently blocks the merge. Find and cancel the run(s): \`gh api \"repos/$REPOSITORY/actions/runs?status=queued&per_page=100\" --jq '.workflow_runs[] | [.id, .name, .created_at] | @tsv'\`, then \`gh api -X POST repos/$REPOSITORY/actions/runs/RUN-ID/cancel\` (a maintainer step; agents' tokens are denied the Actions write endpoints). See docs/runbooks/pr-target-startup-failure.md, 'A run that never starts (stuck queued)'. Patrol run: ${PATROL_RUN_URL}."
+          BODY="A workflow run has been \`queued\` with zero jobs for longer than the stuck threshold (${COUNT} run(s) matched; this patrol's self-heal sweep cancelled ${CANCELLED:-unknown} of them and ${COUNT_AFTER} remain queued). A run that never starts has no conclusion, so no failure-based alert can see it; on a PR-gating workflow this silently blocks the merge. The remaining run(s) need a manual cancel: \`gh api \"repos/$REPOSITORY/actions/runs?status=queued&per_page=100\" --jq '.workflow_runs[] | [.id, .name, .created_at] | @tsv'\`, then \`gh api -X POST repos/$REPOSITORY/actions/runs/RUN-ID/cancel\` (a maintainer step; the self-heal sweep could not clear them, most likely a permissions change on the GITHUB_TOKEN). See docs/runbooks/pr-target-startup-failure.md, 'A run that never starts (stuck queued)'. Patrol run: ${PATROL_RUN_URL}."
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --repo "$REPOSITORY" --body "$BODY"
+            echo "stuck_action=comment" >> "$GITHUB_OUTPUT"
           else
             gh label create "workflow-failure" --repo "$REPOSITORY" \
               --description "Automated: a workflow-failure class the alert gates cannot see" \
               --color "d93f0b" 2>/dev/null || true
             gh issue create --repo "$REPOSITORY" --title "$TITLE" \
               --label "workflow-failure,kind/bug,lifecycle/frozen" --body "$BODY"
+            echo "stuck_action=issue" >> "$GITHUB_OUTPUT"
           fi
           exit 1
 
@@ -339,4 +383,11 @@ jobs:
           # own query_error vocabulary word.
           STUCK_STATUS: ${{ steps.stuck.outputs.status || 'unknown' }}
           STUCK_RUN_COUNT: ${{ steps.stuck.outputs.count || 'unknown' }}
+          # The stuck arm's action leg (#25766): read from the stuck
+          # step's output when it wrote one, 'unknown' when it did not
+          # (a dead query exits before the first output write) - the
+          # same absent-measurement encoding, never 'none', so a
+          # future workflow edit dropping this binding cannot read
+          # every patrol as a measured did-nothing on the stuck arm.
+          STUCK_ACTION: ${{ steps.stuck.outputs.stuck_action || 'unknown' }}
         run: node scripts/startup-failure-patrol.mjs patrol-summary
