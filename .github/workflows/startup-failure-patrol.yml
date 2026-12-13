@@ -327,16 +327,28 @@ jobs:
           # permissions.
           REFUSED="$(printf '%s\n' "$CANCEL_OUT" | sed -n 's/^refused_count=//p')"
           echo "Refused (terminal residue) this sweep: ${REFUSED:-unknown}"
-          # Re-measure after the sweep: a sweep that cleared every
-          # zombie leaves the window clean, so the tracker comment
-          # below reports the resolved state (cancelled_count and a
-          # clean re-read) instead of the pre-sweep detection, and
-          # the next patrol run goes green on its own count. A
-          # non-zero re-read (a cancel that has not landed yet, or a
-          # page-walk bound hit) still files the tracker and reds
-          # the run, so the alarm contract is unchanged for anything
-          # the sweep could not clear.
-          COUNT_AFTER="$(node scripts/startup-failure-patrol.mjs stuck-queued-count | sed -n 's/^run_count=//p')"
+          # Re-measure after the sweep (#25756, the re-measure defect
+          # run 49086980681 exposed): the cancel POST is asynchronous
+          # on GitHub's side - a run keeps status=queued until the
+          # cancel lands, and for runs that never started (zero jobs)
+          # the transition can take arbitrarily long or never
+          # complete. Measured live: all 35 zombies answered 409
+          # already-cancelled on every sweep yet still read
+          # status=queued, so a re-measure with stuck-queued-count
+          # re-read the pre-transition state by construction and filed
+          # a self-contradictory body ("cancelled 35 of them and 35
+          # remain queued") daily. The residue mode re-reads the SAME
+          # window but classifies each run by the sweep's own
+          # convergent semantics: zero jobs plus a 409/404 cancel
+          # probe is resolved residue (exactly what the sweep counts
+          # as done), a run with jobs is a runner-capacity wait
+          # (#25788) that still needs the tracker's manual fallback,
+          # and anything else (a live cancel path, a dead query)
+          # still counts - so the alarm contract is unchanged for
+          # anything the sweep could not clear, and a sweep that
+          # delivered every cancel reads the window resolved and
+          # exits green here.
+          COUNT_AFTER="$(node scripts/startup-failure-patrol.mjs stuck-queued-residue-count | sed -n 's/^run_count=//p')"
           if [ "$COUNT_AFTER" -eq 0 ]; then
             # The sweep cleared every zombie: the arm acted and the
             # window resolved, the stuck arm's own did-something word

@@ -591,4 +591,26 @@ else
     "the record's cancel_clean word means the sweep CLEARED the window; refused residue exits the re-measure non-zero and can never produce it - a reader without that scope can read a refused-only sweep as a resolved window (issue #25804)"
 fi
 
+# --- 15. The re-measure classifies residue by the sweep's own convergent
+# semantics (issue #25756) -----------------------------------------------
+
+# The cancel POST is asynchronous on GitHub's side: a zero-jobs run can
+# answer 409 already-cancelled on every sweep yet still read
+# status=queued (the terminal-but-immutable state run 49086980681
+# measured on all 35 zombies). The runbook must record that the
+# post-sweep re-measure is the stuck-queued-residue-count mode and what
+# it classifies as resolved residue, or a reader debugging a tracker
+# that says "cancelled N of them and N remain queued" concludes the
+# sweep failed when it succeeded.
+
+if tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "The re-measure classifies residue by the sweep's own convergent" && \
+   tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "stuck-queued-residue-count" && \
+   tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "zero jobs.*plus a 409/404 answer on the cancel endpoint.*is resolved" && \
+   tr '\n' ' ' < "$RUNBOOK" | tr -s ' ' | grep -q "a dead re-measure can never read as a resolved window"; then
+  pass "runbook names the residue re-measure mode and its resolved-residue classification"
+else
+  fail "runbook names the residue re-measure mode and its resolved-residue classification" \
+    "the post-sweep re-measure is the stuck-queued-residue-count mode (issue #25756, run 49086980681's live defect); without the runbook paragraph a reader debugging the tracker's 'cancelled 35 of them and 35 remain queued' body concludes the sweep failed when every cancel was accepted (409), and the residue semantics - zero jobs plus 409/404 is resolved, jobs or a live cancel path is remaining - are nowhere stated"
+fi
+
 summary

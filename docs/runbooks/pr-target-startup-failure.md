@@ -480,6 +480,35 @@ gh api "repos/kubestellar/console/actions/runs?status=queued&per_page=100" \
   | xargs -I{} gh api -X POST repos/kubestellar/console/actions/runs/{}/cancel
 ```
 
+**The re-measure classifies residue by the sweep's own convergent
+semantics (issue
+[#25756](https://github.com/kubestellar/console/issues/25756)).** The
+cancel POST is asynchronous on GitHub's side: a run keeps
+`status=queued` until the cancel *lands*, and for runs that never
+started (zero jobs) the transition can take arbitrarily long or never
+complete — the run sits in a terminal-but-immutable state the list
+endpoint keeps reporting as `queued`. Measured live 2026-12-13 (run
+[49086980681](https://github.com/kubestellar/console/actions/runs/49086980681)):
+all 35 zombies answered `409 already cancelled` on every sweep
+attempt yet still read `status=queued` in the API, so the original
+re-measure (`stuck-queued-count`, which trusts the list endpoint's
+status field) re-read the pre-transition state by construction and
+filed a self-contradictory tracker body daily ("cancelled 35 of them
+and 35 remain queued") with no end state. The re-measure is now the
+`stuck-queued-residue-count` mode of
+`scripts/startup-failure-patrol.mjs`: it reads the SAME server-side
+window but classifies each run individually — a run with **zero jobs
+plus a 409/404 answer on the cancel endpoint** is *resolved residue*
+(exactly what the sweep's idempotence rail counts as done), a run
+**with jobs** counts as remaining (the runner-capacity wait the
+manual fallback below addresses, #25788), and anything else (a live
+cancel path, or a dead per-run query) also counts as remaining, so
+the alarm contract is unchanged for anything the sweep could not
+clear and a dead re-measure can never read as a resolved window. A
+sweep that delivered every cancel therefore reads the window
+resolved and the patrol exits green; the tracker only fires for runs
+that genuinely still need action.
+
 The scheduled canary step landed with issue
 [#25732](https://github.com/kubestellar/console/issues/25732): the
 patrol's "Check for stuck queued runs" step runs the mode daily,
