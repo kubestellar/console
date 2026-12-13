@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"fmt"
 	"io"
 	"net/http/httptest"
 	"strings"
@@ -132,15 +133,38 @@ func TestCSPReportHandler_RecordsRejectedBodyOutcome(t *testing.T) {
 
 func TestCSPReportHandler_WrongContentTypeNotCounted(t *testing.T) {
 	app := newCSPReportApp()
+
+	// The counter lives on the global default Prometheus registry, shared
+	// with every other test in this package, so the assertion must be on the
+	// DELTA the request causes, never on the series being absent.
+	before := cspReportOutcomeCounts(t, app)
 	_, err := cspReportRequest(`{"not":"a report"}`, "application/json").do(t, app)
 	require.NoError(t, err)
+	after := cspReportOutcomeCounts(t, app)
 
+	// A non-report POST is endpoint noise, not a report outcome: no outcome
+	// counter may move for it.
+	for _, outcome := range []string{"accepted", "rejected_parse", "rejected_body"} {
+		assert.Equal(t, before[outcome], after[outcome],
+			"wrong-content-type request must not move the %s counter", outcome)
+	}
+}
+
+// cspReportOutcomeCounts parses the console_csp_reports_total series out of
+// /metrics into an outcome -> current-value map.
+func cspReportOutcomeCounts(t *testing.T, app *fiber.App) map[string]float64 {
+	t.Helper()
 	scraped := scrapeMetrics(t, app)
-	// A non-report POST is endpoint noise, not a report outcome: no counter
-	// label value should exist for it.
-	assert.NotContains(t, scraped, `outcome="accepted"`)
-	assert.NotContains(t, scraped, `outcome="rejected_parse"`)
-	assert.NotContains(t, scraped, `outcome="rejected_body"`)
+	counts := map[string]float64{"accepted": 0, "rejected_parse": 0, "rejected_body": 0}
+	for _, line := range strings.Split(scraped, "\n") {
+		var outcome string
+		var value float64
+		if _, err := fmt.Sscanf(line, `console_csp_reports_total{outcome=%q} %g`, &outcome, &value); err != nil {
+			continue
+		}
+		counts[outcome] = value
+	}
+	return counts
 }
 
 func TestSchemeOf(t *testing.T) {
@@ -154,7 +178,7 @@ func TestSchemeOf(t *testing.T) {
 		{"'eval'", "eval"},
 		{"'self'", "self"},
 		{"", "unknown"},
-		{"blob:https://x", "opaque"}, // two-colon form: first token "blob" parsed, but the remainder is not a plain authority; scheme still wins
+		{"blob:https://x", "blob"}, // scheme token before the first colon wins, matching how CSP reports name it
 	}
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {
