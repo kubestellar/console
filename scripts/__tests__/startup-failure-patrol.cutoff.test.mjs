@@ -515,16 +515,27 @@ test('CLI stuck-queued-count: a custom STUCK_THRESHOLD_HOURS moves the window bo
 // given run-id lines and records every cancel POST's argv; the two
 // call shapes are distinguished by the -X POST prefix and the --jq
 // projection respectively.
-function makeFakeCancelGh(dir, ids, cancelResult) {
+function makeFakeCancelGh(dir, ids, cancelResult, jobCounts = {}) {
   const gh = join(dir, 'gh')
   const idFile = join(dir, 'ids')
   writeFileSync(idFile, ids.join('\n') + '\n')
+  // per-run jobs total_count for the zero-jobs class check; a run not
+  // named in jobCounts answers 0 (the zombie shape)
+  for (const [id, count] of Object.entries(jobCounts)) {
+    writeFileSync(join(dir, 'jobs-' + id), String(count) + '\n')
+  }
   const cancelBehavior = cancelResult || 'ok'
   writeFileSync(
     gh,
     [
       '#!/bin/bash',
       'printf \'%s\\n\' "$*" >> "' + join(dir, 'gh.allargv') + '"',
+      'if [ "$1" = "api" ] && [ "$3" = "--jq" ] && [[ "$2" == repos/kubestellar/console/actions/runs/*/jobs* ]]; then',
+      '  jid="${2#repos/kubestellar/console/actions/runs/}"',
+      '  jid="${jid%%/jobs*}"',
+      '  if [ -f "' + dir + '/jobs-$jid" ]; then cat "' + dir + '/jobs-$jid"; else echo 0; fi',
+      '  exit 0',
+      'fi',
       'if [ "$1" = "api" ] && [ "$3" = "--jq" ]; then',
       '  printf \'%s\\n\' "$*" > "' + join(dir, 'gh.argv') + '"',
       '  case "$2" in',
@@ -659,6 +670,27 @@ test('CLI stuck-queued-cancel: an outright cancel failure exits 1 after the swee
     const cancelArgv = readFileSync(join(dir, 'cancel.argv'), 'utf8')
     assert.ok(cancelArgv.includes('22727557026/cancel'))
     assert.ok(cancelArgv.includes('47900798727/cancel'))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI stuck-queued-cancel: a queued run that has jobs is skipped, never cancelled (#25788)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-cancel-jobs-'))
+  try {
+    // 22727557026 is a legitimately long-queued run with a job; only
+    // the zero-jobs zombie 47900798727 may be cancelled
+    const gh = makeFakeCancelGh(dir, ['22727557026', '47900798727'], 'ok', { 22727557026: 2 })
+    const res = runCancelCli(gh, { REPOSITORY: 'kubestellar/console' })
+    const cancelArgv = readFileSync(join(dir, 'cancel.argv'), 'utf8')
+    assert.ok(!cancelArgv.includes('22727557026/cancel'), 'a run with jobs must not be cancelled')
+    assert.ok(cancelArgv.includes('47900798727/cancel'))
+    assert.equal(res.status, 0)
+    assert.deepEqual((res.stdout || '').trim().split('\n'), [
+      'skipped=22727557026 jobs=2',
+      'cancelled=47900798727',
+      'cancelled_count=1',
+    ])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
