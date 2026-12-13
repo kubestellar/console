@@ -862,12 +862,175 @@ test('CLI patrol-summary: an invalid STUCK_ACTION is rejected, not emitted', () 
     REPOSITORY: 'kubestellar/console',
     PATROL_STATUS: 'pass',
     RUN_COUNT: '0',
-    STUCK_STATUS: 'stuck',
-    STUCK_RUN_COUNT: '35',
     STUCK_ACTION: 'filed',
   })
   assert.equal(r.code, 1)
   assert.match(r.out, /invalid STUCK_ACTION 'filed'/)
+})
+
+test('CLI patrol-summary: a burst PATROL_STATUS cannot carry PATROL_ACTION none (the burst pair coherence)', () => {
+  // The burst arm's own status/action pair: the record's one-line
+  // story of the run is what happened (PATROL_STATUS) and what was
+  // done about it (PATROL_ACTION), so a detected burst with a
+  // did-nothing action is the same invisible-action shape the stuck
+  // leg exists to prevent, one arm over. The workflow cannot emit
+  // this pair today (the burst steps write issue/comment only on the
+  // burst path), so the check holds the pair against binding drift -
+  // exactly the way the stuck count check holds its pair.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'burst',
+    RUN_COUNT: '3',
+    PATROL_ACTION: 'none',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /a burst PATROL_STATUS requires a filing PATROL_ACTION, not 'none'/)
+})
+
+test('CLI patrol-summary: a pass PATROL_STATUS cannot carry the filing PATROL_ACTION issue (the burst pair coherence)', () => {
+  // The mirror arm: a clean burst window only reaches the arm that
+  // filed nothing (or resolved the tracker with clean_window), so a
+  // filing action on a pass is a broken binding.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    PATROL_ACTION: 'issue',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /a pass PATROL_STATUS cannot carry the filing PATROL_ACTION 'issue'/)
+})
+
+test('CLI patrol-summary: an invalid PATROL_ACTION is rejected, not emitted', () => {
+  // The vocabulary validation the burst action leg lacked entirely
+  // (every other leg already carries it): a typo in the workflow's
+  // env wiring fails the step instead of emitting a record nothing
+  // can interpret.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    PATROL_ACTION: 'comented',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /invalid PATROL_ACTION 'comented'/)
+})
+
+test('CLI patrol-summary: a pass keeps the tracker-resolution PATROL_ACTION clean_window (the coherent pair)', () => {
+  // The clean window's close-on-clean-window step writes
+  // clean_window on a pass, so the coherent pair must stay green:
+  // pass pairs with none (nothing to resolve), clean_window (the
+  // tracker was resolved) or unknown (no action bound).
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    PATROL_ACTION: 'clean_window',
+  })
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /"action":"clean_window"/)
+})
+
+test('CLI patrol-summary: a stuck STUCK_STATUS cannot carry STUCK_ACTION none (the pair coherence)', () => {
+  // The status/action pair coherence (the fleet's fourth instance of
+  // the class mcp #1573's review caught, kb #4189 flagged and docs
+  // #7938 pinned): the stuck arm's action leg records what the arm
+  // that measured the window did, so a measured stuck window with a
+  // did-nothing action is the invisible-action shape the leg exists
+  // to prevent - the pair is incoherent, not merely odd. The same
+  // run that fired this check with exit 0 on the pre-check head
+  // (stuck + 35 zombies + stuck_action none) was the exact record
+  // shape run 48952130560 emitted one layer up.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    STUCK_STATUS: 'stuck',
+    STUCK_RUN_COUNT: '35',
+    STUCK_ACTION: 'none',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /a stuck STUCK_STATUS requires a filing or sweeping STUCK_ACTION, not none/)
+})
+
+test('CLI patrol-summary: a clean STUCK_STATUS cannot carry a filing STUCK_ACTION (the pair coherence)', () => {
+  // The mirror arm: a clean window only reaches the arm that filed
+  // nothing (or the sweep that cleared it), so a filing action on a
+  // clean measurement is a broken binding, not a measurement.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    STUCK_STATUS: 'clean',
+    STUCK_RUN_COUNT: '0',
+    STUCK_ACTION: 'issue',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /a clean STUCK_STATUS requires STUCK_ACTION none, cancel_clean or unknown/)
+})
+
+test('CLI patrol-summary: a clean STUCK_STATUS keeps the sweep word cancel_clean (the coherent sweep shape)', () => {
+  // The self-heal sweep's cleared-everything exit (#25765's landing
+  // shape): the sweep measured a stuck window, cancelled every
+  // zombie, and the re-measure read clean - the pair is coherent
+  // because the arm acted and the window resolved.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    STUCK_STATUS: 'clean',
+    STUCK_RUN_COUNT: '0',
+    STUCK_ACTION: 'cancel_clean',
+  })
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /"stuck_action":"cancel_clean"/)
+})
+
+test('CLI patrol-summary: a query_error STUCK_STATUS requires the STUCK_ACTION literal unknown', () => {
+  // A dead stuck query exits the step before any action write, so a
+  // bound action beside a query_error status is a broken binding.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    STUCK_STATUS: 'query_error',
+    STUCK_RUN_COUNT: 'unknown',
+    STUCK_ACTION: 'issue',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /a query_error STUCK_STATUS requires the STUCK_ACTION literal unknown/)
+})
+
+test('CLI patrol-summary: an unknown STUCK_STATUS keeps any in-vocabulary STUCK_ACTION (one-sided rule)', () => {
+  // The same one-sided rule the count checks carry: an unknown status
+  // (no stuck measurement bound) does not constrain the action word,
+  // so a by-hand caller binding STUCK_ACTION alone still gets a
+  // record.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    STUCK_ACTION: 'issue',
+  })
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /"stuck_status":"unknown","stuck_run_count":"unknown","lookback_hours":26,"action":"unknown","stuck_action":"issue"/)
+})
+
+test('CLI patrol-summary: a bound STUCK_RUN_COUNT with an unknown STUCK_STATUS is rejected (kb #4189 class)', () => {
+  // The mirror of the bound-status count check: the count is the
+  // measurement the status summarizes, so a numeric count with no
+  // status word is a broken binding (the workflow writes both lines
+  // from one capture). The unknown/unknown pair stays the absent
+  // measurement - that arm is covered by the existing case above.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    STUCK_STATUS: 'unknown',
+    STUCK_RUN_COUNT: '3',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /is bound while STUCK_STATUS is 'unknown'/)
 })
 
 test('CLI: unknown mode exits 1', () => {

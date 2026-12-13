@@ -108,7 +108,10 @@
  *   PATROL_ACTION   - patrol-summary only: what the workflow did
  *                     about the window ("none", "issue", "comment",
  *                     "clean_window", "skipped"); defaults to
- *                     "unknown"
+ *                     "unknown". Must agree with PATROL_STATUS: a
+ *                     burst requires a filing action (issue or
+ *                     comment), a pass requires none, clean_window
+ *                     or unknown - a disagreeing pair exits 1
  *   STUCK_STATUS    - patrol-summary only: the "Check for stuck
  *                     queued runs" step's stuck-window verdict
  *                     ("clean", "stuck", or "query_error"). Optional:
@@ -125,20 +128,26 @@
  *                     STUCK_STATUS (0 pairs with clean, a positive
  *                     integer with stuck, "unknown" with
  *                     query_error); a disagreeing pair exits 1.
- *   STUCK_ACTION    - patrol-summary only: what the stuck arm's own
- *                     branch did about its window ("none" - a clean
- *                     count, "issue" - filed the stuck tracker,
- *                     "comment" - commented on it, "cancel_clean" -
- *                     the self-heal sweep cleared every zombie).
- *                     Optional: unset means no stuck action was
- *                     bound in this run's wiring and the record
- *                     carries "unknown" - never "none" - so an
- *                     absent binding cannot read as a measured
- *                     did-nothing (issue #25766: the run that filed
- *                     stuck tracker #25755 recorded action "none"
- *                     because only the burst arm writes
- *                     PATROL_ACTION). A set value is validated
- *                     against the vocabulary; a typo exits 1.
+ *   STUCK_ACTION    - patrol-summary only: what the stuck arm did
+ *                     about the stuck window ("none" for a measured
+ *                     clean window, "issue" when the stuck step's
+ *                     alarm branch filed the tracker, "comment" when
+ *                     it appended to one, "cancel_clean" when the
+ *                     self-heal sweep cleared the window). Optional:
+ *                     unset means no stuck action was bound in this
+ *                     run's wiring, and the record carries "unknown"
+ *                     - never "none", the same absent-measurement
+ *                     polarity the other stuck legs carry. A set
+ *                     value is validated against the
+ *                     STUCK_ACTION_VOCABULARY; a typo exits 1.
+ *                     Must agree with STUCK_STATUS: a stuck window
+ *                     requires a filing or sweeping action (never
+ *                     none), a clean window only reaches the arm
+ *                     that filed nothing (none, cancel_clean or
+ *                     unknown), a query_error requires the literal
+ *                     unknown, and an unknown status keeps any
+ *                     in-vocabulary action - a disagreeing pair
+ *                     exits 1.
  *   SEARCH_TITLE    - select-tracker only: the exact issue title to
  *                     dedup against (required; exported so the --jq
  *                     filter reads it via env.SEARCH_TITLE, the same
@@ -226,6 +235,8 @@ import {
   MAX_PAGES,
   PER_PAGE,
   PATROL_SUMMARY_ROWS,
+  PATROL_ACTION_VOCABULARY,
+  STUCK_ACTION_VOCABULARY,
   windowSlices,
   ENUMERATION_ITEM_LIMIT,
   MAX_SLICES,
@@ -769,6 +780,51 @@ export function main(mode, env = process.env, stdout = process.stdout) {
           )
           process.exit(1)
         }
+      } else if (stuckRunCount !== 'unknown') {
+        // The mirror of the bound-status check (kb #4189's class, the
+        // guard-shape gap its A/B review caught): a bound count with
+        // an unknown status is just as incoherent - the count is the
+        // measurement the status summarizes, so a numeric count with
+        // no status word is a broken binding (the workflow writes
+        // both lines from one capture, and a by-hand run binding only
+        // STUCK_RUN_COUNT has the measurement without its verdict).
+        // The unknown/unknown pair stays the absent measurement.
+        process.stderr.write(
+          `startup-failure-patrol.mjs: STUCK_RUN_COUNT '${stuckRunCount}' is bound while STUCK_STATUS is '${stuckStatus}' (a measured count requires its status word; bind both or neither)\n`,
+        )
+        process.exit(1)
+      }
+      // The burst arm's action leg: what the workflow's burst-arm
+      // steps did about the window PATROL_STATUS measured. Validated
+      // against its vocabulary for the same reason PATROL_STATUS is
+      // (a typo in the env wiring fails the step instead of emitting
+      // a record nothing can interpret), and cross-checked against
+      // the status the same burst arm measured: the pair is the
+      // record's one-line story of the run ("what happened" and
+      // "what was done about it"), so a filing action on a pass, or
+      // a did-nothing on a burst, is a broken binding, not a
+      // measurement. A query_error status keeps any in-vocabulary
+      // action (the arm that measured a dead query may still have
+      // filed on the partial window it saw); an unknown action is
+      // the absent-measurement default and pairs with any status.
+      const patrolAction = env.PATROL_ACTION === undefined || env.PATROL_ACTION === '' ? 'unknown' : env.PATROL_ACTION
+      if (!PATROL_ACTION_VOCABULARY.includes(patrolAction)) {
+        process.stderr.write(
+          `startup-failure-patrol.mjs: invalid PATROL_ACTION '${patrolAction}' (expected ${PATROL_ACTION_VOCABULARY.join('|')})\n`,
+        )
+        process.exit(1)
+      }
+      if (status === 'burst' && patrolAction !== 'issue' && patrolAction !== 'comment' && patrolAction !== 'unknown') {
+        process.stderr.write(
+          `startup-failure-patrol.mjs: a burst PATROL_STATUS requires a filing PATROL_ACTION, not '${patrolAction}' (got a ${patrolAction === 'none' ? 'measured did-nothing' : 'clean-window resolution'} action on a detected burst window)\n`,
+        )
+        process.exit(1)
+      }
+      if (status === 'pass' && patrolAction === 'issue') {
+        process.stderr.write(
+          `startup-failure-patrol.mjs: a pass PATROL_STATUS cannot carry the filing PATROL_ACTION '${patrolAction}' (a clean window only reaches the arm that filed nothing; clean_window is the tracker-resolution action)\n`,
+        )
+        process.exit(1)
       }
       // The stuck arm's action leg (issue #25766): the burst arm's
       // steps are the only ones that write PATROL_ACTION, so a run
@@ -785,18 +841,52 @@ export function main(mode, env = process.env, stdout = process.stdout) {
       // absent-measurement polarity the other stuck legs carry).
       const stuckAction = env.STUCK_ACTION === undefined || env.STUCK_ACTION === '' ? 'unknown' : env.STUCK_ACTION
       if (stuckAction !== 'unknown') {
-        if (!['none', 'issue', 'comment', 'cancel_clean'].includes(stuckAction)) {
+        if (!STUCK_ACTION_VOCABULARY.includes(stuckAction)) {
           process.stderr.write(
-            `startup-failure-patrol.mjs: invalid STUCK_ACTION '${stuckAction}' (expected none|issue|comment|cancel_clean)\n`,
+            `startup-failure-patrol.mjs: invalid STUCK_ACTION '${stuckAction}' (expected ${STUCK_ACTION_VOCABULARY.join('|')})\n`,
           )
           process.exit(1)
         }
+      }
+      // The status/action pair coherence (the fleet's fourth
+      // instance of the class mcp #1573's review caught, kb #4189
+      // flagged, and docs #7938 pinned; console is the sibling that
+      // landed the action leg without the pair check): the workflow
+      // writes stuck_action on the exit path its own measurement
+      // selected, so a measured stuck_status pins what its arm's
+      // action leg may say - a clean window only reaches the arm
+      // that filed nothing (none), the sweep that cleared it
+      // (cancel_clean) or no binding at all (unknown), a stuck
+      // window always reaches a filing or sweeping arm (never none:
+      // the arm that measured a stuck window and recorded doing
+      // nothing is the invisible-action shape the stuck_action leg
+      // exists to prevent), and a dead query exits before any write
+      // so its action stays the literal unknown. An unknown status
+      // keeps any in-vocabulary action, the same one-sided rule the
+      // count checks carry.
+      if (stuckStatus === 'clean' && stuckAction !== 'none' && stuckAction !== 'cancel_clean' && stuckAction !== 'unknown') {
+        process.stderr.write(
+          `startup-failure-patrol.mjs: a clean STUCK_STATUS requires STUCK_ACTION none, cancel_clean or unknown (got '${stuckAction}'; a clean window only reaches the arm that filed nothing)\n`,
+        )
+        process.exit(1)
+      }
+      if (stuckStatus === 'stuck' && stuckAction === 'none') {
+        process.stderr.write(
+          `startup-failure-patrol.mjs: a stuck STUCK_STATUS requires a filing or sweeping STUCK_ACTION, not none (got '${stuckAction}'; the arm that measured a stuck window and did nothing is the shape this record exists to prevent)\n`,
+        )
+        process.exit(1)
+      }
+      if (stuckStatus === 'query_error' && stuckAction !== 'unknown') {
+        process.stderr.write(
+          `startup-failure-patrol.mjs: a query_error STUCK_STATUS requires the STUCK_ACTION literal unknown (got '${stuckAction}'; a dead stuck query exits before any action write)\n`,
+        )
+        process.exit(1)
       }
       const record = buildPatrolSummaryRecord({
         status,
         runCount,
         lookbackHours: hours,
-        action: env.PATROL_ACTION || 'unknown',
+        action: patrolAction,
         stuckStatus,
         stuckRunCount,
         stuckAction,

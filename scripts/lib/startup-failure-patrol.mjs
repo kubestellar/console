@@ -130,6 +130,34 @@ export const BODY_BYTE_BUDGET = 60_000
 export const DEFAULT_STUCK_CANCEL_MAX_PAGES = 10
 
 /**
+ * The closed vocabulary of the record's `stuck_action` leg (issue
+ * #25766): what the stuck arm did about the window it measured.
+ * `none` is a MEASURED clean window (the stuck step's clean-count
+ * branch), `issue`/`comment` name the stuck tracker's two filings,
+ * `cancel_clean` is the self-heal sweep's cleared-everything outcome
+ * (issue #25755), and `unknown` is the absent binding, never `none`
+ * - the same absent-measurement polarity every action/status leg
+ * carries. Kept as a constant beside the burst action leg's so the
+ * CLI's validation and the tests' vocabulary assertions cannot drift
+ * apart.
+ */
+export const STUCK_ACTION_VOCABULARY = ['none', 'issue', 'comment', 'cancel_clean', 'unknown']
+
+/**
+ * The closed vocabulary of the record's `action` leg (the burst
+ * arm's): what the burst-arm steps of the patrol workflow did about
+ * the window PATROL_STATUS measured. `none` is a MEASURED clean
+ * window (the close-on-clean-window step found no open tracker),
+ * `issue`/`comment` name the burst tracker's two filings,
+ * `clean_window` is the clean window's tracker-resolution comment,
+ * and `unknown` is the absent binding, never `none` - the same
+ * absent-measurement polarity every action/status leg carries. Kept
+ * beside the stuck leg's constant so the CLI's validation and the
+ * tests' vocabulary assertions cannot drift apart.
+ */
+export const PATROL_ACTION_VOCABULARY = ['none', 'issue', 'comment', 'clean_window', 'unknown']
+
+/**
  * Builds the Actions API endpoint whose `.total_count` is the
  * repository's count of runs still `queued` older than the threshold
  * (the `stuck-queued-count` mode, issue #25720, the port of

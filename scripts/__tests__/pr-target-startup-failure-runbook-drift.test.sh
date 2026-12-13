@@ -532,4 +532,24 @@ else
   fi
 fi
 
+# --- 13. The record's status/action pair coherence is named (issue #25779) ----
+
+if grep -q "How to read the pair, not just the word" "$RUNBOOK" && \
+   grep -q "a .stuck. window requires a filing or sweeping action" "$RUNBOOK" && \
+   grep -q "with an unknown status is refused" "$RUNBOOK" && \
+   grep -q "The burst pair carries the same rule" "$RUNBOOK" && \
+   grep -q "requires a filing .PATROL_ACTION." "$RUNBOOK"; then
+  pass "runbook names the pair-coherence rule and both arms' shapes"
+else
+  fail "runbook names the pair-coherence rule and both arms' shapes" \
+    "the patrol-summary mode rejects incoherent status/action pairs (issue #25779: stuck+none, clean+filing, query_error+any-write, count-without-status, burst+none, pass+issue); a responder reading the record needs the pair rule in the runbook, or an exit-1 pair reads as a patrol defect instead of a broken binding"
+fi
+
+if grep -q "The status/action pairs are validated" "$SLO" && grep -q "pairs are trustworthy" "$SLO"; then
+  pass "SLO names the pair validation as part of the record's trust contract"
+else
+  fail "SLO names the pair validation as part of the record's trust contract" \
+    "the SLO reading guide says the PATROL_SUMMARY record is the measurement for this class; without the pair-validation clause a reader cannot know a green record's pairs are checked, not just its words (issue #25779)"
+fi
+
 summary
