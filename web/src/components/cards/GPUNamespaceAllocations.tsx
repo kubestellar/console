@@ -5,6 +5,9 @@ import { useDrillDownActions } from '../../hooks/useDrillDown'
 import { ClusterBadge } from '../ui/ClusterBadge'
 import { StatusBadge } from '../ui/StatusBadge'
 import { CardClusterFilter, CardSearchInput } from '../../lib/cards/CardComponents'
+import { useLocalClusterFilter } from '../../lib/cards/cardFilters'
+import { useGlobalFilters } from '../../hooks/useGlobalFilters'
+import { useClusters } from '../../hooks/mcp/clusters'
 import { RefreshIndicator } from '../ui/RefreshIndicator'
 import { CardControls } from '../ui/CardControls'
 import { Pagination } from '../ui/Pagination'
@@ -49,6 +52,24 @@ function GPUNamespaceAllocationsInternal({ config: _config }: GPUNamespaceAlloca
   const { nodes: gpuNodes, isLoading: gpuLoading, isRefreshing: gpuRefreshing, isDemoFallback: gpuNodesDemoFallback, isFailed: gpuFailed, consecutiveFailures: gpuFailures, lastRefresh: gpuLastRefresh } = useCachedGPUNodes()
   const { pods: allPods, isLoading: podsLoading, isRefreshing: podsRefreshing, isDemoFallback: podsDemoFallback, isFailed: podsFailed, consecutiveFailures: podsFailures, lastRefresh: podsLastRefresh } = useCachedAllPods()
   const { drillToGPUNamespace } = useDrillDownActions()
+  const { filterByCluster, selectedClusters, isAllClustersSelected } = useGlobalFilters()
+  const { deduplicatedClusters } = useClusters()
+  // Card-local cluster selection. It must live here, before the allocation memo,
+  // because the memo groups pods and the selection has to narrow them first.
+  const {
+    localClusterFilter,
+    toggleClusterFilter,
+    clearClusterFilter,
+    showClusterFilter,
+    setShowClusterFilter,
+    clusterFilterRef } = useLocalClusterFilter({ storageKey: 'gpu-namespace-allocations' })
+
+  // Cluster choices for the card's dropdown, limited to the global cluster scope
+  const availableClusters = useMemo(() => {
+    const clusters = deduplicatedClusters || []
+    if (isAllClustersSelected) return clusters
+    return clusters.filter(c => selectedClusters.includes(c.name))
+  }, [isAllClustersSelected, deduplicatedClusters, selectedClusters])
 
   // Combine all isDemoFallback values from cached hooks
   const isDemoData = gpuNodesDemoFallback || podsDemoFallback
@@ -70,8 +91,14 @@ function GPUNamespaceAllocationsInternal({ config: _config }: GPUNamespaceAlloca
       gpuNodes.map(node => `${normalizeClusterName(node.cluster || '')}:${node.name}`)
     )
 
+    // Narrow the pods to the global cluster scope and the card-local selection
+    // BEFORE grouping, so gpuRequested, podCount and clusters all reflect it.
+    const scopedPods = filterByCluster(allPods).filter(pod =>
+      localClusterFilter.length === 0 || (!!pod.cluster && localClusterFilter.includes(pod.cluster))
+    )
+
     // Filter to GPU pods
-    const gpuPods = allPods.filter(pod => {
+    const gpuPods = scopedPods.filter(pod => {
       if (!pod.cluster) return false
       if (hasGPUResourceRequest(pod.containers)) return true
       if (pod.node) {
@@ -100,7 +127,7 @@ function GPUNamespaceAllocationsInternal({ config: _config }: GPUNamespaceAlloca
       gpuRequested: data.gpuRequested,
       podCount: data.podCount,
       clusters: Array.from(data.clusters) }))
-  }, [allPods, gpuNodes])
+  }, [allPods, gpuNodes, filterByCluster, localClusterFilter])
 
   const {
     items: displayItems,
@@ -184,22 +211,22 @@ function GPUNamespaceAllocationsInternal({ config: _config }: GPUNamespaceAlloca
           />
         </div>
         <div className="flex items-center gap-2">
-          {filters.localClusterFilter && filters.localClusterFilter.length > 0 && (
+          {localClusterFilter.length > 0 && (
             <span className="flex items-center gap-1 text-xs text-muted-foreground bg-secondary/50 px-1.5 py-0.5 rounded">
               <Server className="w-3 h-3" />
-              {filters.localClusterFilter.length}/{filters.availableClusters.length}
+              {localClusterFilter.length}/{availableClusters.length}
             </span>
           )}
 
-          {filters.availableClusters && filters.availableClusters.length > 0 && (
+          {availableClusters.length > 0 && (
             <CardClusterFilter
-              availableClusters={filters.availableClusters}
-              selectedClusters={filters.localClusterFilter}
-              onToggle={filters.toggleClusterFilter}
-              onClear={filters.clearClusterFilter}
-              isOpen={filters.showClusterFilter}
-              setIsOpen={filters.setShowClusterFilter}
-              containerRef={filters.clusterFilterRef}
+              availableClusters={availableClusters}
+              selectedClusters={localClusterFilter}
+              onToggle={toggleClusterFilter}
+              onClear={clearClusterFilter}
+              isOpen={showClusterFilter}
+              setIsOpen={setShowClusterFilter}
+              containerRef={clusterFilterRef}
               minClusters={1}
             />
           )}
