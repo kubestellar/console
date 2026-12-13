@@ -933,8 +933,20 @@ jobs:
           echo "Checking for potential memory leak patterns..."
           ISSUES=""
 
-          # Find useEffect with setInterval/setTimeout but no cleanup
-          for f in $(find src -name "*.tsx" 2>/dev/null | grep -v node_modules); do
+          # Find useEffect with setInterval/setTimeout but no cleanup.
+          # Every finding run 49081381895 filed here (#25800) was a heuristic
+          # false positive on current main: test files matched on timer
+          # references that are comment mentions of the API under test
+          # ('uses setInterval/setTimeout without cleanup' notes beside
+          # vi.useFakeTimers()/vi.clearAllTimers() guards), on vitest's own
+          # timer-API calls (vi.useFakeTimers, vi.clearAllTimers — the test
+          # cleanup itself), or on an awaited one-shot sleep
+          # (await new Promise(resolve => setTimeout(resolve, 400))). Test
+          # files are not runtime components: their timers die with the test
+          # worker, and the components under test (useVersionCheckCore,
+          # AISuggestionsSection, WeatherSearch) all clean their timers up in
+          # effect returns. Test and mock files are now excluded.
+          for f in $(find src -name "*.tsx" 2>/dev/null | grep -v node_modules | grep -vE "/__tests__/|\.test\.|\.spec\.|/src/mocks/"); do
             HAS_TIMER=$(grep -l "setInterval\|setTimeout" "$f" 2>/dev/null || true)
             if [ -n "$HAS_TIMER" ]; then
               HAS_CLEANUP=$(grep -l "clearInterval\|clearTimeout\|return.*=>" "$f" 2>/dev/null || true)
@@ -944,10 +956,16 @@ jobs:
             fi
           done
 
-          # Find addEventListener without removeEventListener
-          for f in $(find src -name "*.tsx" 2>/dev/null | grep -v node_modules); do
-            ADD_COUNT=$(grep -c "addEventListener" "$f" 2>/dev/null || echo "0")
-            REMOVE_COUNT=$(grep -c "removeEventListener" "$f" 2>/dev/null || echo "0")
+          # Find addEventListener without removeEventListener.
+          # Test and mock files are excluded for the same reason as above
+          # (#25800): a mock's addEventListener is the test harness's own
+          # wiring (jsdom/matchMedia mocks), not a component leak, and the
+          # grep -c count there is one-count-per-file, not per listener.
+          # Counts are read through the always-numeric idiom (#25692): plain
+          # `|| echo "0"` appends a second line and breaks `[ -gt ]`.
+          for f in $(find src -name "*.tsx" 2>/dev/null | grep -v node_modules | grep -vE "/__tests__/|\.test\.|\.spec\.|/src/mocks/"); do
+            ADD_COUNT=$(( $(grep -c "addEventListener" "$f" 2>/dev/null || true) + 0 ))
+            REMOVE_COUNT=$(( $(grep -c "removeEventListener" "$f" 2>/dev/null || true) + 0 ))
             if [ "$ADD_COUNT" -gt 0 ] && [ "$REMOVE_COUNT" -lt "$ADD_COUNT" ]; then
               ISSUES="${ISSUES}  - \`${f}\` — adds ${ADD_COUNT} event listeners but only removes ${REMOVE_COUNT}\n"
             fi
