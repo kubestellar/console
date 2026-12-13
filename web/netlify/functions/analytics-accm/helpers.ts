@@ -89,14 +89,22 @@ export interface CacheEntry {
 /** Number of milliseconds in one week */
 const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
 
-/** Return the ISO week string (e.g. "2026-W14") for a given date */
+/** Return the ISO week string (e.g. "2026-W14") for a given date.
+ *
+ * The week is computed from the date's LOCAL calendar day, read once via the
+ * local getters, and all arithmetic stays on local-calendar constructors and
+ * getters (a `new Date(y, m, d)` normalizes rollover). Never mix a UTC getter
+ * in here: a UTC-midnight instant is already "yesterday" west of UTC, so
+ * `getUTC*` on a local date shifts the week at boundaries, and the same mix
+ * makes the suite fail deterministically for every developer west of UTC
+ * (#25778). `lastNWeeks` walks `setDate` (a local setter), so it relies on
+ * this frame. */
 export function isoWeek(date: Date): string {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const dayNum = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  const weekNo = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+  const dayNum = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getDay() || 7;
+  const thursday = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 4 - dayNum);
+  const yearStart = new Date(thursday.getFullYear(), 0, 1);
+  const weekNo = Math.ceil(((thursday.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  return `${thursday.getFullYear()}-W${String(weekNo).padStart(2, "0")}`;
 }
 
 /** Generate the last N ISO week strings ending with the current week */
