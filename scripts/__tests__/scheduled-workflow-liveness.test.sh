@@ -886,10 +886,21 @@ if grep -q 'breachPrs\.total_count' "$TRIAGE_REPORT_YML" 2>/dev/null; then
   # The same bug shape can be reintroduced at any other search call
   # site: after { data: VAR } = ...search..., VAR IS the body, so any
   # later VAR.data read is a latent TypeError.
+  #
+  # The grep runs against comment-stripped source: the landed fix's own
+  # explanatory comment quotes the crashed spelling (`breachPrs.data`
+  # .total_count, the #25843 word-swap the architect remedy on that PR
+  # suggested), and a whole-file grep fails on that comment text alone -
+  # the exact cross-PR race that armed on main when #25843 merged after
+  # #25844 (liveness 34 passed, 1 failed, build-gate red on every new
+  # PR). Stripping // lines keeps the guard on code only; a real double
+  # deref is a statement, never a comment. Same comment-skip shape
+  # scripts/check-g204-ledger.sh applies to its exec-site discovery.
+  TRIAGE_YML_CODE="$(sed -E 's|^[[:space:]]*//.*$||' "$TRIAGE_REPORT_YML" 2>/dev/null)"
   TRIAGE_SEARCH_VARS=$(grep -oE 'const \{ data: [a-zA-Z]+ \} = await github\.rest\.search\.[a-zA-Z]+\(' "$TRIAGE_REPORT_YML" 2>/dev/null | sed -E 's/.*data: ([a-zA-Z]+) \}.*/\1/' | sort -u)
   TRIAGE_DOUBLE_DATA=0
   for v in $TRIAGE_SEARCH_VARS; do
-    if grep -qE "\b${v}\.data\b" "$TRIAGE_REPORT_YML" 2>/dev/null; then
+    if printf '%s\n' "$TRIAGE_YML_CODE" | grep -qE "\b${v}\.data\b"; then
       TRIAGE_DOUBLE_DATA=1
       fail "pr-triage-report no double-.data deref on \${v}" "the script reads ${v}.data but ${v} is already the destructured response body - remove the extra .data hop (#25842 crash shape)"
     fi
@@ -897,6 +908,32 @@ if grep -q 'breachPrs\.total_count' "$TRIAGE_REPORT_YML" 2>/dev/null; then
   if [ "$TRIAGE_DOUBLE_DATA" -eq 0 ]; then
     pass "pr-triage-report: no double-.data deref on any destructured search body"
   fi
+  # 20a. The comment-strip must not blunt the guard: a real double deref
+  # in code must still fail even when the same file also carries the
+  # crashed spelling inside a // comment (the landed state). Sandboxed
+  # copy of the workflow: line 146's fixed read reverted to the #25842
+  # crash shape, with the landed comment text left in place.
+  GUARD_SANDBOX="$(mktemp -d)"
+  mkdir -p "$GUARD_SANDBOX/.github/workflows"
+  cp "$TRIAGE_REPORT_YML" "$GUARD_SANDBOX/.github/workflows/pr-triage-report.yml"
+  sed -i 's|const breachTotal = breachCount + breachPrs\.total_count;|const breachTotal = breachCount + breachPrs.data.total_count;|' \
+    "$GUARD_SANDBOX/.github/workflows/pr-triage-report.yml"
+  GUARD_VARS=$(grep -oE 'const \{ data: [a-zA-Z]+ \} = await github\.rest\.search\.[a-zA-Z]+\(' \
+    "$GUARD_SANDBOX/.github/workflows/pr-triage-report.yml" 2>/dev/null | sed -E 's/.*data: ([a-zA-Z]+) \}.*/\1/' | sort -u)
+  GUARD_CODE="$(sed -E 's|^[[:space:]]*//.*$||' "$GUARD_SANDBOX/.github/workflows/pr-triage-report.yml" 2>/dev/null)"
+  GUARD_CAUGHT=0
+  for v in $GUARD_VARS; do
+    if printf '%s\n' "$GUARD_CODE" | grep -qE "\b${v}\.data\b"; then
+      GUARD_CAUGHT=1
+    fi
+  done
+  if [ "$GUARD_CAUGHT" -eq 1 ]; then
+    pass "double-.data guard still catches a code deref beside the quoted comment"
+  else
+    fail "double-.data guard catches a code deref beside the quoted comment" \
+      "the comment-stripped grep did not flag the reintroduced breachPrs.data read in the sandbox copy - the strip must remove // lines only, never blunt the guard"
+  fi
+  rm -rf "$GUARD_SANDBOX"
 else
   # Fix not landed yet (#25843 still open): the regression guard
   # stays quiet so this half lands green ahead of the workflow half;
