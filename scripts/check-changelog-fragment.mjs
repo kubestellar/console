@@ -11,8 +11,8 @@
  * auto-qa tuner config) do not touch any of the required prefixes and
  * pass without a fragment.
  *
- * Vitest snapshot files (`web/src/**/*.test.tsx.snap`) are likewise
- * exempt: a `.snap` refresh is a test-baseline regen, not a user-facing
+ * Vitest snapshot baselines (any `.snap` path under `web/src/`) are
+ * likewise exempt: a `.snap` refresh is a test-baseline regen, not a user-facing
  * change, and the shape rides dependency bumps where the snapshots move
  * with the renderer (#25847: lucide-react 1.88.0 re-encoded the SVG path
  * attributes, so the maintainer-committed `.snap` regen on the dependabot
