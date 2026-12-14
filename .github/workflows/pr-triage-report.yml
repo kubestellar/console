@@ -138,7 +138,12 @@ jobs:
               q: `is:pr is:open repo:${owner}/${repo} label:${BREACH_LABEL}`,
               per_page: 100,
             });
-            const breachTotal = breachCount + breachPrs.data.total_count;
+            // `data` IS the search result object ({total_count, items, ...}),
+            // the same shape searchResult (line 70) and found (line 177)
+            // already read correctly below - `breachPrs.data.total_count`
+            // read one level too deep and threw on the first scheduled run
+            // (issue #25842, run 49274654849).
+            const breachTotal = breachCount + breachPrs.total_count;
 
             // ── Render ──
             const lines = [];
