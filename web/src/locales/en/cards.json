@@ -2617,7 +2617,7 @@
     "noGPUWorkloads": "No GPU Workloads",
     "noNamespacesWithGPU": "No namespaces with GPU allocations detected",
     "gpusAcrossNamespaces": "{{gpus}} GPUs across {{count}} ns",
-    "gpusAcrossNamespaces_one": "{{gpus}} GPUs across {{count}} n",
+    "gpusAcrossNamespaces_one": "{{gpus}} GPUs across {{count}} namespace",
     "gpusAcrossNamespaces_other": "{{gpus}} GPUs across {{count}} ns",
     "podCount": "{{count}} pods",
     "podCount_one": "{{count}} pod",
