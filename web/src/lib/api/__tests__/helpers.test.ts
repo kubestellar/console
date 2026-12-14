@@ -16,6 +16,7 @@ import {
   safeReadTextOrEmpty,
   safeParseJsonOrNull,
   safeJson,
+  isAuthFallbackStatus,
 } from '../helpers'
 
 function makeResponse(init: {
@@ -252,5 +253,30 @@ describe('safeJson', () => {
       },
     })
     await expect(safeJson(res)).rejects.toThrow(SyntaxError)
+  })
+})
+
+describe('isAuthFallbackStatus', () => {
+  it('returns true for 401 (not authenticated)', () => {
+    expect(isAuthFallbackStatus(401)).toBe(true)
+  })
+
+  it('returns true for 403 (no permission)', () => {
+    expect(isAuthFallbackStatus(403)).toBe(true)
+  })
+
+  it('returns false for 404: an agent that predates the route is an error, not "no data" (#25828)', () => {
+    expect(isAuthFallbackStatus(404)).toBe(false)
+  })
+
+  it('returns false for other server errors', () => {
+    expect(isAuthFallbackStatus(500)).toBe(false)
+    expect(isAuthFallbackStatus(502)).toBe(false)
+    expect(isAuthFallbackStatus(503)).toBe(false)
+  })
+
+  it('returns false for success statuses', () => {
+    expect(isAuthFallbackStatus(200)).toBe(false)
+    expect(isAuthFallbackStatus(204)).toBe(false)
   })
 })

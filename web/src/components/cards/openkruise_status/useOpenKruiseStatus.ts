@@ -11,7 +11,7 @@
  */
 
 import { useCache } from '../../../lib/cache'
-import { authFetch } from '../../../lib/api'
+import { authFetch, isAuthFallbackStatus } from '../../../lib/api'
 import { FETCH_DEFAULT_TIMEOUT_MS, LOCAL_AGENT_HTTP_URL } from '../../../lib/constants/network'
 import {
   OPENKRUISE_DEMO_DATA,
@@ -60,18 +60,20 @@ async function fetchCR(
   version: string,
   resource: string,
 ): Promise<CRItem[]> {
-  try {
-    const params = new URLSearchParams({ group, version, resource })
-    const resp = await authFetch(`${LOCAL_AGENT_HTTP_URL}/custom-resources?${params}`, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
-    })
-    if (!resp.ok) return []
-    const body: CRResponse = await resp.json()
-    return Array.isArray(body.items) ? body.items : []
-  } catch {
-    return []
+  const params = new URLSearchParams({ group, version, resource })
+  const resp = await authFetch(`${LOCAL_AGENT_HTTP_URL}/custom-resources?${params}`, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
+  })
+  if (!resp.ok) {
+    // 401/403 legitimately reads as "no data" (auth); anything else (a 404
+    // from an agent that predates the route, first of all) must surface as
+    // an error state, not an empty "not installed" list (#25828).
+    if (isAuthFallbackStatus(resp.status)) return []
+    throw new Error(`custom-resources ${group}/${version}/${resource} fetch failed with HTTP ${resp.status}`)
   }
+  const body: CRResponse = await resp.json()
+  return Array.isArray(body.items) ? body.items : []
 }
 
 // --------------------------------------------------------------------
@@ -372,4 +374,9 @@ export function useOpenKruiseStatus(): UseOpenKruiseStatusResult {
     lastRefresh,
     refetch,
   }
+}
+
+// Exported for unit tests (see flux_status __testables for the pattern).
+export const __testables = {
+  fetchCR,
 }
