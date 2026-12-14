@@ -12,7 +12,8 @@ import {
   type FluidDataLoadPhase,
 } from './demoData'
 import { FETCH_DEFAULT_TIMEOUT_MS } from '../../../lib/constants'
-import { authFetch } from '../../../lib/api'
+import { authFetch, isAuthFallbackStatus } from '../../../lib/api'
+import { fetchFromAllClusters } from '../../../lib/cache/fetcherUtils'
 import { LOCAL_AGENT_HTTP_URL } from '../../../lib/constants/network'
 
 export type FluidStatus = FluidDemoData
@@ -104,18 +105,20 @@ function isPodReady(pod: BackendPodInfo): boolean {
 // ---------------------------------------------------------------------------
 
 async function fetchCR(group: string, version: string, resource: string): Promise<CRItem[]> {
-  try {
-    const params = new URLSearchParams({ group, version, resource })
-    const resp = await authFetch(`${LOCAL_AGENT_HTTP_URL}/custom-resources?${params}`, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
-    })
-    if (!resp.ok) return []
-    const body: CRResponse = await resp.json()
-    return body.items ?? []
-  } catch {
-    return []
+  const params = new URLSearchParams({ group, version, resource })
+  const resp = await authFetch(`${LOCAL_AGENT_HTTP_URL}/custom-resources?${params}`, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
+  })
+  if (!resp.ok) {
+    // 401/403 legitimately reads as "no data" (auth); anything else (a 404
+    // from an agent that predates the route, first of all) must surface as
+    // an error state, not an empty "not installed" list (#25828).
+    if (isAuthFallbackStatus(resp.status)) return []
+    throw new Error(`custom-resources ${group}/${version}/${resource} fetch failed with HTTP ${resp.status}`)
   }
+  const body: CRResponse = await resp.json()
+  return body.items ?? []
 }
 
 // ---------------------------------------------------------------------------
@@ -304,14 +307,35 @@ function parseDataLoad(item: CRItem): FluidDataLoad {
 // Pod fetcher
 // ---------------------------------------------------------------------------
 
-async function fetchPods(url: string): Promise<BackendPodInfo[]> {
-  const resp = await fetch(url, {
-    headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
-  })
-  if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-  const body: { pods?: BackendPodInfo[] } = await resp.json()
-  return Array.isArray(body?.pods) ? body.pods : []
+/** Selector the Fluid pods query carries (the agent ignores it server-side). */
+const LABEL_FLUID = 'app=fluid'
+
+/** Namespace Fluid's control plane is conventionally installed into. */
+const NAMESPACE_FLUID_SYSTEM = 'fluid-system'
+
+/**
+ * Fetch pods across every connected cluster (#25828).
+ *
+ * The agent's /pods handler requires a `cluster` parameter and ignores
+ * `labelSelector`, so the old single calls (/pods?labelSelector=...,
+ * /pods?namespace=fluid-system and a bare /pods, all without cluster)
+ * answered 200 with {pods: [], error: "cluster parameter required"} — and
+ * fetchPods saw resp.ok, took the empty list, and the card rendered "not
+ * installed" forever on clusters where Fluid runs. This fans out per
+ * cluster exactly like the core pods prefetcher (useCachedData.ts),
+ * passing the label selector / namespace hint alongside each cluster
+ * name. The handler applies neither, so the results are filtered
+ * client-side by the same isFluidControllerPod predicate the old code
+ * used; every cluster erroring resolves empty for the caller's
+ * not-installed branch (same semantics as trino_gateway's
+ * fetchPodsByLabel).
+ */
+async function fetchPods(params: { labelSelector?: string; namespace?: string }): Promise<BackendPodInfo[]> {
+  try {
+    return await fetchFromAllClusters<BackendPodInfo>('pods', 'pods', { ...params })
+  } catch {
+    return []
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -332,25 +356,23 @@ const RUNTIME_TYPES = [
 // ---------------------------------------------------------------------------
 
 async function fetchFluidStatus(): Promise<FluidStatus> {
-  // Step 1: Detect Fluid controller pods
-  const labeledPods = await fetchPods(
-    `${LOCAL_AGENT_HTTP_URL}/pods?labelSelector=app%3Dfluid`,
-  ).catch(() => [] as BackendPodInfo[])
+  // Step 1: Detect Fluid controller pods — label selector first, then the
+  // fluid-system namespace, then unfiltered — each fanned out across every
+  // connected cluster, since the agent requires `cluster` and applies
+  // neither `labelSelector` nor the namespace hint itself (#25828).
+  const labeledPods = await fetchPods({ labelSelector: LABEL_FLUID })
 
   let controllerPods = labeledPods.filter(isFluidControllerPod)
 
   // Fallback: if label selector returned nothing, try namespace filter
   if (controllerPods.length === 0) {
-    const nsPods = await fetchPods(
-      `${LOCAL_AGENT_HTTP_URL}/pods?namespace=fluid-system`,
-    ).catch(() => [] as BackendPodInfo[])
+    const nsPods = await fetchPods({ namespace: NAMESPACE_FLUID_SYSTEM })
     controllerPods = nsPods.filter(isFluidControllerPod)
   }
 
   // Fallback: unfiltered pod list
   if (controllerPods.length === 0) {
-    const allPods = await fetchPods(`${LOCAL_AGENT_HTTP_URL}/pods`)
-      .catch(() => [] as BackendPodInfo[])
+    const allPods = await fetchPods({})
     controllerPods = allPods.filter(isFluidControllerPod)
   }
 
@@ -365,7 +387,8 @@ async function fetchFluidStatus(): Promise<FluidStatus> {
 
   const readyControllers = controllerPods.filter(isPodReady).length
 
-  // Step 2: Fetch CRDs in parallel (best-effort)
+  // Step 2: Fetch CRDs in parallel. A 404 agent throws inside fetchCR
+  // and surfaces as the card's error state, not an empty list (#25828).
   const [datasetItems, dataLoadItems, ...runtimeResults] = await Promise.all([
     fetchCR('data.fluid.io', 'v1alpha1', 'datasets'),
     fetchCR('data.fluid.io', 'v1alpha1', 'dataloads'),
@@ -466,4 +489,10 @@ export function useFluidStatus(): UseFluidStatusResult {
     lastRefresh,
     isDemoFallback: effectiveIsDemoData,
   }
+}
+
+// Exported for unit tests (see flux_status __testables for the pattern).
+export const __testables = {
+  fetchCR,
+  fetchPods,
 }

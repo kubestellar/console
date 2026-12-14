@@ -75,3 +75,20 @@ export async function safeJson<T = unknown>(response: Response): Promise<T> {
   }
   return response.json() as Promise<T>
 }
+
+/**
+ * Classify a non-ok agent response for a card fetcher (#25828).
+ *
+ * Rule: a 401/403 means "not authenticated / no permission" and legitimately
+ * reads as an empty list so useCache falls back to demo data. Every other
+ * status (a 404 first among them) means the deployed kc-agent predates the
+ * route this card fetches, so it must surface as an error (the card's
+ * CardFailureBanner path), never as an empty-success "not installed" state.
+ * This is the same distinction useNetworkStats.ts makes inline.
+ *
+ * Returns true when the caller should keep its empty/demofield fallback,
+ * false when it must throw.
+ */
+export function isAuthFallbackStatus(status: number): boolean {
+  return status === 401 || status === 403
+}

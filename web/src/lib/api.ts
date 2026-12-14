@@ -27,7 +27,7 @@ export {
   isBackendUnavailable,
 } from './api/backend'
 
-export { safeJson } from './api/helpers'
+export { safeJson, isAuthFallbackStatus } from './api/helpers'
 
 export { api, authFetch } from './api/client'
 
