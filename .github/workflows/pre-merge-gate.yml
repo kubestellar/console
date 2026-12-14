@@ -186,6 +186,7 @@ jobs:
           python3 scripts/__tests__/auto-qa-feedback-gaps.test.py
           python3 scripts/__tests__/auto-qa-loading-states.test.py
           python3 scripts/__tests__/auto-qa-magic-numbers.test.py
+          python3 scripts/__tests__/auto-qa-memory-leaks.test.py
           python3 scripts/__tests__/auto-qa-modal-safety.test.py
           python3 scripts/__tests__/check-api-list-pagination.test.py
           python3 scripts/__tests__/check-workflow-action-pins.test.py
