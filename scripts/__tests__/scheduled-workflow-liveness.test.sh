@@ -80,6 +80,13 @@
 #      workflow half needs a workflows-capable lane (PR #25843), so
 #      the double-.data regression guard engages only once the fix is
 #      live, while the crash-record requirement holds in both states.
+# 20a. The case-20 guard's comment-strip must never blunt the guard:
+#      the guard greps comment-stripped source, so a real double deref
+#      beside the quoted comment spelling must still be caught - a
+#      sandboxed copy with the fixed read reverted to the crash shape
+#      must fail while the landed comment text is present, and the arm
+#      runs the same strip function the live guard runs (one site, no
+#      drift).
 #
 # Usage:
 #   bash scripts/__tests__/scheduled-workflow-liveness.test.sh
@@ -896,7 +903,17 @@ if grep -q 'breachPrs\.total_count' "$TRIAGE_REPORT_YML" 2>/dev/null; then
   # PR). Stripping // lines keeps the guard on code only; a real double
   # deref is a statement, never a comment. Same comment-skip shape
   # scripts/check-g204-ledger.sh applies to its exec-site discovery.
-  TRIAGE_YML_CODE="$(sed -E 's|^[[:space:]]*//.*$||' "$TRIAGE_REPORT_YML" 2>/dev/null)"
+  #
+  # One strip function, two call sites: the case-20 guard here and the
+  # 20a sandbox arm below both call strip_workflow_comments(), so the
+  # sandbox arm exercises the shipped strip itself. A single-site edit
+  # that blunts the strip (dropping code lines, or reading the raw
+  # file) now fails the suite at both arms instead of silently passing
+  # one of them - the single-site-drift gap the #25869 review flagged.
+  strip_workflow_comments() {
+    sed -E 's|^[[:space:]]*//.*$||' "$1" 2>/dev/null
+  }
+  TRIAGE_YML_CODE="$(strip_workflow_comments "$TRIAGE_REPORT_YML")"
   TRIAGE_SEARCH_VARS=$(grep -oE 'const \{ data: [a-zA-Z]+ \} = await github\.rest\.search\.[a-zA-Z]+\(' "$TRIAGE_REPORT_YML" 2>/dev/null | sed -E 's/.*data: ([a-zA-Z]+) \}.*/\1/' | sort -u)
   TRIAGE_DOUBLE_DATA=0
   for v in $TRIAGE_SEARCH_VARS; do
@@ -912,7 +929,9 @@ if grep -q 'breachPrs\.total_count' "$TRIAGE_REPORT_YML" 2>/dev/null; then
   # in code must still fail even when the same file also carries the
   # crashed spelling inside a // comment (the landed state). Sandboxed
   # copy of the workflow: line 146's fixed read reverted to the #25842
-  # crash shape, with the landed comment text left in place.
+  # crash shape, with the landed comment text left in place. The arm
+  # runs the SAME strip_workflow_comments() the live guard runs, so a
+  # strip edit that swallows code lines fails here too.
   GUARD_SANDBOX="$(mktemp -d)"
   mkdir -p "$GUARD_SANDBOX/.github/workflows"
   cp "$TRIAGE_REPORT_YML" "$GUARD_SANDBOX/.github/workflows/pr-triage-report.yml"
@@ -920,7 +939,7 @@ if grep -q 'breachPrs\.total_count' "$TRIAGE_REPORT_YML" 2>/dev/null; then
     "$GUARD_SANDBOX/.github/workflows/pr-triage-report.yml"
   GUARD_VARS=$(grep -oE 'const \{ data: [a-zA-Z]+ \} = await github\.rest\.search\.[a-zA-Z]+\(' \
     "$GUARD_SANDBOX/.github/workflows/pr-triage-report.yml" 2>/dev/null | sed -E 's/.*data: ([a-zA-Z]+) \}.*/\1/' | sort -u)
-  GUARD_CODE="$(sed -E 's|^[[:space:]]*//.*$||' "$GUARD_SANDBOX/.github/workflows/pr-triage-report.yml" 2>/dev/null)"
+  GUARD_CODE="$(strip_workflow_comments "$GUARD_SANDBOX/.github/workflows/pr-triage-report.yml")"
   GUARD_CAUGHT=0
   for v in $GUARD_VARS; do
     if printf '%s\n' "$GUARD_CODE" | grep -qE "\b${v}\.data\b"; then
