@@ -1,0 +1,1 @@
+- Added a component reference page for the GPU Namespace Allocations card (`docs/components/GPUNamespaceAllocations.md`), covering its data sources, namespace grouping, sorting and drill-down, with Notes on the cluster filter that never narrows rows (#25813) and the truncated "across 1 n" singular header string (#25812).
