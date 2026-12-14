@@ -1,0 +1,1 @@
+- Added a component reference page for the GPU Node Health card (`docs/components/GPUNodeHealth.md`), covering its node health data, check tiers and per-cluster CronJob management, with Notes on the empty-state "CronJob Setup" button that opens nothing, the missing global cluster filter, and the page-size dropdown that has no effect.
