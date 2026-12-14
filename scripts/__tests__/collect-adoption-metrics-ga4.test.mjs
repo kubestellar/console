@@ -890,3 +890,113 @@ test('every doc-named GA4 event (except the noted no-emitter one) has a live fro
     `doc-named GA4 events that cannot fire (fix the emitter wiring or annotate the row like ksc_marketplace_item_viewed): ${missing.join('; ')}`,
   )
 })
+
+// ── dependency resolution: the ESM loader must see the ga4-scripts install ─
+//
+// #25837: the first scheduled adoption-metrics-ga4.yml run failed with
+// "Cannot find package 'googleapis'" although the Install-googleapis step
+// had succeeded. The collector is ESM (`await import`), and Node's ESM
+// resolver ignores NODE_PATH — the env var the workflow set to expose
+// .github/ga4-scripts/node_modules. The sibling GA4 monitors only worked
+// because actions/github-script loads its script with CommonJS `require`,
+// which does honour NODE_PATH. The fix resolves googleapis through a
+// createRequire anchored at .github/ga4-scripts/package.json. These tests
+// pin that contract in a sandbox (same shape as check-locale-coverage's):
+// the collector script is copied to <sandbox>/scripts/ and run with fake
+// credentials, so buildRunReport reaches the googleapis load and nothing
+// further (auth construction is offline; no network call is made).
+
+test('buildRunReport loads googleapis from the ga4-scripts install without NODE_PATH (#25837)', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync, cpSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { spawnSync } = await import('node:child_process')
+  const { join } = await import('node:path')
+  const sandbox = mkdtempSync(join(tmpdir(), 'ga4-resolve-'))
+  try {
+    mkdirSync(join(sandbox, 'scripts'), { recursive: true })
+    cpSync(
+      new URL('../collect-adoption-metrics-ga4.mjs', import.meta.url),
+      join(sandbox, 'scripts', 'collect-adoption-metrics-ga4.mjs'),
+    )
+    // The workflow layout: a package.json (and a stub package) under
+    // .github/ga4-scripts that declares googleapis. A stub package whose
+    // main exports { google: ... } is enough: the load, not the client, is
+    // what #25837 broke.
+    const depsDir = join(sandbox, '.github', 'ga4-scripts')
+    mkdirSync(join(depsDir, 'node_modules', 'googleapis'), { recursive: true })
+    writeFileSync(join(depsDir, 'package.json'), JSON.stringify({ name: 'ga4-scripts', private: true }))
+    writeFileSync(
+      join(depsDir, 'node_modules', 'googleapis', 'package.json'),
+      JSON.stringify({ name: 'googleapis', version: '0.0.0-stub', main: 'index.js' }),
+    )
+    writeFileSync(
+      join(depsDir, 'node_modules', 'googleapis', 'index.js'),
+      'module.exports = { google: { auth: { GoogleAuth: class { constructor(o) { this.o = o } } }, analyticsdata: () => ({ properties: { runReport: async () => ({ data: {} }) } } ) } }',
+    )
+    const env = { ...process.env, GA4_SERVICE_ACCOUNT_KEY: '{"client_email":"t@example.com","private_key":"k"}', GA4_PROPERTY_ID: '123' }
+    delete env.NODE_PATH
+    const res = spawnSync('node', [join(sandbox, 'scripts', 'collect-adoption-metrics-ga4.mjs')], {
+      encoding: 'utf8',
+      env,
+    })
+    const out = (res.stdout || '') + (res.stderr || '')
+    assert.ok(
+      !out.includes('Cannot find package \'googleapis\''),
+      `the ESM loader must resolve googleapis from .github/ga4-scripts without NODE_PATH; got: ${out.split('\n')[0]}`,
+    )
+    // The stub client has no credentials error path — a run that got past
+    // the load proceeds into the snapshot collection and fails on the doc
+    // read (the sandbox has no docs/ADOPTION-METRICS.md), never on the
+    // module resolution.
+    assert.ok(
+      !out.includes('Cannot find module \'googleapis\''),
+      `the CJS fallback must not mask a missing install either; got: ${out.split('\n')[0]}`,
+    )
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true })
+  }
+})
+
+test('buildRunReport still resolves googleapis via NODE_PATH when no local install exists', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync, cpSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { spawnSync } = await import('node:child_process')
+  const { join } = await import('node:path')
+  const sandbox = mkdtempSync(join(tmpdir(), 'ga4-nodepath-'))
+  try {
+    mkdirSync(join(sandbox, 'scripts'), { recursive: true })
+    cpSync(
+      new URL('../collect-adoption-metrics-ga4.mjs', import.meta.url),
+      join(sandbox, 'scripts', 'collect-adoption-metrics-ga4.mjs'),
+    )
+    // No .github/ga4-scripts at all — the manual-run shape where only
+    // NODE_PATH points at an install.
+    const nmDir = join(sandbox, 'nm', 'node_modules', 'googleapis')
+    mkdirSync(nmDir, { recursive: true })
+    writeFileSync(
+      join(nmDir, 'package.json'),
+      JSON.stringify({ name: 'googleapis', version: '0.0.0-stub', main: 'index.js' }),
+    )
+    writeFileSync(
+      join(nmDir, 'index.js'),
+      'module.exports = { google: { auth: { GoogleAuth: class { constructor(o) { this.o = o } } }, analyticsdata: () => ({ properties: { runReport: async () => ({ data: {} }) } } ) } }',
+    )
+    const env = {
+      ...process.env,
+      NODE_PATH: join(sandbox, 'nm', 'node_modules'),
+      GA4_SERVICE_ACCOUNT_KEY: '{"client_email":"t@example.com","private_key":"k"}',
+      GA4_PROPERTY_ID: '123',
+    }
+    const res = spawnSync('node', [join(sandbox, 'scripts', 'collect-adoption-metrics-ga4.mjs')], {
+      encoding: 'utf8',
+      env,
+    })
+    const out = (res.stdout || '') + (res.stderr || '')
+    assert.ok(
+      !out.includes('Cannot find') || out.includes('ADOPTION-METRICS'),
+      `with NODE_PATH set and no local install the loader must still resolve googleapis; got: ${out.split('\n')[0]}`,
+    )
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true })
+  }
+})

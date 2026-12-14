@@ -61,6 +61,10 @@ jobs:
         run: npm ci --ignore-scripts --prefix .github/ga4-scripts
 
       - name: Run GA4 adoption-metrics collector
+        # NODE_PATH is kept for parity with the sibling GA4 workflows, but the
+        # collector no longer depends on it: it is ESM, and the ESM resolver
+        # ignores NODE_PATH (#25837), so the script resolves googleapis
+        # directly from the .github/ga4-scripts install above.
         env:
           NODE_PATH: .github/ga4-scripts/node_modules
           GA4_SERVICE_ACCOUNT_KEY: ${{ secrets.GA4_SERVICE_ACCOUNT_KEY }}
