@@ -1,4 +1,12 @@
 # Merge policy — machine-enforceable rules for PR acceptance
+#
+# STATUS (honest disposition, see README.md): no workflow in this repo
+# consumes this file. The live merge guardrails read
+# .github/scanner-config.yml (enforced by
+# .github/workflows/scanner-merge-guardrails.yml). This file is kept as
+# the human-readable expression of the rules that file encodes; the
+# check names below match the real required checks. If the two ever
+# disagree, scanner-config.yml is what actually runs.
 rules:
   - name: dco-required
     description: All commits must have Signed-off-by trailer
@@ -16,20 +24,26 @@ rules:
     enforcement: blocking
     branch_protection: true
 
+  - name: human-review-required
+    description: Every PR, every tier, requires a human review (lgtm/approved) before merge — no auto-merge (decision #25228)
+    enforcement: blocking
+    tiers: ["tier/0-automatic", "tier/1-lightweight", "tier/2-standard", "tier/3-restricted"]
+
   - name: ci-gate
     description: Build and lint must pass before merge
     enforcement: blocking
-    required_checks: ["build", "lint", "go-test"]
+    # Real check names, matching .github/scanner-config.yml required_checks
+    required_checks: ["build-gate", "Analyze Go", "Lint warning regression check"]
     ignored_checks: ["playwright", "tide"]
     allow_admin_bypass: false
-  
+
   - name: scanner-rate-limit
     description: Scanner merge rate limiting to prevent cascading build breaks
     enforcement: blocking
     bot_users: ["app/kubestellar-hive"]
     max_merges_per_hour: 3
     cooldown_on_build_failure_minutes: 30
-    
+
   - name: scanner-merge-guardrails
     description: Additional safety checks for automated merges
     enforcement: blocking

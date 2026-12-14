@@ -41,7 +41,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/ParetoFrontier.md](components/ParetoFrontier.md) | Component reference for the Performance Explorer / Pareto Frontier (llm-d Benchmarks) dashboard card. |
 | [components/TEMPLATE.md](components/TEMPLATE.md) | Template for writing new component documentation pages. |
 | [components/component-criteria.md](components/component-criteria.md) | Defines the criteria and review checklist for dashboard components. |
-| [change-classification.md](change-classification.md) | Defines risk tiers for console changes to guide autonomous agent operations and governance boundaries. |
+| [change-classification.md](change-classification.md) | Defines risk tiers for console changes and the standing no-auto-merge decision (#25228) governing autonomous agent operations. |
 | [CENTRALIZATION_GUIDE.md](CENTRALIZATION_GUIDE.md) | Patterns for using centralized utilities instead of repeating common code patterns. |
 | [plans/PLUGIN-ARCHITECTURE-RFC.md](plans/PLUGIN-ARCHITECTURE-RFC.md) | RFC defining plugin scope, extension points, security constraints, and phased rollout. |
 | [plans/PLUGIN-V1ALPHA1-MANIFEST-CONTRACT.md](plans/PLUGIN-V1ALPHA1-MANIFEST-CONTRACT.md) | Phase 0 plugin manifest schema: the extension-surface inventory (marketplace presets, dynamic cards, mission packages), the `v1alpha1` field-by-field contract, and the Phase 1 decision points with defaults. |
