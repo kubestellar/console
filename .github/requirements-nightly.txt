@@ -260,9 +260,9 @@ opentelemetry-instrumentation==0.66b2 \
     --hash=sha256:02b094150e53b76f5906d75e628dbb3833bbc6e62fa109b5c7ba0c081865e923 \
     --hash=sha256:fa9ccfdab147a14af8107d19ef0a7b5015675273c5adced7a1fc38f28b42ec4c
 
-opentelemetry-instrumentation-requests==0.66b2 \
-    --hash=sha256:b0ba903a0bd7ebb234c8b32d3d957efc4061ba8571916558dc3f3dcdabb5e5e1 \
-    --hash=sha256:bcfbdc3ff3ec8524044908788f0e7f3c25e219053b496fd9926d75f8d7c7bc96
+opentelemetry-instrumentation-requests==0.67b1 \
+    --hash=sha256:8efcf9c52b5096abc51ee0c60ac7c42afe6dd8f1ba478819c5385d70929c385c \
+    --hash=sha256:a783aa7276bd07ab66da1cbf478052012a2da20f0c9a22b7484ac7f92ac22996
 
 opentelemetry-proto==1.45.2 \
     --hash=sha256:03a7ca1b43f89fd5b965d5975902bb2515c0c86e2428b456836e9a6149c6235a \
