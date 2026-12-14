@@ -1,4 +1,11 @@
-# Merge policy — machine-enforceable rules for PR acceptance
+# Merge policy: governance rules for PR acceptance.
+#
+# Status: descriptive, not machine-enforced. No workflow in this repository
+# consumes this file (the enforced merge guardrails live in
+# .github/scanner-config.yml, read by .github/workflows/scanner-merge-guardrails.yml).
+# These rules record intent for humans and agents reviewing merge behavior.
+# Nothing here authorizes auto-merge: every tier requires a human review
+# (lgtm/approved) per the #25228 ruling.
 rules:
   - name: dco-required
     description: All commits must have Signed-off-by trailer
@@ -19,7 +26,7 @@ rules:
   - name: ci-gate
     description: Build and lint must pass before merge
     enforcement: blocking
-    required_checks: ["build", "lint", "go-test"]
+    required_checks: ["build-gate", "Analyze Go", "Lint warning regression check"]
     ignored_checks: ["playwright", "tide"]
     allow_admin_bypass: false
   

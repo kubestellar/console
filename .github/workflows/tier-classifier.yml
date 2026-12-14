@@ -3,12 +3,14 @@ name: Tier Classifier
 # Labels PRs with exactly one tier/* label based on the set of file paths
 # touched. The tier system is a graduated-autonomy model adapted from the
 # fullsend-ai/fullsend research framework — safe changes (dep bumps, docs,
-# generated files) can move fast; risky changes (workflows, auth, RBAC)
-# need multi-maintainer sign-off.
+# generated files) can move fast through review; risky changes (workflows,
+# auth, RBAC) need a reviewer with the relevant context.
 #
-# This workflow only LABELS — it does not enforce approval rules yet. A
-# follow-up PR will wire up auto-merge for tier/0-automatic once we've
-# validated the classifier against real PRs for a week.
+# This workflow only LABELS; it does not enforce approval rules. There is
+# deliberately no auto-merge for tier/0-automatic: that was proposed and
+# declined on #25228 (merging without a human review is a security posture
+# the project is not taking), so every tier, tier 0 included, requires a
+# human review (lgtm/approved) before merge.
 #
 # Rules live in .github/tier-classifier-rules.yml so they can be tweaked
 # without editing the workflow itself.
@@ -187,10 +189,10 @@ jobs:
                   'tier/3-restricted': 'd93f0b', // red
                 };
                 const descriptions = {
-                  'tier/0-automatic': 'Safe changes (deps, docs, generated) — future auto-merge candidate',
+                  'tier/0-automatic': 'Safe changes (lockfiles, docs, generated): safe to fast-track review, still needs a human review (#25228)',
                   'tier/1-lightweight': 'Single-concern changes, lightweight review',
                   'tier/2-standard': 'Default classification — standard review required',
-                  'tier/3-restricted': 'Touches security-sensitive paths — needs multi-maintainer sign-off',
+                  'tier/3-restricted': 'Touches security-sensitive paths: needs a reviewer with security context',
                 };
                 await github.rest.issues.createLabel({
                   owner: context.repo.owner,
