@@ -8,8 +8,7 @@
 
 import { useCache } from '../../../lib/cache'
 import { useCardLoadingState } from '../CardDataContext'
-import { authFetch } from '../../../lib/api'
-import { FETCH_DEFAULT_TIMEOUT_MS, LOCAL_AGENT_HTTP_URL } from '../../../lib/constants/network'
+import { fetchFromAllClusters } from '../../../lib/cache/fetcherUtils'
 import {
   TRINO_GATEWAY_DEMO_DATA,
   type TrinoGatewayData,
@@ -25,9 +24,9 @@ import {
 
 const CACHE_KEY = 'trino-gateway-status'
 
-const LABEL_TRINO_COORDINATOR = 'app%3Dtrino%2Ccomponent%3Dcoordinator'
-const LABEL_TRINO_WORKER = 'app%3Dtrino%2Ccomponent%3Dworker'
-const LABEL_TRINO_GATEWAY = 'app%3Dtrino-gateway'
+const LABEL_TRINO_COORDINATOR = 'app=trino,component=coordinator'
+const LABEL_TRINO_WORKER = 'app=trino,component=worker'
+const LABEL_TRINO_GATEWAY = 'app=trino-gateway'
 
 const INITIAL_DATA: TrinoGatewayData = {
   detected: false,
@@ -55,16 +54,47 @@ interface BackendPodInfo {
 // Pod fetcher
 // ---------------------------------------------------------------------------
 
-async function fetchPods(url: string): Promise<BackendPodInfo[]> {
+/**
+ * Does a pod's labels satisfy an equality-based `k=v,k2=v2` selector?
+ *
+ * The agent's /pods handler ignores `labelSelector` (it reads only `cluster`
+ * and `namespace`, and lists with empty ListOptions), so the fan-out below
+ * gets every pod in each cluster back and the selector must be applied
+ * client-side - the same shape the karmada (isKarmadaControllerPod) and
+ * cubefs (isCubefsPod) cards use for their pod discovery.
+ */
+function podMatchesSelector(pod: BackendPodInfo, labelSelector: string): boolean {
+  const labels = pod.labels ?? {}
+  for (const requirement of labelSelector.split(',')) {
+    const eq = requirement.indexOf('=')
+    if (eq <= 0) return false
+    const key = requirement.slice(0, eq)
+    const value = requirement.slice(eq + 1)
+    if (labels[key] !== value) return false
+  }
+  return true
+}
+
+/**
+ * Fetch pods with a label selector across every connected cluster (#25828).
+ *
+ * The agent's /pods handler requires a `cluster` parameter and ignores
+ * `labelSelector`, so the old single call (/pods?labelSelector=<sel> with no
+ * cluster) answered 200 with {pods: [], error: "cluster parameter required"},
+ * and the card read that empty list as "not detected" forever. This fetcher
+ * fans out per cluster exactly like the core pods prefetcher does
+ * (useCachedData.ts), passing both the label selector and the cluster, so
+ * each query reaches a real cluster and the card's "pods across all
+ * connected clusters" contract holds. The handler still ignores the
+ * selector, so the results are filtered against it client-side.
+ */
+async function fetchPodsByLabel(labelSelector: string): Promise<BackendPodInfo[]> {
   try {
-    const resp = await authFetch(url, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
-    })
-    if (!resp.ok) return []
-    const body: { pods?: BackendPodInfo[] } = await resp.json()
-    return Array.isArray(body?.pods) ? body.pods : []
+    const pods = await fetchFromAllClusters<BackendPodInfo>('pods', 'pods', { labelSelector })
+    return pods.filter(pod => podMatchesSelector(pod, labelSelector))
   } catch {
+    // Every cluster errored or none are connected yet; the caller's
+    // not-detected branch handles the empty result.
     return []
   }
 }
@@ -192,9 +222,9 @@ function aggregateGateways(
 
 async function fetchTrinoGatewayData(): Promise<TrinoGatewayData> {
   const [coordinators, workers, gatewayPods] = await Promise.all([
-    fetchPods(`${LOCAL_AGENT_HTTP_URL}/pods?labelSelector=${LABEL_TRINO_COORDINATOR}`),
-    fetchPods(`${LOCAL_AGENT_HTTP_URL}/pods?labelSelector=${LABEL_TRINO_WORKER}`),
-    fetchPods(`${LOCAL_AGENT_HTTP_URL}/pods?labelSelector=${LABEL_TRINO_GATEWAY}`),
+    fetchPodsByLabel(LABEL_TRINO_COORDINATOR),
+    fetchPodsByLabel(LABEL_TRINO_WORKER),
+    fetchPodsByLabel(LABEL_TRINO_GATEWAY),
   ])
 
   const detected = coordinators.length > 0 || workers.length > 0 || gatewayPods.length > 0
@@ -266,4 +296,11 @@ export function useTrinoGateway() {
     showEmptyState,
     error: isFailed && !hasAnyData,
   }
+}
+
+// Exported for unit tests (see flux_status __testables for the pattern).
+export const __testables = {
+  fetchPodsByLabel,
+  podMatchesSelector,
+  fetchTrinoGatewayData,
 }

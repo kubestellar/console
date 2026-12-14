@@ -3,7 +3,8 @@ import { useCardLoadingState } from '../CardDataContext'
 import { useDemoMode } from '../../../hooks/useDemoMode'
 import { KEDA_DEMO_DATA, type KedaDemoData, type KedaScaledObject, type KedaTriggerType } from './demoData'
 import { FETCH_DEFAULT_TIMEOUT_MS } from '../../../lib/constants'
-import { authFetch } from '../../../lib/api'
+import { authFetch, isAuthFallbackStatus } from '../../../lib/api'
+import { fetchFromAllClusters } from '../../../lib/cache/fetcherUtils'
 import { LOCAL_AGENT_HTTP_URL } from '../../../lib/constants/network'
 
 export type KedaStatus = KedaDemoData
@@ -74,18 +75,20 @@ function isPodReady(pod: BackendPodInfo): boolean {
 // ---------------------------------------------------------------------------
 
 async function fetchCR(group: string, version: string, resource: string): Promise<CRItem[]> {
-  try {
-    const params = new URLSearchParams({ group, version, resource })
-    const resp = await authFetch(`${LOCAL_AGENT_HTTP_URL}/custom-resources?${params}`, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
-    })
-    if (!resp.ok) return []
-    const body: CRResponse = await resp.json()
-    return body.items ?? []
-  } catch {
-    return []
+  const params = new URLSearchParams({ group, version, resource })
+  const resp = await authFetch(`${LOCAL_AGENT_HTTP_URL}/custom-resources?${params}`, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
+  })
+  if (!resp.ok) {
+    // 401/403 legitimately reads as "no data" (auth); anything else (a 404
+    // from an agent that predates the route, first of all) must surface as
+    // an error state, not an empty "not installed" list (#25828).
+    if (isAuthFallbackStatus(resp.status)) return []
+    throw new Error(`custom-resources ${group}/${version}/${resource} fetch failed with HTTP ${resp.status}`)
   }
+  const body: CRResponse = await resp.json()
+  return body.items ?? []
 }
 
 /** Known KEDA trigger types that map to our union type. */
@@ -157,14 +160,32 @@ function parseScaledObject(item: CRItem): KedaScaledObject {
 // Pod fetcher
 // ---------------------------------------------------------------------------
 
-async function fetchPods(url: string): Promise<BackendPodInfo[]> {
-  const resp = await fetch(url, {
-    headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
-  })
-  if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-  const body: { pods?: BackendPodInfo[] } = await resp.json()
-  return Array.isArray(body?.pods) ? body.pods : []
+/** Selector the KEDA pods query carries (the agent ignores it server-side). */
+const LABEL_KEDA_OPERATOR = 'app.kubernetes.io/part-of=keda-operator'
+
+/**
+ * Fetch pods across every connected cluster (#25828).
+ *
+ * The agent's /pods handler requires a `cluster` parameter and ignores
+ * `labelSelector`, so the old single calls (/pods?labelSelector=... and a
+ * bare /pods, both without cluster) answered 200 with {pods: [], error:
+ * "cluster parameter required"} — and fetchPods saw resp.ok, took the empty
+ * list, and the card rendered "not installed" forever on clusters where
+ * KEDA runs. This fans out per cluster exactly like the core pods
+ * prefetcher (useCachedData.ts), passing both the label selector and each
+ * cluster name. The handler still applies neither, so the results are
+ * filtered client-side by the same isKedaOperatorPod predicate the old
+ * code used.
+ */
+async function fetchPods(params: { labelSelector?: string }): Promise<BackendPodInfo[]> {
+  try {
+    return await fetchFromAllClusters<BackendPodInfo>('pods', 'pods', { ...params })
+  } catch {
+    // Every cluster errored or none are connected yet; the caller's
+    // not-installed branch handles the empty result (same semantics as
+    // trino_gateway's fetchPodsByLabel).
+    return []
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -172,13 +193,13 @@ async function fetchPods(url: string): Promise<BackendPodInfo[]> {
 // ---------------------------------------------------------------------------
 
 async function fetchKedaStatus(): Promise<KedaStatus> {
-  // Step 1: Detect operator pods (label-filtered first, then unfiltered fallback)
-  const labeledPods = await fetchPods(
-    `${LOCAL_AGENT_HTTP_URL}/pods?labelSelector=app.kubernetes.io%2Fpart-of%3Dkeda-operator`,
-  )
+  // Step 1: Detect operator pods (label-filtered first, then unfiltered
+  // fallback), fanned out across every connected cluster since the agent
+  // requires `cluster` and ignores `labelSelector` (#25828).
+  const labeledPods = await fetchPods({ labelSelector: LABEL_KEDA_OPERATOR })
   const kedaPods = labeledPods.length > 0
     ? labeledPods.filter(isKedaOperatorPod)
-    : (await fetchPods(`${LOCAL_AGENT_HTTP_URL}/pods`)).filter(isKedaOperatorPod)
+    : (await fetchPods({})).filter(isKedaOperatorPod)
 
   if (kedaPods.length === 0) {
     return {
@@ -191,7 +212,9 @@ async function fetchKedaStatus(): Promise<KedaStatus> {
   const readyPods = kedaPods.filter(isPodReady).length
   const allReady = readyPods === kedaPods.length
 
-  // Step 2: Fetch ScaledObject and ScaledJob CRDs (best-effort)
+  // Step 2: Fetch ScaledObject and ScaledJob CRDs. A 404 agent throws
+  // inside fetchCR and surfaces as the card's error state, not an
+  // empty list (#25828).
   const [scaledObjectItems, scaledJobItems] = await Promise.all([
     fetchCR('keda.sh', 'v1alpha1', 'scaledobjects'),
     fetchCR('keda.sh', 'v1alpha1', 'scaledjobs'),
@@ -276,4 +299,10 @@ export function useKedaStatus(): UseKedaStatusResult {
     lastRefresh,
     isDemoFallback: effectiveIsDemoData,
   }
+}
+
+// Exported for unit tests (see flux_status __testables for the pattern).
+export const __testables = {
+  fetchCR,
+  fetchPods,
 }
