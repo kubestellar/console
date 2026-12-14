@@ -1,0 +1,1 @@
+Fixing issue #25828 in this worktree: the eight /custom-resources fetchers that read an agent 404 as an empty list (should surface as error state, keeping 401/403 fallback), plus the trino_gateway /pods labelSelector-without-cluster call. Single PR scanner/fix-25828.
