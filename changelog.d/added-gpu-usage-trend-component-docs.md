@@ -1,0 +1,1 @@
+- Added a component reference page for the GPU Usage Trend card (`docs/components/GPUUsageTrend.md`), covering its data sources, persisted localStorage history, three-tier node fallback, time-range selector, stat tiles, and the declarative-config-vs-rendered-chart nuance (#25845).
