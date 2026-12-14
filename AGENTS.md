@@ -28,6 +28,7 @@ If a tool-specific file conflicts with `CLAUDE.md`, `CLAUDE.md` wins.
 - All card data fetching goes through `useCache` / `useCached*` hooks.
 - User-facing strings use `t()` from `react-i18next` — never raw strings.
 - Netlify Functions (`web/netlify/functions/*.mts`) must be updated alongside Go API handlers, since production (console.kubestellar.io) runs on Netlify, not the Go backend.
+- **Changelog fragment — add it in the SAME PR, before pushing.** If your change touches any of `web/src/`, `pkg/`, `cmd/`, `docs/components/`, or `docs/integrations/`, add one `changelog.d/<category>-<slug>.md` file (category one of `added`, `changed`, `fixed`, `improved`, `removed`, `security`; the body is bullets or prose only — no `#`/Markdown section headers). The pre-merge gate (`scripts/check-changelog-fragment.mjs`) fails a PR that touches those paths without a fragment, and the fix is always a one-file commit — so add it up front instead of after a red build. Changes that only touch exempt paths (e.g. `.github/` workflows, `docs/*.md` outside components/integrations) need none. See the Changelog section of `CONTRIBUTING.md` / `docs/RELEASING.md`.
 
 ## Reporting back
 
