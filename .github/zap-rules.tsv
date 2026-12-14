@@ -32,16 +32,18 @@
 10099	OUTOFSCOPE	https://console\.kubestellar\.io/api/github-pipelines.*
 
 # CSP rule 10055: DO NOT blanket-IGNORE (#6321 follow-up to #6318).
-# The two current findings (script-src unsafe-eval + style-src
-# unsafe-inline) are documented exceptions in netlify.toml:148-168,
-# BUT rule 10055 covers EVERY CSP sub-alert, so IGNOREing it would
-# hide future CSP regressions (e.g. accidentally adding 'unsafe-eval'
-# to style-src, dropping object-src 'none', introducing a broad host
-# wildcard). Keep the rule active — the workflow now filters the two
-# specific finding NAMES in its JSON parse step
+# The one current finding (style-src unsafe-inline) is a documented
+# exception in netlify.toml's CSP headers, BUT rule 10055 covers
+# EVERY CSP sub-alert, so IGNOREing it would hide future CSP
+# regressions (e.g. accidentally adding 'unsafe-eval' to script-src,
+# dropping object-src 'none', introducing a broad host wildcard).
+# script-src 'unsafe-eval' left the policy on 2026-06-28 (#19853
+# moved dynamic-cards off `new Function()`), so its name is no
+# longer listed. Keep the rule active — the workflow now filters the
+# specific finding NAME in its JSON parse step
 # (.github/workflows/nightly-dast.yml) rather than silencing the
 # rule here. That preserves visibility for new CSP findings while
-# silencing only the documented exceptions.
+# silencing only the documented exception.
 #
 # The rule is not listed below (no override) so ZAP treats it at its
 # default severity. The workflow filter, not this file, is now the

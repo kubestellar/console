@@ -64,18 +64,20 @@ jobs:
         if: always()
         id: zap-results
         env:
-          # #6321: documented CSP exceptions — intentional 'unsafe-*'
-          # directives that cannot be removed without breaking
-          # load-bearing features (dynamic-cards `new Function()` and
-          # React inline style props). See netlify.toml:148-168 for
+          # #6321: documented CSP exception — the intentional
+          # 'unsafe-inline' directive that cannot be removed without
+          # breaking React inline style props. 'unsafe-eval' was
+          # removed from the policy on 2026-06-28 (#19853, the
+          # dynamic-cards `new Function()` -> blob-URL import move),
+          # so that name can no longer be produced by rule 10055 and
+          # is not listed here; see netlify.toml (CSP headers) for
           # full rationale and compensating controls. This filter is
           # the source of truth for "which CSP alerts are expected";
           # adding to the list requires a PR review. Matching against
-          # the alert `name` field lets us silence ONLY these two
-          # sub-findings while still catching future CSP regressions
+          # the alert `name` field lets us silence ONLY this one
+          # sub-finding while still catching future CSP regressions
           # under the same rule id 10055.
           DOCUMENTED_CSP_EXCEPTIONS: |
-            CSP: script-src unsafe-eval
             CSP: style-src unsafe-inline
           # #15750: GitHub workflow names can legitimately contain SQL verbs
           # (for example, "Select tests from PR context") in the
@@ -138,7 +140,6 @@ jobs:
           # we've excluded a documented exception from the count, we
           # shouldn't render it in the issue body either.
           DOCUMENTED_CSP_EXCEPTIONS: |
-            CSP: script-src unsafe-eval
             CSP: style-src unsafe-inline
           DOCUMENTED_SQL_DISCLOSURE_PATH: /api/github-pipelines
           DOCUMENTED_SQL_DISCLOSURE_EVIDENCE: Select tests from PR context
