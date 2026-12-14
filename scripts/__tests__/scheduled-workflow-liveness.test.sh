@@ -69,6 +69,17 @@
 #      and fails every time is invisible to it by construction, and
 #      six of the seven uncovered workflows landed in the two days
 #      after #25435 closed (Dec 7-8) with nothing failing their PRs.
+#  20. INVERSION (pr-triage-report response shape): the weekly report
+#      workflow's octokit calls must read counts off the destructured
+#      response body (breachPrs.total_count), never off a second .data
+#      hop, and the SLA plan must carry the #25842 crash record while
+#      either state holds. The first scheduled run (49274654849,
+#      2026-12-14) threw TypeError reading total_count off undefined
+#      because the script destructured { data: breachPrs } and then
+#      read breachPrs.data.total_count; the report never posted. The
+#      workflow half needs a workflows-capable lane (PR #25843), so
+#      the double-.data regression guard engages only once the fix is
+#      live, while the crash-record requirement holds in both states.
 #
 # Usage:
 #   bash scripts/__tests__/scheduled-workflow-liveness.test.sh
@@ -839,6 +850,68 @@ else
   else
     fail "script-header unwired-state record" "no workflow references this script, so the script header must say the workflow half needs a workflows-capable lane"
   fi
+fi
+
+
+# --- 20. INVERSION: pr-triage-report's octokit response shape ------------------
+
+# The weekly PR Triage Report's first scheduled run (49274654849,
+# 2026-12-14, the cron slot landed with #25234) crashed with
+# "TypeError: Cannot read properties of undefined (reading
+# 'total_count')" after "Merged PRs in window: 0": the breach-PR
+# search destructured the octokit response as { data: breachPrs } and
+# then read breachPrs.data.total_count - a double .data deref, since
+# breachPrs is already the response body. The workflow never reached
+# the tracking-issue create/comment, so the weekly SLA report
+# produced no artifact at all (a run summary alone scrolls off the
+# Actions page - the very reason the workflow posts a comment).
+# GitHub's own failure monitor filed #25842; the workflow-file half
+# of the fix needs a workflows-capable lane (PR #25843).
+#
+# The race this design avoids: the workflow half and this test half
+# land as separate PRs, and whichever merges first must leave main
+# green. So the crash-record requirement on the SLA plan holds in
+# BOTH states (the plan must name #25842 whether or not the workflow
+# fix has landed yet - a landed-state note that omits the crash
+# claims a healthy weekly report the workflow did not deliver), while
+# the double-.data regression guard engages only once the fix is
+# live: with the fix present, any double deref at any destructured
+# search call site fails, and the fix absent, the guard stays quiet
+# rather than reddening main ahead of #25843.
+TRIAGE_REPORT_YML="${WORKFLOWS_DIR}/pr-triage-report.yml"
+TRIAGE_PLAN="${REPO_ROOT}/docs/plans/PR-TRIAGE-SLA.md"
+
+if grep -q 'breachPrs\.total_count' "$TRIAGE_REPORT_YML" 2>/dev/null; then
+  pass "pr-triage-report breach count reads the destructured body (breachPrs.total_count)"
+  # The same bug shape can be reintroduced at any other search call
+  # site: after { data: VAR } = ...search..., VAR IS the body, so any
+  # later VAR.data read is a latent TypeError.
+  TRIAGE_SEARCH_VARS=$(grep -oE 'const \{ data: [a-zA-Z]+ \} = await github\.rest\.search\.[a-zA-Z]+\(' "$TRIAGE_REPORT_YML" 2>/dev/null | sed -E 's/.*data: ([a-zA-Z]+) \}.*/\1/' | sort -u)
+  TRIAGE_DOUBLE_DATA=0
+  for v in $TRIAGE_SEARCH_VARS; do
+    if grep -qE "\b${v}\.data\b" "$TRIAGE_REPORT_YML" 2>/dev/null; then
+      TRIAGE_DOUBLE_DATA=1
+      fail "pr-triage-report no double-.data deref on \${v}" "the script reads ${v}.data but ${v} is already the destructured response body - remove the extra .data hop (#25842 crash shape)"
+    fi
+  done
+  if [ "$TRIAGE_DOUBLE_DATA" -eq 0 ]; then
+    pass "pr-triage-report: no double-.data deref on any destructured search body"
+  fi
+else
+  # Fix not landed yet (#25843 still open): the regression guard
+  # stays quiet so this half lands green ahead of the workflow half;
+  # the crash record below is what carries the finding until then.
+  pass "pr-triage-report response-shape fix not landed yet (#25843 open): guard waits, crash record carries"
+fi
+
+# The crash record itself is state-neutral (both directions): the SLA
+# plan's landed-state note must name #25842 in either state, so the
+# doc cannot claim a healthy weekly report while the crash is
+# unfixed, and the fix cannot land without its incident record.
+if grep -q '25842' "$TRIAGE_PLAN" 2>/dev/null; then
+  pass "SLA plan carries the #25842 crash record"
+else
+  fail "SLA plan crash record" "docs/plans/PR-TRIAGE-SLA.md carries the workflow's landed-state note but not the #25842 first-run crash - record it there (the note must not describe a healthy weekly report the workflow did not deliver)"
 fi
 
 # ============================================================================

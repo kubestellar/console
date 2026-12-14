@@ -105,6 +105,8 @@ Issue #19256 tracks four Auto-QA items that need this decision path:
 Deliver SLA enforcement through GitHub Actions workflows:
 
 > **Landed state (2026-12-08, #25234):** the first two workflows below are merged and running. The third (`ai-needs-human-triage.yml`, SME routing by concern category) and the Slack/email delivery channels are intentionally not implemented: the report posts to a tracking issue instead of a Discussion or email (no Discussions category or mailing-list integration exists to post to), and notifications ride GitHub's own mention mechanism in the reminder comments. The maintainer ruling on #25234 asked for the tracked metric (the workflows and the report), not the full channel matrix.
+>
+> **First-run crash (2026-12-14, #25842):** the weekly report's first scheduled run (49274654849) threw `TypeError: Cannot read properties of undefined (reading 'total_count')` on a double `.data` deref of the breach-PR search body and posted no report: `breachPrs` is the destructured response body, so `.data` on it is `undefined` and `.total_count` throws before the tracking-issue comment. The one-line fix reads `breachPrs.total_count`, the same depth the script's other two search call sites already use; workflow-file changes need a workflows-capable lane, so the line rides with PR #25843. Case 20 of `scripts/__tests__/scheduled-workflow-liveness.test.sh` pins the response shape from the moment the fix lands, and this crash record in both directions.
 
 ### `pr-sla-monitor.yml` (scheduled daily)
 
