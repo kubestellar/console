@@ -1,6 +1,6 @@
 import { useCache } from '../../../lib/cache'
 import { useCardLoadingState, useCardDemoState } from '../CardDataContext'
-import { authFetch } from '../../../lib/api'
+import { authFetch, isAuthFallbackStatus } from '../../../lib/api'
 import { FETCH_DEFAULT_TIMEOUT_MS, LOCAL_AGENT_HTTP_URL } from '../../../lib/constants/network'
 import {
   KARMADA_DEMO_DATA,
@@ -104,18 +104,20 @@ function isPodReady(pod: BackendPodInfo): boolean {
 // ---------------------------------------------------------------------------
 
 async function fetchCR(group: string, version: string, resource: string): Promise<CRItem[]> {
-  try {
-    const params = new URLSearchParams({ group, version, resource })
-    const resp = await authFetch(`${LOCAL_AGENT_HTTP_URL}/custom-resources?${params}`, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
-    })
-    if (!resp.ok) return []
-    const body: CRResponse = await resp.json()
-    return body.items ?? []
-  } catch {
-    return []
+  const params = new URLSearchParams({ group, version, resource })
+  const resp = await authFetch(`${LOCAL_AGENT_HTTP_URL}/custom-resources?${params}`, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
+  })
+  if (!resp.ok) {
+    // 401/403 legitimately reads as "no data" (auth); anything else (a 404
+    // from an agent that predates the route, first of all) must surface as
+    // an error state, not an empty "not installed" list (#25828).
+    if (isAuthFallbackStatus(resp.status)) return []
+    throw new Error(`custom-resources ${group}/${version}/${resource} fetch failed with HTTP ${resp.status}`)
   }
+  const body: CRResponse = await resp.json()
+  return body.items ?? []
 }
 
 // ---------------------------------------------------------------------------
@@ -242,17 +244,19 @@ function parseResourceBinding(item: CRItem): KarmadaResourceBinding {
 // ---------------------------------------------------------------------------
 
 async function fetchPods(url: string): Promise<BackendPodInfo[]> {
-  try {
-    const resp = await authFetch(url, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
-    })
-    if (!resp.ok) return []
-    const body: { pods?: BackendPodInfo[] } = await resp.json()
-    return Array.isArray(body?.pods) ? body.pods : []
-  } catch {
-    return []
+  const resp = await authFetch(url, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
+  })
+  if (!resp.ok) {
+    // 401/403 legitimately reads as "no data" (auth); anything else (a 404
+    // from an agent that predates the route, first of all) must surface as
+    // an error state, not an empty list (#25828).
+    if (isAuthFallbackStatus(resp.status)) return []
+    throw new Error(`pod fetch failed with HTTP ${resp.status}`)
   }
+  const body: { pods?: BackendPodInfo[] } = await resp.json()
+  return Array.isArray(body?.pods) ? body.pods : []
 }
 
 // ---------------------------------------------------------------------------
@@ -279,7 +283,10 @@ async function fetchKarmadaStatus(): Promise<KarmadaStatus> {
   const readyPods = karmadaPods.filter(isPodReady).length
   const allReady = readyPods === karmadaPods.length
 
-  // Step 2: Fetch Karmada CRDs in parallel (best-effort)
+  // Step 2: Fetch Karmada CRDs in parallel. A non-auth HTTP failure (a 404
+  // from an agent that predates the route, first of all) throws inside
+  // fetchCR and surfaces as the card's error state, not an empty list
+  // (#25828).
   const [clusterItems, propagationItems, bindingItems, clusterPolicyItems, overrideItems] = await Promise.all([
     fetchCR('cluster.karmada.io', 'v1alpha1', 'clusters'),
     fetchCR('policy.karmada.io', 'v1alpha1', 'propagationpolicies'),
@@ -367,4 +374,10 @@ export function useKarmadaStatus(): UseKarmadaStatusResult {
     lastRefresh,
     isDemoFallback: effectiveIsDemoData,
   }
+}
+
+// Exported for unit tests (see flux_status __testables for the pattern).
+export const __testables = {
+  fetchCR,
+  fetchPods,
 }
