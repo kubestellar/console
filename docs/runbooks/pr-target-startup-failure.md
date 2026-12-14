@@ -295,7 +295,11 @@ the regression-tested `scripts/startup-failure-patrol.mjs` (suite:
 `scripts/__tests__/startup-failure-patrol.test.mjs`, wired into
 build-gate), and files or comments on one deduplicated burst-tracking
 issue titled "Workflow failure: pull_request_target startup_failure
-burst" (label `workflow-failure`). The patrol's own
+burst" (label `workflow-failure`). The CLI is a thin dispatch table
+over mode-family modules under `scripts/lib/startup-failure-patrol-modes/`
+(burst / dedup / stuck, issue #25830's entry-script split): a new mode
+lands in its family module and registers in the one `PATROL_MODES`
+array, not in a growing entry switch. The patrol's own
 first scheduled run ([48261073240](https://github.com/kubestellar/console/actions/runs/48261073240),
 2026-12-09 08:13 UTC) failed on exactly this runbook's own page-cap
 contract: the Dec-8..9 window held 1082 in-class runs against the then

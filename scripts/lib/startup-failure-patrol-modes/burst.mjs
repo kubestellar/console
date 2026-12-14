@@ -1,0 +1,524 @@
+/**
+ * startup-failure-patrol-modes/burst.mjs
+ *
+ * The burst family of the patrol CLI's modes (issue #25830, the
+ * entry-script split): `list-runs` (the startup_failure window walk
+ * with its slice-walk completeness contract), `patrol-body` and
+ * `clean-window-body` (the two markdown renderers' CLI wrappers),
+ * and `patrol-summary` (the single-line structured outcome record
+ * plus the step-summary table). Each handler carries the exact body
+ * it had in the entry script's switch arm - moved verbatim, no
+ * behaviour change - behind a `(mode, env, stdout)` signature the
+ * entry's dispatch table calls.
+ *
+ * The page-walk helpers the list-runs arm reads (fetchPage, the
+ * bounded walkPages, the whole-window probe) moved here with the arm
+ * they exist for: they are the burst family's own plumbing, distinct
+ * from the stuck family's bounded id walk (which lives in stuck.mjs
+ * as its own extraction).
+ */
+
+import { execFileSync } from 'node:child_process'
+import { appendFileSync } from 'node:fs'
+import {
+  buildRunsUrl,
+  lookbackCutoff,
+  filterRunsToWindow,
+  filterRunsAfterCutoff,
+  stripPageMarkers,
+  renderPatrolBody,
+  renderCleanWindowBody,
+  buildPatrolSummaryRecord,
+  patrolStatus,
+  stuckQueuedStatus,
+  hasMorePages,
+  pageRunCount,
+  pageWindowTotal,
+  renderRunTsv,
+  parseRunTsv,
+  newestFirstRuns,
+  RUNS_JQ,
+  MAX_BUFFER_BYTES,
+  MAX_PAGES,
+  PATROL_SUMMARY_ROWS,
+  PATROL_ACTION_VOCABULARY,
+  STUCK_ACTION_VOCABULARY,
+  windowSlices,
+  ENUMERATION_ITEM_LIMIT,
+  MAX_SLICES,
+  PER_PAGE,
+} from '../startup-failure-patrol.mjs'
+import { readFileSyncUtf8 } from './stdio.mjs'
+import {
+  requireEnv,
+  lookbackHours,
+  envNow,
+  policyCutoffMs,
+} from './env.mjs'
+
+function fetchPage(ghBin, repository, sinceIso, page, untilIso = null) {
+  const url = buildRunsUrl(repository, sinceIso, page, untilIso)
+  // Server-side --jq projection: the raw runs page for the
+  // 2026-12-04/05 burst exceeded 1 MiB, past execFileSync's 1 MiB
+  // default maxBuffer, which killed list-runs with ENOBUFS on page 1
+  // on exactly the burst day the patrol exists for. RUNS_JQ projects
+  // to the four TSV fields plus the page_runs marker so the child's
+  // stdout stays in kilobytes regardless of window size; the
+  // maxBuffer bound covers the degenerate projected case.
+  return execFileSync(ghBin, ['api', url, '--jq', RUNS_JQ], {
+    encoding: 'utf8',
+    maxBuffer: MAX_BUFFER_BYTES,
+    stdio: ['ignore', 'pipe', 'ignore'],
+  })
+}
+
+/**
+ * Fetches page 1 of the WHOLE window query, bounded at the walk's own
+ * clock, for its total_count marker: the API serves the whole-window
+ * total on any page of the query regardless of the enumeration
+ * ceiling (the total is response metadata, not enumerated items), so
+ * this single call both seeds the sub-ceiling walk (its page-1 output
+ * is reused, not re-fetched) and decides whether the window needs
+ * slicing. The bound at `untilIso` (the walk's NOW, floored to the
+ * second) is what makes the total comparable to the slice walk's sum:
+ * an open-ended `..*` probe would count runs created after NOW - runs
+ * the lookback filter drops and no slice covers - and a live burst
+ * would then look like a permanent slice shortfall (observed live
+ * 2026-12-09: open-ended total 1124 vs bounded 1079, 45 runs created
+ * between NOW and the walk's arrival at the last slice).
+ */
+function fetchWholeWindowPage(ghBin, repository, sinceIso, untilIso) {
+  try {
+    return fetchPage(ghBin, repository, sinceIso, 1, untilIso)
+  } catch (err) {
+    process.stderr.write(
+      `startup-failure-patrol.mjs: list-runs: gh api failed for repo=${repository} page=1: ${err.message}\n`,
+    )
+    process.exit(1)
+  }
+}
+
+/**
+ * Walks up to MAX_PAGES pages of one [since, until] range (until
+ * null = open-ended `..*`), starting from `firstPage` when provided
+ * (the whole-window page 1 already fetched) and stopping on the first
+ * partial page. Returns the per-page TSV, the summed raw count, and
+ * a fatal diagnostic when the page cap is exhausted with no partial
+ * page (the caller exits on it: a capped SLICE or sub-ceiling walk
+ * must never report a truncated range as complete - the #25472
+ * class's page-cap arm, homebrew-tap #905's contract).
+ * @returns {{runLines: string[], fetchedTotal: number, fatalDiagnostic: string|null}}
+ */
+function walkPages(ghBin, repository, sinceIso, untilIso, firstPage) {
+  const runLines = []
+  let fetchedTotal = 0
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    let pageTsv
+    if (page === 1 && firstPage !== null) {
+      pageTsv = firstPage
+    } else {
+      try {
+        pageTsv = fetchPage(ghBin, repository, sinceIso, page, untilIso)
+      } catch (err) {
+        process.stderr.write(
+          `startup-failure-patrol.mjs: list-runs: gh api failed for repo=${repository} page=${page}: ${err.message}\n`,
+        )
+        process.exit(1)
+      }
+    }
+    runLines.push(pageTsv)
+    // Raw runs collected so far, summed per page (pageRunCount is the
+    // current page's raw count, BEFORE the event filter): this is the
+    // number the verification compares against the API's total_count,
+    // so it must count every fetched page exactly once.
+    fetchedTotal += pageRunCount(pageTsv)
+    if (!hasMorePages(pageRunCount(pageTsv))) break
+    if (page === MAX_PAGES) {
+      // Cap-exhausted walk of this range: fatal, with the numbers the
+      // contract names (the slice walk re-tries with more slices; a
+      // sub-ceiling walk has no retry left, so the diagnostic names
+      // MAX_PAGES).
+      return {
+        runLines,
+        fetchedTotal,
+        fatalDiagnostic:
+          `startup-failure-patrol.mjs: list-runs: page cap exhausted for repo=${repository} range=${sinceIso}..${untilIso ?? '*'}: fetched ${fetchedTotal} runs in ${MAX_PAGES} full pages; raise MAX_PAGES (currently ${MAX_PAGES} pages x ${PER_PAGE} runs) so the patrol reports the whole window - the burst class's oldest runs, which establish burst duration, are the ones a cap drops first (#846's page-ceiling class, one tier up; tap #905's contract)\n`,
+      }
+    }
+  }
+  return { runLines, fetchedTotal, fatalDiagnostic: null }
+}
+
+
+/**
+ * The `list-runs` mode handler: the startup_failure window walk.
+ * @param {string} mode - the invoked mode name
+ * @param {object} env
+ * @param {object} stdout
+ * @returns {number} exit status
+ */
+export function runListRuns(mode, env, stdout) {
+  const repository = requireEnv('REPOSITORY', env)
+  const ghBin = env.GH || 'gh'
+  const hours = lookbackHours(env)
+  const now = envNow(env)
+  const sinceIso = lookbackCutoff(hours, now)
+  // ── The slice walk ────────────────────────────────────────────
+  // The Actions API stops ENUMERATING a status+created-filtered
+  // runs query after 1000 matched items: page 11 of per_page=100
+  // returns total_count 0 / empty workflow_runs while the window
+  // holds more (verified live on the 2026-12-09 window of 1082).
+  // The whole-window total_count stays servable (it is response
+  // metadata, not enumerated items), so the walk is: query the
+  // whole window first (open-ended `..*`, one page) to learn its
+  // total; when the total exceeds the enumeration limit, re-walk
+  // the window as disjoint one-second-offset time slices (each
+  // slice gets its own enumeration budget - the same shape
+  // scripts/build-accm-history.mjs uses against GitHub Search's
+  // 1000-result cap) and verify the slices' fetched sum against
+  // the whole-window total before reporting. A mismatch stays
+  // fatal (the #25472 class: never report a truncated window as
+  // complete); slices are doubled (up to MAX_SLICES) while a
+  // mismatch persists, and an exhausted slice count fails the
+  // mode loudly. The whole-window probe and every slice are bounded
+  // at the walk's own clock (NOW floored to the second): an
+  // open-ended `..*` probe would count runs created after NOW -
+  // runs the lookback filter drops and no slice covers - and a
+  // live burst would read as a permanent slice shortfall.
+  const untilIso = new Date(Math.floor(now.getTime() / 1000) * 1000)
+    .toISOString()
+    .replace(/\.\d{3}Z$/, 'Z')
+  const openPage = fetchWholeWindowPage(ghBin, repository, sinceIso, untilIso)
+  const windowTotal = pageWindowTotal(openPage)
+  if (windowTotal === null) {
+    process.stderr.write(
+      `startup-failure-patrol.mjs: list-runs: the API response carried no window total to verify against for repo=${repository} since ${sinceIso}; verify the window total by hand - a walk without its total cannot prove completeness (#846's page-ceiling class, one tier up; tap #905's contract)\n`,
+    )
+    process.exit(1)
+}
+let runLines = []
+let fetchedTotal = 0
+if (windowTotal <= ENUMERATION_ITEM_LIMIT) {
+  // Sub-ceiling window: the bounded page walk covers it; the
+  // page-1 output is already in hand.
+  const walked = walkPages(ghBin, repository, sinceIso, untilIso, openPage)
+  runLines = walked.runLines
+  fetchedTotal = walked.fetchedTotal
+} else {
+  // Over-ceiling window: slice it. Slice counts double from 2
+  // until the fetched sum covers the whole-window total or
+  // MAX_SLICES is exhausted; each slice walks up to MAX_PAGES
+  // pages of PER_PAGE runs.
+  let slices = 2
+  for (;;) {
+    const pairs = windowSlices(sinceIso, slices, now)
+    let sliceFetched = 0
+    const sliceLines = []
+    for (const [sliceSince, sliceUntil] of pairs) {
+      const walked = walkPages(ghBin, repository, sliceSince, sliceUntil, null)
+      sliceLines.push(...walked.runLines)
+      sliceFetched += walked.fetchedTotal
+      if (walked.fatalDiagnostic !== null) {
+        process.stderr.write(walked.fatalDiagnostic)
+        process.exit(1)
+      }
+    }
+    if (sliceFetched >= windowTotal) {
+      runLines = sliceLines
+      fetchedTotal = sliceFetched
+      break
+    }
+    if (slices >= MAX_SLICES) {
+      process.stderr.write(
+        `startup-failure-patrol.mjs: list-runs: slice walk exhausted for repo=${repository}: the API reports ${windowTotal} startup_failure runs since ${sinceIso} but ${slices} slices fetched only ${sliceFetched}; the burst exceeds what the slice walk can enumerate - narrow LOOKBACK_HOURS or raise MAX_SLICES (currently ${MAX_SLICES} slices x ${MAX_PAGES} pages x ${PER_PAGE} runs) so the patrol reports the whole window (#846's page-ceiling class, one tier up; tap #905's contract)\n`,
+      )
+      process.exit(1)
+    }
+    slices *= 2
+  }
+}
+// Final verification: whatever path was walked, the fetched raw
+// total must cover the whole-window total (fetched can exceed it
+// when a slice boundary lands mid-page on runs the lookback
+// filter later drops; it can never be under it on a complete
+// walk).
+if (fetchedTotal < windowTotal) {
+  process.stderr.write(
+    `startup-failure-patrol.mjs: list-runs: walk truncated the window for repo=${repository}: the API reports ${windowTotal} startup_failure runs since ${sinceIso} but the walk fetched only ${fetchedTotal}; a capped walk must not report a truncated window as complete (#846's page-ceiling class, one tier up; tap #905's contract)\n`,
+  )
+  process.exit(1)
+}
+// The pagination markers are bookkeeping between fetchPage and
+// this point; the list-runs contract is TSV-only (the workflow
+// counts lines and pipes the output into patrol-body, neither of
+// which can consume a marker line).
+//
+// newestFirstRuns before the write: (a) the slice walk
+// concatenates its slices oldest-slice-first (each slice's own
+// pages are newest-first within it), and the contract downstream
+// - the workflow's grep -c . line count and the body renderer's
+// drop-oldest byte budget - assumes globally newest-first; (b) a
+// slice boundary landing mid-page serves the same run in two
+// slices, so the raw concatenated stream can carry a run twice
+// and overstate the window (the fetch-side verification tolerates
+// fetched > total for exactly this reason; the report must not).
+//
+// filterRunsAfterCutoff after the window filter: a run created
+// before the repository's pull_request_target policy existed is
+// settled history, not current evidence, even when it falls inside
+// the 26-hour lookback. Filtering it out here makes the workflow's
+// run_count-based gate carry the "at least one post-policy
+// startup_failure before filing" rule with no extra wiring: a
+// window holding only pre-policy runs reads as a clean window
+// (run_count 0), so it resolves a tracker instead of re-filing a
+// settled burst (the 2026-12-10 re-filing).
+const cutoffMs = policyCutoffMs(ghBin, repository, env)
+stdout.write(
+  renderRunTsv(
+    newestFirstRuns(
+      parseRunTsv(
+        filterRunsAfterCutoff(
+          filterRunsToWindow(stripPageMarkers(runLines.join('')), hours, now),
+          cutoffMs,
+        ),
+      ),
+    ),
+  ),
+)
+return 0}
+
+/**
+ * The `patrol-body` mode handler: renders the burst issue/comment
+ * body from the TSV on stdin.
+ * @param {string} mode
+ * @param {object} env
+ * @param {object} stdout
+ * @returns {number}
+ */
+export function runPatrolBody(mode, env, stdout) {
+  const repository = requireEnv('REPOSITORY', env)
+  const hours = lookbackHours(env)
+  const now = env.NOW
+    ? envNow(env).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC')
+    : new Date().toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC')
+  const tsv = readFileSyncUtf8()
+  stdout.write(
+    renderPatrolBody({
+      repository,
+      tsv,
+      lookbackHours: hours,
+      now,
+      patrolRunUrl: env.PATROL_RUN_URL || '',
+    }),
+  )
+  return 0}
+
+  /**
+   * The `clean-window-body` mode handler: renders the resolution
+   * comment body a clean window posts on the open burst tracker.
+   * @param {string} mode
+   * @param {object} env
+   * @param {object} stdout
+   * @returns {number}
+   */
+export function runCleanWindowBody(mode, env, stdout) {
+  const repository = requireEnv('REPOSITORY', env)
+  const hours = lookbackHours(env)
+  const now = env.NOW
+    ? envNow(env).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC')
+    : new Date().toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC')
+  stdout.write(
+    renderCleanWindowBody({
+      repository,
+      lookbackHours: hours,
+      now,
+      patrolRunUrl: env.PATROL_RUN_URL || '',
+    }),
+  )
+  return 0}
+
+  /**
+   * The `patrol-summary` mode handler: emits the single-line structured
+   * outcome record plus the step-summary table, after validating every
+   * bound leg's vocabulary and pair coherence.
+   * @param {string} mode
+   * @param {object} env
+   * @param {object} stdout
+   * @returns {number}
+   */
+export function runPatrolSummary(mode, env, stdout) {
+  const repository = requireEnv('REPOSITORY', env)
+  const status = requireEnv('PATROL_STATUS', env)
+  const runCount = requireEnv('RUN_COUNT', env)
+  const hours = lookbackHours(env)
+  // Validate the caller's status against the vocabulary the record
+  // documents, so a typo in the workflow's env wiring fails the
+  // step instead of emitting a record nothing can interpret.
+  const normalized = patrolStatus(status === 'pass' ? 0 : status === 'burst' ? 1 : 'unknown')
+  if (normalized !== status) {
+    process.stderr.write(
+      `startup-failure-patrol.mjs: invalid PATROL_STATUS '${status}' (expected pass|burst|query_error)\n`,
+    )
+    process.exit(1)
+}
+// The stuck-queued legs (issue #25720's wiring half, #25732):
+// STUCK_STATUS and STUCK_RUN_COUNT come from the "Check for
+// stuck queued runs" step. Both are optional so a caller that
+// measures no stuck window (a sibling port, a by-hand run)
+// still gets a record - with unknown legs, never clean ones.
+// A bound STUCK_STATUS is validated against stuckQueuedStatus's
+// vocabulary for the same reason PATROL_STATUS is: a typo in the
+// env wiring fails the step instead of emitting a record
+// nothing can interpret.
+const stuckStatus = env.STUCK_STATUS === undefined || env.STUCK_STATUS === '' ? 'unknown' : env.STUCK_STATUS
+const stuckRunCount = env.STUCK_RUN_COUNT === undefined || env.STUCK_RUN_COUNT === '' ? 'unknown' : env.STUCK_RUN_COUNT
+if (stuckStatus !== 'unknown') {
+  const normalizedStuck = stuckQueuedStatus(stuckStatus === 'clean' ? 0 : stuckStatus === 'stuck' ? 1 : 'unknown')
+  if (normalizedStuck !== stuckStatus) {
+    process.stderr.write(
+      `startup-failure-patrol.mjs: invalid STUCK_STATUS '${stuckStatus}' (expected clean|stuck|query_error)\n`,
+    )
+    process.exit(1)
+  }
+  // A bound status carries a count bound to the same vocabulary:
+  // clean pairs with 0, stuck with a positive integer, and
+  // query_error with the literal unknown - anything else is a
+  // broken binding, not a measurement.
+  const normalizedCount = stuckQueuedStatus(stuckRunCount)
+  if (normalizedCount !== stuckStatus) {
+    process.stderr.write(
+      `startup-failure-patrol.mjs: STUCK_RUN_COUNT '${stuckRunCount}' does not match STUCK_STATUS '${stuckStatus}' (expected ${stuckStatus === 'clean' ? '0' : stuckStatus === 'stuck' ? 'a positive integer' : 'unknown'})\n`,
+    )
+    process.exit(1)
+  }
+} else if (stuckRunCount !== 'unknown') {
+  // The mirror of the bound-status check (kb #4189's class, the
+  // guard-shape gap its A/B review caught): a bound count with
+  // an unknown status is just as incoherent - the count is the
+  // measurement the status summarizes, so a numeric count with
+  // no status word is a broken binding (the workflow writes
+  // both lines from one capture, and a by-hand run binding only
+  // STUCK_RUN_COUNT has the measurement without its verdict).
+  // The unknown/unknown pair stays the absent measurement.
+  process.stderr.write(
+    `startup-failure-patrol.mjs: STUCK_RUN_COUNT '${stuckRunCount}' is bound while STUCK_STATUS is '${stuckStatus}' (a measured count requires its status word; bind both or neither)\n`,
+  )
+  process.exit(1)
+}
+// The burst arm's action leg: what the workflow's burst-arm
+// steps did about the window PATROL_STATUS measured. Validated
+// against its vocabulary for the same reason PATROL_STATUS is
+// (a typo in the env wiring fails the step instead of emitting
+// a record nothing can interpret), and cross-checked against
+// the status the same burst arm measured: the pair is the
+// record's one-line story of the run ("what happened" and
+// "what was done about it"), so a filing action on a pass, or
+// a did-nothing on a burst, is a broken binding, not a
+// measurement. A query_error status keeps any in-vocabulary
+// action (the arm that measured a dead query may still have
+// filed on the partial window it saw); an unknown action is
+// the absent-measurement default and pairs with any status.
+const patrolAction = env.PATROL_ACTION === undefined || env.PATROL_ACTION === '' ? 'unknown' : env.PATROL_ACTION
+if (!PATROL_ACTION_VOCABULARY.includes(patrolAction)) {
+  process.stderr.write(
+    `startup-failure-patrol.mjs: invalid PATROL_ACTION '${patrolAction}' (expected ${PATROL_ACTION_VOCABULARY.join('|')})\n`,
+  )
+  process.exit(1)
+}
+if (status === 'burst' && patrolAction !== 'issue' && patrolAction !== 'comment' && patrolAction !== 'unknown') {
+  process.stderr.write(
+    `startup-failure-patrol.mjs: a burst PATROL_STATUS requires a filing PATROL_ACTION, not '${patrolAction}' (got a ${patrolAction === 'none' ? 'measured did-nothing' : 'clean-window resolution'} action on a detected burst window)\n`,
+  )
+  process.exit(1)
+}
+if (status === 'pass' && patrolAction === 'issue') {
+  process.stderr.write(
+    `startup-failure-patrol.mjs: a pass PATROL_STATUS cannot carry the filing PATROL_ACTION '${patrolAction}' (a clean window only reaches the arm that filed nothing; clean_window is the tracker-resolution action)\n`,
+  )
+  process.exit(1)
+}
+// The stuck arm's action leg (issue #25766): the burst arm's
+// steps are the only ones that write PATROL_ACTION, so a run
+// that detected stuck runs and filed or commented on the stuck
+// tracker recorded action "none" - the run's own filing was
+// invisible in the one grep-able outcome line. STUCK_ACTION
+// names what the stuck arm's own branch did, and is validated
+// against its vocabulary for the same reason STUCK_STATUS is:
+// a typo in the workflow's env wiring fails the step instead
+// of emitting a record nothing can interpret. Unset or empty
+// means no stuck action was bound in this run's wiring, and
+// the record carries "unknown" - never "none" - so an absent
+// binding cannot read as a measured did-nothing (the same
+// absent-measurement polarity the other stuck legs carry).
+const stuckAction = env.STUCK_ACTION === undefined || env.STUCK_ACTION === '' ? 'unknown' : env.STUCK_ACTION
+if (stuckAction !== 'unknown') {
+  if (!STUCK_ACTION_VOCABULARY.includes(stuckAction)) {
+    process.stderr.write(
+      `startup-failure-patrol.mjs: invalid STUCK_ACTION '${stuckAction}' (expected ${STUCK_ACTION_VOCABULARY.join('|')})\n`,
+    )
+    process.exit(1)
+  }
+}
+// The status/action pair coherence (the fleet's fourth
+// instance of the class mcp #1573's review caught, kb #4189
+// flagged, and docs #7938 pinned; console is the sibling that
+// landed the action leg without the pair check): the workflow
+// writes stuck_action on the exit path its own measurement
+// selected, so a measured stuck_status pins what its arm's
+// action leg may say - a clean window only reaches the arm
+// that filed nothing (none), the sweep that cleared it
+// (cancel_clean) or no binding at all (unknown), a stuck
+// window always reaches a filing or sweeping arm (never none:
+// the arm that measured a stuck window and recorded doing
+// nothing is the invisible-action shape the stuck_action leg
+// exists to prevent), and a dead query exits before any write
+// so its action stays the literal unknown. An unknown status
+// keeps any in-vocabulary action, the same one-sided rule the
+// count checks carry.
+if (stuckStatus === 'clean' && stuckAction !== 'none' && stuckAction !== 'cancel_clean' && stuckAction !== 'unknown') {
+  process.stderr.write(
+    `startup-failure-patrol.mjs: a clean STUCK_STATUS requires STUCK_ACTION none, cancel_clean or unknown (got '${stuckAction}'; a clean window only reaches the arm that filed nothing)\n`,
+  )
+  process.exit(1)
+}
+if (stuckStatus === 'stuck' && stuckAction === 'none') {
+  process.stderr.write(
+    `startup-failure-patrol.mjs: a stuck STUCK_STATUS requires a filing or sweeping STUCK_ACTION, not none (got '${stuckAction}'; the arm that measured a stuck window and did nothing is the shape this record exists to prevent)\n`,
+  )
+  process.exit(1)
+}
+if (stuckStatus === 'query_error' && stuckAction !== 'unknown') {
+  process.stderr.write(
+    `startup-failure-patrol.mjs: a query_error STUCK_STATUS requires the STUCK_ACTION literal unknown (got '${stuckAction}'; a dead stuck query exits before any action write)\n`,
+  )
+  process.exit(1)
+}
+const record = buildPatrolSummaryRecord({
+  status,
+  runCount,
+  lookbackHours: hours,
+  action: patrolAction,
+  stuckStatus,
+  stuckRunCount,
+  stuckAction,
+})
+stdout.write(`PATROL_SUMMARY: ${JSON.stringify(record)}\n`)
+if (env.GITHUB_STEP_SUMMARY) {
+  const rows = PATROL_SUMMARY_ROWS.map(
+    ([key, label]) => `| ${label} | ${record[key]} |`,
+  ).join('\n')
+  appendFileSync(env.GITHUB_STEP_SUMMARY, `### Startup Failure Patrol\n\n| Field | Value |\n|-------|-------|\n${rows}\n\n`)
+}
+// A query_error (or an unexpected status value) must not read as
+// a passing patrol: the record is emitted first (so the failure
+// is still grep-able), then the exit status carries it to the
+// job conclusion for an if: always() step. The stuck legs carry
+// the same rule: a stuck query_error reds this step even though
+// the stuck step that measured it already red it (the summary
+// step runs if: always(), so it is the step that can wash the
+// red out), while a stuck detection (the patrol detecting its
+// class) is an incident marker, not a patrol failure - the
+// alarm exit belongs to the stuck step that filed the tracker.
+if (status !== 'pass' && status !== 'burst') return 1
+if (stuckStatus === 'query_error') return 1
+return 0}
