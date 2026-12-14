@@ -32,7 +32,7 @@ jobs:
   # Build job - runs once and caches artifacts
   build:
     name: Build Frontend
-    runs-on: ubuntu-latest
+    runs-on: console-playwright-large
     timeout-minutes: 15
     defaults:
       run:
@@ -68,7 +68,7 @@ jobs:
   test:
     name: Test (chromium, shard ${{ matrix.shard }})
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: console-playwright-large
     # Selector/ARIA drift has kept this suite chronically red on the default
     # branch (see #22897). Until the full suite is refreshed against the
     # current UI, don't let known drift failures block/redden main. PRs still
@@ -138,7 +138,7 @@ jobs:
     name: Merge Test Reports
     needs: test
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: console-playwright-large
     timeout-minutes: 10
     permissions:
       pull-requests: write # post test-result comment on PR
@@ -272,7 +272,7 @@ jobs:
   accessibility:
     name: Accessibility Tests
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: console-playwright-large
     timeout-minutes: 15
     defaults:
       run:
