@@ -26,7 +26,7 @@ vi.mock('../../../../lib/cache/fetcherUtils', () => ({
 }))
 
 vi.mock('../../CardDataContext', () => ({
-  useCardLoadingState: (args: Record<string, unknown>) => ({ showSkeleton: false, showEmptyState: false }),
+  useCardLoadingState: (_args: Record<string, unknown>) => ({ showSkeleton: false, showEmptyState: false }),
 }))
 
 import { __testables } from '../useTrinoGateway'
