@@ -22,7 +22,7 @@ The loop runs faster than humans can intervene, making main unstable and blockin
 
 #### `merge-policy.yaml`
 Declarative merge policy with enforced rules:
-- `ci-gate`: Build, lint, and go-test must pass (no admin bypass)
+- `ci-gate`: `build-gate`, `Analyze Go`, and `Lint warning regression check` must pass (no admin bypass)
 - `scanner-rate-limit`: Max 3 merges per hour
 - `scanner-merge-guardrails`: Require green base branch, prevent merge loops
 
@@ -55,13 +55,15 @@ Navigate to: **Settings → Branches → Branch protection rules → `main`**
 - ☑ Require status checks to pass before merging
 - ☑ Require branches to be up to date before merging
 - Required checks:
-  - `build`
-  - `go-test`
-  - `lint`
+  - `build-gate`
+  - `Analyze Go`
+  - `Lint warning regression check`
+
+  (These match `required_checks` in `.github/scanner-config.yml`. Branch protection may list additional required checks; the names above are the ones the guardrail config enforces.)
 
 **Additional Settings:**
 - ☑ Require a pull request before merging
-- ☐ Require approvals: 0 (for now — scanner PRs are auto-merge)
+- ☐ Require approvals: 0 (for now; scanner PRs follow the same human-review path as every other PR per #25228, and the historical note here about scanner auto-merges no longer applies)
 - ☑ Do not allow bypassing the above settings
   - **CRITICAL**: This prevents `--admin` bypass
   
@@ -94,7 +96,7 @@ Navigate to: **Settings → Branches → Branch protection rules → `main`**
            │
            ▼
 ┌─────────────────────┐
-│ CI checks run       │◄─ build, lint, go-test
+│ CI checks run       │◄─ build-gate, Analyze Go, lint
 └──────────┬──────────┘
            │
            ▼
@@ -102,14 +104,17 @@ Navigate to: **Settings → Branches → Branch protection rules → `main`**
 │ Guardrails check:   │
 │ • Circuit breaker?  │◄─ Is main green?
 │ • Rate limit OK?    │◄─ <3 merges/hour?
-│ • All checks pass?  │◄─ build+lint+go-test = ✅
+│ • All checks pass?  │◄─ build-gate + Analyze Go + lint = ✅
 │ • Base branch OK?   │◄─ main is green?
 └──────────┬──────────┘
            │ ALL PASS
            ▼
-┌─────────────────────┐
-│ PR auto-merges      │
-└─────────────────────┘
+┌──────────────────────┐
+│ PR is merge-ready    │
+│ (human review per    │
+│ #25228 still gates   │
+│ the merge)           │
+└──────────────────────┘
 ```
 
 ### Circuit Breaker Flow (Main Branch Broken)
@@ -281,7 +286,7 @@ emergency:
 
 1. ☐ Configure branch protection rules on `main` (see above)
 2. ☐ Set `enforce_admins: true` to prevent `--admin` bypass
-3. ☐ Add required status checks: `build`, `lint`, `go-test`
+3. ☐ Add required status checks: `build-gate`, `Analyze Go`, `Lint warning regression check` (the same names `required_checks` lists in `.github/scanner-config.yml`)
 
 ### Short-Term (1-2 Weeks)
 
