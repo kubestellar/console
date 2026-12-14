@@ -1,6 +1,7 @@
 import { useCache } from '../../../lib/cache'
 import { useCardLoadingState, useCardDemoState } from '../CardDataContext'
 import { authFetch, isAuthFallbackStatus } from '../../../lib/api'
+import { fetchFromAllClusters } from '../../../lib/cache/fetcherUtils'
 import { FETCH_DEFAULT_TIMEOUT_MS, LOCAL_AGENT_HTTP_URL } from '../../../lib/constants/network'
 import {
   KARMADA_DEMO_DATA,
@@ -243,20 +244,35 @@ function parseResourceBinding(item: CRItem): KarmadaResourceBinding {
 // Pod fetcher
 // ---------------------------------------------------------------------------
 
-async function fetchPods(url: string): Promise<BackendPodInfo[]> {
-  const resp = await authFetch(url, {
-    headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
-  })
-  if (!resp.ok) {
-    // 401/403 legitimately reads as "no data" (auth); anything else (a 404
-    // from an agent that predates the route, first of all) must surface as
-    // an error state, not an empty list (#25828).
-    if (isAuthFallbackStatus(resp.status)) return []
-    throw new Error(`pod fetch failed with HTTP ${resp.status}`)
+/** Selector the Karmada pods query carries (the agent ignores it server-side). */
+const LABEL_KARMADA = 'app.kubernetes.io/name=karmada'
+
+/** Namespace Karmada's control plane is conventionally installed into. */
+const NAMESPACE_KARMADA_SYSTEM = 'karmada-system'
+
+/**
+ * Fetch pods across every connected cluster (#25828).
+ *
+ * The agent's /pods handler requires a `cluster` parameter and ignores
+ * `labelSelector`, so the old single calls (/pods?labelSelector=... and
+ * /pods?namespace=karmada-system, both without cluster) answered 200 with
+ * {pods: [], error: "cluster parameter required"} — and fetchPods saw
+ * resp.ok, took the empty list, and the card rendered "not installed"
+ * forever on clusters where Karmada runs. This fans out per cluster
+ * exactly like the core pods prefetcher (useCachedData.ts), passing both
+ * the label selector/namespace and each cluster name. The handler still
+ * applies neither, so the results are filtered client-side by the same
+ * isKarmadaControllerPod predicate the old code used.
+ */
+async function fetchPods(params: { labelSelector?: string; namespace?: string }): Promise<BackendPodInfo[]> {
+  try {
+    return await fetchFromAllClusters<BackendPodInfo>('pods', 'pods', { ...params })
+  } catch {
+    // Every cluster errored or none are connected yet; the caller's
+    // not-installed branch handles the empty result (same semantics as
+    // trino_gateway's fetchPodsByLabel).
+    return []
   }
-  const body: { pods?: BackendPodInfo[] } = await resp.json()
-  return Array.isArray(body?.pods) ? body.pods : []
 }
 
 // ---------------------------------------------------------------------------
@@ -264,13 +280,14 @@ async function fetchPods(url: string): Promise<BackendPodInfo[]> {
 // ---------------------------------------------------------------------------
 
 async function fetchKarmadaStatus(): Promise<KarmadaStatus> {
-  // Step 1: Detect Karmada controller pods via label selector, fallback to all pods
-  const labeledPods = await fetchPods(
-    `${LOCAL_AGENT_HTTP_URL}/pods?labelSelector=app.kubernetes.io%2Fname%3Dkarmada`,
-  )
+  // Step 1: Detect Karmada controller pods via label selector, fallback to
+  // the karmada-system namespace — both fanned out across every connected
+  // cluster, since the agent requires `cluster` and applies neither
+  // `labelSelector` nor any namespace hint client-agnostically (#25828).
+  const labeledPods = await fetchPods({ labelSelector: LABEL_KARMADA })
   const karmadaPods = labeledPods.length > 0
     ? labeledPods.filter(isKarmadaControllerPod)
-    : (await fetchPods(`${LOCAL_AGENT_HTTP_URL}/pods?namespace=karmada-system`)).filter(isKarmadaControllerPod)
+    : (await fetchPods({ namespace: NAMESPACE_KARMADA_SYSTEM })).filter(isKarmadaControllerPod)
 
   if (karmadaPods.length === 0) {
     return {

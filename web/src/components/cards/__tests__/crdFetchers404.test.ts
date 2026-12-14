@@ -1,6 +1,8 @@
 /**
  * 404-differentiation rule for the eight /custom-resources card fetchers
- * (#25828, split from #25816 guardrail 2).
+ * (#25828, split from #25816 guardrail 2). The rule applies to all eight
+ * fetchers in the codebase; this suite pins seven of them (openfeature is
+ * excluded, see below).
  *
  * A 404 from the kc-agent means "the deployed agent predates this route",
  * not "the CRD is not installed". Before #25828 every one of the eight
@@ -9,12 +11,12 @@
  * cache recorded a success and the card rendered its "not installed" empty
  * state forever on clusters where the software runs.
  *
- * Seven of the eight are pinned here. openfeature_status's fetcher lives in
- * useOpenFeatureStatus.ts, a file knip baselines as unused pending the #25539
- * removal decision (the live card reads /api/openfeature/status through
- * fetchJson, whose NOT_INSTALLED_STATUSES already treats 404 as
- * not-installed): importing it from a test would count as usage and un-dead
- * the file against that recorded disposition, so it stays out.
+ * openfeature_status's fetcher lives in useOpenFeatureStatus.ts, a file knip
+ * baselines as unused pending the #25539 removal decision (the live card
+ * reads /api/openfeature/status through fetchJson, whose
+ * NOT_INSTALLED_STATUSES already treats 404 as not-installed): importing it
+ * from a test would count as usage and un-dead the file against that
+ * recorded disposition, so it stays out and the count below is seven.
  *
  * The rule under test, shared with useNetworkStats.ts:
  *   401/403 -> empty list (auth fallback, useCache falls back to demo data)
@@ -143,25 +145,16 @@ describe('card /custom-resources fetchers 404 rule (#25828)', () => {
   }
 })
 
-describe('karmada_status fetchPods 404 rule (#25828)', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
-
-  it('throws on a 404, never an empty list', async () => {
-    mockResponse(false, 404)
-
-    await expect(
-      karmada.fetchPods('http://127.0.0.1:8585/pods'),
-    ).rejects.toThrow(/HTTP 404/)
-  })
-
-  it('returns an empty list on 401 (auth fallback)', async () => {
-    mockResponse(false, 401)
-
-    await expect(
-      karmada.fetchPods('http://127.0.0.1:8585/pods'),
-    ).resolves.toEqual([])
+describe('karmada_status pod fetcher error rule (#25828)', () => {
+  // The card's pod discovery now fans out through fetchFromAllClusters
+  // (pinned in podDiscoveryFanout.test.ts), so its own error rule lives
+  // here only as the /custom-resources rule's companion: the direct
+  // agent-URL fetcher this suite used to pin was removed with the old
+  // cluster-less call shape. The fan-out's own all-clusters-failed
+  // semantics (resolve empty, not a card error) are the trino_gateway
+  // shape and are pinned in that file.
+  it('is covered by the fan-out suite, not a direct agent call', () => {
+    expect(typeof karmada.fetchPods).toBe('function')
   })
 })
 
