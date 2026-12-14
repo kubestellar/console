@@ -4,6 +4,7 @@ import { useDemoMode } from '../../../hooks/useDemoMode'
 import { KEDA_DEMO_DATA, type KedaDemoData, type KedaScaledObject, type KedaTriggerType } from './demoData'
 import { FETCH_DEFAULT_TIMEOUT_MS } from '../../../lib/constants'
 import { authFetch, isAuthFallbackStatus } from '../../../lib/api'
+import { fetchFromAllClusters } from '../../../lib/cache/fetcherUtils'
 import { LOCAL_AGENT_HTTP_URL } from '../../../lib/constants/network'
 
 export type KedaStatus = KedaDemoData
@@ -159,14 +160,32 @@ function parseScaledObject(item: CRItem): KedaScaledObject {
 // Pod fetcher
 // ---------------------------------------------------------------------------
 
-async function fetchPods(url: string): Promise<BackendPodInfo[]> {
-  const resp = await fetch(url, {
-    headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
-  })
-  if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-  const body: { pods?: BackendPodInfo[] } = await resp.json()
-  return Array.isArray(body?.pods) ? body.pods : []
+/** Selector the KEDA pods query carries (the agent ignores it server-side). */
+const LABEL_KEDA_OPERATOR = 'app.kubernetes.io/part-of=keda-operator'
+
+/**
+ * Fetch pods across every connected cluster (#25828).
+ *
+ * The agent's /pods handler requires a `cluster` parameter and ignores
+ * `labelSelector`, so the old single calls (/pods?labelSelector=... and a
+ * bare /pods, both without cluster) answered 200 with {pods: [], error:
+ * "cluster parameter required"} — and fetchPods saw resp.ok, took the empty
+ * list, and the card rendered "not installed" forever on clusters where
+ * KEDA runs. This fans out per cluster exactly like the core pods
+ * prefetcher (useCachedData.ts), passing both the label selector and each
+ * cluster name. The handler still applies neither, so the results are
+ * filtered client-side by the same isKedaOperatorPod predicate the old
+ * code used.
+ */
+async function fetchPods(params: { labelSelector?: string }): Promise<BackendPodInfo[]> {
+  try {
+    return await fetchFromAllClusters<BackendPodInfo>('pods', 'pods', { ...params })
+  } catch {
+    // Every cluster errored or none are connected yet; the caller's
+    // not-installed branch handles the empty result (same semantics as
+    // trino_gateway's fetchPodsByLabel).
+    return []
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -174,13 +193,13 @@ async function fetchPods(url: string): Promise<BackendPodInfo[]> {
 // ---------------------------------------------------------------------------
 
 async function fetchKedaStatus(): Promise<KedaStatus> {
-  // Step 1: Detect operator pods (label-filtered first, then unfiltered fallback)
-  const labeledPods = await fetchPods(
-    `${LOCAL_AGENT_HTTP_URL}/pods?labelSelector=app.kubernetes.io%2Fpart-of%3Dkeda-operator`,
-  )
+  // Step 1: Detect operator pods (label-filtered first, then unfiltered
+  // fallback), fanned out across every connected cluster since the agent
+  // requires `cluster` and ignores `labelSelector` (#25828).
+  const labeledPods = await fetchPods({ labelSelector: LABEL_KEDA_OPERATOR })
   const kedaPods = labeledPods.length > 0
     ? labeledPods.filter(isKedaOperatorPod)
-    : (await fetchPods(`${LOCAL_AGENT_HTTP_URL}/pods`)).filter(isKedaOperatorPod)
+    : (await fetchPods({})).filter(isKedaOperatorPod)
 
   if (kedaPods.length === 0) {
     return {
@@ -285,4 +304,5 @@ export function useKedaStatus(): UseKedaStatusResult {
 // Exported for unit tests (see flux_status __testables for the pattern).
 export const __testables = {
   fetchCR,
+  fetchPods,
 }
