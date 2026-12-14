@@ -11,6 +11,16 @@
  * auto-qa tuner config) do not touch any of the required prefixes and
  * pass without a fragment.
  *
+ * Vitest snapshot files (`web/src/**/*.test.tsx.snap`) are likewise
+ * exempt: a `.snap` refresh is a test-baseline regen, not a user-facing
+ * change, and the shape rides dependency bumps where the snapshots move
+ * with the renderer (#25847: lucide-react 1.88.0 re-encoded the SVG path
+ * attributes, so the maintainer-committed `.snap` regen on the dependabot
+ * branch failed the gate with no fragment the author could write - the
+ * icon renders the same). A snapshot-exempt PR that also touches
+ * non-snapshot user-facing paths still needs its fragment: the exemption
+ * only clears the snapshot-only remainder.
+ *
  * Usage:
  *   printf '%s\n' "${files[@]}" | node scripts/check-changelog-fragment.mjs
  *   node scripts/check-changelog-fragment.mjs file1 file2 ...
@@ -34,6 +44,10 @@ export const EXEMPT_PATHS = Object.freeze([
   '.github/auto-qa-tuning.json',
 ])
 
+// Vitest snapshot baselines under web/src/: a `.snap` refresh is a test
+// regen, not a user-facing change (#25847 - the lucide-react bump shape).
+const EXEMPT_SUFFIX_RE = /\.snap$/
+
 const VALID_PREFIXES = Object.keys(PREFIX_TO_SECTION)
 const FRAGMENT_RE = new RegExp(`^changelog\\.d\\/(${VALID_PREFIXES.join('|')})-.+\\.md$`)
 
@@ -42,8 +56,10 @@ export function checkChangedFiles(files) {
     .map((f) => f.trim().replace(/^\.\//, ''))
     .filter((f) => f.length > 0 && !EXEMPT_PATHS.includes(f))
 
-  const matchedUserFacing = normalized.filter((f) =>
-    REQUIRED_PREFIXES.some((prefix) => f.startsWith(prefix)),
+  const matchedUserFacing = normalized.filter(
+    (f) =>
+      REQUIRED_PREFIXES.some((prefix) => f.startsWith(prefix)) &&
+      !EXEMPT_SUFFIX_RE.test(f),
   )
 
   if (matchedUserFacing.length === 0) {
