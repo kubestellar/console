@@ -152,6 +152,7 @@ console-live-macos-canary.yml:Console Live macOS Canary:12:12
 stale.yml:Stale Issues:24:36
 cleanup-screenshots.yml:Cleanup Old Screenshots:24:36
 card-standard-nightly.yml:Card Loading Standard:24:36
+changelog-fragment-fold.yml:Changelog Fragment Fold:24:36
 ui-ux-standard.yml:UI/UX Standards:24:36
 auto-qa-tuner.yml:Auto-QA Tuner:24:36
 kb-nightly-validation.yml:KB Nightly Validation:24:36

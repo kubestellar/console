@@ -57,6 +57,7 @@ on:
       - "PR Triage Report"
       - "Adoption Metrics GA4 Refresh"
       - "Issue Labels Allowlist Refresh"
+      - "Changelog Fragment Fold"
       - "Scheduled Workflow Liveness"
       - "Stellar GA Criterion 1 Verify"
     types:

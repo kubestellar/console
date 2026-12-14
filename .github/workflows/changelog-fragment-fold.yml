@@ -1,0 +1,68 @@
+name: Changelog Fragment Fold
+
+# Daily fold of changelog.d/ fragments into CHANGELOG.md's [Unreleased]
+# section (the accumulating half of the fold discipline docs/RELEASING.md
+# "Changelog" documents). Until this workflow existed, every fold was a
+# manually-opened PR (11 fold motions in the 7 days to Dec 13), each
+# racing the Sunday 08:00 UTC weekly tag; the v0.4.2 tag lost that race
+# by 4m38s (#25805). The assembler is deterministic and idempotent; the
+# promotion to a version heading stays a deliberate pre-tag act.
+#
+# Contract (pinned by scripts/__tests__/assemble-changelog.test.mjs):
+#   - folds every fragment in changelog.d/ into [Unreleased], deleting
+#     the consumed files (re-run after a partial fold is safe: exact
+#     duplicate bullets are skipped);
+#   - a malformed fragment (empty, unrecognized prefix, intra-file
+#     section headers - the #25771 guard) fails the run naming the file;
+#   - zero fragments = no-op exit 0, nothing committed.
+#
+# The cron is offset from the 08:0x patrol/release cluster so the fold
+# lands well before any tag window and never contends the same minute.
+
+on:
+  schedule:
+    - cron: '43 6 * * *' # Daily 06:43 UTC (offset from patrol 08:13, release 05:00/08:00)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (fold preview, no commit)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write # commit the folded CHANGELOG.md and consumed changelog.d/
+
+concurrency:
+  group: changelog-fragment-fold
+  cancel-in-progress: false
+
+jobs:
+  fold:
+    if: github.repository == 'kubestellar/console'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Fold fragments into [Unreleased]
+        run: node scripts/assemble-changelog.mjs ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      - name: Commit the fold
+        if: ${{ !inputs.dry_run }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md changelog.d/
+          if git diff --cached --quiet; then
+            echo "No fragments to fold: nothing to commit"
+          else
+            git commit -s -m "docs(changelog): fold the day's fragments into [Unreleased] (scheduled)"
+            git push
+          fi
