@@ -1,0 +1,1 @@
+- Fixed: the GPU Namespace Allocations header reads "across 1 namespace" (not "across 1 n") when exactly one namespace is allocated; the `gpusAcrossNamespaces_one` singular form was truncated in all nine locales (#25813).
