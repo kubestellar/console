@@ -16,8 +16,9 @@
 #  - Otherwise → tier/2-standard (the default, no special handling).
 #
 # Tweak these patterns to tune what counts as "safe" or "sensitive." Keep
-# tier/0 narrow — mistakes here let unsafe changes skip review once
-# auto-merge is wired up in a follow-up PR.
+# tier/0 narrow: a too-broad tier/0 tells reviewers a change is safe to
+# fast-track when it is not. No tier is ever merged without a human review:
+# tier/0 auto-merge was declined on #25228.
 
 tier/0-automatic:
   # Lock files maintained by tooling — but see note below about go.mod
