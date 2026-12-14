@@ -1,0 +1,1 @@
+Changed the adoption-metrics cadence-status note to record the public-API collector's real hand-run history (twice, both folded into unrelated PR sessions) and its automation tracker (#25749), and extended the doc-honesty suite with the public arm's gap-class guard: the note's no-trigger claim and the workflow that invokes the collector must agree in both directions.
