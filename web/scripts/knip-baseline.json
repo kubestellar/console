@@ -1,5 +1,5 @@
 {
-  "count": 34,
+  "count": 35,
   "findings": [
     {
       "finding": "file:src/components/agent/index.ts",
@@ -35,6 +35,10 @@
     },
     {
       "finding": "file:src/components/cards/llmd/shared/PremiumGauge.tsx",
+      "reason": "unused since its landing/refactor \u2014 no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
+    },
+    {
+      "finding": "file:src/components/cards/openfeature_status/useOpenFeatureStatus.ts",
       "reason": "unused since its landing/refactor \u2014 no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
     },
     {

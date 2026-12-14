@@ -55,6 +55,27 @@ interface BackendPodInfo {
 // ---------------------------------------------------------------------------
 
 /**
+ * Does a pod's labels satisfy an equality-based `k=v,k2=v2` selector?
+ *
+ * The agent's /pods handler ignores `labelSelector` (it reads only `cluster`
+ * and `namespace`, and lists with empty ListOptions), so the fan-out below
+ * gets every pod in each cluster back and the selector must be applied
+ * client-side - the same shape the karmada (isKarmadaControllerPod) and
+ * cubefs (isCubefsPod) cards use for their pod discovery.
+ */
+function podMatchesSelector(pod: BackendPodInfo, labelSelector: string): boolean {
+  const labels = pod.labels ?? {}
+  for (const requirement of labelSelector.split(',')) {
+    const eq = requirement.indexOf('=')
+    if (eq <= 0) return false
+    const key = requirement.slice(0, eq)
+    const value = requirement.slice(eq + 1)
+    if (labels[key] !== value) return false
+  }
+  return true
+}
+
+/**
  * Fetch pods with a label selector across every connected cluster (#25828).
  *
  * The agent's /pods handler requires a `cluster` parameter and ignores
@@ -64,11 +85,13 @@ interface BackendPodInfo {
  * fans out per cluster exactly like the core pods prefetcher does
  * (useCachedData.ts), passing both the label selector and the cluster, so
  * each query reaches a real cluster and the card's "pods across all
- * connected clusters" contract holds.
+ * connected clusters" contract holds. The handler still ignores the
+ * selector, so the results are filtered against it client-side.
  */
 async function fetchPodsByLabel(labelSelector: string): Promise<BackendPodInfo[]> {
   try {
-    return await fetchFromAllClusters<BackendPodInfo>('pods', 'pods', { labelSelector })
+    const pods = await fetchFromAllClusters<BackendPodInfo>('pods', 'pods', { labelSelector })
+    return pods.filter(pod => podMatchesSelector(pod, labelSelector))
   } catch {
     // Every cluster errored or none are connected yet; the caller's
     // not-detected branch handles the empty result.
@@ -278,5 +301,6 @@ export function useTrinoGateway() {
 // Exported for unit tests (see flux_status __testables for the pattern).
 export const __testables = {
   fetchPodsByLabel,
+  podMatchesSelector,
   fetchTrinoGatewayData,
 }

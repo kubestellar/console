@@ -9,9 +9,12 @@
  * forever, even on clusters where Trino runs.
  *
  * The fix routes pod discovery through fetchFromAllClusters, which queries
- * each cluster with both the label selector and the cluster name. These
- * tests pin that the fan-out carries the label selector and that pods found
- * on a connected cluster make the card report detected: true.
+ * each cluster with both the label selector and the cluster name. The
+ * agent's handler still ignores the selector, so the results are filtered
+ * against it client-side (the karmada/cubefs isPod pattern); without that
+ * filter any pod in any cluster would read as a Trino coordinator, worker
+ * or gateway. These tests pin the fan-out shape, the client-side filter,
+ * and that pods passing both make the card report detected: true.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
@@ -40,6 +43,17 @@ const trinoCoordinatorPod = {
   labels: { app: 'trino', component: 'coordinator' },
 }
 
+// A pod the agent returns for every /pods list (its handler ignores the
+// selector); it must never count toward Trino detection.
+const unrelatedPod = {
+  name: 'nginx-7d9f8b6c5-abcde',
+  namespace: 'default',
+  status: 'Running',
+  ready: '1/1',
+  cluster: 'prod',
+  labels: { app: 'nginx' },
+}
+
 describe('useTrinoGateway pod fan-out (#25828)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -59,11 +73,11 @@ describe('useTrinoGateway pod fan-out (#25828)', () => {
   it('pods matching the label on a connected cluster read as detected, not "not detected"', async () => {
     mockFetchFromAllClusters.mockImplementation(
       async (_endpoint: string, _resultKey: string, params: Record<string, string>) => {
-        // The agent would have answered this shape only when a cluster
-        // parameter was present; the old call got {pods: [], error: ...}.
-        expect(params.cluster).toBeUndefined()
+        // The agent ignores the selector server-side, so the fan-out returns
+        // every pod in the cluster; only pods whose labels satisfy the
+        // selector count, exactly as the karmada/cubefs cards filter theirs.
         if (params.labelSelector === 'app=trino,component=coordinator') {
-          return [trinoCoordinatorPod]
+          return [trinoCoordinatorPod, unrelatedPod]
         }
         return []
       },
@@ -75,6 +89,22 @@ describe('useTrinoGateway pod fan-out (#25828)', () => {
     expect(data.trinoClusters).toHaveLength(1)
     expect(data.trinoClusters[0].cluster).toBe('prod')
     expect(data.trinoClusters[0].coordinatorReady).toBe(true)
+    // The unrelated pod must not have been counted as a coordinator.
+    expect(data.trinoClusters[0].workerCount).toBe(0)
+  })
+
+  it('pods that fail the selector are filtered out, so an unrelated-only cluster reads as not detected', async () => {
+    // The agent's handler ignores labelSelector entirely (it lists with
+    // empty ListOptions), so the fan-out can return every pod in the
+    // cluster. Without the client-side filter, any pod anywhere would read
+    // as a Trino coordinator/worker/gateway - the false-detection bug.
+    mockFetchFromAllClusters.mockResolvedValue([unrelatedPod])
+
+    const data = await __testables.fetchTrinoGatewayData()
+
+    expect(data.detected).toBe(false)
+    expect(data.trinoClusters).toHaveLength(0)
+    expect(data.gateways).toHaveLength(0)
   })
 
   it('an all-cluster failure resolves empty and reads as not detected, not a card error', async () => {
