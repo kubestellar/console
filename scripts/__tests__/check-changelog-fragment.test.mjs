@@ -63,6 +63,27 @@ test('passes without a fragment for exempt chore and workflow-only changes', () 
   assert.equal(checkChangedFiles(['scripts/assemble-changelog.mjs']).ok, true)
 })
 
+test('passes when web/src snapshot baselines are the only user-facing touch (#25847 shape)', () => {
+  const res = checkChangedFiles([
+    'web/package.json',
+    'web/package-lock.json',
+    'web/src/components/cards/__snapshots__/DrasiTopology.test.tsx.snap',
+    'web/src/components/cards/__snapshots__/EPPHealth.test.tsx.snap',
+    'web/src/components/cards/__snapshots__/Kubectl.test.tsx.snap',
+  ])
+  assert.equal(res.ok, true)
+  assert.deepEqual(res.matchedUserFacing, [])
+})
+
+test('snapshot refresh alone under web/src does not satisfy a fragment owed by other user-facing files', () => {
+  const res = checkChangedFiles([
+    'web/src/components/cards/GPUNamespaceAllocations.tsx',
+    'web/src/components/cards/__snapshots__/Kubectl.test.tsx.snap',
+  ])
+  assert.equal(res.ok, false)
+  assert.deepEqual(res.matchedUserFacing, ['web/src/components/cards/GPUNamespaceAllocations.tsx'])
+})
+
 test('CLI exits 1 on stdin without fragment and 0 with fragment', () => {
   let code = 0
   let stderr = ''
