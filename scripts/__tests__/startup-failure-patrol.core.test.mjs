@@ -1354,3 +1354,123 @@ test('split modules: the dependency graph is acyclic (DEFAULT_TRACKER_LABEL live
   const mod = await import('../lib/startup-failure-patrol.mjs')
   assert.equal(mod.DEFAULT_TRACKER_LABEL, 'workflow-failure')
 })
+
+// ── 16. the #25830 entry-script split: the mode list is data, the entry is a
+// dispatch table, and the stuck family's page-walk exists once ────────────────
+
+test('the mode list exists exactly once: PATROL_MODES backs the dispatch table and the diagnostic (issue #25830)', async () => {
+  // Before the split the eight mode names lived in three lockstep sites
+  // (the header doc block, and the two unknown-mode error strings), so
+  // every mode landing edited all three - the lockstep tax the entry
+  // hotspot finding measured (9 commits in 3 days, 4 lanes). The split
+  // makes the list data in one module; this pin holds it there in both
+  // directions: the entry's dispatch table must key exactly the
+  // PATROL_MODES set (a handler nothing dispatches to, or a mode with
+  // no handler, is the split regrown by hand), and no other module may
+  // restate the full pipe-delimited list (the drift a new mode landing
+  // would reintroduce if it edited a string copy instead of the array).
+  const { PATROL_MODES, patrolModesList } = await import(
+    '../lib/startup-failure-patrol-modes/modes.mjs'
+  )
+  assert.ok(Array.isArray(PATROL_MODES) && PATROL_MODES.length === 8)
+  assert.equal(
+    patrolModesList(),
+    'list-runs|patrol-body|clean-window-body|patrol-summary|select-tracker|stuck-queued-count|stuck-queued-cancel|stuck-queued-residue-count',
+    'the render order is the historical diagnostic order',
+  )
+  // The entry is a dispatch table over exactly that set.
+  const entry = readFileSync(join(REPO_ROOT, 'scripts', 'startup-failure-patrol.mjs'), 'utf8')
+  const handlerKeys = [...entry.matchAll(/^  '([a-z-]+)': run[A-Z]\w+/gm)].map((m) => m[1])
+  assert.deepEqual(
+    [...handlerKeys].sort(),
+    [...PATROL_MODES].sort(),
+    'the dispatch table keys and PATROL_MODES must agree exactly: a mode landing must add both its array entry and its handler in the same change (and vice versa)',
+  )
+  // The unknown-mode diagnostic renders from the same list, not a
+  // restated string.
+  assert.match(entry, /unknown mode '\$\{mode\}' \(expected \$\{patrolModesList\(\)\}\)/)
+  // No other source file restates the full pipe-delimited list (the
+  // lockstep drift shape). The header doc block names each mode in
+  // prose (one per line, as `node scripts/startup-failure-patrol.mjs
+  // <mode>` usage lines), which is documentation, not the list.
+  const glob = await import('node:fs')
+  const libDir2 = join(REPO_ROOT, 'scripts', 'lib')
+  const modesDir = join(libDir2, 'startup-failure-patrol-modes')
+  const patrolSources = [
+    ...['startup-failure-patrol.mjs', 'startup-failure-patrol-bodies.mjs', 'startup-failure-patrol-constants.mjs', 'startup-failure-patrol-pages.mjs', 'startup-failure-patrol-windows.mjs'].map((f) => join(libDir2, f)),
+    ...['burst.mjs', 'dedup.mjs', 'env.mjs', 'modes.mjs', 'stdio.mjs', 'stuck.mjs'].map((f) => join(modesDir, f)),
+  ]
+  const listString = patrolModesList()
+  for (const file of patrolSources) {
+    const src = glob.readFileSync(file, 'utf8')
+    assert.ok(
+      !src.includes(listString),
+      `${file} restates the full pipe-delimited mode list: the list lives once in startup-failure-patrol-modes/modes.mjs (PATROL_MODES) - a new mode edits the array, not a copy`,
+    )
+  }
+})
+
+test('the entry is a dispatch table over mode-family modules, not a switch (issue #25830)', async () => {
+  // The hotspot the finding measured was one 8-arm switch with ~800
+  // lines of dispatch body in the entry file. The split's Done
+  // condition: the entry holds a dispatch table and the arm bodies
+  // live in scripts/lib/startup-failure-patrol-modes/ - one module
+  // per mode family (burst, dedup, stuck), the family seams the arms
+  // already followed. This pin holds the shape: the entry must not
+  // grow a switch back, and each family module must stay present and
+  // non-trivial.
+  const entry = readFileSync(join(REPO_ROOT, 'scripts', 'startup-failure-patrol.mjs'), 'utf8')
+  assert.ok(!/switch \(mode\)/.test(entry), 'the entry must stay a dispatch table; a switch is the hotspot shape regrowing')
+  const modesDir = join(REPO_ROOT, 'scripts', 'lib', 'startup-failure-patrol-modes')
+  const families = {
+    'burst.mjs': ['runListRuns', 'runPatrolBody', 'runCleanWindowBody', 'runPatrolSummary'],
+    'dedup.mjs': ['runSelectTracker'],
+    'stuck.mjs': ['runStuckQueuedCount', 'runStuckQueuedCancel', 'runStuckQueuedResidueCount'],
+  }
+  const entrySource = entry
+  for (const [file, handlers] of Object.entries(families)) {
+    const src = readFileSync(join(modesDir, file), 'utf8')
+    for (const handler of handlers) {
+      assert.match(src, new RegExp(`export function ${handler}\\(`), `${file} must export ${handler}`)
+      assert.ok(
+        entrySource.includes(handler),
+        `the dispatch table must reference ${handler} (from ${file})`,
+      )
+    }
+  }
+  // main() keeps its signature and the direct-run contract (the
+  // suites and the #25697/#25766 recorded-state pins call it).
+  const mod = await import('../../scripts/startup-failure-patrol.mjs'.replace('../../scripts/', '../'))
+  assert.equal(typeof mod.main, 'function')
+})
+
+test('the stuck family page-walk exists once: the sweep and the re-measure share listStuckRunIds (issue #25830)', async () => {
+  // The #25830 finding's duplication leg: the bounded id page-walk was
+  // pasted twice (stuck-queued-cancel and stuck-queued-residue-count),
+  // near-identical (only the mode name in the diagnostic differed) and
+  // invisible to the jscpd gate (which covers only pkg/ and cmd/). The
+  // split extracts it once; this pin holds the extraction so neither
+  // arm can regrow its own copy - the sweep and the re-measure must
+  // read the same window through the same walk, or the detector, the
+  // remedy and the re-measure can disagree about which runs are stuck
+  // (the exact disagreement issue #25756 fixed by pinning the window).
+  const modesDir = join(REPO_ROOT, 'scripts', 'lib', 'startup-failure-patrol-modes')
+  const stuck = readFileSync(join(modesDir, 'stuck.mjs'), 'utf8')
+  // the shared walk exists, is module-private (the family's own seam,
+  // not a new public API), and both arms call it
+  assert.match(stuck, /function listStuckRunIds\(\{ ghBin, repository, beforeIso, maxPages, mode \}\)/)
+  assert.equal(
+    (stuck.match(/const runIds = listStuckRunIds\(/g) ?? []).length,
+    2,
+    'exactly two call sites: the sweep and the re-measure',
+  )
+  // the pasted shape is gone: no arm builds its own runs?status=queued
+  // URL outside the shared walk
+  assert.equal(
+    (stuck.match(/status=queued&created=\*\.\./g) ?? []).length,
+    1,
+    'the queued-window URL is built in exactly one place (the shared walk); a second build site is the duplication regrown',
+  )
+  // and the walk's own bound (per_page + page cap) is the shared one
+  assert.ok(stuck.includes('per_page=${PER_PAGE}&page=${page}'), 'the shared walk keeps the bounded page shape')
+})
