@@ -41,7 +41,7 @@ vi.mock('../../../lib/cache', () => ({
 }))
 
 vi.mock('../../CardDataContext', () => ({
-  useCardLoadingState: (args: Record<string, unknown>) => ({ showSkeleton: false, showEmptyState: false }),
+  useCardLoadingState: (_args: Record<string, unknown>) => ({ showSkeleton: false, showEmptyState: false }),
   useCardDemoState: () => ({ shouldUseDemoData: false }),
 }))
 
