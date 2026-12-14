@@ -9,11 +9,18 @@
  * cache recorded a success and the card rendered its "not installed" empty
  * state forever on clusters where the software runs.
  *
+ * Seven of the eight are pinned here. openfeature_status's fetcher lives in
+ * useOpenFeatureStatus.ts, a file knip baselines as unused pending the #25539
+ * removal decision (the live card reads /api/openfeature/status through
+ * fetchJson, whose NOT_INSTALLED_STATUSES already treats 404 as
+ * not-installed): importing it from a test would count as usage and un-dead
+ * the file against that recorded disposition, so it stays out.
+ *
  * The rule under test, shared with useNetworkStats.ts:
  *   401/403 -> empty list (auth fallback, useCache falls back to demo data)
  *   404/5xx -> throws (the card's 3-strike CardFailureBanner error path)
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const mockAuthFetch = vi.fn()
 
@@ -51,7 +58,6 @@ import { __testables as keda } from '../keda_status/useKedaStatus'
 import { __testables as knative } from '../knative_status/useKnativeStatus'
 import { __testables as cubefs } from '../cubefs_status/useCubefsStatus'
 import { __testables as fluid } from '../fluid_status/useFluidStatus'
-import { __testables as openfeature } from '../openfeature_status/useOpenFeatureStatus'
 import { __testables as openkruise } from '../openkruise_status/useOpenKruiseStatus'
 
 interface FetcherPair {
@@ -66,7 +72,6 @@ const CARD_FETCHERS: FetcherPair[] = [
   { name: 'knative_status', fetchCR: knative.fetchCR },
   { name: 'cubefs_status', fetchCR: cubefs.fetchCR },
   { name: 'fluid_status', fetchCR: fluid.fetchCR },
-  { name: 'openfeature_status', fetchCR: openfeature.fetchCR },
   { name: 'openkruise_status', fetchCR: openkruise.fetchCR },
 ]
 
@@ -84,7 +89,7 @@ describe('card /custom-resources fetchers 404 rule (#25828)', () => {
   })
 
   it('every card has its fetcher under test', () => {
-    expect(CARD_FETCHERS).toHaveLength(8)
+    expect(CARD_FETCHERS).toHaveLength(7)
     for (const card of CARD_FETCHERS) {
       expect(typeof card.fetchCR).toBe('function')
     }
@@ -157,5 +162,55 @@ describe('karmada_status fetchPods 404 rule (#25828)', () => {
     await expect(
       karmada.fetchPods('http://127.0.0.1:8585/pods'),
     ).resolves.toEqual([])
+  })
+})
+
+describe('cubefs_status volume fetch call site (#25828)', () => {
+  // fetchCubefsStatus reads pods with plain fetch (not authFetch), so mock
+  // both: fetch answers the pod lists, authFetch answers the volume
+  // /custom-resources call. The call site must not swallow the throw the
+  // fetcher now raises for a 404 agent - the exact regression this guards.
+  // A CubeFS pod is required so the fetcher passes its not-installed early
+  // return and reaches the volume step.
+  const cubefsPodResponse = (): Response => ({
+    ok: true,
+    json: async () => ({
+      pods: [{
+        name: 'cubefs-master-0',
+        namespace: 'cubefs',
+        status: 'Running',
+        ready: '1/1',
+        labels: { app: 'cubefs' },
+      }],
+    }),
+  } as unknown as Response)
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(cubefsPodResponse()))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('propagates a 404 volume fetch as a rejection, not an empty volume list', async () => {
+    mockResponse(false, 404)
+
+    await expect(
+      cubefs.fetchCubefsStatus(),
+    ).rejects.toThrow(/HTTP 404/)
+  })
+
+  it('returns volumes on success once CubeFS pods exist', async () => {
+    mockAuthFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ items: [] }),
+    })
+
+    const status = await cubefs.fetchCubefsStatus()
+    expect(status.health).toBe('healthy')
+    expect(status.volumes).toEqual([])
   })
 })

@@ -271,9 +271,8 @@ async function fetchCubefsStatus(): Promise<CubefsStatus> {
 
   // Step 3: Fetch volume CRDs. A 404 agent no longer reads as "no
   // volumes": fetchCR throws and the card shows its error state (#25828);
-  // only the auth fallback still resolves empty here.
+  // only the auth fallback still resolves empty inside fetchCR itself.
   const volumeItems = await fetchCR('cubefs.io', 'v1alpha1', 'volumes')
-    .catch(() => [] as CRItem[])
   const volumes = (volumeItems || []).map(parseVolume)
 
   // Step 4: Determine health
@@ -372,4 +371,5 @@ export function useCubefsStatus(): UseCubefsStatusResult {
 // Exported for unit tests (see flux_status __testables for the pattern).
 export const __testables = {
   fetchCR,
+  fetchCubefsStatus,
 }
