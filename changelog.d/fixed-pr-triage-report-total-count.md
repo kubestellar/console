@@ -1,0 +1,1 @@
+- Fixed the weekly PR Triage Report workflow crashing on its first scheduled run: the breach-PR search read `breachPrs.data.total_count` one level too deep (octokit's `data` already is the search result), so the weekly SLA report never posted. It now reads `breachPrs.total_count`, matching the two other search call sites in the same script.
