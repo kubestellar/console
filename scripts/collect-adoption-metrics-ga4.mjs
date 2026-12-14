@@ -57,7 +57,8 @@
  *   GA4_PROPERTY_ID          GA4 property ID for console.kubestellar.io
  */
 
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
@@ -821,6 +822,34 @@ function showHelpAndExit() {
   process.exit(0)
 }
 
+/**
+ * Load the googleapis client from the shared GA4 dependency install.
+ *
+ * `.github/ga4-scripts/` is where every GA4 workflow installs googleapis
+ * (this script's adoption-metrics-ga4.yml, plus ga4-error-monitor.yml and
+ * ga4-mobile-monitor.yml). The sibling monitors run inside
+ * actions/github-script, whose CommonJS `require` honours NODE_PATH — so
+ * `NODE_PATH: .github/ga4-scripts/node_modules` was enough for them. This
+ * script is ESM (`await import`), and the ESM resolver ignores NODE_PATH
+ * entirely, which is why the first scheduled run failed with
+ * "Cannot find package 'googleapis'" (#25837). Resolving through a
+ * `createRequire` anchored at the ga4-scripts package.json finds the
+ * install directly (no NODE_PATH needed); the plain fallback keeps the
+ * NODE_PATH environment working for anyone running the script by hand
+ * with only that set.
+ */
+function loadGoogleapis() {
+  const ga4DepsDir = join(REPO_ROOT, '.github', 'ga4-scripts')
+  if (existsSync(join(ga4DepsDir, 'package.json'))) {
+    try {
+      return createRequire(join(ga4DepsDir, 'package.json'))('googleapis')
+    } catch {
+      // Install missing or incomplete — fall through to the NODE_PATH path.
+    }
+  }
+  return createRequire(import.meta.url)('googleapis')
+}
+
 /** Build the googleapis runReport callable from the service-account key. */
 async function buildRunReport() {
   const keyJson = process.env.GA4_SERVICE_ACCOUNT_KEY
@@ -828,7 +857,7 @@ async function buildRunReport() {
   if (!keyJson || !propertyId) {
     return null
   }
-  const { google } = await import('googleapis')
+  const { google } = loadGoogleapis()
   const credentials = JSON.parse(keyJson)
   const auth = new google.auth.GoogleAuth({
     credentials,
