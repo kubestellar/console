@@ -1,0 +1,1 @@
+- Stopped the full echarts + zrender chart stack (~330 modules) from loading in the app-routes entry chunk: the eagerly registered ResourceUsage card now deep-imports its echarts-free Gauge instead of the `components/charts` barrel, which re-exports the ECharts-backed chart components.

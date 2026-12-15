@@ -1,5 +1,11 @@
 import { useCallback, useMemo, memo } from 'react'
-import { Gauge } from '../charts'
+// Deep-import Gauge (echarts-free) instead of the '../charts' barrel: the
+// barrel re-exports the ECharts-backed chart components (TimeSeriesChart,
+// BarChart, PieChart, RadarChart, TreeMap, Sparkline), so importing it from
+// this eagerly-registered card pulls the whole echarts + zrender vendor
+// stack (~330 modules) into the app-routes entry chunk. ClusterMetrics
+// already defers its charts behind safeLazy for the same reason.
+import { Gauge } from '../charts/Gauge'
 import { Cpu, MemoryStick, Server } from 'lucide-react'
 import { useClusters } from '../../hooks/useMCP'
 import { useCachedGPUNodes } from '../../hooks/useCachedData'
