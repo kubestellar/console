@@ -1,0 +1,1 @@
+- Stopped the Auto-QA refresh-scan inventory check flagging pure presentational card files whose header comments mention "data-fetching": the check now matches data-fetching and refresh call sites in code (comments stripped) instead of bare word greps, and `CardChrome` carries the `demoData-exempt` marker the check documents for presentational components.
