@@ -220,6 +220,23 @@ test.describe('Stellar solve flow (real backend, agent-token ingress)', () => {
       expect(solveStarted?.payload['eventId']).toBe(notification.id)
       expect(typeof solveStarted?.payload['solveId']).toBe('string')
 
+      // The phases are separate SSE frames: the backend broadcasts
+      // 'investigating', writes the activity row, then broadcasts
+      // 'root_cause'. waitForEvent(solve_started) can return while those
+      // later frames are still in flight, so poll for the root_cause step
+      // rather than snapshotting the moment solve_started is seen.
+      await pollFor(
+        () =>
+          Promise.resolve(
+            sse
+              .events('solve_progress')
+              .some((event) => event.payload['step'] === 'root_cause')
+              ? 'root_cause'
+              : null
+          ),
+        PIPELINE_TIMEOUT_MS,
+        "solve_progress step 'root_cause'"
+      )
       const progressSteps = sse.events('solve_progress').map(
         (event) => event.payload['step']
       )
