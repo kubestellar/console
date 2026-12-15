@@ -372,6 +372,33 @@ describe('generateLeaderboardRows', () => {
     }
   })
 
+  it('gives 100 to a row that is best on throughput, TTFT, and p99', () => {
+    const rows = generateLeaderboardRows([
+      makeReport({ uid: 'best', outputRate: 200, ttft: 0.02, p99: 0.2 }),
+      makeReport({ uid: 'other', outputRate: 100, ttft: 0.04, p99: 0.8 }),
+    ])
+    expect(rows[0].report.run.uid).toBe('best')
+    expect(rows[0].score).toBe(100)
+    // 40 * 100/200 + 35 * 20/40 + 25 * 200/800
+    expect(rows[1].score).toBe(43.8)
+  })
+
+  it('lets much better latency outrank slightly higher throughput', () => {
+    const rows = generateLeaderboardRows([
+      makeReport({ uid: 'faster-output', outputRate: 110, ttft: 0.5, p99: 5 }),
+      makeReport({ uid: 'lower-latency', outputRate: 100, ttft: 0.05, p99: 0.5 }),
+    ])
+    expect(rows.map(r => r.report.run.uid)).toEqual(['lower-latency', 'faster-output'])
+  })
+
+  it('scores a missing latency as 0 without affecting the other rows', () => {
+    const rows = generateLeaderboardRows([
+      makeReport({ uid: 'no-latency', outputRate: 100, ttft: 0, p99: 0 }),
+      makeReport({ uid: 'measured', outputRate: 100, ttft: 0.05, p99: 0.5 }),
+    ])
+    expect(rows.map(r => [r.report.run.uid, r.score])).toEqual([['measured', 100], ['no-latency', 40]])
+  })
+
   it('links each row back to its source report via the `report` field', () => {
     const src = makeReport({ uid: 'unique-id' })
     const [row] = generateLeaderboardRows([src])
