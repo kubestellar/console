@@ -85,14 +85,20 @@ func callPermissionsHandler(t *testing.T, s *Server, handler http.HandlerFunc, m
 }
 
 // TestRBACHandlers_SecurityBoundary covers the pre-SSAR validation of all
-// three handlers: every arm returns before any clientset call, so no fake
-// cluster is needed.
+// three handlers: every arm returns before any clientset call. Two servers
+// share the table: the bare one has a nil k8sClient and pins the 503
+// no-client arms, and the faked one carries a client because
+// handleCanIHTTP checks the nil-client guard (503) before it decodes the
+// request body, so the body-validation arms need a client for the 400s to
+// be reachable.
 func TestRBACHandlers_SecurityBoundary(t *testing.T) {
 	const validToken = "secret123"
 	s := &Server{
 		agentToken:     validToken,
 		allowedOrigins: []string{"*"},
 	}
+	sWithClient := newPermissionsHandlerTestServer(t, true, false)
+	sWithClient.agentToken = validToken
 
 	tests := []struct {
 		name         string
@@ -107,8 +113,8 @@ func TestRBACHandlers_SecurityBoundary(t *testing.T) {
 		{name: "can-i OPTIONS preflight", handler: s.handleCanIHTTP, method: http.MethodOptions, path: "/rbac/can-i", token: "", expectedCode: http.StatusOK},
 		{name: "can-i missing token", handler: s.handleCanIHTTP, method: http.MethodPost, path: "/rbac/can-i", body: `{}`, token: "", expectedCode: http.StatusUnauthorized},
 		{name: "can-i GET not allowed", handler: s.handleCanIHTTP, method: http.MethodGet, path: "/rbac/can-i", token: "valid", expectedCode: http.StatusMethodNotAllowed},
-		{name: "can-i invalid JSON", handler: s.handleCanIHTTP, method: http.MethodPost, path: "/rbac/can-i", body: `{bad`, token: "valid", expectedCode: http.StatusBadRequest},
-		{name: "can-i missing required fields", handler: s.handleCanIHTTP, method: http.MethodPost, path: "/rbac/can-i", body: `{}`, token: "valid", expectedCode: http.StatusBadRequest},
+		{name: "can-i invalid JSON", handler: sWithClient.handleCanIHTTP, method: http.MethodPost, path: "/rbac/can-i", body: `{bad`, token: "valid", expectedCode: http.StatusBadRequest},
+		{name: "can-i missing required fields", handler: sWithClient.handleCanIHTTP, method: http.MethodPost, path: "/rbac/can-i", body: `{}`, token: "valid", expectedCode: http.StatusBadRequest},
 
 		// handleClusterPermissionsHTTP (GET)
 		{name: "permissions OPTIONS preflight", handler: s.handleClusterPermissionsHTTP, method: http.MethodOptions, path: "/rbac/permissions", token: "", expectedCode: http.StatusOK},
