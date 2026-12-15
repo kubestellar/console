@@ -83,8 +83,29 @@ export interface UseLocalClusterFilterResult {
  * data pipeline (i.e. without `useCardFilters`). Owns the selection, the
  * dropdown open flag, and the mousedown-outside handler that closes it.
  */
-export function useLocalClusterFilter(): UseLocalClusterFilterResult {
-  const [localClusterFilter, setLocalClusterFilter] = useState<string[]>([])
+export function useLocalClusterFilter(options: { storageKey?: string } = {}): UseLocalClusterFilterResult {
+  const { storageKey } = options
+  // Same localStorage key and format as useCardFilters, so a selection made
+  // before this hook was adopted is still restored on revisit.
+  const [localClusterFilter, setLocalClusterFilterState] = useState<string[]>(() => {
+    if (!storageKey) return []
+    try {
+      const stored = localStorage.getItem(`${LOCAL_FILTER_STORAGE_PREFIX}${storageKey}`)
+      return stored ? JSON.parse(stored) : []
+    } catch {
+      return []
+    }
+  })
+  const setLocalClusterFilter = useCallback((clusters: string[]) => {
+    setLocalClusterFilterState(clusters)
+    if (storageKey) {
+      if (clusters.length === 0) {
+        safeRemove(`${LOCAL_FILTER_STORAGE_PREFIX}${storageKey}`)
+      } else {
+        safeSet(`${LOCAL_FILTER_STORAGE_PREFIX}${storageKey}`, JSON.stringify(clusters))
+      }
+    }
+  }, [storageKey])
   const [showClusterFilter, setShowClusterFilter] = useState(false)
   const clusterFilterRef = useRef<HTMLDivElement>(null)
 
@@ -99,8 +120,10 @@ export function useLocalClusterFilter(): UseLocalClusterFilterResult {
   }, [])
 
   const toggleClusterFilter = (cluster: string) => {
-    setLocalClusterFilter(prev =>
-      prev.includes(cluster) ? prev.filter(c => c !== cluster) : [...prev, cluster]
+    setLocalClusterFilter(
+      localClusterFilter.includes(cluster)
+        ? localClusterFilter.filter(c => c !== cluster)
+        : [...localClusterFilter, cluster]
     )
   }
 

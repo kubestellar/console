@@ -1,0 +1,1 @@
+- Cluster filter now applies to the GPU Namespace Allocations card, so namespace GPU counts, pod counts and cluster lists reflect only the selected clusters.
