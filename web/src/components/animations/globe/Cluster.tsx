@@ -2,7 +2,7 @@ import { useRef, useState, useMemo, useEffect } from "react"
 import { useFrame } from "@react-three/fiber"
 import { Sphere } from "@react-three/drei/core/shapes.js"
 import { Line } from "@react-three/drei/core/Line.js"
-import { Text } from "@react-three/drei/core/Text.js"
+import SpriteLabel from "./SpriteLabel"
 import { Billboard } from "@react-three/drei/core/Billboard.js"
 import { Group, Vector3 } from "three"
 
@@ -116,32 +116,28 @@ const Cluster = ({
 
       {/* Cluster name */}
       <Billboard position={[0, radius * 1.5, 0]}>
-        <Text
+        <SpriteLabel
           fontSize={0.16}
           color={color}
-          anchorX="center"
-          anchorY="middle"
           outlineWidth={0.012}
           outlineColor={COLORS.background}
         >
           {name}
-        </Text>
+        </SpriteLabel>
 
         {/* Description (only shown when hovered) */}
         {description && hovered && (
-          <Text
+          <SpriteLabel
             position={[0, 0.22, 0]}
             fontSize={0.09}
             color={NODE_TEXT_COLOR}
-            anchorX="center"
-            anchorY="middle"
             outlineWidth={0.005}
             outlineColor={COLORS.background}
             maxWidth={2.2}
             textAlign="center"
           >
             {description}
-          </Text>
+          </SpriteLabel>
         )}
       </Billboard>
 
