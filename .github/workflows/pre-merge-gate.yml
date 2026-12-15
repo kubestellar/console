@@ -45,6 +45,25 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Go format ratchet (new-file only)
+        # Issue #25922: 220 of 1458 Go files on main are not
+        # gofmt-formatted and nothing failed a PR that added more, so
+        # the drift only grew (#25911's misaligned table merged green
+        # the same day it was measured). This ratchet fails only on
+        # files THIS PR changed: a changed *.go file under pkg/ or
+        # cmd/ that gofmt would rewrite is an ::error annotation. The
+        # 220-file backlog stays invisible (ratchet-only-tightens);
+        # it burns down one gofmt -w sweep per package in its own PR.
+        # push events (main) have no PR base: the step no-ops there,
+        # since main's head IS the base the next PR diffs against.
+        if: github.event_name == 'pull_request'
+        run: |
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          if ! git cat-file -e "$BASE_SHA" 2>/dev/null; then
+            git fetch --quiet origin "$BASE_SHA"
+          fi
+          scripts/check-go-format-ratchet.sh "$BASE_SHA" "$GITHUB_SHA"
+
       - name: Go build
         run: go build ./...
 
@@ -169,6 +188,7 @@ jobs:
           bash scripts/__tests__/check-test-coverage.test.sh
           bash scripts/__tests__/npx-pin-regression.test.sh
           bash scripts/__tests__/pip-pin-regression.test.sh
+          bash scripts/__tests__/check-go-format-ratchet.test.sh
           node --test scripts/__tests__/aria-a11y-scan.test.mjs \
                       scripts/__tests__/assemble-changelog.test.mjs \
                       scripts/__tests__/check-locale-coverage.test.mjs \
