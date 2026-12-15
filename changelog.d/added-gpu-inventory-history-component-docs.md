@@ -1,1 +1,0 @@
-- Added a component reference page for the GPU Inventory History card (`docs/components/GPUInventoryHistory.md`), covering its per-browser metrics snapshots, chart and table views, trend and churn metrics, with Notes on demo data shown before the first snapshot, the shadowed failure view, and substring cluster matching (#25817).
