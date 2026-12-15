@@ -1,0 +1,1 @@
+- Fixed `docs/components/GPUUsageTrend.md` claiming to be the GPU Reservations suite's only card with persisted trend data: `GPUInventoryHistory` (landed the same day, `kubestellar-metrics-history` localStorage snapshots) also persists, and the usage-trend card itself reads those snapshots as a fallback.
