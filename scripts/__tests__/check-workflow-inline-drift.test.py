@@ -458,6 +458,48 @@ class LandingInvariants(unittest.TestCase):
             f"clean-window resolution site lost its dedup",
         )
 
+    def test_fold_runbook_manual_check_no_longer_uses_exact_match_head(self):
+        # Issue #25903: gh pr list --head is an exact-match filter, so
+        # the fold workflow's reuse probe (--head "changelog/fold-")
+        # can never find a dated changelog/fold-YYYYMMDD-HHMMSS branch
+        # and day 2 opens a second PR instead of reusing the open one.
+        # The workflow half of the fix lives in that issue (this lane
+        # cannot push workflow files); this pin guards the RUNBOOK
+        # half: the manual check an operator runs mid-outage must be
+        # the client-side prefix filter that actually lists open fold
+        # PRs, and the dead exact-match form must stay out of the
+        # runbook (an operator following it would conclude "no fold PR
+        # is open" while one waits on review, then re-dispatch and
+        # stack a third PR). Pinned in BOTH directions, and pinned
+        # only until #25903's workflow half lands: once both probe
+        # lines are fixed, drop this test's workflow-half assertion.
+        runbook = (
+            GATE.Path(REPO_ROOT)
+            / "docs" / "runbooks"
+            / "changelog-fragment-fold.md"
+        ).read_text(encoding="utf-8")
+        self.assertNotRegex(
+            runbook,
+            r'gh pr list --head "changelog/fold-"',
+            "the runbook's manual check teaches the exact-match "
+            "--head form that finds nothing (issue #25903): use the "
+            "client-side prefix filter instead",
+        )
+        self.assertRegex(
+            runbook,
+            r'select\(\.headRefName \| startswith\("changelog/fold-"\)\)',
+            "the runbook's manual check lost the working prefix "
+            "filter (issue #25903): an operator mid-outage would see "
+            "an open fold PR as absent",
+        )
+        self.assertRegex(
+            runbook,
+            r"dead code until issue #25903",
+            "the runbook no longer names the reuse arm's dead-probe "
+            "state (issue #25903): the two-PRs-open steady state "
+            "reads as an outage without it",
+        )
+
 
 # ── Site-attribution calibrations (docs #7892's port to this tree) ────────
 #
