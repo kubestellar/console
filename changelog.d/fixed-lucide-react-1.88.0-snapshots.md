@@ -1,0 +1,1 @@
+- Updated component snapshots (EPPHealth, Kubectl, DrasiTopology) for the lucide-react 1.85.0 -> 1.88.0 icon path redraws; no behavior changes.
