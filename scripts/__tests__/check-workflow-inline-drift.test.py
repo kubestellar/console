@@ -663,11 +663,14 @@ jobs:
         # The audited real-tree contract (docs #7892's port): every
         # warning's two sites are different step names, no warning
         # names a compiled lock file, and the count is at or below the
-        # audited 37 pairs (the landing-day 60 included 23 same-block
+        # audited 39 pairs (the landing-day 60 included 23 same-block
         # sibling pairs and misattributed names; the label-based skip
         # of the first landing additionally suppressed the two
         # cross-job auto-qa-tuner.yml "Commit tuning config" pairs,
         # restored when the skip began comparing run-block identity.
+        # The count grew 37 to 39 when changelog-fragment-fold.yml's
+        # "Open fold PR" step (#25882) joined the gh-pr-create family
+        # the adoption-metrics member (#25879) already pairs with.
         # The count may shrink as pairs are extracted, never silently
         # grow). The self-pair guard compares the full job-qualified
         # labels, NOT the run-block identity the skip compares - the
@@ -684,7 +687,7 @@ jobs:
             if "drifted inline copy:" in line
         ]
         self.assertGreater(len(warnings), 0)
-        self.assertLessEqual(len(warnings), 37)
+        self.assertLessEqual(len(warnings), 39)
         for line in warnings:
             self.assertNotIn(".lock.yml:", line)
             prefix = "drifted inline copy: "
@@ -708,7 +711,9 @@ jobs:
         # family grew by one member when adoption-metrics-ga4.yml's
         # "Open refresh PR" step (#25879) pasted the same
         # gh-pr-create shape as its template (auto-qa-tuner's three
-        # steps): the pair family is now a quadrilateral, three pairs.
+        # steps), and by a second when changelog-fragment-fold.yml's
+        # "Open fold PR" step (#25882) did the same: the pair family
+        # is now five sites, four pairs.
         res = subprocess.run(
             [sys.executable, SUT, "--root", REPO_ROOT],
             capture_output=True, text=True,
@@ -719,16 +724,17 @@ jobs:
             and "drifted inline copy:" in line
         ]
         self.assertEqual(
-            len(commit_pairs), 3,
-            "expected the three cross-job Commit tuning config drift "
+            len(commit_pairs), 4,
+            "expected the four cross-job Commit tuning config drift "
             f"pairs, got {len(commit_pairs)}: {commit_pairs}",
         )
         # The reported pairs name cncf-intelligence (the first variant
         # by sort order) against each of the other sites, and every
-        # site name is job-qualified. With the adoption-metrics member
-        # of the family the pair set is: cncf-intelligence vs
-        # daily-feedback, vs weekly-analysis, and vs the refresh PR
-        # step (#25879).
+        # site name is job-qualified. With the adoption-metrics and
+        # fold members of the family the pair set is:
+        # cncf-intelligence vs daily-feedback, vs weekly-analysis, vs
+        # the refresh PR step (#25879), and vs the fold PR step
+        # (#25882).
         named_jobs = set()
         for line in commit_pairs:
             self.assertIn("cncf-intelligence/Commit tuning config", line)
@@ -754,6 +760,17 @@ jobs:
             "gh-pr-create paste was extracted into a tested mode, drop "
             "this assertion and the family-count above back to two "
             "(issue #25879)",
+        )
+        # The #25882 member pairs with the family as well: the fold
+        # workflow's Open fold PR step carries the same pasted
+        # gh-pr-create shape.
+        self.assertTrue(
+            any("changelog-fragment-fold.yml" in line for line in commit_pairs),
+            "the changelog-fragment-fold.yml Open fold PR step no longer "
+            "pairs with the Commit tuning config family - if its "
+            "gh-pr-create paste was extracted into a tested mode, drop "
+            "this assertion and the family-count above back to three "
+            "(issue #25882)",
         )
 
 
