@@ -1,12 +1,14 @@
 // Modal safety: All modals rendered here (SourceConfigModal, QueryConfigModal,
 // ConnectionsModal, ConfirmDialog) are defined in DrasiModals.tsx and already
 // handle Escape via ModalShell, with closeOnBackdrop={false} on form modals.
+import { Suspense } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { Code2, Rocket, Server, Settings } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { getMissionRoute } from '../../../config/routes'
 import { ConfirmDialog } from '../../../lib/modals'
+import { safeLazy } from '../../../lib/safeLazy'
 import type { DrasiConnection } from '../../../hooks/useDrasiConnections'
 import {
   KPI_LABEL_EVENTS_PER_SEC,
@@ -15,14 +17,6 @@ import {
   KPI_LABEL_SOURCES,
 } from './DrasiConstants'
 import { FLOW_ID_ALL, type Flow } from './DrasiFlowUtils'
-import {
-  ConnectionsModal,
-  ExpandModal,
-  QueryConfigModal,
-  RowDetailDrawer,
-  SourceConfigModal,
-} from './DrasiModals'
-import { StreamSampleDrawer } from './DrasiStreamSamples'
 import { KPIBox } from './DrasiResultsTable'
 import type {
   DrasiQuery,
@@ -34,6 +28,18 @@ import type {
 } from './DrasiTypes'
 
 export { DrasiPipelineCanvas } from './DrasiPipelineCanvas'
+
+// Lazy-load the CodeMirror-backed modal/drawer modules so the @codemirror
+// language stack, legacy modes and js-yaml leave the eager cards-drasi chunk
+// (460KB per the perf-chunk-modules artifact, issue #25883). They mount only
+// when a user opens a modal or drawer, the same seam LazyCodeMirror.tsx
+// already uses for the editor itself.
+const ConnectionsModal = safeLazy(() => import('./DrasiConnectionsModal'), 'ConnectionsModal')
+const ExpandModal = safeLazy(() => import('./DrasiModals'), 'ExpandModal')
+const QueryConfigModal = safeLazy(() => import('./DrasiConfigModals'), 'QueryConfigModal')
+const RowDetailDrawer = safeLazy(() => import('./DrasiModals'), 'RowDetailDrawer')
+const SourceConfigModal = safeLazy(() => import('./DrasiConfigModals'), 'SourceConfigModal')
+const StreamSampleDrawer = safeLazy(() => import('./DrasiStreamSamples'), 'StreamSampleDrawer')
 
 interface DrasiHeaderControlsProps {
   activeConnection: DrasiConnection | null
@@ -213,40 +219,42 @@ export function DrasiOverlays({
   return (
     <>
       <AnimatePresence>
-        {selectedRow && <RowDetailDrawer row={selectedRow} onClose={onCloseSelectedRow} />}
-        {showStreamSamples && (
-          <StreamSampleDrawer
-            endpoint={streamEndpoint}
-            isDemoData={isDemoData}
-            onClose={onCloseStreamSamples}
-          />
-        )}
-        {showConnectionsModal && (
-          <ConnectionsModal
-            connections={connections}
-            activeId={activeConnectionId}
-            onSelect={id => { onSelectConnection(id); onCloseConnectionsModal() }}
-            onAdd={onAddConnection}
-            onUpdate={onUpdateConnection}
-            onRequestRemove={onRequestRemoveConnection}
-            onClose={onCloseConnectionsModal}
-          />
-        )}
-        {expandedNode && <ExpandModal node={expandedNode} onClose={onCloseExpandedNode} />}
-        {configuringSource && (
-          <SourceConfigModal
-            source={configuringSource === 'new' ? null : configuringSource}
-            onSave={onSaveSourceConfig}
-            onClose={onCloseSourceConfig}
-          />
-        )}
-        {configuringQuery && (
-          <QueryConfigModal
-            query={configuringQuery === 'new' ? null : configuringQuery}
-            onSave={onSaveQueryConfig}
-            onClose={onCloseQueryConfig}
-          />
-        )}
+        <Suspense fallback={null}>
+          {selectedRow && <RowDetailDrawer row={selectedRow} onClose={onCloseSelectedRow} />}
+          {showStreamSamples && (
+            <StreamSampleDrawer
+              endpoint={streamEndpoint}
+              isDemoData={isDemoData}
+              onClose={onCloseStreamSamples}
+            />
+          )}
+          {showConnectionsModal && (
+            <ConnectionsModal
+              connections={connections}
+              activeId={activeConnectionId}
+              onSelect={id => { onSelectConnection(id); onCloseConnectionsModal() }}
+              onAdd={onAddConnection}
+              onUpdate={onUpdateConnection}
+              onRequestRemove={onRequestRemoveConnection}
+              onClose={onCloseConnectionsModal}
+            />
+          )}
+          {expandedNode && <ExpandModal node={expandedNode} onClose={onCloseExpandedNode} />}
+          {configuringSource && (
+            <SourceConfigModal
+              source={configuringSource === 'new' ? null : configuringSource}
+              onSave={onSaveSourceConfig}
+              onClose={onCloseSourceConfig}
+            />
+          )}
+          {configuringQuery && (
+            <QueryConfigModal
+              query={configuringQuery === 'new' ? null : configuringQuery}
+              onSave={onSaveQueryConfig}
+              onClose={onCloseQueryConfig}
+            />
+          )}
+        </Suspense>
       </AnimatePresence>
       <ConfirmDialog
         isOpen={pendingConfirm !== null}

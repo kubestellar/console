@@ -1,0 +1,1 @@
+- Reduced the Drasi Reactive Graph card chunk from 460KB to under 300KB by lazy-loading its CodeMirror-backed overlays: the source/query config modals (js-yaml + cypher mode), the stream-samples drawer (four language modes) and the connections modal now load on demand via safeLazy, matching the lazy editor seam the card already used.

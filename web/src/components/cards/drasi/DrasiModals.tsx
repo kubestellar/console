@@ -8,6 +8,11 @@
  *   SourceConfigModal — create / edit a Drasi Source (DrasiConfigModals.tsx)
  *   QueryConfigModal  — create / edit a Drasi ContinuousQuery (DrasiConfigModals.tsx)
  *   ConnectionsModal  — manage Drasi server connections (DrasiConnectionsModal.tsx)
+ *
+ * SourceConfigModal/QueryConfigModal and ConnectionsModal are re-exported by
+ * their own modules (DrasiConfigModals.tsx, DrasiConnectionsModal.tsx), which
+ * DrasiReactiveGraphSections.tsx lazy-imports so their CodeMirror/js-yaml
+ * dependency graphs stay out of the eager cards-drasi chunk (issue #25883).
  */
 import { useEffect } from 'react'
 import { motion } from 'framer-motion'
@@ -19,8 +24,6 @@ import { ModalShell } from './DrasiModalShell'
 import type { LiveResultRow, ExpandedNodeDetails } from './DrasiTypes'
 
 export { ModalShell } from './DrasiModalShell'
-export { SourceConfigModal, QueryConfigModal } from './DrasiConfigModals'
-export { ConnectionsModal } from './DrasiConnectionsModal'
 
 // ---------------------------------------------------------------------------
 // RowDetailDrawer
