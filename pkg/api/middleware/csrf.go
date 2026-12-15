@@ -29,6 +29,27 @@ var safeHTTPMethods = map[string]bool{
 	fiber.MethodOptions: true,
 }
 
+// csrfExemptPaths are state-changing endpoints that browsers themselves POST
+// to without any custom header, so the CSRF guard's own premise (browsers
+// never attach X-Requested-With to cross-origin forgeries) makes the check
+// impossible to satisfy for them:
+//
+//   - /api/csp-report is the CSP report-uri target (#25824). The browser fires
+//     the report POST when a Content-Security-Policy violation occurs, and
+//     CSP report delivery carries no custom headers by spec, so every report
+//     was answered 403 "CSRF header required" (console-live #20594) while the
+//     collector the endpoint exists for never received one. Unauthenticated
+//     by contract, rate-limited by publicLimiter, body-capped in the handler.
+//
+// Exempting them does not weaken the defence: these endpoints are
+// fire-and-forget and unauthenticated, so there is no authenticated session
+// for a forged cross-site POST to act on - the exact damage CSRF guards exist
+// to prevent. The guard stays fully in force for every other state-changing
+// route.
+var csrfExemptPaths = map[string]bool{
+	"/api/csp-report": true,
+}
+
 // RequireCSRF returns a Fiber middleware that rejects state-changing requests
 // (POST, PUT, DELETE, PATCH) that lack the X-Requested-With: XMLHttpRequest
 // header. GET, HEAD, and OPTIONS requests pass through unconditionally because
@@ -41,6 +62,10 @@ var safeHTTPMethods = map[string]bool{
 func RequireCSRF() fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		if safeHTTPMethods[c.Method()] {
+			return c.Next()
+		}
+
+		if csrfExemptPaths[c.Path()] {
 			return c.Next()
 		}
 
