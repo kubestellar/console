@@ -16,7 +16,7 @@ func (s *Server) setupStellarRoutes(routes *routeSetupContext) {
 	}
 
 	group := newStellarRouteGroup(stelStore, s.k8sClient, s.lifecycle.done, s.store)
-	group.Register(routes.api)
+	group.Register(routes.protectedAPI())
 
 	// Fan the timeline collector's events into Stellar's pipeline (#25490).
 	// SetStellarEventSink existed for exactly this hop but had no production

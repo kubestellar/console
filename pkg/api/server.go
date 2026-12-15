@@ -294,6 +294,9 @@ func (s *Server) setupRoutes() {
 	s.resolveOAuthCredentials()
 
 	routes := s.setupAuthRoutes(s.app)
+	// Public routes must be registered before the guarded /api group exists:
+	// Fiber matches a group's middleware by path prefix for every route
+	// registered after the group (#20594, the pre-#13561 order restored).
 	s.setupPublicRoutes(routes.publicLimiter, routes.analyticsBodyGuard, routes.publicAPI)
 	s.setupAPICoreRoutes(routes)
 	s.setupGovernanceRoutes(routes)

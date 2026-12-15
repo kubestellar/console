@@ -54,11 +54,33 @@ type routeSetupContext struct {
 	publicLimiter      fiber.Handler
 	analyticsBodyGuard fiber.Handler
 	publicAPI          fiber.Router
-	api                fiber.Router
 	bodyGuard          fiber.Handler
 	feedback           *feedback.FeedbackHandler
 	namespaces         *k8s.NamespaceHandler
 	aiLimiter          fiber.Handler // per-user rate limit for AI-calling endpoints (#17294)
+
+	// app and apiLimiterWithSkip back protectedAPI. Fiber matches a group's
+	// middleware by path prefix for every route registered after the group
+	// (a `Use` route matches by prefix, then the chain stops at the first
+	// matching handler route), so the guarded /api group must be created only
+	// after every public /api route is registered - the pre-#13561 order
+	// #20594 restores. The api field stays nil until the first
+	// protectedAPI() call, which the route-group registrars make from
+	// setupRoutes (always after setupPublicRoutes).
+	app                *fiber.App
+	apiLimiterWithSkip fiber.Handler
+	api                fiber.Router
+}
+
+// protectedAPI returns the guarded /api group, creating it on first use.
+// The first call must happen after all public /api routes are registered
+// (setupRoutes guarantees this by calling setupPublicRoutes before any
+// route-group registrar); later calls return the same group.
+func (r *routeSetupContext) protectedAPI() fiber.Router {
+	if r.api == nil {
+		r.api = r.app.Group("/api", r.apiLimiterWithSkip, r.bodyGuard, r.csrfGuard, r.jwtAuth)
+	}
+	return r.api
 }
 
 // oauthConfigured reports whether the server has a usable GitHub OAuth configuration.
@@ -328,17 +350,16 @@ func (s *Server) setupAuthRoutes(app *fiber.App) *routeSetupContext {
 		return apiLimiter(c)
 	}
 
-	api := app.Group("/api", apiLimiterWithSkip, bodyGuard, csrfGuard, jwtAuth)
-
 	return &routeSetupContext{
 		jwtAuth:            jwtAuth,
 		csrfGuard:          csrfGuard,
 		publicLimiter:      publicLimiter,
 		analyticsBodyGuard: analyticsBodyGuard,
 		publicAPI:          publicAPI,
-		api:                api,
 		bodyGuard:          bodyGuard,
 		feedback:           feedbackHandler,
 		aiLimiter:          aiLimiter,
+		app:                app,
+		apiLimiterWithSkip: apiLimiterWithSkip,
 	}
 }

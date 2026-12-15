@@ -69,7 +69,7 @@ func (g *apiCoreRouteGroup) handlerDeps() handlers.Deps {
 }
 
 func (g *apiCoreRouteGroup) Register(routes *routeSetupContext) {
-	api := routes.api
+	api := routes.protectedAPI()
 
 	// Ping requires authentication to prevent abuse as an outbound request
 	// primitive (CWE-918, #16948).
