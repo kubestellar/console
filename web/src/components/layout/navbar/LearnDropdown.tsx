@@ -163,6 +163,8 @@ export function LearnDropdown({ showLabel = false }: LearnDropdownProps) {
       {isOpen && createPortal(
         <div
           ref={containerRef as RefObject<HTMLDivElement | null>}
+          role="menu"
+          aria-label={t('layout.navbar.learn.title')}
           onKeyDown={handleKeyDown}
           className="w-[calc(100vw-1rem)] sm:w-96 bg-card border border-border rounded-lg shadow-xl overflow-hidden max-h-[calc(100vh-4rem)] overflow-y-auto"
           style={dropdownStyle}

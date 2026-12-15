@@ -32,8 +32,9 @@ vi.mock('../../../../hooks/useTokenUsage', () => ({
   tokenUsageTracker: { getUsage: () => ({ total: 0, remaining: 0, used: 0 }), trackRequest: vi.fn(), getSettings: () => ({ enabled: false }) },
 }))
 
+const useModalStateMock = vi.hoisted(() => vi.fn())
 vi.mock('../../../../lib/modals', () => ({
-  useModalState: () => ({ isOpen: false, close: vi.fn(), toggle: vi.fn() }),
+  useModalState: useModalStateMock,
 }))
 
 vi.mock('../../../../hooks/useTour', () => ({
@@ -48,7 +49,17 @@ import { LearnDropdown } from '../LearnDropdown'
 
 describe('LearnDropdown', () => {
   it('renders without crashing', () => {
+    useModalStateMock.mockReturnValue({ isOpen: false, close: vi.fn(), toggle: vi.fn() })
     const { container } = render(<MemoryRouter><LearnDropdown /></MemoryRouter>)
     expect(container).toBeTruthy()
+  })
+
+  it('gives the portaled dropdown a role="menu" container (#25907)', () => {
+    useModalStateMock.mockReturnValue({ isOpen: true, close: vi.fn(), toggle: vi.fn() })
+    render(<MemoryRouter><LearnDropdown /></MemoryRouter>)
+    // The menu container portals to document.body, not the render container.
+    const menu = document.querySelector('[role="menu"]')
+    expect(menu).not.toBeNull()
+    expect(menu).toHaveAttribute('aria-label')
   })
 })
