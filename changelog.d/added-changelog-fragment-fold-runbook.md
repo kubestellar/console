@@ -1,0 +1,1 @@
+- Added the changelog-fragment-fold runbook (three failure classes, manual `--check` fallback, alert-layer enrollments) and updated the release doc to name the scheduled daily fold as the standing recorder, keeping the manual fold as the by-hand fallback (Refs #25822).
