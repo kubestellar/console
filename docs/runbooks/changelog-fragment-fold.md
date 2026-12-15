@@ -1,0 +1,110 @@
+# Changelog Fragment Fold - Failure Triage Runbook
+
+**Repository:** `kubestellar/console`
+**Applies to:** `.github/workflows/changelog-fragment-fold.yml` (the daily
+06:43 UTC scheduled fold of `changelog.d/` fragments into `CHANGELOG.md`'s
+`[Unreleased]` section, landed in
+[#25821](https://github.com/kubestellar/console/pull/25821) as the
+structural fix for the v0.4.2 tag race
+[#25805](https://github.com/kubestellar/console/issues/25805))
+**Tracker:** [#25822](https://github.com/kubestellar/console/issues/25822)
+
+---
+
+## Current Status
+
+**Landed 2026-12-14; first scheduled run 2026-12-15 06:43 UTC.** The
+workflow runs `node scripts/assemble-changelog.mjs` daily, commits the
+folded `CHANGELOG.md` and the consumed `changelog.d/` deletions back to
+`main` as `github-actions[bot]`, and is designed to leave `changelog.d/`
+empty as its steady state. Both alert layers are enrolled:
+
+- a scheduled run that **fails** files a deduplicated
+  `workflow-failure` issue through the
+  `workflow-failure-issue.yml` catch-all (`"Changelog Fragment Fold"` is
+  in its `workflows:` list);
+- a fold that **stops triggering entirely** (60-day repository-inactivity
+  auto-disable, a dropped `schedule:` block, a manual Actions-UI disable)
+  goes late through the `scheduled-workflow-liveness.sh` watch table
+  (`changelog-fragment-fold.yml:Changelog Fragment Fold:24:36` - a run
+  older than 24h, filed at 36h).
+
+What stays deliberately manual is the **promotion**: moving the whole
+`[Unreleased]` section into a `## [vX.Y.Z] - YYYY-MM-DD` heading is the
+pre-tag act that needs the version number and the tag-day decision
+("fold daily, promote never", the #25821 design constraint). The weekly
+tag's changelog pre-flight (`scripts/check-release-changelog.sh`) still
+gates curated manual dispatches; the scheduled fold is what keeps the
+tree it reads clean.
+
+## Why This Matters
+
+Before this workflow, every fold was a manually-opened PR (11 fold
+motions in the 7 days to 2026-12-13), each racing the Sunday 08:00 UTC
+weekly tag; the v0.4.2 tag lost that race by 4m38s and tagged a tree
+carrying one unconsumed fragment. A fold that quietly stops folding
+rebuilds exactly that accumulating state - and #25805's option 2
+(gating the weekly tag on the changelog pre-flight) is sequenced on
+this workflow's reliability, so a fold outage converts into a blocked
+release once that gate is adopted.
+
+## The Three Failure Classes and Their Discriminating Reads
+
+The run's exit code cannot see everything. Read the failed run's step
+names first; the class is which step red:
+
+### 1. Fold step: `Fold fragments into [Unreleased]` fails, naming a file
+
+The assembler's guard (issue #25771, landed in #25801): a fragment that
+is empty, has no recognized filename prefix
+(`added-`/`changed-`/`fixed-`/`improved-`/`removed-`/`security-`), or
+carries its own Markdown section headers (`#`..`######`) fails the run
+*with the filename in the output*. The failure is in the one named
+fragment, not the workflow.
+
+**Fix:** fix or revert that one fragment on `main` (strip the headers -
+the filename prefix already encodes the category - or restore the
+recognized prefix), and the next day's run folds. If the tag window is
+close, fold by hand after the fix:
+`node scripts/assemble-changelog.mjs && git add CHANGELOG.md changelog.d/ && git commit`.
+
+### 2. Commit step: `Commit the fold` fails after a successful fold
+
+The `git push` at the end races a concurrent merge to `main` (the same
+class `deploy-checksum.yml` hit with run 34622531462). Nothing is lost:
+the fold was local, `main` moved, the next day's run re-checks out and
+re-folds - the assembler skips exact duplicate bullets already under
+`[Unreleased]`, so a re-run after a partial or lost fold is safe.
+
+**Fix:** usually none. If two consecutive days fail the same way,
+re-dispatch manually (Actions → Changelog Fragment Fold → Run workflow;
+`dry_run` unchecked) after checking `main`'s tip moved past the fold's
+checkout.
+
+### 3. Green run with fragments left in `changelog.d/` (the silent class)
+
+A green run whose fold did not consume everything would mean a dropped
+path in the workflow's `git add CHANGELOG.md changelog.d/` scoping or a
+partial fold - and no issue is filed, because the run's conclusion is
+`success` and both alert layers gate on failure or staleness. Only the
+committed state can see it.
+
+**Detect by hand (the standing check):**
+
+```bash
+node scripts/assemble-changelog.mjs --check   # exits 1 naming every unconsumed fragment
+gh run list --repo kubestellar/console --workflow=changelog-fragment-fold.yml --limit 10
+```
+
+A `--check` failure with a green latest run is this class. The
+`workflow_dispatch` input `dry_run` (checked) previews a fold without
+committing - use it to see what the assembler would consume today.
+
+## Escalation
+
+A fold outage before a Sunday 08:00 UTC weekly tag is the #25805 race
+rebuilt: fold by hand (`node scripts/assemble-changelog.mjs`, commit
+`CHANGELOG.md` and `changelog.d/` in the same change), and if the
+scheduled fold stays broken across consecutive days, comment on
+[#25822](https://github.com/kubestellar/console/issues/25822) - its
+Done condition is the first green scheduled run folding a live tree.

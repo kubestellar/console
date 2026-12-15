@@ -67,7 +67,11 @@ Run it after the fold and promotion steps in [Changelog](#changelog) below. Both
 
 ### Changelog
 
-Every PR ships its change as one Markdown fragment under [`changelog.d/`](../changelog.d/) named `<category>-<slug>.md` (`added-`, `changed-`, `fixed-`, `improved-`, `removed-`, `security-`; `improved-` folds under Fixed and `removed-` under Changed, the subsections CHANGELOG.md uses). The fragments are the changelog-of-record between releases: nothing else records them, so a release runner folds them into the `## [Unreleased]` section of `CHANGELOG.md` before cutting the release:
+Every PR ships its change as one Markdown fragment under [`changelog.d/`](../changelog.d/) named `<category>-<slug>.md` (`added-`, `changed-`, `fixed-`, `improved-`, `removed-`, `security-`; `improved-` folds under Fixed and `removed-` under Changed, the subsections CHANGELOG.md uses). The fragments are the changelog-of-record between releases, and the standing recorder between releases is the scheduled fold: [`changelog-fragment-fold.yml`](https://github.com/kubestellar/console/blob/main/.github/workflows/changelog-fragment-fold.yml) folds every fragment into the `## [Unreleased]` section of `CHANGELOG.md` daily at 06:43 UTC and commits the result to `main` as `github-actions[bot]` (landed in #25821 as the fix for the v0.4.2 tag race, #25805), so a release runner normally finds `changelog.d/` empty at tag time. Its failure triage is [`docs/runbooks/changelog-fragment-fold.md`](runbooks/changelog-fragment-fold.md).
+
+Fold daily, promote never: the automation owns only the accumulating half. Promoting the whole `[Unreleased]` section to the new version heading (`## [vX.Y.Z] - YYYY-MM-DD`) and moving its compare link — the same move the v0.4.0 and v0.4.1 sections record — stays a deliberate pre-tag act, because it needs the version number and the tag-day decision.
+
+The by-hand fallback, when the scheduled fold is broken or a fold is needed ahead of the next scheduled run (preview first with the `workflow_dispatch` `dry_run` input on the workflow, or with `--dry-run` locally):
 
 ```bash
 node scripts/assemble-changelog.mjs --dry-run   # preview the fold (categories, counts, per-file actions)
@@ -75,7 +79,7 @@ node scripts/assemble-changelog.mjs             # fold into [Unreleased] and del
 git add CHANGELOG.md changelog.d/ && git commit # commit the fold in the same change
 ```
 
-The script fails naming the file on a fragment that is empty, has no recognized prefix, or carries its own Markdown section headers (`#`–`######` — a fragment's body must be bullets or prose only, because the filename prefix already encodes the category), skips a bullet whose text already exists under `[Unreleased]` (so a re-run after a partial fold is safe), and `--check` exits non-zero while any fragment is unconsumed. After the fold, promote the whole `[Unreleased]` section to the new version heading (`## [vX.Y.Z] - YYYY-MM-DD`) and move its compare link, the same move the v0.4.0 and v0.4.1 sections record. The assembler's contract is pinned by `scripts/__tests__/assemble-changelog.test.mjs` (issue #25362).
+The script fails naming the file on a fragment that is empty, has no recognized prefix, or carries its own Markdown section headers (`#`–`######` — a fragment's body must be bullets or prose only, because the filename prefix already encodes the category), skips a bullet whose text already exists under `[Unreleased]` (so a re-run after a partial fold is safe), and `--check` exits non-zero while any fragment is unconsumed. The assembler's contract is pinned by `scripts/__tests__/assemble-changelog.test.mjs` (issue #25362).
 
 The fragment-presence gate (`scripts/check-changelog-fragment.mjs`, wired into the pre-merge build gate per issue #25772) fails a PR that touches `web/src/`, `pkg/`, `cmd/`, `docs/components/`, or `docs/integrations/` without a fragment, with two exemption classes: the auto-qa tuner's own config file, and Vitest snapshot baselines (`*.snap` under `web/src/`) — a `.snap` refresh is a test-baseline regen that rides dependency bumps (the #25847 lucide-react shape), not a user-facing change, so a PR whose only user-facing touches are `.snap` files needs no fragment. A PR that touches a `.snap` file alongside other user-facing paths still needs its fragment; the exemption clears only the snapshot remainder.
 
