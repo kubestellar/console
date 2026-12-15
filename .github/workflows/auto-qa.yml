@@ -2828,11 +2828,17 @@ jobs:
               *index*|*types*|*utils*|*hooks*) continue ;;
             esac
 
-            HAS_DATA_FETCH=$(grep -l "useQuery\|useFetch\|fetch\|axios" "$f" 2>/dev/null || true)
-            # Pure presentational components carry "no data fetching" prose comments that
-            # match the bare `fetch` grep; the demoData-exempt marker is their escape hatch.
+            # Match data-fetching CALL SITES, not prose: the bare-word
+            # `fetch` grep matched "no data-fetching logic" header
+            # comments and flagged pure presentational files (#25906's
+            # CardChrome finding). Strip line comments and JSX comment
+            # blocks, then look for the call forms.
+            CODE_ONLY=$(sed -e 's://.*$::' -e 's:/\*.*\*/::g' "$f" 2>/dev/null || true)
+            HAS_DATA_FETCH=$(echo "$CODE_ONLY" | grep -E "useQuery\(|useFetch\(|fetch\(|axios\.|agentFetch\(" || true)
             if [ -n "$HAS_DATA_FETCH" ] && ! grep -qE '^[[:space:]]*//[[:space:]]*demoData-exempt:' "$f" 2>/dev/null; then
-              HAS_REFRESH=$(grep -l "RefreshCw\|RefreshCcw\|refetch\|refresh" "$f" 2>/dev/null || true)
+              # Refresh RENDERING, not the word: a comment saying
+              # "refresh spinner" is not a refresh control.
+              HAS_REFRESH=$(echo "$CODE_ONLY" | grep -E "RefreshCw|RefreshCcw|refetch\(|onRefresh|isRefreshing" || true)
               if [ -z "$HAS_REFRESH" ]; then
                 RELATIVE_PATH=$(echo "$f" | sed 's|^src/||')
                 CARDS_WITHOUT_REFRESH="${CARDS_WITHOUT_REFRESH}  - \`${RELATIVE_PATH}\`\n"

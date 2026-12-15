@@ -4,6 +4,8 @@
  * Extracted from UnifiedCard.tsx to keep the composition root focused on
  * data flow. Pure presentational components with no data-fetching logic.
  */
+// demoData-exempt: pure presentational chrome (InlineStats/CardFooter) for
+// UnifiedCard; the parent card implementation supplies all data.
 
 import type { UnifiedCardConfig } from '../../types'
 
