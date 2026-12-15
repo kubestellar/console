@@ -1,0 +1,21 @@
+# kc-agent route-parity exempt ledger (issue #25816).
+#
+# Repo-wide written policy: every literal path the frontend appends to
+# ${LOCAL_AGENT_HTTP_URL} must be a route pkg/agent/server_routes.go
+# registers with mux.HandleFunc, or be listed here with a reason.
+#
+# Format: <path> <reason...>
+#   path   - the agent path exactly as the frontend calls it (leading /)
+#   reason - why it is exempt today, naming the tracking issue and the
+#            fix direction. An entry without reason text fails the suite.
+#
+# Enforced by scripts/__tests__/agent-route-parity-drift.test.sh.
+#
+# The ledger is currently EMPTY: every path issue #25816 documented was
+# registered in pkg/agent/server_routes.go (custom-resources, pods/logs,
+# flatcar/nodes, pod-network-stats, slo-targets, drasi/topology,
+# drasi/health, drasi/pipelines, and the /clusters/ prefix fallback), so
+# no exemption is owed. Do not add a new entry without a reason and a
+# tracking issue - registering the route is always preferred, and the
+# suite fails on a stale entry once a route lands, so the ratchet only
+# tightens.

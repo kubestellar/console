@@ -150,6 +150,7 @@ jobs:
         # per the #1200 ruling shape and is NOT part of this wiring).
         run: |
           bash scripts/__tests__/adoption-metrics-doc-honesty.test.sh
+          bash scripts/__tests__/agent-route-parity-drift.test.sh
           bash scripts/__tests__/aw-noop-tool-wiring.test.sh
           bash scripts/__tests__/bot-roundtrip-failure-issue-drift.test.sh
           bash scripts/__tests__/console-live-promote-runbook-drift.test.sh
