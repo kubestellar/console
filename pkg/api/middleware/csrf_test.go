@@ -123,3 +123,59 @@ func TestCSRF_UnsafeMethodsPassWithCorrectHeader(t *testing.T) {
 		})
 	}
 }
+
+// TestCSRF_CSPReportPathPassesWithoutHeader pins the browser-beacon exemption
+// (console-live #20594): a browser firing a CSP violation report POSTs to
+// /api/csp-report with no custom headers by spec, so the guard must not 403
+// it - the live canary's auth-boundary invariant failed on exactly that 403
+// once #25824 pointed report-uri at the collector. The endpoint stays
+// unauthenticated, publicLimiter-rate-limited and body-capped, so no CSRF
+// surface exists on it.
+func TestCSRF_CSPReportPathPassesWithoutHeader(t *testing.T) {
+	t.Parallel()
+	app := newTestApp()
+
+	req := httptest.NewRequest(http.MethodPost, "/api/csp-report", nil)
+	req.Host = "localhost"
+	// No X-Requested-With: browsers cannot attach one to a CSP report.
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("expected 200 for the CSP report-uri target (browser POSTs carry no custom header), got %d", resp.StatusCode)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	if string(body) != testOKBody {
+		t.Errorf("expected body %q, got %q", testOKBody, string(body))
+	}
+}
+
+// TestCSRF_ExemptionIsPathExact ensures the exemption cannot be walked with a
+// path extension or prefix trick: only the exact /api/csp-report path is
+// exempt; sibling and suffixed paths keep the full guard.
+func TestCSRF_ExemptionIsPathExact(t *testing.T) {
+	t.Parallel()
+	app := newTestApp()
+
+	notExempt := []string{
+		"/api/csp-report/",
+		"/api/csp-report/other",
+		"/api/csp-reports",
+		"/api/other",
+	}
+
+	for _, path := range notExempt {
+		t.Run(path, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, path, nil)
+			req.Host = "localhost"
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if resp.StatusCode != http.StatusForbidden {
+				t.Errorf("expected 403 for %q (the exemption is exact-match on /api/csp-report only), got %d", path, resp.StatusCode)
+			}
+		})
+	}
+}
