@@ -272,6 +272,21 @@ var (
 		[]string{"outcome"},
 	)
 
+	// cspReportsTotal counts Content-Security-Policy violation reports the
+	// browser POSTs to /api/csp-report (the report-uri target of the CSP the
+	// server sets), by outcome. Before #25824 nothing served the endpoint, so
+	// every report was discarded by the SPA catch-all and the hardening chain
+	// (#19852/#19853/#19866) had no observable signal. outcome is a fixed,
+	// bounded set ("accepted", "rejected_body", "rejected_parse") — never any
+	// part of the report itself, whose fields can carry PII.
+	cspReportsTotal = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "console_csp_reports_total",
+			Help: "Total Content-Security-Policy violation reports received at /api/csp-report, by outcome.",
+		},
+		[]string{"outcome"},
+	)
+
 	// stellarWatcherPollCyclesTotal and stellarWatcherPollDuration cover the
 	// Stellar notification watcher's ticker-driven poll loop
 	// (pkg/stellar/watcher/watcher.go), which today only logs completion via
@@ -388,6 +403,7 @@ func Init() {
 		prometheus.MustRegister(websocketDisconnectsTotal)
 		prometheus.MustRegister(websocketRejectedTotal)
 		prometheus.MustRegister(selfUpgradeTriggerTotal)
+		prometheus.MustRegister(cspReportsTotal)
 		prometheus.MustRegister(stellarWatcherPollCyclesTotal)
 		prometheus.MustRegister(stellarWatcherPollDuration)
 		prometheus.MustRegister(stellarWatcherPollErrorsTotal)
@@ -644,6 +660,23 @@ const (
 func RecordSelfUpgradeTrigger(outcome string) {
 	Init()
 	selfUpgradeTriggerTotal.WithLabelValues(outcome).Inc()
+}
+
+// CSP-report outcomes for RecordCSPReport. This is the complete, fixed set
+// of values the "outcome" label may take — never a report field, whose
+// contents can carry PII.
+const (
+	CSPReportOutcomeAccepted      = "accepted"
+	CSPReportOutcomeRejectedBody  = "rejected_body"
+	CSPReportOutcomeRejectedParse = "rejected_parse"
+)
+
+// RecordCSPReport records one browser CSP violation report received at
+// POST /api/csp-report. outcome must be one of the CSPReportOutcome*
+// constants above.
+func RecordCSPReport(outcome string) {
+	Init()
+	cspReportsTotal.WithLabelValues(outcome).Inc()
 }
 
 // Stellar watcher poll error types for RecordStellarWatcherPollError. This
