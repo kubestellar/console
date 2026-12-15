@@ -77,6 +77,12 @@ func (g *publicRouteGroup) Register(publicLimiter, analyticsBodyGuard fiber.Hand
 	g.app.Get("/api/ksc", publicLimiter, proxy.UmamiScriptProxy)
 	g.app.Post("/api/send", publicLimiter, analyticsBodyGuard, proxy.UmamiCollectProxy)
 
+	// Browser CSP violation reports (issue #25824): fire-and-forget POSTs to
+	// the CSP report-uri target, twin of the csp-report Netlify Function.
+	// Unauthenticated by contract (browsers send no credentials), rate-limited
+	// by publicLimiter, body-capped in the handler.
+	g.app.Post("/api/csp-report", publicLimiter, ops.CSPReportHandler)
+
 	// /api/ping moved to authenticated group (CWE-918 / #16948)
 	g.app.Get("/api/youtube/playlist", publicLimiter, proxy.YouTubePlaylistHandler)
 	g.app.Get("/api/youtube/thumbnail/:id", publicLimiter, proxy.YouTubeThumbnailProxy)

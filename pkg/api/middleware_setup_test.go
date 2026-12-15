@@ -111,6 +111,17 @@ func TestCSP_DefaultSrcSelf(t *testing.T) {
 	assert.Contains(t, csp, "default-src 'self'", "default-src must be 'self'")
 }
 
+// TestCSP_ReportURI ensures the CSP names the violation-report endpoint
+// (#25824). Without report-uri, self-hosted deployments discard every
+// violation report the browser would send — the same silent-loss gap the
+// Netlify deployment carried from #19852 to #25824.
+func TestCSP_ReportURI(t *testing.T) {
+	s := newCSPTestServer(t, defaultKCAgentBaseURL)
+	csp := cspHeader(t, s)
+
+	assert.Contains(t, csp, "report-uri /api/csp-report", "CSP must report violations to /api/csp-report")
+}
+
 // TestCSP_ObjectSrcNone blocks plugin content (Flash, PDFs in plugin context).
 func TestCSP_ObjectSrcNone(t *testing.T) {
 	s := newCSPTestServer(t, defaultKCAgentBaseURL)

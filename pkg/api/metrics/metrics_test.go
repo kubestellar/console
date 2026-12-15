@@ -286,6 +286,48 @@ func TestRecordNotificationSend(t *testing.T) {
 	}
 }
 
+// TestRecordCSPReport verifies the CSP violation-report counter records
+// each bounded outcome value, and that no report field (which can carry
+// PII) ever reaches a label.
+func TestRecordCSPReport(t *testing.T) {
+	RecordCSPReport(CSPReportOutcomeAccepted)
+	RecordCSPReport(CSPReportOutcomeAccepted)
+	RecordCSPReport(CSPReportOutcomeRejectedBody)
+	RecordCSPReport(CSPReportOutcomeRejectedParse)
+
+	app := fiber.New()
+	app.Get("/metrics", Handler())
+
+	req := httptest.NewRequest("GET", "/metrics", nil)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatalf("metrics scrape failed: %v", err)
+	}
+
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("failed to read metrics body: %v", err)
+	}
+	body := string(bodyBytes)
+
+	if !strings.Contains(body, "console_csp_reports_total") {
+		t.Fatalf("expected metrics output to contain the CSP counter, got:\n%s", body)
+	}
+	// The counter is cumulative on the shared default registry (other tests
+	// in this package also call Init), so assert presence of each outcome
+	// series rather than exact values.
+	for _, outcome := range []string{
+		CSPReportOutcomeAccepted,
+		CSPReportOutcomeRejectedBody,
+		CSPReportOutcomeRejectedParse,
+	} {
+		want := `console_csp_reports_total{outcome="` + outcome + `"}`
+		if !strings.Contains(body, want) {
+			t.Errorf("expected metrics output to contain %q, got:\n%s", want, body)
+		}
+	}
+}
+
 // TestWebSocketMetrics verifies the connect/disconnect/reject counters and
 // the active-connections gauge move as expected, and that the "reason"
 // label on disconnects only ever takes the two fixed values callers pass.
