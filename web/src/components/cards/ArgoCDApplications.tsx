@@ -211,7 +211,7 @@ function ArgoCDApplicationsInternal({ config }: ArgoCDApplicationsProps) {
                 href="https://argo-cd.readthedocs.io/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="p-1 hover:bg-secondary rounded transition-colors text-muted-foreground hover:text-purple-400"
+                className="p-1 hover:bg-secondary rounded transition-colors text-muted-foreground hover:text-purple-400 min-h-11 min-w-11"
                 title={t('argoCDApplications.argocdDocumentation')}
               >
                 <ExternalLink className="w-4 h-4" />

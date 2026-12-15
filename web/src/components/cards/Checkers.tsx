@@ -68,7 +68,7 @@ export function Checkers(_props: CardComponentProps) {
           </Select>
           <button
             onClick={newGame}
-            className="p-1.5 rounded hover:bg-secondary"
+            className="p-1.5 rounded hover:bg-secondary min-h-11 min-w-11"
             title={t('checkers.newGame')}
             aria-label={t('checkers.newGame')}
           >

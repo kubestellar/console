@@ -124,7 +124,7 @@ export function ClusterCostsRatesPanel({
                       href={sanitizeUrl(p.pricingUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-purple-400 hover:text-purple-300"
+                      className="text-purple-400 hover:text-purple-300 min-h-11 min-w-11"
                     >
                       <ExternalLink className="w-3 h-3" />
                     </a>

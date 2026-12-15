@@ -39,7 +39,7 @@ export function ClusterLocationsFilters({
           />
         </div>
         {searchFilter && (
-          <button onClick={() => setSearchFilter('')} aria-label={t('common:common.clearSearch', 'Clear search')} className="text-muted-foreground hover:text-foreground">
+          <button onClick={() => setSearchFilter('')} aria-label={t('common:common.clearSearch', 'Clear search')} className="text-muted-foreground hover:text-foreground min-h-11 min-w-11">
             <X className="w-3 h-3" />
           </button>
         )}
@@ -160,21 +160,21 @@ export function MapControls({ onZoomIn, onZoomOut, onReset }: MapControlsProps) 
     <div className="absolute top-2 right-2 flex flex-col gap-1 z-20">
       <button
         onClick={onZoomIn}
-        className="p-1 bg-secondary/80 hover:bg-secondary rounded border border-border/50 text-muted-foreground hover:text-foreground transition-colors"
+        className="p-1 bg-secondary/80 hover:bg-secondary rounded border border-border/50 text-muted-foreground hover:text-foreground transition-colors min-h-11 min-w-11"
         title={t('cards:clusterLocations.zoomIn')}
       >
         <ZoomIn className="w-3 h-3" />
       </button>
       <button
         onClick={onZoomOut}
-        className="p-1 bg-secondary/80 hover:bg-secondary rounded border border-border/50 text-muted-foreground hover:text-foreground transition-colors"
+        className="p-1 bg-secondary/80 hover:bg-secondary rounded border border-border/50 text-muted-foreground hover:text-foreground transition-colors min-h-11 min-w-11"
         title={t('cards:clusterLocations.zoomOut')}
       >
         <ZoomOut className="w-3 h-3" />
       </button>
       <button
         onClick={onReset}
-        className="p-1 bg-secondary/80 hover:bg-secondary rounded border border-border/50 text-muted-foreground hover:text-foreground transition-colors"
+        className="p-1 bg-secondary/80 hover:bg-secondary rounded border border-border/50 text-muted-foreground hover:text-foreground transition-colors min-h-11 min-w-11"
         title={t('cards:clusterLocations.resetView')}
       >
         <Maximize2 className="w-3 h-3" />

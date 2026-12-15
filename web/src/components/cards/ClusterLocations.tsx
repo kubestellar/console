@@ -88,7 +88,7 @@ export function ClusterLocations({ config: _config }: ClusterLocationsProps) {
         <div className="flex items-center gap-1">
           <button
             onClick={() => setShowFilters(!showFilters)}
-            className={`p-1.5 rounded-md hover:bg-secondary transition-colors ${showFilters ? 'bg-secondary text-purple-400' : 'text-muted-foreground'}`}
+            className={`p-1.5 rounded-md hover:bg-secondary transition-colors min-h-11 min-w-11 ${showFilters ? 'bg-secondary text-purple-400' : 'text-muted-foreground'}`}
             title={t('cards:clusterLocations.toggleFilters')}
           >
             <Filter className="w-3.5 h-3.5" />

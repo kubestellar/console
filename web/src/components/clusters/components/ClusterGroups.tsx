@@ -179,7 +179,7 @@ export function ClusterGroups({
                   e.stopPropagation()
                   setDeleteConfirmId(group.id)
                 }}
-                className="p-1.5 rounded hover:bg-red-500/20 text-muted-foreground hover:text-red-400 transition-colors"
+                className="p-1.5 rounded hover:bg-red-500/20 text-muted-foreground hover:text-red-400 transition-colors min-h-11 min-w-11"
                 title={t('clusters.groups.deleteTooltip')}
               >
                 <Trash2 className="w-4 h-4" />
