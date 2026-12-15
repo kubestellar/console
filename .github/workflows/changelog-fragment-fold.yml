@@ -18,6 +18,14 @@ name: Changelog Fragment Fold
 #
 # The cron is offset from the 08:0x patrol/release cluster so the fold
 # lands well before any tag window and never contends the same minute.
+#
+# Publishing path (#25882): main requires the build-gate check on every
+# direct push, so the fold can never publish by pushing main - the first
+# scheduled run died exactly there (GH006, run 49483949812). It publishes
+# through a PR instead, the same fix #25880 landed for
+# adoption-metrics-ga4.yml's identical rejection (#25879): push a dated
+# fold branch, open (or reuse) the fold PR, and let the required checks
+# run on it before Tide (or a maintainer) merges it.
 
 on:
   schedule:
@@ -31,7 +39,8 @@ on:
         type: boolean
 
 permissions:
-  contents: write # commit the folded CHANGELOG.md and consumed changelog.d/
+  contents: write # push the fold branch holding CHANGELOG.md and changelog.d/
+  pull-requests: write # open the fold PR (#25882: main is protected, no direct push)
 
 concurrency:
   group: changelog-fragment-fold
@@ -54,15 +63,58 @@ jobs:
       - name: Fold fragments into [Unreleased]
         run: node scripts/assemble-changelog.mjs ${{ inputs.dry_run && '--dry-run' || '' }}
 
-      - name: Commit the fold
+      # #25882: main requires build-gate on every direct push, so the
+      # fold can never publish by pushing main (GH006, run 49483949812).
+      # It publishes through a PR instead: push a dated fold branch, open
+      # the PR, let the required checks run on it, and Tide (or a
+      # maintainer) merges. Same fix #25880 landed for
+      # adoption-metrics-ga4.yml's identical rejection (#25879).
+      - name: Mint KubeStellar Console App token
+        id: app-token
+        continue-on-error: true # fall back to GITHUB_TOKEN if the App is not installed (same shape as adoption-metrics-ga4)
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.KUBESTELLAR_CONSOLE_APP_ID }}
+          private-key: ${{ secrets.KUBESTELLAR_CONSOLE_APP_PRIVATE_KEY }}
+
+      - name: Open fold PR
+        # PRs created with GITHUB_TOKEN are authored by github-actions[bot],
+        # and GitHub then holds every pull_request workflow on such PRs in
+        # action_required until a human clicks "Approve and run" - so the
+        # required build-gate never runs and the PR can never merge. Opening
+        # the PR as the KubeStellar Console App keeps CI unattended (the
+        # exact reason adoption-metrics-ga4.yml mints the same token).
         if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug || 'github-actions' }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BOT_LOGIN="${APP_SLUG}[bot]"
+          BOT_ID=$(gh api "/users/${BOT_LOGIN}" --jq .id)
+          echo "Authoring as ${BOT_LOGIN} (id ${BOT_ID})"
+          git config user.name "$BOT_LOGIN"
+          git config user.email "${BOT_ID}+${BOT_LOGIN}@users.noreply.github.com"
           git add CHANGELOG.md changelog.d/
           if git diff --cached --quiet; then
             echo "No fragments to fold: nothing to commit"
+            exit 0
+          fi
+          BRANCH="changelog/fold-$(date -u +%Y%m%d-%H%M%S)"
+          git checkout -b "$BRANCH"
+          git commit -s -m "docs(changelog): fold the day's fragments into [Unreleased] (scheduled)"
+          git push origin "$BRANCH"
+          # A fold PR still open from a previous day (waiting on review or
+          # Tide) must not make this run fail with "a pull request for this
+          # branch already exists": reuse it by pushing today's fold onto
+          # its branch instead of opening a second PR. The assembler skips
+          # exact duplicate bullets, so stacking folds on one PR is safe.
+          EXISTING=$(gh pr list --head "changelog/fold-" --state open --json headRefName --jq '.[0].headRefName // empty')
+          if [ -n "${EXISTING}" ]; then
+            echo "Reusing open fold PR branch ${EXISTING}"
+            git push origin "HEAD:${EXISTING}" --force
           else
-            git commit -s -m "docs(changelog): fold the day's fragments into [Unreleased] (scheduled)"
-            git push
+            gh pr create \
+              --title "docs(changelog): fold the day's fragments into [Unreleased] (scheduled)" \
+              --body "Daily scheduled fold of changelog.d/ fragments into [Unreleased] from the Changelog Fragment Fold workflow (issue #25882's PR-publish path). The fold is deterministic and idempotent; the promotion to a version heading stays a deliberate pre-tag act." \
+              --base main
           fi

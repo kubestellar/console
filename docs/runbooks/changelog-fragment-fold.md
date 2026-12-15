@@ -13,11 +13,21 @@ structural fix for the v0.4.2 tag race
 
 ## Current Status
 
-**Landed 2026-12-14; first scheduled run 2026-12-15 06:43 UTC.** The
-workflow runs `node scripts/assemble-changelog.mjs` daily, commits the
-folded `CHANGELOG.md` and the consumed `changelog.d/` deletions back to
-`main` as `github-actions[bot]`, and is designed to leave `changelog.d/`
-empty as its steady state. Both alert layers are enrolled:
+**Landed 2026-12-14; first scheduled run 2026-12-15 06:43 UTC; publishing
+path reworked to a PR on 2026-12-15 (#25882).** The
+workflow runs `node scripts/assemble-changelog.mjs` daily, then pushes the
+folded `CHANGELOG.md` and the consumed `changelog.d/` deletions onto a
+dated `changelog/fold-*` branch and opens (or reuses) a fold PR against
+`main` - it does NOT push `main` directly: the first scheduled run
+([49483949812](https://github.com/kubestellar/console/actions/runs/49483949812))
+folded 32 bullets from 30 fragments fine and then had its push rejected
+by branch protection (`GH006: Required status check "build-gate" is
+expected`), the identical rejection
+[#25879](https://github.com/kubestellar/console/issues/25879) recorded
+for the adoption-metrics refresh and
+[#25880](https://github.com/kubestellar/console/pull/25880) fixed the
+same way. The workflow is designed to leave `changelog.d/` empty as its
+steady state once the fold PR merges. Both alert layers are enrolled:
 
 - a scheduled run that **fails** files a deduplicated
   `workflow-failure` issue through the
@@ -68,18 +78,30 @@ recognized prefix), and the next day's run folds. If the tag window is
 close, fold by hand after the fix:
 `node scripts/assemble-changelog.mjs && git add CHANGELOG.md changelog.d/ && git commit`.
 
-### 2. Commit step: `Commit the fold` fails after a successful fold
+### 2. Publish step: `Open fold PR` fails after a successful fold
 
-The `git push` at the end races a concurrent merge to `main` (the same
-class `deploy-checksum.yml` hit with run 34622531462). Nothing is lost:
-the fold was local, `main` moved, the next day's run re-checks out and
-re-folds - the assembler skips exact duplicate bullets already under
-`[Unreleased]`, so a re-run after a partial or lost fold is safe.
+Two shapes, both with the fold itself intact (it is local until the
+branch push):
 
-**Fix:** usually none. If two consecutive days fail the same way,
-re-dispatch manually (Actions → Changelog Fragment Fold → Run workflow;
-`dry_run` unchecked) after checking `main`'s tip moved past the fold's
-checkout.
+- **`GH006: Protected branch update failed for refs/heads/main`** - the
+  pre-#25882 shape, when the workflow pushed `main` directly. The
+  publishing path is now the PR (a dated `changelog/fold-*` branch plus
+  `gh pr create`, the #25880 pattern); this message means the workflow
+  regressed to a direct push, or the fold PR branch was deleted from
+  under the run. Read the step's echoed commands to see which.
+- **the branch push or `gh pr create` fails** (a race deleting the
+  branch, an API hiccup, `a pull request for this branch already
+  exists` if the reuse probe missed). Nothing is lost: the next day's
+  run re-checks out and re-folds - the assembler skips exact duplicate
+  bullets already under `[Unreleased]`, and the workflow reuses an
+  already-open `changelog/fold-*` PR instead of failing on it.
+
+**Fix:** usually none - retry next day. If two consecutive days fail the
+same way, re-dispatch manually (Actions → Changelog Fragment Fold → Run
+workflow; `dry_run` unchecked) after checking no fold PR is already open
+(`gh pr list --head "changelog/fold-" --state open`). If the fold PR is
+open but red on `build-gate`, read that PR's job log - the failure is in
+the gate, not the fold.
 
 ### 3. Green run with fragments left in `changelog.d/` (the silent class)
 
@@ -108,3 +130,9 @@ rebuilt: fold by hand (`node scripts/assemble-changelog.mjs`, commit
 scheduled fold stays broken across consecutive days, comment on
 [#25822](https://github.com/kubestellar/console/issues/25822) - its
 Done condition is the first green scheduled run folding a live tree.
+
+Since #25882 the scheduled run's success criterion is the fold PR's
+existence, not its merge: a green run that opened (or reused) a
+`changelog/fold-*` PR has done its job even while that PR waits on
+`build-gate` or review. Only a red run, or fragments accumulating with
+no run and no open fold PR, is an outage.
