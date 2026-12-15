@@ -35,7 +35,8 @@ on:
         type: boolean
 
 permissions:
-  contents: write # commit the refreshed docs/ADOPTION-METRICS.md
+  contents: write # push the refresh branch holding docs/ADOPTION-METRICS.md
+  pull-requests: write # open the refresh PR (#25879: main is protected, no direct push)
 
 concurrency:
   group: adoption-metrics-ga4
@@ -86,15 +87,55 @@ jobs:
           GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
         run: node scripts/collect-adoption-metrics-ga4.mjs ${{ inputs.dry_run && '--dry-run' || '' }}
 
-      - name: Commit refreshed metrics
+      # #25879: main requires build-gate on every direct push, so the
+      # refresh can never publish by pushing main (GH006, run 49465436603).
+      # It publishes through a PR instead: push a dated branch, open the PR,
+      # let the required checks run on it, and Tide (or a maintainer) merges.
+      - name: Mint KubeStellar Console App token
+        id: app-token
+        continue-on-error: true # fall back to GITHUB_TOKEN if the App is not installed (same shape as auto-qa-tuner)
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.KUBESTELLAR_CONSOLE_APP_ID }}
+          private-key: ${{ secrets.KUBESTELLAR_CONSOLE_APP_PRIVATE_KEY }}
+
+      - name: Open refresh PR
+        # PRs created with GITHUB_TOKEN are authored by github-actions[bot],
+        # and GitHub then holds every pull_request workflow on such PRs in
+        # action_required until a human clicks "Approve and run" - so the
+        # required build-gate never runs and the PR can never merge. Opening
+        # the PR as the KubeStellar Console App keeps CI unattended (the
+        # exact reason auto-qa-tuner.yml mints the same token).
         if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug || 'github-actions' }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BOT_LOGIN="${APP_SLUG}[bot]"
+          BOT_ID=$(gh api "/users/${BOT_LOGIN}" --jq .id)
+          echo "Authoring as ${BOT_LOGIN} (id ${BOT_ID})"
+          git config user.name "$BOT_LOGIN"
+          git config user.email "${BOT_ID}+${BOT_LOGIN}@users.noreply.github.com"
           git add docs/ADOPTION-METRICS.md
           if git diff --cached --quiet; then
-            echo "No adoption-metrics field changes to commit"
+            echo "No adoption-metrics field changes to publish"
+            exit 0
+          fi
+          BRANCH="adoption-metrics/refresh-$(date -u +%Y%m%d-%H%M%S)"
+          git checkout -b "$BRANCH"
+          git commit -s -m "docs(metrics): refresh the adoption-metrics snapshot (public-API and GA4 arms)"
+          git push origin "$BRANCH"
+          # A refresh PR still open from a previous week (waiting on review)
+          # must not make this run fail with "a pull request for this branch
+          # already exists": reuse it by pushing this snapshot onto its
+          # branch instead of opening a second PR.
+          EXISTING=$(gh pr list --head "adoption-metrics/refresh-" --state open --json headRefName --jq '.[0].headRefName // empty')
+          if [ -n "${EXISTING}" ]; then
+            echo "Reusing open refresh PR branch ${EXISTING}"
+            git push origin "HEAD:${EXISTING}" --force
           else
-            git commit -s -m "docs(metrics): refresh the adoption-metrics snapshot (public-API and GA4 arms)"
-            git push
+            gh pr create \
+              --title "docs(metrics): refresh the adoption-metrics snapshot ($(date -u +%Y-%m-%d))" \
+              --body "Weekly adoption-metrics refresh from the Adoption Metrics GA4 Refresh workflow (public-API and GA4 arms, issue #25879's PR-publish path). Every row is collector-measured; no values are hand-edited here." \
+              --base main
           fi
