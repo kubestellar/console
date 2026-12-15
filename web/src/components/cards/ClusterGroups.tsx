@@ -316,7 +316,7 @@ function DroppableGroup({ group, isExpanded, clusterHealthMap, onToggle, onEdit,
         <div className="flex items-center gap-1">
           <button
             onClick={onEdit}
-            className="p-1 rounded hover:bg-gray-900/10 dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-colors"
+            className="p-1 rounded hover:bg-gray-900/10 dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-colors min-h-11 min-w-11"
             title={t('cards:clusterGroups.editGroup')}
             aria-label={t('cards:clusterGroups.editGroup')}
           >
@@ -324,7 +324,7 @@ function DroppableGroup({ group, isExpanded, clusterHealthMap, onToggle, onEdit,
           </button>
           <button
             onClick={onDelete}
-            className="p-1 rounded hover:bg-red-500/20 text-muted-foreground hover:text-red-400 transition-colors"
+            className="p-1 rounded hover:bg-red-500/20 text-muted-foreground hover:text-red-400 transition-colors min-h-11 min-w-11"
             title={t('cards:clusterGroups.deleteGroup')}
             aria-label={t('cards:clusterGroups.deleteGroup')}
           >

@@ -113,7 +113,7 @@ export function ClusterHealthRow({
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className="p-0.5 rounded hover:bg-secondary/50 text-muted-foreground hover:text-foreground transition-colors"
+            className="p-0.5 rounded hover:bg-secondary/50 text-muted-foreground hover:text-foreground transition-colors min-h-11 min-w-11"
             title={`Open ${providerLabel} console`}
           >
             <ExternalLink className="w-3 h-3" />

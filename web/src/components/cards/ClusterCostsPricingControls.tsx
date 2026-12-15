@@ -171,7 +171,7 @@ export function ClusterCostsPricingControls({
           href={sanitizeUrl(pricing.pricingUrl)}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-1 text-xs text-purple-400 hover:text-purple-300 transition-colors"
+          className="flex items-center gap-1 text-xs text-purple-400 hover:text-purple-300 transition-colors min-h-11 min-w-11"
           title={t('cards:clusterCosts.viewProviderPricing', { provider: pricing.name })}
         >
           <ExternalLink className="w-3 h-3" />

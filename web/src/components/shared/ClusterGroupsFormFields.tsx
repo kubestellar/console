@@ -229,7 +229,7 @@ function QueryBuilder({
                 <button
                   onClick={() => onRemoveFilter(i)}
                   aria-label={t('cards:clusterGroups.removeFilter', 'Remove filter')}
-                  className="p-0.5 rounded hover:bg-red-500/20 text-muted-foreground hover:text-red-400"
+                  className="p-0.5 rounded hover:bg-red-500/20 text-muted-foreground hover:text-red-400 min-h-11 min-w-11"
                 >
                   <X className="w-3 h-3" />
                 </button>

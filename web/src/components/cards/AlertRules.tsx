@@ -185,7 +185,7 @@ export function AlertRulesCard() {
             {/* Plus button */}
             <button
               onClick={handleCreateNew}
-              className="p-1 rounded hover:bg-secondary/50 text-purple-400 transition-colors"
+              className="p-1 rounded hover:bg-secondary/50 text-purple-400 transition-colors min-h-11 min-w-11"
               title={t('alertRules.createNewRule')}
             >
               <Plus className="w-4 h-4" />
@@ -279,14 +279,14 @@ export function AlertRulesCard() {
                 <FlexRow gap={1}>
                   <button
                     onClick={e => handleEdit(e, rule)}
-                    className="p-1 rounded hover:bg-secondary/50 text-muted-foreground hover:text-foreground transition-colors"
+                    className="p-1 rounded hover:bg-secondary/50 text-muted-foreground hover:text-foreground transition-colors min-h-11 min-w-11"
                     title={t('alertRules.editRule')}
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
                   <button
                     onClick={e => handleToggle(e, rule.id)}
-                    className={`p-1 rounded transition-colors ${
+                    className={`p-1 rounded transition-colors min-h-11 min-w-11 ${
                       rule.enabled
                         ? 'hover:bg-secondary/50 text-green-400'
                         : 'hover:bg-secondary/50 text-muted-foreground'
@@ -301,7 +301,7 @@ export function AlertRulesCard() {
                   </button>
                   <button
                     onClick={e => handleDelete(e, rule.id)}
-                    className={`p-1 rounded transition-colors ${
+                    className={`p-1 rounded transition-colors min-h-11 min-w-11 ${
                       pendingDeleteId === rule.id
                         ? 'bg-red-500/20 text-red-400'
                         : 'hover:bg-red-500/20 text-muted-foreground hover:text-red-400'
