@@ -69,7 +69,12 @@ jobs:
           persist-credentials: false
 
       - name: Install PyYAML
-        run: python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet --user pyyaml
+        # Hashed pin (issue #25920, the #25319 ruling's pip arm): the
+        # fallback installs a version-and-hash-pinned wheel set, never
+        # whatever PyPI serves as latest at run time. The probe arm
+        # stays: on runners with PyYAML preinstalled in the toolcache
+        # the fetch does not fire at all.
+        run: python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet --user --require-hashes -r .github/requirements-main-broken.txt
 
       - name: Run resolver regression suite
         run: bash scripts/__tests__/resolve-build-sheriff.test.sh
@@ -97,8 +102,13 @@ jobs:
       - name: Checkout (schedule + resolver only)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The hashed-requirements file rides the sparse checkout so
+          # the PyYAML fallback below can install from it (issue
+          # #25920): without it the fallback path would fail on a
+          # runner whose image lacks the preinstalled module.
           sparse-checkout: |
             .github/on-call-schedule.yml
+            .github/requirements-main-broken.txt
             scripts/resolve-build-sheriff.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
@@ -106,7 +116,7 @@ jobs:
       - name: Resolve Build Sheriff
         id: sheriff
         run: |
-          python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet --user pyyaml
+          python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet --user --require-hashes -r .github/requirements-main-broken.txt
           if MENTIONS=$(python3 scripts/resolve-build-sheriff.py --schedule "$SCHEDULE_FILE" --mentions); then
             echo "mentions=${MENTIONS}" >> "$GITHUB_OUTPUT"
             echo "Build Sheriff: ${MENTIONS}"
