@@ -2,6 +2,7 @@
 // Extracted from Kubectl.tsx (issue #24058) — behavior unchanged.
 import { useState, useEffect } from 'react'
 import { STORAGE_KEY_KUBECTL_HISTORY } from '../../lib/constants'
+import { safeGet, safeSet } from '../../lib/safeLocalStorage'
 import type { CommandHistoryItem } from './Kubectl.types'
 
 /** Maximum number of history entries persisted to localStorage. */
@@ -12,7 +13,7 @@ export function useKubectlCommandHistory() {
 
   // Load command history from localStorage
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY_KUBECTL_HISTORY)
+    const saved = safeGet(STORAGE_KEY_KUBECTL_HISTORY)
     if (saved) {
       try {
         const parsed = JSON.parse(saved)
@@ -29,7 +30,7 @@ export function useKubectlCommandHistory() {
   // Save command history to localStorage
   useEffect(() => {
     if (commandHistory.length > 0) {
-      localStorage.setItem(STORAGE_KEY_KUBECTL_HISTORY, JSON.stringify(commandHistory.slice(-MAX_PERSISTED_HISTORY)))
+      safeSet(STORAGE_KEY_KUBECTL_HISTORY, JSON.stringify(commandHistory.slice(-MAX_PERSISTED_HISTORY)))
     }
   }, [commandHistory])
 

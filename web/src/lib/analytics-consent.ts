@@ -1,6 +1,7 @@
 import { STORAGE_KEY_ANALYTICS_OPT_OUT } from './constants'
 import { CID_KEY, isOptedOut, LAST_KEY, SC_KEY, SID_KEY, stopEngagementTracking } from './analytics-session'
 import { send } from './analytics-dispatch'
+import { safeSet } from './safeLocalStorage'
 
 export function setAnalyticsOptOut(optOut: boolean) {
   if (optOut) {
@@ -8,7 +9,7 @@ export function setAnalyticsOptOut(optOut: boolean) {
   } else {
     send('ksc_analytics_opted_in', {})
   }
-  localStorage.setItem(STORAGE_KEY_ANALYTICS_OPT_OUT, String(optOut))
+  safeSet(STORAGE_KEY_ANALYTICS_OPT_OUT, String(optOut))
   window.dispatchEvent(new CustomEvent('kubestellar-settings-changed'))
   if (optOut) {
     stopEngagementTracking()

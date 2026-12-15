@@ -191,6 +191,30 @@ describe('useKagentBackend', () => {
     unmount()
   })
 
+  it('defaults to kc-agent when localStorage.getItem is denied (#25913)', () => {
+    const originalGetItem = Storage.prototype.getItem
+    Storage.prototype.getItem = vi.fn(() => { throw new Error('SecurityError') })
+    try {
+      const { result, unmount } = renderFreshHook(true)
+      expect(result.current.preferredBackend).toBe('kc-agent')
+      unmount()
+    } finally {
+      Storage.prototype.getItem = originalGetItem
+    }
+  })
+
+  it('swallows setItem errors when selecting a backend (#25913)', () => {
+    const { result, unmount } = renderFreshHook(true)
+    const originalSetItem = Storage.prototype.setItem
+    Storage.prototype.setItem = vi.fn(() => { throw new Error('QuotaExceeded') })
+    try {
+      expect(() => result.current.setPreferredBackend('kagent')).not.toThrow()
+    } finally {
+      Storage.prototype.setItem = originalSetItem
+      unmount()
+    }
+  })
+
   it('fetches kagent status on mount and populates agents', async () => {
     setupKagentAvailable([kagentAgent('test-agent', 'ns-1')])
     const { result, unmount } = renderFreshHook()

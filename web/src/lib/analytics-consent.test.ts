@@ -78,6 +78,17 @@ describe('analytics-consent', () => {
       expect(localStorage.getItem(LAST_KEY)).toBeNull()
     })
 
+    it('does not throw when localStorage.setItem is denied (private browsing, #25913)', () => {
+      const originalSetItem = Storage.prototype.setItem
+      Storage.prototype.setItem = vi.fn(() => { throw new Error('QuotaExceeded') })
+      try {
+        // Must not throw: the settings toggle calls this directly.
+        setAnalyticsOptOut(true)
+      } finally {
+        Storage.prototype.setItem = originalSetItem
+      }
+    })
+
     it('does not clear session/client-id storage keys when opting in', () => {
       localStorage.setItem(CID_KEY, 'cid-1')
       localStorage.setItem(SID_KEY, 'sid-1')

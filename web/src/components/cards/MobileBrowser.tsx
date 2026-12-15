@@ -24,6 +24,7 @@ import {
   MobileBrowserNewTabPage,
   MobileBrowserTabSwitcher,
 } from './MobileBrowser.overlays'
+import { safeSet } from '../../lib/safeLocalStorage'
 
 export function MobileBrowser() {
   const { isExpanded } = useCardExpanded()
@@ -95,13 +96,13 @@ export function MobileBrowser() {
 
   const activeTab = tabs.find(t => t.id === activeTabId) || tabs[0]
 
-  // Save state to localStorage
+  // Save state to localStorage (best-effort: quota/private-mode errors are swallowed)
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ tabs, activeTabId }))
+    safeSet(STORAGE_KEY, JSON.stringify({ tabs, activeTabId }))
   }, [tabs, activeTabId])
 
   useEffect(() => {
-    localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(bookmarks))
+    safeSet(BOOKMARKS_KEY, JSON.stringify(bookmarks))
   }, [bookmarks])
 
   // Sync URL input with active tab

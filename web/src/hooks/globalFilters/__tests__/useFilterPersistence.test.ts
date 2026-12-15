@@ -82,6 +82,24 @@ describe('useFilterPersistence', () => {
     expect(storage.getItem(CUSTOM_FILTER_STORAGE_KEY)).toBe('abc')
   })
 
+  it('swallows setItem errors from private browsing / quota (#25913)', () => {
+    const filters: FilterSelections = {
+      clusters: ['a'],
+      severities: [],
+      statuses: [],
+      distributions: [],
+      customText: 'x',
+    }
+    const originalSetItem = storage.setItem
+    storage.setItem = () => { throw new Error('QuotaExceeded') }
+    try {
+      // Must not throw: the persist effects run on every filter change.
+      expect(() => renderHook(() => useFilterPersistence(filters, [], []))).not.toThrow()
+    } finally {
+      storage.setItem = originalSetItem
+    }
+  })
+
   it('does not write a key again when its input is unchanged', () => {
     const setItem = vi.spyOn(storage, 'setItem')
     const groups: ClusterGroup[] = []
