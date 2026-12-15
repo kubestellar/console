@@ -492,6 +492,18 @@ class LandingInvariants(unittest.TestCase):
             "filter (issue #25903): an operator mid-outage would see "
             "an open fold PR as absent",
         )
+        # The manual check must page beyond gh's 30-per-page default:
+        # the pre-fix steady state (one new fold PR per unmerged day)
+        # is exactly what pushes an older fold PR onto page 2 and
+        # recreates the "no fold PR is open" misread (reviewer
+        # finding on the PR that landed this test).
+        self.assertRegex(
+            runbook,
+            r'gh pr list --state open --limit 100 --json number,headRefName',
+            "the runbook's manual check lost --limit 100 (gh defaults "
+            "to 30 per page): a growing pile of fold PRs would hide "
+            "the oldest one from an operator mid-outage",
+        )
         self.assertRegex(
             runbook,
             r"dead code until issue #25903",

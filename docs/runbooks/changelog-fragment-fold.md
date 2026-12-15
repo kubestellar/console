@@ -108,7 +108,7 @@ branch push):
 **Fix:** usually none - retry next day. If two consecutive days fail the
 same way, re-dispatch manually (Actions → Changelog Fragment Fold → Run
 workflow; `dry_run` unchecked) after checking no fold PR is already open
-(`gh pr list --state open --json number,headRefName --jq '[.[] | select(.headRefName | startswith("changelog/fold-"))] | .[].headRefName'` -
+(`gh pr list --state open --limit 100 --json number,headRefName --jq '[.[] | select(.headRefName | startswith("changelog/fold-"))] | .[].headRefName'` -
 `--head "changelog/fold-"` matches nothing: the filter is exact-match,
 and no branch is named exactly the prefix). If the fold PR is
 open but red on `build-gate`, read that PR's job log - the failure is in
