@@ -9,6 +9,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/kubestellar/console/pkg/agent/httputil"
 	"github.com/kubestellar/console/pkg/sanitize"
 )
 
@@ -138,16 +139,7 @@ func (s *Server) drasiClusterForRequest(r *http.Request) (string, error) {
 // Backend*Response interface.
 func (s *Server) handleDrasiReadHTTP(kind drasiResourceKind) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		s.setCORSHeaders(w, r)
-		w.Header().Set("Content-Type", "application/json")
-
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-
-		if !s.validateToken(r) {
-			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		if !httputil.RequireJSON(s, w, r) {
 			return
 		}
 

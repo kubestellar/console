@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/kubestellar/console/pkg/agent/httputil"
 	"github.com/kubestellar/console/pkg/agent/kube"
 	"github.com/kubestellar/console/pkg/sanitize"
 )
@@ -40,16 +41,7 @@ type podLogsResponse struct {
 // to ${LOCAL_AGENT_HTTP_URL}/pods/logs and the route never landed, so the
 // Logs dashboard card showed HTTP 404 on every self-hosted deployment).
 func (s *Server) handlePodLogsHTTP(w http.ResponseWriter, r *http.Request) {
-	s.setCORSHeaders(w, r)
-	w.Header().Set("Content-Type", "application/json")
-
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-
-	if !s.validateToken(r) {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+	if !httputil.RequireJSON(s, w, r) {
 		return
 	}
 
