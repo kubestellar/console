@@ -301,4 +301,61 @@ else
   fi
 fi
 
+# --- 9. The refresh publishes through a PR, never a direct main push (issue #25879) ---
+
+# The 2026-12-15 run (49465436603) collected a real snapshot and then died
+# at `git push` with GH006: Protected branch update failed - Required
+# status check "build-gate" is expected. A workflow that pushes `main`
+# directly can never publish while main is protected, so the refresh path
+# must be PR-shaped: push a branch, open a PR, let the required checks run.
+# This test pins the workflow's publish step so a future edit cannot
+# quietly restore the un-mergeable direct push.
+if grep -qE '^ *git push$' "$WF_FILE"; then
+  fail "the refresh publishes through a PR, not a direct main push" \
+    "adoption-metrics-ga4.yml pushes to the checked-out branch with a bare 'git push' - on this workflow's default checkout that targets main, which branch protection rejects (GH006, run 49465436603, issue #25879): push a dated adoption-metrics/refresh-* branch and open a PR instead, so the required build-gate check can gate the change"
+elif grep -q 'gh pr create' "$WF_FILE" && grep -qE 'adoption-metrics/refresh-' "$WF_FILE"; then
+  pass "the refresh publishes through a PR (gh pr create on a dated branch)"
+else
+  fail "the refresh publishes through a PR, not a direct main push" \
+    "adoption-metrics-ga4.yml no longer opens a PR from a dated adoption-metrics/refresh-* branch - restore the PR publish path (gh pr create + branch push) or update this test with the new publish shape and the reason (issue #25879)"
+fi
+
+# --- 10. The PR publish step runs as the Console App, not GITHUB_TOKEN (issue #25879) ---
+
+# auto-qa-tuner.yml's own comment (its three "Commit tuning config" steps)
+# records why: PRs created with GITHUB_TOKEN are authored by
+# github-actions[bot], and GitHub then holds every pull_request workflow on
+# such PRs in action_required until a human clicks "Approve and run" - the
+# required build-gate never runs and the refresh PR can never merge
+# unattended. Minting the KubeStellar Console App token keeps the PR's CI
+# green without a human in the loop, which is the whole point of a weekly
+# cadence.
+if grep -q 'create-github-app-token' "$WF_FILE" && \
+   grep -q 'KUBESTELLAR_CONSOLE_APP_ID' "$WF_FILE"; then
+  pass "the PR publish step mints the Console App token (unattended build-gate)"
+else
+  fail "the PR publish step mints the Console App token (unattended build-gate)" \
+    "adoption-metrics-ga4.yml's PR step does not mint the KubeStellar Console App token - a GITHUB_TOKEN-authored PR sits in action_required and its required build-gate never runs (the auto-qa-tuner comment pins this): restore the create-github-app-token step with secrets KUBESTELLAR_CONSOLE_APP_ID / KUBESTELLAR_CONSOLE_APP_PRIVATE_KEY (issue #25879)"
+fi
+
+# --- 11. The doc describes the PR publish path, not a direct commit (issue #25879) ---
+
+# The doc's split note, Cadence status note and Automation bullet all
+# claimed the workflow "commits" the refreshed rows back to this document
+# while the workflow actually failed to push at all - a reader would
+# conclude the weekly cadence was being performed. The claims must name the
+# PR publish path and the protection reason.
+if grep -q "through a pull request" "$DOC" && \
+   grep -q "#25879" "$DOC"; then
+  if grep -qE "committing the refreshed rows back|in one commit" "$DOC"; then
+    fail "the doc's publish-path claims are fully flipped to the PR shape" \
+      "a leftover direct-commit phrasing survives in docs/ADOPTION-METRICS.md alongside the PR-path wording - flip every publish-path claim (split note, Cadence status, Automation bullets) to the pull-request shape"
+  else
+    pass "the doc names the PR publish path and issue #25879"
+  fi
+else
+  fail "the doc names the PR publish path and issue #25879" \
+    "docs/ADOPTION-METRICS.md must describe adoption-metrics-ga4.yml's publish path as a pull request (protected main, required build-gate, issue #25879), not a direct commit to main"
+fi
+
 summary

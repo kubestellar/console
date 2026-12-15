@@ -25,8 +25,12 @@ CNCF incubation requires demonstrable evidence of adoption, production usage, an
 > (`isNetlifyDeployment` gates its render) and its events can only ever
 > carry self-hosted hostnames. Its scheduled trigger landed as
 > `.github/workflows/adoption-metrics-ga4.yml` (#25488): weekly Monday
-> 08:17 UTC, plus `workflow_dispatch` with a dry-run input, committing the
-> refreshed rows back to this document. GA4-defined rows read `_TBD_`
+> 08:17 UTC, plus `workflow_dispatch` with a dry-run input, publishing the
+> refreshed rows back to this document through a pull request (#25879: `main`
+> requires the `build-gate` check on every direct push, so the workflow cannot
+> commit to `main` itself; it pushes a dated `adoption-metrics/refresh-*`
+> branch and opens the PR, which the required checks then gate). GA4-defined
+> rows read `_TBD_`
 > until the workflow's first run actually measures them — the collector
 > writes only what a query actually measured, never a fabricated zero.
 > (The collector's test suite also runs in CI — `pre-merge-gate.yml`'s
@@ -368,13 +372,15 @@ This document should be updated:
 - **Quarterly** for community engagement and marketplace activity
 - **Before each CNCF review milestone** with a comprehensive snapshot
 
-> **Cadence status (2026-12-12):** both arms are now scheduled —
+> **Cadence status (2026-12-15):** both arms are now scheduled —
 > `.github/workflows/adoption-metrics-ga4.yml` (#25488) runs the public-API
 > collector first and the GA4 collector second, weekly Monday 08:17 UTC
 > (the doc's "Last 30 days" rolling windows make a weekly refresh
-> finer-grained than the monthly target above), committing the measured
-> rows from both arms back to this document in one commit; rows read
-> `_TBD_` until a run actually measures them. The public-API arm
+> finer-grained than the monthly target above), publishing the measured
+> rows from both arms back to this document in one PR (#25879: `main` is
+> protected behind the required `build-gate` check, so the workflow opens a
+> pull request per refresh instead of pushing `main` directly; rows read
+> `_TBD_` until a run actually measures them). The public-API arm
 > (`collect-adoption-metrics.mjs`) had no scheduled trigger until
 > [#25749](https://github.com/kubestellar/console/issues/25749) landed its
 > step: it ran exactly twice, both times by hand and both folded into
@@ -391,7 +397,7 @@ Where possible, metrics should be collected via automated scripts:
 - GitHub metrics: GitHub REST/GraphQL API
 - Container pulls: Docker Hub API (`/v2/repositories/{namespace}/{name}/`)
 - Public-API fields (repo counts, contributors, issue/PR velocity, Homebrew formula installs, marketplace/KB raw counts): `scripts/collect-adoption-metrics.mjs` — **Scheduled:** `adoption-metrics-ga4.yml` runs it first, ahead of the GA4 collector, weekly Monday 08:17 UTC and on `workflow_dispatch` (dry-run input), so the `Last updated` line keeps its two-arm attribution (#25749; previously run by hand only — twice, folded into unrelated PR sessions)
-- GA4: Google Analytics Data API (v1), querying the `ksc_*` events listed in the GA4 event columns above — implemented by `scripts/collect-adoption-metrics-ga4.mjs` (`GA4_SERVICE_ACCOUNT_KEY` + `GA4_PROPERTY_ID`, production hostname only). **Scheduled:** `adoption-metrics-ga4.yml` runs the collector weekly Monday 08:17 UTC and on `workflow_dispatch` (dry-run input), committing the refreshed rows back to this document (see the Cadence status note above and #25488)
+- GA4: Google Analytics Data API (v1), querying the `ksc_*` events listed in the GA4 event columns above — implemented by `scripts/collect-adoption-metrics-ga4.mjs` (`GA4_SERVICE_ACCOUNT_KEY` + `GA4_PROPERTY_ID`, production hostname only). **Scheduled:** `adoption-metrics-ga4.yml` runs the collector weekly Monday 08:17 UTC and on `workflow_dispatch` (dry-run input), publishing the refreshed rows back to this document through the refresh PR (#25879; see the Cadence status note above and #25488)
 
 ### GA4 Event Inventory
 
