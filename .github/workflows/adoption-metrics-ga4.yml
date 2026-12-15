@@ -129,7 +129,7 @@ jobs:
           # must not make this run fail with "a pull request for this branch
           # already exists": reuse it by pushing this snapshot onto its
           # branch instead of opening a second PR.
-          EXISTING=$(gh pr list --head "adoption-metrics/refresh-" --state open --json headRefName --jq '.[0].headRefName // empty')
+          EXISTING=$(gh pr list --state open --limit 100 --json number,headRefName --jq '[.[] | select(.headRefName | startswith("adoption-metrics/refresh-"))] | sort_by(.number) | .[0].headRefName // empty')
           if [ -n "${EXISTING}" ]; then
             echo "Reusing open refresh PR branch ${EXISTING}"
             git push origin "HEAD:${EXISTING}" --force
