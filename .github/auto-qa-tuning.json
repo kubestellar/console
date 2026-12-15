@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "last_updated": "2026-12-14T03:05:59Z",
+  "last_updated": "2026-12-15T03:05:27Z",
   "rolling_window_days": 30,
   "categories": {
     "performance": {
@@ -18,39 +18,39 @@
       "last_evaluated": "2026-12-14T03:05:59Z"
     },
     "a11y": {
-      "merged": 128,
+      "merged": 129,
       "closed": 30,
       "acceptance_rate": 0.81,
       "status": "boosted",
-      "last_evaluated": "2026-12-14T03:05:59Z"
+      "last_evaluated": "2026-12-15T03:05:27Z"
     },
     "operator": {
-      "merged": 1448,
+      "merged": 1476,
       "closed": 294,
       "acceptance_rate": 0.83,
       "status": "boosted",
-      "last_evaluated": "2026-12-14T03:05:59Z"
+      "last_evaluated": "2026-12-15T03:05:27Z"
     },
     "sre": {
-      "merged": 734,
+      "merged": 739,
       "closed": 101,
       "acceptance_rate": 0.88,
       "status": "boosted",
-      "last_evaluated": "2026-12-14T03:05:59Z"
+      "last_evaluated": "2026-12-15T03:05:27Z"
     },
     "features": {
-      "merged": 89,
+      "merged": 91,
       "closed": 11,
       "acceptance_rate": 0.89,
       "status": "boosted",
-      "last_evaluated": "2026-12-14T03:05:59Z"
+      "last_evaluated": "2026-12-15T03:05:27Z"
     },
     "resilience": {
-      "merged": 181,
+      "merged": 182,
       "closed": 71,
       "acceptance_rate": 0.72,
       "status": "normal",
-      "last_evaluated": "2026-12-14T03:05:59Z"
+      "last_evaluated": "2026-12-15T03:05:27Z"
     },
     "consistency": {
       "merged": 47,
@@ -103,16 +103,6 @@
     ]
   },
   "history": [
-    {
-      "date": "2026-10-26",
-      "total_merged": 2292,
-      "total_closed": 586,
-      "categories_blocked": [],
-      "categories_boosted": [
-        "sre",
-        "features"
-      ]
-    },
     {
       "date": "2026-10-27",
       "total_merged": 2313,
@@ -421,6 +411,18 @@
     {
       "date": "2026-12-14",
       "total_merged": 2792,
+      "total_closed": 611,
+      "categories_blocked": [],
+      "categories_boosted": [
+        "a11y",
+        "operator",
+        "sre",
+        "features"
+      ]
+    },
+    {
+      "date": "2026-12-15",
+      "total_merged": 2829,
       "total_closed": 611,
       "categories_blocked": [],
       "categories_boosted": [
