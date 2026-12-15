@@ -69,12 +69,21 @@ export interface UseKagentBackendResult {
 
 function getStoredValue(key: string): string | null {
   if (typeof window === 'undefined') return null
-  return localStorage.getItem(key)
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    // Private browsing / storage disabled — best-effort read.
+    return null
+  }
 }
 
 function setStoredValue(key: string, value: string): void {
   if (typeof window === 'undefined') return
-  localStorage.setItem(key, value)
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Quota exceeded / private browsing — best-effort write.
+  }
 }
 
 function getStoredPreferredBackend(): AgentBackendType {

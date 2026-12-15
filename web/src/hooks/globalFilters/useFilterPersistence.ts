@@ -8,6 +8,7 @@ import {
   SEVERITY_STORAGE_KEY,
   STATUS_STORAGE_KEY,
 } from './constants'
+import { safeSet } from '../../lib/safeLocalStorage'
 import type { FilterSelections } from './filterSelections'
 import type { ClusterGroup, SavedFilterSet } from './types'
 
@@ -26,30 +27,30 @@ export function useFilterPersistence(
   } = filters
 
   useEffect(() => {
-    localStorage.setItem(CLUSTER_STORAGE_KEY, JSON.stringify(selectedClusters.length === 0 ? null : selectedClusters))
+    safeSet(CLUSTER_STORAGE_KEY, JSON.stringify(selectedClusters.length === 0 ? null : selectedClusters))
   }, [selectedClusters])
 
   useEffect(() => {
-    localStorage.setItem(SEVERITY_STORAGE_KEY, JSON.stringify(selectedSeverities.length === 0 ? null : selectedSeverities))
+    safeSet(SEVERITY_STORAGE_KEY, JSON.stringify(selectedSeverities.length === 0 ? null : selectedSeverities))
   }, [selectedSeverities])
 
   useEffect(() => {
-    localStorage.setItem(GROUPS_STORAGE_KEY, JSON.stringify(clusterGroups))
+    safeSet(GROUPS_STORAGE_KEY, JSON.stringify(clusterGroups))
   }, [clusterGroups])
 
   useEffect(() => {
-    localStorage.setItem(STATUS_STORAGE_KEY, JSON.stringify(selectedStatuses.length === 0 ? null : selectedStatuses))
+    safeSet(STATUS_STORAGE_KEY, JSON.stringify(selectedStatuses.length === 0 ? null : selectedStatuses))
   }, [selectedStatuses])
 
   useEffect(() => {
-    localStorage.setItem(DISTRIBUTION_STORAGE_KEY, JSON.stringify(selectedDistributions.length === 0 ? null : selectedDistributions))
+    safeSet(DISTRIBUTION_STORAGE_KEY, JSON.stringify(selectedDistributions.length === 0 ? null : selectedDistributions))
   }, [selectedDistributions])
 
   useEffect(() => {
-    localStorage.setItem(CUSTOM_FILTER_STORAGE_KEY, customFilter)
+    safeSet(CUSTOM_FILTER_STORAGE_KEY, customFilter)
   }, [customFilter])
 
   useEffect(() => {
-    localStorage.setItem(SAVED_FILTER_SETS_KEY, JSON.stringify(savedFilterSets))
+    safeSet(SAVED_FILTER_SETS_KEY, JSON.stringify(savedFilterSets))
   }, [savedFilterSets])
 }
