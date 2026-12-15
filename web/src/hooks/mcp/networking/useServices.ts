@@ -23,7 +23,9 @@ import {
   getServicesCache,
   setServicesCache,
   hasServicesCache,
+  subscribeNetworkingCache,
 } from './shared'
+import type { NetworkingSharedState } from './shared'
 import { getDemoServices } from './demoData'
 
 export function useServices(cluster?: string, namespace?: string) {

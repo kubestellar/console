@@ -14,7 +14,7 @@ import { SERVICES_CACHE_TTL_MS } from '../../../lib/constants/network'
 // Shared Networking State - enables cache reset notifications to all consumers
 // ---------------------------------------------------------------------------
 
-interface NetworkingSharedState {
+export interface NetworkingSharedState {
   cacheVersion: number
   isResetting: boolean
 }
