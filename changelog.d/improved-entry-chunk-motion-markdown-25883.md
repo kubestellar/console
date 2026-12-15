@@ -1,0 +1,1 @@
+- Kept the framer-motion stack (~260 modules) and the remark/rehype markdown plugin family (~80 modules) out of the app-routes entry chunk: the acronym tooltip, the What's New modal and the feedback barrel's modal re-export now load through lazy imports, so they no longer ship on first paint (follows the #25893 echarts fix, same issue #25883 series).

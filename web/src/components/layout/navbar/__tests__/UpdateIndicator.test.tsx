@@ -2,6 +2,8 @@ import React from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { readFileSync } from 'fs'
+import { resolve } from 'path'
 
 vi.mock('../../../../lib/demoMode', () => ({
   isDemoMode: () => true, getDemoMode: () => true, isNetlifyDeployment: false,
@@ -65,5 +67,21 @@ describe('UpdateIndicator', () => {
       </MemoryRouter>
     )
     expect(container.firstChild).toBeNull()
+  })
+
+  it('does not statically import WhatsNewModal so the markdown plugins stay out of the entry chunk', () => {
+    // Regression pin for issue #25883: WhatsNewModal statically imports the
+    // remark/rehype markdown plugins, so it must be lazy here: the navbar is
+    // part of the eager app shell. The lazy seam is safeLazy(import(...)),
+    // never a top-level static import.
+    const source = readFileSync(
+      resolve(__dirname, '../UpdateIndicator.tsx'),
+      'utf-8',
+    )
+    // Match the exact import binding, not substrings: the analytics helper
+    // emitWhatsNewModalOpened legitimately contains "WhatsNewModal" and would
+    // false-positive a loose \{[^}]*WhatsNewModal[^}]*\} pattern.
+    expect(source).not.toMatch(/import\s*\{[^}]*\bWhatsNewModal\b[^}]*\}\s*from/)
+    expect(source).toContain("import('../../updates/WhatsNewModal')")
   })
 })

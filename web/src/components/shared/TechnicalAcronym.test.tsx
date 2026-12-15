@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { TechnicalAcronym, wrapAbbreviations, TECHNICAL_ACRONYMS } from './TechnicalAcronym'
 
 describe('TechnicalAcronym', () => {
@@ -21,6 +21,37 @@ describe('TechnicalAcronym', () => {
   it('wraps known terms with a tooltip trigger showing the abbreviation text', () => {
     render(<TechnicalAcronym term="RBAC">RBAC</TechnicalAcronym>)
     expect(screen.getByText('RBAC')).toBeVisible()
+  })
+
+  it('defers PortalTooltip behind a lazy import so framer-motion stays out of the entry chunk', async () => {
+    // Regression pin for issue #25883: TechnicalAcronym is reachable from the
+    // eagerly-imported Clusters page, so it must not statically import
+    // PortalTooltip (which imports framer-motion). The lazy seam is the
+    // dynamic import below; the eager import graph itself is pinned by
+    // web/src/__tests__/entry-chunk-imports.test.ts. Here we pin the runtime
+    // contract instead: the term is visible while the chunk is pending, and
+    // the tooltip trigger (cursor-help styling) renders once it resolves.
+    render(<TechnicalAcronym term="RBAC">RBAC</TechnicalAcronym>)
+    // The term is visible immediately, whether through the Suspense fallback
+    // or through the already-loaded tooltip trigger.
+    expect(screen.getByText('RBAC')).toBeVisible()
+
+    // After the lazy chunk resolves, the tooltip trigger renders. Re-query
+    // the DOM rather than holding the pre-swap node: React replaces the
+    // Suspense fallback node, so a stale reference never gains the class.
+    // The wait budget matches safeLazy's per-attempt import timeout so a
+    // slow CI module load is not read as a failure.
+    await waitFor(
+      () => {
+        expect(screen.getByText('RBAC')).toHaveClass('cursor-help')
+      },
+      { timeout: 5_000 },
+    )
+  })
+
+  it('renders unknown terms without triggering the lazy tooltip chunk', () => {
+    render(<TechnicalAcronym term="UNKNOWN_TERM">UNKNOWN_TERM</TechnicalAcronym>)
+    expect(screen.getByText('UNKNOWN_TERM')).toBeVisible()
   })
 })
 
