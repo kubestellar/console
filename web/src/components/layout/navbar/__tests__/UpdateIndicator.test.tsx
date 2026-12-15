@@ -78,7 +78,10 @@ describe('UpdateIndicator', () => {
       resolve(__dirname, '../UpdateIndicator.tsx'),
       'utf-8',
     )
-    expect(source).not.toMatch(/import\s*\{[^}]*WhatsNewModal[^}]*\}\s*from/)
+    // Match the exact import binding, not substrings: the analytics helper
+    // emitWhatsNewModalOpened legitimately contains "WhatsNewModal" and would
+    // false-positive a loose \{[^}]*WhatsNewModal[^}]*\} pattern.
+    expect(source).not.toMatch(/import\s*\{[^}]*\bWhatsNewModal\b[^}]*\}\s*from/)
     expect(source).toContain("import('../../updates/WhatsNewModal')")
   })
 })
