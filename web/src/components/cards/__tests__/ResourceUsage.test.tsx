@@ -57,7 +57,7 @@ vi.mock('../../ui/Skeleton', () => ({
   SkeletonCardWithRefresh: () => <div data-testid="skeleton-card-with-refresh" />,
 }))
 
-vi.mock('../../charts', () => ({
+vi.mock('../../charts/Gauge', () => ({
   Gauge: ({ value, max }: { value: number; max: number }) => (
     <div data-testid="gauge" data-value={value} data-max={max}>{value}%</div>
   ),
