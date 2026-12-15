@@ -1,0 +1,1 @@
+- Split the 718-line `hooks/mcp/networking` module into focused files under `hooks/mcp/networking/` (shared cache state, demo data, and one file per hook), keeping every existing import path working through a backward-compatible barrel. Part of the Auto-QA large-files cleanup (#25884).
