@@ -1,17 +1,25 @@
-import { useRef, useEffect } from 'react'
+import { useRef, useEffect, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Download, Loader2, Check, AlertTriangle } from 'lucide-react'
+import { safeLazy } from '../../../lib/safeLazy'
 import { useVersionCheck } from '../../../hooks/useVersionCheck'
 import { useUpgradeState } from '../../../hooks/useUpgradeState'
 import { useFeatureHints } from '../../../hooks/useFeatureHints'
 import { FeatureHintTooltip } from '../../ui/FeatureHintTooltip'
-import { WhatsNewModal } from '../../updates/WhatsNewModal'
 import { isUpdateSnoozed } from '../../updates/whatsNew/snooze'
 import { useModalState } from '../../../lib/modals'
 import { isDemoMode } from '../../../lib/demoMode'
 import { useToast } from '../../ui/Toast'
 import { emitWhatsNewModalOpened } from '../../../lib/analytics'
 import { cn } from '../../../lib/cn'
+
+// Lazy-load the What's New modal: it statically imports the remark/rehype
+// markdown plugins (via whatsNew/ReleaseNotesContent and PreviousReleases) and
+// react-markdown's component builders, so importing it eagerly from the navbar
+// pulls the whole markdown-family module set into the app-routes entry chunk
+// (issue #25883). The modal only renders after the user clicks the update
+// indicator, matching how FeatureRequestModal is lazy in ProfileCard.
+const WhatsNewModal = safeLazy(() => import('../../updates/WhatsNewModal'), 'WhatsNewModal')
 
 const UPDATE_TOAST_SESSION_KEY = 'kc-update-toast-seen'
 
@@ -132,10 +140,14 @@ export function UpdateIndicator({ showLabel = false }: UpdateIndicatorProps) {
         )}
       </div>
 
-      <WhatsNewModal
-        isOpen={showModal}
-        onClose={closeModal}
-      />
+      {showModal && (
+        <Suspense fallback={null}>
+          <WhatsNewModal
+            isOpen={showModal}
+            onClose={closeModal}
+          />
+        </Suspense>
+      )}
     </>
   )
 }

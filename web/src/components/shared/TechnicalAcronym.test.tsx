@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { TechnicalAcronym, wrapAbbreviations, TECHNICAL_ACRONYMS } from './TechnicalAcronym'
 
 describe('TechnicalAcronym', () => {
@@ -21,6 +21,27 @@ describe('TechnicalAcronym', () => {
   it('wraps known terms with a tooltip trigger showing the abbreviation text', () => {
     render(<TechnicalAcronym term="RBAC">RBAC</TechnicalAcronym>)
     expect(screen.getByText('RBAC')).toBeVisible()
+  })
+
+  it('defers PortalTooltip behind a lazy import so framer-motion stays out of the entry chunk', async () => {
+    // Regression pin for issue #25883: TechnicalAcronym is reachable from the
+    // eagerly-imported Clusters page, so it must not statically import
+    // PortalTooltip (which imports framer-motion). The lazy seam renders the
+    // plain term through the Suspense fallback first, then swaps in the
+    // tooltip trigger (marked by its cursor-help class) once the chunk loads.
+    render(<TechnicalAcronym term="RBAC">RBAC</TechnicalAcronym>)
+    // Suspense fallback: the term is visible immediately, without the
+    // tooltip trigger styling.
+    expect(screen.getByText('RBAC')).not.toHaveClass('cursor-help')
+
+    // After the lazy chunk resolves, the tooltip trigger renders.
+    const trigger = await screen.findByText('RBAC')
+    await waitFor(() => expect(trigger).toHaveClass('cursor-help'))
+  })
+
+  it('renders unknown terms without triggering the lazy tooltip chunk', () => {
+    render(<TechnicalAcronym term="UNKNOWN_TERM">UNKNOWN_TERM</TechnicalAcronym>)
+    expect(screen.getByText('UNKNOWN_TERM')).toBeVisible()
   })
 })
 

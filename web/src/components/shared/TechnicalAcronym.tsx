@@ -1,11 +1,19 @@
 /**
  * Technical Acronym Component
- * 
+ *
  * Provides tooltips for technical abbreviations and Kubernetes terminology
  * using the existing PortalTooltip component.
  */
-import { PortalTooltip } from '../cards/llmd/shared/PortalTooltip'
-import { ReactNode } from 'react'
+import { Suspense, ReactNode } from 'react'
+import { safeLazy } from '../../lib/safeLazy'
+
+// PortalTooltip statically imports framer-motion (motion, AnimatePresence),
+// and this module is reached eagerly from the Clusters landing page
+// (StatsOverview imports wrapAbbreviations). Deferring it behind safeLazy
+// keeps the framer-motion/motion-dom module set (~260 modules) out of the
+// app-routes entry chunk (issue #25883); tooltips render through Suspense
+// the same way the login page defers its globe animation.
+const PortalTooltip = safeLazy(() => import('../cards/llmd/shared/PortalTooltip'), 'PortalTooltip')
 
 // Comprehensive mapping of technical abbreviations used in the console
 export const TECHNICAL_ACRONYMS: Record<string, { full: string; desc: string }> = {
@@ -162,18 +170,20 @@ export function TechnicalAcronym({ term, className = '', children }: TechnicalAc
   }
 
   return (
-    <PortalTooltip
-      className={className}
-      content={
-        <>
-          <span className="font-semibold text-white">{def.full}</span>
-          <br />
-          <span className="text-muted-foreground">{def.desc}</span>
-        </>
-      }
-    >
-      {children || term}
-    </PortalTooltip>
+    <Suspense fallback={<span className={className}>{children || term}</span>}>
+      <PortalTooltip
+        className={className}
+        content={
+          <>
+            <span className="font-semibold text-white">{def.full}</span>
+            <br />
+            <span className="text-muted-foreground">{def.desc}</span>
+          </>
+        }
+      >
+        {children || term}
+      </PortalTooltip>
+    </Suspense>
   )
 }
 
