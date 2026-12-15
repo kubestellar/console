@@ -232,7 +232,7 @@ export function DrasiOverlays({
             <ConnectionsModal
               connections={connections}
               activeId={activeConnectionId}
-              onSelect={id => { onSelectConnection(id); onCloseConnectionsModal() }}
+              onSelect={(id: string) => { onSelectConnection(id); onCloseConnectionsModal() }}
               onAdd={onAddConnection}
               onUpdate={onUpdateConnection}
               onRequestRemove={onRequestRemoveConnection}
