@@ -2,7 +2,7 @@ import { useRef, useMemo, useState, useEffect } from "react"
 import { useFrame } from "@react-three/fiber"
 import { Sphere, Torus } from "@react-three/drei/core/shapes.js"
 import { Line } from "@react-three/drei/core/Line.js"
-import { Text } from "@react-three/drei/core/Text.js"
+import SpriteLabel from "./SpriteLabel"
 import { Billboard } from "@react-three/drei/core/Billboard.js"
 import { Mesh, Group } from "three"
 import { COLORS } from "./colors"
@@ -251,30 +251,25 @@ const NetworkGlobe = ({ isLoaded = true }: NetworkGlobeProps) => {
         <LogoElement position={[0, 0, 0]} rotation={[0, 0, 0]} scale={1} />
 
         <Billboard position={[0, 1.1, 0]}>
-          <Text
+          <SpriteLabel
             fontSize={TITLE_FONT_SIZE}
             color={COLORS.highlight}
-            anchorX="center"
-            anchorY="middle"
             outlineWidth={TITLE_OUTLINE_WIDTH}
             outlineColor={COLORS.background}
             fillOpacity={animationProgress}
-            font={undefined}
           >
             {translations.kubestellar}
-          </Text>
-          <Text
+          </SpriteLabel>
+          <SpriteLabel
             position={[0, SUBTITLE_POSITION_Y, 0]}
             fontSize={SUBTITLE_FONT_SIZE}
             color={SUBTITLE_COLOR}
-            anchorX="center"
-            anchorY="middle"
             outlineWidth={SUBTITLE_OUTLINE_WIDTH}
             outlineColor={COLORS.background}
             fillOpacity={animationProgress * SUBTITLE_OPACITY_FACTOR}
           >
             {translations.controlPlane}
-          </Text>
+          </SpriteLabel>
         </Billboard>
       </group>
 
