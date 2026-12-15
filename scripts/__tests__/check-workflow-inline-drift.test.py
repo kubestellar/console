@@ -704,7 +704,11 @@ jobs:
         # tuning config" step whose run body is a drifted copy of the
         # other two. These are real copies at three different sites -
         # the founding drift class - and the warning set must carry
-        # the two pairs they form, with job-qualified site names.
+        # the pairs they form, with job-qualified site names. The
+        # family grew by one member when adoption-metrics-ga4.yml's
+        # "Open refresh PR" step (#25879) pasted the same
+        # gh-pr-create shape as its template (auto-qa-tuner's three
+        # steps): the pair family is now a quadrilateral, three pairs.
         res = subprocess.run(
             [sys.executable, SUT, "--root", REPO_ROOT],
             capture_output=True, text=True,
@@ -715,13 +719,16 @@ jobs:
             and "drifted inline copy:" in line
         ]
         self.assertEqual(
-            len(commit_pairs), 2,
-            "expected the two cross-job Commit tuning config drift "
+            len(commit_pairs), 3,
+            "expected the three cross-job Commit tuning config drift "
             f"pairs, got {len(commit_pairs)}: {commit_pairs}",
         )
-        # The three steps form a triangle of drifted copies: the two
-        # reported pairs name cncf-intelligence against each of the
-        # other two jobs, and every site name is job-qualified.
+        # The reported pairs name cncf-intelligence (the first variant
+        # by sort order) against each of the other sites, and every
+        # site name is job-qualified. With the adoption-metrics member
+        # of the family the pair set is: cncf-intelligence vs
+        # daily-feedback, vs weekly-analysis, and vs the refresh PR
+        # step (#25879).
         named_jobs = set()
         for line in commit_pairs:
             self.assertIn("cncf-intelligence/Commit tuning config", line)
@@ -736,6 +743,17 @@ jobs:
             named_jobs,
             {"daily-feedback", "weekly-analysis", "cncf-intelligence"},
             f"the pair family must name all three jobs, saw: {named_jobs}",
+        )
+        # The #25879 member pairs with the family too: the refresh
+        # workflow's Open refresh PR step carries the same pasted
+        # gh-pr-create shape.
+        self.assertTrue(
+            any("adoption-metrics-ga4.yml" in line for line in commit_pairs),
+            "the adoption-metrics-ga4.yml Open refresh PR step no longer "
+            "pairs with the Commit tuning config family - if its "
+            "gh-pr-create paste was extracted into a tested mode, drop "
+            "this assertion and the family-count above back to two "
+            "(issue #25879)",
         )
 
 
