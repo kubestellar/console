@@ -1,6 +1,7 @@
 package api
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -306,6 +307,69 @@ func TestSetupRoutes_RegistersPublicRoutes(t *testing.T) {
 
 	for _, tc := range expected {
 		assertRegisteredRoute(t, routes, tc.method, tc.path, 1)
+	}
+}
+
+// TestSetupRoutes_PublicRoutesStayAheadOfTheGuardedAPITroup pins the
+// registration-order invariant #20594 restored: Fiber matches a group's
+// middleware by path prefix for every route registered after the group, so
+// the guarded /api group (csrfGuard + jwtAuth) must be created only after
+// every public /api route is registered. When #13561 moved the group's
+// creation ahead of the public routes, every unauthenticated-by-contract
+// endpoint answered 401/403: the CSP report-uri collector (#25824) 403'd
+// every browser report, /api/gtag and the analytics beacons 401'd, and the
+// console-live auth-boundary canary failed on the 403 surfacing as a
+// console error. This test exercises the routes as a client would, with no
+// credentials and no CSRF header.
+func TestSetupRoutes_PublicRoutesStayAheadOfTheGuardedAPITroup(t *testing.T) {
+	server, _ := newRouteRegistrationServer(t)
+
+	cases := []struct {
+		name        string
+		method      string
+		path        string
+		contentType string
+		body        string
+		// wantNot is the status the guarded group would answer: 403 from
+		// csrfGuard on POSTs, 401 from jwtAuth on GETs.
+		wantNot int
+	}{
+		{
+			name:    "csp report-uri target accepts a headerless browser POST",
+			method:  http.MethodPost,
+			path:    "/api/csp-report",
+			contentType: "application/csp-report",
+			body:    `{"csp-report":{"document-uri":"https://console-live.kubestellar.io/","violated-directive":"script-src"}}`,
+			wantNot: http.StatusForbidden,
+		},
+		{
+			name:    "active-users aggregate is public",
+			method:  http.MethodGet,
+			path:    "/api/active-users",
+			wantNot: http.StatusUnauthorized,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var bodyReader io.Reader
+			if tc.body != "" {
+				bodyReader = strings.NewReader(tc.body)
+			}
+			req := httptest.NewRequest(tc.method, tc.path, bodyReader)
+			req.Host = "localhost"
+			if tc.contentType != "" {
+				req.Header.Set("Content-Type", tc.contentType)
+			}
+
+			resp, err := server.app.Test(req)
+			require.NoError(t, err)
+			defer resp.Body.Close()
+
+			assert.NotEqualf(t, tc.wantNot, resp.StatusCode,
+				"%s %s answered the guarded /api group's middleware (%d): the public route must be registered ahead of the group (issue #20594)",
+				tc.method, tc.path, tc.wantNot)
+		})
 	}
 }
 

@@ -20,7 +20,7 @@ func newGovernanceRouteGroup(store store.Store, k8sClient *k8s.MultiClusterClien
 }
 
 func (g *governanceRouteGroup) Register(routes *routeSetupContext) {
-	api := routes.api
+	api := routes.protectedAPI()
 
 	// Teams, RBAC and rate-limit status now register through
 	// admin.NewRegistrar() from the api-core route group.

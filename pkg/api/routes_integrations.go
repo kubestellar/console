@@ -17,7 +17,7 @@ import (
 
 // setupIntegrationsRoutes registers MCP, timeline, benchmark, GPU, and agent integrations.
 func (s *Server) setupIntegrationsRoutes(routes *routeSetupContext) {
-	api := routes.api
+	api := routes.protectedAPI()
 
 	timeline := ops.NewTimelineHandler(s.store, s.k8sClient)
 	api.Get("/timeline", timeline.GetTimeline)

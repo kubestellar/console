@@ -28,7 +28,7 @@ func newFeedbackRouteGroup(app *fiber.App, store store.Store, githubToken string
 }
 
 func (g *feedbackRouteGroup) Register(routes *routeSetupContext) {
-	api := routes.api
+	api := routes.protectedAPI()
 	feedbackHandler := routes.feedback
 	if feedbackHandler == nil {
 		feedbackHandler = feedback.NewFeedbackHandler(g.store, feedback.LoadFeedbackConfig())
