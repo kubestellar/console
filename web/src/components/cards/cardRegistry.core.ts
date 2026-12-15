@@ -2,6 +2,14 @@ import type { CardComponent } from './cardRegistry.types'
 import { createElement } from 'react'
 import { safeLazy } from '../../lib/safeLazy'
 import { getCardConfig } from '../../config/cards'
+// Eagerly import the default main-dashboard cards so they render instantly
+// on page load (no lazy-chunk delay): these are the cards the "main"
+// dashboard config renders, and waiting for their chunks to load causes
+// extended skeleton states even when cached data is available.
+// Because these modules are statically imported here, they have NO
+// chunkPreloaders entries below: a dynamic import() of an already-static
+// module is ineffective (the bundler keeps it in the eager chunk and
+// warns), and prefetching a loaded module is a no-op.
 import { ClusterHealth } from './ClusterHealth'
 import { ClusterMetrics } from './ClusterMetrics'
 import { DeploymentStatus } from './DeploymentStatus'
@@ -227,10 +235,8 @@ export const coreCardRegistry: CardRegistryDomain = {
     cluster_comparison: () => import('./ClusterComparison'),
     cluster_costs: () => import('./ClusterCosts'),
     cluster_focus: () => import('./ClusterFocus'),
-    cluster_health: () => import('./ClusterHealth'),
     cluster_health_monitor: () => import('./workload-monitor'),
     cluster_locations: () => import('./ClusterLocations'),
-    cluster_metrics: () => import('./ClusterMetrics'),
     cluster_network: () => import('./ClusterNetwork'),
     cluster_resource_tree: () => import('./cluster-resource-tree/ClusterResourceTree'),
     compute_overview: () => import('./ComputeOverview'),
@@ -238,7 +244,6 @@ export const coreCardRegistry: CardRegistryDomain = {
     deployment_issues: () => import('./deploy-bundle'),
     deployment_progress: () => import('./deploy-bundle'),
     deployment_status: () => import('./deploy-bundle'),
-    event_stream: () => import('./EventStream'),
     event_summary: () => import('./EventSummary'),
     events_timeline: () => import('./EventsTimeline'),
     gpu_inventory: () => import('./GPUInventory'),
@@ -250,7 +255,6 @@ export const coreCardRegistry: CardRegistryDomain = {
     gpu_usage_trend: () => import('./GPUUsageTrend'),
     gpu_utilization: () => import('./GPUUtilization'),
     gpu_workloads: () => import('./GPUWorkloads'),
-    hardware_health: () => import('./HardwareHealthCard'),
     kubecost_overview: () => import('./KubecostOverview'),
     namespace_events: () => import('./NamespaceEvents'),
     namespace_monitor: () => import('./NamespaceMonitor'),
@@ -262,13 +266,11 @@ export const coreCardRegistry: CardRegistryDomain = {
     operator_subscriptions: () => import('./OperatorSubscriptions'),
     operator_framework_status: () => import('./operator_framework_status'),
     pod_health_trend: () => import('./PodHealthTrend'),
-    pod_issues: () => import('./PodIssues'),
     pod_logs: () => import('./PodLogs'),
     pvc_status: () => import('./PVCStatus'),
     recent_events: () => import('./RecentEvents'),
     resource_capacity: () => import('./ResourceCapacity'),
     resource_trend: () => import('./ResourceTrend'),
-    resource_usage: () => import('./ResourceUsage'),
     service_status: () => import('./ServiceStatus'),
     storage_overview: () => import('./StorageOverview'),
     top_pods: () => import('./TopPods'),

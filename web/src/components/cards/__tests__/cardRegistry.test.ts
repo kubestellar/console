@@ -178,6 +178,42 @@ describe('getRegisteredCardTypes()', () => {
 })
 
 // The assembler must populate the same objects already held by leaf consumers.
+describe('eager cards carry no chunk preloaders (#25883)', () => {
+  // The seven main-dashboard cards are statically imported by
+  // cardRegistry.core.ts so they render without a chunk delay. A
+  // chunkPreloaders entry for one of them is a dynamic import() of an
+  // already-static module: the bundler ignores it (keeping the module
+  // in the eager chunk and warning INEFFECTIVE_DYNAMIC_IMPORT), and
+  // prefetching an already-loaded module is a no-op network call.
+  // deployment_status is deliberately absent: its preloader targets the
+  // deploy-bundle barrel (17 cards grouped into one chunk by design),
+  // not the eagerly imported DeploymentStatus module, so it stays.
+  const EAGER_MAIN_CARDS = [
+    'cluster_health',
+    'cluster_metrics',
+    'cpu_trend',
+    'memory_trend',
+    'cpu_usage',
+    'memory_usage',
+    'resource_usage',
+    'event_stream',
+    'hardware_health',
+    'pod_issues',
+  ]
+
+  it('registers every eager main card as a component', () => {
+    for (const cardType of EAGER_MAIN_CARDS) {
+      expect(CARD_COMPONENTS[cardType], cardType).toBeTruthy()
+    }
+  })
+
+  it('has no chunkPreloaders entry for any eagerly imported card', () => {
+    for (const cardType of EAGER_MAIN_CARDS) {
+      expect(dynamicRegistry.CARD_CHUNK_PRELOADERS[cardType], cardType).toBeUndefined()
+    }
+  })
+})
+
 describe('leaf registry compatibility', () => {
   it('shares populated collections with the public barrel', () => {
     expect(dynamicRegistry.CARD_COMPONENTS).toBe(CARD_COMPONENTS)
