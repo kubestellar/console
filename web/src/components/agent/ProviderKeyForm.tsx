@@ -110,7 +110,7 @@ export function ProviderKeyForm({
               href={PROVIDER_INFO[keyStatus.provider].docsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="p-1.5 hover:bg-secondary rounded transition-colors text-muted-foreground hover:text-foreground"
+              className="p-1.5 hover:bg-secondary rounded transition-colors text-muted-foreground hover:text-foreground min-h-11 min-w-11"
               title={t('agent.getApiKey')}
             >
               <ExternalLink className="w-4 h-4" />

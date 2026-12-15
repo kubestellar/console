@@ -100,7 +100,7 @@ export function NotificationChannelSelector({
                 {channels.length > 1 && (
                   <button
                     onClick={() => onRemoveChannel(index)}
-                    className="p-1 rounded hover:bg-red-500/20 text-muted-foreground hover:text-red-400 transition-colors"
+                    className="p-1 rounded hover:bg-red-500/20 text-muted-foreground hover:text-red-400 transition-colors min-h-11 min-w-11"
                     aria-label={`Remove ${channel.type} channel`}
                   >
                     <Trash2 className="w-4 h-4" aria-hidden="true" />

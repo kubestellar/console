@@ -276,7 +276,7 @@ export const ClusterCosts = memo(function ClusterCosts({ config }: ClusterCostsP
           {/* Info button */}
           <button
             onClick={() => setShowRatesInfo(!showRatesInfo)}
-            className={`p-1 rounded transition-colors ${showRatesInfo ? 'bg-purple-500/20 text-purple-400' : 'hover:bg-secondary text-muted-foreground'}`}
+            className={`p-1 rounded transition-colors min-h-11 min-w-11 ${showRatesInfo ? 'bg-purple-500/20 text-purple-400' : 'hover:bg-secondary text-muted-foreground'}`}
             title={t('cards:clusterCosts.viewPricingRates')}
           >
             <Info className="w-4 h-4" />

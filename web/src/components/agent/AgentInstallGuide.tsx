@@ -82,7 +82,7 @@ export function AgentInstallGuide({
           variant="ghost"
           size="sm"
           icon={<X className="w-4 h-4" />}
-          className="absolute top-3 right-3 z-10"
+          className="absolute top-3 right-3 z-10 min-h-11 min-w-11"
           aria-label="Close install guide"
         />
         <div className="flex-1 overflow-y-auto scroll-enhanced p-6">
