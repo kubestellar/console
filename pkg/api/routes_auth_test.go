@@ -178,7 +178,13 @@ func TestSetupAuthRoutes_RegistersAllAuthRoutes(t *testing.T) {
 	assert.NotNil(t, ctx.publicLimiter, "publicLimiter should be initialized")
 	assert.NotNil(t, ctx.analyticsBodyGuard, "analyticsBodyGuard should be initialized")
 	assert.NotNil(t, ctx.publicAPI, "publicAPI router should be initialized")
-	assert.NotNil(t, ctx.api, "api router should be initialized")
+	// The guarded /api group is created lazily on first protectedAPI() call so
+	// it lands after every public /api route (the pre-#13561 order #20594
+	// restores); until a route-group registrar asks for it, api stays nil.
+	assert.Nil(t, ctx.api, "the guarded /api group must not be created during setupAuthRoutes")
+	guarded := ctx.protectedAPI()
+	assert.NotNil(t, guarded, "protectedAPI should create the guarded group on first use")
+	assert.Same(t, ctx.api, guarded, "protectedAPI must memoize the group it created")
 	assert.NotNil(t, ctx.bodyGuard, "bodyGuard should be initialized")
 	assert.NotNil(t, ctx.aiLimiter, "aiLimiter should be initialized")
 
@@ -333,7 +339,8 @@ func TestSetupAuthRoutes_AuthenticatedAPIGroup(t *testing.T) {
 
 	ctx := s.setupAuthRoutes(s.app)
 
-	assert.NotNil(t, ctx.api, "authenticated API router should be initialized")
+	// Same lazy contract: the guarded group exists once a registrar asks for it.
+	assert.NotNil(t, ctx.protectedAPI(), "authenticated API router should be created on first use")
 	assert.NotNil(t, ctx.jwtAuth, "JWT auth middleware should be applied")
 	assert.NotNil(t, ctx.csrfGuard, "CSRF guard should be applied")
 	assert.NotNil(t, ctx.bodyGuard, "body guard should be applied")
