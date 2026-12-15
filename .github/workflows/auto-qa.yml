@@ -3301,84 +3301,56 @@ jobs:
           echo "Checking for ARIA gaps..."
           ISSUES=""
 
-          # Number of lines after the attribute to scan for aria-label/title.
-          # JSX props commonly span multiple lines; a 10-line window catches the
-          # common pattern of role="button" followed by aria-label and handlers.
-          ARIA_WINDOW_LINES=10
-          # Find role="button" without aria-label within the JSX element window.
-          # Exclude test files — they may construct synthetic role=button mocks.
-          ROLE_NO_LABEL=$(grep -rn 'role="button"' src/ --include="*.tsx" 2>/dev/null | \
-            grep -v "__tests__" | grep -v "\.test\.tsx:" | \
-            while read line; do
-            FILE=$(echo "$line" | cut -d: -f1)
-            LINE_NO=$(echo "$line" | cut -d: -f2)
-            # Look at a window around the match: 3 lines before (for aria-label
-            # listed above role) and ARIA_WINDOW_LINES after.
-            START=$((LINE_NO - 3))
-            if [ $START -lt 1 ]; then START=1; fi
-            END=$((LINE_NO + ARIA_WINDOW_LINES))
-            CONTEXT=$(sed -n "${START},${END}p" "$FILE" 2>/dev/null)
-            HAS_LABEL=$(echo "$CONTEXT" | grep -E "aria-label|aria-labelledby|title=" || true)
-            if [ -z "$HAS_LABEL" ]; then
-              RELATIVE=$(echo "$FILE" | sed 's|^src/||')
-              echo "  - \`${RELATIVE}:${LINE_NO}\`"
-            fi
-          done | head -10 || true)
+          # Buttons missing an accessible name, and elements with
+          # role="button" missing one, are reported by the repo's own
+          # tag-aware scanner (scripts/aria-a11y-scan.mjs — the same
+          # detector the a11y focus step and the pre-merge
+          # web/scripts/aria-name-ratchet.mjs gate run). It evaluates
+          # each complete opening tag, so a multiline aria-label or
+          # title is never reported as missing the way the previous
+          # fixed-line-window greps did (#25907: every finding they
+          # filed on 2026-12-15 was a labelled control whose label sat
+          # beyond the window).
+          BUTTON_NO_NAME=$(node ../scripts/aria-a11y-scan.mjs src --max 15)
 
-          if [ -n "$ROLE_NO_LABEL" ]; then
-            ISSUES="${ISSUES}### Elements with role=\"button\" but no aria-label\n${ROLE_NO_LABEL}\n\n"
+          if [ -n "$BUTTON_NO_NAME" ]; then
+            ISSUES="${ISSUES}### Buttons and role=\"button\" elements missing an accessible name\n${BUTTON_NO_NAME}\n\n"
           fi
 
-          # Find icon-only buttons without labels
-          # Window for scanning inside a <button ...> element for aria-label,
-          # title, or visible text. Wider than the role check because buttons
-          # with long className expressions push the content further down.
-          ICON_BUTTON_WINDOW_LINES=12
-          ICON_BUTTON_NO_LABEL=$(grep -rn "<button" src/ --include="*.tsx" 2>/dev/null | \
-            grep -v "__tests__" | grep -v "\.test\.tsx:" | \
-            while read line; do
-            FILE=$(echo "$line" | cut -d: -f1)
-            LINE_NO=$(echo "$line" | cut -d: -f2)
-            # Get button content (next N lines)
-            CONTEXT=$(sed -n "${LINE_NO},$((LINE_NO + ICON_BUTTON_WINDOW_LINES))p" "$FILE" 2>/dev/null)
-            # Check if it only contains an icon
-            HAS_ICON=$(echo "$CONTEXT" | grep -E "Icon|<[A-Z][a-z]+.*className.*w-[0-9]" || true)
-            HAS_TEXT=$(echo "$CONTEXT" | grep -E ">[A-Za-z]|{['\"]" || true)
-            HAS_LABEL=$(echo "$CONTEXT" | grep -E "aria-label|aria-labelledby|title=" || true)
-            if [ -n "$HAS_ICON" ] && [ -z "$HAS_TEXT" ] && [ -z "$HAS_LABEL" ]; then
-              RELATIVE=$(echo "$FILE" | sed 's|^src/||')
-              echo "  - \`${RELATIVE}:${LINE_NO}\`"
-            fi
-          done | head -10 || true)
-
-          if [ -n "$ICON_BUTTON_NO_LABEL" ]; then
-            ISSUES="${ISSUES}### Icon-only buttons without aria-label\n${ICON_BUTTON_NO_LABEL}\n\n"
-          fi
-
-          # Find modals/dialogs without proper ARIA.
-          # Exclude test files, tooltip/popover components, and files that only
-          # re-export a dialog from a child component. True modals typically
-          # contain both a portal/overlay pattern AND an "isOpen" prop.
-          MODAL_NO_ARIA=$(grep -rln "Modal\|Dialog" src/ --include="*.tsx" 2>/dev/null | \
+          # Portaled menu containers: a file that portals its own menu
+          # into document.body must give that container role="menu",
+          # or screen readers cannot announce the list its
+          # role="menuitem" children form. Scoped to files that call
+          # createPortal themselves — files that only render menuitem
+          # children inside a parent's menu (ProfileCard.parts,
+          # AgentCapabilityList, ...) inherit the parent's container
+          # and a text grep cannot see that composition, so they are
+          # out of scope by construction.
+          MENU_NO_CONTAINER_ROLE=$(grep -rln 'role="menuitem"' src/ --include="*.tsx" 2>/dev/null | \
             grep -v "__tests__" | grep -v "\.test\.tsx$" | \
-            grep -v "Tooltip" | grep -v "Popover" | grep -v "Dropdown" | \
+            xargs -r grep -l "createPortal" 2>/dev/null | \
             while read f; do
-            HAS_ROLE=$(grep -l 'role="dialog"\|role="alertdialog"\|role="menu"\|role="listbox"\|role="tooltip"\|aria-modal' "$f" 2>/dev/null || true)
-            if [ -z "$HAS_ROLE" ]; then
-              # Require BOTH a portal/overlay indicator AND an isOpen-style prop
-              # to reduce false positives against non-modal panels.
-              HAS_PORTAL=$(grep -l "createPortal\|backdrop\|overlay\|Overlay" "$f" 2>/dev/null || true)
-              HAS_OPEN_PROP=$(grep -E "isOpen[ :=]|open[ :=][ ]*\{|onClose" "$f" 2>/dev/null || true)
-              if [ -n "$HAS_PORTAL" ] && [ -n "$HAS_OPEN_PROP" ]; then
-                RELATIVE=$(echo "$f" | sed 's|^src/||')
-                echo "  - \`${RELATIVE}\`"
-              fi
+            if ! grep -q 'role="menu"' "$f" 2>/dev/null; then
+              RELATIVE=$(echo "$f" | sed 's|^src/||')
+              echo "  - \`${RELATIVE}\` — portals role=\"menuitem\" items with no role=\"menu\" container"
             fi
-          done | head -5 || true)
+          done | head -10 || true)
 
-          if [ -n "$MODAL_NO_ARIA" ]; then
-            ISSUES="${ISSUES}### Modal components without role=\"dialog\"\n${MODAL_NO_ARIA}\n\n"
+          if [ -n "$MENU_NO_CONTAINER_ROLE" ]; then
+            ISSUES="${ISSUES}### Menu items without a role=\"menu\" container\n${MENU_NO_CONTAINER_ROLE}\n\n"
           fi
+
+          # Modals/dialogs without role="dialog": RETIRED. The previous
+          # check grepped for files mentioning Modal|Dialog plus
+          # overlay/backdrop plus isOpen/onClose, which flagged every
+          # composition wrapper and importer of the shared modal
+          # shells (BaseModal, ModalShell, FeedbackDialogs, ...), all
+          # of which carry role="dialog" aria-modal themselves. Every
+          # finding it filed on 2026-12-15 was such a wrapper; the
+          # real dialog-role surface is guarded by the modal-safety
+          # step and the shell components' own tests. A text grep
+          # cannot see delegation, so the check is gone rather than
+          # widened.
 
           if [ -n "$ISSUES" ]; then
             echo "found=true" >> "$GITHUB_OUTPUT"
