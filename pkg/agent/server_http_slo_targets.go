@@ -2,6 +2,8 @@ package agent
 
 import (
 	"net/http"
+
+	"github.com/kubestellar/console/pkg/agent/httputil"
 )
 
 // sloTarget is one SLO definition served by /slo-targets, mirroring the
@@ -80,16 +82,7 @@ var defaultSLOTargets = []sloTarget{
 // /prometheus/query (issue #25816 — the fetcher was migrated to
 // ${LOCAL_AGENT_HTTP_URL}/slo-targets and no route ever existed).
 func (s *Server) handleSLOTargetsHTTP(w http.ResponseWriter, r *http.Request) {
-	s.setCORSHeaders(w, r)
-	w.Header().Set("Content-Type", "application/json")
-
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-
-	if !s.validateToken(r) {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+	if !httputil.RequireJSON(s, w, r) {
 		return
 	}
 

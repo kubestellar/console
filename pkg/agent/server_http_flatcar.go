@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/kubestellar/console/pkg/agent/httputil"
 	"github.com/kubestellar/console/pkg/agent/kube"
 	"github.com/kubestellar/console/pkg/k8s"
 	"github.com/kubestellar/console/pkg/sanitize"
@@ -24,16 +25,7 @@ const flatcarNodesFetchTimeout = agentCommandTimeout
 // frontend was migrated to this agent path in #7993 phase 4.5 and the route
 // never landed).
 func (s *Server) handleFlatcarNodesHTTP(w http.ResponseWriter, r *http.Request) {
-	s.setCORSHeaders(w, r)
-	w.Header().Set("Content-Type", "application/json")
-
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-
-	if !s.validateToken(r) {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+	if !httputil.RequireJSON(s, w, r) {
 		return
 	}
 
@@ -95,16 +87,7 @@ func (s *Server) listClustersForFlatcar(ctx context.Context, cluster string) ([]
 // response is the same ClusterHealth payload /cluster-health returns; the
 // path parameter simply replaces the query parameter.
 func (s *Server) handleClusterHealthByPathHTTP(w http.ResponseWriter, r *http.Request) {
-	s.setCORSHeaders(w, r)
-	w.Header().Set("Content-Type", "application/json")
-
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-
-	if !s.validateToken(r) {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+	if !httputil.RequireJSON(s, w, r) {
 		return
 	}
 

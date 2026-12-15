@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/kubestellar/console/pkg/agent/httputil"
 	"github.com/kubestellar/console/pkg/safego"
 	"github.com/kubestellar/console/pkg/sanitize"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
@@ -78,16 +79,7 @@ func classifyNetworkStatsComponent(labels map[string]string) string {
 // (issue #25816: the tenant_topology card was migrated to the agent URL and
 // the route never landed, so every connection bandwidth stat read 0 forever).
 func (s *Server) handlePodNetworkStatsHTTP(w http.ResponseWriter, r *http.Request) {
-	s.setCORSHeaders(w, r)
-	w.Header().Set("Content-Type", "application/json")
-
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-
-	if !s.validateToken(r) {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+	if !httputil.RequireJSON(s, w, r) {
 		return
 	}
 
