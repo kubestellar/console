@@ -85,6 +85,16 @@ export function computeParetoFrontier(points: ParetoPoint[]): ParetoPoint[] {
   return frontier.reverse()
 }
 
+/** Lowest measured latency. Zero means the report has no value for the metric, so it is skipped. */
+function lowestLatency(values: number[]): number {
+  return Math.min(...values.filter(v => v > 0))
+}
+
+/** Score a latency from 0 to 100: the best measured value gets 100, a missing one gets 0. */
+function latencyScore(value: number, best: number): number {
+  return value > 0 ? (best / value) * 100 : 0
+}
+
 /** Generate leaderboard rows from reports. */
 export function generateLeaderboardRows(reports: BenchmarkReport[]): LeaderboardRow[] {
   const points = extractParetoPoints(reports)
@@ -94,13 +104,13 @@ export function generateLeaderboardRows(reports: BenchmarkReport[]): Leaderboard
 
   // Compute composite score: normalize each metric to 0-100, weighted average
   const maxThroughput = Math.max(...points.map(p => p.throughputPerGpu), 1)
-  const minTtft = Math.min(...points.map(p => p.ttftP50Ms), 1)
-  const minP99 = Math.min(...points.map(p => p.p99LatencyMs), 1)
+  const minTtft = lowestLatency(points.map(p => p.ttftP50Ms))
+  const minP99 = lowestLatency(points.map(p => p.p99LatencyMs))
 
   const rows: LeaderboardRow[] = points.map((p) => {
     const throughputScore = (p.throughputPerGpu / maxThroughput) * 100
-    const ttftScore = (minTtft / p.ttftP50Ms) * 100
-    const p99Score = (minP99 / p.p99LatencyMs) * 100
+    const ttftScore = latencyScore(p.ttftP50Ms, minTtft)
+    const p99Score = latencyScore(p.p99LatencyMs, minP99)
     const score = throughputScore * 0.4 + ttftScore * 0.35 + p99Score * 0.25
 
     // Compute llm-d advantage vs standalone for same hardware + model
