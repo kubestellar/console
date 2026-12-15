@@ -1,10 +1,9 @@
-import { ReactNode } from 'react'
+import { ReactNode, Suspense } from 'react'
 import { type DragEndEvent } from '@dnd-kit/core'
 import { getIcon } from '../icons'
 import type { DashboardCard, DashboardCardPlacement } from './types'
-import { ConfigureCardModal } from '../../components/dashboard/ConfigureCardModal'
+import { safeLazy } from '../safeLazy'
 import { FloatingDashboardActions } from '../../components/dashboard/FloatingDashboardActions'
-import { DashboardCustomizer } from '../../components/dashboard/customizer/DashboardCustomizer'
 import { StatsOverview, StatBlockValue } from '../../components/ui/StatsOverview'
 import { DashboardStatsType } from '../../components/ui/StatsBlockDefinitions'
 import { DashboardHeader } from '../../components/shared/DashboardHeader'
@@ -82,6 +81,21 @@ export interface DashboardPageProps {
 // ============================================================================
 // DashboardPage Component
 // ============================================================================
+
+// Lazy-load the Dashboard Studio panel and the card-configure modal (issue #25883).
+// Both only render once the user opens them, but their static imports pulled the
+// card catalog, config-field tables and template data into the eagerly loaded
+// app-routes chunk on every page that embeds DashboardPage. DashboardModals.tsx
+// already lazy-loads the same two components this way; keeping the pattern here
+// moves the shared catalog/config data out of the entry chunk.
+const DashboardCustomizer = safeLazy(
+  () => import('../../components/dashboard/customizer/DashboardCustomizer'),
+  'DashboardCustomizer',
+)
+const ConfigureCardModal = safeLazy(
+  () => import('../../components/dashboard/ConfigureCardModal'),
+  'ConfigureCardModal',
+)
 
 export function DashboardPage({
   title,
@@ -278,32 +292,36 @@ export function DashboardPage({
       />
 
       {/* Dashboard Studio — unified customization panel */}
-      <DashboardCustomizer
-        isOpen={showAddCard}
-        onClose={() => { setShowAddCard(false); setAddCardSearch(''); setInsertAtIndex(null); setCustomizerInitialSection(undefined); setWidgetCardType(undefined) }}
-        dashboardName={title}
-        onAddCards={handleAddCards}
-        existingCardTypes={cards.map(c => c.card_type)}
-        initialSection={customizerInitialSection}
-        initialSearch={addCardSearch}
-        initialWidgetCardType={widgetCardType}
-        onApplyTemplate={applyTemplate}
-        /* onExport not available on generic DashboardPage — only on Dashboard.tsx */
-        onReset={reset}
-        isCustomized={isCustomized}
-        onUndo={undo}
-        onRedo={redo}
-        canUndo={canUndo}
-        canRedo={canRedo}
-      />
+      <Suspense fallback={null}>
+        <DashboardCustomizer
+          isOpen={showAddCard}
+          onClose={() => { setShowAddCard(false); setAddCardSearch(''); setInsertAtIndex(null); setCustomizerInitialSection(undefined); setWidgetCardType(undefined) }}
+          dashboardName={title}
+          onAddCards={handleAddCards}
+          existingCardTypes={cards.map(c => c.card_type)}
+          initialSection={customizerInitialSection}
+          initialSearch={addCardSearch}
+          initialWidgetCardType={widgetCardType}
+          onApplyTemplate={applyTemplate}
+          /* onExport not available on generic DashboardPage — only on Dashboard.tsx */
+          onReset={reset}
+          isCustomized={isCustomized}
+          onUndo={undo}
+          onRedo={redo}
+          canUndo={canUndo}
+          canRedo={canRedo}
+        />
+      </Suspense>
 
       {/* Configure Card Modal */}
-      <ConfigureCardModal
-        isOpen={!!configuringCard}
-        card={configureCardData}
-        onClose={() => setConfiguringCard(null)}
-        onSave={handleSaveCardConfig}
-      />
+      <Suspense fallback={null}>
+        <ConfigureCardModal
+          isOpen={!!configuringCard}
+          card={configureCardData}
+          onClose={() => setConfiguringCard(null)}
+          onSave={handleSaveCardConfig}
+        />
+      </Suspense>
     </>
   )
 }

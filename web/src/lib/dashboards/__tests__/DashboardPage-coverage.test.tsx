@@ -164,6 +164,25 @@ vi.mock('../../../hooks/useRefreshIndicator', () => ({
 vi.mock('../../../components/cards/cardRegistry', () => ({
   prefetchCardChunks: vi.fn(),
 }))
+// safeLazy — the customizer and configure modal are dynamic imports in the component
+// (issue #25883 entry-chunk slice). Resolve the seam synchronously to the vi.mock'd
+// components above so the modal interaction tests keep working.
+vi.mock('../../safeLazy', () => ({
+  safeLazy: (importFn: () => Promise<unknown>, _exportName: string) => {
+    let resolved: unknown
+    const Comp = (props: Record<string, unknown>) => {
+      if (resolved === undefined) {
+        throw new Error('safeLazy mock used before the import promise resolved')
+      }
+      const C = resolved as React.ComponentType<Record<string, unknown>>
+      return <C {...props} />
+    }
+    void importFn().then((mod: Record<string, unknown>) => {
+      resolved = Object.values(mod)[0]
+    })
+    return Comp
+  },
+}))
 vi.mock('../../icons', () => ({
   getIcon: () => (props: { className?: string }) => <span data-testid="icon" className={props.className} />,
 }))
