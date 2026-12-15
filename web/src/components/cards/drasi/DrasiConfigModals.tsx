@@ -9,14 +9,15 @@ import { useState } from 'react'
 import { X, Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { dump } from 'js-yaml'
-import { StreamLanguage } from '@codemirror/language'
-import { cypher } from '@codemirror/legacy-modes/mode/cypher'
-import { oneDark } from '@codemirror/theme-one-dark'
-import { LazyCodeMirror } from './LazyCodeMirror'
+import { safeLazy } from '../../../lib/safeLazy'
 import { ModalShell } from './DrasiModalShell'
 import { downloadText } from '../../../lib/download'
 import type { DrasiSource, DrasiQuery, SourceConfig, QueryConfig, SourceKind } from './DrasiTypes'
-import { CODEMIRROR_EDITOR_HEIGHT_PX } from './DrasiConstants'
+
+// Lazy-load the cypher editor so the CodeMirror language machinery
+// (StreamLanguage + cypher mode + one-dark theme) stays in the
+// cards-drasi-editor chunk instead of cards-drasi-config (issue #25883).
+const DrasiQueryEditor = safeLazy(() => import('./DrasiQueryEditor'), 'DrasiQueryEditor')
 
 // ---------------------------------------------------------------------------
 // SourceConfigModal
@@ -191,18 +192,9 @@ export function QueryConfigModal({
         <div>
           <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-1">{t('drasi.queryLabel')}</label>
           <div className="rounded border border-slate-700 overflow-hidden text-xs">
-            <LazyCodeMirror
+            <DrasiQueryEditor
               value={queryText}
               onChange={setQueryText}
-              theme={oneDark}
-              extensions={[StreamLanguage.define(cypher)]}
-              height={CODEMIRROR_EDITOR_HEIGHT_PX}
-              basicSetup={{
-                lineNumbers: true,
-                highlightActiveLine: true,
-                foldGutter: false,
-                autocompletion: false,
-              }}
               placeholder={t('drasi.queryPlaceholder')}
             />
           </div>
