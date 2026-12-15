@@ -418,7 +418,11 @@ const fullSnapshot = {
     topFixers: [{ key: 'fix-drasi', count: 40 }],
     searches: 150,
   },
-  marketplace: { installs: 260, installFailures: 6, reviewsSubmitted: 12 },
+  // No reviewsSubmitted: the collector stopped querying
+  // ksc_marketplace_review_submitted (its only call sites live in the
+  // never-rendered marketplace v2 panels), so the snapshot field is gone
+  // and the row's writer went with it.
+  marketplace: { installs: 260, installFailures: 6 },
   adopterNudge: { shown: 80, actionedAddOrg: 6, conversionRatePct: 7.5 },
 }
 
@@ -787,7 +791,6 @@ test('every writer row label exists in the real docs/ADOPTION-METRICS.md', async
     'Fixers viewed', 'Fixers imported', 'Fixer import errors', 'Fixer links copied',
     'Top imported fixers (top 5)', 'Fixer searches run',
     'Marketplace installs', 'Marketplace install failures',
-    'Marketplace reviews submitted',
     'Adopter nudge shown', 'Adopter nudge actioned (add org)',
     'Nudge conversion rate (%)',
   ]
@@ -821,6 +824,31 @@ test('the collector source never queries ksc_marketplace_item_viewed (its emitte
   assert.equal(
     occurrences, 1,
     `ksc_marketplace_item_viewed should appear exactly once (the explanatory comment), found ${occurrences}: a query on it would write a fabricated 0 (sumMetric reads an empty response as 0) for an event no component can emit`,
+  )
+})
+
+test('the Marketplace reviews submitted row names its unreachable emitters rather than holding a queryable placeholder', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const doc = await readFile(new URL('../../docs/ADOPTION-METRICS.md', import.meta.url), 'utf8')
+  const row = doc.split('\n').find((l) => l.startsWith('| Marketplace reviews submitted '))
+  assert.ok(row, 'docs/ADOPTION-METRICS.md has no "Marketplace reviews submitted" row')
+  assert.ok(
+    row.includes('no reachable emitter'),
+    `the row must say why it is not collectable (no reachable emitter), got: ${row}`,
+  )
+  assert.ok(
+    !row.includes('_TBD_'),
+    `a _TBD_ on this row would invite a collection run to fill it; the event's only call sites live in components no route renders, so the row carries the no-reachable-emitter note instead`,
+  )
+})
+
+test('the collector source never queries ksc_marketplace_review_submitted (its only call sites are unreachable)', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const src = await readFile(new URL('../collect-adoption-metrics-ga4.mjs', import.meta.url), 'utf8')
+  const occurrences = src.split('ksc_marketplace_review_submitted').length - 1
+  assert.equal(
+    occurrences, 1,
+    `ksc_marketplace_review_submitted should appear exactly once (the explanatory comment), found ${occurrences}: a query on it would write a fabricated 0 (sumMetric reads an empty response as 0) for an event whose only call sites live in components no route renders`,
   )
 })
 
@@ -866,7 +894,7 @@ test('every doc-named GA4 event (except the noted no-emitter one) has a live fro
   }
   await walk(srcRoot)
 
-  const SANCTIONED_NO_EMITTER = new Set(['ksc_marketplace_item_viewed'])
+  const SANCTIONED_NO_EMITTER = new Set(['ksc_marketplace_item_viewed', 'ksc_marketplace_review_submitted'])
   const missing = []
   for (const event of docEvents) {
     if (SANCTIONED_NO_EMITTER.has(event)) continue
@@ -889,6 +917,194 @@ test('every doc-named GA4 event (except the noted no-emitter one) has a live fro
     missing, [],
     `doc-named GA4 events that cannot fire (fix the emitter wiring or annotate the row like ksc_marketplace_item_viewed): ${missing.join('; ')}`,
   )
+})
+
+// ── emitter reachability: a call site no route can reach is not a call site ─
+//
+// The call-site liveness test above counts any reference in a non-test
+// source file as a live call site. That has a blind spot an exported but
+// never-rendered component falls straight through: the component file
+// references the emitter, so the event "has a call site", while no import
+// chain from src/main.tsx reaches the component and no route can ever
+// invoke it. ksc_marketplace_review_submitted sat in exactly that state
+// since #19988 (its only call sites live in CommunityReview.tsx and
+// LiveHookStatus.tsx, which no route renders), and the collector kept
+// querying it weekly, writing a measured-looking 0 for an event the
+// product cannot emit — the same fabricated-zero shape the
+// ksc_marketplace_item_viewed row was annotated to avoid.
+//
+// This test adds the reachability dimension: a doc-named event (beyond the
+// sanctioned no-emitter set) whose every call site lives in unreachable
+// files fails here. The verdicts come from
+// ga4-emitter-reachability.mjs, which walks web/src's import graph from
+// the SPA entry and over-approximates reachability, so a file it judges
+// reachable is definitely bundled and a file it judges unreachable is in
+// no chunk.
+
+test('every doc-named GA4 event (except the noted no-emitter ones) has a REACHABLE call site', async () => {
+  const { readFile, readdir } = await import('node:fs/promises')
+  const path = await import('node:path')
+  const { reachableFiles } = await import('./ga4-emitter-reachability.mjs')
+  const doc = await readFile(new URL('../../docs/ADOPTION-METRICS.md', import.meta.url), 'utf8')
+
+  const docEvents = [...new Set([...doc.matchAll(/`ksc_[a-z0-9_]+`/g)].map((m) => m[0].slice(1, -1)))]
+
+  // Event name -> emitter function, via the analytics-events modules.
+  const eventsDir = path.dirname(new URL(import.meta.url).pathname) + '/../../web/src/lib/analytics-events'
+  const eventToSend = new Map()
+  for (const file of (await readdir(eventsDir)).filter((f) => f.endsWith('.ts') && f !== 'index.ts')) {
+    const src = await readFile(path.join(eventsDir, file), 'utf8')
+    for (const m of src.matchAll(/export function (emit\w+)\([^)]*\)[^{]*\{[\s\S]*?send\('(ksc_[a-z0-9_]+)'/g)) {
+      eventToSend.set(m[2], m[1])
+    }
+  }
+
+  // All non-test source files minus the emitter modules and the barrel:
+  // the same production-call-site scope the liveness test above uses.
+  const srcRoot = path.dirname(new URL(import.meta.url).pathname) + '/../../web/src'
+  const sourceFiles = []
+  const walk = async (dir) => {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) await walk(full)
+      else if (/\.(ts|tsx)$/.test(entry.name) && !entry.name.includes('.test.')) sourceFiles.push(full)
+    }
+  }
+  await walk(srcRoot)
+
+  const reachable = await reachableFiles()
+
+  // Events the doc names as no-emitter rows (their rows carry the note and
+  // the collector never queries them). ksc_marketplace_item_viewed is the
+  // original; ksc_marketplace_review_submitted joined it when its only
+  // call sites turned out to live in unreachable components.
+  const SANCTIONED_NO_EMITTER = new Set(['ksc_marketplace_item_viewed', 'ksc_marketplace_review_submitted'])
+  const unreachable = []
+  for (const event of docEvents) {
+    if (SANCTIONED_NO_EMITTER.has(event)) continue
+    const fn = eventToSend.get(event)
+    if (!fn) {
+      // A missing emitter is the liveness test's failure, not this one's.
+      continue
+    }
+    const fnRe = new RegExp(`\\b${fn}\\b`)
+    const sites = []
+    for (const file of sourceFiles) {
+      const rel = path.relative(srcRoot, file)
+      if (rel.startsWith(`lib${path.sep}analytics-events${path.sep}`) || rel === path.join('lib', 'analytics.ts')) continue
+      const src = await readFile(file, 'utf8')
+      if (fnRe.test(src)) sites.push(file)
+    }
+    const liveSites = sites.filter((s) => reachable.has(path.normalize(path.resolve(s))))
+    if (sites.length > 0 && liveSites.length === 0) {
+      unreachable.push(
+        `${event}: emitter ${fn} has call sites only in files no route reaches ` +
+        `(${sites.map((s) => path.relative(srcRoot, s)).join(', ')})`,
+      )
+    }
+  }
+  assert.deepEqual(
+    unreachable, [],
+    `doc-named GA4 events whose call sites are all unreachable from the app entry ` +
+    `(wire the component or annotate the row like ksc_marketplace_item_viewed): ${unreachable.join('; ')}`,
+  )
+})
+
+// ── reachability helper: sandboxed unit tests of the resolver itself ─────────
+//
+// The two doc-driven tests above exercise reachableFiles() against the real
+// tree; these pin the resolver's own contract against synthetic web/src
+// fixtures, so a regex or resolution regression fails loudly here instead
+// of flipping a verdict silently on the real tree. The sandbox convention
+// is lint-dashboards.test.sh's (REPO_ROOT-style override, never set in CI).
+
+test('ga4-emitter-reachability: an imported component is reachable, an unimported one is not', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { spawn } = await import('node:child_process')
+
+  const sandbox = mkdtempSync(join(tmpdir(), 'ga4-reach-'))
+  const src = join(sandbox, 'web', 'src')
+  mkdirSync(join(src, 'components'), { recursive: true })
+  writeFileSync(
+    join(src, 'main.tsx'),
+    `import { Routed } from './components/Routed'\nexport default Routed\n`,
+  )
+  writeFileSync(join(src, 'components', 'Routed.tsx'), `export const Routed = 1\n`)
+  // A component no import chain reaches: the fabricated-zero shape.
+  writeFileSync(join(src, 'components', 'Orphan.tsx'), `export const Orphan = 1\n`)
+
+  const helper = new URL('./ga4-emitter-reachability.mjs', import.meta.url).pathname
+  const script = `
+    const { reachableFiles } = await import(${JSON.stringify('file://' + helper)})
+    const r = await reachableFiles()
+    const path = await import('node:path')
+    process.stdout.write(JSON.stringify({
+      routed: r.has(path.normalize(${JSON.stringify(join(src, 'components', 'Routed.tsx'))})),
+      orphan: r.has(path.normalize(${JSON.stringify(join(src, 'components', 'Orphan.tsx'))})),
+    }))
+  `
+  try {
+    const out = await new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
+        env: { ...process.env, GA4_REACHABILITY_WEB_SRC: src },
+      })
+      let stdout = ''
+      child.stdout.on('data', (d) => { stdout += d })
+      child.on('close', (code) => (code === 0 ? resolve(stdout) : reject(new Error(`exit ${code}`))))
+      child.stderr.on('data', (d) => process.stderr.write(d))
+    })
+    const verdicts = JSON.parse(out)
+    assert.equal(verdicts.routed, true, 'an imported component must be reachable')
+    assert.equal(verdicts.orphan, false, 'a component with no importers must be unreachable')
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true })
+  }
+})
+
+test('ga4-emitter-reachability: side-effect imports and dynamic imports count as edges', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { spawn } = await import('node:child_process')
+
+  const sandbox = mkdtempSync(join(tmpdir(), 'ga4-reach2-'))
+  const src = join(sandbox, 'web', 'src')
+  mkdirSync(join(src, 'lazy'), { recursive: true })
+  writeFileSync(join(src, 'main.tsx'), `import './sideeffect'\n`)
+  writeFileSync(join(src, 'sideeffect.ts'), `const Lazy = () => import('./lazy/Lazy')\nexport default Lazy\n`)
+  writeFileSync(join(src, 'lazy', 'Lazy.tsx'), `export const Lazy = 1\n`)
+  writeFileSync(join(src, 'lazy', 'NeverLoaded.tsx'), `export const NeverLoaded = 1\n`)
+
+  const helper = new URL('./ga4-emitter-reachability.mjs', import.meta.url).pathname
+  const script = `
+    const { reachableFiles } = await import(${JSON.stringify('file://' + helper)})
+    const r = await reachableFiles()
+    const path = await import('node:path')
+    process.stdout.write(JSON.stringify({
+      sideeffect: r.has(path.normalize(${JSON.stringify(join(src, 'sideeffect.ts'))})),
+      lazy: r.has(path.normalize(${JSON.stringify(join(src, 'lazy', 'Lazy.tsx'))})),
+      never: r.has(path.normalize(${JSON.stringify(join(src, 'lazy', 'NeverLoaded.tsx'))})),
+    }))
+  `
+  try {
+    const out = await new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
+        env: { ...process.env, GA4_REACHABILITY_WEB_SRC: src },
+      })
+      let stdout = ''
+      child.stdout.on('data', (d) => { stdout += d })
+      child.on('close', (code) => (code === 0 ? resolve(stdout) : reject(new Error(`exit ${code}`))))
+      child.stderr.on('data', (d) => process.stderr.write(d))
+    })
+    const verdicts = JSON.parse(out)
+    assert.equal(verdicts.sideeffect, true, "a bare side-effect import (import './x') is an edge")
+    assert.equal(verdicts.lazy, true, 'a dynamic import() is an edge')
+    assert.equal(verdicts.never, false, 'a module nothing imports stays unreachable')
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true })
+  }
 })
 
 // ── dependency resolution: the ESM loader must see the ga4-scripts install ─
