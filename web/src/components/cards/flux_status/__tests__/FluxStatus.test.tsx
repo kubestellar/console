@@ -8,7 +8,7 @@ const mockDrillToKustomization = vi.fn()
 const mockDrillToHelm = vi.fn()
 const mockDrillToDrift = vi.fn()
 const mockStartMission = vi.fn()
-const emitGitOpsMissionLaunchedMock = vi.fn()
+const emitGitOpsMissionLaunchedMock = vi.hoisted(() => vi.fn())
 
 vi.mock('../../../../hooks/useMissions', () => ({
   useMissions: () => ({ startMission: mockStartMission }),

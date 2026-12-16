@@ -62,7 +62,7 @@ vi.mock('../../hooks/useMissions', () => ({
 }))
 
 // GitOps guided-mission analytics
-const emitGitOpsMissionLaunchedMock = vi.fn()
+const emitGitOpsMissionLaunchedMock = vi.hoisted(() => vi.fn())
 vi.mock('../../lib/analytics', () => ({
   emitGitOpsMissionLaunched: emitGitOpsMissionLaunchedMock,
 }))
