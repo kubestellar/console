@@ -87,8 +87,8 @@ describe('llmd chunk split', () => {
     // Everything is under the folder, so this can only fail if a needle points
     // outside it; kept as a guard for future rule edits.
     expect(uncovered).toEqual([])
-    // The barrel and any future files that match neither family fall to the
-    // cards-aiml-llmd catch-all; pin that it still exists and comes last.
+    // Any future file that matches neither family falls to the cards-aiml-llmd
+    // catch-all; pin that it still exists and comes last.
     const monitorIdx = viteConfig.indexOf("['cards-aiml-llmd-monitor'")
     const benchIdx = viteConfig.indexOf("['cards-aiml-llmd-bench'")
     const catchAllIdx = viteConfig.indexOf("['cards-aiml-llmd', [")
@@ -121,11 +121,6 @@ describe('llmd chunk split', () => {
       'PerformanceTimeline', 'ResourceUtilization']) {
       expect(benchEntry, `bench.ts must export ${name}`).toContain(`export { ${name} }`)
     }
-    // The compat barrel re-exports both families and exports nothing of its own.
-    const index = readFileSync(
-      resolve(__dirname, '../components/cards/llmd/index.ts'), 'utf-8')
-    expect(index).toContain("export * from './monitor'")
-    expect(index).toContain("export * from './bench'")
   })
 
   it('loads the family entries, never the whole-folder barrel, from the registries', () => {
