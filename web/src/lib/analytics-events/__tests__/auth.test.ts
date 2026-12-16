@@ -250,6 +250,29 @@ describe('emitSessionContext', () => {
     expect(send).toHaveBeenCalledTimes(1)
     expect(setAnalyticsUserProperties).toHaveBeenCalledTimes(2)
   })
+
+  it('does not throw when sessionStorage access is denied (#25968)', () => {
+    const originalGetItem = Storage.prototype.getItem
+    const originalSetItem = Storage.prototype.setItem
+    Storage.prototype.getItem = vi.fn(() => { throw new Error('SecurityError') })
+    Storage.prototype.setItem = vi.fn(() => { throw new Error('QuotaExceeded') })
+    try {
+      // A denied sentinel read reads as not-yet-sent, so the send still
+      // fires; the denied write is best-effort. Neither may throw.
+      emitSessionContext('helm', 'stable')
+      expect(setAnalyticsUserProperties).toHaveBeenCalledExactlyOnceWith({
+        install_method: 'helm',
+        update_channel: 'stable',
+      })
+      expect(send).toHaveBeenCalledExactlyOnceWith('ksc_session_start', {
+        install_method: 'helm',
+        update_channel: 'stable',
+      })
+    } finally {
+      Storage.prototype.getItem = originalGetItem
+      Storage.prototype.setItem = originalSetItem
+    }
+  })
 })
 
 describe('emitDeveloperSession', () => {
@@ -327,5 +350,26 @@ describe('emitDeveloperSession', () => {
     emitDeveloperSession()
 
     expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not throw when localStorage access is denied (#25968)', () => {
+    vi.mocked(getDeploymentType).mockReturnValue('localhost')
+    vi.mocked(isDemoMode).mockReturnValue(false)
+
+    const originalGetItem = Storage.prototype.getItem
+    const originalSetItem = Storage.prototype.setItem
+    Storage.prototype.getItem = vi.fn(() => { throw new Error('SecurityError') })
+    Storage.prototype.setItem = vi.fn(() => { throw new Error('QuotaExceeded') })
+    try {
+      // A denied sentinel read reads as not-yet-sent, so the send still
+      // fires; the denied write is best-effort. Neither may throw.
+      emitDeveloperSession()
+      expect(send).toHaveBeenCalledExactlyOnceWith('ksc_developer_session', {
+        deployment_type: 'localhost',
+      })
+    } finally {
+      Storage.prototype.getItem = originalGetItem
+      Storage.prototype.setItem = originalSetItem
+    }
   })
 })

@@ -284,6 +284,22 @@ describe('GPU cache cleanup on init', () => {
     // Should not throw
     await expect(import('../demoMode?fresh=gpu-cleanup-corrupt')).resolves.toBeDefined()
   })
+
+  it('module init does not throw when localStorage.getItem is denied (#25968)', async () => {
+    // Private browsing / sandboxed iframe / strict site-data settings make
+    // localStorage.getItem throw. The module-scope init read used to be
+    // unguarded, so the import itself (and therefore the whole pre-render
+    // bootstrap chain: main.tsx → lib/analytics → demoMode) crashed and
+    // left the app on the permanent BootstrapLoadingScreen.
+    const originalGetItem = Storage.prototype.getItem
+    Storage.prototype.getItem = vi.fn(() => { throw new Error('SecurityError') })
+    try {
+      // Fresh module re-evaluation runs the init block with storage denied.
+      await expect(import('../demoMode?fresh=storage-denied')).resolves.toBeDefined()
+    } finally {
+      Storage.prototype.getItem = originalGetItem
+    }
+  })
 })
 
 // ── Cross-tab storage event handler (lines 99-107 in source) ──

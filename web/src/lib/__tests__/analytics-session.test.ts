@@ -93,6 +93,17 @@ describe('isOptedOut', () => {
     localStorage.setItem('kc-analytics-opt-out', 'false')
     expect(isOptedOut()).toBe(false)
   })
+
+  it('does not throw and returns false when localStorage.getItem is denied (#25968)', () => {
+    const originalGetItem = Storage.prototype.getItem
+    Storage.prototype.getItem = vi.fn(() => { throw new Error('SecurityError') })
+    try {
+      // Must not throw; a denied read reads as unset → not opted out.
+      expect(isOptedOut()).toBe(false)
+    } finally {
+      Storage.prototype.getItem = originalGetItem
+    }
+  })
 })
 
 // ── getClientId ───────────────────────────────────────────────────
@@ -118,6 +129,21 @@ describe('getClientId', () => {
     localStorage.clear()
     const second = getClientId()
     expect(first).not.toBe(second)
+  })
+
+  it('does not throw when both getItem and setItem are denied (#25968)', () => {
+    const originalGetItem = Storage.prototype.getItem
+    const originalSetItem = Storage.prototype.setItem
+    Storage.prototype.getItem = vi.fn(() => { throw new Error('SecurityError') })
+    Storage.prototype.setItem = vi.fn(() => { throw new Error('QuotaExceeded') })
+    try {
+      // Must not throw: a denied read generates a fresh in-memory cid and
+      // the denied write is best-effort.
+      expect(getClientId()).toBeTruthy()
+    } finally {
+      Storage.prototype.getItem = originalGetItem
+      Storage.prototype.setItem = originalSetItem
+    }
   })
 })
 
@@ -165,6 +191,23 @@ describe('getSession', () => {
     const { sid } = getSession()
     expect(localStorage.getItem(SID_KEY)).toBe(sid)
   })
+
+  it('does not throw when all storage access is denied (#25968)', () => {
+    const originalGetItem = Storage.prototype.getItem
+    const originalSetItem = Storage.prototype.setItem
+    Storage.prototype.getItem = vi.fn(() => { throw new Error('SecurityError') })
+    Storage.prototype.setItem = vi.fn(() => { throw new Error('QuotaExceeded') })
+    try {
+      // Must not throw: denied reads count as unset → new session in memory,
+      // denied writes are best-effort.
+      const result = getSession()
+      expect(result.sid).toBeTruthy()
+      expect(result.isNew).toBe(true)
+    } finally {
+      Storage.prototype.getItem = originalGetItem
+      Storage.prototype.setItem = originalSetItem
+    }
+  })
 })
 
 // ── hashUserId ────────────────────────────────────────────────────
@@ -206,6 +249,20 @@ describe('getOrCreateAnonymousId', () => {
     localStorage.clear()
     const second = getOrCreateAnonymousId()
     expect(first).not.toBe(second)
+  })
+
+  it('does not throw when both getItem and setItem are denied (#25968)', () => {
+    const originalGetItem = Storage.prototype.getItem
+    const originalSetItem = Storage.prototype.setItem
+    Storage.prototype.getItem = vi.fn(() => { throw new Error('SecurityError') })
+    Storage.prototype.setItem = vi.fn(() => { throw new Error('QuotaExceeded') })
+    try {
+      // Must not throw: a denied read generates a fresh in-memory id.
+      expect(getOrCreateAnonymousId()).toBeTruthy()
+    } finally {
+      Storage.prototype.getItem = originalGetItem
+      Storage.prototype.setItem = originalSetItem
+    }
   })
 })
 
@@ -333,5 +390,42 @@ describe('_loadUtmParams', () => {
     _loadUtmParams()
     const stored = JSON.parse(sessionStorage.getItem('_ksc_utm') || '{}')
     expect(stored.utm_source).toBe('docs')
+  })
+
+  it('returns URL params and does not throw when sessionStorage.setItem is denied (#25968)', () => {
+    Object.defineProperty(window, 'location', {
+      value: {
+        hostname: 'localhost',
+        search: '?utm_source=github&utm_medium=referral',
+      },
+      writable: true,
+    })
+    const originalSetItem = Storage.prototype.setItem
+    Storage.prototype.setItem = vi.fn(() => { throw new Error('QuotaExceeded') })
+    try {
+      // Must not throw: the denied sessionStorage write is best-effort and
+      // the captured params are still returned to the caller.
+      const result = _loadUtmParams()
+      expect(result).not.toBeNull()
+      expect(result?.utm_source).toBe('github')
+      expect(result?.utm_medium).toBe('referral')
+    } finally {
+      Storage.prototype.setItem = originalSetItem
+    }
+  })
+
+  it('does not throw when sessionStorage reads are denied and URL has no UTM params (#25968)', () => {
+    Object.defineProperty(window, 'location', {
+      value: { hostname: 'localhost', search: '' },
+      writable: true,
+    })
+    const originalGetItem = Storage.prototype.getItem
+    Storage.prototype.getItem = vi.fn(() => { throw new Error('SecurityError') })
+    try {
+      // Must not throw: a denied sessionStorage read reads as unset → null.
+      expect(_loadUtmParams()).toBeNull()
+    } finally {
+      Storage.prototype.getItem = originalGetItem
+    }
   })
 })

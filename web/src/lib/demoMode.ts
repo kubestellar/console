@@ -19,6 +19,7 @@
 import { clearAllRegisteredCaches } from './modeTransition'
 import { DEMO_TOKEN_VALUE, STORAGE_KEY_DEMO_MODE, STORAGE_KEY_HAS_SESSION, STORAGE_KEY_ONBOARDED, STORAGE_KEY_USER_CACHE } from './constants'
 import { getStoredAuthToken, getStoredAuthTokenSync, setStoredAuthToken } from './authToken'
+import { safeGet } from './safeLocalStorage'
 const DEMO_MODE_KEY = STORAGE_KEY_DEMO_MODE
 const DEMO_TOKEN = DEMO_TOKEN_VALUE
 const GPU_CACHE_KEY = 'kubestellar-gpu-cache'
@@ -112,7 +113,11 @@ function handleStorageEvent(e: StorageEvent) {
 
 // Initialize from localStorage or environment
 if (typeof window !== 'undefined') {
-  const stored = localStorage.getItem(DEMO_MODE_KEY)
+  // localStorage.getItem throws in private browsing modes / sandboxed iframes /
+  // strict site-data settings — read through the safe wrapper so a denied
+  // storage cannot crash module evaluation (issue #25968). A denied read
+  // returns null, which the logic below already treats as unset.
+  const stored = safeGet(DEMO_MODE_KEY)
   const hasDemoToken = getStoredAuthTokenSync() === DEMO_TOKEN
   const userExplicitlyDisabled = stored === 'false'
 
