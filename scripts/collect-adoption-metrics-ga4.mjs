@@ -368,12 +368,14 @@ export function applyGa4Snapshot(docText, snapshot) {
   write('Fixer searches run', snapshot.kb?.searches, 3, (v) => Number(v).toLocaleString('en-US'))
 
   // Marketplace Engagement: same four-column shape. 'Marketplace items
-  // viewed' is intentionally not written; see the note in
-  // collectGa4Snapshot: the event has no live emitter, so a written value
-  // (including 0) would be a fabricated measurement.
+  // viewed' and 'Marketplace reviews submitted' are intentionally not
+  // written; see the note in collectGa4Snapshot: neither event has a
+  // reachable emitter (the item-viewed emitter was never wired; the
+  // review emitters live only in the never-rendered marketplace v2
+  // panels), so a written value (including 0) would be a fabricated
+  // measurement.
   write('Marketplace installs', snapshot.marketplace?.installs, 3, (v) => Number(v).toLocaleString('en-US'))
   write('Marketplace install failures', snapshot.marketplace?.installFailures, 3, (v) => Number(v).toLocaleString('en-US'))
-  write('Marketplace reviews submitted', snapshot.marketplace?.reviewsSubmitted, 3, (v) => Number(v).toLocaleString('en-US'))
 
   // Adopter Nudge Engagement: same four-column shape (Metric|Period|Value|
   // GA4 event), value in column 3. The conversion-rate row is derived
@@ -639,18 +641,26 @@ export async function collectGa4Snapshot(runReport, logger = console, sleepMs) {
     searches: await collectSum(runReport, eventCountBody('ksc_fixer_search'), logger, 'Fixer searches', sleepMs),
   }
 
-  // Marketplace engagement. `ksc_marketplace_item_viewed` is deliberately
-  // NOT queried: its emitter (emitMarketplaceItemViewed) has never been
-  // wired to a component (the marketplace grid has no item-detail view),
-  // so the event cannot occur in the property. sumMetric() reads an empty
-  // response as 0, and a collector-written 0 on that row would read as
-  // "nobody views items" when the truth is "nothing emits the event". The
-  // doc row carries the no-emitter note and keeps its dash; the query
-  // comes back only with an emitter to feed it.
+  // Marketplace engagement. `ksc_marketplace_item_viewed` and
+  // `ksc_marketplace_review_submitted` are deliberately NOT queried:
+  // neither event can occur in the property. The item-viewed emitter
+  // (emitMarketplaceItemViewed) has never been wired to a component (the
+  // marketplace grid has no item-detail view), and the review-submitted
+  // emitter's only call sites (emitMarketplaceReviewSubmitted in
+  // CommunityReview.tsx, plus the review-helpful and hook emitters beside
+  // it) live in components no route renders — the marketplace v2 panels
+  // shipped in #19988 and were never mounted, so every query on the event
+  // returns empty. sumMetric() reads an empty response as 0, and a
+  // collector-written 0 on that row would read as "nobody submits
+  // reviews" when the truth is "nothing emits the event" — the exact
+  // fabricated-zero shape the item-viewed row was annotated to avoid. The
+  // emitter-reachability drift test in the collector's suite
+  // (ga4-emitter-reachability.mjs walk from the app entry) holds this
+  // contract: the query comes back only with a reachable emitter to
+  // feed it.
   snapshot.marketplace = {
     installs: await collectSum(runReport, eventCountBody('ksc_marketplace_install'), logger, 'Marketplace installs', sleepMs),
     installFailures: await collectSum(runReport, eventCountBody('ksc_marketplace_install_failed'), logger, 'Marketplace install failures', sleepMs),
-    reviewsSubmitted: await collectSum(runReport, eventCountBody('ksc_marketplace_review_submitted'), logger, 'Marketplace reviews submitted', sleepMs),
   }
 
   // Adopter Nudge Engagement. Unlike every other group, these queries
