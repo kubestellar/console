@@ -1,7 +1,7 @@
 # Scheduled Workflow Liveness — Never-Started Class Runbook
 
 **Repository:** `kubestellar/console`
-**Applies to:** every `schedule:`-triggered workflow under `.github/workflows/` (47 today; 40 when the script half landed). This runbook's patrol covers the never-started half; the runs-and-fails half is [its own section](#the-other-half-of-the-same-gap-a-scheduled-workflow-that-runs-and-fails).
+**Applies to:** every `schedule:`-triggered workflow under `.github/workflows/` (48 today, 47 at the 2026-12-09 measurement below; 40 when the script half landed). This runbook's patrol covers the never-started half; the runs-and-fails half is [its own section](#the-other-half-of-the-same-gap-a-scheduled-workflow-that-runs-and-fails).
 **Tracker:** [#25435](https://github.com/kubestellar/console/issues/25435)
 
 ---
@@ -154,7 +154,8 @@ REPOSITORY=kubestellar/console bash scripts/scheduled_workflow_liveness.sh check
 
 The check needs `gh` authenticated with read access to this repository
 (queries `repos/kubestellar/console/actions/workflows/<file>/runs` for
-each of the 47 watched workflows, one run per query).
+each watched workflow, one run per query; 48 entries today, one per
+line of the watch table below).
 
 The watch table lives in the script
 (`WATCHED_SCHED`, one `file:name:period:grace` line per workflow, all
