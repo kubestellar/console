@@ -28,7 +28,7 @@ Headline summary of one llm-d benchmark run: its model, hardware, and serving co
 - **Change figures**: percent difference from the comparison run. The sign is not shown: green with an up arrow means better, red with a down arrow means worse or unchanged. For the three latency metrics, lower is better.
 - **Config badge**: `standalone` when a stack component has the `replica` role or the experiment ID contains `standalone`; otherwise `disaggregated` when there is a `prefill` role or the ID contains `modelservice`; otherwise `scheduling`.
 - **GPU figures**: the first sample of the first metric whose name contains `gpu_util` or `gpu_power`. A missing metric shows 0.
-- **Registration**: card type `benchmark_hero` in `web/src/components/cards/cardRegistry.aiml.ts` (lazy-loaded, default width 12). Placed by the llm-d Benchmarks dashboard (`web/src/config/dashboards/llmd-benchmarks.ts`, route `/llm-d-benchmarks`) as `bench-hero-1` (12 × 3).
+- **Registration**: card type `benchmark_hero` in `web/src/components/cards/cardRegistry.aiml.ts` (lazy-loaded, default width 12). Placed by the llm-d Benchmarks dashboard (`web/src/config/dashboards/llmd-benchmarks.ts`, route `/llm-d-benchmarks`) as `bench-hero-1` (12 × 4).
 
 ## Notes (Optional)
 - **"Latest" is the fastest run, not the newest**: the run is picked by throughput, and its date is not considered. Use the time range to limit the choice to recent runs.

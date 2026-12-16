@@ -175,7 +175,7 @@ export function BenchmarkHero() {
   const gpuPower = gpuMetrics.find(m => m.name.includes('gpu_power'))?.samples?.[0]?.value ?? 0
 
   return (
-    <div className="p-5 h-full flex flex-col gap-4">
+    <div className="p-5 min-h-full flex flex-col gap-4">
       {/* Top row: Run info + time range filter */}
       <div className="flex flex-wrap items-center justify-between gap-y-2 flex-shrink-0 min-w-0">
         <div className="flex items-center gap-3 min-w-0">
@@ -242,7 +242,7 @@ export function BenchmarkHero() {
       </div>
 
       {/* Hero metrics row */}
-      <div className="grid grid-cols-2 @md:grid-cols-4 gap-3 flex-1 min-h-0">
+      <div className="grid grid-cols-2 @md:grid-cols-4 gap-3 flex-1 shrink-0">
         <HeroMetric
           label="Output Throughput"
           value={fmtNum(throughput)}
