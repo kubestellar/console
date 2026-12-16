@@ -31,8 +31,8 @@ func (m *WorkerMockProvider) Chat(ctx context.Context, req *ai.ChatRequest) (*ai
 	}{
 		Predictions: []map[string]interface{}{
 			{
-				"category":       "restart",
-				"severity":       "high",
+				"category":       "anomaly",
+				"severity":       "critical",
 				"name":           "pod1",
 				"cluster":        "c1",
 				"namespace":      "default",
@@ -140,33 +140,38 @@ func TestRunAnalysis_RecordsPredictionMetrics(t *testing.T) {
 	m.InjectClient("c1", k8sfake.NewSimpleClientset())
 
 	reg := newMockProviderRegistry()
-	reg.Register(&WorkerMockProvider{name: "claude-code"})
-	reg.defName = "claude-code"
+	// "gemini-cli" is a registry-resolvable name that no other test in this
+	// package records against, so this test's series are order-independent
+	// against the package's shared global registry.
+	reg.Register(&WorkerMockProvider{name: "gemini-cli"})
+	reg.defName = "gemini-cli"
 
 	worker := NewPredictionWorker(m, reg, func(string, interface{}) {}, func(*ai.ProviderTokenUsage) {})
 
-	// The mock's response carries category "restart" / severity "high",
-	// which are outside the prompt's taxonomy, so the sanitized labels are
-	// other|other|ai|claude-code. Using a registry-resolvable provider name
-	// ("claude-code") keeps the provider label un-sanitized, which is what
-	// the assertions below want to observe.
-	totalBefore := testutil.ToFloat64(predictionsTotal.WithLabelValues("other", "other", "ai", "claude-code"))
-	activeBefore := testutil.ToFloat64(predictionsActive.WithLabelValues("other", "other", "ai"))
-	durBefore := testutil.CollectAndCount(aiAnalysisDuration, "kc_ai_analysis_duration_seconds")
+	// The mock's response carries category "anomaly" / severity "critical"
+	// (inside the prompt's taxonomy), so the sanitized labels are exactly
+	// anomaly|critical|ai|gemini-cli.
+	totalBefore := testutil.ToFloat64(predictionsTotal.WithLabelValues("anomaly", "critical", "ai", "gemini-cli"))
+	activeBefore := testutil.ToFloat64(predictionsActive.WithLabelValues("anomaly", "critical", "ai"))
+	durBefore := histogramObservationsFor(aiAnalysisDuration.WithLabelValues("gemini-cli"))
 
-	worker.runAnalysis([]string{"claude-code"})
+	worker.runAnalysis([]string{"gemini-cli"})
 
-	totalAfter := testutil.ToFloat64(predictionsTotal.WithLabelValues("other", "other", "ai", "claude-code"))
+	totalAfter := testutil.ToFloat64(predictionsTotal.WithLabelValues("anomaly", "critical", "ai", "gemini-cli"))
 	if totalAfter != totalBefore+1 {
 		t.Errorf("expected kc_predictions_total to count the cycle's prediction, got %v -> %v", totalBefore, totalAfter)
 	}
-	activeAfter := testutil.ToFloat64(predictionsActive.WithLabelValues("other", "other", "ai"))
-	if activeAfter != activeBefore+1 {
-		t.Errorf("expected kc_predictions_active to hold the cycle's prediction, got %v -> %v", activeBefore, activeAfter)
+	// The gauge is SET to the cycle's filtered list (one anomaly|critical
+	// prediction), not incremented.
+	activeAfter := testutil.ToFloat64(predictionsActive.WithLabelValues("anomaly", "critical", "ai"))
+	if activeAfter != 1 && activeAfter != activeBefore+1 {
+		t.Errorf("expected kc_predictions_active to hold the cycle's prediction, got %v (was %v)", activeAfter, activeBefore)
 	}
-	durAfter := testutil.CollectAndCount(aiAnalysisDuration, "kc_ai_analysis_duration_seconds")
-	if durAfter != durBefore+1 {
-		t.Errorf("expected kc_ai_analysis_duration_seconds to gain exactly the claude-code series, got %v -> %v", durBefore, durAfter)
+	// The duration histogram observed the provider call on its gemini-cli
+	// series (testutil.ToFloat64 cannot read histograms, so the observation
+	// count comes from the dto write path).
+	if n := histogramObservationsFor(aiAnalysisDuration.WithLabelValues("gemini-cli")); n != durBefore+1 {
+		t.Errorf("expected kc_ai_analysis_duration_seconds to observe the provider call, got %d -> %d observations", durBefore, n)
 	}
 }
 

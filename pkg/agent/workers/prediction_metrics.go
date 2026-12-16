@@ -234,13 +234,18 @@ var allowedFeedback = map[string]bool{
 const FeedbackProviderUnspecified = "unspecified"
 
 // RecordFeedback records prediction feedback in metrics. feedback is bounded
-// to the handler's accepted set; provider is sanitized like every other
-// provider label.
+// to the handler's accepted set. provider is sanitized against the registry's
+// provider names, except FeedbackProviderUnspecified which records as itself:
+// the HTTP handler passes exactly that constant, and it is not a registry
+// name by design (the rated prediction is post-consensus, unattributable).
 func RecordFeedback(feedback, provider string) {
 	recordInit()
+	if provider != FeedbackProviderUnspecified {
+		provider = sanitizeLabel(provider, allowedProviders)
+	}
 	PredictionFeedbackTotal.WithLabelValues(
 		sanitizeLabel(feedback, allowedFeedback),
-		sanitizeLabel(provider, allowedProviders),
+		provider,
 	).Inc()
 }
 

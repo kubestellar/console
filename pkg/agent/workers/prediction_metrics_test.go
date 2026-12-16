@@ -6,8 +6,25 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
+	dto "github.com/prometheus/client_model/go"
 )
+
+// histogramObservationsFor reads a single histogram observer's sample count
+// through its dto write path (testutil.ToFloat64 only accepts counters and
+// gauges).
+func histogramObservationsFor(obs prometheus.Observer) uint64 {
+	h, ok := obs.(prometheus.Histogram)
+	if !ok {
+		return 0
+	}
+	var m dto.Metric
+	if err := h.Write(&m); err != nil {
+		return 0
+	}
+	return m.GetHistogram().GetSampleCount()
+}
 
 func TestPredictionMetrics(t *testing.T) {
 	// Call init
@@ -62,12 +79,16 @@ func TestPredictionRecorders_SanitizeUnboundedLabels(t *testing.T) {
 	// Duration and error recorders sanitize the provider label the same way:
 	// an unresolvable provider name must record on the "other" series only,
 	// never on a series named after the raw string. CollectAndCount compares
-	// the series total, so a raw-named series would show up as +2.
+	// the series total, so a raw-named series would show up as +2. This test
+	// uses a provider string unique to it, so the count is order-independent.
 	durBefore := testutil.CollectAndCount(aiAnalysisDuration, "kc_ai_analysis_duration_seconds")
 	RecordAnalysisDuration("definitely-not-a-provider", time.Second)
 	durAfter := testutil.CollectAndCount(aiAnalysisDuration, "kc_ai_analysis_duration_seconds")
 	if durAfter != durBefore+1 {
 		t.Errorf("expected exactly one sanitized other series added, got %v -> %v", durBefore, durAfter)
+	}
+	if n := histogramObservationsFor(aiAnalysisDuration.WithLabelValues("other")); n == 0 {
+		t.Error("expected the sanitized other duration series to exist")
 	}
 
 	errBefore := testutil.ToFloat64(aiAnalysisErrors.WithLabelValues("other", "unknown"))
