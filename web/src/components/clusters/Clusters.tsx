@@ -5,7 +5,7 @@ import { AddClusterDialog } from './AddClusterDialog'
 import { RenameModal, RemoveClusterDialog, GPUDetailModal } from './components'
 import { ApiKeyPromptModal } from '../cards/console-missions/shared'
 import { DashboardPage } from '../../lib/dashboards/DashboardPage'
-import { getDefaultCards } from '../../config/dashboards'
+import { getLandingDefaultCards } from '../../config/dashboards/landingDefaults'
 import { RotatingTip } from '../ui/RotatingTip'
 import { StatusBadge } from '../ui/StatusBadge'
 import { useClustersView } from './useClustersView'
@@ -13,7 +13,7 @@ import { CompactErrorBoundary } from '../CompactErrorBoundary'
 import { ClustersBeforeCards } from './Clusters.parts'
 
 const CLUSTERS_CARDS_KEY = 'kubestellar-clusters-cards'
-const DEFAULT_CLUSTERS_CARDS = getDefaultCards('clusters')
+const DEFAULT_CLUSTERS_CARDS = getLandingDefaultCards('clusters')
 
 export function Clusters() {
   const { t } = useTranslation()

@@ -18,8 +18,8 @@ const { mockLoad, defaultsFixture } = vi.hoisted(() => {
   }
 })
 
-vi.mock('../../../config/dashboards', () => ({
-  getDefaultCardsForDashboard: (name: string) => {
+vi.mock('../../../config/dashboards/landingDefaults', () => ({
+  getLandingDefaultCardsForDashboard: (name: string) => {
     // Persistence hard-codes 'main' — assert we receive it so a rename
     // of the dashboard key is caught immediately.
     if (name !== 'main') throw new Error(`unexpected dashboard: ${name}`)

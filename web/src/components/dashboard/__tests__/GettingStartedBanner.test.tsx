@@ -32,8 +32,10 @@ vi.mock('../../../lib/analytics', async (importOriginal) => ({
 }
 ))
 
-vi.mock('../../../config/dashboards/index', () => ({
-  DASHBOARD_CONFIGS: { main: {}, clusters: {}, security: {} },
+vi.mock('../../../config/dashboards/dashboardCardCounts', () => ({
+  // The banner reads DASHBOARD_COUNT from the counts map so the ~60 dashboard
+  // configs stay lazy (#25883); our mock has 3 dashboards.
+  DASHBOARD_COUNT: 3,
 }))
 
 vi.mock('../../../lib/tips', () => ({

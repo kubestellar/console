@@ -1,7 +1,10 @@
 import type { CardComponent } from './cardRegistry.types'
 import { createElement } from 'react'
 import { safeLazy } from '../../lib/safeLazy'
-import { getCardConfig } from '../../config/cards'
+// Unified status-card entry configs (issue #25883): imported directly rather
+// than via the ../../config/cards barrel, whose 220 re-exports would land in
+// this eagerly-loaded module's chunk.
+import { UNIFIED_ENTRY_CONFIGS } from './unifiedEntryConfigs'
 // Eagerly import the default main-dashboard cards so they render instantly
 // on page load (no lazy-chunk delay): these are the cards the "main"
 // dashboard config renders, and waiting for their chunks to load causes
@@ -97,7 +100,7 @@ const LazyUnifiedCard = safeLazy(() => import('../../lib/unified/card/UnifiedCar
 const UNIFIED_CONTENT_TYPES = ['list', 'table', 'chart', 'status-grid']
 
 function makeUnifiedEntry(cardType: string): CardComponent | undefined {
-  const config = getCardConfig(cardType)
+  const config = UNIFIED_ENTRY_CONFIGS[cardType]
   if (!config?.dataSource || !config?.content || !UNIFIED_CONTENT_TYPES.includes(config.content.type)) {
     return undefined
   }

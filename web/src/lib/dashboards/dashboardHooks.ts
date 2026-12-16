@@ -9,7 +9,7 @@ import {
   DragStartEvent } from '@dnd-kit/core'
 import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { dashboardSync } from './dashboardSync'
-import { hasUnifiedConfig } from '../../config/cards'
+import { hasUnifiedCardType as hasUnifiedConfig } from '../../config/cards/cardTypeKeys'
 import { isCardTypeRegistered } from '../../components/cards/cardRegistry'
 import { DashboardCard, DashboardCardPlacement, NewCardInput } from './types'
 import { useDashboardUndoRedo } from '../../hooks/useUndoRedo'

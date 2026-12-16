@@ -13,9 +13,16 @@
  *  - the remark/rehype markdown plugins via the app shell's WhatsNewModal and
  *    the feedback barrel's static FeatureRequestModal re-export.
  *
+ * A third leak class landed the same way: the ~220-module config/cards registry
+ * entered the eager graph through getCardConfig/hasUnifiedConfig imports in
+ * cardRegistry.core, cardRegistry.compliance and dashboardHooks (#25883). Those
+ * seams now read a keys-only module (config/cards/cardTypeKeys) and a 19-entry
+ * config map (components/cards/unifiedEntryConfigs) instead of the barrel.
+ *
  * This test walks the REAL static import graph from the entry files and fails
- * if any eagerly-reachable module imports one of those package families, so a
- * future eager import that reintroduces the leak cannot merge silently.
+ * if any eagerly-reachable module imports one of those families or the
+ * config/cards barrel, so a future eager import that reintroduces a leak
+ * cannot merge silently.
  */
 import { describe, it, expect } from 'vitest'
 import { readFileSync, existsSync } from 'fs'
@@ -30,6 +37,19 @@ const FORBIDDEN_PACKAGES = [
   'remark-gfm',
   'remark-breaks',
   'rehype-sanitize',
+]
+
+/**
+ * Source files that must never appear in the eager graph. The config/cards
+ * barrel re-exports every card config module (~220 files, 300 KB source); it
+ * is reached lazily by UnifiedCardAdapter, DashboardGrid and the add/replace
+ * card modals. cardConfigExports.ts re-exports the same surface.
+ */
+const FORBIDDEN_EAGER_FILES = [
+  'config/cards/index.ts',
+  'config/cards/cardConfigRegistry.ts',
+  'config/cards/cardConfigExports.ts',
+  'config/dashboards/index.ts',
 ]
 
 const MODULE_EXTENSIONS = ['.tsx', '.ts', '/index.tsx', '/index.ts']
@@ -99,6 +119,58 @@ describe('entry-chunk eager import graph', () => {
       offenders,
       `these eagerly-reachable modules import ${pkg} (issue #25883): ${offenders.join(', ')}`
     ).toEqual([])
+  })
+
+  it.each(FORBIDDEN_EAGER_FILES)('does not eagerly reach %s', (relPath) => {
+    expect(
+      graph.has(join(SRC_ROOT, relPath)),
+      `${relPath} is eagerly reachable again: the config/cards registry must stay behind a lazy seam (issue #25883)`
+    ).toBe(false)
+  })
+
+  it('pins the lazy seams that keep the config/cards registry out of the entry chunk', () => {
+    // The three call sites whose eager imports carried the 220-config registry.
+    const core = readFileSync(
+      join(SRC_ROOT, 'components', 'cards', 'cardRegistry.core.ts'), 'utf-8')
+    expect(core).not.toContain("from '../../config/cards'")
+    expect(core).toContain("from './unifiedEntryConfigs'")
+
+    const compliance = readFileSync(
+      join(SRC_ROOT, 'components', 'cards', 'cardRegistry.compliance.ts'), 'utf-8')
+    expect(compliance).not.toContain("from '../../config/cards'")
+    expect(compliance).toContain("from './unifiedEntryConfigs'")
+
+    const dashboardHooks = readFileSync(
+      join(SRC_ROOT, 'lib', 'dashboards', 'dashboardHooks.ts'), 'utf-8')
+    expect(dashboardHooks).toContain("from '../../config/cards/cardTypeKeys'")
+  })
+
+  it('pins the lazy seams that keep the config/dashboards registry out of the entry chunk', () => {
+    // The three call sites whose eager imports carried the ~60 dashboard configs.
+    const persistence = readFileSync(
+      join(SRC_ROOT, 'components', 'dashboard', 'persistence.ts'), 'utf-8')
+    expect(persistence).not.toContain("from '../../config/dashboards'")
+    expect(persistence).toContain("from '../../config/dashboards/landingDefaults'")
+
+    const clusters = readFileSync(
+      join(SRC_ROOT, 'components', 'clusters', 'Clusters.tsx'), 'utf-8')
+    expect(clusters).not.toContain("from '../../config/dashboards'")
+    expect(clusters).toContain("from '../../config/dashboards/landingDefaults'")
+
+    const prefetch = readFileSync(
+      join(SRC_ROOT, 'lib', 'prefetchDashboard.ts'), 'utf-8')
+    expect(prefetch).not.toContain("from '../config/dashboards/index'")
+    expect(prefetch).toContain("import('../config/dashboards/index')")
+
+    const banner = readFileSync(
+      join(SRC_ROOT, 'components', 'dashboard', 'GettingStartedBanner.tsx'), 'utf-8')
+    expect(banner).not.toContain("from '../../config/dashboards/index'")
+    expect(banner).toContain("from '../../config/dashboards/dashboardCardCounts'")
+
+    const sidebarRow = readFileSync(
+      join(SRC_ROOT, 'components', 'layout', 'sidebar', 'SidebarNavItemRow.tsx'), 'utf-8')
+    expect(sidebarRow).not.toContain("from '../../../config/dashboards/index'")
+    expect(sidebarRow).toContain("from '../../../config/dashboards/dashboardCardCounts'")
   })
 
   it('defers PortalTooltip, WhatsNewModal and the feedback barrel modal behind dynamic imports', () => {
