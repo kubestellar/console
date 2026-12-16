@@ -107,7 +107,11 @@ export function prefetchDashboard(href?: string | null): void {
         if (!cardTypes?.length) return
 
         // Dynamic import keeps the 195KB card registry out of the sidebar chunk
-        import('../components/cards/cardRegistry').then(m => {
+        // (issue #25883: cardRegistry.dynamic is the leaf module holding
+        // prefetchCardChunks; the cardRegistry barrel is already statically
+        // imported by the eager dashboard modules, so importing the barrel
+        // here was an INEFFECTIVE_DYNAMIC_IMPORT no-op).
+        import('../components/cards/cardRegistry.dynamic').then(m => {
           m.prefetchCardChunks(cardTypes)
         }).catch((err) => {
           logger.warn(`Failed to prefetch card registry for ${href}:`, err)
