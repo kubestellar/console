@@ -141,6 +141,18 @@ export function emitMissionSuggestionActioned(missionType: string, priority: str
   send('ksc_mission_suggestion_actioned', { mission_type: missionType, priority, action })
 }
 
+// ── GitOps guided missions (RFC Track 3, issue #25987) ────────────
+
+/** Fired when an operator launches a GitOps guided mission from a
+ *  degraded controller row. failureFamily is one of
+ *  'controller-health' | 'blocked-reconciliation' | 'dependency-failure'. */
+export function emitGitOpsMissionLaunched(controllerKind: string, failureFamily: string) {
+  send('ksc_gitops_mission_launched', {
+    controller_kind: controllerKind,
+    failure_family: failureFamily,
+  })
+}
+
 // ── Dashboard ACMM ───────────────────────────────────
 
 export function emitACMMScanned(repo: string, level: number, detected: number, total: number) {

@@ -1,11 +1,18 @@
-import { AlertTriangle, CheckCircle, GitBranch, GitCompare, Layers, Package } from 'lucide-react'
+import { AlertTriangle, CheckCircle, GitBranch, GitCompare, Layers, Package, Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { MetricTile } from '../../../lib/cards/CardComponents'
 import { Skeleton, SkeletonList, SkeletonStats } from '../../ui/Skeleton'
 import { useDrillDownActions } from '../../../hooks/useDrillDown'
 import { useFluxStatus } from './useFluxStatus'
-import type { FluxResourceStatus } from './demoData'
+import type { FluxResourceKind, FluxResourceStatus } from './demoData'
 import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
+import { useMissions } from '../../../hooks/useMissions'
+import {
+  dependencyFailurePrompt,
+  blockedReconciliationPrompt,
+  GITOPS_MISSION_TITLES,
+} from '../../../lib/gitops/missionPrompts'
+import { emitGitOpsMissionLaunched } from '../../../lib/analytics'
 
 /** Flux statuses the HelmRelease drill-down's status styling recognizes. */
 const HELM_STATUS_READY = 'deployed'
@@ -15,6 +22,15 @@ const STATUS_NOT_READY = 'NotReady'
 /** Drift drill-down statuses its severity styling recognizes. */
 const DRIFT_STATUS_SYNCED = 'synced'
 const DRIFT_STATUS_DRIFTED = 'Drifted'
+/** The Flux Source kinds: a degraded Source blocks every Kustomization
+ *  and HelmRelease that consumes it, so a Source row launches the
+ *  dependency-failure family rather than a reconciliation one. */
+const FLUX_SOURCE_KINDS: ReadonlySet<FluxResourceKind> = new Set<FluxResourceKind>([
+  'GitRepository',
+  'HelmRepository',
+  'OCIRepository',
+  'Bucket',
+])
 
 function ResourceSection({
   title,
@@ -36,6 +52,37 @@ function ResourceSection({
   onDriftAnalysis?: (item: FluxResourceStatus) => void
 }) {
   const { t } = useTranslation('cards')
+  const { startMission } = useMissions()
+
+  /** Launch the guided mission matching the row's failure family
+   *  (GitOps RFC Track 3, issue #25987): a degraded Flux Source is a
+   *  dependency failure; a degraded Kustomization or HelmRelease is a
+   *  blocked reconciliation. Read-only diagnosis either way. */
+  function launchGuidedMission(item: FluxResourceStatus) {
+    const isSource: boolean = FLUX_SOURCE_KINDS.has(item.kind)
+    const ctx = {
+      kind: item.kind,
+      name: item.name,
+      namespace: item.namespace,
+      cluster: item.cluster,
+      statusDetail: item.reason,
+      revision: item.revision,
+    }
+    emitGitOpsMissionLaunched(item.kind, isSource ? 'dependency-failure' : 'blocked-reconciliation')
+    startMission({
+      title: isSource
+        ? GITOPS_MISSION_TITLES.dependencyFailure
+        : GITOPS_MISSION_TITLES.blockedReconciliation,
+      description: isSource
+        ? `Diagnose the failed upstream source ${item.name} (${item.kind}) in ${item.namespace}`
+        : `Diagnose the blocked reconciliation of ${item.name} (${item.kind}) in ${item.namespace}`,
+      type: 'troubleshoot',
+      cluster: item.cluster,
+      initialPrompt: isSource ? dependencyFailurePrompt(ctx) : blockedReconciliationPrompt(ctx),
+      context: { gitopsFamily: isSource ? 'dependency-failure' : 'blocked-reconciliation', ...ctx },
+    })
+  }
+
 
   return (
     <section className="space-y-2">
@@ -77,6 +124,18 @@ function ResourceSection({
                   )}
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  {!item.ready && (
+                    <button
+                      type="button"
+                      onClick={() => launchGuidedMission(item)}
+                      className="text-xs px-1.5 py-0.5 rounded-full bg-primary/15 text-primary hover:bg-primary/30 transition-colors inline-flex items-center gap-1"
+                      title={t('fluxStatus.guidedMissionTitle')}
+                      aria-label={t('fluxStatus.guidedMissionAria', { name: item.name })}
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      {t('fluxStatus.guidedMission')}
+                    </button>
+                  )}
                   <span
                     className={`text-xs px-1.5 py-0.5 rounded-full shrink-0 ${
                       item.ready
