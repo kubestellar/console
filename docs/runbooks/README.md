@@ -18,7 +18,7 @@ incident process.
 | [`bot-roundtrip-failures.md`](bot-roundtrip-failures.md) | `.github/workflows/console-app-roundtrip.yml` (nightly bot-attribution check; the failure-issue reuse branch appends one dated `Still failing` comment per calendar day since #25253 - a quiet tracking issue means no failure that day) |
 | [`changelog-fragment-fold.md`](changelog-fragment-fold.md) | `.github/workflows/changelog-fragment-fold.yml` (daily 06:43 UTC fold of `changelog.d/` into `[Unreleased]`, published through a fold PR since #25882, the #25805 tag-race fix): the fold-step malformed-fragment failure, the publish-step PR failure, and the silent green-run-leaves-fragments class only `assemble-changelog.mjs --check` can see |
 | [`incident-response-automation-missing.md`](incident-response-automation-missing.md) | `docs/INCIDENT-RESPONSE.md` automation gaps |
-| [`upgrade-smoke-no-alert.md`](upgrade-smoke-no-alert.md) | `.github/workflows/upgrade-smoke.yml` (In-Place Upgrade Smoke canary) |
+| [`upgrade-smoke-no-alert.md`](upgrade-smoke-no-alert.md) | `.github/workflows/upgrade-smoke.yml` (In-Place Upgrade Smoke canary): alert wiring via the catch-all, plus the two transient-infra classes that triage out without the P1 reproduction (kind node-image pull auth blip at cluster create, image-build 429 rate limit) |
 | [`console-live-promote-no-alert.md`](console-live-promote-no-alert.md) | `.github/workflows/console-live-promote.yml` |
 | [`stale-workflow-no-alert.md`](stale-workflow-no-alert.md) | `.github/workflows/stale.yml` |
 | [`scheduled-workflow-alert-gap-remaining.md`](scheduled-workflow-alert-gap-remaining.md) | Remaining scheduled workflows sharing the same no-failure-alert gap class |
