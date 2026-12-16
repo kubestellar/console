@@ -18,11 +18,11 @@ import {
   STORAGE_KEY_HINTS_SUPPRESSED,
 } from '../../lib/constants/storage'
 import { emitGettingStartedShown, emitGettingStartedActioned, emitTipShown } from '../../lib/analytics'
-import { DASHBOARD_CONFIGS } from '../../config/dashboards/index'
+import { DASHBOARD_COUNT } from '../../config/dashboards/dashboardCardCounts'
 import { getRandomTip } from '../../lib/tips'
 import { useLocalAgent } from '../../hooks/useLocalAgent'
 
-const DASHBOARD_COUNT = Object.keys(DASHBOARD_CONFIGS).length
+// DASHBOARD_COUNT comes from the counts map so the ~60 dashboard configs stay lazy (#25883).
 
 interface GettingStartedBannerProps {
   onBrowseCards: () => void

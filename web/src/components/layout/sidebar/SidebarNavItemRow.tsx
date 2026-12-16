@@ -6,8 +6,7 @@ import { cn } from '../../../lib/cn'
 import { ROUTES } from '../../../config/routes'
 import { Tooltip } from '../../ui/Tooltip'
 import { PROTECTED_SIDEBAR_IDS } from '../../../hooks/useSidebarConfig'
-import { getSidebarCardCount } from '../sidebarCardCount'
-import { DASHBOARD_CONFIGS } from '../../../config/dashboards/index'
+import { getDashboardCardCount } from '../../../config/dashboards/dashboardCardCounts'
 import { emitSidebarNavigated } from '../../../lib/analytics'
 import { prefetchDashboard } from '../../../lib/prefetchDashboard'
 import { STORAGE_KEY_GROUND_CONTROL_DASHBOARDS } from '../../../lib/constants/storage'
@@ -59,7 +58,7 @@ function getCompactBadgeLabel(badgeValue: string): string {
 
 function getNavItemBadge(item: SidebarNavItem) {
   const dashboardId = HREF_TO_DASHBOARD_ID[item.href]
-  const count = dashboardId ? getSidebarCardCount(DASHBOARD_CONFIGS[dashboardId]) : null
+  const count = getDashboardCardCount(dashboardId)
   const rawBadge = item.badge ?? (count != null ? String(count) : null)
   const trimmedBadge = rawBadge?.trim()
 

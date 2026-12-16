@@ -1,5 +1,5 @@
 import { STORAGE_KEY_MAIN_DASHBOARD_CARDS } from '../../lib/constants/storage'
-import { getDefaultCardsForDashboard } from '../../config/dashboards'
+import { getLandingDefaultCardsForDashboard } from '../../config/dashboards/landingDefaults'
 import { loadDashboardCardsFromStorage } from '../../lib/dashboards/dashboardCardStorage'
 import type { Card, DashboardData } from './dashboardUtils'
 
@@ -10,7 +10,7 @@ export const AUTO_REFRESH_INTERVAL_MS = 30_000 // Dashboard data auto-refresh ca
 export const DASHBOARD_STORAGE_KEY = STORAGE_KEY_MAIN_DASHBOARD_CARDS
 
 /** Canonical default card set for the main dashboard. */
-export const DEFAULT_DASHBOARD_CARDS: Card[] = getDefaultCardsForDashboard('main')
+export const DEFAULT_DASHBOARD_CARDS: Card[] = getLandingDefaultCardsForDashboard('main')
 
 /** Shape of the in-memory dashboard cache shared across hook instances. */
 export interface CachedDashboard {

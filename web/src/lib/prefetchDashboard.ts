@@ -6,7 +6,6 @@
  * already in-flight or complete.
  */
 import { DASHBOARD_CHUNKS } from './dashboardChunks'
-import { DASHBOARD_CONFIGS } from '../config/dashboards/index'
 import { prefetchCache } from './cache'
 import { coreFetchers } from '../hooks/useCachedData'
 import { isDemoMode } from './demoMode'
@@ -94,31 +93,42 @@ export function prefetchDashboard(href?: string | null): void {
     logger.warn(`Failed to prefetch route chunk for ${href}:`, err)
   })
 
-  // Layer 2: Card component chunks
+  // Layer 2: Card component chunks.
+  // The dashboard configs are imported dynamically (hover-time, non-blocking):
+  // importing the ./index barrel statically pulled all ~60 dashboard config
+  // modules into the eager entry chunk (issue #25883), and the sidebar module
+  // that calls this runs eagerly.
   const configId = HREF_TO_CONFIG_ID[href]
-  const config = configId ? DASHBOARD_CONFIGS[configId] : null
-  if (config?.cards) {
-    const cardTypes = config.cards.map((c: { cardType: string }) => c.cardType)
+  if (configId) {
+    import('../config/dashboards/index')
+      .then(({ DASHBOARD_CONFIGS }) => {
+        const config = DASHBOARD_CONFIGS[configId]
+        const cardTypes = config?.cards?.map((c: { cardType: string }) => c.cardType)
+        if (!cardTypes?.length) return
 
-    // Dynamic import keeps the 195KB card registry out of the sidebar chunk
-    import('../components/cards/cardRegistry').then(m => {
-      m.prefetchCardChunks(cardTypes)
-    }).catch((err) => {
-      logger.warn(`Failed to prefetch card registry for ${href}:`, err)
-    })
-
-    // Layer 3: Data for cards with known fetchers
-    const seen = new Set<string>()
-    for (const cardType of cardTypes) {
-      const entries = CARD_DATA_PREFETCH[cardType]
-      if (!entries) continue
-      for (const entry of entries) {
-        if (seen.has(entry.key)) continue
-        seen.add(entry.key)
-        prefetchCache(entry.key, entry.fetcher, []).catch((err) => {
-          logger.warn(`Failed to prefetch data for ${entry.key}:`, err)
+        // Dynamic import keeps the 195KB card registry out of the sidebar chunk
+        import('../components/cards/cardRegistry').then(m => {
+          m.prefetchCardChunks(cardTypes)
+        }).catch((err) => {
+          logger.warn(`Failed to prefetch card registry for ${href}:`, err)
         })
-      }
-    }
+
+        // Layer 3: Data for cards with known fetchers
+        const seen = new Set<string>()
+        for (const cardType of cardTypes) {
+          const entries = CARD_DATA_PREFETCH[cardType]
+          if (!entries) continue
+          for (const entry of entries) {
+            if (seen.has(entry.key)) continue
+            seen.add(entry.key)
+            prefetchCache(entry.key, entry.fetcher, []).catch((err) => {
+              logger.warn(`Failed to prefetch data for ${entry.key}:`, err)
+            })
+          }
+        }
+      })
+      .catch((err) => {
+        logger.warn(`Failed to prefetch dashboard config for ${href}:`, err)
+      })
   }
 }

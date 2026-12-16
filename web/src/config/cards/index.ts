@@ -16,9 +16,11 @@ import type { UnifiedCardConfig, CardConfigRegistry } from '../../lib/unified/ty
 import { isVisibleForProject } from '../../lib/project/context'
 import { CARD_CONFIGS } from './cardConfigRegistry'
 import { CARD_PROJECT_TAGS } from './cardProjectTags'
+import { UNIFIED_CARD_TYPE_KEYS, hasUnifiedCardType } from './cardTypeKeys'
 
 export { CARD_CONFIGS } from './cardConfigRegistry'
 export { CARD_PROJECT_TAGS } from './cardProjectTags'
+export { UNIFIED_CARD_TYPE_KEYS, hasUnifiedCardType } from './cardTypeKeys'
 
 /**
  * Get the project tags for a card, checking both config file and fallback map.
@@ -34,13 +36,14 @@ export function getCardConfig(cardType: string): UnifiedCardConfig | undefined {
 }
 
 export function hasUnifiedConfig(cardType: string): boolean {
-  // Use hasOwnProperty to avoid false positives from inherited Object.prototype
-  // keys such as 'toString', 'constructor', '__proto__', etc.
-  return Object.prototype.hasOwnProperty.call(CARD_CONFIGS, cardType)
+  // Keys-only lookup (./cardTypeKeys) so eager consumers do not pull the full
+  // config registry into the entry chunk (issue #25883).
+  return hasUnifiedCardType(cardType)
 }
 
 export function getUnifiedCardTypes(): string[] {
-  return Object.keys(CARD_CONFIGS)
+  // Same keys as CARD_CONFIGS, kept in sync by card-type-keys.test.ts.
+  return [...UNIFIED_CARD_TYPE_KEYS]
 }
 
 /**
