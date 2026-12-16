@@ -44,6 +44,15 @@ export function NightlyE2EStatus() {
     }
   }
 
+  const clearSelection = () => {
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current)
+      hoverTimeoutRef.current = null
+    }
+    setSelectedKey(null)
+    setHoveredRun(null)
+  }
+
   const hasData = guides.length > 0
   const { showSkeleton } = useCardLoadingState({
     isLoading: isLoading && !hasData,
@@ -158,10 +167,11 @@ export function NightlyE2EStatus() {
         </motion.div>
       </div>
 
-      {/* Two-column layout: guide rows (left) + detail panel (right) */}
-      <div className="flex flex-1 min-h-0 gap-3">
+      {/* Two-column layout: guide rows (left) + detail panel (right).
+          Both columns share one hover area, so the details stay open while the pointer moves to the panel. */}
+      <div className="flex flex-1 min-h-0 gap-3" onMouseLeave={clearSelection}>
         {/* Guide rows grouped by platform */}
-        <div className="flex-1 overflow-y-auto min-h-0 space-y-2" onMouseLeave={() => { setSelectedKey(null); if (hoverTimeoutRef.current) { clearTimeout(hoverTimeoutRef.current); hoverTimeoutRef.current = null }; setHoveredRun(null) }}>
+        <div className="flex-1 overflow-y-auto min-h-0 space-y-2">
           {[...grouped.entries()].map(([platform, platformGuides]) => (
             <div key={platform}>
               <div className="flex items-center gap-2 px-2 mb-1">
