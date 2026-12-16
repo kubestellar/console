@@ -221,3 +221,26 @@ func drasiNoClusterClient(t *testing.T) *k8s.MultiClusterClient {
 	}
 	return client
 }
+
+// TestHandleDrasiReadHTTP_InvalidCluster pins the #25916 guard: a
+// ?cluster= value that fails kube.ValidateKubeContext answers 400 (the
+// same answer every #25816-series sibling gives an invalid cluster name)
+// instead of the not-installed empty payload, and never reaches
+// GetClient.
+func TestHandleDrasiReadHTTP_InvalidCluster(t *testing.T) {
+	server := &Server{
+		k8sClient:      drasiNoClusterClient(t),
+		allowedOrigins: []string{"*"},
+		agentToken:     "test-token",
+	}
+	req := httptest.NewRequest("GET", "/drasi/topology?cluster=..%2Fetc", nil)
+	req.Host = "localhost"
+	req.Header.Set("Authorization", "Bearer test-token")
+	w := httptest.NewRecorder()
+
+	server.handleDrasiReadHTTP(drasiKindSource)(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("Expected 400 for invalid cluster, got %d. Body: %s", w.Code, w.Body.String())
+	}
+}

@@ -115,6 +115,14 @@ func (s *Server) handleGPUNodesHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	cluster := r.URL.Query().Get("cluster")
+	if cluster != "" {
+		// SECURITY: validate the cluster name against the kubecontext-safe
+		// character set before it reaches GetClient (#7171, #7175, #25916).
+		if err := kube.ValidateKubeContext(cluster); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid cluster parameter")
+			return
+		}
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), agentDefaultTimeout)
 	defer cancel()
 
@@ -173,6 +181,14 @@ func (s *Server) handleNodesHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	cluster := r.URL.Query().Get("cluster")
+	if cluster != "" {
+		// SECURITY: validate the cluster name against the kubecontext-safe
+		// character set before it reaches GetClient (#7171, #7175, #25916).
+		if err := kube.ValidateKubeContext(cluster); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid cluster parameter")
+			return
+		}
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), agentDefaultTimeout)
 	defer cancel()
 
@@ -248,6 +264,20 @@ func (s *Server) handleEventsHTTP(w http.ResponseWriter, r *http.Request) {
 	if cluster == "" {
 		writeJSON(w, map[string]interface{}{"events": []interface{}{}, "error": "cluster parameter required"})
 		return
+	}
+
+	// SECURITY: validate the cluster and namespace names against safe
+	// character sets before they reach GetClient and the events list path
+	// (#7171, #7175, #25916), mirroring the podlogs handler's guards.
+	if err := kube.ValidateKubeContext(cluster); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid cluster parameter")
+		return
+	}
+	if namespace != "" {
+		if err := kube.ValidateDNS1123Label("namespace", namespace); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid namespace parameter")
+			return
+		}
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), agentDefaultTimeout)

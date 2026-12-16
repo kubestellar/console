@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/kubestellar/console/pkg/agent/kube"
 	"github.com/kubestellar/console/pkg/agent/protocol"
 	"github.com/kubestellar/console/pkg/k8s"
 	"github.com/kubestellar/console/pkg/safego"
@@ -63,6 +64,15 @@ func handleClusterResourceStreamSSE[T any](s *Server, w http.ResponseWriter, r *
 	}
 
 	clusterFilter := r.URL.Query().Get("cluster")
+	if clusterFilter != "" {
+		// SECURITY: validate the cluster filter against the kubecontext-safe
+		// character set before it reaches the per-cluster fetch paths
+		// (#7171, #7175, #25916).
+		if err := kube.ValidateKubeContext(clusterFilter); err != nil {
+			http.Error(w, "invalid cluster parameter", http.StatusBadRequest)
+			return
+		}
+	}
 
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")

@@ -132,3 +132,26 @@ func TestExtractImageTag(t *testing.T) {
 		}
 	}
 }
+
+// TestServer_HandleNvidiaOperatorsHTTP_RejectsInvalidCluster pins the
+// #25916 guard: a ?cluster= value that fails kube.ValidateKubeContext
+// answers 400 before GetClient is called.
+func TestServer_HandleNvidiaOperatorsHTTP_RejectsInvalidCluster(t *testing.T) {
+	k8sClient, _ := k8s.NewMultiClusterClient("")
+	s := &Server{
+		k8sClient:      k8sClient,
+		allowedOrigins: []string{"*"},
+	}
+
+	for _, cluster := range []string{"..%2Fetc", "ctx%20space", "ctx%3Brm"} {
+		req := httptest.NewRequest(http.MethodGet, "/nvidia-operators?cluster="+cluster, nil)
+		req.Host = "localhost"
+		w := httptest.NewRecorder()
+
+		s.handleNvidiaOperatorsHTTP(w, req)
+
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("Expected 400 for cluster %q, got %d", cluster, w.Code)
+		}
+	}
+}

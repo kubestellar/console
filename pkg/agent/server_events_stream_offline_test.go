@@ -84,3 +84,38 @@ func TestHandleEventsStreamSSE_NoK8sClientSurfaces503(t *testing.T) {
 		t.Errorf("expected 503 for a server with no k8s client, got %d. Body: %s", w.Code, w.Body.String())
 	}
 }
+
+// TestHandleEventsStreamSSE_RejectsInvalidNames pins the #25916 guards:
+// malformed cluster and namespace values answer 400 before the watch is
+// established, mirroring the podlogs handler's guards.
+func TestHandleEventsStreamSSE_RejectsInvalidNames(t *testing.T) {
+	const validToken = "secret123"
+	// A non-nil k8s client is required: the handler's nil-client 503 arm
+	// runs before the name guards, so this test must reach past it.
+	s := &Server{
+		agentToken:     validToken,
+		allowedOrigins: []string{"*"},
+		k8sClient:      mustTestK8sClient(t),
+	}
+
+	cases := []struct {
+		name         string
+		path         string
+		expectedCode int
+	}{
+		{"invalid cluster", "/events/stream?cluster=..%2Fetc&namespace=default", http.StatusBadRequest},
+		{"invalid namespace", "/events/stream?cluster=ctx-1&namespace=Bad%20Ns", http.StatusBadRequest},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			req.Host = "localhost"
+			req.Header.Set("Authorization", "Bearer "+validToken)
+			w := httptest.NewRecorder()
+			s.handleEventsStreamSSE(w, req)
+			if w.Code != tc.expectedCode {
+				t.Errorf("expected status %d, got %d. Body: %s", tc.expectedCode, w.Code, w.Body.String())
+			}
+		})
+	}
+}

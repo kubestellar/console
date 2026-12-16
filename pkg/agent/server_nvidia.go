@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/kubestellar/console/pkg/agent/kube"
 	"github.com/kubestellar/console/pkg/safego"
 	"github.com/kubestellar/console/pkg/sanitize"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -83,6 +84,14 @@ func (s *Server) handleNvidiaOperatorsHTTP(w http.ResponseWriter, r *http.Reques
 	}
 
 	cluster := r.URL.Query().Get("cluster")
+	if cluster != "" {
+		// SECURITY: validate the cluster name against the kubecontext-safe
+		// character set before it reaches GetClient (#7171, #7175, #25916).
+		if err := kube.ValidateKubeContext(cluster); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid cluster parameter")
+			return
+		}
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), agentDefaultTimeout)
 	defer cancel()
 

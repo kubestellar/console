@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kubestellar/console/pkg/agent/kube"
 	"github.com/kubestellar/console/pkg/agent/protocol"
 	"github.com/kubestellar/console/pkg/k8s"
 	"k8s.io/client-go/tools/clientcmd/api"
-	"github.com/kubestellar/console/pkg/agent/kube"
 )
 
 // TestHandleClusterResourceStreamSSE_OPTIONS verifies that preflight requests
@@ -337,4 +337,27 @@ func extractSSEEventData(body, eventType string) string {
 		}
 	}
 	return ""
+}
+
+// TestHandleClusterResourceStreamSSE_RejectsInvalidCluster pins the
+// #25916 guard: a ?cluster= filter that fails kube.ValidateKubeContext
+// answers 400 before any per-cluster fetch begins.
+func TestHandleClusterResourceStreamSSE_RejectsInvalidCluster(t *testing.T) {
+	s := &Server{
+		allowedOrigins: []string{"*"},
+		kubectl:        newTestKubectlProxy("cluster1"),
+		k8sClient:      mustTestK8sClient(t),
+	}
+
+	for _, cluster := range []string{"..%2Fetc", "ctx%20space", "ctx%3Brm"} {
+		req := httptest.NewRequest(http.MethodGet, "/nodes/stream?cluster="+cluster, nil)
+		req.Host = "localhost"
+		w := httptest.NewRecorder()
+
+		s.handleNodesStreamSSE(w, req)
+
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("Expected 400 for cluster %q, got %d", cluster, w.Code)
+		}
+	}
 }
