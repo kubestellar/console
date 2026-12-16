@@ -141,16 +141,43 @@ export async function fetchSingleClusterHealth(clusterName: string, kubectlConte
 // Track backend API failures for distribution detection separately
 let distributionDetectionFailures = 0
 
+/**
+ * Normalize a namespace-list response into namespace NAME strings.
+ *
+ * Two shapes reach this code path: the Go backend's `/api/mcp/namespaces`
+ * returns a BARE array of `{ name, cluster, status, ... }` NamespaceDetails
+ * objects, while the kc-agent HTTP `/namespaces` endpoint returns
+ * `{ namespaces: [...] }` (wrapped, strings). The cluster-mode tier used to
+ * read only the wrapped shape, so against the backend it parsed `undefined`
+ * into `[]` — the dashboard's `dashboard-namespaces-total` stat stayed 0 on
+ * every in-cluster/live deployment while the groundtruth expected the real
+ * count (issue #25963). Handle both shapes and both element types.
+ */
+function normalizeNamespaceListResponse(data: unknown): string[] {
+  const list = Array.isArray(data)
+    ? data
+    : Array.isArray((data as { namespaces?: unknown[] } | null)?.namespaces)
+      ? (data as { namespaces: unknown[] }).namespaces
+      : []
+  return list
+    .map(item => {
+      if (typeof item === 'string') return item
+      const name = (item as { name?: unknown } | null)?.name
+      return typeof name === 'string' ? name : ''
+    })
+    .filter(Boolean)
+}
+
 // Detect cluster distribution by checking for system namespaces
 // Uses kubectl via WebSocket when available, falls back to backend API
 export async function detectClusterDistribution(clusterName: string, kubectlContext?: string): Promise<{ distribution?: string; namespaces?: string[] }> {
   // Cluster-mode routing: use backend API for namespace list (#11685)
   if (isClusterModeBackend()) {
     try {
-      const { data } = await api.get<{ namespaces: string[] }>(
+      const { data } = await api.get<unknown>(
         `/api/mcp/namespaces?cluster=${encodeURIComponent(clusterName)}`
       )
-      const namespaces = (data?.namespaces || [])
+      const namespaces = normalizeNamespaceListResponse(data)
       const distribution = detectDistributionFromNamespaces(namespaces)
       return { distribution, namespaces }
     } catch {
