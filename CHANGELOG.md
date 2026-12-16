@@ -1,5 +1,19 @@
 ## [Unreleased]
 
+### Added
+- Added a component reference page for the Hardware Leaderboard card (`docs/components/HardwareLeaderboard.md`), covering its data sources, score formula, config detection and llm-d advantage figure, with Notes on medals following the current sort and on baselines that can use a different sequence length.
+
+### Fixed
+- Fixed the card-type-keys drift-guard test reading `cardTypeKeys.ts` one directory too high (deterministic ENOENT in the Coverage Suite).
+- Fixed the prefetchDashboard cache-prefetch test to await the dynamic dashboard-config import via `vi.waitFor` instead of asserting synchronously (#25928 moved that prefetch behind a lazy import).
+- Stopped the ~40 cached-data hooks (and their demo-data generators) from loading in the app-routes entry chunk: the seven eagerly imported main-dashboard cards, the clusters page's namespace-resources hook, the universal-stats hook and the hover-prefetch helper now import their hooks from the defining modules instead of the re-exporting useCachedData barrel, and the standalone prefetch fetchers moved to their own module so prefetch callers no longer pull the hook re-exports either.
+- Stopped the desktop-widget export modal's code (the modal content tree plus
+  lib/widgets' registry and code-generator template stack, ~21 modules) from
+  loading in the app-routes entry chunk on every page: the dashboard modals
+  container, the Console Studio "widgets" section and the settings widget
+  section now lazy-load the modal the way the card toolbar menu already did,
+  so it is fetched only when a user opens an export dialog.
+
 ## [v0.4.3] - 2026-12-20
 
 The week of 2026-12-13, folded from `changelog.d/` ahead of the Sunday weekly-stable tag under the pre-flight gate #25933 added to the weekly release path (the gate that closes the v0.4.2 race, #25805): the tag now refuses to fire while fragments remain unconsumed or the version section is missing, so the promotion is part of release readiness instead of racing it. 62 fragments, 14 Added / 14 Changed / 37 Fixed / 2 Security - the largest fold since v0.4.2's 129-fragment week, covering the bundle-size campaign (#25883), the kc-agent security drift gates (#25916), the scheduled changelog fold landing its PR-publish path (#25882), and the first GA4 adoption-metrics refresh cycle (#25838). The daily fold (06:43 UTC) owns the accumulating half from here; fragments that merge after this promotion fold into the fresh [Unreleased] below and ship in the next section. If the weekly release lands on a different date than this heading, the tag day governs; the compare links below carry the version pair regardless.
