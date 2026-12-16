@@ -1,0 +1,1 @@
+- Added a component reference page for the Hardware Leaderboard card (`docs/components/HardwareLeaderboard.md`), covering its data sources, score formula, config detection and llm-d advantage figure, with Notes on medals following the current sort and on baselines that can use a different sequence length.
