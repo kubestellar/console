@@ -1,0 +1,1 @@
+- Fixed the Latest Benchmark card cutting off its metric tiles on the llm-d Benchmarks dashboard, which hid the values. The card is one row taller, and scrolls when there is still not enough room.
