@@ -19,7 +19,17 @@ vi.mock('../../../hooks/useMCP', () => ({
   useClusters: () => mockUseClusters(),
 }))
 
-vi.mock('../../../hooks/useCachedData/coreResourceHooks', () => ({
+// The component imports all three hooks from the useCachedData BARREL
+// ('../../hooks/useCachedData'), which re-exports useCachedDeployments from
+// useCachedData/coreResourceHooks and useCachedDeploymentIssues/useCachedPodIssues
+// from useCachedData/coreIssueHooks. #25883's barrel-removal PR redirected
+// this mock to coreResourceHooks alone, where only useCachedDeployments
+// lives: the two issue hooks fell out of the mock, the real hooks ran, and
+// the '2 critical issues' badge never rendered (Coverage Suite run #5544,
+// issue #25943). The barrel import itself is correct here - Deployments is
+// a safeLazy route, so it is not in the eager graph the entry-chunk test
+// pins - so the mock must target the module the component actually imports.
+vi.mock('../../../hooks/useCachedData', () => ({
   useCachedDeployments: () => mockUseCachedDeployments(),
   useCachedDeploymentIssues: () => mockUseCachedDeploymentIssues(),
   useCachedPodIssues: () => mockUseCachedPodIssues(),

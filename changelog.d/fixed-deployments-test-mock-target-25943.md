@@ -1,0 +1,1 @@
+- Fixed the Deployments page test's `useCachedData` mock targeting `useCachedData/coreResourceHooks`, where only `useCachedDeployments` lives, so `useCachedDeploymentIssues`/`useCachedPodIssues` ran unmocked and the critical-issues badge assertions failed (Coverage Suite run #5544); the mock now targets the barrel the page actually imports.
