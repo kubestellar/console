@@ -460,19 +460,23 @@ class LandingInvariants(unittest.TestCase):
 
     def test_fold_runbook_manual_check_no_longer_uses_exact_match_head(self):
         # Issue #25903: gh pr list --head is an exact-match filter, so
-        # the fold workflow's reuse probe (--head "changelog/fold-")
-        # can never find a dated changelog/fold-YYYYMMDD-HHMMSS branch
-        # and day 2 opens a second PR instead of reusing the open one.
-        # The workflow half of the fix lives in that issue (this lane
-        # cannot push workflow files); this pin guards the RUNBOOK
-        # half: the manual check an operator runs mid-outage must be
-        # the client-side prefix filter that actually lists open fold
-        # PRs, and the dead exact-match form must stay out of the
-        # runbook (an operator following it would conclude "no fold PR
-        # is open" while one waits on review, then re-dispatch and
-        # stack a third PR). Pinned in BOTH directions, and pinned
-        # only until #25903's workflow half lands: once both probe
-        # lines are fixed, drop this test's workflow-half assertion.
+        # the fold workflow's original reuse probe (--head
+        # "changelog/fold-") could never find a dated
+        # changelog/fold-YYYYMMDD-HHMMSS branch and day 2 opened a
+        # second PR instead of reusing the open one. The workflow half
+        # landed as #25908 (both probes now list open PRs client-side
+        # and filter by prefix), so this pin now guards the runbook in
+        # its post-fix shape: the manual check an operator runs
+        # mid-outage must be the client-side prefix filter that
+        # actually lists open fold PRs, the dead exact-match form must
+        # stay out of the runbook (an operator following it would
+        # conclude "no fold PR is open" while one waits on review, then
+        # re-dispatch and stack a third PR), and the runbook must
+        # describe the reuse arm as LIVE - teaching the dead-probe
+        # steady state after #25908 would send an operator triaging a
+        # real two-PR regression to a pre-fix paragraph that says it
+        # is expected. The workflow-half assertion was dropped when
+        # #25908 landed, as its landing comment instructed.
         runbook = (
             GATE.Path(REPO_ROOT)
             / "docs" / "runbooks"
@@ -493,10 +497,10 @@ class LandingInvariants(unittest.TestCase):
             "an open fold PR as absent",
         )
         # The manual check must page beyond gh's 30-per-page default:
-        # the pre-fix steady state (one new fold PR per unmerged day)
-        # is exactly what pushes an older fold PR onto page 2 and
-        # recreates the "no fold PR is open" misread (reviewer
-        # finding on the PR that landed this test).
+        # a pile of stale fold PRs (from the pre-#25908 steady state,
+        # or a reuse-arm regression) is exactly what pushes an older
+        # fold PR onto page 2 and recreates the "no fold PR is open"
+        # misread (reviewer finding on the PR that landed this test).
         self.assertRegex(
             runbook,
             r'gh pr list --state open --limit 100 --json number,headRefName',
@@ -504,12 +508,32 @@ class LandingInvariants(unittest.TestCase):
             "to 30 per page): a growing pile of fold PRs would hide "
             "the oldest one from an operator mid-outage",
         )
-        self.assertRegex(
+        # The reuse arm is live since #25908: the runbook must say so,
+        # and must not re-adopt the pre-fix dead-probe framing (an
+        # operator reading "dead code until #25903" today would treat
+        # a real two-PR regression as expected PR-count noise).
+        self.assertNotRegex(
             runbook,
             r"dead code until issue #25903",
-            "the runbook no longer names the reuse arm's dead-probe "
-            "state (issue #25903): the two-PRs-open steady state "
-            "reads as an outage without it",
+            "the runbook still names the reuse arm's dead-probe state "
+            "as current (issue #25903 landed as #25908): flip the "
+            "runbook to the live reuse arm",
+        )
+        self.assertRegex(
+            runbook,
+            r"LIVE since #25903 landed",
+            "the runbook no longer records that the reuse arm is live "
+            "(#25903 landed as #25908): two open fold PRs are a "
+            "regression to triage, not the steady state",
+        )
+        # The two-PRs paragraph must point an operator at the probe
+        # line as the first check, not at closing the older PR.
+        self.assertRegex(
+            runbook,
+            r"Two fold PRs open at once \(no longer the steady state\)",
+            "the runbook's two-fold-PRs paragraph still frames the "
+            "state as expected (pre-#25908 text): it must read as a "
+            "reuse-arm regression first, PR-count noise second",
         )
 
 

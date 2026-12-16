@@ -13,23 +13,30 @@ structural fix for the v0.4.2 tag race
 
 ## Current Status
 
-**Landed 2026-12-14; first scheduled run 2026-12-15 06:43 UTC; publishing
-path reworked to a PR on 2026-12-15 (#25882).** The
-workflow runs `node scripts/assemble-changelog.mjs` daily, then pushes the
-folded `CHANGELOG.md` and the consumed `changelog.d/` deletions onto a
-dated `changelog/fold-*` branch and opens a fold PR against `main`
-(the reuse arm - pushing onto the still-open PR's branch - is dead code
-until #25903 lands, so consecutive unmerged days open one PR each;
-harmless, see failure class 2) - it does NOT push `main` directly: the
-first scheduled run
-([49483949812](https://github.com/kubestellar/console/actions/runs/49483949812))
-folded 32 bullets from 30 fragments fine and then had its push rejected
-by branch protection (`GH006: Required status check "build-gate" is
-expected`), the identical rejection
+**Landed 2026-12-14; first scheduled run 2026-12-15 06:59 UTC (fired on
+the pre-#25882 direct-push shape and died on the GH006 branch-protection
+rejection, run
+[49483949812](https://github.com/kubestellar/console/actions/runs/49483949812));
+publishing path reworked to a PR on 2026-12-15 (#25882), so the first
+scheduled run through the PR path is the next 06:43 UTC slot after that
+merge.** The workflow runs `node scripts/assemble-changelog.mjs` daily,
+then pushes the folded `CHANGELOG.md` and the consumed `changelog.d/`
+deletions onto a dated `changelog/fold-*` branch and opens (or reuses)
+a fold PR against `main` - it does NOT push `main` directly: that first
+scheduled run folded 32 bullets from 30 fragments fine and then had its
+push rejected by branch protection (`GH006: Required status check
+"build-gate" is expected`), the identical rejection
 [#25879](https://github.com/kubestellar/console/issues/25879) recorded
 for the adoption-metrics refresh and
 [#25880](https://github.com/kubestellar/console/pull/25880) fixed the
-same way. The workflow is designed to leave `changelog.d/` empty as its
+same way. The reuse arm (pushing today's fold onto the still-open fold
+PR's branch instead of opening a second PR) is LIVE since #25903 landed
+(2026-12-15, merged as #25908): the probe lists open PRs client-side
+(`gh pr list --state open --limit 100 --json number,headRefName` plus a
+jq `startswith("changelog/fold-")` filter), so it finds dated fold
+branches - `gh pr list --head` was an exact-match filter and the old
+probe passed it a prefix no dated branch equals. The workflow is
+designed to leave `changelog.d/` empty as its
 steady state once the fold PR merges. Both alert layers are enrolled:
 
 - a scheduled run that **fails** files a deduplicated
@@ -97,26 +104,33 @@ branch push):
   exists` if the reuse probe missed). Nothing is lost: the next day's
   run re-checks out and re-folds - the assembler skips exact duplicate
   bullets already under `[Unreleased]`. The workflow's own reuse arm
-  (pushing today's fold onto the open PR's branch) is gated on a probe
-  that is dead code until issue #25903 lands: `gh pr list --head` is an
-  exact-match filter, and the probe passes the branch prefix
-  `changelog/fold-`, which no dated branch equals. Until that fix
-  lands, day 2 while a fold PR is still open opens a **second** fold PR
-  (green run, PR count grows) rather than reusing the first - see
-  "Two fold PRs open at once" below.
+  (pushing today's fold onto the open PR's branch) is live since #25903
+  (merged as #25908): the probe lists open PRs client-side and filters
+  by the `changelog/fold-` prefix, which finds dated fold branches. The
+  pre-#25903 probe passed that prefix to `gh pr list --head` - an
+  exact-match filter no dated branch equals - so it always found
+  nothing and day 2 opened a second PR; if two fold PRs are open at
+  once again, read the probe line in the workflow first: it should read
+  `gh pr list --state open --limit 100 --json number,headRefName` with
+  the jq `startswith("changelog/fold-")` filter, not the `--head` form.
 
 **Fix:** usually none - retry next day. If two consecutive days fail the
 same way, re-dispatch manually (Actions → Changelog Fragment Fold → Run
 workflow; `dry_run` unchecked) after checking no fold PR is already open
 (`gh pr list --state open --limit 100 --json number,headRefName --jq '[.[] | select(.headRefName | startswith("changelog/fold-"))] | .[].headRefName'` -
-`--head "changelog/fold-"` matches nothing: the filter is exact-match,
-and no branch is named exactly the prefix). If the fold PR is
+`--limit 100` pages past gh's 30-per-page default; `--head
+"changelog/fold-"` matches nothing: that filter is exact-match, and no
+branch is named exactly the prefix). If the fold PR is
 open but red on `build-gate`, read that PR's job log - the failure is in
 the gate, not the fold.
 
-**Two fold PRs open at once (the pre-#25903 steady state):** each daily
-run that finds an unmerged fold PR opens a new one instead of stacking
-onto it - the runs stay green, `CHANGELOG.md` carries both PRs' folds
+**Two fold PRs open at once (no longer the steady state):** with the
+reuse arm live, a daily run that finds an unmerged fold PR pushes
+today's fold onto that PR's branch instead of opening a second one, so
+two open fold PRs now mean the reuse arm regressed - check the probe
+line (above) before anything else. If two are open anyway (a
+same-minute race, or the regression is real), the runs stay green,
+`CHANGELOG.md` carries both PRs' folds
 (idempotent bullets are skipped on merge, so no content is lost or
 duplicated), and the older PR is simply superseded. Close the older PR
 (`gh pr close <n>`) and keep the newest, or merge them in any order -
@@ -156,7 +170,8 @@ Since #25882 the scheduled run's success criterion is the fold PR's
 existence, not its merge: a green run that opened (or reused) a
 `changelog/fold-*` PR has done its job even while that PR waits on
 `build-gate` or review. Only a red run, or fragments accumulating with
-no run and no open fold PR, is an outage. Until #25903 lands, "reused"
-means a second PR opened (the dead-probe shape above): a growing count
-of open fold PRs during a review backlog is the expected pre-fix
-steady state, not a failure to triage.
+no run and no open fold PR, is an outage. Since #25903 (merged as
+#25908), "reused" means what it says: today's fold lands on the open
+PR's branch and the open-PR count stays flat during a review backlog -
+a growing count of open fold PRs is no longer an expected steady state
+but a reuse-arm regression to triage.
