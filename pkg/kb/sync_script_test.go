@@ -16,7 +16,7 @@ const (
 	// minEmbeddedMissionCount is a floor, not the exact live count: the
 	// production snapshot holds ~1,700 missions, while the test fixture held one.
 	minEmbeddedMissionCount = 1000
-	embeddedIndexPath      = "fixes/index.json"
+	embeddedIndexPath       = "fixes/index.json"
 )
 
 type embeddedIndex struct {
