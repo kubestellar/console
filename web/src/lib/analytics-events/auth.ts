@@ -66,9 +66,21 @@ export function emitSessionContext(installMethod: string, updateChannel: string)
     update_channel: updateChannel,
   })
 
-  if (sessionStorage.getItem(SESSION_START_KEY)) return
-  sessionStorage.setItem(SESSION_START_KEY, '1')
+  // #25968: guarded sentinel read (a denied store reads as "not sent
+  // yet"); the write stays on the send path below.
+  let alreadySent = false
+  try {
+    alreadySent = Boolean(sessionStorage.getItem(SESSION_START_KEY))
+  } catch {
+    alreadySent = false
+  }
+  if (alreadySent) return
 
+  try {
+    sessionStorage.setItem(SESSION_START_KEY, '1')
+  } catch {
+    // best-effort dedup marker only
+  }
   send('ksc_session_start', {
     install_method: installMethod,
     update_channel: updateChannel,
@@ -76,10 +88,29 @@ export function emitSessionContext(installMethod: string, updateChannel: string)
 }
 
 export function emitDeveloperSession() {
-  if (localStorage.getItem(DEV_SESSION_KEY)) return
+  // #25968: the sentinel reads are guarded reads (a denied store reads as
+  // "not sent yet"); the sentinel write stays on the send path so the
+  // existing ordering contract (no write unless the event fires) holds.
+  let alreadySent = false
+  try {
+    alreadySent = Boolean(localStorage.getItem(DEV_SESSION_KEY))
+  } catch {
+    alreadySent = false
+  }
+  if (alreadySent) return
   const dep = getDeploymentType()
   if (dep !== 'localhost') return
-  if (isDemoMode() && !localStorage.getItem('ksc-token')) return
-  localStorage.setItem(DEV_SESSION_KEY, '1')
+  let demoToken: string | null = null
+  try {
+    demoToken = localStorage.getItem('ksc-token')
+  } catch {
+    demoToken = null
+  }
+  if (isDemoMode() && !demoToken) return
+  try {
+    localStorage.setItem(DEV_SESSION_KEY, '1')
+  } catch {
+    // best-effort dedup marker only
+  }
   send('ksc_developer_session', { deployment_type: dep })
 }

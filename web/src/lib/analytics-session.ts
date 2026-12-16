@@ -52,7 +52,13 @@ export function isAutomatedEnvironment(): boolean {
 // ── Opt-out ────────────────────────────────────────────────────────
 
 export function isOptedOut(): boolean {
-  return localStorage.getItem(STORAGE_KEY_ANALYTICS_OPT_OUT) === 'true'
+  // #25968: send() calls this on every event; a storage denial (private
+  // browsing, sandboxed iframe) must read as not opted out, not throw.
+  try {
+    return localStorage.getItem(STORAGE_KEY_ANALYTICS_OPT_OUT) === 'true'
+  } catch {
+    return false
+  }
 }
 
 // ── Deployment type ────────────────────────────────────────────────
@@ -81,28 +87,57 @@ export function rand(): string {
 // ── Client & Session Management ────────────────────────────────────
 
 export function getClientId(): string {
-  let cid = localStorage.getItem(CID_KEY)
+  // #25968: a per-session fallback id on storage denial (the GA4 contract
+  // only needs a stable-for-the-load client id; a denied store cannot
+  // provide cross-session stability and that is acceptable).
+  let cid: string | null = null
+  try {
+    cid = localStorage.getItem(CID_KEY)
+  } catch {
+    cid = null
+  }
   if (!cid) {
     cid = `${rand()}.${Math.floor(Date.now() / 1000)}`
-    localStorage.setItem(CID_KEY, cid)
+    try {
+      localStorage.setItem(CID_KEY, cid)
+    } catch {
+      // best-effort persistence only
+    }
   }
   return cid
 }
 
 export function getSession(): { sid: string; sc: number; isNew: boolean } {
+  // #25968: a denied store reads as "no prior session" - a fresh session id
+  // for this load - instead of throwing out of the analytics path.
   const now = Date.now()
-  const lastActivity = Number(localStorage.getItem(LAST_KEY) || '0')
-  let sid = localStorage.getItem(SID_KEY) || ''
-  let sc = Number(localStorage.getItem(SC_KEY) || '0')
+  let lastActivity = 0
+  let sid = ''
+  let sc = 0
+  try {
+    lastActivity = Number(localStorage.getItem(LAST_KEY) || '0')
+    sid = localStorage.getItem(SID_KEY) || ''
+    sc = Number(localStorage.getItem(SC_KEY) || '0')
+  } catch {
+    // storage denied - treat as no prior session
+  }
   const expired = !sid || (now - lastActivity > ANALYTICS_SESSION_MAX_AGE_MS)
 
   if (expired) {
     sid = Math.floor(now / 1000).toString()
     sc += 1
-    localStorage.setItem(SID_KEY, sid)
-    localStorage.setItem(SC_KEY, String(sc))
+    try {
+      localStorage.setItem(SID_KEY, sid)
+      localStorage.setItem(SC_KEY, String(sc))
+    } catch {
+      // best-effort persistence only
+    }
   }
-  localStorage.setItem(LAST_KEY, String(now))
+  try {
+    localStorage.setItem(LAST_KEY, String(now))
+  } catch {
+    // best-effort persistence only
+  }
   return { sid, sc, isNew: expired }
 }
 
@@ -139,10 +174,19 @@ export async function hashUserId(uid: string): Promise<string> {
  * identified and anonymous sessions causes GA4 to delete data.
  */
 export function getOrCreateAnonymousId(): string {
-  let anonId = localStorage.getItem(STORAGE_KEY_ANONYMOUS_USER_ID)
+  let anonId: string | null = null
+  try {
+    anonId = localStorage.getItem(STORAGE_KEY_ANONYMOUS_USER_ID)
+  } catch {
+    anonId = null
+  }
   if (!anonId) {
     anonId = crypto.randomUUID()
-    localStorage.setItem(STORAGE_KEY_ANONYMOUS_USER_ID, anonId)
+    try {
+      localStorage.setItem(STORAGE_KEY_ANONYMOUS_USER_ID, anonId)
+    } catch {
+      // best-effort persistence only
+    }
   }
   return anonId
 }
@@ -333,13 +377,24 @@ export function _loadUtmParams(): UtmParams | null {
     const val = params.get(key)
     if (val) utmParams[key as keyof UtmParams] = val.slice(0, UTM_PARAM_MAX_LEN)
   }
+  // #25968: _loadUtmParams runs inside initAnalytics() in main.tsx's
+  // pre-render bootstrap callback; a denied sessionStorage there would skip
+  // root.render() entirely. Best-effort persistence, never a throw.
   if (Object.keys(utmParams).length > 0) {
-    sessionStorage.setItem('_ksc_utm', JSON.stringify(utmParams))
+    try {
+      sessionStorage.setItem('_ksc_utm', JSON.stringify(utmParams))
+    } catch {
+      // best-effort persistence only
+    }
     return { ...utmParams }
   }
-  const stored = sessionStorage.getItem('_ksc_utm')
-  if (stored) {
-    try { utmParams = JSON.parse(stored) as UtmParams } catch { /* ignore */ }
+  try {
+    const stored = sessionStorage.getItem('_ksc_utm')
+    if (stored) {
+      try { utmParams = JSON.parse(stored) as UtmParams } catch { /* ignore */ }
+    }
+  } catch {
+    // storage denied - no prior UTM params
   }
   return null
 }

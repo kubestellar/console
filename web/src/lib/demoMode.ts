@@ -19,6 +19,7 @@
 import { clearAllRegisteredCaches } from './modeTransition'
 import { DEMO_TOKEN_VALUE, STORAGE_KEY_DEMO_MODE, STORAGE_KEY_HAS_SESSION, STORAGE_KEY_ONBOARDED, STORAGE_KEY_USER_CACHE } from './constants'
 import { getStoredAuthToken, getStoredAuthTokenSync, setStoredAuthToken } from './authToken'
+import { safeGet, safeSet, safeRemove } from './safeLocalStorage'
 const DEMO_MODE_KEY = STORAGE_KEY_DEMO_MODE
 const DEMO_TOKEN = DEMO_TOKEN_VALUE
 const GPU_CACHE_KEY = 'kubestellar-gpu-cache'
@@ -112,7 +113,12 @@ function handleStorageEvent(e: StorageEvent) {
 
 // Initialize from localStorage or environment
 if (typeof window !== 'undefined') {
-  const stored = localStorage.getItem(DEMO_MODE_KEY)
+  // #25968: this read runs at module scope, before root.render(), so an
+  // unguarded throw (private browsing, sandboxed iframe, denied site data)
+  // bricks the app on the BootstrapLoadingScreen - no error boundary sees
+  // it. safeGet returns null on denial, which keeps demo mode off and the
+  // app booting.
+  const stored = safeGet(DEMO_MODE_KEY)
   const hasDemoToken = getStoredAuthTokenSync() === DEMO_TOKEN
   const userExplicitlyDisabled = stored === 'false'
 
@@ -179,13 +185,13 @@ export function setDemoMode(value: boolean, userInitiated = false): void {
   // Never allow disabling on Netlify
   if (isNetlifyDeployment && !value) return
   // Don't auto-disable if user explicitly enabled demo mode (only allow manual toggles)
-  if (!value && !userInitiated && localStorage.getItem(DEMO_MODE_KEY) === 'true') return
+  if (!value && !userInitiated && safeGet(DEMO_MODE_KEY) === 'true') return
   // Don't auto-enable if user explicitly disabled demo mode (respect "AI mode" / "live mode")
-  if (value && !userInitiated && localStorage.getItem(DEMO_MODE_KEY) === 'false') return
+  if (value && !userInitiated && safeGet(DEMO_MODE_KEY) === 'false') return
   if (globalDemoMode === value) return
 
   globalDemoMode = value
-  localStorage.setItem(DEMO_MODE_KEY, String(value))
+  safeSet(DEMO_MODE_KEY, String(value))
   notifyListeners()
 }
 
@@ -257,14 +263,14 @@ export function setDemoToken(): void {
  * only force demo data mode.
  */
 export function activatePublicDemoMode(): void {
-  localStorage.setItem(STORAGE_KEY_ONBOARDED, 'true')
+  safeSet(STORAGE_KEY_ONBOARDED, 'true')
   setDemoMode(true, true)
 
   const token = getStoredAuthTokenSync()
   if (token && token !== DEMO_TOKEN) return
 
-  localStorage.removeItem(STORAGE_KEY_USER_CACHE)
-  localStorage.removeItem(STORAGE_KEY_HAS_SESSION)
+  safeRemove(STORAGE_KEY_USER_CACHE)
+  safeRemove(STORAGE_KEY_HAS_SESSION)
   setDemoToken()
 }
 
