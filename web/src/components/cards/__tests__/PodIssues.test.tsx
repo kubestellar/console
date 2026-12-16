@@ -15,7 +15,7 @@ vi.mock('react-i18next', () => ({
 }))
 
 const mockUseCachedPodIssues = vi.fn()
-vi.mock('../../../hooks/useCachedData', () => ({
+vi.mock('../../../hooks/useCachedData/coreIssueHooks', () => ({
   useCachedPodIssues: () => mockUseCachedPodIssues(),
 }))
 

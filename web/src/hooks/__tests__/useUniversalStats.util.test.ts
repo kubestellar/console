@@ -55,7 +55,7 @@ vi.mock('../useMCP', () => ({
   useGPUNodes: (...args: unknown[]) => mockUseGPUNodes(...args),
 }))
 
-vi.mock('../useCachedData', () => ({
+vi.mock('../useCachedK8sResources', () => ({
   useCachedPVCs: (...args: unknown[]) => mockUsePVCs(...args),
 }))
 
