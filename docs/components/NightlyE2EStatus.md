@@ -22,7 +22,7 @@ Pass/fail history of the upstream llm-d nightly end-to-end tests, one row per gu
 - **Guide rows**: a status icon, the guide's short and full name, up to seven run dots with the newest on the left, and the pass rate with a trend arrow. A link to the workflow appears on hover.
 - **Run dots**: green passed, red failed, yellow GPU unavailable, blue running, gray cancelled. Any other result, such as skipped, is also yellow.
 - **Run popup**: hovering or focusing a dot shows the result, the image tags, and a View Logs link. Failed runs also get AI Diagnose, which fetches the run logs and starts a troubleshooting mission. It needs an AI key; in demo mode the logs are replaced by a notice.
-- **Side panel**: details for the hovered guide. With none hovered, it shows a written summary, or a hint when summaries are off in the AI mode settings.
+- **Side panel**: details for the hovered guide, which stay open while the pointer is over the guide list or the panel. Otherwise it shows a written summary, or a hint when summaries are off in the AI mode settings.
 
 ## Logic & Patterns
 - **Runs**: the seven most recent runs of each workflow. Queued runs are left out. A workflow that does not exist upstream returns no runs.
@@ -34,7 +34,6 @@ Pass/fail history of the upstream llm-d nightly end-to-end tests, one row per gu
 - **Registration**: card type `nightly_e2e_status` in `web/src/components/cards/cardRegistry.aiml.ts` (lazy-loaded, default width 12), with a config in `web/src/config/cards/nightly-e2e-status.ts`. Placed by the llm-d Benchmarks dashboard (`web/src/config/dashboards/llmd-benchmarks.ts`, route `/llm-d-benchmarks`) as `bench-nightly-1` (12 × 5).
 
 ## Notes (Optional)
-- **The details panel closes when the mouse leaves the guide list**: moving the pointer from a row to the panel brings the summary back, so the panel's workflow link and run dots cannot be reached with a mouse. Use the dots and the link in the row instead.
 - **Two pass rates**: the summary's "average pass rate" is the mean of the guides' rates, while the tile counts all runs together, so they can differ.
 - **"At 0%" in the summary**: this means that no guide on the platform passed its latest run. The guides' own pass rates can still be high.
 - **Durations and "last pass" times can be wrong**: both use the run's last update time, which GitHub can change months after the run finished. Such a run shows a duration of months and a recent "last pass". The Last Run tile uses the same time.
