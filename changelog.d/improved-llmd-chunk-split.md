@@ -1,0 +1,1 @@
+- Split the 407KB llm-d cards chunk into its monitoring and benchmark card families so both load under the 300KB bundle threshold: the framer-motion modules both families share now load once in their own vendor chunk instead of riding along with either family.

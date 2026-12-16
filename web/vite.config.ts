@@ -165,7 +165,29 @@ export default defineConfig(({ mode }) => ({
             ['cards-gitops', ['/src/components/cards/ArgoCD', '/src/components/cards/GitOpsDrift', '/src/components/cards/flux_status/', '/src/components/cards/deploy/', '/src/components/cards/deploy-bundle', '/src/components/cards/cardRegistry.gitops']],
             ['cards-observability', ['/src/components/cards/otel_status/', '/src/components/cards/jaeger_status/', '/src/components/cards/cortex_status/', '/src/components/cards/thanos_status/', '/src/components/cards/fluentd_status/', '/src/components/cards/longhorn_status/', '/src/components/cards/rook_status/', '/src/components/cards/cardRegistry.observability']],
             ['cards-security', ['/src/components/cards/kyverno/', '/src/components/cards/opa/', '/src/components/cards/trivy/', '/src/components/cards/kubescape/', '/src/components/cards/spiffe_status/', '/src/components/cards/spire_status/', '/src/components/cards/keycloak_status/', '/src/components/cards/compliance/', '/src/components/cards/intoto_supply_chain/', '/src/components/cards/cardRegistry.security', '/src/components/cards/cardRegistry.compliance']],
-            // Split the largest cards-aiml subfolder (65 files) out to reduce the 328KB chunk
+            // Split the largest cards-aiml subfolder (65 files) out to reduce the 328KB chunk.
+            // The llmd folder later grew past 300KB again (409KB, issue #25883) because the
+            // framer-motion modules its cards import had no second consumer to share them
+            // with, so rolldown inlined them here. Split it into the two independent card
+            // families it actually contains: monitoring (flow/KV-cache/EPP/PD/insights) and
+            // the benchmark dashboard. Both families import framer-motion, so the motion
+            // modules become shared by two chunks and materialize as motion-vendor instead
+            // of riding along with either family.
+            ['cards-aiml-llmd-monitor', [
+              '/src/components/cards/llmd/LLMdFlow', '/src/components/cards/llmd/KVCacheMonitor',
+              '/src/components/cards/llmd/EPPRouting', '/src/components/cards/llmd/EPPHealthCard',
+              '/src/components/cards/llmd/ModelEndpointHealthCard', '/src/components/cards/llmd/PDDisaggregation',
+              '/src/components/cards/llmd/LLMdAIInsights', '/src/components/cards/llmd/LLMdConfigurator',
+              '/src/components/cards/llmd/StackSelector', '/src/components/cards/llmd/shared/',
+              '/src/components/cards/llmd/epp-routing/',
+            ]],
+            ['cards-aiml-llmd-bench', [
+              '/src/components/cards/llmd/NightlyE2E', '/src/components/cards/llmd/nightlyE2E.constants',
+              '/src/components/cards/llmd/Benchmark', '/src/components/cards/llmd/ParetoFrontier',
+              '/src/components/cards/llmd/useParetoFrontierChartOption', '/src/components/cards/llmd/HardwareLeaderboard',
+              '/src/components/cards/llmd/LatencyBreakdown', '/src/components/cards/llmd/ThroughputComparison',
+              '/src/components/cards/llmd/PerformanceTimeline', '/src/components/cards/llmd/ResourceUtilization',
+            ]],
             ['cards-aiml-llmd', ['/src/components/cards/llmd/']],
             ['cards-aiml', ['/src/components/cards/kuberay_fleet/', '/src/components/cards/kserve_status/', '/src/components/cards/kagent/', '/src/components/cards/kagenti/', '/src/components/cards/cardRegistry.ai']],
             ['cards-quantum', ['/src/components/cards/quantum/', '/src/components/cards/cardRegistry.quantum']],
