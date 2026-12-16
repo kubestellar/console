@@ -127,18 +127,24 @@ export interface UseDashboardCardsResult {
   canRedo: boolean
 }
 
+/** Convert card placements to card instances (shared by the compiled-in
+ * default path and the cluster-declared default merge). */
+function toCardInstances(placements: DashboardCardPlacement[]): DashboardCard[] {
+  return placements.map((card, i) => ({
+    id: card.id || `default-${card.type}-${i}`,
+    card_type: card.type,
+    config: card.config || {},
+    title: card.title,
+    position: card.position }))
+}
+
 export function useDashboardCards(
   storageKey: string,
   defaultCards: DashboardCardPlacement[],
   isActive: boolean = true,
 ): UseDashboardCardsResult {
   // Convert default placements to card instances
-  const defaultCardInstances = defaultCards.map((card, i) => ({
-      id: card.id || `default-${card.type}-${i}`,
-      card_type: card.type,
-      config: card.config || {},
-      title: card.title,
-      position: card.position }))
+  const defaultCardInstances = toCardInstances(defaultCards)
 
   // Track if we've done initial sync
   const hasSyncedRef = useRef(false)
@@ -188,12 +194,7 @@ export function useDashboardCards(
         return prev
       }
       appliedDeclarationRef.current = true
-      const declaredInstances = declaredDefaultCards.map((card, i) => ({
-        id: card.id || `default-${card.type}-${i}`,
-        card_type: card.type,
-        config: card.config || {},
-        title: card.title,
-        position: card.position }))
+      const declaredInstances = toCardInstances(declaredDefaultCards)
       effectiveDefaultsRef.current = declaredInstances
       return declaredInstances
     })
