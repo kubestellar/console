@@ -158,9 +158,13 @@ enableMocking()
     // Cache worker init (SQLite or IndexedDB fallback)
     void initializeCache()
 
-    // Register dynamic card types (needs async import for cardRegistry)
+    // Register dynamic card types (needs async import for cardRegistry.dynamic;
+    // issue #25883: the cardRegistry barrel is already statically imported by
+    // the eager dashboard modules, so importing it here was an
+    // INEFFECTIVE_DYNAMIC_IMPORT that could never split a chunk - the leaf
+    // module carries the same function without the assembler).
     if (dynamicCards.length > 0) {
-      import('./components/cards/cardRegistry').then(({ registerDynamicCardType }) => {
+      import('./components/cards/cardRegistry.dynamic').then(({ registerDynamicCardType }) => {
         dynamicCards.forEach(card => {
           registerDynamicCardType(card.id, card.defaultWidth ?? 6)
         })
@@ -180,7 +184,7 @@ enableMocking()
       Promise.all([
         import('./lib/cards/cardInstallMap'),
         import('./config/cards'),
-        import('./components/cards/cardRegistry'),
+        import('./components/cards/cardRegistry.dynamic'),
       ])
         .then(([{ validateCardInstallMap }, { getUnifiedCardTypes }, { getRegisteredCardTypes }]) => {
           // #6754 — validateCardInstallMap needs the union of config-based

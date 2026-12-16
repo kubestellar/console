@@ -252,4 +252,64 @@ describe('entry-chunk eager import graph', () => {
     expectSeam('lib/prefetchDashboard.ts',
       "from '../hooks/useCachedData'", "from '../hooks/useCachedData/fetchers'")
   })
+
+  it('pins the seams that stop INEFFECTIVE_DYNAMIC_IMPORT around the card registry', () => {
+    // The cardRegistry barrel is statically imported by the eager dashboard
+    // modules (the intentional landing set), so any dynamic import() of the
+    // barrel can never split a chunk - rolldown logs
+    // INEFFECTIVE_DYNAMIC_IMPORT and keeps the module in the eager chunk.
+    // The call sites that only need prefetchCardChunks,
+    // registerDynamicCardType or getRegisteredCardTypes read the leaf module
+    // (cardRegistry.dynamic) instead (issue #25883).
+    const expectNoBarrelDynamicImport = (relPath: string, barrelSpecifier: string) => {
+      const source = readFileSync(join(SRC_ROOT, ...relPath.split('/')), 'utf-8')
+      expect(
+        source,
+        `${relPath} dynamically imports ${barrelSpecifier}: the barrel is already statically imported by the eager graph, so this import can never split a chunk (INEFFECTIVE_DYNAMIC_IMPORT, issue #25883)`
+      ).not.toContain(`import(${barrelSpecifier})`)
+    }
+
+    expectNoBarrelDynamicImport('main.tsx', "'./components/cards/cardRegistry'")
+    // useAppSideEffects still dynamic-imports the barrel for
+    // prefetchDemoCardChunks (a list of 32 card modules that belongs with
+    // the assembler), so the prefetchCardChunks call must read the leaf.
+    const sideEffects = readFileSync(
+      join(SRC_ROOT, 'hooks', 'useAppSideEffects.tsx'), 'utf-8')
+    expect(sideEffects).toContain("import('../components/cards/cardRegistry.dynamic')")
+    expect(sideEffects).toContain("m.prefetchCardChunks(DEFAULT_MAIN_CARD_TYPES)")
+    expectNoBarrelDynamicImport('lib/prefetchDashboard.ts', "'../components/cards/cardRegistry'")
+    const prefetch = readFileSync(
+      join(SRC_ROOT, 'lib', 'prefetchDashboard.ts'), 'utf-8')
+    expect(prefetch).toContain("import('../components/cards/cardRegistry.dynamic')")
+    expectNoBarrelDynamicImport('pages/Welcome.tsx', "'../components/cards/cardRegistry'")
+    const welcome = readFileSync(join(SRC_ROOT, 'pages', 'Welcome.tsx'), 'utf-8')
+    expect(welcome).toContain("import('../components/cards/cardRegistry.dynamic')")
+  })
+
+  it('pins the seams that stop INEFFECTIVE_DYNAMIC_IMPORT on the unified chart renderers and pod tabs', () => {
+    // DashboardGrid deep-imports UnifiedCard: the '../card' barrel
+    // statically re-exports ChartVisualization, which UnifiedCard
+    // safeLazy-imports to defer the chart renderers - a module that is both
+    // statically and dynamically imported stays in the importing chunk
+    // (issue #25883).
+    const grid = readFileSync(
+      join(SRC_ROOT, 'lib', 'unified', 'dashboard', 'DashboardGrid.tsx'), 'utf-8')
+    expect(grid).not.toContain("from '../card'")
+    expect(grid).toContain("from '../card/UnifiedCard'")
+
+    // PodDrillDown safeLazy-imports the three pod tabs, so nothing in its
+    // static graph may import the pod-drilldown barrel that statically
+    // re-exports them: the deep imports below leave the barrel unreached
+    // from the drilldown-k8s chunk (issue #25883).
+    const expectNoPodBarrelImport = (relPath: string) => {
+      const source = readFileSync(join(SRC_ROOT, ...relPath.split('/')), 'utf-8')
+      expect(
+        source,
+        `${relPath} imports the pod-drilldown barrel, which statically re-exports the tabs PodDrillDown safeLazy-imports (INEFFECTIVE_DYNAMIC_IMPORT, issue #25883)`
+      ).not.toMatch(/from '\.\.?\/pod-drilldown'/)
+    }
+    expectNoPodBarrelImport('components/drilldown/views/PodDrillDown.tsx')
+    expectNoPodBarrelImport('components/drilldown/views/PodDrillDown.hooks.ts')
+    expectNoPodBarrelImport('components/drilldown/views/PodDrillDown.tabs.tsx')
+  })
 })

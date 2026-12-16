@@ -160,7 +160,12 @@ export function Welcome() {
   const [cardCount, setCardCount] = useState(HERO_STATS_PLACEHOLDER)
   useEffect(() => {
     let cancelled = false
-    import('../components/cards/cardRegistry')
+    // cardRegistry.dynamic (issue #25883): getRegisteredCardTypes lives on
+    // the leaf module's shared CARD_COMPONENTS map, which the eager
+    // cardRegistry barrel populates at startup - importing the barrel here
+    // was an INEFFECTIVE_DYNAMIC_IMPORT (it is already statically imported
+    // by the eager dashboard modules).
+    import('../components/cards/cardRegistry.dynamic')
       .then(m => {
         if (cancelled) return
         setCardCount(String(m.getRegisteredCardTypes().length))

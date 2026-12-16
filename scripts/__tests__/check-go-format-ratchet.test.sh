@@ -17,6 +17,19 @@
 #   6. The ratchet scope: a changed unformatted file OUTSIDE pkg/ and
 #      cmd/ (e.g. scripts/) does not fail the check.
 #   7. A deleted Go file in the diff does not fail the check.
+#   8. A missing gofmt binary (GOFMT_BIN pointing at nothing on PATH)
+#      exits 2, never a green "0 unformatted" conclusion - the
+#      fail-closed polarity the base-sha check carries for its own
+#      query, extended to the gofmt invocation itself (before the fix,
+#      each per-file "command not found" left UNFORMATTED empty and the
+#      run concluded clean).
+#   9. An unparsable HEAD sha exits 2: git diff exits 128 and prints
+#      nothing, which the pre-fix `|| true` read as an empty window
+#      (only the base sha was guarded).
+#  10. A gofmt that itself fails on a file (exit 2 on a parse-broken
+#      .go file, which real gofmt reports on stderr, not in the -l
+#      list) exits 1 with an ::error naming the file, never a silent
+#      pass - the file class most likely to also be badly formatted.
 #
 # Uses a stub gofmt (GOFMT_BIN) so no Go toolchain is required.
 
@@ -177,6 +190,73 @@ if [ "$RC" -eq 0 ]; then
 else
   fail "deleted file skipped" "got exit $RC: $OUT"
 fi
+
+# 8. Missing gofmt binary: GOFMT_BIN naming a binary that does not
+# exist on PATH must exit 2. Before the fix the loop ran the missing
+# command once per changed file (bash printing "command not found" to
+# stderr), captured an empty UNFORMATTED for each, and concluded
+# "0 unformatted" with exit 0 - the gate silently not gating. This is
+# the fail-open class the base-sha check's own comment names ("a dead
+# query can never pass"): the same polarity now covers the gofmt
+# invocation itself.
+git checkout -q "$BASE_SHA" -- pkg/api/clean.go 2>/dev/null || printf 'package api\n' > pkg/api/clean.go
+git add -A
+git commit -q -m restore-clean
+set +e
+GOFMT_BIN="definitely-not-on-path-gofmt" bash "$SCRIPT" "$BASE_SHA" HEAD > "/tmp/ratchet-t8.out" 2>&1
+RC=$?
+set -e
+OUT="$(cat "/tmp/ratchet-t8.out")"
+if [ "$RC" -eq 2 ] && grep -q "not found on PATH" <<< "$OUT"; then
+  pass "missing gofmt binary exits 2, never a green conclusion"
+else
+  fail "missing gofmt binary exits 2" "got exit $RC: $OUT"
+fi
+
+# 9. Unparsable HEAD sha: git diff exits 128 with no output, which the
+# pre-fix pipeline (`... | grep ... || true`) read as an empty changed
+# list and a clean window. Only the base sha was guarded; the head sha
+# gets the same treatment now.
+set +e
+GOFMT_BIN="$STUB_DIR/gofmt" bash "$SCRIPT" "$BASE_SHA" 0000000000000000000000000000000000000000 > "/tmp/ratchet-t9.out" 2>&1
+RC=$?
+set -e
+OUT="$(cat "/tmp/ratchet-t9.out")"
+if [ "$RC" -eq 2 ] && grep -q "git diff" <<< "$OUT"; then
+  pass "unparsable head sha exits 2 (dead diff query never reads as clean)"
+else
+  fail "unparsable head sha exits 2" "got exit $RC: $OUT"
+fi
+
+# 10. gofmt itself failing on a file: a stub that exits 2 (the code
+# real gofmt returns for a parse-broken .go file, reporting the error
+# on stderr while the -l list stays empty) must fail the check with an
+# ::error naming the file, not pass it as clean. The loop runs under
+# set -uo pipefail (no -e), so the pre-fix plain capture never saw the
+# nonzero status.
+FAILING_STUB="$STUB_DIR/gofmt-parse-error"
+cat > "$FAILING_STUB" <<'FAILSTUB'
+#!/bin/sh
+echo "stub-gofmt: $1:3:14: expected ')', found '{'" >&2
+exit 2
+FAILSTUB
+chmod +x "$FAILING_STUB"
+mkdir -p cmd/server
+printf 'package server\n// UNFORMATTED-MARKER\n' > cmd/server/dirty.go
+git add -A
+git commit -q -m parse-broken
+set +e
+GOFMT_BIN="$FAILING_STUB" bash "$SCRIPT" "$BASE_SHA" HEAD > "/tmp/ratchet-t10.out" 2>&1
+RC=$?
+set -e
+OUT="$(cat "/tmp/ratchet-t10.out")"
+if [ "$RC" -eq 1 ] && grep -q "::error file=cmd/server/dirty.go" <<< "$OUT" && grep -q "could not parse" <<< "$OUT"; then
+  pass "a gofmt that fails on the file (parse error, exit 2) fails the check with an ::error"
+else
+  fail "gofmt parse-error arm fails closed" "got exit $RC: $OUT"
+fi
+git rm -q cmd/server/dirty.go
+git commit -q -m remove-parse-broken
 
 echo ""
 echo "──────────────────────────────────────────"

@@ -3,8 +3,24 @@ import { useAsyncData } from '../../../hooks/useAsyncData'
 import { useDrillDownWebSocket } from '../../../hooks/useDrillDownWebSocket'
 import { useToast } from '../../ui/Toast'
 import { useTranslation } from 'react-i18next'
-import { UNHEALTHY_STATUSES, getPodCache, setPodCache, cleanupPodCache, RAPID_REOPEN_THRESHOLD_MS, filterPodIssuesForDiagnosis, getPodDiagnosis } from './pod-drilldown'
-import type { CachedData } from './pod-drilldown'
+// Deep imports (issue #25883): the './pod-drilldown' barrel statically
+// re-exports the lazy tab components (PodLabelsTab, PodRelatedTab,
+// PodOutputTab), so importing anything from it pulled the tabs into the
+// drilldown-k8s chunk alongside the safeLazy() wrappers PodDrillDown mounts
+// for them - rolldown logs INEFFECTIVE_DYNAMIC_IMPORT and the lazy split
+// never happens. Import the defining modules directly instead.
+import { UNHEALTHY_STATUSES } from './pod-drilldown/types'
+import {
+  getPodCache,
+  setPodCache,
+  cleanupPodCache,
+  RAPID_REOPEN_THRESHOLD_MS,
+} from './pod-drilldown/podCache'
+import {
+  filterPodIssuesForDiagnosis,
+  getPodDiagnosis,
+} from './pod-drilldown/helpers'
+import type { CachedData } from './pod-drilldown/types'
 
 /** Safely assign a key-value pair to a plain object, rejecting prototype-polluting keys. */
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])

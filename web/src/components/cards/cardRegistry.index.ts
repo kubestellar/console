@@ -20,6 +20,7 @@ import {
 export {
   CARD_COMPONENTS, CARD_DEFAULT_WIDTHS, DEMO_DATA_CARDS, LIVE_DATA_CARDS,
   prefetchCardChunks, registerDynamicCardType,
+  isCardTypeRegistered, getRegisteredCardTypes,
 } from './cardRegistry.dynamic'
 
 export type { CardComponent, CardComponentProps } from './cardRegistry.types'
@@ -154,11 +155,3 @@ export function getCardComponent(cardType: string): CardComponent | undefined {
 }
 
 registerCardComponentResolver(getCardComponent)
-
-export function isCardTypeRegistered(cardType: string): boolean {
-  return cardType in CARD_COMPONENTS || isDynamicCardRegistered(cardType)
-}
-
-export function getRegisteredCardTypes(): string[] {
-  return Object.keys(CARD_COMPONENTS)
-}

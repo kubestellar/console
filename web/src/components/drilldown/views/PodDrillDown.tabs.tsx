@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { FileText, Terminal, Zap, Code, Info, Tag, Layers, TerminalSquare } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { TabType } from './pod-drilldown'
+import type { TabType } from './pod-drilldown/types'
 
 export function usePodTabs() {
   const { t } = useTranslation()

@@ -211,12 +211,28 @@ export function DataPrefetchInit() {
         fallbackMessage: 'prefetch card data import failed',
       })
     })
-    // Dynamic import: cardRegistry pulls in card configs (~195 KB)
+    // Dynamic import (issue #25883): cardRegistry.dynamic is the leaf module
+    // holding prefetchCardChunks and the shared maps. The cardRegistry barrel
+    // is already statically imported by the eager dashboard modules, so
+    // importing the barrel here was an INEFFECTIVE_DYNAMIC_IMPORT no-op.
+    // The demo-card prefetch list stays behind the barrel import below: it
+    // names 32 card modules directly, so it belongs with the assembler that
+    // owns the registry, not the leaf.
+    import('../components/cards/cardRegistry.dynamic')
+      .then(m => {
+        // Prefetch default dashboard card chunks immediately — don't wait for
+        // Dashboard.tsx to lazy-load and mount before starting chunk downloads.
+        m.prefetchCardChunks(DEFAULT_MAIN_CARD_TYPES)
+      })
+      .catch((error: unknown) => {
+        reportAppError(error, {
+          context: '[AppSideEffects] cardRegistry import failed',
+          level: 'warn',
+          fallbackMessage: 'card registry import failed',
+        })
+      })
+    // Demo-only card chunks are lower priority — defer in live mode.
     import('../components/cards/cardRegistry').then(m => {
-      // Prefetch default dashboard card chunks immediately — don't wait for
-      // Dashboard.tsx to lazy-load and mount before starting chunk downloads.
-      m.prefetchCardChunks(DEFAULT_MAIN_CARD_TYPES)
-      // Demo-only card chunks are lower priority — defer in live mode.
       if (isDemoMode()) {
         m.prefetchDemoCardChunks()
       } else {
@@ -224,9 +240,9 @@ export function DataPrefetchInit() {
       }
     }).catch((error: unknown) => {
       reportAppError(error, {
-        context: '[AppSideEffects] cardRegistry import failed',
+        context: '[AppSideEffects] demo card prefetch failed',
         level: 'warn',
-        fallbackMessage: 'card registry import failed',
+        fallbackMessage: 'demo card prefetch failed',
       })
     })
   }, [isAuthenticated])
