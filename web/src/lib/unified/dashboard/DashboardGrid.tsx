@@ -24,7 +24,14 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { GripVertical } from 'lucide-react'
 import type { DashboardCardPlacement, DashboardFeatures } from '../types'
-import { UnifiedCard } from '../card'
+// Deep import (issue #25883): the '../card' barrel statically re-exports
+// ChartVisualization from './visualizations', and UnifiedCard lazy-imports
+// the same module to defer the chart renderers - a module that is both
+// statically and dynamically imported stays in the importing chunk
+// (rolldown logs INEFFECTIVE_DYNAMIC_IMPORT and keeps the renderers in
+// dashboard-unified). Importing the defining module leaves the barrel's
+// re-export path unreached from this chunk, so the safeLazy split works.
+import { UnifiedCard } from '../card/UnifiedCard'
 import { getCardConfig } from '../../../config/cards'
 import { useCardComponentResolver } from './cardComponentResolver'
 import { CardWrapper } from '../../../components/cards/CardWrapper'

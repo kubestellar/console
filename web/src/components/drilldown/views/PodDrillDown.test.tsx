@@ -72,12 +72,18 @@ vi.mock('./pod-drilldown/PodLabelsContext', () => ({
 
 vi.mock('./pod-drilldown/helpers', () => ({
   computeKeyValueDiffMap: () => ({}),
+  getIssueSeverity: () => 'warning',
 }))
 
-vi.mock('./pod-drilldown', () => ({
-  getIssueSeverity: () => 'warning',
+vi.mock('./pod-drilldown/PodAiAnalysis', () => ({
   PodAiAnalysis: () => null,
+}))
+
+vi.mock('./pod-drilldown/PodDeleteSection', () => ({
   PodDeleteSection: () => null,
+}))
+
+vi.mock('./pod-drilldown/podCache', () => ({
   setPodCache: vi.fn(),
 }))
 
