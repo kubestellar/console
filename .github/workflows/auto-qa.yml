@@ -1536,12 +1536,20 @@ jobs:
           echo "Checking for state management issues..."
           ISSUES=""
 
-          # Find localStorage usage without error handling
-          LOCALSTORAGE=$(grep -rn "localStorage\.\(get\|set\)Item" src/ --include="*.ts" --include="*.tsx" 2>/dev/null | \
-            grep -v "node_modules\|try\|catch" | head -15 || true)
+          # Find unguarded Web Storage access. Block-aware scan
+          # (scripts/web-storage-scan.mjs): the previous line-oriented grep
+          # matched only `localStorage.(get|set)Item`, judged try/catch
+          # guards by the call's own line (so a multi-line `try {` block was
+          # reported while a bare "try"/"catch" word on the line suppressed
+          # real findings), capped at 15 lines and counted __tests__
+          # fixtures — #25913 closed with the class still open (#25967).
+          # The scanner walks try-block braces for all six
+          # localStorage/sessionStorage arms, skips test fixtures, exempts
+          # the safeLocalStorage.ts wrappers and raises the cap to 50.
+          LOCALSTORAGE=$(node ../scripts/web-storage-scan.mjs src --max 50 2>/dev/null || true)
 
           if [ -n "$LOCALSTORAGE" ]; then
-            ISSUES="${ISSUES}### localStorage usage without try/catch\n\`\`\`\n${LOCALSTORAGE}\n\`\`\`\n\n"
+            ISSUES="${ISSUES}${LOCALSTORAGE}\n"
           fi
 
           # Find excessive prop drilling (components with >6 props)
