@@ -34,13 +34,13 @@ export interface GitOpsMissionContext {
   name: string
   namespace: string
   cluster: string
+  /** The controller's own failure signal (health/sync status or Ready
+   *  condition reason), when the launcher knows it. */
+  statusDetail?: string
 }
 
 /** Extra context for blocked-reconciliation and dependency missions. */
 export interface GitOpsReconcilerContext extends GitOpsMissionContext {
-  /** The controller's own failure signal: Ready condition reason, sync
-   *  status, or health status, depending on the controller. */
-  statusDetail?: string
   /** The revision/chart the reconciler last applied, when known. */
   revision?: string
   /** The upstream source the reconciler consumes (sourceRef name for
@@ -70,10 +70,13 @@ function contextLine(ctx: GitOpsMissionContext): string {
  * controller reports about its own state.
  */
 export function controllerHealthPrompt(ctx: GitOpsMissionContext): string {
+  const status = ctx.statusDetail
+    ? `The controller last reported: ${sanitizeForPrompt(ctx.statusDetail, 300)}`
+    : ''
   return `Explain why the ${sanitizeForPrompt(ctx.kind, 40)} controller object below is degraded.
 
 ${contextLine(ctx)}
-
+${status ? `\n${status}\n` : ''}
 The object's Ready/health condition is not reporting success. Inspect the object's status conditions and the controller's recent events, then explain in plain language what is unhealthy, since when, and what an operator should look at first.
 
 ${DIAGNOSIS_REQUEST}`
@@ -89,10 +92,11 @@ export function blockedReconciliationPrompt(ctx: GitOpsReconcilerContext): strin
     ? `The controller last reported: ${sanitizeForPrompt(ctx.statusDetail, 300)}`
     : 'The controller has not reported a success condition for this object.'
   const revision = ctx.revision ? `\nLast applied revision: ${sanitizeForPrompt(ctx.revision, 200)}` : ''
+  const source = ctx.sourceRef ? `\nIt applies the upstream source: ${sanitizeForPrompt(ctx.sourceRef, 300)}` : ''
   return `Diagnose the blocked reconciliation of the GitOps object below.
 
 ${contextLine(ctx)}
-${revision}
+${revision}${source}
 ${detail}
 
 The reconciliation loop is not completing for this object. Determine whether the block is in the object spec, the controller's permissions, or the environment it targets, and explain what would let the loop complete.

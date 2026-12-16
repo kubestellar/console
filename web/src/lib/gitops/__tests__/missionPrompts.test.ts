@@ -24,6 +24,27 @@ describe('gitops mission prompt builders (issue #25987)', () => {
     expect(prompt).not.toContain('upstream source')
   })
 
+  it('controllerHealthPrompt carries the controller-reported status when given', () => {
+    // The Argo CD launcher passes the app's health/sync status as
+    // statusDetail; the mission must state what the controller itself
+    // reported, not just that it is degraded.
+    const prompt = controllerHealthPrompt({ ...baseCtx, statusDetail: 'health Degraded' })
+    expect(prompt).toContain('health Degraded')
+    expect(prompt).toContain('Do not change any cluster state')
+  })
+
+  it('blockedReconciliationPrompt names the upstream source when given', () => {
+    // A healthy-but-OutOfSync Argo CD Application is blocked on its repo;
+    // the prompt must carry the repoURL the launcher passes as sourceRef.
+    const prompt = blockedReconciliationPrompt({
+      ...baseCtx,
+      statusDetail: 'sync OutOfSync',
+      sourceRef: 'https://github.com/example-org/my-app',
+    })
+    expect(prompt).toContain('https://github.com/example-org/my-app')
+    expect(prompt).toContain('sync OutOfSync')
+  })
+
   it('blockedReconciliationPrompt carries the reported status and revision', () => {
     const prompt = blockedReconciliationPrompt({
       ...baseCtx,
