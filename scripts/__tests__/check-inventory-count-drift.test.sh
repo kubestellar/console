@@ -149,8 +149,13 @@ fi
 
 # --- 3. A DRIFTED doc count fails and the row is named ------------------------
 
-# The #25685-instance shape: drift the live 'Cards with Live Data' count (93 at the time of writing) down to a stale 88.
-sed -i 's/| Cards with Live Data | 93 |/| Cards with Live Data | 88 |/' "$SANDBOX/docs/INVENTORY.md"
+# The #25685-instance shape: drift the live 'Cards with Live Data' count (whatever
+# the real doc currently says) down to a stale 88. The pattern reads the current
+# cell rather than hardcoding the count, so a legitimate doc-count refresh in a
+# later PR does not silently un-match this sed and break the drift test itself
+# (the failure mode the agentic_detection_runs registration hit when the live
+# count moved 93 -> 94).
+sed -i -E 's/\| Cards with Live Data \| [0-9]+ \|/| Cards with Live Data | 88 |/' "$SANDBOX/docs/INVENTORY.md"
 OUT="$(run_checker)"; RC=$?
 if [ "$RC" -eq 1 ] && echo "$OUT" | grep -q "Cards with Live Data"; then
   pass "a drifted Count cell fails the check and the row is named in the output"
@@ -160,7 +165,11 @@ fi
 
 # --- 4. Fixing the doc number back passes --------------------------------------
 
-sed -i 's/| Cards with Live Data | 88 |/| Cards with Live Data | 93 |/' "$SANDBOX/docs/INVENTORY.md"
+# Restore the sandbox's cell to the REAL doc's current count (read from the
+# source of truth, not hardcoded), so test 2's clean state is restored exactly
+# however the live count evolves.
+REAL_LIVE_COUNT="$(grep -E '^\| Cards with Live Data \|' "$REPO_ROOT/docs/INVENTORY.md" | grep -oE '[0-9]+' | head -1)"
+sed -i -E "s/\| Cards with Live Data \| 88 \|/| Cards with Live Data | ${REAL_LIVE_COUNT} |/" "$SANDBOX/docs/INVENTORY.md"
 OUT="$(run_checker)"; RC=$?
 if [ "$RC" -eq 0 ]; then
   pass "correcting the doc count in the same PR passes the check"
