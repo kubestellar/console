@@ -9,10 +9,19 @@
  * import framer-motion, so the motion modules materialize as motion-vendor
  * and each family chunk stays under the threshold.
  *
+ * The vite rules alone were not enough: while both card registries loaded
+ * the single llmd/index.ts barrel through one dynamic import, rolldown kept
+ * that barrel's whole static subtree in a single async chunk (perf run
+ * 49717127223: 329 modules, 385 KB in cards-aiml-llmd) regardless of the
+ * rules. The registries now import the two family entry modules
+ * (llmd/monitor.ts and llmd/bench.ts) directly, so each family's subtree
+ * forms its own async chunk.
+ *
  * This suite pins the split configuration so it cannot silently regress:
  * the two rules must exist, must not both match any file in the folder
  * (the first match wins, so an overlap would silently re-merge families),
- * and every non-test file must be claimed by one of the three llmd rules.
+ * every non-test file must be claimed by one of the three llmd rules, and
+ * the registries must load the family entries instead of the folder barrel.
  */
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'fs'
@@ -78,12 +87,56 @@ describe('llmd chunk split', () => {
     // Everything is under the folder, so this can only fail if a needle points
     // outside it; kept as a guard for future rule edits.
     expect(uncovered).toEqual([])
-    // The barrel and any future files that match neither family fall to the
-    // cards-aiml-llmd catch-all; pin that it still exists and comes last.
+    // Any future file that matches neither family falls to the cards-aiml-llmd
+    // catch-all; pin that it still exists and comes last.
     const monitorIdx = viteConfig.indexOf("['cards-aiml-llmd-monitor'")
     const benchIdx = viteConfig.indexOf("['cards-aiml-llmd-bench'")
     const catchAllIdx = viteConfig.indexOf("['cards-aiml-llmd', [")
     expect(catchAllIdx).toBeGreaterThan(monitorIdx)
     expect(catchAllIdx).toBeGreaterThan(benchIdx)
+  })
+
+  it('names the two family entry modules after their family rules', () => {
+    // monitor.ts and bench.ts are the async chunk entries the registries
+    // import; if either fell through to the cards-aiml-llmd catch-all, both
+    // families would share one manual chunk name and merge back into a
+    // single chunk.
+    expect(monitor.some((n) => n === '/src/components/cards/llmd/monitor')).toBe(true)
+    expect(bench.some((n) => n === '/src/components/cards/llmd/bench')).toBe(true)
+  })
+
+  it('has family entry modules exporting the cards their family rule claims', () => {
+    const monitorEntry = readFileSync(
+      resolve(__dirname, '../components/cards/llmd/monitor.ts'), 'utf-8')
+    const benchEntry = readFileSync(
+      resolve(__dirname, '../components/cards/llmd/bench.ts'), 'utf-8')
+    // The monitoring family entry owns the flow/KV-cache/EPP/PD/insights cards.
+    for (const name of ['LLMdFlow', 'KVCacheMonitor', 'EPPRouting', 'EPPHealthCard',
+      'ModelEndpointHealthCard', 'PDDisaggregation', 'LLMdAIInsights', 'LLMdConfigurator']) {
+      expect(monitorEntry, `monitor.ts must export ${name}`).toContain(`export { ${name} }`)
+    }
+    // The benchmark family entry owns the nightly/benchmark dashboard cards.
+    for (const name of ['NightlyE2EStatus', 'BenchmarkHero', 'ParetoFrontier',
+      'HardwareLeaderboard', 'LatencyBreakdown', 'ThroughputComparison',
+      'PerformanceTimeline', 'ResourceUtilization']) {
+      expect(benchEntry, `bench.ts must export ${name}`).toContain(`export { ${name} }`)
+    }
+  })
+
+  it('loads the family entries, never the whole-folder barrel, from the registries', () => {
+    // While a registry dynamic-imports llmd/index.ts, rolldown keeps the
+    // barrel's whole static subtree in one async chunk no matter what the
+    // vite rules say (perf run 49717127223). Both registries must load the
+    // family entry modules instead.
+    for (const registry of ['cardRegistry.aiml.ts', 'cardRegistry.ai.ts']) {
+      const source = readFileSync(
+        resolve(__dirname, '../components/cards', registry), 'utf-8')
+      expect(source, `${registry} must not import the llmd folder barrel`)
+        .not.toContain("import('./llmd')")
+      expect(source, `${registry} must import the monitoring family entry`)
+        .toContain("import('./llmd/monitor')")
+      expect(source, `${registry} must import the benchmark family entry`)
+        .toContain("import('./llmd/bench')")
+    }
   })
 })

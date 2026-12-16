@@ -22,23 +22,24 @@ const LLMdStackMonitor = safeLazy(() => _workloadMonitorBundle, 'LLMdStackMonito
 const ProwCIMonitor = safeLazy(() => _workloadMonitorBundle, 'ProwCIMonitor')
 const GitHubCIMonitor = safeLazy(() => _workloadMonitorBundle, 'GitHubCIMonitor')
 const ClusterHealthMonitor = safeLazy(() => _workloadMonitorBundle, 'ClusterHealthMonitor')
-const _llmdBundle = import('./llmd').catch(() => undefined as never)
-const LLMdFlow = safeLazy(() => _llmdBundle, 'LLMdFlow')
-const KVCacheMonitor = safeLazy(() => _llmdBundle, 'KVCacheMonitor')
+const _llmdMonitorBundle = import('./llmd/monitor').catch(() => undefined as never)
+const _llmdBenchBundle = import('./llmd/bench').catch(() => undefined as never)
+const LLMdFlow = safeLazy(() => _llmdMonitorBundle, 'LLMdFlow')
+const KVCacheMonitor = safeLazy(() => _llmdMonitorBundle, 'KVCacheMonitor')
 const EPPHealth = safeLazy(() => import('./EPPHealth'), 'EPPHealth')
-const ModelEndpointHealthCard = safeLazy(() => _llmdBundle, 'ModelEndpointHealthCard')
-const EPPRouting = safeLazy(() => _llmdBundle, 'EPPRouting')
-const PDDisaggregation = safeLazy(() => _llmdBundle, 'PDDisaggregation')
-const LLMdAIInsights = safeLazy(() => _llmdBundle, 'LLMdAIInsights')
-const LLMdConfigurator = safeLazy(() => _llmdBundle, 'LLMdConfigurator')
-const NightlyE2EStatus = safeLazy(() => _llmdBundle, 'NightlyE2EStatus')
-const BenchmarkHero = safeLazy(() => _llmdBundle, 'BenchmarkHero')
-const ParetoFrontier = safeLazy(() => _llmdBundle, 'ParetoFrontier')
-const HardwareLeaderboard = safeLazy(() => _llmdBundle, 'HardwareLeaderboard')
-const LatencyBreakdown = safeLazy(() => _llmdBundle, 'LatencyBreakdown')
-const ThroughputComparison = safeLazy(() => _llmdBundle, 'ThroughputComparison')
-const PerformanceTimeline = safeLazy(() => _llmdBundle, 'PerformanceTimeline')
-const ResourceUtilization = safeLazy(() => _llmdBundle, 'ResourceUtilization')
+const ModelEndpointHealthCard = safeLazy(() => _llmdMonitorBundle, 'ModelEndpointHealthCard')
+const EPPRouting = safeLazy(() => _llmdMonitorBundle, 'EPPRouting')
+const PDDisaggregation = safeLazy(() => _llmdMonitorBundle, 'PDDisaggregation')
+const LLMdAIInsights = safeLazy(() => _llmdMonitorBundle, 'LLMdAIInsights')
+const LLMdConfigurator = safeLazy(() => _llmdMonitorBundle, 'LLMdConfigurator')
+const NightlyE2EStatus = safeLazy(() => _llmdBenchBundle, 'NightlyE2EStatus')
+const BenchmarkHero = safeLazy(() => _llmdBenchBundle, 'BenchmarkHero')
+const ParetoFrontier = safeLazy(() => _llmdBenchBundle, 'ParetoFrontier')
+const HardwareLeaderboard = safeLazy(() => _llmdBenchBundle, 'HardwareLeaderboard')
+const LatencyBreakdown = safeLazy(() => _llmdBenchBundle, 'LatencyBreakdown')
+const ThroughputComparison = safeLazy(() => _llmdBenchBundle, 'ThroughputComparison')
+const PerformanceTimeline = safeLazy(() => _llmdBenchBundle, 'PerformanceTimeline')
+const ResourceUtilization = safeLazy(() => _llmdBenchBundle, 'ResourceUtilization')
 const _pipelinesBundle = import('./pipelines').catch(() => undefined as never)
 const NightlyReleasePulse = safeLazy(() => _pipelinesBundle, 'NightlyReleasePulse')
 const WorkflowMatrix = safeLazy(() => _pipelinesBundle, 'WorkflowMatrix')
@@ -96,12 +97,12 @@ export const aiCardRegistry: CardRegistryCategory = {
     llm_inference: () => import('./workload-detection'), llm_models: () => import('./workload-detection'), ml_jobs: () => import('./workload-detection'),
     ml_notebooks: () => import('./workload-detection'), workload_monitor: () => import('./workload-monitor'), workload_status: () => import('./workload-monitor'),
     llmd_stack_monitor: () => import('./workload-monitor'), prow_ci_monitor: () => import('./workload-monitor'), github_ci_monitor: () => import('./workload-monitor'),
-    cluster_health_monitor: () => import('./workload-monitor'), llmd_flow: () => import('./llmd'), kvcache_monitor: () => import('./llmd'),
-    epp_health: () => import('./EPPHealth'), model_endpoint_health: () => import('./llmd'),
-    epp_routing: () => import('./llmd'), pd_disaggregation: () => import('./llmd'), llmd_ai_insights: () => import('./llmd'),
-    llmd_configurator: () => import('./llmd'), nightly_e2e_status: () => import('./llmd'), benchmark_hero: () => import('./llmd'),
-    pareto_frontier: () => import('./llmd'), hardware_leaderboard: () => import('./llmd'), latency_breakdown: () => import('./llmd'),
-    throughput_comparison: () => import('./llmd'), performance_timeline: () => import('./llmd'), resource_utilization: () => import('./llmd'),
+    cluster_health_monitor: () => import('./workload-monitor'), llmd_flow: () => import('./llmd/monitor'), kvcache_monitor: () => import('./llmd/monitor'),
+    epp_health: () => import('./EPPHealth'), model_endpoint_health: () => import('./llmd/monitor'),
+    epp_routing: () => import('./llmd/monitor'), pd_disaggregation: () => import('./llmd/monitor'), llmd_ai_insights: () => import('./llmd/monitor'),
+    llmd_configurator: () => import('./llmd/monitor'), nightly_e2e_status: () => import('./llmd/bench'), benchmark_hero: () => import('./llmd/bench'),
+    pareto_frontier: () => import('./llmd/bench'), hardware_leaderboard: () => import('./llmd/bench'), latency_breakdown: () => import('./llmd/bench'),
+    throughput_comparison: () => import('./llmd/bench'), performance_timeline: () => import('./llmd/bench'), resource_utilization: () => import('./llmd/bench'),
     nightly_release_pulse: () => import('./pipelines'), workflow_matrix: () => import('./pipelines'), pipeline_flow: () => import('./pipelines'),
     recent_failures: () => import('./pipelines'), agentic_detection_runs: () => import('./AgenticDetectionRuns'), provider_health: () => import('./ProviderHealth'), kagenti_status: () => import('./KagentiStatusCard'),
     kagenti_agent_fleet: () => import('./kagenti'), kagenti_build_pipeline: () => import('./kagenti'), kagenti_tool_registry: () => import('./kagenti'),
@@ -127,7 +128,7 @@ export const aiCardRegistry: CardRegistryCategory = {
   demoDataCards: ['ml_jobs', 'ml_notebooks', 'llmd_configurator', 'kagenti_status', 'kagenti_agent_fleet', 'kagenti_build_pipeline', 'kagenti_tool_registry', 'kagenti_agent_discovery', 'kagenti_security', 'kagenti_security_posture', 'kagenti_topology', 'kagent_status', 'kagent_agent_fleet', 'kagent_tool_registry', 'kagent_model_providers', 'kagent_agent_discovery', 'kagent_security', 'kagent_topology'],
   liveDataCards: ['prow_jobs', 'prow_status', 'prow_history', 'llm_inference', 'llm_models', 'epp_health', 'model_endpoint_health', 'workload_monitor', 'workload_status', 'llmd_stack_monitor', 'prow_ci_monitor', 'github_ci_monitor', 'nightly_release_pulse', 'workflow_matrix', 'pipeline_flow', 'recent_failures', 'agentic_detection_runs', 'cluster_health_monitor', 'nightly_e2e_status', 'kagenti_status', 'kagenti_agent_fleet', 'kagenti_build_pipeline', 'kagenti_tool_registry', 'kagenti_agent_discovery', 'kagenti_security', 'kagenti_topology', 'kagent_status', 'kagent_agent_fleet', 'kagent_tool_registry', 'kagent_model_providers', 'kagent_agent_discovery', 'kagent_security', 'kagent_topology'],
   demoStartupPreloaders: [
-    () => import('./workload-detection/MLJobs'), () => import('./workload-detection/MLNotebooks'), () => import('./llmd'),
+    () => import('./workload-detection/MLJobs'), () => import('./workload-detection/MLNotebooks'), () => import('./llmd/monitor'),
     () => import('./KagentiStatusCard'), () => import('./kagenti/KagentiAgentFleet'), () => import('./kagenti/KagentiBuildPipeline'),
     () => import('./kagenti/KagentiToolRegistry'), () => import('./kagenti/KagentiAgentDiscovery'), () => import('./kagenti/KagentiSecurity'),
     () => import('./kagenti/KagentiTopology'), () => import('./KagentStatusCard'), () => import('./kagent/KagentAgentFleet'),
