@@ -183,7 +183,7 @@ The Auto-QA workflow uses this file to verify component consistency.
 | PDDisaggregation | web/src/components/cards/llmd/PDDisaggregation.tsx | `pd_disaggregation` |
 | LLMdAIInsights | web/src/components/cards/llmd/LLMdAIInsights.tsx | `llmd_ai_insights` |
 | LLMdConfigurator | web/src/components/cards/llmd/LLMdConfigurator.tsx | `llmd_configurator` |
-| NightlyE2EStatus | web/src/components/cards/llmd/index.ts | `nightly_e2e_status` |
+| NightlyE2EStatus | web/src/components/cards/llmd/NightlyE2EStatus.tsx | `nightly_e2e_status` |
 | BenchmarkHero | web/src/components/cards/llmd/BenchmarkHero.tsx | `benchmark_hero` |
 | ParetoFrontier | web/src/components/cards/llmd/ParetoFrontier.tsx | `pareto_frontier` |
 | HardwareLeaderboard | web/src/components/cards/llmd/HardwareLeaderboard.tsx | `hardware_leaderboard` |
