@@ -1,1 +1,0 @@
-- Added a component reference page for the GPU Utilization card (`docs/components/GPUUtilization.md`), covering its allocation ring, stat tiles and in-memory trend chart, fleet-wide `useCachedGPUNodes` fan-out, taint-tolerant availability, and the time-range selector that does not re-query (#25787).

@@ -1,1 +1,0 @@
-- Added a component reference page for the EPP Routing card (`docs/components/EPPRouting.md`), covering its request-to-endpoint routing topology across the endpoint picker (EPP) and prefill/decode endpoints, its live and demo data sources, view modes, node-metric display options, and Notes on the fixed 450 RPS summary value and the `(scaled to 0)` ghost autoscaler nodes.

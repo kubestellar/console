@@ -1,1 +1,0 @@
-- Split the two largest test files flagged by the Auto-QA large-files report: `cache.deepcover.store.test.ts` (745 lines) into store (495) + migrations/edge-cases (326) parts, and `DashboardState.test.tsx` (745 lines) into shape/autoRefresh/drag (479) + drag-nudge (441) + close-handlers (435) parts. All 68 tests preserved verbatim.

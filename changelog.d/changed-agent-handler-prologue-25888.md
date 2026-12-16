@@ -1,1 +1,0 @@
-- Refactored the kc-agent HTTP handlers: the repeated CORS/OPTIONS/token prologue in the five #25818 handler files (`drasi`, `pod_network_stats`, `flatcar`, `podlogs`, `slo_targets`) now goes through a single `httputil.RequireJSON` helper, reversing the one-day Go jscpd clone jump (416→435) that ate most of the duplication cap's headroom.
