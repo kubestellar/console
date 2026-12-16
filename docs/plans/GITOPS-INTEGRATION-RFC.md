@@ -1,6 +1,6 @@
 # GitOps Integration RFC
 
-> Status: accepted-with-scope (Track 1 delivered by #25340; Track 2 Phase 0 schema and contract delivered by #25370; Track 2 implementation tracked by #25377 and Track 3 by #25379)
+> Status: accepted-with-scope (Track 1 delivered by #25340; Track 2 Phase 0 schema and contract delivered by #25370; Track 2 implementation tracked by #25377 and Track 3 by #25379 — Track 3 Flux deep links delivered, remaining scope tracked in follow-up issues)
 > Horizon: Mid-term (Q3–Q4 2026)
 > Related issue: #16437
 > Delivery tracking: #25272 (Track 1 — Flux Sources completion + default GitOps dashboard preset)
@@ -109,7 +109,7 @@ Connect GitOps objects to higher-level operational workflows.
 #### Initial scope
 
 - ApplicationSet-aware Mission Control views for grouped rollouts.
-- Flux Kustomization and HelmRelease deep links into troubleshooting and drift analysis.
+- Flux Kustomization and HelmRelease deep links into troubleshooting and drift analysis. **Delivered**: the Flux card's Kustomization rows open the Kustomization troubleshooting drill-down and HelmRelease rows open the HelmRelease drill-down (controller context carried: cluster, namespace, status, revision); each row also carries a drift-analysis deep link into the drift drill-down. Remaining Track 3 scope (grouped-rollout views, guided missions) is tracked in follow-up issues on #25379.
 - Guided missions that explain controller health, blocked reconciliations, and dependency failures.
 
 #### Why this matters
@@ -123,7 +123,7 @@ This is where the Console differentiates from a passive dashboard. Operators sho
 | 0. Discovery and schema alignment | Q3 2026 start | Finalize normalized GitOps resource model, RBAC requirements, and CRD vs ConfigMap decision. |
 | 1. Observability parity | Q3 2026 | Ship Flux + Argo CD cards and drill-down parity for core resource types. **Delivered scope** (#25272): Flux card covers all four Source kinds + Kustomizations + HelmReleases; default GitOps dashboard preset groups Flux + ArgoCD cards. |
 | 2. Declarative Console bootstrap | Q3–Q4 2026 | Ship GitOps-managed Console configuration for dashboards, presets, and safe global settings. |
-| 3. Mission Control integration | Q4 2026 | Add ApplicationSet and Flux deep links, grouped rollout context, and guided GitOps missions. |
+| 3. Mission Control integration | Q4 2026 | Add ApplicationSet and Flux deep links, grouped rollout context, and guided GitOps missions. **Delivered scope**: Flux Kustomization/HelmRelease deep links into troubleshooting and drift analysis from the Flux card. |
 | 4. GA hardening | Q4 2026 | Documentation, demo coverage, security review, adoption evidence, and upgrade guidance. |
 
 ## Milestone detail

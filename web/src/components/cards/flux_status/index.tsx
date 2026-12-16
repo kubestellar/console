@@ -1,18 +1,28 @@
-import { AlertTriangle, CheckCircle, GitBranch, Layers, Package } from 'lucide-react'
+import { AlertTriangle, CheckCircle, GitBranch, GitCompare, Layers, Package } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { MetricTile } from '../../../lib/cards/CardComponents'
 import { Skeleton, SkeletonList, SkeletonStats } from '../../ui/Skeleton'
+import { useDrillDownActions } from '../../../hooks/useDrillDown'
 import { useFluxStatus } from './useFluxStatus'
 import type { FluxResourceStatus } from './demoData'
 import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
-
+/** Flux statuses the HelmRelease drill-down's status styling recognizes. */
+const HELM_STATUS_READY = 'deployed'
+const HELM_STATUS_FAILED = 'failed'
+const STATUS_READY = 'Ready'
+const STATUS_NOT_READY = 'NotReady'
+/** Drift drill-down statuses its severity styling recognizes. */
+const DRIFT_STATUS_SYNCED = 'synced'
+const DRIFT_STATUS_DRIFTED = 'Drifted'
 
 function ResourceSection({
   title,
   icon,
   items,
   showKind = false,
+  onDrill,
+  onDriftAnalysis,
 }: {
   title: string
   icon: React.ReactNode
@@ -20,6 +30,10 @@ function ResourceSection({
   /** Show the kind chip per item — used for the Sources section, which mixes
    *  GitRepository, HelmRepository, OCIRepository, and Bucket kinds. */
   showKind?: boolean
+  /** Open the resource's troubleshooting drill-down (GitOps RFC Track 3 deep link). */
+  onDrill?: (item: FluxResourceStatus) => void
+  /** Open the drift-analysis drill-down for the resource (GitOps RFC Track 3 deep link). */
+  onDriftAnalysis?: (item: FluxResourceStatus) => void
 }) {
   const { t } = useTranslation('cards')
 
@@ -39,7 +53,14 @@ function ResourceSection({
           {items.map(item => (
             <div
               key={`${item.kind}:${item.cluster}:${item.namespace}:${item.name}`}
-              className="rounded-md bg-secondary/30 px-3 py-2.5 space-y-1"
+              role={onDrill ? 'button' : undefined}
+              tabIndex={onDrill ? 0 : undefined}
+              onKeyDown={onDrill
+                ? (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }
+                : undefined}
+              onClick={onDrill ? () => onDrill(item) : undefined}
+              title={onDrill ? t('fluxStatus.clickToTroubleshoot', { name: item.name }) : undefined}
+              className={`rounded-md bg-secondary/30 px-3 py-2.5 space-y-1 ${onDrill ? 'cursor-pointer hover:bg-secondary/50 transition-colors group' : ''}`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0 flex items-center gap-1.5">
@@ -55,15 +76,28 @@ function ResourceSection({
                     </span>
                   )}
                 </div>
-                <span
-                  className={`text-xs px-1.5 py-0.5 rounded-full shrink-0 ${
-                    item.ready
-                      ? 'bg-green-500/20 text-green-400'
-                      : 'bg-yellow-500/20 text-yellow-400'
-                  }`}
-                >
-                  {item.ready ? t('fluxStatus.statusReady') : t('fluxStatus.statusNotReady')}
-                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span
+                    className={`text-xs px-1.5 py-0.5 rounded-full shrink-0 ${
+                      item.ready
+                        ? 'bg-green-500/20 text-green-400'
+                        : 'bg-yellow-500/20 text-yellow-400'
+                    }`}
+                  >
+                    {item.ready ? t('fluxStatus.statusReady') : t('fluxStatus.statusNotReady')}
+                  </span>
+                  {onDriftAnalysis && (
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); onDriftAnalysis(item) }}
+                      className="p-1 rounded text-muted-foreground hover:text-purple-400 hover:bg-purple-500/10 transition-colors"
+                      title={t('fluxStatus.driftAnalysis', { name: item.name })}
+                      aria-label={t('fluxStatus.driftAnalysis', { name: item.name })}
+                    >
+                      <GitCompare className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
@@ -81,6 +115,34 @@ function ResourceSection({
 export function FluxStatus() {
   const { t } = useTranslation('cards')
   const { data, error, showSkeleton, showEmptyState, isDemoData } = useFluxStatus()
+  const { drillToKustomization, drillToHelm, drillToDrift } = useDrillDownActions()
+
+  // GitOps RFC Track 3 deep links: Kustomization and HelmRelease rows open the
+  // resource's troubleshooting drill-down; the drift icon opens drift analysis.
+  const openTroubleshooting = (item: FluxResourceStatus) => {
+    if (item.kind === 'Kustomization') {
+      drillToKustomization(item.cluster, item.namespace, item.name, {
+        kustomization: item.name,
+        status: item.ready ? STATUS_READY : (item.reason || STATUS_NOT_READY),
+        lastAppliedRevision: item.revision,
+      })
+      return
+    }
+    if (item.kind === 'HelmRelease') {
+      drillToHelm(item.cluster, item.namespace, item.name, {
+        status: item.ready ? HELM_STATUS_READY : (item.reason || HELM_STATUS_FAILED),
+        revision: item.revision,
+      })
+    }
+  }
+
+  const openDriftAnalysis = (item: FluxResourceStatus) => {
+    drillToDrift(item.cluster, {
+      namespace: item.namespace,
+      resource: item.name,
+      status: item.ready ? DRIFT_STATUS_SYNCED : (item.reason || DRIFT_STATUS_DRIFTED),
+    })
+  }
 
   const totalNotReady = data.sources.notReady + data.kustomizations.notReady + data.helmReleases.notReady
   const isHealthy = data.health === 'healthy'
@@ -175,11 +237,15 @@ export function FluxStatus() {
           title={t('fluxStatus.sectionKustomizations')}
           icon={<Layers className="w-4 h-4 text-blue-400" />}
           items={data.resources.kustomizations}
+          onDrill={openTroubleshooting}
+          onDriftAnalysis={openDriftAnalysis}
         />
         <ResourceSection
           title={t('fluxStatus.sectionHelmReleases')}
           icon={<Package className="w-4 h-4 text-purple-400" />}
           items={data.resources.helmReleases}
+          onDrill={openTroubleshooting}
+          onDriftAnalysis={openDriftAnalysis}
         />
       </div>
     </div>
