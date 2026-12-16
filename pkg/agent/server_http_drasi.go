@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/kubestellar/console/pkg/agent/httputil"
+	"github.com/kubestellar/console/pkg/agent/kube"
 	"github.com/kubestellar/console/pkg/sanitize"
 )
 
@@ -107,8 +109,20 @@ func (s *Server) fetchDrasiResources(ctx context.Context, cluster string, kind d
 // explicit ?cluster=, otherwise the first healthy cluster (the three hooks
 // call fixed paths with no connection parameters, so a single-cluster
 // default matches how the dashboard renders without a picker selection).
+// errInvalidDrasiCluster marks a ?cluster= value that failed
+// kube.ValidateKubeContext: a client error answered 400, unlike a cluster
+// resolution failure which keeps the not-installed contract below.
+var errInvalidDrasiCluster = errors.New("invalid cluster parameter")
+
 func (s *Server) drasiClusterForRequest(r *http.Request) (string, error) {
 	if cluster := r.URL.Query().Get("cluster"); cluster != "" {
+		// SECURITY: validate the caller-supplied cluster name against the
+		// kubecontext-safe character set before it reaches GetClient
+		// (#7171, #7175, #25916) — every sibling of the #25816 series
+		// validates this parameter; the drasi read endpoints must too.
+		if err := kube.ValidateKubeContext(cluster); err != nil {
+			return "", fmt.Errorf("%w: %w", errInvalidDrasiCluster, err)
+		}
 		return cluster, nil
 	}
 
@@ -150,6 +164,13 @@ func (s *Server) handleDrasiReadHTTP(kind drasiResourceKind) http.HandlerFunc {
 
 		cluster, err := s.drasiClusterForRequest(r)
 		if err != nil {
+			// A malformed ?cluster= is a client error: 400, the same
+			// answer every #25816-series sibling gives an invalid cluster
+			// name (#25916).
+			if errors.Is(err, errInvalidDrasiCluster) {
+				writeJSONError(w, http.StatusBadRequest, "invalid cluster parameter")
+				return
+			}
 			// "No cluster to read from" is the not-installed answer for
 			// Drasi exactly as an unreachable platform is: the three hooks
 			// call fixed paths with no connection parameters, and a

@@ -164,3 +164,80 @@ func TestServer_HandleNodesHTTP_SkipsBackoffedClusters(t *testing.T) {
 		t.Fatalf("expected backoffed cluster to be skipped, got %d nodes", len(nodes))
 	}
 }
+
+// TestServer_HandleNodesHTTP_RejectsInvalidCluster pins the #25916 guard:
+// a ?cluster= value that fails kube.ValidateKubeContext answers 400 before
+// any client lookup or fan-out, mirroring the podlogs handler's guards.
+func TestServer_HandleNodesHTTP_RejectsInvalidCluster(t *testing.T) {
+	k8sClient, _ := k8s.NewMultiClusterClient("")
+	s := &Server{
+		k8sClient:      k8sClient,
+		allowedOrigins: []string{"*"},
+	}
+
+	for _, cluster := range []string{"..%2Fetc", "ctx%20space", "-ctx;rm"} {
+		req := httptest.NewRequest(http.MethodGet, "/nodes?cluster="+cluster, nil)
+		req.Host = "localhost"
+		w := httptest.NewRecorder()
+
+		s.handleNodesHTTP(w, req)
+
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("Expected 400 for cluster %q, got %d", cluster, w.Code)
+		}
+	}
+}
+
+// TestServer_HandleGPUNodesHTTP_RejectsInvalidCluster pins the same
+// #25916 guard on the GPU nodes handler.
+func TestServer_HandleGPUNodesHTTP_RejectsInvalidCluster(t *testing.T) {
+	k8sClient, _ := k8s.NewMultiClusterClient("")
+	s := &Server{
+		k8sClient:      k8sClient,
+		allowedOrigins: []string{"*"},
+	}
+
+	for _, cluster := range []string{"..%2Fetc", "ctx%20space", "-ctx;rm"} {
+		req := httptest.NewRequest(http.MethodGet, "/gpu-nodes?cluster="+cluster, nil)
+		req.Host = "localhost"
+		w := httptest.NewRecorder()
+
+		s.handleGPUNodesHTTP(w, req)
+
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("Expected 400 for cluster %q, got %d", cluster, w.Code)
+		}
+	}
+}
+
+// TestServer_HandleEventsHTTP_RejectsInvalidNames pins the #25916 guards
+// on the events handler: malformed cluster and namespace values answer
+// 400 before GetEvents is called.
+func TestServer_HandleEventsHTTP_RejectsInvalidNames(t *testing.T) {
+	k8sClient, _ := k8s.NewMultiClusterClient("")
+	s := &Server{
+		k8sClient:      k8sClient,
+		allowedOrigins: []string{"*"},
+	}
+
+	cases := []struct {
+		name string
+		path string
+	}{
+		{"invalid cluster", "/events?cluster=..%2Fetc&namespace=default"},
+		{"invalid namespace", "/events?cluster=ctx-1&namespace=Bad%20Ns"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			req.Host = "localhost"
+			w := httptest.NewRecorder()
+
+			s.handleEventsHTTP(w, req)
+
+			if w.Code != http.StatusBadRequest {
+				t.Errorf("Expected 400 for %s, got %d", tc.path, w.Code)
+			}
+		})
+	}
+}

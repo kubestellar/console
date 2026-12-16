@@ -1,0 +1,81 @@
+# kc-agent cluster/namespace query-param exempt ledger (issue #25916,
+# owner-approved option A).
+#
+# Repo-wide written policy (kube.ValidateKubeContext's doc comment,
+# pkg/agent/kube/validation.go): user-supplied cluster names MUST be
+# validated "before they are used in exec.Command arguments, URL path
+# construction, or kubeconfig context lookups (#7171, #7175)". This
+# ledger is what turns that written policy into an enforced invariant:
+# every function that reads ?cluster= or ?namespace= must call a named
+# validator (kube.ValidateKubeContext / kube.ValidateDNS1123Label) in
+# the same function, or be listed here with a reason.
+#
+# Format: <file>:<function> <reason...>
+#   file     - path relative to the repo root
+#   function - the Go function name that reads the parameter
+#   reason   - why it is exempt today, naming the tracking issue and
+#              the fix direction. An entry without reason text fails
+#              the suite.
+#
+# Enforced by scripts/__tests__/agent-cluster-param-drift.test.sh,
+# wired into the pre-merge gate beside agent-route-parity-drift.
+#
+# The entries below are the pre-gate backlog the #25916 ruling
+# ledgered instead of fixing in the same PR (the gate PR fixed the
+# eight sites the finding listed live; these are read-only list/fan-out
+# handlers whose parameter reaches GetClient or a typed list call, the
+# defense-in-depth band, not a known injection path - see the finding's
+# impact section). Each is a mechanical one-guard addition following
+# the podlogs pattern when its batch is worked; a fixed function's
+# entry goes stale and fails the suite, so the ratchet only tightens.
+#
+# kagent CRD read handlers (cluster + namespace reach GetDynamicClient
+# and a namespaced List; #25921 landed them days before this gate).
+pkg/agent/kagent/kagent_crd_handlers.go:HandleCRDAgents unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/kagent/kagent_crd_handlers.go:HandleCRDMemories unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/kagent/kagent_crd_handlers.go:HandleCRDModels unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/kagent/kagent_crd_handlers.go:HandleCRDSummary unvalidated read-only aggregate handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/kagent/kagent_crd_handlers.go:HandleCRDTools unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+# kagenti read handlers (same shape as the kagent CRD handlers above).
+pkg/agent/kagent/kagenti_handlers.go:HandleKagentiAgents unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/kagent/kagenti_handlers.go:HandleKagentiBuilds unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/kagent/kagenti_handlers.go:HandleKagentiCards unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/kagent/kagenti_handlers.go:HandleKagentiSummary unvalidated read-only aggregate handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/kagent/kagenti_handlers.go:HandleKagentiTools unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+# Console CR persistence target resolver (cluster + namespace reach
+# GetDynamicClient; every mutation goes through this one resolver).
+pkg/agent/server_console_cr.go:resolveConsoleCRTarget unvalidated resolver shared by the console-CR mutation routes, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+# Config/secret read handlers (cluster + namespace reach GetConfigMaps
+# and friends; the sibling mutation handlers in the same file validate).
+pkg/agent/server_http_resources_config.go:handleConfigMapsHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_config.go:handleHPAsHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_config.go:handleJobsHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_config.go:handleSecretsHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_config.go:handleServiceAccountsHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+# RBAC/storage read handlers and one delete-by-query mutation.
+pkg/agent/server_http_resources_rbac_storage.go:deleteRoleBindingHTTP unvalidated delete-by-query mutation, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_rbac_storage.go:handleLimitRangesHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_rbac_storage.go:handlePVCsHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_rbac_storage.go:handlePVsHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_rbac_storage.go:handleResolveDepsHTTP unvalidated read-only dependency resolver, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_rbac_storage.go:handleResourceQuotasHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_rbac_storage.go:handleRoleBindingsHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_rbac_storage.go:handleRolesHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+# Workload read handlers (cluster + namespace reach typed List calls;
+# the namespace-create/delete siblings in the same file validate).
+pkg/agent/server_http_resources_workloads.go:handleCronJobsHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_workloads.go:handleDaemonSetsHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_workloads.go:handleDeploymentsHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_workloads.go:handleIngressesHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_workloads.go:handleNamespacesHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_workloads.go:handleNetworkPoliciesHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_workloads.go:handleReplicaSetsHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_workloads.go:handleServicesHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_resources_workloads.go:handleStatefulSetsHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+# Legacy pods/jobs/cluster-health read handlers and their SSE twins.
+pkg/agent/server_http_workloads.go:handleClusterHealthHTTP unvalidated read-only health handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_workloads.go:handleJobsStreamSSE unvalidated read-only SSE list stream, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_workloads.go:handlePodsHTTP unvalidated read-only list handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+pkg/agent/server_http_workloads.go:handlePodsStreamSSE unvalidated read-only SSE list stream, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)
+# Cluster permissions read handler (cluster reaches GetClusterPermissions).
+pkg/agent/server_rbac.go:handleClusterPermissionsHTTP unvalidated read-only permissions handler, defense-in-depth band; fix per #25916 follow-up batch (podlogs pattern)

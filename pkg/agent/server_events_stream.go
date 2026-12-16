@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kubestellar/console/pkg/agent/kube"
 	"github.com/kubestellar/console/pkg/safego"
 	"github.com/kubestellar/console/pkg/sanitize"
 	corev1 "k8s.io/api/core/v1"
@@ -72,6 +73,20 @@ func (s *Server) handleEventsStreamSSE(w http.ResponseWriter, r *http.Request) {
 	if cluster == "" {
 		http.Error(w, "cluster parameter required", http.StatusBadRequest)
 		return
+	}
+
+	// SECURITY: validate the cluster and namespace names against safe
+	// character sets before the watch is established (#7171, #7175, #25916),
+	// mirroring the podlogs handler's guards.
+	if err := kube.ValidateKubeContext(cluster); err != nil {
+		http.Error(w, "invalid cluster parameter", http.StatusBadRequest)
+		return
+	}
+	if namespace != "" {
+		if err := kube.ValidateDNS1123Label("namespace", namespace); err != nil {
+			http.Error(w, "invalid namespace parameter", http.StatusBadRequest)
+			return
+		}
 	}
 
 	// SSE headers
