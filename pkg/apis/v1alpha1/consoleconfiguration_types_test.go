@@ -12,6 +12,7 @@ func consoleConfigurationFixture() *ConsoleConfiguration {
 	refresh := 30
 	groupBy := true
 	return &ConsoleConfiguration{
+		TypeMeta:   metav1.TypeMeta{APIVersion: GroupVersion.String(), Kind: "ConsoleConfiguration"},
 		ObjectMeta: metav1.ObjectMeta{Name: "console", Generation: 3},
 		Spec: ConsoleConfigurationSpec{
 			Dashboards: []ConsoleDashboardDefault{{

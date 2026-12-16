@@ -9,18 +9,19 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	k8sruntime "k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	dynamicfake "k8s.io/client-go/dynamic/fake"
 
 	"github.com/kubestellar/console/pkg/apis/v1alpha1"
 )
 
-var consoleConfigListKinds = map[k8sruntime.SchemaGroupVersionResource]string{
+var consoleConfigListKinds = map[schema.GroupVersionResource]string{
 	{Group: "console.kubestellar.io", Version: "v1alpha1", Resource: "consoleconfigurations"}: "ConsoleConfigurationList",
 }
 
-func newFakeClient(objects ...k8sruntime.Object) *dynamicfake.FakeDynamicClient {
-	return dynamicfake.NewSimpleDynamicClientWithCustomListKinds(k8sruntime.NewScheme(), consoleConfigListKinds, objects...)
+func newFakeClient(objects ...runtime.Object) *dynamicfake.FakeDynamicClient {
+	return dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), consoleConfigListKinds, objects...)
 }
 
 // listItems lists ConsoleConfigurations through the fake client, failing the

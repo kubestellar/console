@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/dynamic"
 	dynamicfake "k8s.io/client-go/dynamic/fake"
 
@@ -35,7 +36,7 @@ func (f *fakeClientProvider) GetDynamicClient(contextName string) (dynamic.Inter
 }
 
 func newFakeConsoleConfigClient() dynamic.Interface {
-	return dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[runtime.SchemaGroupVersionResource]string{
+	return dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[schema.GroupVersionResource]string{
 		v1alpha1.ConsoleConfigurationGVR: "ConsoleConfigurationList",
 	})
 }
