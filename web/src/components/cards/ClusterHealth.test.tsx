@@ -13,7 +13,7 @@ vi.mock('../../hooks/useMCP', () => ({
   getDemoClusters: vi.fn(() => []),
 }))
 
-vi.mock('../../hooks/useCachedData', () => ({
+vi.mock('../../hooks/useCachedGPU', () => ({
   useCachedGPUNodes: vi.fn(),
 }))
 

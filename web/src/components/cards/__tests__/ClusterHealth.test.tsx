@@ -22,7 +22,7 @@ vi.mock('../../../hooks/useMCP', () => ({
 }))
 
 const mockUseCachedGPUNodes = vi.fn()
-vi.mock('../../../hooks/useCachedData', () => ({
+vi.mock('../../../hooks/useCachedGPU', () => ({
   useCachedGPUNodes: () => mockUseCachedGPUNodes(),
 }))
 

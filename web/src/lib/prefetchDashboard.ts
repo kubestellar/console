@@ -7,7 +7,7 @@
  */
 import { DASHBOARD_CHUNKS } from './dashboardChunks'
 import { prefetchCache } from './cache'
-import { coreFetchers } from '../hooks/useCachedData'
+import { coreFetchers } from '../hooks/useCachedData/fetchers'
 import { isDemoMode } from './demoMode'
 import { ROUTES } from '../config/routes'
 import { logger } from './logger'

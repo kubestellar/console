@@ -1,6 +1,6 @@
 import { AlertTriangle, Info, XCircle, ChevronRight, Radio } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo } from 'react'
-import { useCachedEvents } from '../../hooks/useCachedData'
+import { useCachedEvents } from '../../hooks/useCachedData/corePodHooks'
 import type { ClusterEvent } from '../../hooks/useMCP'
 import { useDrillDownActions } from '../../hooks/useDrillDown'
 import { ClusterBadge } from '../ui/ClusterBadge'

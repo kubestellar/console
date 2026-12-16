@@ -25,7 +25,7 @@ vi.mock('../../../hooks/useDemoMode', async (importOriginal) => ({
 }))
 
 const mockUseCachedEvents = vi.fn()
-vi.mock('../../../hooks/useCachedData', () => ({
+vi.mock('../../../hooks/useCachedData/corePodHooks', () => ({
   useCachedEvents: (...args: unknown[]) => mockUseCachedEvents(...args),
 }))
 

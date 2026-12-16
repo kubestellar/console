@@ -41,7 +41,7 @@ const mockUseCachedEvents = vi.fn(() => ({
 }))
 const mockFilterBySeverity = vi.fn((items: unknown[]) => items)
 
-vi.mock('../../hooks/useCachedData', () => ({
+vi.mock('../../hooks/useCachedData/corePodHooks', () => ({
   useCachedEvents: () => mockUseCachedEvents(),
 }))
 

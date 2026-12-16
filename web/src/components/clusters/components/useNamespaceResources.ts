@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useCallback } from 'react'
 import { usePods, useDeployments, useServices, useJobs, useHPAs, useConfigMaps, useSecrets, useServiceAccounts } from '../../../hooks/useMCP'
 import type { PodInfo, Deployment, Service, Job, HPA, ConfigMap, Secret, ServiceAccount, PVC } from '../../../hooks/useMCP'
-import { useCachedPVCs } from '../../../hooks/useCachedData'
+import { useCachedPVCs } from '../../../hooks/useCachedK8sResources'
 import { useDrillDownActions } from '../../../hooks/useDrillDown'
 import { buildAllResources, type ResourceKind, type NamespaceResourceRow } from './namespaceResourceUtils'
 
