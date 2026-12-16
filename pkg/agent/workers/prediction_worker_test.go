@@ -3,11 +3,13 @@ package workers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/kubestellar/console/pkg/ai"
 	"github.com/kubestellar/console/pkg/k8s"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	k8sfake "k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/tools/clientcmd/api"
 )
@@ -16,11 +18,11 @@ type WorkerMockProvider struct {
 	name string
 }
 
-func (m *WorkerMockProvider) Name() string        { return m.name }
-func (m *WorkerMockProvider) DisplayName() string { return m.name }
-func (m *WorkerMockProvider) Description() string { return m.name }
-func (m *WorkerMockProvider) Provider() string    { return "mock" }
-func (m *WorkerMockProvider) IsAvailable() bool   { return true }
+func (m *WorkerMockProvider) Name() string                        { return m.name }
+func (m *WorkerMockProvider) DisplayName() string                 { return m.name }
+func (m *WorkerMockProvider) Description() string                 { return m.name }
+func (m *WorkerMockProvider) Provider() string                    { return "mock" }
+func (m *WorkerMockProvider) IsAvailable() bool                   { return true }
 func (m *WorkerMockProvider) Capabilities() ai.ProviderCapability { return ai.CapabilityChat }
 func (m *WorkerMockProvider) Chat(ctx context.Context, req *ai.ChatRequest) (*ai.ChatResponse, error) {
 	// Return a JSON that looks like predictions
@@ -117,5 +119,86 @@ func TestPredictionWorker(t *testing.T) {
 
 	if worker.IsAnalyzing() {
 		t.Error("Worker still running analysis")
+	}
+}
+
+// TestRunAnalysis_RecordsPredictionMetrics pins the wiring between the
+// analysis loop and the kc_* prediction metrics family: runAnalysis must
+// record the cycle's predictions on kc_predictions_total, publish them on
+// kc_predictions_active, and time the provider call on
+// kc_ai_analysis_duration_seconds. Before this wiring landed, the family's
+// recorders had no production caller at all (registered, served at /metrics,
+// always zero).
+func TestRunAnalysis_RecordsPredictionMetrics(t *testing.T) {
+	InitPredictionMetrics()
+
+	m, _ := k8s.NewMultiClusterClient("")
+	m.SetRawConfig(&api.Config{
+		Contexts: map[string]*api.Context{"c1": {Cluster: "cl1"}},
+		Clusters: map[string]*api.Cluster{"cl1": {Server: "s1"}},
+	})
+	m.InjectClient("c1", k8sfake.NewSimpleClientset())
+
+	reg := newMockProviderRegistry()
+	reg.Register(&WorkerMockProvider{name: "claude-code"})
+	reg.defName = "claude-code"
+
+	worker := NewPredictionWorker(m, reg, func(string, interface{}) {}, func(*ai.ProviderTokenUsage) {})
+
+	// The mock's response carries category "restart" / severity "high",
+	// which are outside the prompt's taxonomy, so the sanitized labels are
+	// other|other|ai|claude-code. Using a registry-resolvable provider name
+	// ("claude-code") keeps the provider label un-sanitized, which is what
+	// the assertions below want to observe.
+	totalBefore := testutil.ToFloat64(predictionsTotal.WithLabelValues("other", "other", "ai", "claude-code"))
+	activeBefore := testutil.ToFloat64(predictionsActive.WithLabelValues("other", "other", "ai"))
+	durBefore := testutil.CollectAndCount(aiAnalysisDuration, "kc_ai_analysis_duration_seconds")
+
+	worker.runAnalysis([]string{"claude-code"})
+
+	totalAfter := testutil.ToFloat64(predictionsTotal.WithLabelValues("other", "other", "ai", "claude-code"))
+	if totalAfter != totalBefore+1 {
+		t.Errorf("expected kc_predictions_total to count the cycle's prediction, got %v -> %v", totalBefore, totalAfter)
+	}
+	activeAfter := testutil.ToFloat64(predictionsActive.WithLabelValues("other", "other", "ai"))
+	if activeAfter != activeBefore+1 {
+		t.Errorf("expected kc_predictions_active to hold the cycle's prediction, got %v -> %v", activeBefore, activeAfter)
+	}
+	durAfter := testutil.CollectAndCount(aiAnalysisDuration, "kc_ai_analysis_duration_seconds")
+	if durAfter != durBefore+1 {
+		t.Errorf("expected kc_ai_analysis_duration_seconds to gain exactly the claude-code series, got %v -> %v", durBefore, durAfter)
+	}
+}
+
+// failingChatProvider lets a test drive the analysis loop's error arm: its
+// Chat returns a transport-style error, which the loop must classify as the
+// "provider" error kind on kc_ai_analysis_errors_total.
+type failingChatProvider struct{ WorkerMockProvider }
+
+func (m *failingChatProvider) Chat(ctx context.Context, req *ai.ChatRequest) (*ai.ChatResponse, error) {
+	return nil, errors.New("connection refused")
+}
+
+func TestRunAnalysis_RecordsProviderErrors(t *testing.T) {
+	InitPredictionMetrics()
+
+	m, _ := k8s.NewMultiClusterClient("")
+	m.SetRawConfig(&api.Config{
+		Contexts: map[string]*api.Context{"c1": {Cluster: "cl1"}},
+		Clusters: map[string]*api.Cluster{"cl1": {Server: "s1"}},
+	})
+	m.InjectClient("c1", k8sfake.NewSimpleClientset())
+
+	reg := newMockProviderRegistry()
+	reg.Register(&failingChatProvider{WorkerMockProvider{name: "claude-code"}})
+	reg.defName = "claude-code"
+
+	worker := NewPredictionWorker(m, reg, func(string, interface{}) {}, func(*ai.ProviderTokenUsage) {})
+
+	before := testutil.ToFloat64(aiAnalysisErrors.WithLabelValues("claude-code", string(AnalysisErrorProvider)))
+	worker.runAnalysis([]string{"claude-code"})
+	after := testutil.ToFloat64(aiAnalysisErrors.WithLabelValues("claude-code", string(AnalysisErrorProvider)))
+	if after != before+1 {
+		t.Errorf("expected kc_ai_analysis_errors_total to count the failed provider call as kind=provider, got %v -> %v", before, after)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kubestellar/console/pkg/agent/workers"
 	"github.com/kubestellar/console/pkg/safego"
 	"github.com/kubestellar/console/pkg/sanitize"
 )
@@ -145,6 +146,12 @@ func (s *Server) handlePredictionsFeedback(w http.ResponseWriter, r *http.Reques
 	// For now, just acknowledge - feedback is stored client-side
 	// In the future, this could store to a database for model improvement
 	slog.Info("[Predictions] feedback received", "predictionID", sanitize.LogString(req.PredictionID), "feedback", sanitize.LogString(req.Feedback))
+
+	// Record the feedback on the kc-agent's own metrics endpoint (labels
+	// bounded by the handler's accepted accurate|inaccurate set and the
+	// registry's provider names; the request carries no provider field, so
+	// the gauge's provider dimension records "other").
+	workers.RecordFeedback(req.Feedback, workers.FeedbackProviderUnspecified)
 
 	writeJSON(w, map[string]string{
 		"status": "recorded",

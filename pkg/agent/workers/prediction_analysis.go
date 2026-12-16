@@ -3,6 +3,7 @@ package workers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -64,11 +65,14 @@ func (w *PredictionWorker) runAnalysis(specificProviders []string) {
 			continue
 		}
 
+		analysisStart := time.Now()
 		predictions, err := w.analyzeWithProvider(ctx, provider, prompt)
 		if err != nil {
 			slog.Error("[PredictionWorker] provider error", "provider", sanitize.LogString(providerName), "error", err)
+			recordAnalysisError(providerName, err)
 			continue
 		}
+		RecordAnalysisDuration(providerName, time.Since(analysisStart))
 
 		allPredictions[providerName] = predictions
 		usedProviders = append(usedProviders, providerName)
@@ -99,6 +103,14 @@ func (w *PredictionWorker) runAnalysis(specificProviders []string) {
 	w.providers = usedProviders
 	w.lastRun = time.Now()
 	w.mu.Unlock()
+
+	// Record the cycle's outcome: one counter increment per prediction the
+	// user will see (bounded category/severity/provider labels), and the
+	// active gauge set from the same filtered list.
+	for _, p := range filtered {
+		RecordPrediction(p.Category, p.Severity, "ai", p.Provider)
+	}
+	SetActivePredictions(filtered)
 
 	slog.Info("[PredictionWorker] analysis complete", "predictions", len(filtered), "providers", sanitize.LogStrings(usedProviders))
 
@@ -405,7 +417,7 @@ func (w *PredictionWorker) parseAIPredictions(response string, providerName stri
 	// Find the start of the JSON object, skipping any markdown fences or preamble.
 	jsonStart := strings.Index(response, "{")
 	if jsonStart == -1 {
-		return nil, fmt.Errorf("failed to parse AI response: no JSON object found")
+		return nil, &analysisParseError{cause: errors.New("no JSON object found")}
 	}
 
 	var result struct {
@@ -424,7 +436,7 @@ func (w *PredictionWorker) parseAIPredictions(response string, providerName stri
 	// Use json.Decoder which naturally ignores trailing non-JSON text.
 	dec := json.NewDecoder(strings.NewReader(response[jsonStart:]))
 	if err := dec.Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to parse AI response: %w", err)
+		return nil, &analysisParseError{cause: err}
 	}
 
 	predictions := make([]AIPrediction, 0, len(result.Predictions))
