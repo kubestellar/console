@@ -30,7 +30,10 @@
 #
 # Requirements: bash 4+, git, gofmt on PATH (or GOFMT_BIN). Exit 0 on
 # a clean window (no changed unformatted files), 1 when any changed
-# file is unformatted, 2 on usage errors.
+# file is unformatted, 2 on usage errors or a dead query (a missing
+# gofmt binary, an unparsable HEAD sha, a gofmt that itself fails on
+# the file it was handed) - the fail-closed polarity the base-sha
+# check above already carries for its own query.
 
 set -uo pipefail
 
@@ -60,15 +63,47 @@ fi
 SCOPE_RE='^(pkg|cmd)/.*\.go$'
 
 # The changed-file list: files that exist at HEAD (deleted files are
-# skipped by the -f test below) and match the scope.
-CHANGED="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- 2>/dev/null | grep -E "$SCOPE_RE" || true)"
+# skipped by the -f test below) and match the scope. A dead diff query
+# (an unparsable HEAD sha - git diff exits 128 and prints nothing)
+# must fail the run, never read as an empty window: the same polarity
+# the base-sha check above carries for its own query.
+if ! DIFF_OUT="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- 2>/dev/null)"; then
+  echo "check-go-format-ratchet.sh: git diff $BASE_SHA..$HEAD_SHA failed (bad head sha?); the ratchet cannot read the changed-file list" >&2
+  exit 2
+fi
+CHANGED="$(grep -E "$SCOPE_RE" <<<"$DIFF_OUT" || true)"
+
+# A missing gofmt must fail the run, never read as a clean window.
+# Without this check a runner where gofmt is absent (or GOFMT_BIN is
+# mistyped) yields one "command not found" per file, an empty
+# UNFORMATTED for each, and a green "0 unformatted" conclusion - the
+# gate silently not gating (the fail-open class the base-sha check's
+# "dead query can never pass" comment already names for its own query).
+if ! command -v "$GOFMT_BIN" >/dev/null 2>&1; then
+  echo "check-go-format-ratchet.sh: gofmt binary '$GOFMT_BIN' not found on PATH (or GOFMT_BIN mistyped); the ratchet cannot check formatting" >&2
+  exit 2
+fi
 
 FAILED=0
 COUNT=0
 for f in $CHANGED; do
   [ -f "$f" ] || continue
   COUNT=$((COUNT + 1))
-  UNFORMATTED="$("$GOFMT_BIN" -l "$f")"
+  # Capture gofmt's exit status as well as its output: gofmt -l exits 2
+  # on a parse error (and prints the error to stderr, NOT to the -l
+  # list) and on an unreadable file. Without the status check a
+  # syntactically broken .go file - the exact file most likely to also
+  # be badly formatted - passes the gate as clean: the -l list comes
+  # back empty and the script's loop (which runs under set -uo
+  # pipefail, no -e) never sees the failure.
+  GOFMT_ERR_FILE="$(mktemp)"
+  if ! UNFORMATTED="$("$GOFMT_BIN" -l "$f" 2>"$GOFMT_ERR_FILE")"; then
+    FAILED=$((FAILED + 1))
+    echo "::error file=$f::gofmt could not parse this file (run: gofmt -w $f and fix the parse errors it reports): $(head -n 1 "$GOFMT_ERR_FILE")"
+    rm -f "$GOFMT_ERR_FILE"
+    continue
+  fi
+  rm -f "$GOFMT_ERR_FILE"
   if [ -n "$UNFORMATTED" ]; then
     FAILED=$((FAILED + 1))
     echo "::error file=$f::not gofmt-formatted (run: gofmt -w $f)"
