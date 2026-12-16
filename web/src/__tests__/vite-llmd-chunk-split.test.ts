@@ -19,7 +19,7 @@ import { readFileSync, readdirSync, statSync } from 'fs'
 import { resolve, join } from 'path'
 
 const webRoot = resolve(__dirname, '..')
-const viteConfig = readFileSync(join(webRoot, 'vite.config.ts'), 'utf-8')
+const viteConfig = readFileSync(resolve(__dirname, '../../vite.config.ts'), 'utf-8')
 
 function ruleNeedles(chunkName: string): string[] {
   const m = viteConfig.match(new RegExp(`\\['${chunkName}', \\[([^\\]]*)\\]\\]`))
