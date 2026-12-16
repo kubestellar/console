@@ -176,6 +176,9 @@ func TestController_Rule7_PrefersNamedConsole(t *testing.T) {
 	}
 
 	snapshot := store.Snapshot()
+	if snapshot == nil {
+		t.Fatal("declaration not applied to the store")
+	}
 	if snapshot.SourceName != "console" {
 		t.Errorf("active declaration=%q, want the object named console even though it is newer", snapshot.SourceName)
 	}
@@ -211,7 +214,11 @@ func TestController_Rule7_OldestWinsWhenUnnamed(t *testing.T) {
 		t.Fatalf("reconcileList: %v", err)
 	}
 
-	if snapshot := store.Snapshot(); snapshot.SourceName != "alpha" {
+	snapshot := store.Snapshot()
+	if snapshot == nil {
+		t.Fatal("declaration not applied to the store")
+	}
+	if snapshot.SourceName != "alpha" {
 		t.Errorf("active declaration=%q, want the oldest (alpha)", snapshot.SourceName)
 	}
 }
