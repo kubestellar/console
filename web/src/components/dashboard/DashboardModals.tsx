@@ -1,6 +1,5 @@
 import { Suspense } from 'react'
 import { safeLazy } from '../../lib/safeLazy'
-import { WidgetExportModal } from '../widgets/WidgetExportModal'
 import { DeployConfirmDialog } from '../deploy/DeployConfirmDialog'
 import type { DashboardState } from './DashboardState'
 
@@ -12,6 +11,12 @@ import type { DashboardState } from './DashboardState'
 
 const DashboardCustomizer = safeLazy(() => import('./customizer/DashboardCustomizer'), 'DashboardCustomizer')
 const ConfigureCardModal = safeLazy(() => import('./ConfigureCardModal'), 'ConfigureCardModal')
+// Lazy-load the widget-export modal (issue #25883): it was the last modal here
+// still statically imported, and its import graph (the modal content tree plus
+// lib/widgets' registry and code-generator template stack, ~20 modules) landed
+// in the eagerly loaded app-routes chunk via Dashboard -> DashboardView ->
+// this file. CardWrapper.tsx already lazy-loads the same modal this way.
+const WidgetExportModal = safeLazy(() => import('../widgets/WidgetExportModal'), 'WidgetExportModal')
 
 type DashboardModalsProps = Pick<DashboardState,
   'addCardSearch' |
@@ -109,10 +114,12 @@ export function DashboardModals({
         />
       </Suspense>
 
-      <WidgetExportModal
-        isOpen={isWidgetExportOpen}
-        onClose={handleCloseWidgetExport}
-      />
+      <Suspense fallback={null}>
+        <WidgetExportModal
+          isOpen={isWidgetExportOpen}
+          onClose={handleCloseWidgetExport}
+        />
+      </Suspense>
 
       <DeployConfirmDialog
         isOpen={pendingDeploy !== null}

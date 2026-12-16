@@ -4,11 +4,12 @@
  * Combines cards (AI + browse), card factories, dashboards, and card collections
  * into a single modal with flat left navigation.
  */
-import { useState, useCallback, useEffect, useMemo } from 'react'
+import { useState, useCallback, useEffect, useMemo, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useToast } from '../../ui/Toast'
 import { Palette, Undo2, Redo2, RotateCcw } from 'lucide-react'
 import { BaseModal } from '../../../lib/modals'
+import { safeLazy } from '../../../lib/safeLazy'
 import { DashboardCustomizerSidebar } from './DashboardCustomizerSidebar'
 import { PreviewPanel } from './PreviewPanel'
 import { UnifiedCardsSection } from './sections/UnifiedCardsSection'
@@ -17,7 +18,6 @@ import { TemplateGallerySection } from './sections/TemplateGallerySection'
 import { CardFactoryModal } from '../CardFactoryModal'
 import { StatBlockFactoryModal } from '../StatBlockFactoryModal'
 import { CreateDashboardModal } from '../CreateDashboardModal'
-import { WidgetExportModal } from '../../widgets/WidgetExportModal'
 import { DEFAULT_SECTION, type CustomizerSection } from './customizerNav'
 import { useNavigate } from 'react-router-dom'
 import { ROUTES, getCustomDashboardRoute } from '../../../config/routes'
@@ -55,6 +55,12 @@ const CUSTOM_DASHBOARD_ROUTE_PREFIX = getCustomDashboardRoute('')
 function createLocalDashboardId(): string {
   return `${LOCAL_DASHBOARD_ID_PREFIX}${crypto.randomUUID()}`
 }
+
+// Lazy-load the widget-export modal (issue #25883): the widgets section only
+// renders when the user opens it, but the static import pulled the modal's
+// content tree and lib/widgets' code-generator template stack into this chunk.
+// DashboardModals.tsx and CardWrapper.tsx lazy-load the same modal this way.
+const WidgetExportModal = safeLazy(() => import('../../widgets/WidgetExportModal'), 'WidgetExportModal')
 
 export function DashboardCustomizer({
   isOpen,
@@ -186,12 +192,14 @@ export function DashboardCustomizer({
           )}
 
           {activeSection === 'widgets' && (
-            <WidgetExportModal
-              isOpen={true}
-              onClose={() => setUserSelectedSection('cards')}
-              cardType={initialWidgetCardType}
-              embedded
-            />
+            <Suspense fallback={null}>
+              <WidgetExportModal
+                isOpen={true}
+                onClose={() => setUserSelectedSection('cards')}
+                cardType={initialWidgetCardType}
+                embedded
+              />
+            </Suspense>
           )}
 
           {activeSection === 'create-dashboard' && (

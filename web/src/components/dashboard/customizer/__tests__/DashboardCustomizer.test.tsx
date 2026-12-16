@@ -253,7 +253,9 @@ describe('DashboardCustomizer', () => {
   it('renders WidgetExportModal when initialSection=widgets', async () => {
     const { DashboardCustomizer } = await import('../DashboardCustomizer')
     render(<DashboardCustomizer {...DEFAULT_PROPS} initialSection="widgets" />)
-    expect(screen.getByTestId('widget-export')).toBeTruthy()
+    // The widget-export modal is lazy-loaded (issue #25883), so its mock
+    // resolves asynchronously through the Suspense boundary.
+    expect(await screen.findByTestId('widget-export')).toBeTruthy()
   })
 
   it('renders CreateDashboardModal when initialSection=create-dashboard', async () => {

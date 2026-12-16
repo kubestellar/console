@@ -10,10 +10,6 @@ vi.mock('../../lib/safeLazy', () => ({
   },
 }))
 
-vi.mock('../widgets/WidgetExportModal', () => ({
-  WidgetExportModal: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div data-testid="widget-export-modal" /> : null),
-}))
-
 vi.mock('../deploy/DeployConfirmDialog', () => ({
   DeployConfirmDialog: ({ isOpen, workloadName }: { isOpen: boolean; workloadName: string }) =>
     isOpen ? <div data-testid="deploy-confirm-dialog">{workloadName}</div> : null,
@@ -59,7 +55,7 @@ describe('DashboardModals Component', () => {
 
     expect(screen.queryByTestId('lazy-DashboardCustomizer')).not.toBeInTheDocument()
     expect(screen.queryByTestId('lazy-ConfigureCardModal')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('widget-export-modal')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('lazy-WidgetExportModal')).not.toBeInTheDocument()
     expect(screen.queryByTestId('deploy-confirm-dialog')).not.toBeInTheDocument()
   })
 
@@ -78,7 +74,7 @@ describe('DashboardModals Component', () => {
   it('renders the widget export modal when isWidgetExportOpen is true', () => {
     render(<DashboardModals {...baseProps} isWidgetExportOpen />)
 
-    expect(screen.getByTestId('widget-export-modal')).toBeVisible()
+    expect(screen.getByTestId('lazy-WidgetExportModal')).toBeVisible()
   })
 
   it('renders the deploy confirm dialog when pendingDeploy is set', () => {

@@ -1,7 +1,14 @@
+import { Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Monitor } from 'lucide-react'
-import { WidgetExportModal } from '../../widgets/WidgetExportModal'
+import { safeLazy } from '../../../lib/safeLazy'
 import { useModalState } from '../../../lib/modals'
+
+// Lazy-load the widget-export modal (issue #25883): it only renders once the
+// user clicks "Export Desktop Widget", and its static import kept the modal's
+// content tree and lib/widgets' code-generator template stack in this chunk.
+// CardWrapper.tsx and DashboardModals.tsx lazy-load the same modal this way.
+const WidgetExportModal = safeLazy(() => import('../../widgets/WidgetExportModal'), 'WidgetExportModal')
 
 export function WidgetSettingsSection() {
   const { t } = useTranslation()
@@ -27,10 +34,12 @@ export function WidgetSettingsSection() {
         {t('settings.widget.exportWidget', 'Export Desktop Widget')}
       </button>
 
-      <WidgetExportModal
-        isOpen={isExportOpen}
-        onClose={closeExportModal}
-      />
+      <Suspense fallback={null}>
+        <WidgetExportModal
+          isOpen={isExportOpen}
+          onClose={closeExportModal}
+        />
+      </Suspense>
     </div>
   )
 }
