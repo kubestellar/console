@@ -240,6 +240,7 @@ describe('FluxStatus', () => {
         resource: 'monitoring',
         status: 'ReconciliationFailed',
       })
+    })
 
     it('calls drillToDrift with synced status for a ready resource', async () => {
       setup()
@@ -254,7 +255,6 @@ describe('FluxStatus', () => {
         resource: 'apps',
         status: 'synced',
       })
-    })
     })
 
     it('does not open the troubleshooting drill-down when clicking the drift icon', async () => {
