@@ -96,6 +96,9 @@ func TestReconcile_Rule1_OnlyClusterDefaults(t *testing.T) {
 	result := r.Reconcile(cfg, nil, nil, reconcileNow)
 
 	snapshot := result.Snapshot
+	if snapshot == nil {
+		t.Fatal("expected a snapshot")
+	}
 	if snapshot.SourceName != "console" {
 		t.Errorf("source=%q, want the declaration name only", snapshot.SourceName)
 	}
@@ -120,10 +123,16 @@ func TestStore_ServesClones(t *testing.T) {
 	store.Set(r.Reconcile(cfg, nil, nil, reconcileNow).Snapshot)
 
 	got := store.Snapshot()
+	if got == nil {
+		t.Fatal("snapshot must not be nil after Set")
+	}
 	got.Dashboards["gitops"].Cards[0].CardType = "tampered"
 	got.Dashboards["injected"] = v1alpha1.ConsoleDashboardDefault{}
 
 	again := store.Snapshot()
+	if again == nil {
+		t.Fatal("snapshot must not be nil after Set")
+	}
 	if _, ok := again.Dashboards["injected"]; ok {
 		t.Error("consumer mutation leaked into the store snapshot")
 	}
@@ -149,6 +158,9 @@ func TestReconcile_Rule2_DashboardDefaultsReplace(t *testing.T) {
 			{ID: "main", Cards: []v1alpha1.ConsoleCardPlacement{{ID: "m1", CardType: "cluster_health", Position: v1alpha1.ConsoleCardPosition{W: 6, H: 3}}}},
 		},
 	}), nil, nil, reconcileNow).Snapshot
+	if prev == nil {
+		t.Fatal("previous snapshot must exist")
+	}
 
 	// Generation 2 declares only clusters: gitops and main revert to their
 	// compiled-in defaults.
@@ -157,6 +169,9 @@ func TestReconcile_Rule2_DashboardDefaultsReplace(t *testing.T) {
 			{ID: "clusters", Cards: []v1alpha1.ConsoleCardPlacement{{ID: "c1", CardType: "cluster_health", Position: v1alpha1.ConsoleCardPosition{W: 6, H: 3}}}},
 		},
 	}), nil, prev, reconcileNow).Snapshot
+	if next == nil {
+		t.Fatal("next snapshot must exist")
+	}
 
 	if _, ok := next.Dashboards["gitops"]; ok {
 		t.Error("gitops default must not linger after the declaration stopped listing it")
@@ -180,10 +195,16 @@ func TestReconcile_Rule2_PresetsAreAdditive(t *testing.T) {
 			{ID: "compliance-pack", Enabled: true},
 		},
 	}), nil, nil, reconcileNow).Snapshot
+	if prev == nil {
+		t.Fatal("previous snapshot must exist")
+	}
 
 	next := r.Reconcile(declaration("console", 2, v1alpha1.ConsoleConfigurationSpec{
 		Presets: []v1alpha1.ConsolePresetDefault{{ID: "arcade-pack", Enabled: true}},
 	}), nil, prev, reconcileNow).Snapshot
+	if next == nil {
+		t.Fatal("next snapshot must exist")
+	}
 
 	if !next.Presets["starter"].Enabled {
 		t.Error("unlisted preset 'starter' lost its state (additive rule broken)")
@@ -204,10 +225,16 @@ func TestReconcile_Rule2_PresetReDeclaredReplaces(t *testing.T) {
 	prev := r.Reconcile(declaration("console", 1, v1alpha1.ConsoleConfigurationSpec{
 		Presets: []v1alpha1.ConsolePresetDefault{{ID: "starter", Enabled: true}},
 	}), nil, nil, reconcileNow).Snapshot
+	if prev == nil {
+		t.Fatal("previous snapshot must exist")
+	}
 
 	next := r.Reconcile(declaration("console", 2, v1alpha1.ConsoleConfigurationSpec{
 		Presets: []v1alpha1.ConsolePresetDefault{{ID: "starter", Enabled: false}},
 	}), nil, prev, reconcileNow).Snapshot
+	if next == nil {
+		t.Fatal("next snapshot must exist")
+	}
 
 	if next.Presets["starter"].Enabled {
 		t.Error("re-declared preset must be replaced with the declared state")
