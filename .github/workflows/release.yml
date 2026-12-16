@@ -727,7 +727,14 @@ jobs:
           # nightly-only runs leaves the existing stable index untouched.
           STABLE_CHARTS=$(ls *.tgz | grep -E '^kubestellar-console-[0-9]+\.[0-9]+\.[0-9]+\.tgz$' | tr '\n' ' ')
           if [ -n "$STABLE_CHARTS" ]; then
-            helm repo index . --url https://kubestellar.github.io/console
+            # helm repo index has no file filter: it indexes every .tgz in the
+            # directory it runs in. Stage only the stable charts so nightly and
+            # weekly suffixes stay out of index.yaml (console#25244); they remain
+            # installable via the OCI registry and exact --version pins.
+            mkdir -p ../index-staging
+            cp $STABLE_CHARTS ../index-staging/
+            helm repo index ../index-staging --url https://kubestellar.github.io/console
+            mv ../index-staging/index.yaml index.yaml
           fi
           git add .
           git commit -s -m "Release Helm chart ${{ needs.determine_version.outputs.version }}" || echo "No changes"
