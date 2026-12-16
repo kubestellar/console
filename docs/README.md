@@ -28,6 +28,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [ai/work.md](ai/work.md) | Captures AI-related work items and planning notes. |
 | [components/ActiveAlerts.md](components/ActiveAlerts.md) | Component reference for the Active Alerts dashboard card. |
 | [components/ArgoCDApplications.md](components/ArgoCDApplications.md) | Component reference for the ArgoCD Applications (GitOps) dashboard card. |
+| [components/BenchmarkHero.md](components/BenchmarkHero.md) | Component reference for the Latest Benchmark (llm-d Benchmarks) dashboard card. |
 | [components/ClusterHealth.md](components/ClusterHealth.md) | Component reference for the Cluster Health dashboard card. |
 | [components/DrasiReactiveGraph.md](components/DrasiReactiveGraph.md) | Component reference for the Drasi Reactive Graph (Drasi suite) dashboard card. |
 | [components/EPPRouting.md](components/EPPRouting.md) | Component reference for the EPP Routing card. |
@@ -45,8 +46,13 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/HardwareHealth.md](components/HardwareHealth.md) | Component reference for the Hardware Health dashboard card. |
 | [components/HardwareLeaderboard.md](components/HardwareLeaderboard.md) | Component reference for the Hardware Leaderboard (llm-d Benchmarks) dashboard card. |
 | [components/KVCacheMonitor.md](components/KVCacheMonitor.md) | Component reference for the KV Cache Monitor (llm-d) dashboard card. |
+| [components/LatencyBreakdown.md](components/LatencyBreakdown.md) | Component reference for the Latency Breakdown (llm-d Benchmarks) dashboard card. |
+| [components/NightlyE2EStatus.md](components/NightlyE2EStatus.md) | Component reference for the Nightly E2E Status (llm-d Benchmarks) dashboard card. |
 | [components/ParetoFrontier.md](components/ParetoFrontier.md) | Component reference for the Performance Explorer / Pareto Frontier (llm-d Benchmarks) dashboard card. |
+| [components/PerformanceTimeline.md](components/PerformanceTimeline.md) | Component reference for the Performance Timeline (llm-d Benchmarks) dashboard card. |
+| [components/ResourceUtilization.md](components/ResourceUtilization.md) | Component reference for the Resource Utilization (llm-d Benchmarks) dashboard card. |
 | [components/TEMPLATE.md](components/TEMPLATE.md) | Template for writing new component documentation pages. |
+| [components/ThroughputComparison.md](components/ThroughputComparison.md) | Component reference for the Throughput Comparison (llm-d Benchmarks) dashboard card. |
 | [components/component-criteria.md](components/component-criteria.md) | Defines the criteria and review checklist for dashboard components. |
 | [change-classification.md](change-classification.md) | Defines risk tiers for console changes to guide autonomous agent operations and governance boundaries. |
 | [CENTRALIZATION_GUIDE.md](CENTRALIZATION_GUIDE.md) | Patterns for using centralized utilities instead of repeating common code patterns. |
