@@ -21,7 +21,11 @@ import type { DashboardCardPlacement, DashboardFeatures } from '../../types'
 // Mocks
 // ---------------------------------------------------------------------------
 
-vi.mock('../../card', () => ({
+// DashboardGrid deep-imports UnifiedCard from '../card/UnifiedCard' (the
+// #25883 chunking seam: importing the '../../card' barrel would statically
+// pull the chart visualizations the component lazy-loads), so the mock must
+// target the defining module, not the barrel.
+vi.mock('../../card/UnifiedCard', () => ({
   UnifiedCard: (props: Record<string, unknown>) => (
     <div data-testid={`unified-card-${(props.config as { type: string }).type}`}>
       UnifiedCard
