@@ -175,7 +175,7 @@ func TestServer_HandleNodesHTTP_RejectsInvalidCluster(t *testing.T) {
 		allowedOrigins: []string{"*"},
 	}
 
-	for _, cluster := range []string{"..%2Fetc", "ctx%20space", "-ctx;rm"} {
+	for _, cluster := range []string{"..%2Fetc", "ctx%20space", "ctx%3Brm"} {
 		req := httptest.NewRequest(http.MethodGet, "/nodes?cluster="+cluster, nil)
 		req.Host = "localhost"
 		w := httptest.NewRecorder()
@@ -197,7 +197,7 @@ func TestServer_HandleGPUNodesHTTP_RejectsInvalidCluster(t *testing.T) {
 		allowedOrigins: []string{"*"},
 	}
 
-	for _, cluster := range []string{"..%2Fetc", "ctx%20space", "-ctx;rm"} {
+	for _, cluster := range []string{"..%2Fetc", "ctx%20space", "ctx%3Brm"} {
 		req := httptest.NewRequest(http.MethodGet, "/gpu-nodes?cluster="+cluster, nil)
 		req.Host = "localhost"
 		w := httptest.NewRecorder()

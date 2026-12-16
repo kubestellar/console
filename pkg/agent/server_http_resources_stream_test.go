@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kubestellar/console/pkg/agent/kube"
 	"github.com/kubestellar/console/pkg/agent/protocol"
 	"github.com/kubestellar/console/pkg/k8s"
 	"k8s.io/client-go/tools/clientcmd/api"
-	"github.com/kubestellar/console/pkg/agent/kube"
 )
 
 // TestHandleClusterResourceStreamSSE_OPTIONS verifies that preflight requests
@@ -349,7 +349,7 @@ func TestHandleClusterResourceStreamSSE_RejectsInvalidCluster(t *testing.T) {
 		k8sClient:      mustTestK8sClient(t),
 	}
 
-	for _, cluster := range []string{"..%2Fetc", "ctx%20space", "-ctx;rm"} {
+	for _, cluster := range []string{"..%2Fetc", "ctx%20space", "ctx%3Brm"} {
 		req := httptest.NewRequest(http.MethodGet, "/nodes/stream?cluster="+cluster, nil)
 		req.Host = "localhost"
 		w := httptest.NewRecorder()
