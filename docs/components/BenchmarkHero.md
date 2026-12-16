@@ -19,13 +19,13 @@ Headline summary of one llm-d benchmark run: its model, hardware, and serving co
 - **Empty**: "No benchmark data available", with no time range selector.
 - **Top row**: model, hardware, a config badge (`standalone`, `scheduling`, or `disaggregated`, colored from `CONFIG_COLORS`), then the engine tool and version, start date, and duration.
 - **Time range**: 30, 60, 90, or 120 days, All time (the default), or Custom, which opens a days field with a Go button.
-- **Metric tiles**: Output Throughput, TTFT p50, TPOT p50, and request latency p50, each with a change figure.
+- **Metric tiles**: Output Throughput, TTFT p50, TPOT p50, and request latency p50, each with a change figure when there is a value to compare with.
 - **Bottom strip**: request total, failures (red above zero), GPU utilization, power draw, and GPU count.
 
 ## Logic & Patterns
 - **Which run is shown**: among runs with a `prefill` stack component, the one with the highest mean output token rate. If there are none, the first report.
-- **Comparison run**: the first report with the same model and accelerator whose engine tool is `vllm`.
-- **Change figures**: percent difference from the comparison run. The sign is not shown: green with an up arrow means better, red with a down arrow means worse or unchanged. For the three latency metrics, lower is better.
+- **Comparison run**: the first other report with the same model and accelerator whose engine tool is `vllm`.
+- **Change figures**: percent difference from the comparison run. The sign is not shown: green with an up arrow means better, red with a down arrow means worse or unchanged. For the three latency metrics, lower is better. A metric that is missing from either run has no change figure.
 - **Config badge**: `standalone` when a stack component has the `replica` role or the experiment ID contains `standalone`; otherwise `disaggregated` when there is a `prefill` role or the ID contains `modelservice`; otherwise `scheduling`.
 - **GPU figures**: the first sample of the first metric whose name contains `gpu_util` or `gpu_power`. A missing metric shows 0.
 - **Registration**: card type `benchmark_hero` in `web/src/components/cards/cardRegistry.aiml.ts` (lazy-loaded, default width 12). Placed by the llm-d Benchmarks dashboard (`web/src/config/dashboards/llmd-benchmarks.ts`, route `/llm-d-benchmarks`) as `bench-hero-1` (12 × 3).
@@ -34,5 +34,5 @@ Headline summary of one llm-d benchmark run: its model, hardware, and serving co
 - **"Latest" is the fastest run, not the newest**: the run is picked by throughput, and its date is not considered. Use the time range to limit the choice to recent runs.
 - **The time range affects every benchmark card**: they share one stream, so changing it here reloads the data for all of them.
 - **The comparison can mix workloads**: the comparison run is matched on model and hardware only, not on sequence length or request rate.
-- **No comparison run**: the card then compares against placeholder values (1 tok/s, and 1 second for each latency), so the change figures have no meaning.
+- **No comparison run**: the change figures are hidden.
 - **Tests**: `web/src/components/cards/llmd/__tests__/BenchmarkHero.test.tsx`.

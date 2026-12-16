@@ -30,6 +30,12 @@ function fmtNum(n: number, decimals = 0): string {
   return n.toFixed(decimals)
 }
 
+/** Percent change from the baseline, or null when either run has no usable value to compare. */
+function percentChange(value: number | undefined, baseline: number | undefined): number | null {
+  if (value === undefined || !baseline) return null
+  return (value / baseline - 1) * 100
+}
+
 function Delta({ value, invert = false }: { value: number; invert?: boolean }) {
   const positive = invert ? value < 0 : value > 0
   const color = positive ? 'text-green-400' : 'text-red-400'
@@ -54,7 +60,7 @@ function HeroMetric({
   label: string
   value: string
   unit: string
-  delta: number
+  delta: number | null
   color: string
   icon: typeof Zap
   invertDelta?: boolean
@@ -80,9 +86,11 @@ function HeroMetric({
           <span className="text-2xl font-bold text-white tracking-tight">{value}</span>
           <span className="text-xs text-muted-foreground">{unit}</span>
         </div>
-        <div className="mt-1.5">
-          <Delta value={delta} invert={invertDelta} />
-        </div>
+        {delta !== null && (
+          <div className="mt-1.5">
+            <Delta value={delta} invert={invertDelta} />
+          </div>
+        )}
       </div>
     </motion.div>
   )
@@ -134,6 +142,7 @@ export function BenchmarkHero() {
     // Find a standalone baseline as "previous"
     const eng = best.scenario.stack.find(c => c.standardized.kind === 'inference_engine')
     const baseline = reports.find(r => {
+      if (r === best) return false
       const e = r.scenario.stack.find(c => c.standardized.kind === 'inference_engine')
       return e?.standardized.model?.name === eng?.standardized.model?.name
         && e?.standardized.accelerator?.model === eng?.standardized.accelerator?.model
@@ -150,13 +159,9 @@ export function BenchmarkHero() {
   const prevAgg = prev?.results.request_performance.aggregate
 
   const throughput = agg.throughput.output_token_rate?.mean ?? 0
-  const prevThroughput = prevAgg?.throughput.output_token_rate?.mean ?? 1
   const ttft = (agg.latency.time_to_first_token?.p50 ?? 0) * 1000
-  const prevTtft = (prevAgg?.latency.time_to_first_token?.p50 ?? 1) * 1000
   const tpot = (agg.latency.time_per_output_token?.p50 ?? 0) * 1000
-  const prevTpot = (prevAgg?.latency.time_per_output_token?.p50 ?? 1) * 1000
   const reqLat = (agg.latency.request_latency?.p50 ?? 0) * 1000
-  const prevReqLat = (prevAgg?.latency.request_latency?.p50 ?? 1) * 1000
 
   const hw = getHardwareShort(engine?.standardized.accelerator?.model ?? '')
   const model = getModelShort(engine?.standardized.model?.name ?? '')
@@ -247,7 +252,7 @@ export function BenchmarkHero() {
           label="Output Throughput"
           value={fmtNum(throughput)}
           unit="tok/s"
-          delta={((throughput / prevThroughput) - 1) * 100}
+          delta={percentChange(agg.throughput.output_token_rate?.mean, prevAgg?.throughput.output_token_rate?.mean)}
           color="#3b82f6" // ai-quality-ignore: chart/SVG color, raw value required
           icon={Zap}
           delay={0.1}
@@ -256,7 +261,7 @@ export function BenchmarkHero() {
           label="TTFT (p50)"
           value={fmtNum(ttft, 1)}
           unit="ms"
-          delta={((ttft / prevTtft) - 1) * 100}
+          delta={percentChange(agg.latency.time_to_first_token?.p50, prevAgg?.latency.time_to_first_token?.p50)}
           color="#f59e0b" // ai-quality-ignore: chart/SVG color, raw value required
           icon={Clock}
           invertDelta
@@ -266,7 +271,7 @@ export function BenchmarkHero() {
           label="TPOT (p50)"
           value={fmtNum(tpot, 2)}
           unit="ms/tok"
-          delta={((tpot / prevTpot) - 1) * 100}
+          delta={percentChange(agg.latency.time_per_output_token?.p50, prevAgg?.latency.time_per_output_token?.p50)}
           color="#8b5cf6" // ai-quality-ignore: chart/SVG color, raw value required
           icon={Activity}
           invertDelta
@@ -276,7 +281,7 @@ export function BenchmarkHero() {
           label="Req Latency (p50)"
           value={fmtNum(reqLat, 0)}
           unit="ms"
-          delta={((reqLat / prevReqLat) - 1) * 100}
+          delta={percentChange(agg.latency.request_latency?.p50, prevAgg?.latency.request_latency?.p50)}
           color="#10b981" // ai-quality-ignore: chart/SVG color, raw value required
           icon={Clock}
           invertDelta
