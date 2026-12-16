@@ -251,6 +251,48 @@ describe('detectClusterDistribution', () => {
     expect(mockApiGet).toHaveBeenCalledWith(expect.stringContaining('/api/mcp/namespaces'))
   })
 
+  it('parses the Go backend bare NamespaceDetails array in cluster mode (issue #25963)', async () => {
+    mockIsClusterMode = true
+    // The Go backend's /api/mcp/namespaces returns a BARE array of
+    // NamespaceDetails objects — not the kc-agent's wrapped
+    // { namespaces: string[] } shape. This is the response the cluster-mode
+    // tier actually receives on live/in-cluster deployments; the wrapped-only
+    // parse kept the dashboard namespaces stat at 0 (issue #25963).
+    mockApiGet.mockResolvedValueOnce({
+      data: [
+        { name: 'default', cluster: 'prod', status: 'Active' },
+        { name: 'kube-system', cluster: 'prod', status: 'Active' },
+        { name: 'openshift', cluster: 'prod', status: 'Active' },
+      ],
+    })
+    mockDetectDistributionFromNamespaces.mockReturnValueOnce('openshift')
+
+    const { detectClusterDistribution } = await import('../sharedImpl.health')
+    const result = await detectClusterDistribution('prod')
+    expect(result).toMatchObject({
+      distribution: 'openshift',
+      namespaces: ['default', 'kube-system', 'openshift'],
+    })
+  })
+
+  it('drops malformed namespace entries instead of passing objects downstream', async () => {
+    mockIsClusterMode = true
+    mockApiGet.mockResolvedValueOnce({
+      data: [
+        { name: 'default' },
+        { status: 'no-name-field' },
+        null,
+      ],
+    })
+    mockDetectDistributionFromNamespaces.mockReturnValueOnce(undefined)
+
+    const { detectClusterDistribution } = await import('../sharedImpl.health')
+    const result = await detectClusterDistribution('prod')
+    expect(result.namespaces).toEqual(['default'])
+    // The distribution detector received plain strings, not objects.
+    expect(mockDetectDistributionFromNamespaces).toHaveBeenCalledWith(['default'])
+  })
+
   it('returns empty object when cluster-mode API throws', async () => {
     mockIsClusterMode = true
     mockApiGet.mockRejectedValueOnce(new Error('api error'))
