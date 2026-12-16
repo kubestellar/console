@@ -11,7 +11,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
-import { resolve, dirname, join } from 'path'
+import { join } from 'path'
 
 import { CARD_CONFIGS } from '../cardConfigRegistry'
 import { UNIFIED_CARD_TYPE_KEYS, hasUnifiedCardType } from '../cardTypeKeys'
