@@ -1,0 +1,1 @@
+- Added component reference pages for the remaining llm-d Benchmarks cards: Latest Benchmark, Latency Breakdown, Throughput Comparison, Performance Timeline, Resource Utilization and Nightly E2E Status (`docs/components/`), with Notes on where a card's title or legend differs from what it shows.
