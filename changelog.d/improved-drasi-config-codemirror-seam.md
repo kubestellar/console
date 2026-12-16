@@ -1,1 +1,0 @@
-- Split the cypher CodeMirror editor out of the Drasi source/query config modals into its own lazily loaded component so the cards-drasi-config chunk drops from 381KB to under 300KB: the StreamLanguage + cypher mode + one-dark theme now load on demand behind the same editor seam the card already used for its other overlays.

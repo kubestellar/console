@@ -1,1 +1,0 @@
-- Added a scheduled daily changelog-fragment fold workflow (06:43 UTC) so fragments never accumulate toward the weekly tag window; promotion to a version heading stays a manual pre-tag act (Refs #25805, #25771).
