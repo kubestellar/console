@@ -90,9 +90,12 @@ func TestHandleEventsStreamSSE_NoK8sClientSurfaces503(t *testing.T) {
 // established, mirroring the podlogs handler's guards.
 func TestHandleEventsStreamSSE_RejectsInvalidNames(t *testing.T) {
 	const validToken = "secret123"
+	// A non-nil k8s client is required: the handler's nil-client 503 arm
+	// runs before the name guards, so this test must reach past it.
 	s := &Server{
 		agentToken:     validToken,
 		allowedOrigins: []string{"*"},
+		k8sClient:      mustTestK8sClient(t),
 	}
 
 	cases := []struct {
