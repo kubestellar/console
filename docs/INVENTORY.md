@@ -16,14 +16,14 @@ Last Verified: 2026-12-11 (source-driven recount; every number below names the f
 | Dashboard Configs | 59 (1 main + 58 dedicated) | `web/src/config/dashboards/index.ts` |
 | Named Routes (titled) | 75 | `web/src/routes/routeTitles.ts` |
 | Route Constants | 97 | `web/src/config/routes.ts` |
-| Card Types | 360 | `web/src/components/cards/card-registry-manifest.json` |
+| Card Types | 361 | `web/src/components/cards/card-registry-manifest.json` |
 | Drill-Down Views | 31 | `web/src/components/drilldown/views/` (one file per `*DrillDown` view) |
 | Drill-Down Actions | 46 | `web/src/hooks/useDrillDown.actions.ts` |
 | Cards with Drill-Down wired | 55 | non-test card files importing `useDrillDownActions` |
 | Stat Block Registry entries | 25 | `web/src/components/ui/StatsBlockDefinitions.ts` |
 | Dashboard stats types | 25 | `web/src/components/ui/StatsBlockDefinitions.ts` |
 | Cards with Demo Data | 44 | per-domain `demoDataCards` sets in `cardRegistry.*.ts` |
-| Cards with Live Data | 93 | merged `LIVE_DATA_CARDS` set (per-domain `liveDataCards` sets in `cardRegistry.*.ts` plus descriptor `isLiveData` flags in `cardDescriptors.registry.ts`) |
+| Cards with Live Data | 94 | merged `LIVE_DATA_CARDS` set (per-domain `liveDataCards` sets in `cardRegistry.*.ts` plus descriptor `isLiveData` flags in `cardDescriptors.registry.ts`) |
 | Standalone Modal/Dialog files | 104 (+16 infra) | `*Modal*` / `*Dialog*` component files under `web/src/components/` (non-test); non-test files under `web/src/lib/modals/` |
 
 ---
@@ -102,7 +102,7 @@ Notes:
 
 ---
 
-## 2. Card Types (360 Total)
+## 2. Card Types (361 Total)
 
 Source of truth: `web/src/components/cards/card-registry-manifest.json` — the checked-in, schema-versioned contract of every card type id registered in `CARD_COMPONENTS`. The full sorted list is the manifest itself; this section summarizes the registry composition.
 
@@ -114,12 +114,12 @@ Source of truth: `web/src/components/cards/card-registry-manifest.json` — the 
 | Compliance & Security | 83 | `cardRegistry.compliance.ts` |
 | Multi-Tenancy | 8 | `cardRegistry.multiTenancy.ts` |
 | Observability | 22 | `cardRegistry.observability.ts` |
-| AI/ML | 50 | `cardRegistry.aiml.ts` |
+| AI/ML | 51 | `cardRegistry.aiml.ts` |
 | GitOps | 22 | `cardRegistry.gitops.ts` |
 | Misc | 88 | `cardRegistry.misc.ts` |
 | Quantum | 5 | `cardRegistry.quantum.ts` |
 | Descriptor cards (unique) | 5 | `cardDescriptors.registry.ts` |
-| **Total** | **360** | matches `card-registry-manifest.json` |
+| **Total** | **361** | matches `card-registry-manifest.json` |
 
 Descriptor ids `nats_status`, `cubefs_status`, `harbor_status` are counted once, under their domain registries (they are declared in both files).
 

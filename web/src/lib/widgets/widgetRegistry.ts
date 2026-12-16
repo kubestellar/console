@@ -301,8 +301,8 @@ export const WIDGET_CARDS: Record<string, WidgetCardDefinition> = {
     category: 'monitoring',
   },
   // GitOps cards
-  helm_releases: {
-    cardType: 'helm_releases',
+  helm_release_status: {
+    cardType: 'helm_release_status',
     displayName: 'Helm Releases',
     description: 'Status of deployed Helm releases',
     apiEndpoints: ['/api/gitops/helm-releases'],

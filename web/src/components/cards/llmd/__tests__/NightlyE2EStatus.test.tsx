@@ -1,6 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('../../../../lib/demoMode', () => ({
   isDemoMode: () => true, getDemoMode: () => true, isNetlifyDeployment: false,
@@ -60,6 +61,7 @@ vi.mock('../../../../hooks/useMissions', () => ({
 }))
 
 import NightlyE2EStatus from '../NightlyE2EStatus'
+import { generateDemoNightlyData } from '../../../../lib/llmd/nightlyE2EDemoData'
 
 describe('NightlyE2EStatus', () => {
   beforeEach(() => {
@@ -78,5 +80,48 @@ describe('NightlyE2EStatus', () => {
     render(<NightlyE2EStatus />)
 
     expect(mockUseCardLoadingState).toHaveBeenCalledWith(expect.objectContaining({ isRefreshing: true }))
+  })
+
+  describe('detail panel', () => {
+    const HINT = 'cards:llmd.hoverTestDetails'
+    const [guide] = generateDemoNightlyData()
+
+    /** Move the pointer between elements. React needs relatedTarget to tell which elements it left. */
+    function movePointer(from: HTMLElement, to: HTMLElement) {
+      fireEvent.mouseOut(from, { relatedTarget: to })
+      fireEvent.mouseOver(to, { relatedTarget: from })
+    }
+
+    /** Render one guide and hover its row, which opens the details. Returns the hovered element. */
+    function openDetails() {
+      mockUseNightlyE2EData.mockReturnValue({ guides: [guide], isDemoFallback: false, isFailed: false, consecutiveFailures: 0, isLoading: false, isRefreshing: false })
+      render(<NightlyE2EStatus />, { wrapper: MemoryRouter })
+      expect(screen.getByText(HINT)).toBeInTheDocument()
+      const rowName = screen.getByTitle(guide.guide)
+      movePointer(document.body, rowName)
+      expect(screen.queryByText(HINT)).not.toBeInTheDocument()
+      return rowName
+    }
+
+    const panelLink = () => screen.getByRole('link', { name: guide.repo.split('/')[1] })
+
+    it('stays open when the pointer moves from the guide row to the panel', () => {
+      const rowName = openDetails()
+
+      movePointer(rowName, panelLink())
+
+      expect(screen.queryByText(HINT)).not.toBeInTheDocument()
+      expect(panelLink()).toHaveAttribute('href', expect.stringContaining(guide.workflowFile))
+    })
+
+    it('closes when the pointer leaves the list and the panel', () => {
+      const rowName = openDetails()
+      const link = panelLink()
+      movePointer(rowName, link)
+
+      movePointer(link, screen.getByText('cards:llmd.newestRunOnLeft'))
+
+      expect(screen.getByText(HINT)).toBeInTheDocument()
+    })
   })
 })

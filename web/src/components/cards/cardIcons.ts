@@ -52,7 +52,6 @@ export const CARD_ICONS: Record<string, { icon: ComponentType<{ className?: stri
 
   // Namespace cards
   namespace_overview: { icon: Layers, color: 'text-purple-400' },
-  namespace_analysis: { icon: Layers, color: 'text-purple-400' },
   namespace_rbac: { icon: Shield, color: 'text-yellow-400' },
   namespace_quotas: { icon: Gauge, color: 'text-yellow-400' },
   namespace_events: { icon: Activity, color: 'text-blue-400' },
@@ -68,7 +67,6 @@ export const CARD_ICONS: Record<string, { icon: ComponentType<{ className?: stri
   // Helm/GitOps cards
   gitops_drift: { icon: GitBranch, color: 'text-purple-400' },
   helm_release_status: { icon: Package, color: 'text-blue-400' },
-  helm_releases: { icon: Package, color: 'text-blue-400' },
   helm_history: { icon: Clock, color: 'text-purple-400' },
   helm_values_diff: { icon: FileCode, color: 'text-yellow-400' },
   kustomization_status: { icon: Layers, color: 'text-purple-400' },
@@ -92,7 +90,6 @@ export const CARD_ICONS: Record<string, { icon: ComponentType<{ className?: stri
 
   // Security and RBAC
   security_issues: { icon: Shield, color: 'text-red-400' },
-  rbac_overview: { icon: Shield, color: 'text-yellow-400' },
   policy_violations: { icon: AlertTriangle, color: 'text-red-400' },
   opa_policies: { icon: Shield, color: 'text-purple-400' },
   kyverno_policies: { icon: Shield, color: 'text-blue-400' },

@@ -63,7 +63,7 @@ const INFRA_CARDS = [
   'operator_status',
   'opencost_overview',
   'active_alerts',
-  'helm_releases',
+  'helm_release_status',
   'provider_health',
 ] as const
 
