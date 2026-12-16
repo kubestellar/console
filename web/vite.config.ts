@@ -526,7 +526,8 @@ export default defineConfig(({ mode }) => ({
         // Card registries and bundles
         './src/components/cards/cardRegistry.ts',
         './src/components/cards/deploy-bundle.ts',
-        './src/components/cards/llmd/index.ts',
+        './src/components/cards/llmd/monitor.ts',
+        './src/components/cards/llmd/bench.ts',
         './src/components/cards/workload-detection/index.ts',
         './src/components/cards/workload-monitor/index.ts',
         './src/components/cards/kagenti/index.ts',

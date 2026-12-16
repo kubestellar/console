@@ -90,8 +90,10 @@ describe('llmd chunk split', () => {
     // Everything is under the folder, so this can only fail if a needle points
     // outside it; kept as a guard for future rule edits.
     expect(uncovered).toEqual([])
-    // The barrel and any future files that match neither family fall to the
-    // cards-aiml-llmd catch-all; pin that it still exists and comes last.
+    // Any future file that matches neither family falls to the cards-aiml-llmd
+    // catch-all; pin that it still exists and comes last. (The former barrel
+    // index.ts was deleted once the registries moved to the family barrels:
+    // the knip dead-file ratchet correctly flagged it as unreferenced.)
     const monitorIdx = viteConfig.indexOf("['cards-aiml-llmd-monitor'")
     const benchIdx = viteConfig.indexOf("['cards-aiml-llmd-bench'")
     const catchAllIdx = viteConfig.indexOf("['cards-aiml-llmd', [")
