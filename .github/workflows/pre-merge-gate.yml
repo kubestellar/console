@@ -168,6 +168,7 @@ jobs:
           bash scripts/__tests__/check-script-suite-wiring.test.sh
           bash scripts/__tests__/check-test-coverage.test.sh
           bash scripts/__tests__/npx-pin-regression.test.sh
+          bash scripts/__tests__/pip-pin-regression.test.sh
           node --test scripts/__tests__/aria-a11y-scan.test.mjs \
                       scripts/__tests__/assemble-changelog.test.mjs \
                       scripts/__tests__/check-locale-coverage.test.mjs \

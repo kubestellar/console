@@ -1,0 +1,28 @@
+# Hashed requirements for main-broken.yml's PyYAML dependency
+# (.github/workflows/main-broken.yml, the resolver-tests and incident
+# jobs' Build Sheriff resolution). Used with:
+#   pip install --quiet --require-hashes -r .github/requirements-main-broken.txt
+#
+# Closes the unpinned fallback the #25319 ruling covers for npm fetches:
+# `python3 -m pip install --user pyyaml` resolves whatever PyPI serves
+# as `latest` at run time (no version, no hash), and it executes in CI
+# with the workflow's token whenever the runner image changes and the
+# preinstalled module is absent. Same convention as
+# .github/requirements-smoke.txt and .github/requirements-nightly.txt.
+#
+# Regenerate with:
+#   pip download --only-binary :all: --platform manylinux_2_17_x86_64 \
+#     --python-version 3.12 pyyaml==6.0.2 -d wheels/
+#   pip hash wheels/*.whl
+# or verify hashes at: https://pypi.org/pypi/pyyaml/6.0.2/json (urls[].digests.sha256)
+#
+# Hashes cover all manylinux x86_64 wheels (cp38 through cp313) for the
+# ubuntu-latest GitHub Actions runner, whichever Python 3.x it ships:
+# pip picks the wheel matching the runner's interpreter.
+pyyaml==6.0.2 \
+    --hash=sha256:9056c1ecd25795207ad294bcf39f2db3d845767be0ea6e6a34d856f006006083 \
+    --hash=sha256:3b1fdb9dc17f5a7677423d508ab4f243a726dea51fa5e70992e59a7411c89d19 \
+    --hash=sha256:ec031d5d2feb36d1d1a24380e4db6d43695f3748343d99434e6f5f9156aaa2ed \
+    --hash=sha256:3ad2a3decf9aaba3d29c8f537ac4b243e36bef957511b4766cb0057d32b0be85 \
+    --hash=sha256:80bab7bfc629882493af4aa31a4cfa43a4c57c83813253626916b8c7ada83476 \
+    --hash=sha256:70b189594dbe54f75ab3a1acec5f1e3faa7e8cf2f1e08d9b561cb41b845f69d5
