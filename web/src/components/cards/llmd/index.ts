@@ -7,23 +7,17 @@
  * via safeLazy() in cardRegistry files, so the circular dependency only manifests
  * during eager module resolution in tests. Tests that hit circular import issues
  * should mock this barrel or use jest.isolateModules / vi.mock to break the cycle.
+ *
+ * The folder splits into two card families (issue #25883): the monitoring cards
+ * (monitor.ts) and the benchmark dashboard (bench.ts). The registries import the
+ * family barrels directly so each family is its own lazy chunk; this barrel
+ * re-exports both for any caller that wants the full set.
  */
-
-export { LLMdFlow } from './LLMdFlow'
-export { KVCacheMonitor } from './KVCacheMonitor'
-export { EPPRouting } from './EPPRouting'
-export { EPPHealthCard } from './EPPHealthCard'
-export { ModelEndpointHealthCard } from './ModelEndpointHealthCard'
-export { PDDisaggregation } from './PDDisaggregation'
-export { LLMdAIInsights } from './LLMdAIInsights'
-export { LLMdConfigurator } from './LLMdConfigurator'
-
-// Benchmark dashboard cards
-export { NightlyE2EStatus } from './NightlyE2EStatus'
-export { BenchmarkHero } from './BenchmarkHero'
-export { ParetoFrontier } from './ParetoFrontier'
-export { HardwareLeaderboard } from './HardwareLeaderboard'
-export { LatencyBreakdown } from './LatencyBreakdown'
-export { ThroughputComparison } from './ThroughputComparison'
-export { PerformanceTimeline } from './PerformanceTimeline'
-export { ResourceUtilization } from './ResourceUtilization'
+export {
+  LLMdFlow, KVCacheMonitor, EPPRouting, EPPHealthCard, ModelEndpointHealthCard,
+  PDDisaggregation, LLMdAIInsights, LLMdConfigurator,
+} from './monitor'
+export {
+  NightlyE2EStatus, BenchmarkHero, ParetoFrontier, HardwareLeaderboard,
+  LatencyBreakdown, ThroughputComparison, PerformanceTimeline, ResourceUtilization,
+} from './bench'

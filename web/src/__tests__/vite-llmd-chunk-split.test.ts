@@ -9,6 +9,18 @@
  * import framer-motion, so the motion modules materialize as motion-vendor
  * and each family chunk stays under the threshold.
  *
+ * The first attempt at that split (the family rules alone) had no effect:
+ * under the deprecated manualChunks function rolldown migrates the function
+ * into a single chunking group with includeDependenciesRecursively defaulting
+ * to true, which captures every named module's dependency closure into that
+ * module's chunk regardless of the other names the function returns. The
+ * catch-all llmd barrel therefore kept swallowing both families plus all 263
+ * motion modules (396KB at run 49717127223), and the codemirror vendors were
+ * swallowed into cards-drasi-editor the same way. The config now names the
+ * family barrels in their family rules and uses output.codeSplitting.groups
+ * with includeDependenciesRecursively: false so every returned name is
+ * honored.
+ *
  * This suite pins the split configuration so it cannot silently regress:
  * the two rules must exist, must not both match any file in the folder
  * (the first match wins, so an overlap would silently re-merge families),
@@ -85,5 +97,27 @@ describe('llmd chunk split', () => {
     const catchAllIdx = viteConfig.indexOf("['cards-aiml-llmd', [")
     expect(catchAllIdx).toBeGreaterThan(monitorIdx)
     expect(catchAllIdx).toBeGreaterThan(benchIdx)
+  })
+
+  it('names each family barrel with its family rule (the split only takes effect when the barrels are not in the catch-all)', () => {
+    // Under the manualChunks migration rolldown captured a named module's whole
+    // dependency closure into its chunk, so the catch-all barrel swallowed both
+    // families (issue #25883). The family barrels must therefore be named by
+    // their family rules, not left to the catch-all.
+    expect(monitor.some((n) => n === '/src/components/cards/llmd/monitor.ts')).toBe(true)
+    expect(bench.some((n) => n === '/src/components/cards/llmd/bench.ts')).toBe(true)
+  })
+
+  it('uses codeSplitting.groups with includeDependenciesRecursively disabled, not the manualChunks function', () => {
+    // The deprecated manualChunks function is migrated by rolldown into a single
+    // group with includeDependenciesRecursively defaulting to true, which
+    // silently overrides the chunk names of captured dependencies: the llmd
+    // barrel swallowed both families plus all framer-motion modules and the
+    // codemirror vendors were swallowed into cards-drasi-editor, no matter what
+    // the rules named (issue #25883). The config must use codeSplitting.groups
+    // with includeDependenciesRecursively: false so every name is honored.
+    expect(viteConfig).not.toContain('manualChunks:')
+    expect(viteConfig).toContain('includeDependenciesRecursively: false')
+    expect(viteConfig).toContain('preserveEntrySignatures')
   })
 })
