@@ -58,7 +58,7 @@ export const CARD_INSTALL_MAP: Record<string, CardInstallInfo> = {
   grafana_dashboards: { project: 'Grafana', missionKey: 'install-grafana', kbPaths: ['fixes/cncf-install/install-grafana.json'] },
 
   // Helm
-  helm_releases: { project: 'Helm', missionKey: 'install-helm', kbPaths: ['fixes/cncf-install/install-helm.json'] },
+  helm_release_status: { project: 'Helm', missionKey: 'install-helm', kbPaths: ['fixes/cncf-install/install-helm.json'] },
   helm_history: { project: 'Helm', missionKey: 'install-helm', kbPaths: ['fixes/cncf-install/install-helm.json'] },
 
   // Tekton / CI-CD

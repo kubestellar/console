@@ -168,7 +168,7 @@ export function CardPreviewA({ cardType, card }: { cardType: string; card: Widge
           </div>
         )
 
-      case 'helm_releases':
+      case 'helm_release_status':
         return (
           <div style={ps.card}>
             <div style={ps.title}><span style={ps.dot(ps.colors.healthy)} /> Helm Releases</div>

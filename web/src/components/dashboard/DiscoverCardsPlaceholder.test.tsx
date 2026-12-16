@@ -65,7 +65,7 @@ describe('DiscoverCardsPlaceholder Component', () => {
   it('returns null when all cards already exist', () => {
     const allTypes = [
       'gpu_overview', 'node_status', 'security_issues', 'nightly_e2e_status',
-      'helm_releases', 'namespace_overview', 'workload_deployment', 'cost_overview',
+      'helm_release_status', 'namespace_overview', 'workload_deployment', 'cost_overview',
     ]
     const { container } = render(
       <DiscoverCardsPlaceholder {...defaultProps} existingCardTypes={allTypes} />,

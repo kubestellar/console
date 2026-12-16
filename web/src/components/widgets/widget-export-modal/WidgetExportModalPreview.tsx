@@ -68,7 +68,7 @@ export function getWidgetPreviewScale(dimensions: { width: number; height: numbe
 
 const CARD_PREVIEW_A_TYPES = new Set([
   'cluster_health', 'pod_issues', 'gpu_overview', 'hardware_health', 'nightly_e2e_status',
-  'security_issues', 'active_alerts', 'helm_releases', 'top_pods', 'event_summary',
+  'security_issues', 'active_alerts', 'helm_release_status', 'top_pods', 'event_summary',
   'warning_events', 'operator_status', 'storage_overview', 'pvc_status', 'network_overview',
   'service_status', 'opencost_overview', 'provider_health', 'nightly_release_pulse',
 ])

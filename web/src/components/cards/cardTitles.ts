@@ -72,7 +72,6 @@ export const CARD_TITLES: Record<string, string> = {
 
   // Namespace cards
   namespace_overview: 'Namespace Overview',
-  namespace_analysis: 'Namespace Analysis',
   namespace_rbac: 'Namespace RBAC',
   namespace_quotas: 'Namespace Quotas',
   namespace_events: 'Namespace Events',
@@ -89,7 +88,6 @@ export const CARD_TITLES: Record<string, string> = {
   // Helm/GitOps cards
   gitops_drift: 'GitOps Drift',
   helm_release_status: 'Helm Release Status',
-  helm_releases: 'Helm Releases',
   helm_history: 'Helm History',
   helm_values_diff: 'Helm Values Diff',
   kustomization_status: 'Kustomization Status',
@@ -119,7 +117,6 @@ export const CARD_TITLES: Record<string, string> = {
 
   // Security, RBAC, and compliance
   security_issues: 'Security Issues',
-  rbac_overview: 'RBAC Overview',
   policy_violations: 'Policy Violations',
   opa_policies: 'OPA Policies',
   kyverno_policies: 'Kyverno Policies',
@@ -200,7 +197,6 @@ export const CARD_TITLES: Record<string, string> = {
   github_activity: 'GitHub Activity',
   issue_activity_chart: 'Daily Issues & PRs',
   kubectl: 'Kubectl Terminal',
-  quality_dashboard: 'Quality Dashboard',
   // weather — registered via unified descriptor system
   rss_feed: 'RSS Feed',
   iframe_embed: 'Iframe Embed',

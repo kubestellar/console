@@ -6,6 +6,7 @@
     "acmm_recommendations",
     "active_alerts",
     "admission_webhooks",
+    "agentic_detection_runs",
     "air_gap_readiness",
     "airgap_dashboard",
     "alert_rules",
