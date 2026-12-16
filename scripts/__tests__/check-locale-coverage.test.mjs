@@ -150,7 +150,13 @@ test('--check fails when a locale is below the floor', () => {
     const r = run(dir, ['--check'])
     assert.equal(r.code, 1, `expected exit 1, got ${r.code}; output: ${r.out}`)
     assert.match(r.out, /below the coverage floor/)
-    assert.match(r.out, /present < 5266/)
+    // The floor value lives in the script; read it so this suite does not
+    // drift when the floor is deliberately re-based (dead-key removals).
+    const scriptSource = readFileSync(
+      join(REPO_ROOT, 'scripts', 'check-locale-coverage.mjs'), 'utf8')
+    const floor = scriptSource.match(/LOCALE_COVERAGE_FLOOR = (\d+)/)?.[1]
+    assert.ok(floor, 'floor constant not found in the script')
+    assert.match(r.out, new RegExp(`present < ${floor}`))
     assert.match(r.out, /de: 2 present/)
   } finally {
     rmSync(dir, { recursive: true, force: true })

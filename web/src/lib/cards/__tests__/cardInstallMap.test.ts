@@ -100,7 +100,7 @@ describe('CARD_INSTALL_MAP', () => {
   })
 
   it('contains Helm cards', () => {
-    expect(CARD_INSTALL_MAP.helm_releases).toBeDefined()
+    expect(CARD_INSTALL_MAP.helm_release_status).toBeDefined()
     expect(CARD_INSTALL_MAP.helm_history).toBeDefined()
   })
 

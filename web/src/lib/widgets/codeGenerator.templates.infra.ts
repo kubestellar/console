@@ -179,7 +179,7 @@ ${wrapOpen}
         </div>${wrapClose}
 };`
 
-    case 'helm_releases':
+    case 'helm_release_status':
       return `
 export const render = ({ output }) => {${parseBlock}
 

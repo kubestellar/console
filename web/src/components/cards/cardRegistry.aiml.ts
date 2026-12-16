@@ -46,6 +46,7 @@ const LLMdStackMonitor = safeLazy(() => _workloadMonitorBundle, 'LLMdStackMonito
 const LatencyBreakdown = safeLazy(() => _llmdBenchBundle, 'LatencyBreakdown')
 const MLJobs = safeLazy(() => _workloadDetectionBundle, 'MLJobs')
 const MLNotebooks = safeLazy(() => _workloadDetectionBundle, 'MLNotebooks')
+const AgenticDetectionRuns = safeLazy(() => import('./AgenticDetectionRuns'), 'AgenticDetectionRuns')
 const ModelEndpointHealthCard = safeLazy(() => _llmdMonitorBundle, 'ModelEndpointHealthCard')
 const NightlyE2EStatus = safeLazy(() => _llmdBenchBundle, 'NightlyE2EStatus')
 const PDDisaggregation = safeLazy(() => _llmdMonitorBundle, 'PDDisaggregation')
@@ -122,6 +123,7 @@ const components: Record<string, CardComponent> = {
   llmd_stack_monitor: LLMdStackMonitor,
   ml_jobs: MLJobs,
   ml_notebooks: MLNotebooks,
+  agentic_detection_runs: AgenticDetectionRuns,
   model_endpoint_health: ModelEndpointHealthCard,
   nightly_e2e_status: NightlyE2EStatus,
   pareto_frontier: ParetoFrontier,
@@ -162,6 +164,7 @@ export const aimlCardRegistry: CardRegistryDomain = {
     'ml_notebooks',
   ]),
   liveDataCards: new Set([
+    'agentic_detection_runs',
     'epp_health',
     'kagent_agent_discovery',
     'kagent_agent_fleet',
@@ -226,6 +229,7 @@ export const aimlCardRegistry: CardRegistryDomain = {
     llmd_stack_monitor: () => import('./workload-monitor'),
     ml_jobs: () => import('./workload-detection'),
     ml_notebooks: () => import('./workload-detection'),
+    agentic_detection_runs: () => import('./AgenticDetectionRuns'),
     model_endpoint_health: () => import('./llmd/monitor'),
     nightly_e2e_status: () => import('./llmd/bench'),
     pareto_frontier: () => import('./llmd/bench'),
@@ -239,6 +243,7 @@ export const aimlCardRegistry: CardRegistryDomain = {
     throughput_comparison: () => import('./llmd/bench'),
   },
   defaultWidths: {
+    agentic_detection_runs: 6,
     benchmark_hero: 12,
     console_ai_health_check: 6,
     console_ai_issues: 6,

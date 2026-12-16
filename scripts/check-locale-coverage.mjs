@@ -71,7 +71,16 @@ const LOCALES_DIR = join(REPO_ROOT, 'web', 'src', 'locales')
 //   - the English reference shrinking lowers `missing` without
 //     touching any locale's present count, so it cannot loosen the
 //     ratchet either.
-const LOCALE_COVERAGE_FLOOR = 5266
+// 2026-12-16: 5266 -> 5260. The card id-map drift gate (see
+// web/src/components/cards/__tests__/cardIdMapsDrift.test.ts) removed six
+// dead card-id rows (helm_releases, namespace_analysis, rbac_overview in
+// titles + descriptions) from the English reference AND from every locale
+// in the same change - they named cards that exist in no registry, so the
+// translations were unreachable. Present drops by exactly those six keys
+// in every locale; the floor follows so the ratchet keeps its zero-headroom
+// shape (floor = measured present) instead of failing on deliberate
+// dead-key removal.
+const LOCALE_COVERAGE_FLOOR = 5260
 
 // How many missing keys --verbose lists per locale group.
 const MISSING_LIST_CAP = 12

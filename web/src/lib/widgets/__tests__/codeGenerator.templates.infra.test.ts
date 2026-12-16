@@ -26,7 +26,7 @@ const INFRA_CARD_TYPES = [
   'operator_status',
   'opencost_overview',
   'active_alerts',
-  'helm_releases',
+  'helm_release_status',
   'provider_health',
 ] as const
 
@@ -156,8 +156,8 @@ describe('generateInfraCardRender', () => {
     })
   })
 
-  describe('helm_releases case', () => {
-    const code = generateInfraCardRender('helm_releases', helpers) as string
+  describe('helm_release_status case', () => {
+    const code = generateInfraCardRender('helm_release_status', helpers) as string
     it('counts deployed releases using status field', () => {
       expect(code).toContain('Helm Releases')
       expect(code).toContain("r.status === 'deployed'")
@@ -204,7 +204,7 @@ describe('generateInfraCardRender', () => {
         issueButton: '<<ISSUE>>',
         title: 'unused',
       }
-      const code = generateInfraCardRender('helm_releases', custom) as string
+      const code = generateInfraCardRender('helm_release_status', custom) as string
       expect(code).toContain('<<PARSE>>')
       expect(code).toContain('<<OPEN>>')
       expect(code).toContain('<<CLOSE>>')

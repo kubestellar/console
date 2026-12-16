@@ -33,7 +33,7 @@ const CARD_PREVIEW_A_TYPES = [
   'nightly_e2e_status',
   'security_issues',
   'active_alerts',
-  'helm_releases',
+  'helm_release_status',
   'top_pods',
   'event_summary',
   'warning_events',

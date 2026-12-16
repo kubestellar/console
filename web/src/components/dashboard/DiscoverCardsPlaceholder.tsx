@@ -30,7 +30,7 @@ const DISCOVERABLE_CARDS: DiscoverableCard[] = [
   { type: 'node_status', descriptionKey: 'dashboard.discover.cards.nodeStatus', defaultDescription: 'Node health and capacity' },
   { type: 'security_issues', descriptionKey: 'dashboard.discover.cards.securityIssues', defaultDescription: 'Security audit findings' },
   { type: 'nightly_e2e_status', descriptionKey: 'dashboard.discover.cards.nightlyE2EStatus', defaultDescription: 'Nightly test results' },
-  { type: 'helm_releases', descriptionKey: 'dashboard.discover.cards.helmReleases', defaultDescription: 'Helm release status' },
+  { type: 'helm_release_status', descriptionKey: 'dashboard.discover.cards.helmReleases', defaultDescription: 'Helm release status' },
   { type: 'namespace_overview', descriptionKey: 'dashboard.discover.cards.namespaceOverview', defaultDescription: 'Namespace resource usage' },
   { type: 'workload_deployment', descriptionKey: 'dashboard.discover.cards.workloadDeployment', defaultDescription: 'Multi-cluster deployments' },
   { type: 'cost_overview', descriptionKey: 'dashboard.discover.cards.costOverview', defaultDescription: 'Resource cost breakdown' },
