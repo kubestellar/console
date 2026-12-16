@@ -32,6 +32,9 @@ func TestSnapshot_ToAPI(t *testing.T) {
 	r := NewReconciler(testRegistry())
 	cfg := declaration("console", 4, specWithStorageOverride())
 	snapshot := r.Reconcile(cfg, nil, nil, reconcileNow).Snapshot
+	if snapshot == nil {
+		t.Fatal("expected a snapshot")
+	}
 
 	api := snapshot.ToAPI()
 	if !api.Active {
@@ -88,6 +91,9 @@ func TestReconcile_ResolvesStorageKeys(t *testing.T) {
 	r := NewReconciler(testRegistry())
 	cfg := declaration("console", 1, specWithStorageOverride())
 	snapshot := r.Reconcile(cfg, nil, nil, reconcileNow).Snapshot
+	if snapshot == nil {
+		t.Fatal("expected a snapshot")
+	}
 
 	if snapshot.Dashboards["gitops"].StorageKey != "kubestellar-unified-gitops-dashboard-v2" {
 		t.Errorf("gitops storageKey=%q, want the registry key", snapshot.Dashboards["gitops"].StorageKey)

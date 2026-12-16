@@ -127,10 +127,16 @@ func TestStore_ServesClones(t *testing.T) {
 	store.Set(r.Reconcile(cfg, nil, nil, reconcileNow).Snapshot)
 
 	got := store.Snapshot()
+	if got == nil {
+		t.Fatal("snapshot must not be nil after Set")
+	}
 	got.Dashboards["gitops"].Cards[0].CardType = "tampered"
 	got.Dashboards["injected"] = SnapshotDashboard{}
 
 	again := store.Snapshot()
+	if again == nil {
+		t.Fatal("snapshot must not be nil after Set")
+	}
 	if _, ok := again.Dashboards["injected"]; ok {
 		t.Error("consumer mutation leaked into the store snapshot")
 	}
