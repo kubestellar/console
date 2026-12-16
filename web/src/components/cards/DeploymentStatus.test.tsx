@@ -80,7 +80,7 @@ vi.mock('../../lib/cards/cardHooks', () => ({
   },
 }))
 
-vi.mock('../../hooks/useCachedData', () => ({
+vi.mock('../../hooks/useCachedData/coreResourceHooks', () => ({
   useCachedDeployments: () => ({
     deployments: [],
     isLoading: false,

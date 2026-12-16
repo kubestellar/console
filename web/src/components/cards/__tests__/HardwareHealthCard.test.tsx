@@ -63,8 +63,8 @@ const mockUseCardLoadingState = vi.fn()
 const mockDrillToNode = vi.fn()
 const mockRetryFetch = vi.fn<() => Promise<void>>()
 
-vi.mock('../../../hooks/useCachedData', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../hooks/useCachedData')>()),
+vi.mock('../../../hooks/useCachedGPU', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../hooks/useCachedGPU')>()),
   useCachedHardwareHealth: () => mockUseCachedHardwareHealth(),
 }))
 

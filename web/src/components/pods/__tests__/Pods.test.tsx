@@ -75,7 +75,7 @@ vi.mock('../../../hooks/useMCP', () => ({
 // Mutable pod issues list for per-test control
 let mockPodIssues: unknown[] = []
 
-vi.mock('../../../hooks/useCachedData', () => ({
+vi.mock('../../../hooks/useCachedData/coreIssueHooks', () => ({
   useCachedPodIssues: () => ({
     issues: mockPodIssues,
     isLoading: false,

@@ -18,7 +18,7 @@ vi.mock('../demoMode', () => ({
   isDemoMode: () => mockIsDemoMode(),
 }))
 
-vi.mock('../../hooks/useCachedData', () => ({
+vi.mock('../../hooks/useCachedData/fetchers', () => ({
   coreFetchers: {
     pods: vi.fn().mockResolvedValue([]),
     podIssues: vi.fn().mockResolvedValue([]),
@@ -29,6 +29,9 @@ vi.mock('../../hooks/useCachedData', () => ({
     workloads: vi.fn().mockResolvedValue([]),
     securityIssues: vi.fn().mockResolvedValue([]),
   },
+}))
+
+vi.mock('../../hooks/useCachedData/specialtyFetchers', () => ({
   specialtyFetchers: {
     prowJobs: vi.fn().mockResolvedValue([]),
     llmdServers: vi.fn().mockResolvedValue([]),

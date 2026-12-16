@@ -42,7 +42,7 @@ vi.mock('../../hooks/useMCP', () => ({
   }),
 }))
 
-vi.mock('../../hooks/useCachedData', () => ({
+vi.mock('../../hooks/useCachedData/corePodHooks', () => ({
   useCachedEvents: () => ({
     // lastRefresh: null → no lastUpdated timestamp available in test environment
     events: [], isLoading: false, isRefreshing: false, error: mockLogsError, lastRefresh: null, refetch: vi.fn(),

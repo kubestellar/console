@@ -19,6 +19,13 @@
  * seams now read a keys-only module (config/cards/cardTypeKeys) and a 19-entry
  * config map (components/cards/unifiedEntryConfigs) instead of the barrel.
  *
+ * A fourth leak class: the hooks/useCachedData barrel re-exports ~40 useCached*
+ * hooks (with their lib/demo generators), and the eager main-dashboard cards,
+ * useUniversalStats, useNamespaceResources and prefetchDashboard imported it
+ * statically, pulling all of them into app-routes. Those seams now import the
+ * defining modules directly (useCachedGPU, useCachedK8sResources, the
+ * useCachedData/core* implementation modules, useCachedData/fetchers).
+ *
  * This test walks the REAL static import graph from the entry files and fails
  * if any eagerly-reachable module imports one of those families or the
  * config/cards barrel, so a future eager import that reintroduces a leak
@@ -52,6 +59,7 @@ const FORBIDDEN_EAGER_FILES = [
   'config/dashboards/index.ts',
   'components/widgets/WidgetExportModal.tsx',
   'lib/widgets/codeGenerator.ts',
+  'hooks/useCachedData.ts',
 ]
 
 const MODULE_EXTENSIONS = ['.tsx', '.ts', '/index.tsx', '/index.ts']
@@ -213,5 +221,35 @@ describe('entry-chunk eager import graph', () => {
     const feedbackBarrel = readFileSync(
       join(SRC_ROOT, 'components', 'feedback', 'index.ts'), 'utf-8')
     expect(feedbackBarrel).not.toContain("from './FeatureRequestModal'")
+  })
+
+  it('pins the direct-import seams that keep the useCachedData barrel out of the entry chunk', () => {
+    // The eager call sites whose barrel imports carried ~40 useCached* hooks
+    // and the lib/demo generators into app-routes (issue #25883). Each now
+    // imports the defining module instead of the re-exporting barrel.
+    const expectSeam = (relPath: string, forbidden: string, required: string) => {
+      const source = readFileSync(join(SRC_ROOT, ...relPath.split('/')), 'utf-8')
+      expect(source, `${relPath} must not import the useCachedData barrel`).not.toContain(forbidden)
+      expect(source, `${relPath} must import the defining module`).toContain(required)
+    }
+
+    expectSeam('components/cards/ClusterHealth.tsx',
+      "from '../../hooks/useCachedData'", "from '../../hooks/useCachedGPU'")
+    expectSeam('components/cards/ResourceUsage.tsx',
+      "from '../../hooks/useCachedData'", "from '../../hooks/useCachedGPU'")
+    expectSeam('components/cards/useHardwareHealthCard.ts',
+      "from '../../hooks/useCachedData'", "from '../../hooks/useCachedGPU'")
+    expectSeam('components/cards/DeploymentStatus.tsx',
+      "from '../../hooks/useCachedData'", "from '../../hooks/useCachedData/coreResourceHooks'")
+    expectSeam('components/cards/EventStream.tsx',
+      "from '../../hooks/useCachedData'", "from '../../hooks/useCachedData/corePodHooks'")
+    expectSeam('components/cards/PodIssues.tsx',
+      "from '../../hooks/useCachedData'", "from '../../hooks/useCachedData/coreIssueHooks'")
+    expectSeam('components/clusters/components/useNamespaceResources.ts',
+      "from '../../../hooks/useCachedData'", "from '../../../hooks/useCachedK8sResources'")
+    expectSeam('hooks/useUniversalStats.ts',
+      "from './useCachedData'", "from './useCachedGPU'")
+    expectSeam('lib/prefetchDashboard.ts',
+      "from '../hooks/useCachedData'", "from '../hooks/useCachedData/fetchers'")
   })
 })

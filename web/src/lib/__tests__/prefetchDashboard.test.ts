@@ -28,7 +28,7 @@ vi.mock('../cache', () => ({
   prefetchCache: vi.fn().mockResolvedValue(undefined),
 }))
 
-vi.mock('../../hooks/useCachedData', () => ({
+vi.mock('../../hooks/useCachedData/fetchers', () => ({
   coreFetchers: {
     podIssues: vi.fn(),
     pods: vi.fn(),

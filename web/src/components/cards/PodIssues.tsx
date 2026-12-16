@@ -1,5 +1,5 @@
 import { MemoryStick, ImageOff, Clock, RefreshCw, CheckCircle, AlertTriangle } from 'lucide-react'
-import { useCachedPodIssues } from '../../hooks/useCachedData'
+import { useCachedPodIssues } from '../../hooks/useCachedData/coreIssueHooks'
 import { useClusters, type PodIssue } from '../../hooks/useMCP'
 import { useDrillDownActions } from '../../hooks/useDrillDown'
 import { ClusterBadge } from '../ui/ClusterBadge'

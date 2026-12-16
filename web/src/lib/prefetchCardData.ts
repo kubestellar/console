@@ -12,7 +12,8 @@
  */
 
 import { prefetchCache } from './cache'
-import { coreFetchers, specialtyFetchers } from '../hooks/useCachedData'
+import { coreFetchers } from '../hooks/useCachedData/fetchers'
+import { specialtyFetchers } from '../hooks/useCachedData/specialtyFetchers'
 import { isDemoMode } from './demoMode'
 
 /** Delay before starting core data prefetch (after priority tier) */

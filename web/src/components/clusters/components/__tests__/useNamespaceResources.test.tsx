@@ -72,7 +72,7 @@ vi.mock('../../../../hooks/useMCP', () => ({
   useServiceAccounts: () => ({ serviceAccounts: [], isLoading: false }),
 }))
 
-vi.mock('../../../../hooks/useCachedData', () => ({
+vi.mock('../../../../hooks/useCachedK8sResources', () => ({
   useCachedPVCs: () => ({ pvcs: [], isLoading: false }),
 }))
 

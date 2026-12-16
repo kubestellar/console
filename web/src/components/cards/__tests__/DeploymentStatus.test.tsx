@@ -20,7 +20,7 @@ vi.mock('../../../hooks/useDrillDown', () => ({
 }))
 
 const mockUseCachedDeployments = vi.fn()
-vi.mock('../../../hooks/useCachedData', () => ({
+vi.mock('../../../hooks/useCachedData/coreResourceHooks', () => ({
   useCachedDeployments: () => mockUseCachedDeployments(),
 }))
 
