@@ -1,0 +1,171 @@
+{
+  "version": "kc-mission-v1",
+  "name": "platform-docker-desktop-k8s",
+  "missionClass": "install",
+  "author": "KubeStellar Bot",
+  "authorGithub": "kubestellar",
+  "mission": {
+    "title": "Install and Configure Docker Desktop Kubernetes",
+    "description": "Docker Desktop for Mac provides an integrated Docker experience on macOS, including a local Kubernetes cluster. It is ideal for developers looking to build and test applications in a Kubernetes environment without the overhead of managing a full cluster. However, it may not be suitable for production workloads due to resource constraints and performance limitations.",
+    "type": "deploy",
+    "status": "completed",
+    "estimatedMinutes": 15,
+    "steps": [
+      {
+        "title": "Download Docker Desktop",
+        "description": "This step installs Docker Desktop, which includes Kubernetes support.\n\n```bash\n\nopen https://store.docker.com/editions/community/docker-ce-desktop-mac\n\n```\n\n> Download the latest version of Docker Desktop for Mac.",
+        "commands": [
+          "open https://store.docker.com/editions/community/docker-ce-desktop-mac"
+        ]
+      },
+      {
+        "title": "Install Docker Desktop",
+        "description": "Run the downloaded installer to set up Docker Desktop on your Mac.\n\n```bash\n\nopen ~/Downloads/Docker.dmg\n\ndrag Docker to Applications\n\nopen /Applications/Docker.app\n\n```\n\n> Replace with the actual downloaded file name if different.\n> This installs Docker Desktop.\n> Launch Docker Desktop.",
+        "commands": [
+          "open ~/Downloads/Docker.dmg",
+          "drag Docker to Applications",
+          "open /Applications/Docker.app"
+        ]
+      },
+      {
+        "title": "Enable Kubernetes",
+        "description": "This step configures Docker Desktop to enable Kubernetes support.\n\n```bash\n\nopen -a Docker\n\nsleep 10 && osascript -e 'tell application \"System Events\" to tell process \"Docker\" to click menu item \"Preferences…\" of menu \"Docker\"'\n\nosascript -e 'tell application \"System Events\" to tell process \"Docker\" to click checkbox \"Enable Kubernetes\"'\n\nosascript -e 'tell application \"System Events\" to tell process \"Docker\" to click button \"Apply & Restart\"'\n\n```\n\n> Open Docker Desktop.\n> Wait for Docker to start and open Preferences.\n> Enable Kubernetes in the settings.\n> Apply the changes and restart Docker.",
+        "commands": [
+          "open -a Docker",
+          "sleep 10 && osascript -e 'tell application \"System Events\" to tell process \"Docker\" to click menu item \"Preferences…\" of menu \"Docker\"'",
+          "osascript -e 'tell application \"System Events\" to tell process \"Docker\" to click checkbox \"Enable Kubernetes\"'",
+          "osascript -e 'tell application \"System Events\" to tell process \"Docker\" to click button \"Apply & Restart\"'"
+        ]
+      },
+      {
+        "title": "Verify Kubernetes Installation",
+        "description": "Check if Kubernetes is running correctly on Docker Desktop.\n\n```bash\n\nkubectl get nodes\n\n```\n\n> This command should show the Kubernetes node(s) in a Ready state.",
+        "commands": [
+          "kubectl get nodes"
+        ]
+      }
+    ],
+    "uninstall": [
+      {
+        "title": "Uninstall Docker Desktop",
+        "description": "This step removes Docker Desktop and all associated Kubernetes resources. Data loss may occur.\n\n```bash\n\nopen /Applications\n\nrm -rf Docker.app\n\nrm -rf ~/Library/Containers/com.docker.docker\n\n```\n\n> Navigate to Applications.\n> Remove Docker Desktop application.\n> Remove Docker data and settings.",
+        "commands": [
+          "open /Applications",
+          "rm -rf Docker.app",
+          "rm -rf ~/Library/Containers/com.docker.docker"
+        ]
+      }
+    ],
+    "upgrade": [
+      {
+        "title": "Upgrade Docker Desktop",
+        "description": "Backup your Docker settings, perform the upgrade, and verify the installation.\n\n```bash\n\ncp -r ~/Library/Containers/com.docker.docker ~/Library/Containers/com.docker.docker.bak\n\nopen https://store.docker.com/editions/community/docker-ce-desktop-mac\n\nopen ~/Downloads/Docker.dmg\n\ndrag Docker to Applications\n\nopen /Applications/Docker.app\n\nkubectl get nodes\n\n```\n\n> Backup Docker settings.\n> Download the latest version of Docker Desktop.\n> Open the downloaded installer.\n> Replace the existing Docker application.\n> Launch the upgraded Docker Desktop.\n> Verify that Kubernetes is still running.",
+        "commands": [
+          "cp -r ~/Library/Containers/com.docker.docker ~/Library/Containers/com.docker.docker.bak",
+          "open https://store.docker.com/editions/community/docker-ce-desktop-mac",
+          "open ~/Downloads/Docker.dmg",
+          "drag Docker to Applications",
+          "open /Applications/Docker.app",
+          "kubectl get nodes"
+        ]
+      }
+    ],
+    "troubleshooting": [
+      {
+        "title": "Error: 'Kubernetes is not running'",
+        "description": "**Cause:** Docker Desktop may not have started Kubernetes properly.\n\n**Fix:**\nRestart Docker Desktop and ensure Kubernetes is enabled in settings."
+      },
+      {
+        "title": "kubectl get nodes returns 'No resources found'",
+        "description": "**Cause:** Kubernetes may not be initialized or running.\n\n**Fix:**\nCheck Docker Desktop settings to ensure Kubernetes is enabled and running."
+      },
+      {
+        "title": "Error: 'context deadline exceeded'",
+        "description": "**Cause:** Kubernetes may be taking too long to respond due to resource constraints.\n\n**Fix:**\nIncrease the allocated resources for Docker Desktop in the settings."
+      },
+      {
+        "title": "kubectl command fails with 'connection refused'",
+        "description": "**Cause:** Docker Desktop may not be running or Kubernetes is not initialized.\n\n**Fix:**\nEnsure Docker Desktop is running and Kubernetes is enabled."
+      }
+    ],
+    "versionNotes": [
+      {
+        "version": "4.32",
+        "changes": "Improved Kubernetes integration, added support for Kubernetes v1.30.",
+        "deprecations": "None.",
+        "migrationSteps": "No specific migration steps required for this version."
+      }
+    ],
+    "resolution": {
+      "summary": "You should see output from 'kubectl get nodes' showing at least one node in a Ready state.",
+      "codeSnippets": [
+        "open https://store.docker.com/editions/community/docker-ce-desktop-mac",
+        "open ~/Downloads/Docker.dmg",
+        "drag Docker to Applications",
+        "open /Applications/Docker.app",
+        "open -a Docker",
+        "sleep 10 && osascript -e 'tell application \"System Events\" to tell process \"Docker\" to click menu item \"Preferences…\" of menu \"Docker\"'",
+        "osascript -e 'tell application \"System Events\" to tell process \"Docker\" to click checkbox \"Enable Kubernetes\"'",
+        "osascript -e 'tell application \"System Events\" to tell process \"Docker\" to click button \"Apply & Restart\"'"
+      ]
+    }
+  },
+  "metadata": {
+    "tags": [
+      "installation",
+      "configuration",
+      "local",
+      "local-dev",
+      "docker"
+    ],
+    "platform": "docker-desktop-k8s",
+    "platformType": "local",
+    "platformProvider": "Docker",
+    "platformVersions": [
+      "4.30",
+      "4.31",
+      "4.32"
+    ],
+    "supportedK8sVersions": [
+      "1.29",
+      "1.30"
+    ],
+    "cncfProjects": [],
+    "targetResourceKinds": [
+      "Namespace",
+      "Deployment",
+      "Service"
+    ],
+    "difficulty": "beginner",
+    "issueTypes": [
+      "installation",
+      "configuration"
+    ],
+    "installMethods": [
+      "cli"
+    ],
+    "containerImages": [
+      "docker.io/library/nginx:latest"
+    ],
+    "sourceUrls": {
+      "docs": "https://docs.docker.com/desktop/kubernetes/",
+      "repo": "https://github.com/docker/for-mac"
+    },
+    "qualityScore": 93
+  },
+  "prerequisites": {
+    "kubernetes": ">=1.29",
+    "tools": [
+      "kubectl"
+    ],
+    "cloudCLI": "none",
+    "resources": "Minimum 4GB RAM, 2 vCPU recommended.",
+    "description": "Ensure your Mac meets the minimum resource requirements for Docker Desktop."
+  },
+  "security": {
+    "scannedAt": "2026-07-04T18:21:47.638Z",
+    "scannerVersion": "platform-install-gen-2.0.0",
+    "sanitized": true,
+    "findings": []
+  }
+}
