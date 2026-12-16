@@ -1,0 +1,1 @@
+Weekly releases now run the changelog pre-flight check (`check-release-changelog.sh`) before tagging, preventing the race where a fold PR merges after the scheduled Sunday tag is cut (issue #25805). Nightly releases remain exempt as their tags carry no CHANGELOG.md heading.
