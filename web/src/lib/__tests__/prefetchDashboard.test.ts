@@ -80,10 +80,14 @@ describe('prefetchDashboard', () => {
     vi.mocked(isDemoMode).mockReturnValue(false)
   })
 
-  it('prefetches cache data for known card types', () => {
+  it('prefetches cache data for known card types', async () => {
     prefetchDashboard('/security')
-    // security_issues is in CARD_DATA_PREFETCH
-    expect(prefetchCache).toHaveBeenCalled()
+    // security_issues is in CARD_DATA_PREFETCH; the dashboard config loads
+    // behind a dynamic import (#25928), so the cache prefetch lands in a
+    // microtask — wait for it instead of asserting synchronously.
+    await vi.waitFor(() => {
+      expect(prefetchCache).toHaveBeenCalled()
+    })
   })
 
   it('handles missing dashboard config gracefully', () => {

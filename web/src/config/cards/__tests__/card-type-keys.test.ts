@@ -36,7 +36,7 @@ describe('UNIFIED_CARD_TYPE_KEYS', () => {
     // (or any non-relative import) back into it, the eager graph regains the
     // registry. Read the source and pin its import surface to types only.
     const source = readFileSync(
-      join(resolve(dirname(__dirname), '..'), 'cardTypeKeys.ts'), 'utf-8')
+      join(__dirname, '..', 'cardTypeKeys.ts'), 'utf-8')
     const valueImports = source.match(/^import\s+(?!type)[^;]+from/gm) ?? []
     expect(valueImports, 'cardTypeKeys.ts must not import values (only types)').toEqual([])
   })

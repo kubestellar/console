@@ -1,0 +1,2 @@
+- Fixed the card-type-keys drift-guard test reading `cardTypeKeys.ts` one directory too high (deterministic ENOENT in the Coverage Suite).
+- Fixed the prefetchDashboard cache-prefetch test to await the dynamic dashboard-config import via `vi.waitFor` instead of asserting synchronously (#25928 moved that prefetch behind a lazy import).
