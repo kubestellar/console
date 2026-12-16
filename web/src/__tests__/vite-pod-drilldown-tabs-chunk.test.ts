@@ -24,7 +24,6 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
 
-const webRoot = resolve(__dirname, '..')
 const viteConfig = readFileSync(resolve(__dirname, '../../vite.config.ts'), 'utf-8')
 const barrel = readFileSync(
   resolve(__dirname, '../components/drilldown/views/pod-drilldown/index.ts'), 'utf-8')
