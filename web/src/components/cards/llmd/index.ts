@@ -7,23 +7,10 @@
  * via safeLazy() in cardRegistry files, so the circular dependency only manifests
  * during eager module resolution in tests. Tests that hit circular import issues
  * should mock this barrel or use jest.isolateModules / vi.mock to break the cycle.
+ *
+ * The registries load the two card families through their own entry modules
+ * (./monitor and ./bench) so each family's subtree forms its own async chunk
+ * (issue #25883); this barrel re-exports both for existing import paths.
  */
-
-export { LLMdFlow } from './LLMdFlow'
-export { KVCacheMonitor } from './KVCacheMonitor'
-export { EPPRouting } from './EPPRouting'
-export { EPPHealthCard } from './EPPHealthCard'
-export { ModelEndpointHealthCard } from './ModelEndpointHealthCard'
-export { PDDisaggregation } from './PDDisaggregation'
-export { LLMdAIInsights } from './LLMdAIInsights'
-export { LLMdConfigurator } from './LLMdConfigurator'
-
-// Benchmark dashboard cards
-export { NightlyE2EStatus } from './NightlyE2EStatus'
-export { BenchmarkHero } from './BenchmarkHero'
-export { ParetoFrontier } from './ParetoFrontier'
-export { HardwareLeaderboard } from './HardwareLeaderboard'
-export { LatencyBreakdown } from './LatencyBreakdown'
-export { ThroughputComparison } from './ThroughputComparison'
-export { PerformanceTimeline } from './PerformanceTimeline'
-export { ResourceUtilization } from './ResourceUtilization'
+export * from './monitor'
+export * from './bench'

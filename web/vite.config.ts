@@ -173,8 +173,14 @@ export default defineConfig(({ mode }) => ({
             // the benchmark dashboard. Both families import framer-motion, so the motion
             // modules become shared by two chunks and materialize as motion-vendor instead
             // of riding along with either family.
+            // The rules only take effect because the registries import the two family entry
+            // modules (llmd/monitor.ts and llmd/bench.ts) directly: while both registries
+            // dynamic-imported the single llmd/index.ts barrel, rolldown kept that barrel's
+            // whole static subtree in one async chunk (perf run 49717127223: 329 modules,
+            // 385 KB in cards-aiml-llmd) regardless of these rules.
             ['cards-aiml-llmd-monitor', [
-              '/src/components/cards/llmd/LLMdFlow', '/src/components/cards/llmd/KVCacheMonitor',
+              '/src/components/cards/llmd/monitor', '/src/components/cards/llmd/LLMdFlow',
+              '/src/components/cards/llmd/KVCacheMonitor',
               '/src/components/cards/llmd/EPPRouting', '/src/components/cards/llmd/EPPHealthCard',
               '/src/components/cards/llmd/ModelEndpointHealthCard', '/src/components/cards/llmd/PDDisaggregation',
               '/src/components/cards/llmd/LLMdAIInsights', '/src/components/cards/llmd/LLMdConfigurator',
@@ -182,7 +188,8 @@ export default defineConfig(({ mode }) => ({
               '/src/components/cards/llmd/epp-routing/',
             ]],
             ['cards-aiml-llmd-bench', [
-              '/src/components/cards/llmd/NightlyE2E', '/src/components/cards/llmd/nightlyE2E.constants',
+              '/src/components/cards/llmd/bench', '/src/components/cards/llmd/NightlyE2E',
+              '/src/components/cards/llmd/nightlyE2E.constants',
               '/src/components/cards/llmd/Benchmark', '/src/components/cards/llmd/ParetoFrontier',
               '/src/components/cards/llmd/useParetoFrontierChartOption', '/src/components/cards/llmd/HardwareLeaderboard',
               '/src/components/cards/llmd/LatencyBreakdown', '/src/components/cards/llmd/ThroughputComparison',

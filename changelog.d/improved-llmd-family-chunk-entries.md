@@ -1,0 +1,1 @@
+- Split the LLM-d cards' 385 KB async chunk in two: the card registries now load the monitoring family and the benchmark dashboard family through their own entry modules (`llmd/monitor.ts`, `llmd/bench.ts`) instead of one whole-folder barrel import, which had kept all 329 modules (263 of them framer-motion) in a single chunk regardless of the vite split rules.
