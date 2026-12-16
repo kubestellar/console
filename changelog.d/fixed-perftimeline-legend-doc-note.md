@@ -1,0 +1,1 @@
+- Fixed the Performance Timeline component doc, which still described the latency-tab legend as reversed after #25953 fixed it.

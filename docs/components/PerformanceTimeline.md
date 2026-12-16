@@ -29,7 +29,7 @@ Heatmap of benchmark performance by sequence length: input length (ISL) across, 
 
 ## Notes (Optional)
 - **Not a timeline**: despite the title, and the `performance_timeline` text in `cardDescriptions.ts`, the card has no time axis and no regression detection.
-- **The legend is reversed on the latency tabs**: it puts "Best" next to red and "Worst" next to green, but the cells use green for the best (lowest) latency. Trust the cell colors. The Throughput legend is correct.
+- **The legend matches the cells on every tab** (fixed in #25953): red is always the worst end and green the best, with "Low"/"High" on the Throughput tab and "Worst"/"Best" on the latency tabs. Before that fix the latency labels were swapped.
 - **Colors are relative**: they compare the cells on screen, so a small difference can still span green to red, and changing a filter can change a cell's color.
 - **Missing values count as 0**: a report without the selected metric is averaged in as 0.
 - **Tests**: `web/src/lib/llmd/__tests__/benchmarkDataUtils.test.ts` (report details) and `web/src/components/cards/llmd/__tests__/PerformanceTimeline.test.tsx`.
