@@ -38,11 +38,13 @@ describe('WidgetSettingsSection', () => {
     modalState.close.mockClear()
   })
 
-  it('renders the section and passes the closed state to the modal by default', () => {
+  it('renders the section and passes the closed state to the modal by default', async () => {
     render(<WidgetSettingsSection />)
 
     expect(screen.getByText('settings.widget.title')).toBeInTheDocument()
-    expect(screen.getByTestId('widget-export-modal')).toHaveAttribute('data-open', 'false')
+    // The widget-export modal is lazy-loaded (issue #25883), so its mock
+    // resolves asynchronously through the Suspense boundary.
+    expect(await screen.findByTestId('widget-export-modal')).toHaveAttribute('data-open', 'false')
   })
 
   it('opens the export modal when the button is clicked', () => {
@@ -53,11 +55,11 @@ describe('WidgetSettingsSection', () => {
     expect(modalState.open).toHaveBeenCalledTimes(1)
   })
 
-  it('passes the open state through to the export modal', () => {
+  it('passes the open state through to the export modal', async () => {
     modalState.isOpen = true
 
     render(<WidgetSettingsSection />)
 
-    expect(screen.getByTestId('widget-export-modal')).toHaveAttribute('data-open', 'true')
+    expect(await screen.findByTestId('widget-export-modal')).toHaveAttribute('data-open', 'true')
   })
 })

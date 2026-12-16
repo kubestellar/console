@@ -50,6 +50,8 @@ const FORBIDDEN_EAGER_FILES = [
   'config/cards/cardConfigRegistry.ts',
   'config/cards/cardConfigExports.ts',
   'config/dashboards/index.ts',
+  'components/widgets/WidgetExportModal.tsx',
+  'lib/widgets/codeGenerator.ts',
 ]
 
 const MODULE_EXTENSIONS = ['.tsx', '.ts', '/index.tsx', '/index.ts']
@@ -171,6 +173,30 @@ describe('entry-chunk eager import graph', () => {
       join(SRC_ROOT, 'components', 'layout', 'sidebar', 'SidebarNavItemRow.tsx'), 'utf-8')
     expect(sidebarRow).not.toContain("from '../../../config/dashboards/index'")
     expect(sidebarRow).toContain("from '../../../config/dashboards/dashboardCardCounts'")
+  })
+
+  it('pins the lazy seams that keep the widget-export modal out of the entry chunk', () => {
+    // DashboardModals is the only eagerly reachable importer of the widget
+    // export modal; its two sibling modals in the same file were already
+    // safeLazy, and the static WidgetExportModal import carried the modal's
+    // content tree plus lib/widgets' code-generator stack (~21 modules) into
+    // app-routes. The other two importers (DashboardCustomizer's widgets
+    // section, the settings widget section) sit in lazy chunks but their
+    // static imports kept the module pinned in the eager graph's reach.
+    const modals = readFileSync(
+      join(SRC_ROOT, 'components', 'dashboard', 'DashboardModals.tsx'), 'utf-8')
+    expect(modals).not.toContain("from '../widgets/WidgetExportModal'")
+    expect(modals).toContain("import('../widgets/WidgetExportModal')")
+
+    const customizer = readFileSync(
+      join(SRC_ROOT, 'components', 'dashboard', 'customizer', 'DashboardCustomizer.tsx'), 'utf-8')
+    expect(customizer).not.toContain("from '../../widgets/WidgetExportModal'")
+    expect(customizer).toContain("import('../../widgets/WidgetExportModal')")
+
+    const settings = readFileSync(
+      join(SRC_ROOT, 'components', 'settings', 'sections', 'WidgetSettingsSection.tsx'), 'utf-8')
+    expect(settings).not.toContain("from '../../widgets/WidgetExportModal'")
+    expect(settings).toContain("import('../../widgets/WidgetExportModal')")
   })
 
   it('defers PortalTooltip, WhatsNewModal and the feedback barrel modal behind dynamic imports', () => {
