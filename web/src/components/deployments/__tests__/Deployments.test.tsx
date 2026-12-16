@@ -21,6 +21,9 @@ vi.mock('../../../hooks/useMCP', () => ({
 
 vi.mock('../../../hooks/useCachedData/coreResourceHooks', () => ({
   useCachedDeployments: () => mockUseCachedDeployments(),
+}))
+
+vi.mock('../../../hooks/useCachedData/coreIssueHooks', () => ({
   useCachedDeploymentIssues: () => mockUseCachedDeploymentIssues(),
   useCachedPodIssues: () => mockUseCachedPodIssues(),
 }))
