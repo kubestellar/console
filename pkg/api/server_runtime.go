@@ -7,11 +7,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/kubestellar/console/pkg/api/gpuworker"
 	"github.com/kubestellar/console/pkg/api/handlers/auth"
 	"github.com/kubestellar/console/pkg/api/handlers/rewards"
 	"github.com/kubestellar/console/pkg/api/handlers/workloads"
-	"github.com/kubestellar/console/pkg/api/gpuworker"
 	"github.com/kubestellar/console/pkg/api/middleware"
+	"github.com/kubestellar/console/pkg/consoleconfig"
 	"github.com/kubestellar/console/pkg/k8s"
 )
 
@@ -40,6 +41,9 @@ type backgroundServices struct {
 	gpuUtilWorker    *gpuworker.Worker
 	workloadHandlers *workloads.WorkloadHandlers
 	rewardsHandler   *rewards.RewardsHandler
+	// consoleConfigController reconciles ConsoleConfiguration declarations
+	// into the cluster-defaults store (GitOps RFC Track 2, #25377).
+	consoleConfigController *consoleconfig.Controller
 }
 
 type quantumWorkloadCache struct {

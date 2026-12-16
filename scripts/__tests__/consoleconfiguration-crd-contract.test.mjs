@@ -1,6 +1,7 @@
 /**
  * Unit tests for the ConsoleConfiguration CRD schema and its contract
- * (GitOps Integration RFC Track 2 Phase 0, issue #25341).
+ * (GitOps Integration RFC Track 2 Phase 0, issue #25341; reconciler
+ * behavior cases from the Phase 2 implementation, issue #25377).
  *
  * The CRD is the declarative surface platform teams will manage with
  * Argo CD / Flux; its schema is the contract's structural half. These
@@ -20,6 +21,17 @@
  *      (required id+enabled, optional pinned).
  *   5. Every property in the schema has a type and every required field
  *      exists (structural-schema sanity, the walk kubectl would do).
+ *   6. Reconciler wiring (Phase 2, #25377): the embedded dashboard-id /
+ *      card-type registry matches the frontend registry (rule 3 resolves
+ *      against real ids), the reconciler's settings allowlist matches the
+ *      CRD's closed settings schema (rule 4 rejects everything else), the
+ *      status goes through the status subresource, and RBAC grants the
+ *      read verbs only (rule 5).
+ *
+ * The reconciler's behavioral rules (precedence, additive presets,
+ * reject-not-ignore, one-active-declaration) are enforced by the Go unit
+ * tests in pkg/consoleconfig/*_test.go; these cases pin the structural
+ * wiring those tests sit on.
  *
  * Runner: node:test, run from the repo root with
  *   node --test scripts/__tests__/consoleconfiguration-crd-contract.test.mjs
@@ -32,6 +44,8 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
+import { renderRegistry } from '../gen-consoleconfig-registry.mjs'
+
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = join(SCRIPT_DIR, '..', '..')
 const CRD_PATH = join(REPO_ROOT, 'deploy', 'crds', 'console.kubestellar.io_consoleconfigurations.yaml')
@@ -40,6 +54,24 @@ const CONTRACT_PATH = join(
   'docs',
   'plans',
   'GITOPS-TRACK2-CONSOLECONFIG-CONTRACT.md',
+)
+const REGISTRY_JSON_PATH = join(REPO_ROOT, 'pkg', 'consoleconfig', 'registry.json')
+const REGISTRY_GO_PATH = join(REPO_ROOT, 'pkg', 'consoleconfig', 'registry.go')
+const CONTROLLER_PATH = join(REPO_ROOT, 'pkg', 'consoleconfig', 'controller.go')
+const HELM_CLUSTERROLE_PATH = join(
+  REPO_ROOT,
+  'deploy',
+  'helm',
+  'kubestellar-console',
+  'templates',
+  'clusterrole.yaml',
+)
+const KUSTOMIZE_CLUSTERROLE_PATH = join(
+  REPO_ROOT,
+  'deploy',
+  'kustomize',
+  'base',
+  'clusterrole.yaml',
 )
 
 /** Minimal YAML subset parser for the CRD: enough for structural asserts
@@ -190,6 +222,81 @@ test('every required field named in the schema has a sibling property', () => {
     }
     for (const e of entries) {
       assert.ok(props.has(e), `required field '${e}' (line ${i + 1}) has no property at the same level`)
+    }
+  }
+})
+
+// ---------------------------------------------------------------------------
+// Reconciler wiring cases (Phase 2, #25377). The behavioral rules are pinned
+// by the Go unit tests; these cases pin the structural wiring: the registry
+// the reconciler resolves against, the allowlist it rejects with, where the
+// status goes, and what RBAC the Console's service account carries.
+// ---------------------------------------------------------------------------
+
+test('the embedded reconciler registry matches the frontend dashboard registry (rule 3 resolves real ids)', () => {
+  const committed = readFileSync(REGISTRY_JSON_PATH, 'utf8')
+  const regenerated = renderRegistry(join(REPO_ROOT, 'web', 'src', 'config', 'dashboards'))
+  assert.equal(
+    committed,
+    regenerated,
+    'pkg/consoleconfig/registry.json is stale — regenerate with: node scripts/gen-consoleconfig-registry.mjs',
+  )
+  const registry = JSON.parse(committed)
+  assert.ok(registry.dashboardIds.length > 0, 'registry carries dashboard ids')
+  assert.ok(registry.cardTypes.length > 0, 'registry carries card types')
+})
+
+test("the reconciler's settings allowlist matches the CRD's closed settings schema (rule 4 parity)", () => {
+  // Extract the allowlisted keys from the Go source.
+  const registryGo = readFileSync(REGISTRY_GO_PATH, 'utf8')
+  const allowlistMatch = /allowedSettingsKeys = map\[string\]struct\{\}\{([\s\S]*?)\n\}/.exec(registryGo)
+  assert.notEqual(allowlistMatch, null, 'allowedSettingsKeys map found in registry.go')
+  const allowlisted = [...allowlistMatch[1].matchAll(/"([^"]+)":/g)].map((m) => m[1])
+  assert.ok(allowlisted.length > 0, 'allowlist is populated')
+
+  // Extract the CRD's closed settings properties (same walk the closed-
+  // schema case above uses).
+  const settingsIdx = findLine(lines, 16, /^ {16}settings:$/)
+  const settingsBlock = block(lines, settingsIdx, 16)
+  const crdProperties = settingsBlock
+    .filter((l) => indentOf(l) === 20 && /^ {20}\w+:$/.test(l))
+    .map((l) => l.replace(/^ {20}/, '').replace(/:$/, ''))
+
+  assert.deepEqual(
+    [...allowlisted].sort(),
+    [...crdProperties].sort(),
+    'a settings key added to the CRD schema without updating the reconciler allowlist (or vice versa) breaks rule 4 parity',
+  )
+})
+
+test('the controller writes status through the status subresource, never the spec', () => {
+  const controller = readFileSync(CONTROLLER_PATH, 'utf8')
+  assert.match(controller, /UpdateStatus\(/, 'status is written via UpdateStatus')
+  assert.doesNotMatch(controller, /Update\(ctx, [^)]*, metav1\.UpdateOptions\{\}\)/, 'the controller must not issue spec updates')
+})
+
+test('RBAC grants the read verbs on consoleconfigurations, and only status-subresource writes (rule 5)', () => {
+  for (const rolePath of [HELM_CLUSTERROLE_PATH, KUSTOMIZE_CLUSTERROLE_PATH]) {
+    const role = readFileSync(rolePath, 'utf8')
+    // Slice the role into individual rule blocks and keep the ones that
+    // mention consoleconfigurations.
+    const rules = role.split('- apiGroups:').filter((s) => /consoleconfigurations/.test(s))
+    assert.ok(rules.length >= 2, `${rolePath}: consoleconfigurations rules present`)
+
+    const readRule = rules.find((r) => /^ {6}- consoleconfigurations$/m.test(r))
+    assert.ok(readRule, `${rolePath}: a rule lists the bare consoleconfigurations resource`)
+    assert.match(readRule, /verbs: \["get", "list", "watch"\]/, `${rolePath}: read verbs only on the resource`)
+
+    const statusRule = rules.find((r) => /^ {6}- consoleconfigurations\/status$/m.test(r))
+    assert.ok(statusRule, `${rolePath}: status subresource rule present (rule 6 audit trail)`)
+    assert.match(statusRule, /verbs: \["update"\]/, `${rolePath}: the status rule carries update only`)
+
+    for (const rule of rules) {
+      const verbs = rule.match(/verbs: \[([^\]]*)\]/)?.[1] ?? ''
+      assert.ok(
+        !/\b(create|delete|patch)\b/.test(verbs),
+        `${rolePath}: no create/delete/patch on consoleconfigurations (the Console observes, it does not author)`,
+      )
     }
   }
 })

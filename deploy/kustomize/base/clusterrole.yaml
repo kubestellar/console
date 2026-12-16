@@ -131,6 +131,20 @@ rules:
       - workloaddeployments/status
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
 
+  # ConsoleConfiguration - read-only observation (GitOps RFC Track 2, #25377).
+  # The Console observes declarations; it does not author them - the read
+  # verbs only, per the reconciliation contract's rule 5. The status-subresource
+  # update exists because rule 6 makes status the audit trail
+  # (phase/rejectedFields); it cannot mutate spec.
+  - apiGroups: ["console.kubestellar.io"]
+    resources:
+      - consoleconfigurations
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["console.kubestellar.io"]
+    resources:
+      - consoleconfigurations/status
+    verbs: ["update"]
+
   # Gateway API - read-only
   - apiGroups: ["gateway.networking.k8s.io"]
     resources:
