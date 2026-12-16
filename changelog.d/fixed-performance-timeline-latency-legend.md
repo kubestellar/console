@@ -1,0 +1,1 @@
+- Fixed the Performance Timeline heatmap legend on the latency tabs, which put "Best" next to red and "Worst" next to green while the cells use green for the best value.

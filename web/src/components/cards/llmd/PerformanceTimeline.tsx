@@ -247,15 +247,15 @@ export function PerformanceTimeline() {
         )}
       </div>
 
-      {/* Color scale legend */}
+      {/* Color scale legend: red is always the worst end, green the best */}
       <div className="flex items-center justify-center gap-2 mt-2 text-2xs text-muted-foreground">
-        <span>{modeInfo.higherBetter ? 'Low' : 'Best'}</span>
+        <span>{modeInfo.higherBetter ? 'Low' : 'Worst'}</span>
         <div className="flex h-2 rounded overflow-hidden">
           <div className="w-8 bg-red-500/50" />
           <div className="w-8 bg-yellow-500/50" />
           <div className="w-8 bg-green-500/50" />
         </div>
-        <span>{modeInfo.higherBetter ? 'High' : 'Worst'}</span>
+        <span>{modeInfo.higherBetter ? 'High' : 'Best'}</span>
       </div>
     </div>
   )
