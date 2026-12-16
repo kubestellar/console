@@ -1,6 +1,7 @@
 import { emitError, send, setAnalyticsUserProperties } from '../analytics-core'
 import { getDeploymentType } from '../analytics-session'
 import { isDemoMode } from '../demoMode'
+import { safeGet, safeSet } from '../../lib/safeLocalStorage'
 
 // ── Auth ───────────────────────────────────────────────────────
 
@@ -60,14 +61,36 @@ export function emitSessionRefreshFailure(reason: string) {
 const SESSION_START_KEY = '_ksc_session_start_sent'
 const DEV_SESSION_KEY = 'ksc-dev-session-sent'
 
+/**
+ * Best-effort sessionStorage read for the session-start sentinel.
+ * sessionStorage throws in private browsing modes / sandboxed iframes /
+ * strict site-data settings (#25968) — a denied read reads as unset (null),
+ * which the sentinel logic already treats as not-yet-sent.
+ */
+function safeSessionGet(key: string): string | null {
+  try {
+    return sessionStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function safeSessionSet(key: string, value: string): void {
+  try {
+    sessionStorage.setItem(key, value)
+  } catch {
+    /* storage denied / quota exceeded — best-effort write */
+  }
+}
+
 export function emitSessionContext(installMethod: string, updateChannel: string) {
   setAnalyticsUserProperties({
     install_method: installMethod,
     update_channel: updateChannel,
   })
 
-  if (sessionStorage.getItem(SESSION_START_KEY)) return
-  sessionStorage.setItem(SESSION_START_KEY, '1')
+  if (safeSessionGet(SESSION_START_KEY)) return
+  safeSessionSet(SESSION_START_KEY, '1')
 
   send('ksc_session_start', {
     install_method: installMethod,
@@ -76,10 +99,10 @@ export function emitSessionContext(installMethod: string, updateChannel: string)
 }
 
 export function emitDeveloperSession() {
-  if (localStorage.getItem(DEV_SESSION_KEY)) return
+  if (safeGet(DEV_SESSION_KEY)) return
   const dep = getDeploymentType()
   if (dep !== 'localhost') return
-  if (isDemoMode() && !localStorage.getItem('ksc-token')) return
-  localStorage.setItem(DEV_SESSION_KEY, '1')
+  if (isDemoMode() && !safeGet('ksc-token')) return
+  safeSet(DEV_SESSION_KEY, '1')
   send('ksc_developer_session', { deployment_type: dep })
 }

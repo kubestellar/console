@@ -89,6 +89,18 @@ describe('analytics-consent', () => {
       }
     })
 
+    it('does not throw when localStorage.removeItem is denied (#25968)', () => {
+      const originalRemoveItem = Storage.prototype.removeItem
+      Storage.prototype.removeItem = vi.fn(() => { throw new Error('SecurityError') })
+      try {
+        // The opt-out path clears the cid/sid/sc/last keys with
+        // removeItem — a storage-denying context must not throw here.
+        setAnalyticsOptOut(true)
+      } finally {
+        Storage.prototype.removeItem = originalRemoveItem
+      }
+    })
+
     it('does not clear session/client-id storage keys when opting in', () => {
       localStorage.setItem(CID_KEY, 'cid-1')
       localStorage.setItem(SID_KEY, 'sid-1')

@@ -311,3 +311,26 @@ describe('addCategoryTokens', () => {
     expect(() => addCategoryTokens(50)).not.toThrow()
   })
 })
+
+// ── Module-scope init under storage denial (#25968) ─────────────
+
+describe('module init under storage denial', () => {
+  it('module evaluation does not throw when localStorage.getItem is denied (#25968)', async () => {
+    // The module-scope init block used to call localStorage.getItem
+    // (PERIOD_KEY) outside any guard, so a storage-denying context
+    // (private mode / sandboxed iframe / strict site-data settings) threw
+    // during module evaluation — before root.render — and bricked the app.
+    // Re-evaluate the module with Storage.prototype.getItem throwing.
+    const originalGetItem = Storage.prototype.getItem
+    Storage.prototype.getItem = vi.fn(() => { throw new Error('SecurityError') })
+    try {
+      vi.resetModules()
+      // Must resolve (not throw) — a denied read falls through to the
+      // current period / default settings.
+      await expect(import('../useTokenUsage?fresh=storage-denied')).resolves.toBeDefined()
+    } finally {
+      Storage.prototype.getItem = originalGetItem
+      vi.resetModules()
+    }
+  })
+})

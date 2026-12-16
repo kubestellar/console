@@ -9,6 +9,7 @@
 import { STORAGE_KEY_ANALYTICS_OPT_OUT, STORAGE_KEY_ANONYMOUS_USER_ID } from './constants'
 import type { UtmParams } from './analytics-types'
 import { MS_PER_MINUTE } from './constants/time'
+import { safeGet, safeSet } from './safeLocalStorage'
 
 // ── Storage keys ───────────────────────────────────────────────────
 
@@ -52,7 +53,9 @@ export function isAutomatedEnvironment(): boolean {
 // ── Opt-out ────────────────────────────────────────────────────────
 
 export function isOptedOut(): boolean {
-  return localStorage.getItem(STORAGE_KEY_ANALYTICS_OPT_OUT) === 'true'
+  // safeGet returns null when storage access is denied (private mode,
+  // sandboxed iframe, strict site-data settings) — same as an unset key.
+  return safeGet(STORAGE_KEY_ANALYTICS_OPT_OUT) === 'true'
 }
 
 // ── Deployment type ────────────────────────────────────────────────
@@ -81,28 +84,28 @@ export function rand(): string {
 // ── Client & Session Management ────────────────────────────────────
 
 export function getClientId(): string {
-  let cid = localStorage.getItem(CID_KEY)
+  let cid = safeGet(CID_KEY)
   if (!cid) {
     cid = `${rand()}.${Math.floor(Date.now() / 1000)}`
-    localStorage.setItem(CID_KEY, cid)
+    safeSet(CID_KEY, cid)
   }
   return cid
 }
 
 export function getSession(): { sid: string; sc: number; isNew: boolean } {
   const now = Date.now()
-  const lastActivity = Number(localStorage.getItem(LAST_KEY) || '0')
-  let sid = localStorage.getItem(SID_KEY) || ''
-  let sc = Number(localStorage.getItem(SC_KEY) || '0')
+  const lastActivity = Number(safeGet(LAST_KEY) || '0')
+  let sid = safeGet(SID_KEY) || ''
+  let sc = Number(safeGet(SC_KEY) || '0')
   const expired = !sid || (now - lastActivity > ANALYTICS_SESSION_MAX_AGE_MS)
 
   if (expired) {
     sid = Math.floor(now / 1000).toString()
     sc += 1
-    localStorage.setItem(SID_KEY, sid)
-    localStorage.setItem(SC_KEY, String(sc))
+    safeSet(SID_KEY, sid)
+    safeSet(SC_KEY, String(sc))
   }
-  localStorage.setItem(LAST_KEY, String(now))
+  safeSet(LAST_KEY, String(now))
   return { sid, sc, isNew: expired }
 }
 
@@ -139,10 +142,10 @@ export async function hashUserId(uid: string): Promise<string> {
  * identified and anonymous sessions causes GA4 to delete data.
  */
 export function getOrCreateAnonymousId(): string {
-  let anonId = localStorage.getItem(STORAGE_KEY_ANONYMOUS_USER_ID)
+  let anonId = safeGet(STORAGE_KEY_ANONYMOUS_USER_ID)
   if (!anonId) {
     anonId = crypto.randomUUID()
-    localStorage.setItem(STORAGE_KEY_ANONYMOUS_USER_ID, anonId)
+    safeSet(STORAGE_KEY_ANONYMOUS_USER_ID, anonId)
   }
   return anonId
 }
@@ -320,6 +323,30 @@ export function getUtmParams(): UtmParams {
   return { ...utmParams }
 }
 
+/** sessionStorage key for captured UTM params */
+const UTM_STORAGE_KEY = '_ksc_utm'
+
+/**
+ * Best-effort sessionStorage access for UTM params. sessionStorage throws
+ * in private browsing modes / sandboxed iframes / strict site-data settings
+ * (#25968) — a denied write is dropped, a denied read reads as unset (null).
+ */
+function safeSessionGet(key: string): string | null {
+  try {
+    return sessionStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function safeSessionSet(key: string, value: string): void {
+  try {
+    sessionStorage.setItem(key, value)
+  } catch {
+    /* storage denied / quota exceeded — best-effort write */
+  }
+}
+
 /**
  * Internal: populate utmParams from URL search params or sessionStorage.
  * Returns captured params so the caller (analytics-core) can fire the event.
@@ -334,10 +361,10 @@ export function _loadUtmParams(): UtmParams | null {
     if (val) utmParams[key as keyof UtmParams] = val.slice(0, UTM_PARAM_MAX_LEN)
   }
   if (Object.keys(utmParams).length > 0) {
-    sessionStorage.setItem('_ksc_utm', JSON.stringify(utmParams))
+    safeSessionSet(UTM_STORAGE_KEY, JSON.stringify(utmParams))
     return { ...utmParams }
   }
-  const stored = sessionStorage.getItem('_ksc_utm')
+  const stored = safeSessionGet(UTM_STORAGE_KEY)
   if (stored) {
     try { utmParams = JSON.parse(stored) as UtmParams } catch { /* ignore */ }
   }

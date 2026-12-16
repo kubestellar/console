@@ -3,6 +3,7 @@ import { isAgentUnavailable, reportAgentDataSuccess, reportAgentDataError } from
 import { getDemoMode } from './useDemoMode'
 import { LOCAL_AGENT_HTTP_URL } from '../lib/constants'
 import { QUICK_ABORT_TIMEOUT_MS } from '../lib/constants/network'
+import { safeGet } from '../lib/safeLocalStorage'
 import type { TokenCategory, TokenUsage, TokenAlertLevel } from './useTokenUsage.types'
 import {
   DEFAULT_SETTINGS,
@@ -54,9 +55,13 @@ let pollIntervalId: ReturnType<typeof setInterval> | null = null
 
 // Initialize from localStorage
 if (typeof window !== 'undefined') {
-  tokenUsageState.currentUsagePeriod = localStorage.getItem(PERIOD_KEY) || getUsagePeriodKey()
+  // localStorage.getItem throws in private browsing modes / sandboxed iframes /
+  // strict site-data settings — read through the safe wrapper so a denied
+  // storage cannot crash module evaluation (issue #25968). A denied read
+  // returns null, which falls through to the current period / defaults.
+  tokenUsageState.currentUsagePeriod = safeGet(PERIOD_KEY) || getUsagePeriodKey()
   try {
-    const settings = localStorage.getItem(SETTINGS_KEY)
+    const settings = safeGet(SETTINGS_KEY)
     if (settings) {
       const parsedSettings = JSON.parse(settings)
       tokenUsageState.sharedUsage = { ...tokenUsageState.sharedUsage, ...parsedSettings }
