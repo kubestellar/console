@@ -50,31 +50,40 @@ var allowedSettingsKeys = map[string]struct{}{
 }
 
 // Registry is the set of known dashboard ids and card types declarations are
-// resolved against (contract rule 3).
+// resolved against (contract rule 3), plus each dashboard's per-browser
+// storage key (the localStorage key the browser persists layouts under — the
+// read API indexes declared defaults by it so the frontend merge point, which
+// only knows the storage key, can find them).
 type Registry struct {
-	dashboardIDs map[string]struct{}
-	cardTypes    map[string]struct{}
+	dashboardIDs        map[string]struct{}
+	cardTypes           map[string]struct{}
+	dashboardStorageKey map[string]string
 }
 
 // LoadRegistry decodes the embedded registry.json.
 func LoadRegistry() (*Registry, error) {
 	var raw struct {
-		DashboardIDs []string `json:"dashboardIds"`
-		CardTypes    []string `json:"cardTypes"`
+		DashboardIDs         []string          `json:"dashboardIds"`
+		CardTypes            []string          `json:"cardTypes"`
+		DashboardStorageKeys map[string]string `json:"dashboardStorageKeys"`
 	}
 	if err := json.Unmarshal(registryJSON, &raw); err != nil {
 		return nil, fmt.Errorf("decode embedded consoleconfig registry: %w", err)
 	}
 
 	registry := &Registry{
-		dashboardIDs: make(map[string]struct{}, len(raw.DashboardIDs)),
-		cardTypes:    make(map[string]struct{}, len(raw.CardTypes)),
+		dashboardIDs:        make(map[string]struct{}, len(raw.DashboardIDs)),
+		cardTypes:           make(map[string]struct{}, len(raw.CardTypes)),
+		dashboardStorageKey: make(map[string]string, len(raw.DashboardStorageKeys)),
 	}
 	for _, id := range raw.DashboardIDs {
 		registry.dashboardIDs[id] = struct{}{}
 	}
 	for _, t := range raw.CardTypes {
 		registry.cardTypes[t] = struct{}{}
+	}
+	for id, key := range raw.DashboardStorageKeys {
+		registry.dashboardStorageKey[id] = key
 	}
 	if len(registry.dashboardIDs) == 0 || len(registry.cardTypes) == 0 {
 		return nil, fmt.Errorf("embedded consoleconfig registry is empty (dashboards=%d cardTypes=%d)", len(registry.dashboardIDs), len(registry.cardTypes))
@@ -105,6 +114,14 @@ func (r *Registry) HasDashboardID(id string) bool {
 func (r *Registry) HasCardType(cardType string) bool {
 	_, ok := r.cardTypes[cardType]
 	return ok
+}
+
+// StorageKeyForDashboard returns the per-browser storage key the dashboard's
+// config declares (the key the browser persists its layout under), and
+// whether the dashboard id is known.
+func (r *Registry) StorageKeyForDashboard(id string) (string, bool) {
+	key, ok := r.dashboardStorageKey[id]
+	return key, ok
 }
 
 // IsSettingsKeyAllowed reports whether the settings key is inside the closed

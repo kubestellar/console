@@ -9,6 +9,8 @@ import {
   DragStartEvent } from '@dnd-kit/core'
 import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { dashboardSync } from './dashboardSync'
+import { useClusterDefaultCards } from '../consoleConfiguration/clusterDefaults'
+import { safeGetItem } from '../utils/localStorage'
 import { hasUnifiedCardType as hasUnifiedConfig } from '../../config/cards/cardTypeKeys'
 import { isCardTypeRegistered } from '../../components/cards/cardRegistry'
 import { DashboardCard, DashboardCardPlacement, NewCardInput } from './types'
@@ -161,12 +163,49 @@ export function useDashboardCards(
 
   const [isSyncing, setIsSyncing] = useState(false)
 
+  // Cluster-declared defaults (GitOps RFC Track 2, #25377): when the backend
+  // carries an active ConsoleConfiguration declaration, a fresh browser (no
+  // saved layout) starts from the declared default instead of the compiled-in
+  // one. A layout the user saved locally always wins — the swap below only
+  // fires while the cards are still the untouched compiled-in default, so a
+  // user edit, a saved per-browser layout, or a backend per-user sync can
+  // never be overwritten by a declaration (contract rule 1: browser-local
+  // over declaration).
+  const hadStoredLayoutRef = useRef(safeGetItem(storageKey) !== null)
+  const declaredDefaultCards = useClusterDefaultCards(storageKey)
+  const appliedDeclarationRef = useRef(false)
+  const defaultCardInstancesRef = useRef(defaultCardInstances)
+  defaultCardInstancesRef.current = defaultCardInstances
+  // The baseline isCustomized compares against: the compiled-in defaults,
+  // or the declared defaults once a declaration has been applied (so a fresh
+  // browser showing the declared layout is not "customized").
+  const effectiveDefaultsRef = useRef<DashboardCard[]>(defaultCardInstances)
+  useEffect(() => {
+    if (appliedDeclarationRef.current || hadStoredLayoutRef.current || !declaredDefaultCards) return
+    setCards((prev) => {
+      const compiledIn = defaultCardInstancesRef.current
+      if (prev.length !== compiledIn.length || prev.some((c, i) => c.card_type !== compiledIn[i].card_type)) {
+        return prev
+      }
+      appliedDeclarationRef.current = true
+      const declaredInstances = declaredDefaultCards.map((card, i) => ({
+        id: card.id || `default-${card.type}-${i}`,
+        card_type: card.type,
+        config: card.config || {},
+        title: card.title,
+        position: card.position }))
+      effectiveDefaultsRef.current = declaredInstances
+      return declaredInstances
+    })
+  }, [declaredDefaultCards])
+
   // Compute isCustomized by comparing current card types AND order to defaults (#7255).
   // Previous implementation sorted types before comparing, so pure reorder was invisible.
   const isCustomized = (() => {
-    if (cards.length !== defaultCardInstances.length) return true
+    const baseline = effectiveDefaultsRef.current
+    if (cards.length !== baseline.length) return true
     // Compare in order — reordering is a customization
-    return cards.some((c, i) => c.card_type !== defaultCardInstances[i].card_type)
+    return cards.some((c, i) => c.card_type !== baseline[i].card_type)
   })()
 
   // On mount, sync with backend if authenticated

@@ -35,7 +35,7 @@ func TestAPICoreRouteGroup_RegistersExpectedRoutes(t *testing.T) {
 		jwtAuth:   func(c *fiber.Ctx) error { return c.Next() },
 	}
 
-	group := newAPICoreRouteGroup(app, mockStore, cfg, hub, notifService, persistStore, k8sClient, nil, done)
+	group := newAPICoreRouteGroup(app, mockStore, cfg, hub, notifService, persistStore, k8sClient, nil, done, nil)
 	group.Register(routeCtx)
 
 	routes := routeTable(app)
@@ -45,6 +45,7 @@ func TestAPICoreRouteGroup_RegistersExpectedRoutes(t *testing.T) {
 		path   string
 	}{
 		{"GET", "/api/ping"},
+		{"GET", "/api/console-configuration"},
 		{"GET", "/api/agent/token"},
 		{"GET", "/api/me"},
 		{"PUT", "/api/me"},
@@ -151,7 +152,7 @@ func TestAPICoreRouteGroup_MissionsSubroutes(t *testing.T) {
 		jwtAuth:   func(c *fiber.Ctx) error { return c.Next() },
 	}
 
-	group := newAPICoreRouteGroup(app, mockStore, cfg, hub, notifService, persistStore, k8sClient, nil, done)
+	group := newAPICoreRouteGroup(app, mockStore, cfg, hub, notifService, persistStore, k8sClient, nil, done, nil)
 	group.Register(routeCtx)
 
 	routes := routeTable(app)
@@ -199,7 +200,7 @@ func TestAPICoreRouteGroup_OrbitSubroutes(t *testing.T) {
 		jwtAuth:   func(c *fiber.Ctx) error { return c.Next() },
 	}
 
-	group := newAPICoreRouteGroup(app, mockStore, cfg, hub, notifService, persistStore, k8sClient, nil, done)
+	group := newAPICoreRouteGroup(app, mockStore, cfg, hub, notifService, persistStore, k8sClient, nil, done, nil)
 	group.Register(routeCtx)
 
 	routes := routeTable(app)
@@ -248,7 +249,7 @@ func TestAPICoreRouteGroup_MinHandlerChainLength(t *testing.T) {
 		jwtAuth:   jwtAuthMiddleware,
 	}
 
-	group := newAPICoreRouteGroup(app, mockStore, cfg, hub, notifService, persistStore, k8sClient, nil, done)
+	group := newAPICoreRouteGroup(app, mockStore, cfg, hub, notifService, persistStore, k8sClient, nil, done, nil)
 	group.Register(routeCtx)
 
 	routes := routeTable(app)

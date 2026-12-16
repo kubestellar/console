@@ -132,7 +132,7 @@ func (r *Reconciler) Reconcile(cfg *v1alpha1.ConsoleConfiguration, rawSettings m
 	// stops listing fall back to the compiled-in default). Presets are
 	// additive: entries from earlier declarations survive unless re-declared.
 	snapshot := &Snapshot{
-		Dashboards:       make(map[string]v1alpha1.ConsoleDashboardDefault, len(cfg.Spec.Dashboards)),
+		Dashboards:       make(map[string]SnapshotDashboard, len(cfg.Spec.Dashboards)),
 		Presets:          make(map[string]v1alpha1.ConsolePresetDefault),
 		Settings:         cfg.Spec.Settings,
 		MissionControl:   cfg.Spec.MissionControl,
@@ -141,7 +141,15 @@ func (r *Reconciler) Reconcile(cfg *v1alpha1.ConsoleConfiguration, rawSettings m
 		AppliedAt:        now,
 	}
 	for _, dashboard := range cfg.Spec.Dashboards {
-		snapshot.Dashboards[dashboard.ID] = dashboard
+		storageKey := dashboard.StorageKeyOverride
+		if storageKey == "" {
+			storageKey, _ = r.registry.StorageKeyForDashboard(dashboard.ID)
+		}
+		snapshot.Dashboards[dashboard.ID] = SnapshotDashboard{
+			ID:         dashboard.ID,
+			StorageKey: storageKey,
+			Cards:      dashboard.Cards,
+		}
 	}
 	if prev != nil {
 		for id, preset := range prev.Presets {

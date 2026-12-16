@@ -105,6 +105,7 @@ declare -a AUTH_ENDPOINTS=(
   "GET|/api/settings|"
   "GET|/api/clusters|"
   "GET|/api/dashboards|"
+  "GET|/api/console-configuration|"
 )
 
 TOTAL=0

@@ -11,12 +11,28 @@ import (
 // everything a fresh browser sees before it saves anything locally. It
 // contains only cluster-wide defaults (contract rule 1): no user ids, no
 // per-browser keys, nothing derived from a per-user store.
+// SnapshotDashboard is one resolved dashboard default: the declared layout
+// plus the per-browser storage key it targets (the declaration's
+// storageKeyOverride when set, otherwise the dashboard's compiled-in storage
+// key from the registry). The read API indexes by storage key because that
+// is the only key the frontend merge point has.
+type SnapshotDashboard struct {
+	// ID is the dashboard id.
+	ID string
+
+	// StorageKey is the per-browser localStorage key this default targets.
+	StorageKey string
+
+	// Cards is the declared default card placements.
+	Cards []v1alpha1.ConsoleCardPlacement
+}
+
 type Snapshot struct {
 	// Dashboards maps dashboard id to the declared default layout. An id
 	// absent from the map falls back to the compiled-in frontend default
 	// (contract rule 2: the declaration replaces the compiled-in default
 	// for the ids it lists).
-	Dashboards map[string]v1alpha1.ConsoleDashboardDefault
+	Dashboards map[string]SnapshotDashboard
 
 	// Presets carries the instance's preset enablement state. Entries are
 	// additive (contract rule 2): unlisted presets keep the state recorded
@@ -56,7 +72,7 @@ func (s *Snapshot) Clone() *Snapshot {
 		AppliedAt:        s.AppliedAt,
 	}
 	if s.Dashboards != nil {
-		clone.Dashboards = make(map[string]v1alpha1.ConsoleDashboardDefault, len(s.Dashboards))
+		clone.Dashboards = make(map[string]SnapshotDashboard, len(s.Dashboards))
 		for id, dashboard := range s.Dashboards {
 			copied := dashboard
 			copied.Cards = make([]v1alpha1.ConsoleCardPlacement, len(dashboard.Cards))

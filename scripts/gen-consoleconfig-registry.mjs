@@ -35,16 +35,21 @@ const DASHBOARD_ID_PATTERN = /^ {2}id: '([a-z0-9-]+)'/m
 /** Card type literal: `cardType: 'flux_status'` anywhere in a config. */
 const CARD_TYPE_PATTERN = /cardType: '([a-z0-9_]+)'/g
 
+/** Per-browser storage key: `  storageKey: 'kubestellar-unified-gitops-dashboard-v2'`
+ * at two-space indent (the key the browser persists its layout under). */
+const STORAGE_KEY_PATTERN = /^ {2}storageKey: '([a-zA-Z0-9:_-]+)'/m
+
 /**
  * Extract the registry sets from the dashboard config sources.
  * Exported for the contract-suite drift test.
  *
  * @param {string} dashboardsDir directory containing the dashboard configs
- * @returns {{dashboardIds: string[], cardTypes: string[]}}
+ * @returns {{dashboardIds: string[], cardTypes: string[], dashboardStorageKeys: Record<string, string>}}
  */
 export function extractRegistry(dashboardsDir) {
   const dashboardIds = new Set()
   const cardTypes = new Set()
+  const dashboardStorageKeys = {}
 
   for (const entry of readdirSync(dashboardsDir, { withFileTypes: true })) {
     if (entry.isDirectory()) continue
@@ -54,12 +59,18 @@ export function extractRegistry(dashboardsDir) {
     const idMatch = DASHBOARD_ID_PATTERN.exec(text)
     if (idMatch) dashboardIds.add(idMatch[1])
 
+    const storageKeyMatch = STORAGE_KEY_PATTERN.exec(text)
+    if (idMatch && storageKeyMatch) dashboardStorageKeys[idMatch[1]] = storageKeyMatch[1]
+
     for (const m of text.matchAll(CARD_TYPE_PATTERN)) cardTypes.add(m[1])
   }
 
   return {
     dashboardIds: [...dashboardIds].sort(),
     cardTypes: [...cardTypes].sort(),
+    dashboardStorageKeys: Object.fromEntries(
+      Object.entries(dashboardStorageKeys).sort(([a], [b]) => a.localeCompare(b)),
+    ),
   }
 }
 

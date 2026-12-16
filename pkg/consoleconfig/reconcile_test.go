@@ -22,6 +22,10 @@ func testRegistry() *Registry {
 		cardTypes: map[string]struct{}{
 			"flux_status": {}, "argocd_applications": {}, "cluster_health": {}, "event_stream": {},
 		},
+		dashboardStorageKey: map[string]string{
+			"gitops": "kubestellar-unified-gitops-dashboard-v2",
+			"main":   "kubestellar-unified-main-dashboard",
+		},
 	}
 }
 
@@ -124,7 +128,7 @@ func TestStore_ServesClones(t *testing.T) {
 
 	got := store.Snapshot()
 	got.Dashboards["gitops"].Cards[0].CardType = "tampered"
-	got.Dashboards["injected"] = v1alpha1.ConsoleDashboardDefault{}
+	got.Dashboards["injected"] = SnapshotDashboard{}
 
 	again := store.Snapshot()
 	if _, ok := again.Dashboards["injected"]; ok {

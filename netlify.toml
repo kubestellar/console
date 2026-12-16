@@ -397,6 +397,14 @@
   to = "/.netlify/functions/nps"
   status = 200
 
+# ConsoleConfiguration read API (GitOps RFC Track 2, #25377) — serves the
+# demo declaration on hosted previews; the Go backend serves the reconciler's
+# resolved snapshot in cluster deployments.
+[[redirects]]
+  from = "/api/console-configuration"
+  to = "/.netlify/functions/console-configuration"
+  status = 200
+
 # Affiliate click tracking API
 [[redirects]]
   from = "/api/affiliate/clicks"

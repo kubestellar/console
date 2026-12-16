@@ -300,3 +300,81 @@ test('RBAC grants the read verbs on consoleconfigurations, and only status-subre
     }
   }
 })
+
+// ---------------------------------------------------------------------------
+// Read-path cases (Phase 2 slice 2, #25377): the demo declaration fixture
+// must resolve against the same registry the reconciler enforces, and carry
+// no secret-shaped settings — the fixed-fixture verification of the
+// declaration the hosted preview serves.
+// ---------------------------------------------------------------------------
+
+const DEMO_MANIFEST_PATH = join(REPO_ROOT, 'deploy', 'demo', 'console-configuration-demo.yaml')
+
+test('the demo declaration fixture resolves against the reconciler registry (rule 3 positive case)', () => {
+  const manifest = readFileSync(DEMO_MANIFEST_PATH, 'utf8')
+  const registry = JSON.parse(readFileSync(REGISTRY_JSON_PATH, 'utf8'))
+
+  const dashboardIds = [...manifest.matchAll(/^ {4}- id: (\S+)$/gm)].map((m) => m[1])
+  assert.ok(dashboardIds.length > 0, 'demo manifest declares dashboards')
+  for (const id of dashboardIds) {
+    assert.ok(
+      registry.dashboardIds.includes(id),
+      `demo manifest dashboard id '${id}' missing from the reconciler registry`,
+    )
+  }
+
+  const cardTypes = [...manifest.matchAll(/cardType: (\S+)$/gm)].map((m) => m[1])
+  assert.ok(cardTypes.length > 0, 'demo manifest declares cards')
+  for (const cardType of cardTypes) {
+    assert.ok(
+      registry.cardTypes.includes(cardType),
+      `demo manifest card type '${cardType}' missing from the reconciler registry`,
+    )
+  }
+
+  const defaultDashboard = /defaultDashboard: (\S+)$/.exec(manifest)?.[1]
+  if (defaultDashboard) {
+    assert.ok(
+      registry.dashboardIds.includes(defaultDashboard),
+      `demo manifest settings.defaultDashboard '${defaultDashboard}' missing from the registry`,
+    )
+  }
+})
+
+test('the demo declaration fixture carries no secret-shaped settings field (rule 4)', () => {
+  const manifest = readFileSync(DEMO_MANIFEST_PATH, 'utf8')
+  const settingsBlock = manifest.slice(manifest.indexOf('  settings:'), manifest.indexOf('  missionControl:'))
+  const keys = [...settingsBlock.matchAll(/^ {4}(\w+):/gm)].map((m) => m[1])
+  for (const key of keys) {
+    assert.doesNotMatch(
+      key,
+      /secret|token|password|credential|apikey|api[-_]?key/i,
+      `secret-shaped settings field '${key}' in the demo declaration`,
+    )
+    assert.ok(
+      IsSettingsKeyAllowedInGo(key),
+      `settings key '${key}' is not in the reconciler allowlist`,
+    )
+  }
+})
+
+test('the registry maps every dashboard to its per-browser storage key (read-path indexing)', () => {
+  const registry = JSON.parse(readFileSync(REGISTRY_JSON_PATH, 'utf8'))
+  assert.ok(registry.dashboardStorageKeys, 'registry carries dashboardStorageKeys')
+  for (const id of registry.dashboardIds) {
+    assert.ok(
+      typeof registry.dashboardStorageKeys[id] === 'string' && registry.dashboardStorageKeys[id].length > 0,
+      `dashboard '${id}' has no storage key in the registry`,
+    )
+  }
+})
+
+/** Extract the reconciler's settings allowlist from the Go source (same
+ * extraction the rule-4 parity case uses). */
+function IsSettingsKeyAllowedInGo(key) {
+  const registryGo = readFileSync(join(REPO_ROOT, 'pkg', 'consoleconfig', 'registry.go'), 'utf8')
+  const allowlistMatch = /allowedSettingsKeys = map\[string\]struct\{\}\{([\s\S]*?)\n\}/.exec(registryGo)
+  if (!allowlistMatch) throw new Error('allowedSettingsKeys map not found in registry.go')
+  const allowlisted = [...allowlistMatch[1].matchAll(/"([^"]+)":/g)].map((m) => m[1])
+  return allowlisted.includes(key)
+}

@@ -18,6 +18,15 @@ vi.mock('../../cache', () => ({
   setAutoRefreshPaused: (...args: unknown[]) => mockSetAutoRefreshPaused(...args),
 }))
 
+// Cluster-declared defaults (GitOps RFC Track 2): the merge inside
+// useDashboardCards consults useClusterDefaultCards. Default null keeps the
+// existing suites on the compiled-in defaults; the clusterDefaults part
+// suite overrides it to exercise the declaration merge.
+export const mockUseClusterDefaultCards = vi.fn((_storageKey: string) => null)
+vi.mock('../../consoleConfiguration/clusterDefaults', () => ({
+  useClusterDefaultCards: (...args: unknown[]) => mockUseClusterDefaultCards(args[0] as string),
+}))
+
 // Allow all card types through the prune filter so synthetic test types
 // (card_a, saved_card, x, etc.) are not filtered out during localStorage restore.
 vi.mock('../../../config/cards', () => ({

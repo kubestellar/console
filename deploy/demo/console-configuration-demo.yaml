@@ -1,0 +1,48 @@
+# Demo ConsoleConfiguration declaration (GitOps RFC Track 2 Phase 2, #25377).
+#
+# Applies cluster-wide Console defaults for the unified demo skeleton so the
+# declarative surface is demonstrable without a live GitOps toolchain:
+#
+#   kubectl apply -f deploy/demo/console-configuration-demo.yaml
+#
+# Every field is a DEFAULT: browsers that saved a layout keep it, and
+# per-user settings always win (contract rule 1). The reconciler records the
+# outcome in the status subresource — `kubectl describe consoleconfig console`
+# answers "did my manifest take effect".
+#
+# The hosted Netlify preview serves the same declaration through
+# web/netlify/functions/console-configuration.mts; the contract suite
+# (scripts/__tests__/consoleconfiguration-crd-contract.test.mjs) fails if the
+# two drift apart.
+apiVersion: console.kubestellar.io/v1alpha1
+kind: ConsoleConfiguration
+metadata:
+  name: console
+spec:
+  dashboards:
+    - id: gitops
+      cards:
+        - id: demo-gitops-drift
+          cardType: gitops_drift
+          position:
+            w: 6
+            h: 3
+        - id: demo-gitops-flux
+          cardType: flux_status
+          title: Flux CD
+          position:
+            w: 6
+            h: 3
+        - id: demo-gitops-argocd
+          cardType: argocd_applications
+          title: ArgoCD Applications
+          position:
+            w: 6
+            h: 4
+  settings:
+    defaultDashboard: gitops
+    tourCompleted: true
+    refreshIntervalSeconds: 30
+  missionControl:
+    groupByController: true
+    showSyncState: true

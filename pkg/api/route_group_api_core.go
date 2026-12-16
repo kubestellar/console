@@ -23,6 +23,7 @@ import (
 	"github.com/kubestellar/console/pkg/api/handlers/proxy"
 	"github.com/kubestellar/console/pkg/api/middleware"
 	"github.com/kubestellar/console/pkg/api/transport"
+	"github.com/kubestellar/console/pkg/consoleconfig"
 	"github.com/kubestellar/console/pkg/k8s"
 	"github.com/kubestellar/console/pkg/notifications"
 	"github.com/kubestellar/console/pkg/store"
@@ -38,9 +39,10 @@ type apiCoreRouteGroup struct {
 	k8sClient           *k8s.MultiClusterClient
 	failureTracker      *middleware.FailureTracker
 	done                <-chan struct{}
+	consoleConfigStore  *consoleconfig.SnapshotStore
 }
 
-func newAPICoreRouteGroup(app *fiber.App, store store.Store, cfg Config, hub *transport.Hub, notificationService *notifications.Service, persistenceStore *store.PersistenceStore, k8sClient *k8s.MultiClusterClient, failureTracker *middleware.FailureTracker, done <-chan struct{}) *apiCoreRouteGroup {
+func newAPICoreRouteGroup(app *fiber.App, store store.Store, cfg Config, hub *transport.Hub, notificationService *notifications.Service, persistenceStore *store.PersistenceStore, k8sClient *k8s.MultiClusterClient, failureTracker *middleware.FailureTracker, done <-chan struct{}, consoleConfigStore *consoleconfig.SnapshotStore) *apiCoreRouteGroup {
 	return &apiCoreRouteGroup{
 		app:                 app,
 		store:               store,
@@ -51,6 +53,7 @@ func newAPICoreRouteGroup(app *fiber.App, store store.Store, cfg Config, hub *tr
 		k8sClient:           k8sClient,
 		failureTracker:      failureTracker,
 		done:                done,
+		consoleConfigStore:  consoleConfigStore,
 	}
 }
 
@@ -74,6 +77,22 @@ func (g *apiCoreRouteGroup) Register(routes *routeSetupContext) {
 	// Ping requires authentication to prevent abuse as an outbound request
 	// primitive (CWE-918, #16948).
 	api.Get("/ping", ops.PingHandler)
+
+	// ConsoleConfiguration read surface (GitOps RFC Track 2, #25377): the
+	// resolved cluster defaults the frontend merges UNDER browser-local
+	// preferences (contract rule 1 — read-only; nothing here is written to
+	// any per-user store). Serves the inactive shape when no declaration is
+	// active so the frontend fails open to its compiled-in defaults.
+	api.Get("/console-configuration", func(c *fiber.Ctx) error {
+		if g.consoleConfigStore == nil {
+			return c.JSON(consoleconfig.InactiveAPISnapshot())
+		}
+		snapshot := g.consoleConfigStore.Snapshot()
+		if snapshot == nil {
+			return c.JSON(consoleconfig.InactiveAPISnapshot())
+		}
+		return c.JSON(snapshot.ToAPI())
+	})
 
 	agentToken := g.config.AgentToken
 	api.Get("/agent/token", func(c *fiber.Ctx) error {
