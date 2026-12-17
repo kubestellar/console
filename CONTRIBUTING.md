@@ -63,9 +63,9 @@ cd console
 ./start-dev.sh
 ```
 
-**Windows (WSL2):**
+**Windows:**
 
-Native Windows is not supported. Install [WSL2 with Ubuntu](https://learn.microsoft.com/windows/wsl/install) and run everything from the WSL shell:
+Windows is supported (#25307): the `console` and `kc-agent` binaries are Go programs with tested Windows runtime paths, and every release since v0.4.2 ships pre-built `windows/amd64` `.zip` archives. For local development, the startup scripts (`start-dev.sh`, `startup-oauth.sh`) are POSIX shell, so the one-command dev flow still runs inside WSL2 (there is no `start.ps1` yet — tracked as a follow-up on #25307):
 
 ```powershell
 # In PowerShell — one-time setup
@@ -81,7 +81,9 @@ cd console
 ./start-dev.sh
 ```
 
-See the [Windows (WSL2) section in README.md](README.md#windows-wsl2) for additional details on `curl` gotchas and building from source.
+To develop natively on Windows instead, build both binaries from source with Go (`go build -o bin/kc-agent.exe ./cmd/kc-agent`, `go build -o bin/console.exe ./cmd/console`).
+
+See the [Windows section in README.md](README.md#windows) for release binaries, the native build path, and PowerShell `curl` gotchas.
 
 Starts backend on `:8080` and frontend on `:5174` with a mock `dev-user` account.
 

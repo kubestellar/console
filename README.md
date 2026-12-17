@@ -105,7 +105,7 @@ go build -o bin/console.exe ./cmd/console
 ./bin/kc-agent.exe
 ```
 
-Windows release binaries (packaged `.zip` archives) are the packaging follow-up named on #25307; until they ship, native Windows users build from source as above.
+Windows release binaries (packaged `.zip` archives) ship on every release since v0.4.2 (2026-12-13) — grab `console_<version>_windows_amd64.zip` and `kc-agent_<version>_windows_amd64.zip` from the [releases page](https://github.com/kubestellar/console/releases), or build from source as above.
 
 **WSL2 (recommended if you want the one-command install):** the console install scripts are POSIX shell + Go, so they run unchanged inside WSL2. Install [WSL2 with Ubuntu](https://learn.microsoft.com/windows/wsl/install) and run everything from the WSL shell:
 
