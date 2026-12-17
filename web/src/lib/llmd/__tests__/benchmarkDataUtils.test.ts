@@ -101,6 +101,11 @@ describe('extractExperimentMeta', () => {
     expect(meta.category).toBe('')
   })
 
+  it('names an experiment by its whole ID when the ID has no variant', () => {
+    expect(extractExperimentMeta(makeReport('1a2b3c4d')).shortVariant).toBe('1a2b3c4d')
+    expect(extractExperimentMeta(makeReport('')).shortVariant).toBe('unknown')
+  })
+
   it('handles multi-level eid (slashes in variant)', () => {
     const meta = extractExperimentMeta(makeReport('Cat/sub/deep'))
     expect(meta.category).toBe('Cat')

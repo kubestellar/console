@@ -38,6 +38,24 @@ const SEQ_LENS = [
   { label: '8k1k', isl: 8192, osl: 1024 },
 ]
 
+/**
+ * Experiment ID per setup, in the `category/variant` form of real reports.
+ * The llm-d chart cards group by it and use the variant as the line name.
+ */
+const EXPERIMENT_IDS: Record<typeof CONFIGS[number], string> = {
+  standalone: 'PD Disaggregation/standalone',
+  'llm-d': 'Inference Scheduling/llm-d-scheduler',
+  disaggregated: 'PD Disaggregation/prefill-decode',
+}
+
+/**
+ * Request rate per sequence length; longer sequences run at a lower rate.
+ * Every setup uses the same rates, so the chart lines share X positions and
+ * each point averages the same models and hardware.
+ */
+const DEFAULT_QPS = 10
+const QPS_BY_SEQ_LEN: Record<string, number> = { '1k8k': DEFAULT_QPS, '8k1k': 20, '1k1k': 30 }
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -206,12 +224,15 @@ export function generateBenchmarkReport(
   const gpuUtil = 40 + rand() * 45
   const gpuMemUtil = 60 + rand() * 30
   const gpuPower = 300 + rand() * 200
+  // Unused draw, kept so that the rest of the seeded sequence, and with it the
+  // demo numbers on the other benchmark cards, does not change.
+  rand()
 
   return {
     version: '0.2',
     run: {
       uid: runUid,
-      eid: hash(`exp-${dateStr}-${hw.model}`),
+      eid: EXPERIMENT_IDS[config],
       time: {
         start: `${dateStr}T02:00:00Z`,
         end: `${dateStr}T02:17:00Z`,
@@ -229,7 +250,7 @@ export function generateBenchmarkReport(
           source: 'sampled',
           input_seq_len: { distribution: 'fixed', value: seqLen.isl },
           output_seq_len: { distribution: 'gaussian', value: seqLen.osl },
-          rate_qps: 10 + rand() * 20,
+          rate_qps: QPS_BY_SEQ_LEN[seqLen.label] ?? DEFAULT_QPS,
           concurrency: 32 + Math.floor(rand() * 96),
         },
       },
