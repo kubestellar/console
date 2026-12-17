@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/kubestellar/console/pkg/agent/workers"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 )
 
 func TestServer_HandlePredictionsAI(t *testing.T) {
@@ -40,6 +43,14 @@ func TestServer_HandlePredictionsFeedback(t *testing.T) {
 		allowedOrigins: []string{"*"},
 	}
 
+	// The handler must record the feedback on the kc-agent's
+	// kc_prediction_feedback_total counter (labels bounded: the handler
+	// rejects values outside accurate|inaccurate with a 400 before the
+	// recorder runs, and the request carries no provider so the provider
+	// label records the bounded "unspecified" value).
+	workers.InitPredictionMetrics()
+	fbBefore := testutil.ToFloat64(workers.PredictionFeedbackTotal.WithLabelValues("accurate", workers.FeedbackProviderUnspecified))
+
 	reqBody := PredictionFeedbackRequest{
 		PredictionID: "p1",
 		Feedback:     "accurate",
@@ -59,6 +70,11 @@ func TestServer_HandlePredictionsFeedback(t *testing.T) {
 	json.NewDecoder(w.Body).Decode(&resp)
 	if resp["status"] != "recorded" {
 		t.Errorf("Expected status recorded, got %s", resp["status"])
+	}
+
+	fbAfter := testutil.ToFloat64(workers.PredictionFeedbackTotal.WithLabelValues("accurate", workers.FeedbackProviderUnspecified))
+	if fbAfter != fbBefore+1 {
+		t.Errorf("Expected kc_prediction_feedback_total to count the accepted feedback, got %v -> %v", fbBefore, fbAfter)
 	}
 }
 

@@ -3,11 +3,13 @@ package workers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/kubestellar/console/pkg/ai"
 	"github.com/kubestellar/console/pkg/k8s"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	k8sfake "k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/tools/clientcmd/api"
 )
@@ -16,11 +18,11 @@ type WorkerMockProvider struct {
 	name string
 }
 
-func (m *WorkerMockProvider) Name() string        { return m.name }
-func (m *WorkerMockProvider) DisplayName() string { return m.name }
-func (m *WorkerMockProvider) Description() string { return m.name }
-func (m *WorkerMockProvider) Provider() string    { return "mock" }
-func (m *WorkerMockProvider) IsAvailable() bool   { return true }
+func (m *WorkerMockProvider) Name() string                        { return m.name }
+func (m *WorkerMockProvider) DisplayName() string                 { return m.name }
+func (m *WorkerMockProvider) Description() string                 { return m.name }
+func (m *WorkerMockProvider) Provider() string                    { return "mock" }
+func (m *WorkerMockProvider) IsAvailable() bool                   { return true }
 func (m *WorkerMockProvider) Capabilities() ai.ProviderCapability { return ai.CapabilityChat }
 func (m *WorkerMockProvider) Chat(ctx context.Context, req *ai.ChatRequest) (*ai.ChatResponse, error) {
 	// Return a JSON that looks like predictions
@@ -29,8 +31,8 @@ func (m *WorkerMockProvider) Chat(ctx context.Context, req *ai.ChatRequest) (*ai
 	}{
 		Predictions: []map[string]interface{}{
 			{
-				"category":       "restart",
-				"severity":       "high",
+				"category":       "anomaly",
+				"severity":       "critical",
 				"name":           "pod1",
 				"cluster":        "c1",
 				"namespace":      "default",
@@ -117,5 +119,91 @@ func TestPredictionWorker(t *testing.T) {
 
 	if worker.IsAnalyzing() {
 		t.Error("Worker still running analysis")
+	}
+}
+
+// TestRunAnalysis_RecordsPredictionMetrics pins the wiring between the
+// analysis loop and the kc_* prediction metrics family: runAnalysis must
+// record the cycle's predictions on kc_predictions_total, publish them on
+// kc_predictions_active, and time the provider call on
+// kc_ai_analysis_duration_seconds. Before this wiring landed, the family's
+// recorders had no production caller at all (registered, served at /metrics,
+// always zero).
+func TestRunAnalysis_RecordsPredictionMetrics(t *testing.T) {
+	InitPredictionMetrics()
+
+	m, _ := k8s.NewMultiClusterClient("")
+	m.SetRawConfig(&api.Config{
+		Contexts: map[string]*api.Context{"c1": {Cluster: "cl1"}},
+		Clusters: map[string]*api.Cluster{"cl1": {Server: "s1"}},
+	})
+	m.InjectClient("c1", k8sfake.NewSimpleClientset())
+
+	reg := newMockProviderRegistry()
+	// "gemini-cli" is a registry-resolvable name that no other test in this
+	// package records against, so this test's series are order-independent
+	// against the package's shared global registry.
+	reg.Register(&WorkerMockProvider{name: "gemini-cli"})
+	reg.defName = "gemini-cli"
+
+	worker := NewPredictionWorker(m, reg, func(string, interface{}) {}, func(*ai.ProviderTokenUsage) {})
+
+	// The mock's response carries category "anomaly" / severity "critical"
+	// (inside the prompt's taxonomy), so the sanitized labels are exactly
+	// anomaly|critical|ai|gemini-cli.
+	totalBefore := testutil.ToFloat64(predictionsTotal.WithLabelValues("anomaly", "critical", "ai", "gemini-cli"))
+	activeBefore := testutil.ToFloat64(predictionsActive.WithLabelValues("anomaly", "critical", "ai"))
+	durBefore := histogramObservationsFor(aiAnalysisDuration.WithLabelValues("gemini-cli"))
+
+	worker.runAnalysis([]string{"gemini-cli"})
+
+	totalAfter := testutil.ToFloat64(predictionsTotal.WithLabelValues("anomaly", "critical", "ai", "gemini-cli"))
+	if totalAfter != totalBefore+1 {
+		t.Errorf("expected kc_predictions_total to count the cycle's prediction, got %v -> %v", totalBefore, totalAfter)
+	}
+	// The gauge is SET to the cycle's filtered list (one anomaly|critical
+	// prediction), not incremented.
+	activeAfter := testutil.ToFloat64(predictionsActive.WithLabelValues("anomaly", "critical", "ai"))
+	if activeAfter != 1 && activeAfter != activeBefore+1 {
+		t.Errorf("expected kc_predictions_active to hold the cycle's prediction, got %v (was %v)", activeAfter, activeBefore)
+	}
+	// The duration histogram observed the provider call on its gemini-cli
+	// series (testutil.ToFloat64 cannot read histograms, so the observation
+	// count comes from the dto write path).
+	if n := histogramObservationsFor(aiAnalysisDuration.WithLabelValues("gemini-cli")); n != durBefore+1 {
+		t.Errorf("expected kc_ai_analysis_duration_seconds to observe the provider call, got %d -> %d observations", durBefore, n)
+	}
+}
+
+// failingChatProvider lets a test drive the analysis loop's error arm: its
+// Chat returns a transport-style error, which the loop must classify as the
+// "provider" error kind on kc_ai_analysis_errors_total.
+type failingChatProvider struct{ WorkerMockProvider }
+
+func (m *failingChatProvider) Chat(ctx context.Context, req *ai.ChatRequest) (*ai.ChatResponse, error) {
+	return nil, errors.New("connection refused")
+}
+
+func TestRunAnalysis_RecordsProviderErrors(t *testing.T) {
+	InitPredictionMetrics()
+
+	m, _ := k8s.NewMultiClusterClient("")
+	m.SetRawConfig(&api.Config{
+		Contexts: map[string]*api.Context{"c1": {Cluster: "cl1"}},
+		Clusters: map[string]*api.Cluster{"cl1": {Server: "s1"}},
+	})
+	m.InjectClient("c1", k8sfake.NewSimpleClientset())
+
+	reg := newMockProviderRegistry()
+	reg.Register(&failingChatProvider{WorkerMockProvider{name: "claude-code"}})
+	reg.defName = "claude-code"
+
+	worker := NewPredictionWorker(m, reg, func(string, interface{}) {}, func(*ai.ProviderTokenUsage) {})
+
+	before := testutil.ToFloat64(aiAnalysisErrors.WithLabelValues("claude-code", string(AnalysisErrorProvider)))
+	worker.runAnalysis([]string{"claude-code"})
+	after := testutil.ToFloat64(aiAnalysisErrors.WithLabelValues("claude-code", string(AnalysisErrorProvider)))
+	if after != before+1 {
+		t.Errorf("expected kc_ai_analysis_errors_total to count the failed provider call as kind=provider, got %v -> %v", before, after)
 	}
 }
