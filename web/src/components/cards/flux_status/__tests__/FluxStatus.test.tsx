@@ -1,13 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import React from 'react'
 
 const mockUseFluxStatus = vi.fn()
+const mockDrillToKustomization = vi.fn()
+const mockDrillToHelm = vi.fn()
+const mockDrillToDrift = vi.fn()
 
 vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
   useTranslation: () => ({
     t: (key: string) => key,
+  }),
+}))
+
+vi.mock('../../../../hooks/useDrillDown', () => ({
+  useDrillDownActions: () => ({
+    drillToKustomization: mockDrillToKustomization,
+    drillToHelm: mockDrillToHelm,
+    drillToDrift: mockDrillToDrift,
   }),
 }))
 
@@ -53,12 +65,22 @@ const syncedKustomization: FluxResourceStatus = {
   namespace: 'flux-system',
   cluster: 'dev',
   ready: true,
+  revision: 'main@sha1:abc123',
+}
+
+const syncedHelmRelease: FluxResourceStatus = {
+  kind: 'HelmRelease',
+  name: 'ingress-nginx',
+  namespace: 'ingress-nginx',
+  cluster: 'dev',
+  ready: true,
+  revision: 'ingress-nginx-4.10.0',
 }
 
 const HEALTHY_DATA = __testables.buildFluxStatus(
   [syncedSource],
   [syncedKustomization],
-  [],
+  [syncedHelmRelease],
 )
 
 function setup(overrides?: Partial<UseFluxStatusResult>) {
@@ -136,5 +158,127 @@ describe('FluxStatus', () => {
     expect(screen.getAllByText('HelmRepository').length).toBeGreaterThan(0)
     expect(screen.getAllByText('OCIRepository').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Bucket').length).toBeGreaterThan(0)
+  })
+
+  // ---- GitOps RFC Track 3 deep links (#25379) ----
+
+  describe('deep-link navigation', () => {
+    /** The clickable row (role="button") that contains the given resource name. */
+    const rowFor = (name: string) =>
+      screen.getByText(name).closest('[role="button"]') as HTMLElement
+
+    it('calls drillToKustomization with controller context when clicking a Kustomization row', async () => {
+      setup({ data: FLUX_DEMO_DATA })
+      render(<FluxStatus />)
+
+      await userEvent.click(rowFor('monitoring'))
+
+      expect(mockDrillToKustomization).toHaveBeenCalledWith('prod-us-central', 'flux-system', 'monitoring', {
+        kustomization: 'monitoring',
+        status: 'ReconciliationFailed',
+        lastAppliedRevision: 'main@sha1:6c8d2f1',
+      })
+    })
+
+    it('calls drillToKustomization with Ready status for a synced Kustomization', async () => {
+      setup()
+      render(<FluxStatus />)
+
+      await userEvent.click(rowFor('apps'))
+
+      expect(mockDrillToKustomization).toHaveBeenCalledWith('dev', 'flux-system', 'apps', {
+        kustomization: 'apps',
+        status: 'Ready',
+        lastAppliedRevision: 'main@sha1:abc123',
+      })
+    })
+
+    it('calls drillToKustomization when activating a Kustomization row with the keyboard', async () => {
+      setup()
+      render(<FluxStatus />)
+
+      rowFor('apps').focus()
+      await userEvent.keyboard('{Enter}')
+
+      expect(mockDrillToKustomization).toHaveBeenCalledTimes(1)
+    })
+
+    it('calls drillToHelm with controller context when clicking a HelmRelease row', async () => {
+      setup({ data: FLUX_DEMO_DATA })
+      render(<FluxStatus />)
+
+      await userEvent.click(rowFor('kube-prometheus-stack'))
+
+      expect(mockDrillToHelm).toHaveBeenCalledWith('prod-us-central', 'monitoring', 'kube-prometheus-stack', {
+        status: 'UpgradeFailed',
+        revision: 'kube-prometheus-stack-57.0.2',
+      })
+    })
+
+    it('calls drillToHelm with deployed status for a ready HelmRelease', async () => {
+      setup()
+      render(<FluxStatus />)
+
+      await userEvent.click(rowFor('ingress-nginx'))
+
+      expect(mockDrillToHelm).toHaveBeenCalledWith('dev', 'ingress-nginx', 'ingress-nginx', {
+        status: 'deployed',
+        revision: 'ingress-nginx-4.10.0',
+      })
+    })
+
+    it('calls drillToDrift with resource context when clicking the drift icon', async () => {
+      setup({ data: FLUX_DEMO_DATA })
+      render(<FluxStatus />)
+
+      const driftButton = rowFor('monitoring').querySelector('button')
+      expect(driftButton).not.toBeNull()
+      await userEvent.click(driftButton!)
+
+      expect(mockDrillToDrift).toHaveBeenCalledWith('prod-us-central', {
+        namespace: 'flux-system',
+        resource: 'monitoring',
+        status: 'ReconciliationFailed',
+      })
+    })
+
+    it('calls drillToDrift with synced status for a ready resource', async () => {
+      setup()
+      render(<FluxStatus />)
+
+      const driftButton = rowFor('apps').querySelector('button')
+      expect(driftButton).not.toBeNull()
+      await userEvent.click(driftButton!)
+
+      expect(mockDrillToDrift).toHaveBeenCalledWith('dev', {
+        namespace: 'flux-system',
+        resource: 'apps',
+        status: 'synced',
+      })
+    })
+
+    it('does not open the troubleshooting drill-down when clicking the drift icon', async () => {
+      setup({ data: FLUX_DEMO_DATA })
+      render(<FluxStatus />)
+
+      const driftButton = rowFor('monitoring').querySelector('button')
+      await userEvent.click(driftButton!)
+
+      expect(mockDrillToKustomization).not.toHaveBeenCalled()
+      expect(mockDrillToHelm).not.toHaveBeenCalled()
+    })
+
+    it('does not drill when clicking a Source row', async () => {
+      setup({ data: FLUX_DEMO_DATA })
+      render(<FluxStatus />)
+
+      const sourceRow = screen.getByText('flux-system').closest('div.rounded-md') as HTMLElement
+      expect(sourceRow).not.toBeNull()
+      await userEvent.click(sourceRow)
+
+      expect(mockDrillToKustomization).not.toHaveBeenCalled()
+      expect(mockDrillToHelm).not.toHaveBeenCalled()
+      expect(mockDrillToDrift).not.toHaveBeenCalled()
+    })
   })
 })

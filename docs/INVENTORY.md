@@ -19,7 +19,7 @@ Last Verified: 2026-12-11 (source-driven recount; every number below names the f
 | Card Types | 361 | `web/src/components/cards/card-registry-manifest.json` |
 | Drill-Down Views | 31 | `web/src/components/drilldown/views/` (one file per `*DrillDown` view) |
 | Drill-Down Actions | 46 | `web/src/hooks/useDrillDown.actions.ts` |
-| Cards with Drill-Down wired | 55 | non-test card files importing `useDrillDownActions` |
+| Cards with Drill-Down wired | 56 | non-test card files importing `useDrillDownActions` |
 | Stat Block Registry entries | 25 | `web/src/components/ui/StatsBlockDefinitions.ts` |
 | Dashboard stats types | 25 | `web/src/components/ui/StatsBlockDefinitions.ts` |
 | Cards with Demo Data | 44 | per-domain `demoDataCards` sets in `cardRegistry.*.ts` |

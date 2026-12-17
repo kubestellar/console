@@ -3283,6 +3283,8 @@
     "noResources": "No resources found",
     "statusReady": "Ready",
     "statusNotReady": "Not Ready",
+    "clickToTroubleshoot": "Open troubleshooting drill-down for {{name}}",
+    "driftAnalysis": "Open drift analysis for {{name}}",
     "syncedJustNow": "just now",
     "syncedMinutesAgo": "{{count}}m ago",
     "syncedHoursAgo": "{{count}}h ago",
