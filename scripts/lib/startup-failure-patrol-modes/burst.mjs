@@ -48,6 +48,7 @@ import {
   PATROL_SUMMARY_ROWS,
   PATROL_ACTION_VOCABULARY,
   STUCK_ACTION_VOCABULARY,
+  EVENT_CALLER_ACTION_VOCABULARY,
   windowSlices,
   ENUMERATION_ITEM_LIMIT,
   MAX_SLICES,
@@ -499,6 +500,106 @@ if (stuckStatus === 'query_error' && stuckAction !== 'unknown') {
   )
   process.exit(1)
 }
+// The event-caller legs (issue #26039's workflow half, the stuck
+// legs' shape one window later): EVENT_CALLER_STATUS and
+// EVENT_CALLER_RUN_COUNT come from the patrol's "Check for
+// event-caller startup failures" step. Both are optional so a caller
+// that measures no event-caller window (a by-hand run, a pre-wiring
+// sibling port) still gets a record - with unknown legs, never clean
+// ones. A bound status is validated against eventCallerStatus's
+// vocabulary and cross-checked against its count for the same
+// reasons the stuck legs are: only the fallback pair unknown/unknown
+// reads as an absent measurement (a successful query prints
+// clean|detected and a dead query exits before any output, so an
+// unknown status riding a numeric count is a broken binding), and a
+// detected status requires a digit-only count (eventCallerStatus
+// accepts any positive finite number, so a fractional value would
+// pass while the workflow's -eq 0 guard needs an integer).
+const eventCallerStatusLeg =
+  env.EVENT_CALLER_STATUS === undefined || env.EVENT_CALLER_STATUS === '' ? 'unknown' : env.EVENT_CALLER_STATUS
+const eventCallerRunCount =
+  env.EVENT_CALLER_RUN_COUNT === undefined || env.EVENT_CALLER_RUN_COUNT === '' ? 'unknown' : env.EVENT_CALLER_RUN_COUNT
+if (eventCallerStatusLeg === 'unknown') {
+  if (eventCallerRunCount !== 'unknown') {
+    process.stderr.write(
+      `startup-failure-patrol.mjs: EVENT_CALLER_RUN_COUNT '${eventCallerRunCount}' is bound while EVENT_CALLER_STATUS is 'unknown' (a measured count requires its status word; bind both or neither)\n`,
+    )
+    process.exit(1)
+  }
+} else {
+  const normalizedEventCaller = eventCallerStatus(
+    eventCallerStatusLeg === 'clean' ? 0 : eventCallerStatusLeg === 'detected' ? 1 : 'unknown',
+  )
+  if (normalizedEventCaller !== eventCallerStatusLeg) {
+    process.stderr.write(
+      `startup-failure-patrol.mjs: invalid EVENT_CALLER_STATUS '${eventCallerStatusLeg}' (expected clean|detected|query_error)\n`,
+    )
+    process.exit(1)
+  }
+  const normalizedEventCallerCount = eventCallerStatus(eventCallerRunCount)
+  const eventCallerCountIsInteger = /^\d+$/.test(eventCallerRunCount)
+  if (
+    normalizedEventCallerCount !== eventCallerStatusLeg ||
+    (eventCallerStatusLeg === 'detected' && !eventCallerCountIsInteger)
+  ) {
+    process.stderr.write(
+      `startup-failure-patrol.mjs: EVENT_CALLER_RUN_COUNT '${eventCallerRunCount}' does not match EVENT_CALLER_STATUS '${eventCallerStatusLeg}' (expected ${eventCallerStatusLeg === 'clean' ? '0' : eventCallerStatusLeg === 'detected' ? 'a positive integer' : 'unknown'})\n`,
+    )
+    process.exit(1)
+  }
+}
+// The event-caller arm's action leg (issue #26039): what the
+// event-caller step's alarm branch did about the window the
+// event-caller legs measured. Optional like they are - unset means
+// no event-caller action was bound, and the record carries
+// "unknown", never "none" (an absent binding must not read as the
+// measured did-nothing; "none" is the measured clean window's word).
+// A bound value is validated against the EVENT_CALLER_ACTION_VOCABULARY
+// for the same reason the other arm action legs are: a typo in the
+// workflow's env wiring fails the step instead of emitting a record
+// nothing can interpret.
+const eventCallerActionLeg =
+  env.EVENT_CALLER_ACTION === undefined || env.EVENT_CALLER_ACTION === '' ? 'unknown' : env.EVENT_CALLER_ACTION
+if (!EVENT_CALLER_ACTION_VOCABULARY.includes(eventCallerActionLeg)) {
+  process.stderr.write(
+    `startup-failure-patrol.mjs: invalid EVENT_CALLER_ACTION '${eventCallerActionLeg}' (expected ${EVENT_CALLER_ACTION_VOCABULARY.join('|')})\n`,
+  )
+  process.exit(1)
+}
+// The event-caller status/action pair coherence (the stuck arm's
+// rule one window over): the workflow writes event_caller_action on
+// the exit path its own measurement selected, so a measured
+// event_caller_status pins what its arm's action leg may say - a
+// clean window only reaches the arm that filed nothing (none) or no
+// binding at all (unknown), a detected window always reaches a
+// filing arm (never none: the arm that measured a detected window
+// and recorded doing nothing is the invisible-action shape the
+// action leg exists to prevent), and a dead query exits before any
+// write so its action stays the literal unknown. An unknown status
+// keeps any in-vocabulary action, the same one-sided rule the stuck
+// checks carry.
+if (
+  eventCallerStatusLeg === 'clean' &&
+  eventCallerActionLeg !== 'none' &&
+  eventCallerActionLeg !== 'unknown'
+) {
+  process.stderr.write(
+    `startup-failure-patrol.mjs: a clean EVENT_CALLER_STATUS requires EVENT_CALLER_ACTION none or unknown (got '${eventCallerActionLeg}'; a clean window only reaches the arm that filed nothing)\n`,
+  )
+  process.exit(1)
+}
+if (eventCallerStatusLeg === 'detected' && eventCallerActionLeg === 'none') {
+  process.stderr.write(
+    `startup-failure-patrol.mjs: a detected EVENT_CALLER_STATUS requires a filing EVENT_CALLER_ACTION, not none (got '${eventCallerActionLeg}'; the arm that measured a detected window and did nothing is the shape this record exists to prevent)\n`,
+  )
+  process.exit(1)
+}
+if (eventCallerStatusLeg === 'query_error' && eventCallerActionLeg !== 'unknown') {
+  process.stderr.write(
+    `startup-failure-patrol.mjs: a query_error EVENT_CALLER_STATUS requires the EVENT_CALLER_ACTION literal unknown (got '${eventCallerActionLeg}'; a dead event-caller query exits before any action write)\n`,
+  )
+  process.exit(1)
+}
 const record = buildPatrolSummaryRecord({
   status,
   runCount,
@@ -507,6 +608,9 @@ const record = buildPatrolSummaryRecord({
   stuckStatus,
   stuckRunCount,
   stuckAction,
+  eventCallerStatus: eventCallerStatusLeg,
+  eventCallerRunCount,
+  eventCallerAction: eventCallerActionLeg,
 })
 stdout.write(`PATROL_SUMMARY: ${JSON.stringify(record)}\n`)
 if (env.GITHUB_STEP_SUMMARY) {
@@ -525,8 +629,14 @@ if (env.GITHUB_STEP_SUMMARY) {
 // red out), while a stuck detection (the patrol detecting its
 // class) is an incident marker, not a patrol failure - the
 // alarm exit belongs to the stuck step that filed the tracker.
+// The event-caller legs (issue #26039) carry the same rule one
+// window over: a dead event-caller query re-reds this step after
+// emitting the record, while a detected event-caller window is an
+// incident marker whose alarm exit belongs to the event-caller
+// step that filed the tracker.
 if (status !== 'pass' && status !== 'burst') return 1
 if (stuckStatus === 'query_error') return 1
+if (eventCallerStatusLeg === 'query_error') return 1
 return 0}
 
 /**

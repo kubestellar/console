@@ -22,7 +22,12 @@
 # scripts/__tests__/startup-failure-patrol.*.test.mjs, run in build-gate);
 # only the orchestration — dedup by title search against the stable
 # title below, the same shape workflow-failure-issue.yml's check step
-# uses — is inline here.
+# uses — is inline here. The same split holds for each additional
+# window the patrol measures: the stuck-queued step (#25720) and the
+# event-caller step (issue #26039, the five event-triggered
+# reusable-caller workflows no startup-failure detector can see) each
+# invoke their own tested count mode and keep only their dedup/alarm
+# orchestration inline.
 #
 # Labels on auto-filed issues mirror the alert workflow's
 # `workflow-failure,bug` (this repository's stale.yml delegates to the
@@ -382,6 +387,98 @@ jobs:
           fi
           exit 1
 
+      - name: Check for event-caller startup failures
+        # The event-triggered reusable-caller leg (issue #26039, the
+        # stuck step's shape one window later): the five
+        # event-triggered reusable-caller workflows (add-help-wanted,
+        # assignment-helper, copilot-dco, feedback, label-helper) fire
+        # on `issues`, `issue_comment` and `pull_request` events, so
+        # no startup-failure detector this repository runs can see
+        # them fail at startup - the alert's workflow_run watch list
+        # never arms for them (GitHub never starts the downstream run
+        # for a startup_failure source, console-kb#3980), list-runs
+        # filters to pull_request_target by design, the liveness
+        # table keys on `schedule:`-bearing files only, and the stuck
+        # window reads runs that never concluded. label-helper sat
+        # dark 1.84 days in June and feedback + label-helper 3.25
+        # days in July, both found by chance audits (#17739/#20190).
+        # The count comes from the regression-tested
+        # event-caller-failure-count mode of
+        # scripts/startup-failure-patrol.mjs: one repository-wide
+        # runs query over the EVENT_CALLER_WINDOW_HOURS window
+        # (default 26) with the watch table's name filter riding in
+        # the --jq projection, and the exit contract mirrors the
+        # stuck step - 0 on a successful query whether the count is
+        # zero or non-zero (the alarm branch belongs to this step),
+        # 1 on a failed or unparsable query or a malformed window,
+        # which under set -euo pipefail reds the patrol job instead
+        # of reading as a clean window. The run block captures the
+        # mode's whole two-line output in one pass (a second
+        # invocation would re-query the Actions API) and writes
+        # count/status to $GITHUB_OUTPUT before any alarm branch, so
+        # the summary step's event-caller legs survive this step's
+        # exit 1 on a detected window.
+        if: always() && steps.list.outcome == 'success'
+        id: event-caller
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          PATROL_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # select-tracker reads SEARCH_TITLE via requireEnv (#25697):
+          # the value must sit in this step's env: map, never only in
+          # an inline export the run block could drop. This step's
+          # stable title is the event-caller tracker's own, not the
+          # burst or stuck tracker's - a different class, a different
+          # issue.
+          SEARCH_TITLE: "Workflow failure: event-triggered workflow failing at startup"
+        run: |
+          set -euo pipefail
+          # One pass, both lines (the stuck step's twin): the mode
+          # prints run_count= and status= back to back, so capture
+          # the whole output once and read each line out of it.
+          # Written to $GITHUB_OUTPUT before any alarm branch so the
+          # summary step's event-caller legs survive a detected
+          # window's exit 1 below; a dead query exits 1 before any
+          # output, which leaves both legs at their safe 'unknown'
+          # default (never clean) in the record.
+          EVENT_CALLER_OUT="$(node scripts/startup-failure-patrol.mjs event-caller-failure-count)"
+          COUNT="$(printf '%s\n' "$EVENT_CALLER_OUT" | sed -n 's/^run_count=//p')"
+          EVENT_CALLER_ST="$(printf '%s\n' "$EVENT_CALLER_OUT" | sed -n 's/^status=//p')"
+          echo "Watched event-triggered callers in startup_failure within the window: $COUNT"
+          {
+            echo "count=$COUNT"
+            echo "status=$EVENT_CALLER_ST"
+            # The event-caller arm's action leg (the #25766 shape):
+            # written beside the measurements on EVERY exit path
+            # below (never inside the branch that takes it), so the
+            # summary step's record can name what this arm did even
+            # on the exit 1 that follows a filing. none = a clean
+            # count: this arm measured and did nothing.
+            echo "event_caller_action=none"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$COUNT" -eq 0 ]; then
+            exit 0
+          fi
+          # Dedup onto one stable title so a multi-day outage comments
+          # one issue instead of filing one per day. The selection uses
+          # the patrol's own tested select-tracker mode (#25598) with
+          # the default workflow-failure label, the same label the
+          # else-branch below creates.
+          EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
+          BODY="An event-triggered reusable-caller workflow failed at startup ${COUNT} time(s) in the window: one of add-help-wanted.yml, assignment-helper.yml, copilot-dco.yml, feedback.yml or label-helper.yml concluded \`startup_failure\` (a reusable callee that did not start - a stale infra pin, a callee contract change, or a repository Actions policy change rejecting its event type; check the run's name against scripts/lib/startup-failure-patrol.mjs's EVENT_CALLER_WATCH_TABLE). A startup_failure run has no jobs and no logs, so no failure-based alert can see it and the workflow's own trigger event never re-fires on its own. See docs/runbooks/pr-target-startup-failure.md, 'An event-triggered workflow failing at startup'. Patrol run: ${PATROL_RUN_URL}."
+          if [ -n "$EXISTING" ]; then
+            echo "event_caller_action=comment" >> "$GITHUB_OUTPUT"
+            gh issue comment "$EXISTING" --repo "$REPOSITORY" --body "$BODY"
+          else
+            echo "event_caller_action=issue" >> "$GITHUB_OUTPUT"
+            gh label create "workflow-failure" --repo "$REPOSITORY" \
+              --description "Automated: a workflow-failure class the alert gates cannot see" \
+              --color "d93f0b" 2>/dev/null || true
+            gh issue create --repo "$REPOSITORY" --title "$SEARCH_TITLE" \
+              --label "workflow-failure,kind/bug,lifecycle/frozen" --body "$BODY"
+          fi
+          exit 1
+
       - name: Write patrol outcome record
         # The structured outcome record, placed last with if: always()
         # so it fires on every exit path. PATROL_STATUS keys on the list
@@ -417,4 +514,21 @@ jobs:
           # future workflow edit dropping this binding cannot read
           # every patrol as a measured did-nothing on the stuck arm.
           STUCK_ACTION: ${{ steps.stuck.outputs.stuck_action || 'unknown' }}
+          # The event-caller legs (issue #26039's workflow half, the
+          # stuck legs' shape one window later): the event-caller step
+          # publishes count=/status= to $GITHUB_OUTPUT before its
+          # alarm branch, so these read a measured verdict on every
+          # patrol run whose list step succeeded and fall back to the
+          # literal unknown - never a clean window - when the
+          # event-caller step was skipped or wrote nothing (a dead
+          # query exits inside the mode before the outputs write,
+          # keeping both legs unknown).
+          EVENT_CALLER_STATUS: ${{ steps.event-caller.outputs.status || 'unknown' }}
+          EVENT_CALLER_RUN_COUNT: ${{ steps.event-caller.outputs.count || 'unknown' }}
+          # The event-caller arm's action leg (issue #26039, the
+          # #25766 shape): reads the event-caller step's
+          # event_caller_action output when it wrote one, 'unknown'
+          # when it did not - the absent-measurement default, never
+          # the measured did-nothing 'none'.
+          EVENT_CALLER_ACTION: ${{ steps.event-caller.outputs.event_caller_action || 'unknown' }}
         run: node scripts/startup-failure-patrol.mjs patrol-summary

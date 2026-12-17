@@ -1558,3 +1558,268 @@ test('CLI: the event-caller mode is invocable through the dispatch (a missing ex
   const modes = await import('../lib/startup-failure-patrol-modes/modes.mjs')
   assert.ok(modes.PATROL_MODES.includes('event-caller-failure-count'))
 })
+
+// ── 18. the event-caller step's workflow wiring (issue #26039's
+// workflow half, the stuck step's recorded-state conventions) ───────
+//
+// The script half (section 17) landed the mode and its record legs;
+// this section pins the wiring that invokes it: the "Check for
+// event-caller startup failures" step in startup-failure-patrol.yml,
+// its $GITHUB_OUTPUT capture (count=/status=/event_caller_action=
+// written before any alarm branch so the summary step's legs survive
+// a detected window's exit 1), its SEARCH_TITLE env binding (the
+// #25697 class: select-tracker reads it via requireEnv, so the value
+// must sit in the step's env: map), its own stable tracker title
+// (a different class files a different tracker), and the summary
+// step's three EVENT_CALLER_* bindings with their 'unknown'
+// defaults. Each pin holds in both directions: dropping the step, the
+// env line, an output write, or a summary binding reds the suite.
+
+test('the patrol workflow carries the event-caller step and it invokes the tested mode (issue #26039)', () => {
+  const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
+  const steps = wf.split(/^ {6}- /m).slice(1)
+  const eventCallerStep = steps.find((s) => /Check for event-caller startup failures/.test(s.split('\n')[0]))
+  assert.ok(eventCallerStep !== undefined, 'the patrol workflow has an event-caller step')
+  // the step invokes the tested mode, not an inline re-implementation
+  assert.match(
+    eventCallerStep,
+    /startup-failure-patrol\.mjs event-caller-failure-count/,
+    'the event-caller step must invoke the regression-tested event-caller-failure-count mode',
+  )
+  // gated on the list step's own success like the stuck step (a dead
+  // list query keeps the alarm steps skipped so the query_error
+  // encoding - not a guessed clean window - is what the record
+  // carries), and runs even when an earlier arm red the job
+  // (always()): each arm measures its own window.
+  assert.match(eventCallerStep, /if: always\(\) && steps\.list\.outcome == 'success'/)
+})
+
+test('the event-caller step writes its outputs before the alarm branch, so the summary legs survive exit 1 (issue #26039)', () => {
+  const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
+  const steps = wf.split(/^ {6}- /m).slice(1)
+  const eventCallerStep = steps.find((s) => /Check for event-caller startup failures/.test(s.split('\n')[0]))
+  assert.ok(eventCallerStep !== undefined, 'the patrol workflow has an event-caller step')
+  // the three output writes precede the alarm branch: find the
+  // count=0 guard and require every output line before it
+  const alarmGuard = eventCallerStep.indexOf("if [ \"$COUNT\" -eq 0 ]")
+  assert.ok(alarmGuard > 0, 'the event-caller step has its clean-count alarm guard')
+  const pre = eventCallerStep.slice(0, alarmGuard)
+  for (const output of ['count=', 'status=', 'event_caller_action=']) {
+    assert.ok(
+      pre.includes(`echo "${output}`),
+      `the event-caller step must write ${output} to $GITHUB_OUTPUT before the alarm branch (found only after, or absent): the summary step's event-caller legs must survive a detected window's exit 1`,
+    )
+  }
+  // the clean-count arm measures and does nothing: 'none' is the
+  // measured did-nothing word, written on the pre-guard path
+  assert.match(eventCallerStep, /event_caller_action=none/)
+  // the alarm arm names its filings the same way (comment, issue)
+  assert.match(eventCallerStep, /event_caller_action=comment/)
+  assert.match(eventCallerStep, /event_caller_action=issue/)
+  // a detected window reds the patrol run (the alarm exit belongs to
+  // the arm that filed, mirroring the stuck step)
+  assert.match(eventCallerStep, /exit 1/)
+})
+
+test('the event-caller step binds its own stable tracker title in its env block (issue #26039, the #25697 class)', () => {
+  const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
+  const steps = wf.split(/^ {6}- /m).slice(1)
+  const eventCallerStep = steps.find((s) => /Check for event-caller startup failures/.test(s.split('\n')[0]))
+  assert.ok(eventCallerStep !== undefined, 'the patrol workflow has an event-caller step')
+  // select-tracker reads SEARCH_TITLE via requireEnv: the value must
+  // sit in this step's env: map, never only in an inline export the
+  // run block could drop (the #25697 class). The title is the
+  // event-caller tracker's own, not the burst or stuck tracker's.
+  const envHeader = /\n {8}env:\n/.exec(eventCallerStep)
+  assert.ok(envHeader !== null, 'the event-caller step declares an env: map')
+  const envLines = eventCallerStep.slice(envHeader.index + envHeader[0].length).split('\n')
+  let bound = false
+  for (const line of envLines) {
+    if (line.trim() === '') continue
+    const indent = line.length - line.trimStart().length
+    if (indent <= 8) break
+    if (/^ {10}SEARCH_TITLE:\s*"Workflow failure: event-triggered workflow failing at startup"/.test(line)) {
+      bound = true
+      break
+    }
+  }
+  assert.ok(
+    bound,
+    "the event-caller step must bind SEARCH_TITLE: \"Workflow failure: event-triggered workflow failing at startup\" in its env: map (select-tracker exits 1 without it, and the patrol would re-file or miss its tracker daily - issue #25697's class, one arm over)",
+  )
+})
+
+test('the summary step binds the three EVENT_CALLER_* legs with unknown defaults (issue #26039)', () => {
+  const wf = readFileSync(join(REPO_ROOT, '.github/workflows/startup-failure-patrol.yml'), 'utf8')
+  const steps = wf.split(/^ {6}- /m).slice(1)
+  const summaryStep = steps.find((s) => /Write patrol outcome record/.test(s.split('\n')[0]))
+  assert.ok(summaryStep !== undefined, 'the patrol workflow has a summary step')
+  // the three legs, each with its 'unknown' fallback: an absent
+  // binding (a skipped step, a dead query exiting before the first
+  // output write) must read as unknown - never clean/0/none - in the
+  // record, the same absent-measurement polarity STUCK_* carries.
+  assert.match(
+    summaryStep,
+    /EVENT_CALLER_STATUS: \$\{\{ steps\.event-caller\.outputs\.status \|\| 'unknown' \}\}/,
+  )
+  assert.match(
+    summaryStep,
+    /EVENT_CALLER_RUN_COUNT: \$\{\{ steps\.event-caller\.outputs\.count \|\| 'unknown' \}\}/,
+  )
+  assert.match(
+    summaryStep,
+    /EVENT_CALLER_ACTION: \$\{\{ steps\.event-caller\.outputs\.event_caller_action \|\| 'unknown' \}\}/,
+  )
+})
+
+test('CLI patrol-summary: EVENT_CALLER_STATUS and EVENT_CALLER_RUN_COUNT ride the record when set (issue #26039)', () => {
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    EVENT_CALLER_STATUS: 'detected',
+    EVENT_CALLER_RUN_COUNT: '7',
+    EVENT_CALLER_ACTION: 'issue',
+  })
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /"event_caller_status":"detected"/)
+  assert.match(r.out, /"event_caller_run_count":"7"/)
+  assert.match(r.out, /"event_caller_action":"issue"/)
+})
+
+test('CLI patrol-summary: an invalid EVENT_CALLER_STATUS is rejected, not emitted (issue #26039)', () => {
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    EVENT_CALLER_STATUS: 'green',
+    EVENT_CALLER_RUN_COUNT: '7',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /invalid EVENT_CALLER_STATUS 'green'/)
+})
+
+test('CLI patrol-summary: a disagreeing EVENT_CALLER_RUN_COUNT/STATUS pair is rejected (issue #26039)', () => {
+  // clean pairs with 0 and detected with a positive integer; anything
+  // else is a broken binding, not a measurement (the workflow writes
+  // both lines from one capture).
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    EVENT_CALLER_STATUS: 'clean',
+    EVENT_CALLER_RUN_COUNT: '7',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /EVENT_CALLER_RUN_COUNT '7' does not match EVENT_CALLER_STATUS 'clean'/)
+})
+
+test('CLI patrol-summary: a bound EVENT_CALLER_RUN_COUNT with an unknown status is rejected (kb #4189 class, issue #26039)', () => {
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    EVENT_CALLER_RUN_COUNT: '3',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /is bound while EVENT_CALLER_STATUS is 'unknown'/)
+})
+
+test('CLI patrol-summary: an invalid EVENT_CALLER_ACTION is rejected, not emitted (issue #26039)', () => {
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    EVENT_CALLER_ACTION: 'filed',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /invalid EVENT_CALLER_ACTION 'filed'/)
+})
+
+test('CLI patrol-summary: a detected EVENT_CALLER_STATUS cannot carry EVENT_CALLER_ACTION none (the pair coherence, issue #26039)', () => {
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    EVENT_CALLER_STATUS: 'detected',
+    EVENT_CALLER_RUN_COUNT: '7',
+    EVENT_CALLER_ACTION: 'none',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /a detected EVENT_CALLER_STATUS requires a filing EVENT_CALLER_ACTION, not none/)
+})
+
+test('CLI patrol-summary: a clean EVENT_CALLER_STATUS cannot carry a filing EVENT_CALLER_ACTION (the pair coherence, issue #26039)', () => {
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    EVENT_CALLER_STATUS: 'clean',
+    EVENT_CALLER_RUN_COUNT: '0',
+    EVENT_CALLER_ACTION: 'issue',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /a clean EVENT_CALLER_STATUS requires EVENT_CALLER_ACTION none or unknown/)
+})
+
+test('CLI patrol-summary: a query_error EVENT_CALLER_STATUS requires the literal unknown action (issue #26039)', () => {
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    EVENT_CALLER_STATUS: 'query_error',
+    EVENT_CALLER_RUN_COUNT: 'unknown',
+    EVENT_CALLER_ACTION: 'issue',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /a query_error EVENT_CALLER_STATUS requires the EVENT_CALLER_ACTION literal unknown/)
+})
+
+test('CLI patrol-summary: a query_error event-caller leg reds the summary step after emitting the record (issue #26039)', () => {
+  // The if: always() summary step must not wash the event-caller
+  // step's own red out: a dead event-caller query re-reds the job
+  // through this step, the same rule the stuck query_error leg
+  // carries.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    EVENT_CALLER_STATUS: 'query_error',
+    EVENT_CALLER_RUN_COUNT: 'unknown',
+  })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /"event_caller_status":"query_error"/)
+})
+
+test('CLI patrol-summary: a detected event-caller window exits 0 (the incident is marked, not failed)', () => {
+  // A detection is the patrol detecting its class: the alarm exit 1
+  // belongs to the event-caller step that filed the tracker, not the
+  // record step, so the summary over a detected window stays green
+  // and the record line plus the filed tracker are the outcome.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+    EVENT_CALLER_STATUS: 'detected',
+    EVENT_CALLER_RUN_COUNT: '7',
+    EVENT_CALLER_ACTION: 'comment',
+  })
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /"event_caller_status":"detected"/)
+})
+
+test('CLI patrol-summary: unset event-caller legs default to unknown, never clean (issue #26039)', () => {
+  // The absent-measurement polarity every leg carries: a caller that
+  // binds no event-caller legs (a by-hand run, a pre-wiring sibling
+  // port) reads as unmeasured on that arm, never measured clean.
+  const r = runCli(['patrol-summary'], {
+    REPOSITORY: 'kubestellar/console',
+    PATROL_STATUS: 'pass',
+    RUN_COUNT: '0',
+  })
+  assert.equal(r.code, 0, r.out)
+  assert.match(
+    r.out,
+    /"event_caller_status":"unknown","event_caller_run_count":"unknown","event_caller_action":"unknown"/,
+  )
+})

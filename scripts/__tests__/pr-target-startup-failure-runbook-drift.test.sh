@@ -680,6 +680,23 @@ else
   fi
 fi
 
+# 17b. In the wired state the runbook names the wiring's own facts:
+# the step that carries it, the stable tracker title it dedupes
+# against, and the record legs the summary emits. A responder
+# following a filed tracker needs all three to connect the alarm to
+# its detector and to the outcome record (the same runbook-teaches-
+# the-wiring contract arms 4-8 hold the burst and stuck arms to).
+if [ -n "$event_caller_invokees" ]; then
+  if grep -q "Check for event-caller startup failures" "$RUNBOOK" && \
+     grep -q "Workflow failure: event-triggered workflow failing at startup" "$RUNBOOK" && \
+     grep -q "event_caller_status" "$RUNBOOK"; then
+    pass "the wired-state runbook names the event-caller step, its stable tracker title and the record legs"
+  else
+    fail "the wired-state runbook names the event-caller step, its stable tracker title and the record legs" \
+      "the event-caller mode is wired (${event_caller_invokees}) but the runbook section no longer names the step that carries it, the stable title its tracker dedupes against, or the event_caller_* record legs the patrol-summary emits - a responder following a filed tracker cannot connect the alarm to its detector (issue #26039)"
+  fi
+fi
+
 # --- 18. The watch table is pinned to the five workflow files, both
 # directions (issue #26039) ---------------------------------------------------
 
