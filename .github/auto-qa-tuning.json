@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "last_updated": "2026-12-16T03:03:52Z",
+  "last_updated": "2026-12-17T03:04:07Z",
   "rolling_window_days": 30,
   "categories": {
     "performance": {
-      "merged": 30,
-      "closed": 11,
-      "acceptance_rate": 0.73,
+      "merged": 35,
+      "closed": 12,
+      "acceptance_rate": 0.74,
       "status": "normal",
-      "last_evaluated": "2026-12-16T03:03:52Z"
+      "last_evaluated": "2026-12-17T03:04:07Z"
     },
     "security": {
       "merged": 144,
@@ -25,18 +25,18 @@
       "last_evaluated": "2026-12-16T03:03:52Z"
     },
     "operator": {
-      "merged": 1494,
-      "closed": 294,
+      "merged": 1505,
+      "closed": 295,
       "acceptance_rate": 0.84,
       "status": "boosted",
-      "last_evaluated": "2026-12-16T03:03:52Z"
+      "last_evaluated": "2026-12-17T03:04:07Z"
     },
     "sre": {
-      "merged": 741,
+      "merged": 744,
       "closed": 101,
       "acceptance_rate": 0.88,
       "status": "boosted",
-      "last_evaluated": "2026-12-16T03:03:52Z"
+      "last_evaluated": "2026-12-17T03:04:07Z"
     },
     "features": {
       "merged": 95,
@@ -46,18 +46,18 @@
       "last_evaluated": "2026-12-16T03:03:52Z"
     },
     "resilience": {
-      "merged": 183,
+      "merged": 185,
       "closed": 71,
       "acceptance_rate": 0.72,
       "status": "normal",
-      "last_evaluated": "2026-12-16T03:03:52Z"
+      "last_evaluated": "2026-12-17T03:04:07Z"
     },
     "consistency": {
-      "merged": 47,
+      "merged": 48,
       "closed": 22,
-      "acceptance_rate": 0.68,
+      "acceptance_rate": 0.69,
       "status": "normal",
-      "last_evaluated": "2026-12-12T03:05:26Z"
+      "last_evaluated": "2026-12-17T03:04:07Z"
     }
   },
   "weekly_insights": {
@@ -103,16 +103,6 @@
     ]
   },
   "history": [
-    {
-      "date": "2026-10-28",
-      "total_merged": 2317,
-      "total_closed": 588,
-      "categories_blocked": [],
-      "categories_boosted": [
-        "sre",
-        "features"
-      ]
-    },
     {
       "date": "2026-10-29",
       "total_merged": 2325,
@@ -433,17 +423,29 @@
         "sre",
         "features"
       ]
+    },
+    {
+      "date": "2026-12-17",
+      "total_merged": 2887,
+      "total_closed": 613,
+      "categories_blocked": [],
+      "categories_boosted": [
+        "a11y",
+        "operator",
+        "sre",
+        "features"
+      ]
     }
   ],
   "rotation_weights": {
-    "performance": 1.1,
+    "performance": 1.11,
     "security": 1.01,
     "a11y": 2.0,
     "operator": 2.0,
     "sre": 2.0,
     "features": 2.0,
     "resilience": 1.08,
-    "consistency": 1.02
+    "consistency": 1.03
   },
   "max_issues_override": 5,
   "pr_guidance": "Keep changes under 50 lines (size S) for best acceptance rate. Split larger fixes into multiple PRs.",
