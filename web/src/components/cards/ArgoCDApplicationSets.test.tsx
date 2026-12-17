@@ -448,5 +448,37 @@ describe('ArgoCDApplicationSets', () => {
       expect(prompt).not.toContain('ns<with-brackets>')
       expect(prompt).toContain('nswith-brackets')
     })
+
+    // Issue #26014: the view toggle is a WAI-ARIA tablist, so it must be
+    // operable by keyboard - arrow keys move between the tabs (selection
+    // follows focus), Home/End jump to the ends, and only the selected
+    // tab is tab-reachable (roving tabindex).
+    it('supports arrow-key and Home/End navigation on the view-toggle tablist', async () => {
+      setupMocks({ appSets: [makeAppSet({ name: 'platform-services' })] })
+      const { ArgoCDApplicationSets } = await import('./ArgoCDApplicationSets')
+      render(<ArgoCDApplicationSets />)
+      const setsTab = screen.getByRole('tab', { name: 'viewSets' })
+      const groupsTab = screen.getByRole('tab', { name: 'viewGroups' })
+      // Roving tabindex: only the selected tab is tab-reachable
+      expect(setsTab).toHaveProperty('tabIndex', 0)
+      expect(groupsTab).toHaveProperty('tabIndex', -1)
+      // ArrowRight moves selection and focus to the groups tab
+      fireEvent.keyDown(setsTab, { key: 'ArrowRight' })
+      expect(screen.getByTestId('appset-rollout-groups')).toBeInTheDocument()
+      expect(groupsTab).toHaveProperty('tabIndex', 0)
+      expect(setsTab).toHaveProperty('tabIndex', -1)
+      expect(document.activeElement).toBe(groupsTab)
+      // ArrowLeft wraps back to the sets tab
+      fireEvent.keyDown(groupsTab, { key: 'ArrowLeft' })
+      expect(screen.queryByTestId('appset-rollout-groups')).not.toBeInTheDocument()
+      expect(document.activeElement).toBe(setsTab)
+      // Home/End jump to the first/last tab
+      fireEvent.keyDown(setsTab, { key: 'End' })
+      expect(screen.getByTestId('appset-rollout-groups')).toBeInTheDocument()
+      expect(document.activeElement).toBe(groupsTab)
+      fireEvent.keyDown(groupsTab, { key: 'Home' })
+      expect(screen.queryByTestId('appset-rollout-groups')).not.toBeInTheDocument()
+      expect(document.activeElement).toBe(setsTab)
+    })
   })
 })
