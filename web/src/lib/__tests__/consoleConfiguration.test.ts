@@ -75,21 +75,21 @@ describe('parseConsoleConfiguration', () => {
 describe('declaredDashboardCards (rule 2: replace listed ids only)', () => {
   beforeEach(() => { localStorage.clear() })
 
-  it('returns the declared layout for a listed dashboard id', () => {
-    const cards = declaredDashboardCards(DECLARED_SNAPSHOT, 'gitops')
+  it('returns the declared layout for a listed dashboard id', async () => {
+    const cards = await declaredDashboardCards(DECLARED_SNAPSHOT, 'gitops')
     expect(cards).toHaveLength(2)
     expect(cards[0].cardType).toBe('flux_status')
   })
 
-  it('returns the compiled-in default for an unlisted dashboard id', () => {
-    const cards = declaredDashboardCards(DECLARED_SNAPSHOT, 'clusters')
+  it('returns the compiled-in default for an unlisted dashboard id', async () => {
+    const cards = await declaredDashboardCards(DECLARED_SNAPSHOT, 'clusters')
     // clusters is a real registry dashboard; its compiled-in default comes
     // from the config, not the declaration.
     expect(cards).not.toHaveLength(2)
   })
 
-  it('returns the compiled-in default when no declaration is active', () => {
-    const cards = declaredDashboardCards(EMPTY_CONSOLE_CONFIGURATION, 'clusters')
+  it('returns the compiled-in default when no declaration is active', async () => {
+    const cards = await declaredDashboardCards(EMPTY_CONSOLE_CONFIGURATION, 'clusters')
     expect(Array.isArray(cards)).toBe(true)
   })
 })

@@ -27,8 +27,7 @@ import {
   STORAGE_KEY_THEME,
   STORAGE_KEY_TOUR_COMPLETED,
 } from './constants'
-import { getDashboardConfig } from '../config/dashboards'
-import type { DashboardCardPlacement } from './unified/types'
+import type { DashboardCardPlacement, UnifiedDashboardConfig } from './unified/types'
 
 /** Fetch timeout for the read path (ms). */
 const CONSOLE_CONFIG_FETCH_TIMEOUT_MS = 5_000
@@ -138,16 +137,29 @@ export async function fetchConsoleConfiguration(): Promise<ConsoleConfigurationS
  * because that function only reads the fallback when localStorage has
  * no valid entry for the storage key.
  */
-export function declaredDashboardCards(
+export async function declaredDashboardCards(
   snapshot: ConsoleConfigurationSnapshot,
   dashboardId: string,
-): DashboardCardPlacement[] {
+): Promise<DashboardCardPlacement[]> {
   const declared = snapshot.dashboards[dashboardId]
   if (snapshot.hasActiveDeclaration && declared && Array.isArray(declared.cards) && declared.cards.length > 0) {
     return declared.cards
   }
-  const compiledIn = getDashboardConfig(dashboardId)
+  const compiledIn = await compiledInDashboardConfig(dashboardId)
   return compiledIn?.cards ?? []
+}
+
+/**
+ * Compiled-in dashboard config, loaded lazily. The ./index barrel
+ * carries all ~60 dashboard config modules and this module sits in the
+ * eager entry graph (AppRoutes imports the hooks that import this), so
+ * a static import pulled the registry into the entry chunk (issue
+ * #25883). The lazy-seam rule for this file: `config/dashboards/index`
+ * is only ever imported dynamically.
+ */
+async function compiledInDashboardConfig(dashboardId: string): Promise<UnifiedDashboardConfig | undefined> {
+  const { getDashboardConfig } = await import('../config/dashboards')
+  return getDashboardConfig(dashboardId)
 }
 
 /**

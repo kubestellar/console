@@ -92,7 +92,7 @@ describe("console-configuration response shape", () => {
 
 describe("parity with the Go route", () => {
   const goSource = readFileSync(
-    resolve(__dirname, "../../../pkg/api/handlers/consoleconfig/consoleconfig.go"),
+    resolve(__dirname, "../../../../pkg/api/handlers/consoleconfig/consoleconfig.go"),
     "utf-8",
   );
 
@@ -123,7 +123,7 @@ describe("parity with the Go route", () => {
 
   it("Go route registers the same path this function serves", () => {
     const routesSource = readFileSync(
-      resolve(__dirname, "../../../pkg/api/routes_gitops.go"),
+      resolve(__dirname, "../../../../pkg/api/routes_gitops.go"),
       "utf-8",
     );
     expect(routesSource).toContain('"/console-configuration"');
@@ -133,7 +133,7 @@ describe("parity with the Go route", () => {
 describe("parity with the demo declaration manifest", () => {
   it("serves the manifest's dashboard, preset and settings defaults", async () => {
     const manifest = readFileSync(
-      resolve(__dirname, "../../../deploy/demo/consoleconfiguration-demo.yaml"),
+      resolve(__dirname, "../../../../deploy/demo/consoleconfiguration-demo.yaml"),
       "utf-8",
     );
     const res = await handler(makeNetlifyRequest(PATH));
