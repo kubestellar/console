@@ -1,1 +1,0 @@
-- Made the card registry, unified chart renderers and pod drilldown tabs actually code-split: the dynamic `import()` sites that duplicated static imports of the same modules (rolldown `INEFFECTIVE_DYNAMIC_IMPORT`) now read the leaf modules, so the chart renderers behind `UnifiedCard` and the pod drilldown tabs load in their own lazy chunks instead of riding the dashboard chunks.

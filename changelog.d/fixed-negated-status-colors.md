@@ -1,1 +1,0 @@
-- Status badges no longer show negated statuses in green. `NotReady` nodes are now red, `Unbound` is yellow, and `Inactive` and `NotInstalled` are gray, because the color lookup used to match the word "ready" inside "NotReady".
