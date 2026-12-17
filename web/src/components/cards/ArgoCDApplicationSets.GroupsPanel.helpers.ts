@@ -24,10 +24,12 @@ export interface AppSetRolloutGroup {
 
 /** Status for a group with no member Applications: falls back to the
  *  set's own condition status, the same Healthy/Progressing/Error
- *  vocabulary the flat list rows carry. */
+ *  vocabulary the flat list rows carry (parseAppSetConditionStatus
+ *  emits the capitalized forms; the flat list's statusOrder keys on
+ *  them). */
 export const GROUP_FALLBACK_STATUS = {
-  Healthy: 'healthy',
-  Error: 'error',
+  Healthy: 'Healthy',
+  Error: 'Error',
 } as const
 
 /** Derive rollout groups by joining the set rows with the Application

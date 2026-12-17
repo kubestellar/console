@@ -36,10 +36,17 @@ export function ArgoCDApplicationSetsGroups({ groups, onDrillApp, onLaunchMissio
         const hasMembers = group.apps.length > 0
         const groupDegraded = group.degraded > 0
         const setInError = group.sets.some(s => s.status === GROUP_FALLBACK_STATUS.Error)
+        // Per-group sync health reads the member counts: degraded
+        // members first, then out-of-sync members (a group can be
+        // fully synced only when neither count is non-zero), then
+        // the all-synced label. The no-members fallback reads the
+        // set's own condition status.
         const healthLabel = hasMembers
           ? (groupDegraded
               ? t('argoCDApplicationSets.groupHealthDegraded', { count: group.degraded })
-              : t('argoCDApplicationSets.groupHealthSynced', { count: group.synced }))
+              : group.outOfSync > 0
+                ? t('argoCDApplicationSets.groupHealthOutOfSync', { count: group.outOfSync })
+                : t('argoCDApplicationSets.groupHealthSynced', { count: group.synced }))
           : t('argoCDApplicationSets.groupHealthNoMembers', { status: setRow?.status ?? 'Unknown' })
 
         return (

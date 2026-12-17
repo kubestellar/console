@@ -18,11 +18,16 @@ import { deriveAppSetRolloutGroups } from './ArgoCDApplicationSets.GroupsPanel.h
 vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
   useTranslation: () => ({
+    // The same namespace-stripping mock the card's own suite uses
+    // (t('ns.key') -> 'key'), so role/title queries match on the
+    // short name; interpolated opts keep the suffix forms the panel's
+    // assertions key on.
     t: (key: string, opts?: Record<string, unknown>) => {
-      if (opts && 'count' in opts) return `${key} count=${opts.count}`
-      if (opts && 'name' in opts) return `${key} name=${opts.name}`
-      if (opts && 'status' in opts) return `${key} status=${opts.status}`
-      return key
+      const short = key.split('.').pop() ?? key
+      if (opts && 'count' in opts) return `${short} count=${opts.count}`
+      if (opts && 'name' in opts) return `${short} name=${opts.name}`
+      if (opts && 'status' in opts) return `${short} status=${opts.status}`
+      return short
     },
   }),
 }))
