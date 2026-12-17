@@ -89,6 +89,12 @@ describe("read-capped-body", () => {
       );
     });
 
+    it("does not reject when content-length equals limit", async () => {
+      const source = createSource("12345", { "content-length": "5" });
+      const result = await readCappedBodyBuffer(source, 5);
+      expect(new TextDecoder().decode(result)).toBe("12345");
+    });
+
     it("throws with custom label when content-length exceeds limit", async () => {
       const source = createSource("x", { "content-length": "500" });
       await expect(readCappedBodyBuffer(source, 100, "webhook")).rejects.toThrow(
