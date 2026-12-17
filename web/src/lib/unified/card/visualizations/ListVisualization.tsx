@@ -5,7 +5,7 @@
  * with configurable columns and cell renderers.
  */
 
-import { useMemo, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react'
 import type { CardContentList, CardColumnConfig, CardDrillDownConfig, CardAIActionsConfig } from '../../types'
@@ -106,6 +106,16 @@ export function ListVisualization({
 
   // Calculate pagination (on sorted data)
   const totalPages = Math.ceil(sortedData.length / pageSize)
+
+  // Clamp the page when the data shrinks (a filter or a refresh that returns
+  // fewer rows): a stale currentPage slices past the end and the list body
+  // renders the empty message while matches still exist (issue #26006,
+  // finding 2). Sorting already resets to the first page above; this guards
+  // the upstream data-length changes that do not go through the sort control.
+  useEffect(() => {
+    setCurrentPage((page) => Math.min(page, Math.max(totalPages - 1, 0)))
+  }, [totalPages])
+
   const paginatedData = (() => {
     if (!pageSize || pageSize <= 0) return sortedData
     const start = currentPage * pageSize
