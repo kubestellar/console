@@ -33,6 +33,12 @@ var argoTimestampLayouts = []string{
 	"2006-01-02T15:04:05.000Z", // millisecond precision
 }
 
+// argoAppSetNameLabel is the label the ArgoCD ApplicationSet controller
+// stamps on every Application it generates, naming its owning set. It is
+// the only reliable app-to-set relation ArgoCD exposes (appCount on the
+// set is a count, not a membership list).
+const argoAppSetNameLabel = "argocd.argoproj.io/appset-name"
+
 // ListArgoApplications lists all ArgoCD Application resources across all clusters.
 // If ArgoCD CRDs are not installed on a cluster, that cluster is silently skipped.
 func (m *MultiClusterClient) ListArgoApplications(ctx context.Context) (*v1alpha1.ArgoApplicationList, error) {
@@ -125,6 +131,7 @@ func (m *MultiClusterClient) parseArgoApplicationsFromList(list interface{}, con
 			Cluster:      contextName,
 			SyncStatus:   "Unknown",
 			HealthStatus: "Unknown",
+			AppSet:       item.GetLabels()[argoAppSetNameLabel],
 		}
 
 		// Parse spec.source

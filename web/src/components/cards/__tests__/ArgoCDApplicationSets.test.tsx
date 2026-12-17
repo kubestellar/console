@@ -28,6 +28,22 @@ vi.mock('../../../hooks/useArgoCD', () => ({
     consecutiveFailures: 0,
     isDemoData: false,
   })),
+  useArgoCDApplications: vi.fn(() => ({
+    applications: [],
+    isLoading: false,
+    isRefreshing: false,
+    isFailed: false,
+    consecutiveFailures: 0,
+    isDemoData: false,
+  })),
+}))
+
+vi.mock('../../../hooks/useDrillDown', () => ({
+  useDrillDownActions: () => ({ drillToArgoApp: vi.fn() }),
+}))
+
+vi.mock('../../../hooks/useMissions', () => ({
+  useMissions: () => ({ startMission: vi.fn() }),
 }))
 
 vi.mock('../CardDataContext', () => ({

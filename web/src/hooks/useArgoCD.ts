@@ -46,6 +46,10 @@ export interface ArgoApplication {
     targetRevision: string
   }
   lastSynced?: string
+  /** Owning ApplicationSet (the argocd.argoproj.io/appset-name label the
+   *  ApplicationSet controller stamps on generated Applications), when the
+   *  backend reports one. Absent for hand-created Applications. (#25986) */
+  appSet?: string
 }
 
 export interface ArgoHealthData {
@@ -97,7 +101,8 @@ function getMockArgoApplications(clusters: string[]): ArgoApplication[] {
           repoURL: 'https://github.com/example-org/frontend-app',
           path: 'k8s/overlays/production',
           targetRevision: 'main' },
-        lastSynced: '2 minutes ago' },
+        lastSynced: '2 minutes ago',
+        appSet: 'platform-services' },
       {
         name: 'api-gateway',
         namespace: 'production',
@@ -107,7 +112,8 @@ function getMockArgoApplications(clusters: string[]): ArgoApplication[] {
           repoURL: 'https://github.com/example-org/api-gateway',
           path: 'deploy',
           targetRevision: 'v2.3.0' },
-        lastSynced: '15 minutes ago' },
+        lastSynced: '15 minutes ago',
+        appSet: 'platform-services' },
       {
         name: 'backend-service',
         namespace: 'staging',
@@ -117,7 +123,8 @@ function getMockArgoApplications(clusters: string[]): ArgoApplication[] {
           repoURL: 'https://github.com/example-org/backend-service',
           path: 'manifests',
           targetRevision: 'develop' },
-        lastSynced: '1 minute ago' },
+        lastSynced: '1 minute ago',
+        appSet: 'microservices-fleet' },
       {
         name: 'monitoring-stack',
         namespace: 'monitoring',
@@ -127,7 +134,8 @@ function getMockArgoApplications(clusters: string[]): ArgoApplication[] {
           repoURL: 'https://github.com/example-org/monitoring-stack',
           path: 'helm/prometheus',
           targetRevision: 'HEAD' },
-        lastSynced: '30 minutes ago' },
+        lastSynced: '30 minutes ago',
+        appSet: 'monitoring-stack' },
     ]
 
     baseApps.forEach((app, idx) => {
