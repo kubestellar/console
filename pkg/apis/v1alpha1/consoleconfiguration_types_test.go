@@ -134,3 +134,32 @@ func TestConsoleConfigurationFromUnstructured_EmptyObject(t *testing.T) {
 		t.Errorf("empty spec decoded to non-nil collections: %+v", decoded.Spec)
 	}
 }
+
+// TestConsoleConfigurationToUnstructured_MarshalError: a config value json
+// cannot encode must surface the marshal error, not a half-built object.
+func TestConsoleConfigurationToUnstructured_MarshalError(t *testing.T) {
+	cc := consoleConfigurationFixture()
+	cc.Spec.Dashboards[0].Cards[0].Config = map[string]interface{}{"bad": make(chan int)}
+	if _, err := cc.ToUnstructured(); err == nil {
+		t.Fatal("expected a marshal error for a non-encodable card config value")
+	}
+}
+
+// TestConsoleConfigurationFromUnstructured_DecodeErrors: both conversion
+// failure modes (a non-encodable unstructured value, and a spec of the wrong
+// shape) must return the error rather than mis-decode.
+func TestConsoleConfigurationFromUnstructured_DecodeErrors(t *testing.T) {
+	u := &unstructured.Unstructured{Object: map[string]interface{}{
+		"spec": make(chan int),
+	}}
+	if _, err := ConsoleConfigurationFromUnstructured(u); err == nil {
+		t.Fatal("expected a marshal error for a non-encodable unstructured value")
+	}
+
+	u = &unstructured.Unstructured{Object: map[string]interface{}{
+		"spec": "not-an-object",
+	}}
+	if _, err := ConsoleConfigurationFromUnstructured(u); err == nil {
+		t.Fatal("expected a decode error for a non-object spec")
+	}
+}
