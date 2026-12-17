@@ -266,7 +266,147 @@ else
   fail "generates success markdown when no gaps" "report should show success message"
 fi
 
-# ---------- Test 10: Hostile filename cannot plant live markdown in the report ----------
+# ---------- Test 10: Hook in a SUBDIRECTORY of web/src/hooks/ is scanned ----------
+
+# The hooks scan regex only matched direct children of web/src/hooks/
+# ("^${HOOKS_DIR}/[^/]+\.ts$"), so a hook added under one of the six real
+# subdirectories (mcp/, version/, useCachedData/, useIntoto/, useMarketplace/,
+# globalFilters/) escaped the gate with a false "all covered" green, while
+# the same file at the top level was flagged. The components scan already
+# matched at any depth. These tests pin the subdirectory behavior.
+
+run_in_sandbox <<'BODY'
+mkdir -p web/src/hooks/version
+echo "export function useSubFeature() {}" > web/src/hooks/version/useSubFeature.ts
+git add . && git commit -q -m "add hook in subdirectory without test"
+bash "$SUT" "HEAD~1" 2>&1
+BODY
+if echo "$OUTPUT" | grep -q "gap_count=1"; then
+  if [ -f "$TEST_COVERAGE_REPORT" ] && grep -q "useSubFeature" "$TEST_COVERAGE_REPORT"; then
+    pass "reports gap when a hook in a web/src/hooks/ subdirectory has no test"
+  else
+    fail "reports gap when a hook in a web/src/hooks/ subdirectory has no test" "report does not mention useSubFeature"
+  fi
+else
+  fail "reports gap when a hook in a web/src/hooks/ subdirectory has no test" "expected gap_count=1, output: $OUTPUT"
+fi
+
+# ---------- Test 11: Subdirectory hook WITH test in its __tests__/ dir → covered ----------
+
+run_in_sandbox <<'BODY'
+mkdir -p web/src/hooks/mcp/__tests__
+echo "export function useCoveredSub() {}" > web/src/hooks/mcp/useCoveredSub.ts
+echo "test('useCoveredSub')" > web/src/hooks/mcp/__tests__/useCoveredSub.pure.test.ts
+git add . && git commit -q -m "add subdirectory hook with test"
+bash "$SUT" "HEAD~1" 2>&1
+BODY
+if echo "$OUTPUT" | grep -q "gap_count=0"; then
+  pass "accepts test in the subdirectory's own __tests__/ dir (any suffix)"
+else
+  fail "accepts test in the subdirectory's own __tests__/ dir (any suffix)" "expected gap_count=0, output: $OUTPUT"
+fi
+
+# ---------- Test 12: Subdirectory hook with co-located test → covered ----------
+
+run_in_sandbox <<'BODY'
+mkdir -p web/src/hooks/version
+echo "export function useCoLocatedSub() {}" > web/src/hooks/version/useCoLocatedSub.ts
+echo "test('useCoLocatedSub')" > web/src/hooks/version/useCoLocatedSub.test.ts
+git add . && git commit -q -m "add subdirectory hook with co-located test"
+bash "$SUT" "HEAD~1" 2>&1
+BODY
+if echo "$OUTPUT" | grep -q "gap_count=0"; then
+  pass "accepts co-located test next to a subdirectory hook"
+else
+  fail "accepts co-located test next to a subdirectory hook" "expected gap_count=0, output: $OUTPUT"
+fi
+
+# ---------- Test 13: Skip-listed basenames still skipped in subdirectories ----------
+
+run_in_sandbox <<'BODY'
+mkdir -p web/src/hooks/mcp
+echo "// auto" > web/src/hooks/mcp/types.ts
+echo "// auto" > web/src/hooks/mcp/index.ts
+git add . && git commit -q -m "add skip-worthy subdirectory files"
+bash "$SUT" "HEAD~1" 2>&1
+BODY
+if echo "$OUTPUT" | grep -q "gap_count=0"; then
+  pass "excludes skip-listed basenames (types, index) in subdirectories"
+else
+  fail "excludes skip-listed basenames (types, index) in subdirectories" "expected gap_count=0, output: $OUTPUT"
+fi
+
+# ---------- Test 14: __tests__ helper files in subdirectories are not flagged ----------
+
+run_in_sandbox <<'BODY'
+mkdir -p web/src/hooks/mcp/__tests__
+echo "// helper" > web/src/hooks/mcp/__tests__/someHelper.ts
+git add . && git commit -q -m "add helper under __tests__"
+bash "$SUT" "HEAD~1" 2>&1
+BODY
+if echo "$OUTPUT" | grep -q "gap_count=0"; then
+  pass "does not flag non-test files under a subdirectory's __tests__/ as untested sources"
+else
+  fail "does not flag non-test files under a subdirectory's __tests__/ as untested sources" "expected gap_count=0, output: $OUTPUT"
+fi
+
+# ---------- Test 15: Report suggests the subdirectory's own __tests__/ location ----------
+
+run_in_sandbox <<'BODY'
+mkdir -p web/src/hooks/useCachedData
+echo "export function useDeepFetch() {}" > web/src/hooks/useCachedData/useDeepFetch.ts
+git add . && git commit -q -m "add untested deep hook"
+bash "$SUT" "HEAD~1" > /dev/null 2>&1
+BODY
+if [ -f "$TEST_COVERAGE_REPORT" ] \
+   && grep -q "useCachedData/useDeepFetch" "$TEST_COVERAGE_REPORT" \
+   && grep -q "web/src/hooks/useCachedData/__tests__/useDeepFetch.test.ts" "$TEST_COVERAGE_REPORT"; then
+  pass "report suggests the subdirectory's own __tests__/ path for the test file"
+else
+  fail "report suggests the subdirectory's own __tests__/ path for the test file" "report lacks per-directory suggestion: $(grep -i useDeepFetch "$TEST_COVERAGE_REPORT" 2>/dev/null | head -2)"
+fi
+
+# ---------- Test 16: Parent-directory family tests satisfy the gate ----------
+# useCachedData/fetchers.ts is tested by hooks/__tests__/useCachedData-*.test.ts
+# and mcp/networking/useIngresses.ts by mcp/__tests__/networking-*.test.ts —
+# the split-module convention (issue #25895). A lookup that only accepted
+# per-directory tests would flag every file of those families on the real
+# tree.
+
+run_in_sandbox <<'BODY'
+mkdir -p web/src/hooks/useCachedData/__tests__ web/src/hooks/mcp/__tests__ web/src/hooks/mcp/networking
+echo "test('family')" > web/src/hooks/__tests__/useCachedData-fetchers.rest.test.ts
+echo "export function fetchThings() {}" > web/src/hooks/useCachedData/fetchThings.ts
+echo "test('networking family')" > web/src/hooks/mcp/__tests__/networking-pure.test.ts
+echo "export function useIngresses() {}" > web/src/hooks/mcp/networking/useIngresses.ts
+git add . && git commit -q -m "add subdirectory hooks covered by family tests"
+bash "$SUT" "HEAD~1" 2>&1
+BODY
+if echo "$OUTPUT" | grep -q "gap_count=0"; then
+  pass "accepts parent-directory family tests (useCachedData-*.test.ts, networking-*.test.ts)"
+else
+  fail "accepts parent-directory family tests (useCachedData-*.test.ts, networking-*.test.ts)" "expected gap_count=0, output: $OUTPUT"
+fi
+
+# ---------- Test 17: A similarly-named test is NOT a family test ----------
+# hooks/__tests__/versionUtils.test.ts must not read as a family test for the
+# version/ subdirectory (no '-' or '.' separator), so version/useX.ts with no
+# own test stays a gap.
+
+run_in_sandbox <<'BODY'
+mkdir -p web/src/hooks/version web/src/hooks/__tests__
+echo "test('versionUtils')" > web/src/hooks/__tests__/versionUtils.test.ts
+echo "export function useVersionThing() {}" > web/src/hooks/version/useVersionThing.ts
+git add . && git commit -q -m "add version hook, only versionUtils.test.ts exists"
+bash "$SUT" "HEAD~1" 2>&1
+BODY
+if echo "$OUTPUT" | grep -q "gap_count=1"; then
+  pass "versionUtils.test.ts does not count as a family test for version/ (separator required)"
+else
+  fail "versionUtils.test.ts does not count as a family test for version/ (separator required)" "expected gap_count=1, output: $OUTPUT"
+fi
+
+# ---------- Test 18: Hostile filename cannot plant live markdown in the report ----------
 
 # The report this script writes is a PR-controlled markdown surface: the
 # workflow cats it into $GITHUB_STEP_SUMMARY and posts it as a PR comment
