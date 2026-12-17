@@ -34,7 +34,10 @@ var registryJSON []byte
 // key matching this pattern is rejected with the SecretFieldRejected reason
 // even if a future CRD schema edit were to admit it (contract rule 4: a
 // silent skip would teach declarative users that secrets "work" here).
-var secretShapePattern = regexp.MustCompile(`(?i)secret|token|password|passphrase|credential|api[-_]?key`)
+// Beyond the obvious names, it covers the credential carriers the settings
+// surface knows: webhook URLs (their path embeds a bearer token) and
+// routing keys.
+var secretShapePattern = regexp.MustCompile(`(?i)secret|token|password|passphrase|credential|api[-_]?key|webhook|routing[-_]?key`)
 
 // allowedSettingsKeys is the closed set of settings keys the reconciler
 // applies. It mirrors the CRD's closed spec.settings schema

@@ -28,7 +28,7 @@ const DECLARED: ConsoleConfigurationSnapshot = {
   sourceGeneration: 1,
 }
 
-const COMPILED_IN = [{ id: 'compiled-1', cardType: 'gitops_drift', position: { w: 4, h: 2 } }]
+const COMPILED_IN = [{ id: 'compiled-1', type: 'gitops_drift', position: { w: 4, h: 2 } }]
 
 describe('useConsoleConfiguration', () => {
   beforeEach(() => __resetSnapshotForTests())
@@ -58,7 +58,22 @@ describe('useConsoleConfigurationDashboardCards', () => {
     const { result } = renderHook(() => useConsoleConfigurationDashboardCards('gitops', COMPILED_IN))
     act(() => __setSnapshotForTests(DECLARED))
     expect(result.current).toHaveLength(1)
-    expect(result.current[0].cardType).toBe('flux_status')
+    expect(result.current[0].type).toBe('flux_status')
+  })
+
+  it('converts the declared wire shape to the legacy placement shape', () => {
+    const { result } = renderHook(() => useConsoleConfigurationDashboardCards('gitops', COMPILED_IN))
+    act(() => __setSnapshotForTests(DECLARED))
+    const [card] = result.current
+    // The persistence path consumes the legacy shape (type + w/h position),
+    // the same shape its compiled-in defaults already use.
+    expect(card).toEqual({
+      id: 'declared-1',
+      type: 'flux_status',
+      title: undefined,
+      config: undefined,
+      position: { w: 6, h: 3 },
+    })
   })
 
   it('returns the compiled-in cards for an unlisted dashboard id', () => {

@@ -15,7 +15,9 @@ import (
 	"github.com/kubestellar/console/pkg/consoleconfig"
 )
 
-const fiberTestTimeout = 2 * time.Second
+// fiberTestTimeout is the app.Test timeout in ms (the plain int the Fiber
+// v2 test helper takes, same convention as the other handler packages).
+const fiberTestTimeout = 2000
 
 func tourCompleted(value bool) *bool { return &value }
 

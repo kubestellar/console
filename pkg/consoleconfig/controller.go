@@ -267,6 +267,12 @@ func addConflictCondition(status *v1alpha1.ConsoleConfigurationStatus, conflictN
 // It is skipped when nothing changed, so the controller's own status writes
 // do not feed back into an infinite reconcile loop (each UpdateStatus bumps
 // the resourceVersion and re-fires the watch).
+//
+// The update is built from the full observed object (spec preserved, status
+// replaced), not a bare metadata+status skeleton: a real API server applies
+// a status-subresource write to the stored object, and building on the full
+// object matches that contract wherever the client backend stores the write
+// as a whole-object replace (the fake dynamic client's tracker does).
 func (c *Controller) writeStatus(ctx context.Context, active *unstructured.Unstructured, status *v1alpha1.ConsoleConfigurationStatus) error {
 	if statusEquivalent(active.Object["status"], status) {
 		return nil
@@ -281,15 +287,8 @@ func (c *Controller) writeStatus(ctx context.Context, active *unstructured.Unstr
 		return fmt.Errorf("unmarshal status map: %w", err)
 	}
 
-	update := &unstructured.Unstructured{Object: map[string]interface{}{
-		"apiVersion": v1alpha1.GroupVersion.String(),
-		"kind":       "ConsoleConfiguration",
-		"metadata": map[string]interface{}{
-			"name":            active.GetName(),
-			"resourceVersion": active.GetResourceVersion(),
-		},
-		"status": statusMap,
-	}}
+	update := active.DeepCopy()
+	update.Object["status"] = statusMap
 	_, err = c.client.Resource(v1alpha1.ConsoleConfigurationGVR).UpdateStatus(ctx, update, metav1.UpdateOptions{})
 	if apierrors.IsConflict(err) {
 		// Lost a race with another writer; the next watch event re-reconciles.

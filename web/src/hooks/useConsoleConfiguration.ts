@@ -16,10 +16,9 @@ import {
   consoleConfigurationStore,
   EMPTY_CONSOLE_CONFIGURATION,
   initConsoleConfiguration,
-  declaredDashboardCards,
   type ConsoleConfigurationSnapshot,
 } from '../lib/consoleConfiguration'
-import type { DashboardCardPlacement } from '../lib/unified/types'
+import type { DashboardCardPlacement } from '../lib/dashboards/types'
 
 /** The loaded cluster-defaults snapshot (empty until the fetch lands). */
 export function useConsoleConfiguration(): ConsoleConfigurationSnapshot {
@@ -48,7 +47,16 @@ export function useConsoleConfigurationDashboardCards(
   if (!dashboardId) return compiledInCards
   const declared = snapshot.dashboards[dashboardId]
   if (snapshot.hasActiveDeclaration && declared && declared.cards.length > 0) {
-    return declared.cards
+    // The wire shape is the registry's (cardType + full x/y position);
+    // the dashboards persistence path wants the legacy placement shape
+    // (type + w/h) its compiled-in defaults already use.
+    return declared.cards.map((card) => ({
+      ...(card.id ? { id: card.id } : {}),
+      type: card.cardType,
+      title: card.title,
+      config: card.config,
+      position: { w: card.position?.w || 4, h: card.position?.h || 2 },
+    }))
   }
   return compiledInCards
 }
