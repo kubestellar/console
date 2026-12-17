@@ -7,6 +7,16 @@ const mockUseFluxStatus = vi.fn()
 const mockDrillToKustomization = vi.fn()
 const mockDrillToHelm = vi.fn()
 const mockDrillToDrift = vi.fn()
+const mockStartMission = vi.fn()
+const emitGitOpsMissionLaunchedMock = vi.hoisted(() => vi.fn())
+
+vi.mock('../../../../hooks/useMissions', () => ({
+  useMissions: () => ({ startMission: mockStartMission }),
+}))
+
+vi.mock('../../../../lib/analytics', () => ({
+  emitGitOpsMissionLaunched: emitGitOpsMissionLaunchedMock,
+}))
 
 vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
@@ -231,7 +241,7 @@ describe('FluxStatus', () => {
       setup({ data: FLUX_DEMO_DATA })
       render(<FluxStatus />)
 
-      const driftButton = rowFor('monitoring').querySelector('button')
+      const driftButton = rowFor('monitoring').querySelector('button[aria-label="fluxStatus.driftAnalysis"]')
       expect(driftButton).not.toBeNull()
       await userEvent.click(driftButton!)
 
@@ -246,7 +256,7 @@ describe('FluxStatus', () => {
       setup()
       render(<FluxStatus />)
 
-      const driftButton = rowFor('apps').querySelector('button')
+      const driftButton = rowFor('apps').querySelector('button[aria-label="fluxStatus.driftAnalysis"]')
       expect(driftButton).not.toBeNull()
       await userEvent.click(driftButton!)
 
@@ -261,7 +271,7 @@ describe('FluxStatus', () => {
       setup({ data: FLUX_DEMO_DATA })
       render(<FluxStatus />)
 
-      const driftButton = rowFor('monitoring').querySelector('button')
+      const driftButton = rowFor('monitoring').querySelector('button[aria-label="fluxStatus.driftAnalysis"]')
       await userEvent.click(driftButton!)
 
       expect(mockDrillToKustomization).not.toHaveBeenCalled()
@@ -280,5 +290,82 @@ describe('FluxStatus', () => {
       expect(mockDrillToHelm).not.toHaveBeenCalled()
       expect(mockDrillToDrift).not.toHaveBeenCalled()
     })
+  })
+
+  // ── Guided missions (GitOps RFC Track 3, issue #25987) ──────────
+
+  it('shows a guided-mission button only on degraded rows', () => {
+    const degradedKustomization: FluxResourceStatus = {
+      kind: 'Kustomization',
+      name: 'blocked-app',
+      namespace: 'flux-system',
+      cluster: 'dev',
+      ready: false,
+      reason: 'HealthCheck failed',
+    }
+    setup({
+      data: __testables.buildFluxStatus([syncedSource], [syncedKustomization, degradedKustomization], []),
+    })
+    render(<FluxStatus />)
+
+    const buttons = screen.getAllByText('fluxStatus.guidedMission')
+    expect(buttons.length).toBe(1)
+  })
+
+  it('launches a blocked-reconciliation mission from a degraded Kustomization row', async () => {
+    const degradedKustomization: FluxResourceStatus = {
+      kind: 'Kustomization',
+      name: 'blocked-app',
+      namespace: 'flux-system',
+      cluster: 'dev',
+      ready: false,
+      reason: 'HealthCheck failed',
+      revision: 'main@sha1:abc',
+    }
+    setup({ data: __testables.buildFluxStatus([], [degradedKustomization], []) })
+    render(<FluxStatus />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'fluxStatus.guidedMissionAria' }))
+
+    expect(mockStartMission).toHaveBeenCalledTimes(1)
+    const params = mockStartMission.mock.calls[0][0]
+    expect(params.title).toBe('GitOps blocked reconciliation')
+    expect(params.type).toBe('troubleshoot')
+    expect(params.cluster).toBe('dev')
+    expect(params.initialPrompt).toContain('blocked reconciliation')
+    expect(params.initialPrompt).toContain('HealthCheck failed')
+    expect(params.initialPrompt).toContain('Do not change any cluster state')
+    expect(params.context.gitopsFamily).toBe('blocked-reconciliation')
+    expect(emitGitOpsMissionLaunchedMock).toHaveBeenCalledWith('Kustomization', 'blocked-reconciliation')
+  })
+
+  it('launches a dependency-failure mission from a degraded Source row', async () => {
+    const degradedSource: FluxResourceStatus = {
+      kind: 'GitRepository',
+      name: 'broken-repo',
+      namespace: 'flux-system',
+      cluster: 'dev',
+      ready: false,
+      reason: 'artifact fetch failed',
+    }
+    setup({ data: __testables.buildFluxStatus([degradedSource], [], []) })
+    render(<FluxStatus />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'fluxStatus.guidedMissionAria' }))
+
+    expect(mockStartMission).toHaveBeenCalledTimes(1)
+    const params = mockStartMission.mock.calls[0][0]
+    expect(params.title).toBe('GitOps dependency failure')
+    expect(params.initialPrompt).toContain('upstream dependency')
+    expect(params.context.gitopsFamily).toBe('dependency-failure')
+    expect(emitGitOpsMissionLaunchedMock).toHaveBeenCalledWith('GitRepository', 'dependency-failure')
+  })
+
+  it('renders no guided-mission buttons when everything is ready', () => {
+    setup()
+    render(<FluxStatus />)
+
+    expect(screen.queryByText('fluxStatus.guidedMission')).toBeNull()
+    expect(mockStartMission).not.toHaveBeenCalled()
   })
 })

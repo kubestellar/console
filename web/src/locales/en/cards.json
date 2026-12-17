@@ -2488,7 +2488,10 @@
     "showing": "Showing",
     "noMatchingApplications": "No applications match the current filters",
     "clickToView": "Click to view {{name}} details",
-    "syncNow": "Sync Now"
+    "syncNow": "Sync Now",
+    "guidedMission": "Guided mission",
+    "guidedMissionTitle": "Launch a guided diagnosis mission for this application",
+    "guidedMissionAria": "Launch a guided mission for {{name}}"
   },
   "argoCDApplicationSets": {
     "viewToggleAria": "ApplicationSets view",
@@ -3318,7 +3321,10 @@
     "syncedJustNow": "just now",
     "syncedMinutesAgo": "{{count}}m ago",
     "syncedHoursAgo": "{{count}}h ago",
-    "syncedDaysAgo": "{{count}}d ago"
+    "syncedDaysAgo": "{{count}}d ago",
+    "guidedMission": "Guided mission",
+    "guidedMissionTitle": "Launch a guided diagnosis mission for this resource",
+    "guidedMissionAria": "Launch a guided mission for {{name}}"
   },
   "contourStatus": {
     "demo": "Demo",

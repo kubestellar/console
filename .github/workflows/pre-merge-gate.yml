@@ -184,6 +184,7 @@ jobs:
           bash scripts/__tests__/lint-dashboards.test.sh
           bash scripts/__tests__/nightly-compare.test.sh
           bash scripts/__tests__/pr-target-startup-failure-runbook-drift.test.sh
+          bash scripts/__tests__/pr-reuse-forkguard-drift.test.sh
           bash scripts/__tests__/check-release-changelog.test.sh
           bash scripts/__tests__/check-script-suite-wiring.test.sh
           bash scripts/__tests__/check-test-coverage.test.sh
