@@ -416,3 +416,146 @@ test('the real repo reports the eight-locale identical group', () => {
   // not the number.
   assert.match(out, /de, es, fr, hi, it, ja, pt, zh: \d+\/\d+ present \(\d+\.\d+%\), \d+ missing/)
 })
+
+// ── 9. #26044: the en-identical value ceiling ratchet ────────────────────────
+
+// The ceiling arms pin the #26029 regression class: a key exists in a
+// locale (so the present-count floor counts it) while its value is a
+// byte-identical copy of the English string, so the key is not actually
+// translated. The count of such values is ratcheted per locale via
+// LOCALE_VALUE_CEILING, exactly like the present-count floor (#25406).
+
+// runWithCeiling mirrors runWithFloor: run() re-installs the repo
+// script on every call, so the override is applied AFTER the install
+// and the process is spawned directly here.
+function runWithCeiling(dir, ceilings, floor, args = []) {
+  mkdirSync(join(dir, 'scripts'), { recursive: true })
+  let patched = readFileSync(SCRIPT_PATH, 'utf8')
+    .replace(/const LOCALE_COVERAGE_FLOOR = \d+/, `const LOCALE_COVERAGE_FLOOR = ${floor}`)
+    .replace(/const LOCALE_VALUE_CEILING = \{[^}]*\}/, `const LOCALE_VALUE_CEILING = ${JSON.stringify(ceilings)}`)
+  writeFileSync(join(dir, 'scripts/check-locale-coverage.mjs'), patched)
+  const res = spawnSync('node', [join(dir, 'scripts/check-locale-coverage.mjs'), ...args], {
+    encoding: 'utf8',
+    cwd: dir,
+  })
+  return { code: res.status, out: (res.stdout || '') + (res.stderr || '') }
+}
+
+test('#26044 arm 1: --check fails when a locale rises above its en-identical ceiling', () => {
+  const dir = sandbox()
+  try {
+    makeTree(dir)
+    // de carries 2 present keys, both translated; ceiling 0. Then a
+    // key-swap edit (the #26019 class) copies the English value over
+    // one translated value: en-identical goes 0 -> 1 > 0 and --check
+    // must fail naming the locale.
+    mkdirSync(join(dir, 'web/src/locales/de'), { recursive: true })
+    writeFileSync(
+      join(dir, 'web/src/locales/de/common.json'),
+      JSON.stringify({ actions: { logout: 'Log out' }, nav: { home: 'Start' } })
+    )
+    let r = runWithCeiling(dir, { de: 0 }, 1, ['--check'])
+    assert.equal(r.code, 1, `en-identical above ceiling must be red; output: ${r.out}`)
+    assert.match(r.out, /above the en-identical value ceiling/)
+    assert.match(r.out, /de: 1 en-identical \(ceiling: 0\)/)
+    // At the ceiling (translations land, count drops to 0, ceiling
+    // follows down) the same tree is green.
+    r = runWithCeiling(dir, { de: 1 }, 1, ['--check'])
+    assert.equal(r.code, 0, `at the ceiling must be green; output: ${r.out}`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('#26044 arm 2: translations landing lower the count and allow the ceiling to tighten', () => {
+  const dir = sandbox()
+  try {
+    makeTree(dir)
+    // de starts with one untranslated (en-identical) value.
+    mkdirSync(join(dir, 'web/src/locales/de'), { recursive: true })
+    writeFileSync(
+      join(dir, 'web/src/locales/de/common.json'),
+      JSON.stringify({ actions: { logout: 'Abmelden', save: 'Save' }, nav: { home: 'Start' } })
+    )
+    let r = runWithCeiling(dir, { de: 1 }, 2, ['--check'])
+    assert.equal(r.code, 0, `landing state at the ceiling must be green; output: ${r.out}`)
+    // A translation lands: en-identical drops 1 -> 0, so the ceiling
+    // can be lowered to 0 in the same change and stay green...
+    writeFileSync(
+      join(dir, 'web/src/locales/de/common.json'),
+      JSON.stringify({ actions: { logout: 'Abmelden', save: 'Speichern' }, nav: { home: 'Start' } })
+    )
+    r = runWithCeiling(dir, { de: 0 }, 2, ['--check'])
+    assert.equal(r.code, 0, `tightened ceiling with translations landed must be green; output: ${r.out}`)
+    // ...and the OLD (loose) ceiling no longer accepts the regressed
+    // state: pushing the count back up to 1 fails against ceiling 0.
+    writeFileSync(
+      join(dir, 'web/src/locales/de/common.json'),
+      JSON.stringify({ actions: { logout: 'Abmelden', save: 'Save' }, nav: { home: 'Start' } })
+    )
+    r = runWithCeiling(dir, { de: 0 }, 2, ['--check'])
+    assert.equal(r.code, 1, `regression above the tightened ceiling must be red; output: ${r.out}`)
+    assert.match(r.out, /de: 1 en-identical \(ceiling: 0\)/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('#26044 arm 3: an empty or whitespace-only value is not en-identical, a real English copy is', () => {
+  const dir = sandbox()
+  try {
+    makeTree(dir)
+    mkdirSync(join(dir, 'web/src/locales/de'), { recursive: true })
+    writeFileSync(
+      join(dir, 'web/src/locales/de/common.json'),
+      JSON.stringify({ actions: { logout: '', save: '   ' }, nav: { home: 'Home' } })
+    )
+    // Neither '' nor '   ' counts (blank after trim); 'Home' is a
+    // byte-identical non-empty copy of the reference value for
+    // nav.home, so it counts.
+    const r = runWithCeiling(dir, { de: 1 }, 2, ['--check'])
+    assert.equal(r.code, 0, `one real en-identical value at ceiling 1 must be green; output: ${r.out}`)
+    assert.match(r.out, /en-identical de 1/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('#26044 arm 4: a locale with no ceiling entry fails --check at any en-identical value', () => {
+  const dir = sandbox()
+  try {
+    makeTree(dir)
+    // 'nl' has no LOCALE_VALUE_CEILING entry; carrying even one
+    // en-identical value fails so adding a locale requires choosing a
+    // ceiling deliberately.
+    mkdirSync(join(dir, 'web/src/locales/nl'), { recursive: true })
+    writeFileSync(
+      join(dir, 'web/src/locales/nl/common.json'),
+      JSON.stringify({ actions: { logout: 'Log out' }, nav: { home: 'Start' } })
+    )
+    const r = runWithCeiling(dir, {}, 1, ['--check'])
+    assert.equal(r.code, 1, `unknown locale with en-identical values must be red; output: ${r.out}`)
+    assert.match(r.out, /nl: 1 en-identical \(ceiling: no ceiling defined/)
+    // ...but an unknown locale that is fully translated stays green
+    // (nothing to ratchet).
+    writeFileSync(
+      join(dir, 'web/src/locales/nl/common.json'),
+      JSON.stringify({ actions: { logout: 'Afmelden' }, nav: { home: 'Start' } })
+    )
+    const r2 = runWithCeiling(dir, {}, 1, ['--check'])
+    assert.equal(r2.code, 0, `unknown but fully-translated locale must be green; output: ${r2.out}`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('#26044 arm 5: the real repo reports each locale\'s en-identical count and stays green', () => {
+  // The real repo's eight locales sit at (ceiling, measured) equality;
+  // assert the per-locale counts appear in the grouped row and the
+  // check is green — the landing state of the ratchet.
+  const res = spawnSync('node', [SCRIPT_PATH, '--check'], { encoding: 'utf8', cwd: REPO_ROOT })
+  assert.equal(res.status, 0, `real repo must pass its own ratchet; output: ${res.stdout}${res.stderr}`)
+  const out = res.stdout + res.stderr
+  assert.match(out, /en-identical de \d+, es \d+, fr \d+, hi \d+, it \d+, ja \d+, pt \d+, zh \d+/)
+  assert.match(out, /every locale is at or below its en-identical value ceiling/)
+})

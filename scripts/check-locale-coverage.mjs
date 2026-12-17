@@ -32,11 +32,23 @@
  *      missing floor at zero headroom, and English deletions would
  *      silently loosen it.
  *   5. Missing keys are listed (capped) with --verbose.
+ *   6. --check also fails when any locale's EN-IDENTICAL value count
+ *      (present string values byte-identical to the English reference
+ *      value for the same key) rises above its LOCALE_VALUE_CEILING
+ *      (see below); the ceiling starts at each locale's measured state
+ *      so the check lands green and only tightens as translations
+ *      land. This is the #26029 regression class: #26019 swapped the
+ *      Resource Usage card to its own keys and synced the zh values of
+ *      that pair to English, regressing previously-translated strings
+ *      while the key-presence floor stayed green — a key exists in the
+ *      locale, so `present` counts it, but its value is an English
+ *      copy, so the key is not actually translated.
  *
  * Usage:
  *   node scripts/check-locale-coverage.mjs [--check] [--verbose] [--markdown]
  *
- *   --check    fail (exit 1) when any locale is below the floor
+ *   --check    fail (exit 1) when any locale is below the floor or
+ *              above its value-identity ceiling
  *   --verbose  list the first MISSING_LIST_CAP missing keys per locale
  *   --markdown emit the table in Markdown (for doc updates)
  *
@@ -84,6 +96,36 @@ const LOCALE_COVERAGE_FLOOR = 5260
 
 // How many missing keys --verbose lists per locale group.
 const MISSING_LIST_CAP = 12
+
+// The EN-IDENTICAL value ceiling: the maximum number of PRESENT string
+// values per locale that may be byte-identical to the English reference
+// value for the same key (non-empty after trim). The baseline is high —
+// most present keys are pending translation and fall back by value — so
+// a hard "no identical values" rule is not viable; instead the count is
+// ratcheted per locale, exactly like LOCALE_COVERAGE_FLOOR ratchets
+// `present` (#25406). It starts at the measured state on main at the
+// time this landed (2026-12-17, per locale) so the check is green today
+// and only tightens:
+//
+//   - a key-swap edit that copies English placeholder values into a
+//     translated locale (the #26019/#26029 failure mode) raises the
+//     count above the ceiling and fails;
+//   - translations landing lower the count and allow the ceiling to be
+//     lowered in the same PR;
+//   - the English reference changing its own wording does not move the
+//     count unless it makes a value become identical (or stop being
+//     identical) to a locale's copy, which is exactly the state the
+//     arm exists to surface.
+const LOCALE_VALUE_CEILING = {
+  de: 5179,
+  es: 5176,
+  fr: 5176,
+  hi: 5171,
+  it: 5176,
+  ja: 5177,
+  pt: 5176,
+  zh: 5059,
+}
 
 // The reference locale (fallbackLng in web/src/lib/i18n.ts).
 const REFERENCE_LOCALE = 'en'
@@ -135,6 +177,26 @@ function loadLocaleKeys(locale) {
   return keys
 }
 
+// Flattened key -> value for a locale, so the en-identical arm can
+// compare VALUES against the reference (loadLocaleKeys above only
+// reports the key set). Malformed JSON is handled the same way.
+function loadLocaleValues(locale) {
+  const dir = join(LOCALES_DIR, locale)
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json'))
+  const values = {}
+  for (const f of files) {
+    let parsed
+    try {
+      parsed = JSON.parse(readFileSync(join(dir, f), 'utf8'))
+    } catch (err) {
+      console.error(`check-locale-coverage: malformed locale file web/src/locales/${locale}/${f}: ${err.message}`)
+      process.exit(1)
+    }
+    Object.assign(values, flatten(parsed, f.replace(/\.json$/, '')))
+  }
+  return values
+}
+
 // ============================================================================
 // Measure
 // ============================================================================
@@ -153,14 +215,24 @@ if (!localeDirs.includes(REFERENCE_LOCALE)) {
 
 const referenceKeys = loadLocaleKeys(REFERENCE_LOCALE)
 const referenceCount = referenceKeys.size
+const referenceValues = loadLocaleValues(REFERENCE_LOCALE)
 
 const locales = []
 for (const locale of localeDirs) {
   if (locale === REFERENCE_LOCALE) continue
   const keys = loadLocaleKeys(locale)
+  const values = loadLocaleValues(locale)
   const missing = [...referenceKeys].filter((k) => !keys.has(k))
   const extra = [...keys].filter((k) => !referenceKeys.has(k))
-  locales.push({ locale, present: keys.size - extra.length, missing: missing.length, missingKeys: missing, extra: extra.length })
+  // En-identical: present string values that are byte-identical to the
+  // English reference value for the same key (non-empty after trim) —
+  // the key exists but is not actually translated (#26029 class).
+  let enIdentical = 0
+  for (const k of keys) {
+    const v = values[k]
+    if (typeof v === 'string' && v.trim() && v === referenceValues[k]) enIdentical++
+  }
+  locales.push({ locale, present: keys.size - extra.length, missing: missing.length, missingKeys: missing, extra: extra.length, enIdentical })
 }
 
 // Group locales by identical coverage shape (same present/missing key
@@ -184,21 +256,27 @@ const lines = []
 const fmtPct = (n) => `${((n / referenceCount) * 100).toFixed(1)}%`
 
 if (MARKDOWN) {
-  lines.push(`| Locale group | Locales | Keys present | Missing | Coverage |`)
-  lines.push(`| --- | --- | --- | --- | --- |`)
-  lines.push(`| ${REFERENCE_LOCALE} (reference) | - | ${referenceCount} | 0 | 100% |`)
+  lines.push(`| Locale group | Locales | Keys present | Missing | Coverage | En-identical values |`)
+  lines.push(`| --- | --- | --- | --- | --- | --- |`)
+  lines.push(`| ${REFERENCE_LOCALE} (reference) | - | ${referenceCount} | 0 | 100% | - |`)
 } else {
   lines.push(`check-locale-coverage: reference ${REFERENCE_LOCALE} carries ${referenceCount} keys`)
 }
 
 const belowFloor = []
+const aboveCeiling = []
 for (const g of groups.sort((a, b) => b.locales.length - a.locales.length)) {
   const l = g.sample
   const label = g.locales.length === 1 ? l.locale : g.locales.join(', ')
+  // Locales in one group share a key set, not values; report the
+  // en-identical count of each member, not the group's sample, since
+  // translation state differs per locale even where key coverage is
+  // identical (zh carries ~120 more translations than its group-mates).
+  const members = g.locales.length === 1 ? [l] : g.locales.map((m) => locales.find((x) => x.locale === m))
   if (MARKDOWN) {
-    lines.push(`| ${label} | ${g.locales.length} | ${l.present} | ${l.missing} | ${fmtPct(l.present)} |`)
+    lines.push(`| ${label} | ${g.locales.length} | ${l.present} | ${l.missing} | ${fmtPct(l.present)} | ${members.map((m) => `${m.locale} ${m.enIdentical}`).join(', ')} |`)
   } else {
-    lines.push(`  ${label}: ${l.present}/${referenceCount} present (${fmtPct(l.present)}), ${l.missing} missing${l.extra > 0 ? `, ${l.extra} extra` : ''}`)
+    lines.push(`  ${label}: ${l.present}/${referenceCount} present (${fmtPct(l.present)}), ${l.missing} missing${l.extra > 0 ? `, ${l.extra} extra` : ''}, en-identical ${members.map((m) => `${m.locale} ${m.enIdentical}`).join(', ')}`)
   }
   if (VERBOSE && l.missing > 0) {
     const shown = l.missingKeys.slice(0, MISSING_LIST_CAP)
@@ -206,6 +284,19 @@ for (const g of groups.sort((a, b) => b.locales.length - a.locales.length)) {
   }
   if (l.present < LOCALE_COVERAGE_FLOOR) {
     belowFloor.push({ label, present: l.present })
+  }
+  // An unknown locale (not in the ceiling table) has no ratchet yet:
+  // fail its --check at ANY en-identical value so adding a locale
+  // requires choosing a ceiling deliberately.
+  for (const m of members) {
+    const ceiling = LOCALE_VALUE_CEILING[m.locale]
+    if (ceiling === undefined) {
+      if (m.enIdentical > 0) {
+        aboveCeiling.push({ label: m.locale, enIdentical: m.enIdentical, ceiling: 'no ceiling defined (add the locale to LOCALE_VALUE_CEILING)' })
+      }
+    } else if (m.enIdentical > ceiling) {
+      aboveCeiling.push({ label: m.locale, enIdentical: m.enIdentical, ceiling })
+    }
   }
 }
 
@@ -220,5 +311,12 @@ if (CHECK) {
     }
     process.exit(1)
   }
-  console.log(`check-locale-coverage: OK - every locale group is at or above the floor (present >= ${LOCALE_COVERAGE_FLOOR})`)
+  if (aboveCeiling.length > 0) {
+    console.error(`check-locale-coverage: ${aboveCeiling.length} locale(s) above the en-identical value ceiling (en-identical > LOCALE_VALUE_CEILING):`)
+    for (const c of aboveCeiling) {
+      console.error(`  ${c.label}: ${c.enIdentical} en-identical (ceiling: ${c.ceiling})`)
+    }
+    process.exit(1)
+  }
+  console.log(`check-locale-coverage: OK - every locale group is at or above the floor (present >= ${LOCALE_COVERAGE_FLOOR}) and every locale is at or below its en-identical value ceiling`)
 }
