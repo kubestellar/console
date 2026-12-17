@@ -33,12 +33,9 @@ export const nodeStatusConfig: UnifiedCardConfig = {
       searchFields: ['name', 'cluster', 'status'],
       storageKey: 'node-status',
     },
-    {
-      field: 'cluster',
-      type: 'cluster-select',
-      label: 'Cluster',
-      storageKey: 'node-status-cluster',
-    },
+    // Cluster filter removed (Issue 26006, finding 4): the cluster-select
+    // dropdown had no options source and was a no-op. Filtering by cluster
+    // is still available via the search box (searchFields includes 'cluster').
   ],
 
   // Content - List visualization
@@ -103,7 +100,11 @@ export const nodeStatusConfig: UnifiedCardConfig = {
   },
 
   // Metadata
-  isDemoData: true,
+  // Note: `isDemoData` is intentionally omitted. The underlying
+  // `useNodes` hook reports `isDemoFallback` at fetch time and the
+  // unified wrapper propagates it as `isDemoData`. Hardcoding
+  // `isDemoData: true` here caused the Demo badge to appear on
+  // live agent data — see Issue 26006, finding 3.
   isLive: true,
 }
 

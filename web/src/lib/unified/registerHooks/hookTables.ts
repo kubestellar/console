@@ -92,7 +92,7 @@ export const RESOURCE_HOOKS: Array<ResourceHookConfig & { name: string }> = [
   { name: 'useConfigMaps', useHook: useConfigMaps, dataField: 'configmaps', arity: 'cluster+namespace' },
   { name: 'useSecrets', useHook: useSecrets, dataField: 'secrets', arity: 'cluster+namespace' },
   { name: 'useIngresses', useHook: useIngresses, dataField: 'ingresses', arity: 'cluster+namespace', extra: (result) => ({ isDemoData: (result as unknown as Record<string, unknown>).isDemoFallback }) },
-  { name: 'useNodes', useHook: useNodes, dataField: 'nodes', arity: 'cluster' },
+  { name: 'useNodes', useHook: useNodes, dataField: 'nodes', arity: 'cluster', extra: (result) => ({ isDemoData: (result as unknown as Record<string, unknown>).isDemoFallback }) },
   { name: 'useJobs', useHook: useJobs, dataField: 'jobs', arity: 'cluster+namespace' },
   { name: 'useCronJobs', useHook: useCronJobs, dataField: 'cronJobs', arity: 'cluster+namespace' },
   { name: 'useStatefulSets', useHook: useStatefulSets, dataField: 'statefulSets', arity: 'cluster+namespace' },

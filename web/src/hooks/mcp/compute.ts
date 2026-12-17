@@ -471,6 +471,9 @@ export function useNodes(cluster?: string) {
   // specific "lacks list-nodes RBAC on cluster X" message instead of a
   // generic "detailed list is empty" warning.
   const [clusterErrors, setClusterErrors] = useState<NodeClusterError[]>([])
+  // Track whether we're serving demo data so the unified card can show the
+  // Demo badge only for true demo output (Issue 26006, finding 3).
+  const [isDemoFallback, setIsDemoFallback] = useState(false)
   const { isDemoMode: demoMode } = useDemoMode()
 
   // Track previous cluster to detect actual changes (not just initial mount)
@@ -493,6 +496,7 @@ export function useNodes(cluster?: string) {
     if (isDemoMode()) {
       const demoNodes = getDemoNodes().filter(n => !cluster || n.cluster === cluster)
       setNodes(demoNodes)
+      setIsDemoFallback(true)
       setIsLoading(false)
       setError(null)
       setClusterErrors([])
@@ -530,6 +534,7 @@ export function useNodes(cluster?: string) {
               unschedulable: n.unschedulable as boolean || false,
             }))
             setNodes(mappedNodes)
+            setIsDemoFallback(false)
             setError(null)
             setClusterErrors([])
             setIsLoading(false)
@@ -577,6 +582,7 @@ export function useNodes(cluster?: string) {
       })
 
       setNodes(allNodes)
+      setIsDemoFallback(false)
       setError(null)
       setClusterErrors(collectedErrors)
     } catch {
@@ -618,7 +624,7 @@ export function useNodes(cluster?: string) {
   // Per-cluster errors surfaced from the SSE stream (Issue 9355) so the
   // multi-cluster drill-down can explain an empty list with "lacks
   // list-nodes RBAC on cluster X" rather than a generic warning.
-  return { nodes, isLoading, error, clusterErrors, refetch }
+  return { nodes, isLoading, error, clusterErrors, refetch, isDemoFallback }
 }
 
 export const __computeTestables = {
