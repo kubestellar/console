@@ -96,6 +96,14 @@
   to = "/.netlify/functions/missions-file"
   status = 200
 
+# ConsoleConfiguration read API (GitOps RFC Track 2, issue #25990) —
+# Netlify twin of the Go route pkg/api/handlers/consoleconfig; serves the
+# checked-in demo declaration where no cluster/reconciler exists.
+[[redirects]]
+  from = "/api/console-configuration"
+  to = "/.netlify/functions/console-configuration"
+  status = 200
+
 [[redirects]]
   from = "/api/missions/browse"
   to = "/.netlify/functions/missions-browse"

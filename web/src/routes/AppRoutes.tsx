@@ -36,6 +36,7 @@ import {
   OrbitAutoRunner, SettingsSyncInit, PageViewTracker, DataPrefetchInit,
   LoadingFallback,
 } from '../hooks/useAppSideEffects'
+import { ConsoleConfigurationInit } from '../hooks/useConsoleConfiguration'
 import {
   Dashboard, Login, AuthCallback, Clusters,
   MissionLandingPage, DrillDownModal, CustomDashboard, Settings,
@@ -153,6 +154,7 @@ function FullDashboardApp({ liveLocation }: { liveLocation: Location }) {
   return (
     <AuthProvider>
     <SettingsSyncInit />
+    <ConsoleConfigurationInit />
     <PageViewTracker />
     <DataPrefetchInit />
     <UnifiedDemoProvider>

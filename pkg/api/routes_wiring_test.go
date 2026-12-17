@@ -144,6 +144,9 @@ func TestSetupIntegrationsRoutes_RegistersRepresentativeEndpoints(t *testing.T) 
 		// conditional-auth pair called out in routes_integrations.go.
 		{http.MethodGet, "/api/mcp/clusters"},
 		{http.MethodGet, "/api/mcp/clusters/health"},
+		// ConsoleConfiguration read API (GitOps RFC Track 2, #25990) —
+		// registered by setupGitOpsRoutes, which this file covers.
+		{http.MethodGet, "/api/console-configuration"},
 		{http.MethodGet, "/api/benchmarks/reports"},
 		{http.MethodGet, "/api/benchmarks/reports/stream"},
 		// GPU reservation endpoints (all 7 CRUD verbs)

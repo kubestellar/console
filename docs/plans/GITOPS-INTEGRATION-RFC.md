@@ -89,12 +89,12 @@ The CRD path is preferred because it supports validation, status, future expansi
 `deploy/crds/console.kubestellar.io_consoleconfigurations.yaml` and its reconciliation
 contract (precedence rules, secret rejection, read-only RBAC) at
 [docs/plans/GITOPS-TRACK2-CONSOLECONFIG-CONTRACT.md](./GITOPS-TRACK2-CONSOLECONFIG-CONTRACT.md),
-tracked by #25377 (Phase 0: #25341, closed by #25370). The reasoning beyond the RFC's own preference: structural-schema
+tracked by #25377 (Phase 0: #25341, closed by #25370; Phase 2 reconciler: #25989; Phase 2
+read API and frontend merge: #25990, served at `GET /api/console-configuration` with a
+Netlify twin for previews and a demo manifest under `deploy/demo/`). The reasoning beyond the RFC's own preference: structural-schema
 validation makes a bad declaration fail at apply time, the status subresource gives
 rejected fields a visible home, and the repo already ships three
-`console.kubestellar.io` CRDs through the Helm chart this one joins. The reconciler and
-API routes are Track 2's implementation half and remain to be built against that
-contract.
+`console.kubestellar.io` CRDs through the Helm chart this one joins.
 
 #### Key constraints
 

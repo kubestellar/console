@@ -63,6 +63,7 @@ pkg/api/handlers/admin 70.3
 pkg/api/handlers/auth 83.8
 pkg/api/handlers/benchmarks 65.0
 pkg/api/handlers/compliance 91.6
+pkg/api/handlers/consoleconfig 90.0
 pkg/api/handlers/dashboards 72.8
 pkg/api/handlers/feedback 70.5
 pkg/api/handlers/github 79.7

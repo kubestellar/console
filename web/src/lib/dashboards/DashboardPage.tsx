@@ -27,6 +27,10 @@ export interface DashboardPageProps {
   storageKey: string
   /** Default cards for this dashboard */
   defaultCards: DashboardCardPlacement[]
+  /** Dashboard id the ConsoleConfiguration declaration keys its defaults
+   *  by (the registry id, e.g. 'gitops'). Defaults to statsType — the
+   *  registry id is the same string for every dashboard except 'main'. */
+  dashboardId?: string
   /** Dashboard type for stats (matches useUniversalStats dashboardType) */
   statsType: DashboardStatsType
   /** Custom stat value getter for dashboard-specific stats */
@@ -103,6 +107,7 @@ export function DashboardPage({
   icon,
   storageKey,
   defaultCards,
+  dashboardId,
   statsType,
   getStatValue: customGetStatValue,
   onRefresh,
@@ -177,6 +182,7 @@ export function DashboardPage({
     isCustomized } = useDashboardPageState({
       storageKey,
       defaultCards,
+      dashboardId: dashboardId ?? (statsType !== 'dashboard' ? statsType : undefined),
       customGetStatValue,
       onRefresh,
       isLoading,

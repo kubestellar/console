@@ -73,3 +73,27 @@ func TestWorkloadDeploymentFromUnstructured_UnmarshalError(t *testing.T) {
 		t.Fatal("expected unmarshal error when metadata is a string, got nil")
 	}
 }
+
+// ToUnstructured error branch for the ConsoleConfiguration helper: the
+// marshal input is the typed struct, so the failing value rides a spec
+// field (a channel inside the card config map makes json.Marshal fail at
+// the helper's first line). The three console_types.go helpers'
+// ToUnstructured branches are structurally identical and their structs
+// carry no interface{} spec field, so their marshal-error branches are not
+// reachable from a value the API server could store; the
+// ConsoleConfiguration one is, via the map-valued card config — covered by
+// TestConsoleConfigurationToUnstructured_MarshalError in
+// consoleconfiguration_types_test.go (merged from main with slice 1).
+func TestConsoleConfigurationFromUnstructured_MarshalError(t *testing.T) {
+	u := unstructuredWithMarshalFailure()
+	u.Object["kind"] = "ConsoleConfiguration"
+	if _, err := ConsoleConfigurationFromUnstructured(u); err == nil {
+		t.Fatal("expected marshal error when Object contains a channel value, got nil")
+	}
+}
+
+func TestConsoleConfigurationFromUnstructured_UnmarshalError(t *testing.T) {
+	if _, err := ConsoleConfigurationFromUnstructured(unstructuredWithBadMetadata("ConsoleConfiguration")); err == nil {
+		t.Fatal("expected unmarshal error when metadata is a string, got nil")
+	}
+}

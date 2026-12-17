@@ -1,0 +1,60 @@
+# Demo ConsoleConfiguration declaration for the unified demo skeleton
+# (GitOps RFC Track 2 Phase 2, issue #25990, contract Phase 2 exit
+# criterion: the declarative surface is demonstrable without a live
+# GitOps toolchain).
+#
+# Apply with:
+#   kubectl apply -f deploy/demo/consoleconfiguration-demo.yaml
+#
+# On a cluster running the Console, the reconciler
+# (pkg/consoleconfig) resolves this declaration into the
+# cluster-defaults snapshot served at GET /api/console-configuration.
+# On Netlify (no cluster), web/netlify/functions/console-configuration.mts
+# serves the same snapshot statically; the parity test in
+# web/netlify/functions/__tests__/console-configuration.test.ts holds
+# the two together.
+#
+# Contract rules this declaration exercises (see
+# docs/plans/GITOPS-TRACK2-CONSOLECONFIG-CONTRACT.md):
+#   rule 1 — defaults only: a browser that saved its own layout or
+#            settings keeps them; this changes only what a fresh
+#            browser sees.
+#   rule 2 — the dashboards entry REPLACES the compiled-in default for
+#            the gitops dashboard id; ids not listed keep their
+#            compiled-in defaults.
+apiVersion: console.kubestellar.io/v1alpha1
+kind: ConsoleConfiguration
+metadata:
+  name: console
+  labels:
+    app.kubernetes.io/part-of: kubestellar-console
+  annotations:
+    console.kubestellar.io/purpose: demo-declaration
+spec:
+  dashboards:
+    - id: gitops
+      cards:
+        - id: gitops-flux-status
+          cardType: flux_status
+          position: { w: 6, h: 3, x: 0, y: 0 }
+        - id: gitops-argocd-applications
+          cardType: argocd_applications
+          position: { w: 6, h: 3, x: 6, y: 0 }
+        - id: gitops-gitops-drift
+          cardType: gitops_drift
+          position: { w: 6, h: 3, x: 0, y: 3 }
+        - id: gitops-argocd-health
+          cardType: argocd_health
+          position: { w: 6, h: 3, x: 6, y: 3 }
+  presets:
+    - id: acmm
+      enabled: true
+  settings:
+    theme: dark
+    aiMode: assistant
+    defaultDashboard: gitops
+    tourCompleted: false
+    refreshIntervalSeconds: 30
+  missionControl:
+    groupByController: true
+    showSyncState: true

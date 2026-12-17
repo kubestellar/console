@@ -1,8 +1,8 @@
 # GitOps RFC Track 2: ConsoleConfiguration schema and reconciliation contract
 
-> Status: Phase 0 deliverable (schema and contract; no reconciler yet)
+> Status: Phase 2 delivered (reconciler #25989, read API and frontend merge #25990; Phase 0 schema and contract closed by #25370)
 > RFC: [GITOPS-INTEGRATION-RFC.md](./GITOPS-INTEGRATION-RFC.md) Track 2
-> Tracker: #25377 (implementation; Phase 0 scope was #25341, closed by #25370)
+> Tracker: #25377 (implementation; Phase 0 scope was #25341, closed by #25370; Phase 2 slices #25989 and #25990)
 > Schema: [`deploy/crds/console.kubestellar.io_consoleconfigurations.yaml`](../../deploy/crds/console.kubestellar.io_consoleconfigurations.yaml)
 
 ---
@@ -99,12 +99,20 @@ They are the acceptance criteria for that implementation:
 - A controller (or backend loop) watches `ConsoleConfiguration` and applies declarations
   per rules 1-7 above, with unit tests for each rule (especially 1, 2 and 4 - the
   precedence and secret-rejection rules are the contract's whole point).
+  Delivered: `pkg/consoleconfig` (#25989).
 - `/api/console-configuration` (or equivalent) serves the resolved defaults to the
   frontend, and the frontend's stock-default path consumes it with no per-user store
-  writes.
+  writes. Delivered: `pkg/api/handlers/consoleconfig` (the Go route),
+  `web/netlify/functions/console-configuration.mts` (the Netlify twin serving the demo
+  declaration), and `web/src/lib/consoleConfiguration.ts` + `web/src/hooks/useConsoleConfiguration.ts`
+  (the frontend merge: declared dashboard defaults feed the fallbackCards path, first-visit
+  settings defaults apply only without a local value) (#25990).
 - The Helm chart installs the CRD and extends the clusterrole with the read-only rule.
+  Delivered with #25989.
 - A demo-mode `ConsoleConfiguration` exists for the unified demo skeleton, so the
-  surface is demonstrable without a live GitOps toolchain.
+  surface is demonstrable without a live GitOps toolchain. Delivered:
+  `deploy/demo/consoleconfiguration-demo.yaml`, mirrored statically by the Netlify twin
+  (#25990).
 
 ## Non-goals
 
