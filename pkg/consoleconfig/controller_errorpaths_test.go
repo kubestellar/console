@@ -8,10 +8,10 @@ import (
 	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/watch"
 	k8stesting "k8s.io/client-go/testing"
 
 	"github.com/kubestellar/console/pkg/apis/v1alpha1"
@@ -39,21 +39,23 @@ func TestController_ListAndWatch_ListError(t *testing.T) {
 }
 
 func TestController_ListAndWatch_ReconcileError(t *testing.T) {
-	client := newFakeClient(unstructuredDeclaration("console", time.Now(), gitopsSpec()))
-	// A spec naming an unknown dashboard id makes reconcileList fail
-	// visibly (rule 3), which listAndWatch must propagate so the retry
-	// loop re-lists instead of swallowing the failure.
-	bad := unstructuredDeclaration("console", time.Now(), map[string]interface{}{
-		"dashboards": []interface{}{map[string]interface{}{"id": "no-such-dashboard"}},
-	})
+	client := newFakeClient()
+	// A declaration the typed decoder refuses makes reconcileList fail,
+	// which listAndWatch must propagate so the retry loop re-lists instead
+	// of swallowing the failure. (A rule-3 rejection is NOT an error — it
+	// writes status.phase=Failed and returns nil — and a reactor that
+	// serves a fixed list would also hide the controller's own status
+	// writes from the re-list, looping the watch forever.)
+	bad := unstructuredDeclaration("console", time.Now(), gitopsSpec())
+	bad.Object["spec"] = "not-an-object"
 	client.PrependReactor("list", "consoleconfigurations", func(action k8stesting.Action) (bool, runtime.Object, error) {
 		return true, &unstructured.UnstructuredList{Items: []unstructured.Unstructured{*bad}}, nil
 	})
 	controller, _ := newTestController(client)
 
-	err := controller.listAndWatch(context.Background(), nil)
-	if err == nil {
-		t.Fatal("listAndWatch must propagate the reconcile error")
+	err := controller.listAndWatch(context.Background(), make(chan struct{}))
+	if err == nil || !strings.Contains(err.Error(), "decode ConsoleConfiguration") {
+		t.Fatalf("listAndWatch must surface the reconcile error, got %v", err)
 	}
 }
 
@@ -82,11 +84,23 @@ func TestController_ListAndWatch_StopExitsClean(t *testing.T) {
 
 func TestController_ListAndWatch_ContextCancelExitsClean(t *testing.T) {
 	client := newFakeClient(unstructuredDeclaration("console", time.Now(), gitopsSpec()))
-	controller, _ := newTestController(client)
+	controller, store := newTestController(client)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- controller.listAndWatch(ctx, nil) }()
+
+	// Wait for the initial list to reconcile so the cancel lands while the
+	// watch loop is running — cancelling before the first list would fail
+	// the List call itself, which is the list-error path, not this one.
+	deadline := time.Now().Add(5 * time.Second)
+	for store.Snapshot() == nil && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if store.Snapshot() == nil {
+		cancel()
+		t.Fatal("initial list did not reconcile before cancel")
+	}
 
 	cancel()
 	select {
@@ -103,25 +117,28 @@ func TestController_ListAndWatch_WatchChannelClosedSignalsRelist(t *testing.T) {
 	client := newFakeClient(unstructuredDeclaration("console", time.Now(), gitopsSpec()))
 	controller, _ := newTestController(client)
 
-	// Stop the fake client's watcher from the outside: the fake watch's
-	// ResultChan closes when Stop() runs, which listAndWatch must treat as
-	// an error (the retry loop re-lists) rather than a clean exit.
-	ctx := context.Background()
-	list, err := client.Resource(v1alpha1.ConsoleConfigurationGVR).List(ctx, metav1.ListOptions{})
-	if err != nil {
-		t.Fatalf("seed list: %v", err)
-	}
-	watcher, err := client.Resource(v1alpha1.ConsoleConfigurationGVR).Watch(ctx, metav1.ListOptions{
-		ResourceVersion: list.GetResourceVersion(),
-	})
-	if err != nil {
-		t.Fatalf("seed watch: %v", err)
-	}
-	watcher.Stop()
+	// The fake tracker hands every Watch call its own watcher, so stopping
+	// one from the outside cannot close the controller's channel. Instead,
+	// hand the controller a pre-stopped watch through a watch reactor: the
+	// closed ResultChan is what a real server does on compaction, and
+	// listAndWatch must surface it as an error (the retry loop re-lists)
+	// rather than exit cleanly.
+	closedWatch := watch.NewRaceFreeFake()
+	closedWatch.Stop()
+	client.PrependWatchReactor("consoleconfigurations", k8stesting.DefaultWatchReactor(closedWatch, nil))
 
-	err = controller.listAndWatch(ctx, nil)
-	if err == nil || !strings.Contains(err.Error(), "watch channel closed") {
-		t.Fatalf("a closed watch channel must surface the re-list error, got %v", err)
+	done := make(chan error, 1)
+	go func() {
+		done <- controller.listAndWatch(context.Background(), make(chan struct{}))
+	}()
+
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "watch channel closed") {
+			t.Fatalf("a closed watch channel must surface the re-list error, got %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("listAndWatch did not exit on the closed watch channel")
 	}
 }
 
