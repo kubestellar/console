@@ -54,6 +54,7 @@ a2a-temp/
 kubeflex-rebase/
 kubestellar-rebase/
 data/
+!pkg/kb/data/
 
 # SQLite database
 *.db

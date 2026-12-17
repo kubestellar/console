@@ -1,0 +1,1 @@
+- Restored the embedded console-kb snapshot used by the Go API server's offline fallback, and added a drift guard so self-hosted mission browsing no longer serves a single demo mission during GitHub outages. Fixes #25978.

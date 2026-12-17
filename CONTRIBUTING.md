@@ -50,6 +50,18 @@ bash scripts/consistency-test.sh
 cd web && npx playwright test --grep "your-test"
 ```
 
+## Refreshing the Embedded console-kb Snapshot
+
+The self-hosted Go API server falls back to an embedded copy of the KubeStellar console-kb catalog when GitHub is unreachable. The snapshot lives in `pkg/kb/data/fixes/`.
+
+Refresh it manually whenever `fixes/cncf-install` or `fixes/platform-install` changes materially, or before a release:
+
+```bash
+./scripts/sync-console-kb-snapshot.sh
+```
+
+Run the script from the repository root with `git` available. It replaces `pkg/kb/data/fixes/` and leaves the embed-wrapper fixtures (`test.txt`, `subdir/nested.txt`) untouched. Commit the refreshed snapshot with the change; there is no scheduled refresh workflow. `pkg/kb/embedded_snapshot_test.go` guards against a missing catalog and against the script drifting away from the embed root.
+
 ## Getting Started Locally
 
 Prerequisites: Go 1.26.12+ and Node.js 22.22.2+ (22.x), 24.15.0+ (24.x), or 26+.

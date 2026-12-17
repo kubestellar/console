@@ -1,0 +1,114 @@
+{
+  "version": "kc-mission-v1",
+  "name": "install-loxilb",
+  "missionClass": "install",
+  "author": "KubeStellar Bot",
+  "authorGithub": "kubestellar",
+  "mission": {
+    "title": "Install and Configure Loxilb on Kubernetes",
+    "description": "LoxiLB is a cloud-native service load-balancer for Kubernetes, built on eBPF, providing service type load-balancer, kube-proxy replacement and ingress capabilities. This mission deploys LoxiLB in-cluster with the manifest route the upstream project documents today; the community Helm chart (loxilb-io.github.io/loxilb-helm-repo) is frozen at a 2023 chart and is no longer the documented route.",
+    "type": "deploy",
+    "status": "completed",
+    "steps": [
+      {
+        "title": "Apply the LoxiLB in-cluster manifest",
+        "description": "Deploy LoxiLB as an in-cluster DaemonSet with the manifest the upstream in-cluster guide documents. This variant runs without a BGP peer (the `--bgp` variant is `loxilb.yaml` in the same directory):\n```bash\nkubectl apply -f https://raw.githubusercontent.com/loxilb-io/kube-loxilb/refs/tags/v0.9.8.4/manifest/in-cluster/loxilb-nobgp.yaml\n```\nThe manifest creates the `loxilb-lb` DaemonSet and its services in the `kube-system` namespace. The tagged URL pins the manifest at kube-loxilb release v0.9.8.4. The guide also offers the moving `refs/heads/main` form."
+      },
+      {
+        "title": "Pin the LoxiLB image",
+        "description": "The manifest deploys ghcr.io/loxilb-io/loxilb:latest. Pin it to the release you want so node pulls are reproducible. v0.9.8.8 is the newest tagged image at https://github.com/loxilb-io/loxilb/pkgs/container/loxilb:\n```bash\nkubectl -n kube-system set image daemonset/loxilb-lb loxilb-app=ghcr.io/loxilb-io/loxilb:v0.9.8.8\n```"
+      },
+      {
+        "title": "Verify the installation",
+        "description": "Check that the LoxiLB DaemonSet is running on your nodes:\n```bash\nkubectl -n kube-system get pods -l app=loxilb-app\nkubectl -n kube-system get ds loxilb-lb\n```"
+      },
+      {
+        "title": "Create a load-balancer service",
+        "description": "LoxiLB serves `type: LoadBalancer` services that request the `loxilb.io/loxilb` load-balancer class. Create a test service and confirm LoxiLB assigns it an external IP:\n```bash\nkubectl apply -f - << 'EOF'\napiVersion: v1\nkind: Service\nmetadata:\n  name: tcp-lb-onearm\n  annotations:\n    loxilb.io/lbmode: \"onearm\"\nspec:\n  selector:\n    app: demo\n  ports:\n    - port: 80\n      targetPort: 8080\n      protocol: TCP\n  type: LoadBalancer\n  loadBalancerClass: loxilb.io/loxilb\nEOF\nkubectl get svc tcp-lb-onearm\n```\nThe service's EXTERNAL-IP is assigned by LoxiLB (the in-cluster guide's service test)."
+      }
+    ],
+    "resolution": {
+      "summary": "The loxilb-lb DaemonSet is running on the cluster's nodes (`kubectl -n kube-system get ds loxilb-lb` shows the desired number ready), and a `type: LoadBalancer` service with `loadBalancerClass: loxilb.io/loxilb` receives an EXTERNAL-IP assigned by LoxiLB.",
+      "codeSnippets": [
+        "kubectl apply -f https://raw.githubusercontent.com/loxilb-io/kube-loxilb/refs/tags/v0.9.8.4/manifest/in-cluster/loxilb-nobgp.yaml",
+        "kubectl -n kube-system set image daemonset/loxilb-lb loxilb-app=ghcr.io/loxilb-io/loxilb:v0.9.8.8",
+        "kubectl -n kube-system get ds loxilb-lb",
+        "kubectl get svc tcp-lb-onearm"
+      ]
+    },
+    "uninstall": [
+      {
+        "title": "Remove the LoxiLB resources",
+        "description": "Delete the DaemonSet and services the manifest created:\n```bash\nkubectl delete -f https://raw.githubusercontent.com/loxilb-io/kube-loxilb/refs/tags/v0.9.8.4/manifest/in-cluster/loxilb-nobgp.yaml\nkubectl delete svc tcp-lb-onearm\n```"
+      }
+    ],
+    "upgrade": [
+      {
+        "title": "Upgrade to a newer release",
+        "description": "LoxiLB publishes tagged manifests in https://github.com/loxilb-io/kube-loxilb and tagged images at https://github.com/loxilb-io/loxilb/pkgs/container/loxilb. To upgrade, substitute the newer manifest tag for `<NEW_TAG>` and the newer image tag for `<NEW_IMAGE_TAG>`:\n```bash\nkubectl apply -f https://raw.githubusercontent.com/loxilb-io/kube-loxilb/refs/tags/<NEW_TAG>/manifest/in-cluster/loxilb-nobgp.yaml\nkubectl -n kube-system set image daemonset/loxilb-lb loxilb-app=ghcr.io/loxilb-io/loxilb:<NEW_IMAGE_TAG>\n```"
+      }
+    ],
+    "troubleshooting": [
+      {
+        "title": "DaemonSet pods not running",
+        "description": "Check the pod logs for errors. The container is privileged and uses hostNetwork, so it must be schedulable on your nodes:\n```bash\nkubectl -n kube-system logs -l app=loxilb-app --tail=50\nkubectl -n kube-system describe pod -l app=loxilb-app\n```"
+      },
+      {
+        "title": "LoadBalancer service has no external IP",
+        "description": "Confirm the service requests the LoxiLB load-balancer class and the DaemonSet is ready; LoxiLB only serves services with `loadBalancerClass: loxilb.io/loxilb`:\n```bash\nkubectl get svc tcp-lb-onearm -o yaml | grep -A2 loadBalancerClass\nkubectl -n kube-system get ds loxilb-lb\n```"
+      },
+      {
+        "title": "Pods stuck after image pin",
+        "description": "If the DaemonSet pods fail to pull the pinned image, check the tag exists at https://github.com/loxilb-io/loxilb/pkgs/container/loxilb and roll back to the manifest default:\n```bash\nkubectl -n kube-system set image daemonset/loxilb-lb loxilb-app=ghcr.io/loxilb-io/loxilb:latest\n```"
+      }
+    ]
+  },
+  "metadata": {
+    "tags": [
+      "installation",
+      "configuration",
+      "cncf",
+      "app-definition",
+      "sandbox"
+    ],
+    "cncfProjects": [
+      "loxilb"
+    ],
+    "targetResourceKinds": [
+      "DaemonSet",
+      "Service"
+    ],
+    "difficulty": "intermediate",
+    "issueTypes": [
+      "installation",
+      "configuration"
+    ],
+    "installMethods": [
+      "kubectl"
+    ],
+    "maturity": "sandbox",
+    "projectVersion": "v0.9.8.8",
+    "containerImages": [
+      "ghcr.io/loxilb-io/loxilb:v0.9.8.8"
+    ],
+    "sourceUrls": {
+      "docs": "https://www.loxilb.io",
+      "repo": "https://github.com/loxilb-io/loxilb",
+      "installation": "https://github.com/loxilb-io/loxilbdocs/blob/main/docs/k8s-flannel-incluster.md"
+    },
+    "qualityScore": 100
+  },
+  "prerequisites": {
+    "kubernetes": ">=1.25",
+    "tools": [
+      "kubectl"
+    ],
+    "description": "Ensure you have a Kubernetes cluster running and kubectl configured to interact with it. The in-cluster manifest deploys a privileged, hostNetwork DaemonSet."
+  },
+  "security": {
+    "scannedAt": "2026-03-01T20:35:25.550Z",
+    "scannerVersion": "cncf-install-gen-1.0.0",
+    "sanitized": true,
+    "findings": []
+  }
+}

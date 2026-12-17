@@ -1,0 +1,168 @@
+{
+  "version": "kc-mission-v1",
+  "name": "platform-k0s",
+  "missionClass": "install",
+  "author": "KubeStellar Bot",
+  "authorGithub": "kubestellar",
+  "mission": {
+    "title": "Install and Configure k0s (Zero Friction Kubernetes)",
+    "description": "k0s is a lightweight, all-inclusive Kubernetes distribution designed for ease of use and quick deployment. It is ideal for cloud, bare metal, and edge environments, offering a single binary for installation. Key trade-offs include simplicity at the cost of advanced features found in other distributions.",
+    "type": "deploy",
+    "status": "completed",
+    "estimatedMinutes": 15,
+    "steps": [
+      {
+        "title": "Install k0s CLI",
+        "description": "This step installs the k0s command-line interface, which is necessary for managing your Kubernetes cluster.\n\n```bash\n\ncurl -sSL https://get.k0s.sh | sudo sh\n\n```\n\n> This command downloads and installs the latest k0s binary.",
+        "commands": [
+          "curl -sSL https://get.k0s.sh | sudo sh"
+        ]
+      },
+      {
+        "title": "Initialize the k0s Controller",
+        "description": "This step initializes the k0s controller, which will manage the Kubernetes cluster.\n\n```bash\n\nsudo k0s install controller\n\n```\n\n> This command sets up the controller on the host.",
+        "commands": [
+          "sudo k0s install controller"
+        ]
+      },
+      {
+        "title": "Start the k0s Controller",
+        "description": "This step starts the k0s controller service, allowing it to manage the Kubernetes cluster.\n\n```bash\n\nsudo k0s start\n\n```\n\n> This command starts the k0s controller.",
+        "commands": [
+          "sudo k0s start"
+        ]
+      },
+      {
+        "title": "Configure kubeconfig",
+        "description": "This step sets up the kubeconfig file, which allows you to interact with your Kubernetes cluster using kubectl.\n\n```bash\n\nsudo k0s kubeconfig admin > ~/.kube/config\n\n```\n\n> This command generates the kubeconfig file for the admin user.",
+        "commands": [
+          "sudo k0s kubeconfig admin > ~/.kube/config"
+        ]
+      },
+      {
+        "title": "Verify the Cluster",
+        "description": "This step checks that the cluster is running correctly and that the nodes are ready.\n\n```bash\n\nkubectl get nodes\n\n```\n\n> This command lists all nodes in the cluster and their status.",
+        "commands": [
+          "kubectl get nodes"
+        ]
+      }
+    ],
+    "uninstall": [
+      {
+        "title": "Uninstall k0s",
+        "description": "This step removes the k0s installation and all associated resources. Be aware that this will delete all cluster data.\n\n```bash\n\nsudo k0s stop\n\nsudo k0s uninstall\n\n```\n\n> Stops the k0s controller.\n> Uninstalls k0s and removes all resources.",
+        "commands": [
+          "sudo k0s stop",
+          "sudo k0s uninstall"
+        ]
+      }
+    ],
+    "upgrade": [
+      {
+        "title": "Upgrade k0s",
+        "description": "Before upgrading, ensure you backup your cluster data. This step performs the upgrade and verifies the installation.\n\n```bash\n\nsudo k0s stop\n\ncurl -sSL https://get.k0s.sh | sudo sh\n\nsudo k0s start\n\nkubectl get nodes\n\n```\n\n> Stops the k0s controller before upgrading.\n> Re-installs the latest k0s binary.\n> Starts the k0s controller after the upgrade.\n> Verifies that all nodes are in a ready state after the upgrade.",
+        "commands": [
+          "sudo k0s stop",
+          "curl -sSL https://get.k0s.sh | sudo sh",
+          "sudo k0s start",
+          "kubectl get nodes"
+        ]
+      }
+    ],
+    "troubleshooting": [
+      {
+        "title": "Error: 'k0s: command not found'",
+        "description": "**Cause:** The k0s CLI is not installed or not in the PATH.\n\n**Fix:**\nReinstall k0s using the installation command."
+      },
+      {
+        "title": "Error: 'no nodes available in cluster'",
+        "description": "**Cause:** The k0s controller is not running or nodes are not joined.\n\n**Fix:**\nCheck the status of the k0s controller and ensure nodes are properly joined."
+      },
+      {
+        "title": "Error: 'kubeconfig file not found'",
+        "description": "**Cause:** The kubeconfig file is not generated or is in the wrong location.\n\n**Fix:**\nRun 'sudo k0s kubeconfig admin > ~/.kube/config' to generate the kubeconfig file."
+      },
+      {
+        "title": "Error: 'context deadline exceeded'",
+        "description": "**Cause:** The Kubernetes API server is not reachable.\n\n**Fix:**\nCheck the network configuration and ensure the k0s controller is running."
+      }
+    ],
+    "versionNotes": [
+      {
+        "version": "v1.31",
+        "changes": "Improved support for multi-node installations and enhanced security features.",
+        "deprecations": "Deprecated legacy networking options.",
+        "migrationSteps": "Run 'k0s upgrade' to migrate from previous versions."
+      }
+    ],
+    "resolution": {
+      "summary": "You should see a list of nodes with the status 'Ready' when running 'kubectl get nodes'.",
+      "codeSnippets": [
+        "curl -sSL https://get.k0s.sh | sudo sh",
+        "sudo k0s install controller",
+        "sudo k0s start",
+        "sudo k0s kubeconfig admin > ~/.kube/config",
+        "kubectl get nodes"
+      ]
+    }
+  },
+  "metadata": {
+    "tags": [
+      "installation",
+      "configuration",
+      "distribution",
+      "distribution",
+      "mirantis"
+    ],
+    "platform": "k0s",
+    "platformType": "distribution",
+    "platformProvider": "Mirantis",
+    "platformVersions": [
+      "v1.30",
+      "v1.31"
+    ],
+    "supportedK8sVersions": [
+      "1.29",
+      "1.30",
+      "1.31"
+    ],
+    "cncfProjects": [],
+    "targetResourceKinds": [
+      "Namespace",
+      "Deployment",
+      "Service"
+    ],
+    "difficulty": "beginner",
+    "issueTypes": [
+      "installation",
+      "configuration"
+    ],
+    "installMethods": [
+      "cli"
+    ],
+    "containerImages": [
+      "docker.io/k0sproject/k0s:v1.36.2+k0s.0"
+    ],
+    "sourceUrls": {
+      "docs": "https://docs.k0sproject.io/",
+      "repo": "https://github.com/k0sproject/k0s"
+    },
+    "qualityScore": 90
+  },
+  "prerequisites": {
+    "kubernetes": ">=1.25",
+    "tools": [
+      "kubectl",
+      "curl"
+    ],
+    "cloudCLI": "none",
+    "resources": "Minimum 2 vCPU, 4GB RAM per node",
+    "description": "Ensure you have the necessary tools and resources before starting the installation."
+  },
+  "security": {
+    "scannedAt": "2026-07-09T18:36:26.794Z",
+    "scannerVersion": "platform-install-gen-2.0.0",
+    "sanitized": true,
+    "findings": []
+  }
+}
