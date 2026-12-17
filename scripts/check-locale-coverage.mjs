@@ -31,7 +31,15 @@
  *      reference (#25406): English-first key additions would trip a
  *      missing floor at zero headroom, and English deletions would
  *      silently loosen it.
- *   5. Missing keys are listed (capped) with --verbose.
+ *   5. --check also exits 1 when any locale's identical-to-English
+ *      VALUE count rises above its LOCALE_VALUE_RATCHET entry (see
+ *      below): a present key whose value is byte-identical to the
+ *      English reference string is an untranslated placeholder, and
+ *      #26029 showed the key-presence gate alone cannot see a
+ *      key-swap edit that copies English placeholders into a
+ *      translated locale (PR #26019 regressed the zh Resource Usage
+ *      empty state with the gate green the whole time).
+ *   6. Missing keys are listed (capped) with --verbose.
  *
  * Usage:
  *   node scripts/check-locale-coverage.mjs [--check] [--verbose] [--markdown]
@@ -85,6 +93,44 @@ const LOCALE_COVERAGE_FLOOR = 5260
 // How many missing keys --verbose lists per locale group.
 const MISSING_LIST_CAP = 12
 
+// The value-identity ratchet (issue #26044, the regression class of
+// #26029): the maximum acceptable count, per locale, of present
+// string values byte-identical to the English reference value for
+// the same dotted key (non-empty after trim). Like the floor above
+// it starts at the measured state on main (2026-12-17, the same
+// probe the issue's table reports) so the check lands green and
+// only tightens as translations land:
+//
+//   - a locale that copies English placeholders into keys that were
+//     translated (#26019's failure mode against zh) raises the count
+//     above the ratchet and goes red before merge;
+//   - translations landing (an identical value becomes a real
+//     translation) lower the count, allowing the ratchet to be
+//     tightened in the same PR;
+//   - an English-side value edit does not move the count for keys
+//     already translated, and for placeholder keys it stays
+//     identical on both sides (the locale still carries the old
+//     English copy, which no longer matches - the count DROPS,
+//     loosening nothing because the ratchet is a ceiling).
+//
+// The count includes only present keys with string values on both
+// sides (numbers/booleans are structural, not translation state),
+// and only non-empty-after-trim strings: an empty English string
+// has no translation to lose.
+//
+// 2026-12-17 measured: zh 5059, de 5179, es 5176, fr 5176, hi 5171,
+// it 5176, ja 5177, pt 5176.
+const LOCALE_VALUE_RATCHET = {
+  zh: 5059,
+  de: 5179,
+  es: 5176,
+  fr: 5176,
+  hi: 5171,
+  it: 5176,
+  ja: 5177,
+  pt: 5176,
+}
+
 // The reference locale (fallbackLng in web/src/lib/i18n.ts).
 const REFERENCE_LOCALE = 'en'
 
@@ -119,7 +165,7 @@ function flatten(obj, prefix, out = {}) {
 function loadLocaleKeys(locale) {
   const dir = join(LOCALES_DIR, locale)
   const files = readdirSync(dir).filter((f) => f.endsWith('.json'))
-  const keys = new Set()
+  const keys = new Map()
   for (const f of files) {
     let parsed
     try {
@@ -128,8 +174,8 @@ function loadLocaleKeys(locale) {
       console.error(`check-locale-coverage: malformed locale file web/src/locales/${locale}/${f}: ${err.message}`)
       process.exit(1)
     }
-    for (const k of Object.keys(flatten(parsed, f.replace(/\.json$/, '')))) {
-      keys.add(k)
+    for (const [k, v] of Object.entries(flatten(parsed, f.replace(/\.json$/, '')))) {
+      keys.set(k, v)
     }
   }
   return keys
@@ -154,13 +200,37 @@ if (!localeDirs.includes(REFERENCE_LOCALE)) {
 const referenceKeys = loadLocaleKeys(REFERENCE_LOCALE)
 const referenceCount = referenceKeys.size
 
+// The value-identity probe (#26044): a present key whose value is
+// byte-identical to the English reference string (both sides string,
+// non-empty after trim) is an untranslated placeholder. Counted per
+// locale, floored by LOCALE_VALUE_RATCHET as a ceiling.
+function countIdenticalValues(keys) {
+  let identical = 0
+  for (const [k, v] of keys) {
+    if (!referenceKeys.has(k)) continue
+    const en = referenceKeys.get(k)
+    if (typeof v !== 'string' || typeof en !== 'string') continue
+    const t = v.trim()
+    if (t === '' || t !== en.trim()) continue
+    identical++
+  }
+  return identical
+}
+
 const locales = []
 for (const locale of localeDirs) {
   if (locale === REFERENCE_LOCALE) continue
   const keys = loadLocaleKeys(locale)
-  const missing = [...referenceKeys].filter((k) => !keys.has(k))
-  const extra = [...keys].filter((k) => !referenceKeys.has(k))
-  locales.push({ locale, present: keys.size - extra.length, missing: missing.length, missingKeys: missing, extra: extra.length })
+  const missing = [...referenceKeys.keys()].filter((k) => !keys.has(k))
+  const extra = [...keys.keys()].filter((k) => !referenceKeys.has(k))
+  locales.push({
+    locale,
+    present: keys.size - extra.length,
+    missing: missing.length,
+    missingKeys: missing,
+    extra: extra.length,
+    identical: countIdenticalValues(keys),
+  })
 }
 
 // Group locales by identical coverage shape (same present/missing key
@@ -184,21 +254,22 @@ const lines = []
 const fmtPct = (n) => `${((n / referenceCount) * 100).toFixed(1)}%`
 
 if (MARKDOWN) {
-  lines.push(`| Locale group | Locales | Keys present | Missing | Coverage |`)
-  lines.push(`| --- | --- | --- | --- | --- |`)
-  lines.push(`| ${REFERENCE_LOCALE} (reference) | - | ${referenceCount} | 0 | 100% |`)
+  lines.push(`| Locale group | Locales | Keys present | Missing | Coverage | Identical to en |`)
+  lines.push(`| --- | --- | --- | --- | --- | --- |`)
+  lines.push(`| ${REFERENCE_LOCALE} (reference) | - | ${referenceCount} | 0 | 100% | - |`)
 } else {
   lines.push(`check-locale-coverage: reference ${REFERENCE_LOCALE} carries ${referenceCount} keys`)
 }
 
 const belowFloor = []
+const aboveRatchet = []
 for (const g of groups.sort((a, b) => b.locales.length - a.locales.length)) {
   const l = g.sample
   const label = g.locales.length === 1 ? l.locale : g.locales.join(', ')
   if (MARKDOWN) {
-    lines.push(`| ${label} | ${g.locales.length} | ${l.present} | ${l.missing} | ${fmtPct(l.present)} |`)
+    lines.push(`| ${label} | ${g.locales.length} | ${l.present} | ${l.missing} | ${fmtPct(l.present)} | ${l.identical} |`)
   } else {
-    lines.push(`  ${label}: ${l.present}/${referenceCount} present (${fmtPct(l.present)}), ${l.missing} missing${l.extra > 0 ? `, ${l.extra} extra` : ''}`)
+    lines.push(`  ${label}: ${l.present}/${referenceCount} present (${fmtPct(l.present)}), ${l.missing} missing, ${l.identical} identical to en${l.extra > 0 ? `, ${l.extra} extra` : ''}`)
   }
   if (VERBOSE && l.missing > 0) {
     const shown = l.missingKeys.slice(0, MISSING_LIST_CAP)
@@ -206,6 +277,19 @@ for (const g of groups.sort((a, b) => b.locales.length - a.locales.length)) {
   }
   if (l.present < LOCALE_COVERAGE_FLOOR) {
     belowFloor.push({ label, present: l.present })
+  }
+  // The value ratchet is per-locale (each locale carries its own
+  // placeholder ceiling), so it is evaluated per locale even
+  // when the coverage shape groups several locales into one row.
+  for (const locale of g.locales) {
+    const measured = locales.find((x) => x.locale === locale).identical
+    const ratchet = LOCALE_VALUE_RATCHET[locale]
+    // A locale with no ratchet entry (a new locale landing) is not
+    // bounded yet: its entry is added at its measured count in the
+    // same PR that adds the locale, the way the floor was seeded.
+    if (ratchet !== undefined && measured > ratchet) {
+      aboveRatchet.push({ locale, measured, ratchet })
+    }
   }
 }
 
@@ -220,5 +304,12 @@ if (CHECK) {
     }
     process.exit(1)
   }
-  console.log(`check-locale-coverage: OK - every locale group is at or above the floor (present >= ${LOCALE_COVERAGE_FLOOR})`)
+  if (aboveRatchet.length > 0) {
+    console.error(`check-locale-coverage: ${aboveRatchet.length} locale(s) above the value-identity ratchet (identical-to-en count rose; translations regressed to English placeholders):`)
+    for (const a of aboveRatchet) {
+      console.error(`  ${a.locale}: ${a.measured} identical to en (ratchet ${a.ratchet})`)
+    }
+    process.exit(1)
+  }
+  console.log(`check-locale-coverage: OK - every locale group is at or above the floor (present >= ${LOCALE_COVERAGE_FLOOR}) and at or below its value ratchet`)
 }
