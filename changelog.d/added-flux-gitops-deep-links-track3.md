@@ -1,1 +1,0 @@
-- Added GitOps RFC Track 3 deep links to the Flux card: Kustomization rows open the Kustomization troubleshooting drill-down and HelmRelease rows open the HelmRelease drill-down with controller context (cluster, namespace, status, revision), and every Kustomization/HelmRelease row carries a drift-analysis action that opens the drift drill-down scoped to that resource.

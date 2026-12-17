@@ -229,6 +229,37 @@ describe('ListVisualization', () => {
       expect(screen.queryByText(/of 5/)).not.toBeInTheDocument()
     })
 
+    it('clamps the page when the data shrinks so matches are never hidden (issue #26006 finding 2)', async () => {
+      const user = userEvent.setup()
+      const { rerender } = renderList({ pageSize: PAGE_SIZE })
+
+      // Navigate to the last page of a 5-item, page-size-2 list (page 3).
+      const buttons = screen.getAllByRole('button')
+      const nextButton = buttons[buttons.length - 1]
+      await user.click(nextButton)
+      await user.click(nextButton)
+      expect(screen.getByText('3 / 3')).toBeInTheDocument()
+
+      // The filtered result upstream shrinks the data to 12 items on this
+      // branch's page-3 slice: re-render with a shorter array (a filter that
+      // keeps only 3 of the 5 items) without unmounting. Page 3 no longer
+      // exists, so the slice from index 4 would be empty while matches
+      // remain: the list must clamp to the last valid page instead.
+      const shorterData = SAMPLE_DATA.slice(0, 3)
+      rerender(
+        <ListVisualization
+          content={{ type: 'list', columns: SAMPLE_COLUMNS, pageSize: PAGE_SIZE }}
+          data={shorterData}
+        />,
+      )
+
+      // Page indicator shows the clamped page, not the stale 3 / 3.
+      expect(screen.getByText('2 / 2')).toBeInTheDocument()
+      // Items from the clamped page are visible: not the empty message.
+      expect(screen.queryByText('No items to display')).not.toBeInTheDocument()
+      expect(screen.getByText(`[name:${shorterData[2].name}]`)).toBeInTheDocument()
+    })
+
     it('shows correct row numbers across pages', async () => {
       const user = userEvent.setup()
       renderList({ pageSize: PAGE_SIZE, showRowNumbers: true })

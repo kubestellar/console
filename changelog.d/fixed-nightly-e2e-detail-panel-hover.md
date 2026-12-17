@@ -1,1 +1,0 @@
-- Fixed the Nightly E2E Status details panel closing as soon as the pointer moved from a guide row to the panel, which made its workflow link and run dots unreachable with a mouse.

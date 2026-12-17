@@ -1,1 +1,0 @@
-- Fixed the Latest Benchmark card showing meaningless percentage changes when there was no run to compare with, or when a metric was missing from either run. The change is now hidden in those cases.

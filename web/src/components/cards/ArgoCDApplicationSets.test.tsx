@@ -411,5 +411,74 @@ describe('ArgoCDApplicationSets', () => {
       }))
       expect(params.initialPrompt).toContain('platform-services')
     })
+
+    // Issue #26008: every cluster-supplied field the grouped-rollout mission
+    // prompt interpolates must arrive sanitized, so a hostile ApplicationSet
+    // or member Application name cannot inject prompt text.
+    it('sanitizes cluster-supplied strings interpolated into the mission prompt', async () => {
+      const hostileName = 'evil<script>alert("xss")</script>'
+      setupMocks({
+        appSets: [makeAppSet({ name: hostileName, status: 'Error', namespace: 'ns<with-brackets>' })],
+        applications: [
+          makeGroupApp({
+            appSet: hostileName,
+            name: hostileName,
+            namespace: 'prod"ns',
+            cluster: 'clu&#x27;ster',
+            healthStatus: 'Missing',
+          }),
+        ],
+      })
+      const { ArgoCDApplicationSets } = await import('./ArgoCDApplicationSets')
+      render(<ArgoCDApplicationSets />)
+      fireEvent.click(screen.getByRole('tab', { name: 'viewGroups' }))
+      fireEvent.click(screen.getByRole('button', { name: `groupMissionAria name=${hostileName}` }))
+      expect(mockStartMission).toHaveBeenCalledTimes(1)
+      const prompt: string = mockStartMission.mock.calls[0][0].initialPrompt
+      // Angle brackets never survive, raw or escaped...
+      expect(prompt).not.toContain('<')
+      expect(prompt).not.toContain('>')
+      // ...and the hostile payload's quotes are entity-encoded inside the
+      // sanitized name (the prompt template's own quoting around
+      // "${groupName}" is static text, not cluster-supplied).
+      expect(prompt).toContain('evilscriptalert(&quot;xss&quot;)/script')
+      // The member line's namespace quote and the set namespace's angle
+      // brackets are gone too.
+      expect(prompt).not.toContain('prod"ns')
+      expect(prompt).not.toContain('ns<with-brackets>')
+      expect(prompt).toContain('nswith-brackets')
+    })
+
+    // Issue #26014: the view toggle is a WAI-ARIA tablist, so it must be
+    // operable by keyboard - arrow keys move between the tabs (selection
+    // follows focus), Home/End jump to the ends, and only the selected
+    // tab is tab-reachable (roving tabindex).
+    it('supports arrow-key and Home/End navigation on the view-toggle tablist', async () => {
+      setupMocks({ appSets: [makeAppSet({ name: 'platform-services' })] })
+      const { ArgoCDApplicationSets } = await import('./ArgoCDApplicationSets')
+      render(<ArgoCDApplicationSets />)
+      const setsTab = screen.getByRole('tab', { name: 'viewSets' })
+      const groupsTab = screen.getByRole('tab', { name: 'viewGroups' })
+      // Roving tabindex: only the selected tab is tab-reachable
+      expect(setsTab).toHaveProperty('tabIndex', 0)
+      expect(groupsTab).toHaveProperty('tabIndex', -1)
+      // ArrowRight moves selection and focus to the groups tab
+      fireEvent.keyDown(setsTab, { key: 'ArrowRight' })
+      expect(screen.getByTestId('appset-rollout-groups')).toBeInTheDocument()
+      expect(groupsTab).toHaveProperty('tabIndex', 0)
+      expect(setsTab).toHaveProperty('tabIndex', -1)
+      expect(document.activeElement).toBe(groupsTab)
+      // ArrowLeft wraps back to the sets tab
+      fireEvent.keyDown(groupsTab, { key: 'ArrowLeft' })
+      expect(screen.queryByTestId('appset-rollout-groups')).not.toBeInTheDocument()
+      expect(document.activeElement).toBe(setsTab)
+      // Home/End jump to the first/last tab
+      fireEvent.keyDown(setsTab, { key: 'End' })
+      expect(screen.getByTestId('appset-rollout-groups')).toBeInTheDocument()
+      expect(document.activeElement).toBe(groupsTab)
+      fireEvent.keyDown(groupsTab, { key: 'Home' })
+      expect(screen.queryByTestId('appset-rollout-groups')).not.toBeInTheDocument()
+      expect(document.activeElement).toBe(setsTab)
+    })
   })
 })

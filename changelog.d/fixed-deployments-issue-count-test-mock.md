@@ -1,1 +1,0 @@
-- **Deployments page test**: mock the issue hooks in the module that defines them, so the issue-count test no longer runs the real hook (#25943)

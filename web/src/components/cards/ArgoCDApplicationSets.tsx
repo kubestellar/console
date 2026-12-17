@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { CheckCircle, XCircle, RefreshCw, AlertTriangle, ExternalLink, AlertCircle, Layers, GitBranch, ListTree } from 'lucide-react'
 import { ClusterBadge } from '../ui/ClusterBadge'
 import { Skeleton } from '../ui/Skeleton'
@@ -15,6 +15,7 @@ import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
 import { useTranslation } from 'react-i18next'
 import { useDrillDownActions } from '../../hooks/useDrillDown'
 import { useMissions } from '../../hooks/useMissions'
+import { sanitizeForPrompt } from '../../lib/sanitizeForPrompt'
 import { ArgoCDApplicationSetsGroups } from './ArgoCDApplicationSets.GroupsPanel'
 import { deriveAppSetRolloutGroups } from './ArgoCDApplicationSets.GroupsPanel.helpers'
 
@@ -64,6 +65,37 @@ function ArgoCDApplicationSetsInternal({ config }: ArgoCDApplicationSetsProps) {
   const { startMission } = useMissions()
   const [viewMode, setViewMode] = useState<'sets' | 'groups'>('sets')
 
+  // WAI-ARIA tablist keyboard navigation for the view toggle (#26014, the
+  // #8883 AIAgents pattern): the two tab buttons carry a roving tabindex
+  // (only the selected tab is tab-reachable; ArrowLeft/ArrowRight move
+  // between them and Home/End wrap to the ends), so a keyboard user can
+  // operate the sets/groups toggle without reaching for the mouse.
+  const setsTabRef = useRef<HTMLButtonElement>(null)
+  const groupsTabRef = useRef<HTMLButtonElement>(null)
+  const viewTabRefs: Record<'sets' | 'groups', React.RefObject<HTMLButtonElement | null>> = {
+    sets: setsTabRef,
+    groups: groupsTabRef,
+  }
+  const focusViewTab = (tab: 'sets' | 'groups') => {
+    setViewMode(tab)
+    viewTabRefs[tab].current?.focus()
+  }
+  const handleViewTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault()
+      focusViewTab(viewMode === 'sets' ? 'groups' : 'sets')
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault()
+      focusViewTab(viewMode === 'sets' ? 'groups' : 'sets')
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      focusViewTab('sets')
+    } else if (e.key === 'End') {
+      e.preventDefault()
+      focusViewTab('groups')
+    }
+  }
+
   // Report loading state to CardWrapper
   const hasData = allAppSets.length > 0
   const { showSkeleton, showEmptyState } = useCardLoadingState({
@@ -108,11 +140,20 @@ function ArgoCDApplicationSetsInternal({ config }: ArgoCDApplicationSetsProps) {
   /** Launch a read-only diagnosis mission for a degraded group: the mission
    *  prompt names the set, its member count, and the degraded members'
    *  statuses, so the agent starts from the grouped-rollout view the operator
-   *  was looking at. */
+   *  was looking at. Every cluster-supplied field is routed through
+   *  sanitizeForPrompt before interpolation (issue #26008): an ApplicationSet
+   *  name, namespace, or health status is whatever the cluster reports,
+   *  including hostile strings, and the same defense the GitOps
+   *  missionPrompts builders apply (contextLine) covers this launcher. */
   const handleLaunchGroupMission = (group: { name: string; apps: ArgoApplication[]; degraded: number; outOfSync: number; sets: ArgoApplicationSet[] }) => {
+    // Prompt-injection bounds the missionPrompts.ts builders use for the
+    // same fields (names/namespaces/clusters/statuses).
+    const NAME_BOUND = 200
+    const groupName = sanitizeForPrompt(group.name, NAME_BOUND)
+    const setNamespace = sanitizeForPrompt(group.sets[0]?.namespace ?? 'argocd', NAME_BOUND)
     const degradedMembers = group.apps
       .filter(a => a.healthStatus !== 'Healthy' && a.healthStatus !== 'Progressing')
-      .map(a => `${a.name} (${a.namespace}/${a.cluster}, health ${a.healthStatus})`)
+      .map(a => `${sanitizeForPrompt(a.name, NAME_BOUND)} (${sanitizeForPrompt(a.namespace, NAME_BOUND)}/${sanitizeForPrompt(a.cluster, NAME_BOUND)}, health ${sanitizeForPrompt(a.healthStatus, 40)})`)
     const cluster = group.apps[0]?.cluster ?? group.sets[0]?.cluster
     startMission({
       title: t('argoCDApplicationSets.groupMissionLauncherTitle', { name: group.name }),
@@ -120,14 +161,14 @@ function ArgoCDApplicationSetsInternal({ config }: ArgoCDApplicationSetsProps) {
         name: group.name, count: group.degraded }),
       type: 'troubleshoot',
       cluster,
-      initialPrompt: `Diagnose the degraded Argo CD ApplicationSet rollout "${group.name}".
+      initialPrompt: `Diagnose the degraded Argo CD ApplicationSet rollout "${groupName}".
 
 The rollout group has ${group.apps.length} generated Application(s); ${group.degraded} are degraded and ${group.outOfSync} are out of sync.
 Degraded members:
 ${degradedMembers.length > 0 ? degradedMembers.join('\n') : '(the set itself reports an Error condition)'}
 
 Please:
-1. Read the ApplicationSet object and its events to find the set-level failure reason (kubectl get/describe applicationset.argoproj.io ${group.name} -n ${group.sets[0]?.namespace ?? 'argocd'}).
+1. Read the ApplicationSet object and its events to find the set-level failure reason (kubectl get/describe applicationset.argoproj.io ${groupName} -n ${setNamespace}).
 2. For each degraded member Application, read its status and events to find whether the failure is the controller, the generated Application, or an upstream source.
 3. Explain the rollout's failure in operator language: what the set generates, what broke, and which members are affected.
 4. Recommend the smallest read-only next step for each failure family. Do not mutate cluster state.`,
@@ -301,12 +342,20 @@ Please:
         </div>
       </CardStatGrid>
 
-      {/* View toggle — flat set list vs per-set grouped rollouts (#25986) */}
+      {/* View toggle — flat set list vs per-set grouped rollouts (#25986).
+          *  WAI-ARIA tablist keyboard navigation (issue #26014, the AIAgents
+          *  #8883 pattern): ArrowLeft/Right move between the tabs with a
+          *  roving tabindex, Home/End jump to the first/last tab, and
+          *  Enter/Space activate the focused tab (native button behavior,
+          *  kept for completeness with the pattern). */}
       <div className="flex items-center gap-1 mb-3" role="tablist" aria-label={t('argoCDApplicationSets.viewToggleAria')}>
         <button
+          ref={setsTabRef}
           role="tab"
           aria-selected={viewMode === 'sets'}
+          tabIndex={viewMode === 'sets' ? 0 : -1}
           onClick={() => setViewMode('sets')}
+          onKeyDown={handleViewTabKeyDown}
           className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors ${
             viewMode === 'sets' ? 'bg-purple-500/20 text-purple-400' : 'text-muted-foreground hover:bg-secondary'
           }`}
@@ -315,9 +364,12 @@ Please:
           {t('argoCDApplicationSets.viewSets')}
         </button>
         <button
+          ref={groupsTabRef}
           role="tab"
           aria-selected={viewMode === 'groups'}
+          tabIndex={viewMode === 'groups' ? 0 : -1}
           onClick={() => setViewMode('groups')}
+          onKeyDown={handleViewTabKeyDown}
           className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors ${
             viewMode === 'groups' ? 'bg-purple-500/20 text-purple-400' : 'text-muted-foreground hover:bg-secondary'
           }`}
