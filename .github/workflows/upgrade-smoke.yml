@@ -105,7 +105,33 @@ jobs:
         with:
           version: v3.19.0
 
+      - name: Pre-pull kind node image (retry transient registry auth)
+        # kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+        # is the image kind-action v1.15.2 defaults to for kind v0.33.0 /
+        # kubectl v1.37.1. Pin it here so the pre-pull and the action pull
+        # the same digest; when the pin below and the action default drift,
+        # the action's own pull becomes the guard that fails loudly.
+        run: |
+          NODE_IMAGE="kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5"
+          if docker image inspect "$NODE_IMAGE" > /dev/null 2>&1; then
+            echo "Node image already present locally"
+            exit 0
+          fi
+          # Same ladder shape as the build step's 429 retries: 90s then 180s.
+          docker pull "$NODE_IMAGE" \
+            || { echo "::warning::node image pull failed (likely transient registry auth); retrying in 90s"; sleep 90; docker pull "$NODE_IMAGE"; } \
+            || { echo "::warning::node image pull failed again; final attempt in 180s"; sleep 180; docker pull "$NODE_IMAGE"; }
+
       - name: Create Kind cluster
+        # Retry the cluster create on the transient registry-auth class: docker
+        # pull of the pinned node image has failed with "authentication
+        # required - incorrect username or password" on a branch whose
+        # earlier run pulled the same digest fine (run 49894389204 vs
+        # 49886887201, 36 min apart). kind-action's internal pull has no
+        # retry, so a blip fails the whole gold-standard canary as a P1.
+        # Pre-pull through the same retry ladder the build step already uses
+        # (90s/180s backoff); the action then finds the image local and
+        # skips its own pull.
         uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
         with:
           cluster_name: upgrade-smoke
