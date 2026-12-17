@@ -15,9 +15,8 @@ import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
 import { useTranslation } from 'react-i18next'
 import { useDrillDownActions } from '../../hooks/useDrillDown'
 import { useMissions } from '../../hooks/useMissions'
-import {
-  ArgoCDApplicationSetsGroups,
-  deriveAppSetRolloutGroups } from './ArgoCDApplicationSets.GroupsPanel'
+import { ArgoCDApplicationSetsGroups } from './ArgoCDApplicationSets.GroupsPanel'
+import { deriveAppSetRolloutGroups } from './ArgoCDApplicationSets.GroupsPanel.helpers'
 
 interface ArgoCDApplicationSetsProps {
   config?: {
