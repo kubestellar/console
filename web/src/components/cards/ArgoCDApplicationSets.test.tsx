@@ -411,5 +411,42 @@ describe('ArgoCDApplicationSets', () => {
       }))
       expect(params.initialPrompt).toContain('platform-services')
     })
+
+    // Issue #26008: every cluster-supplied field the grouped-rollout mission
+    // prompt interpolates must arrive sanitized, so a hostile ApplicationSet
+    // or member Application name cannot inject prompt text.
+    it('sanitizes cluster-supplied strings interpolated into the mission prompt', async () => {
+      const hostileName = 'evil<script>alert("xss")</script>'
+      setupMocks({
+        appSets: [makeAppSet({ name: hostileName, status: 'Error', namespace: 'ns<with-brackets>' })],
+        applications: [
+          makeGroupApp({
+            appSet: hostileName,
+            name: hostileName,
+            namespace: 'prod"ns',
+            cluster: 'clu&#x27;ster',
+            healthStatus: 'Missing',
+          }),
+        ],
+      })
+      const { ArgoCDApplicationSets } = await import('./ArgoCDApplicationSets')
+      render(<ArgoCDApplicationSets />)
+      fireEvent.click(screen.getByRole('tab', { name: 'viewGroups' }))
+      fireEvent.click(screen.getByRole('button', { name: `groupMissionAria name=${hostileName}` }))
+      expect(mockStartMission).toHaveBeenCalledTimes(1)
+      const prompt: string = mockStartMission.mock.calls[0][0].initialPrompt
+      // Angle brackets never survive, raw or escaped...
+      expect(prompt).not.toContain('<')
+      expect(prompt).not.toContain('>')
+      // ...and the hostile payload's quotes are entity-encoded inside the
+      // sanitized name (the prompt template's own quoting around
+      // "${groupName}" is static text, not cluster-supplied).
+      expect(prompt).toContain('evilscriptalert(&quot;xss&quot;)/script')
+      // The member line's namespace quote and the set namespace's angle
+      // brackets are gone too.
+      expect(prompt).not.toContain('prod"ns')
+      expect(prompt).not.toContain('ns<with-brackets>')
+      expect(prompt).toContain('nswith-brackets')
+    })
   })
 })

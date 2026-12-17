@@ -1,0 +1,1 @@
+- The grouped-rollout mission launcher now sanitizes every cluster-supplied string (ApplicationSet name, member Application names, namespaces, clusters, health statuses) before interpolating it into the mission prompt, so a hostile object name can no longer inject prompt text.
