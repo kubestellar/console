@@ -17,7 +17,7 @@ import { useDrillDownActions } from '../../hooks/useDrillDown'
 import { useMissions } from '../../hooks/useMissions'
 import {
   ArgoCDApplicationSetsGroups,
-  deriveAppSetRolloutGroups } from './ArgoCDApplicationSetsGroups'
+  deriveAppSetRolloutGroups } from './ArgoCDApplicationSets.GroupsPanel'
 
 interface ArgoCDApplicationSetsProps {
   config?: {

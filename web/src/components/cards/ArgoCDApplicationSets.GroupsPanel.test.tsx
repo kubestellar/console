@@ -1,6 +1,6 @@
 import React from 'react'
 /**
- * Unit tests for the grouped-rollout view of the ArgoCDApplicationSets card
+ * Unit tests for the grouped-rollout view (GroupsPanel) of the ArgoCDApplicationSets card
  * (GitOps RFC Track 3, issue #25986).
  *
  * Covers: group derivation (app-to-set join through the appSet relation,
@@ -14,7 +14,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import type { ArgoApplication, ArgoApplicationSet } from '../../hooks/useArgoCD'
 import {
   ArgoCDApplicationSetsGroups,
-  deriveAppSetRolloutGroups } from './ArgoCDApplicationSetsGroups'
+  deriveAppSetRolloutGroups } from './ArgoCDApplicationSets.GroupsPanel'
 
 vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },

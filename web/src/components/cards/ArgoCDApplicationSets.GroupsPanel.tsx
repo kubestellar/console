@@ -1,4 +1,4 @@
-import { useMemo, useState, type KeyboardEvent } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import { ChevronDown, ChevronRight, Layers, RefreshCw, Sparkles, XCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { ArgoApplication, ArgoApplicationSet } from '../../hooks/useArgoCD'
