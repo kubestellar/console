@@ -1,0 +1,1 @@
+- Fix the three Coverage Suite failures from run #5572 (issue #26040): delete the orphaned `read-capped-body.test.ts` whose module was already removed by the dead-module cleanup (#26023), and align `node-status` config tests with the #26037 change that dropped the broken `cluster-select` filter and the hardcoded `isDemoData: true`.
