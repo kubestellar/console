@@ -29,5 +29,5 @@ Line chart of output throughput against request rate, one line per benchmark exp
 ## Notes (Optional)
 - **Totals, not per GPU**: throughput is for the whole run. The [HardwareLeaderboard](HardwareLeaderboard.md) and [ParetoFrontier](ParetoFrontier.md) cards divide by the number of GPUs, so their figures differ for multi-GPU runs.
 - **Peak is an average**: the badge uses the averaged points, so a single run can be higher.
-- **Shared with LatencyBreakdown**: the X axis spacing, name collisions, and unnamed demo experiments described in its [notes](LatencyBreakdown.md#notes-optional) apply here too.
+- **Shared with LatencyBreakdown**: the X axis spacing, name collisions, and almost flat demo lines described in its [notes](LatencyBreakdown.md#notes-optional) apply here too.
 - **Tests**: `web/src/lib/llmd/__tests__/benchmarkDataUtils.test.ts` (grouping) and `web/src/components/cards/llmd/__tests__/ThroughputComparison.test.tsx`.
