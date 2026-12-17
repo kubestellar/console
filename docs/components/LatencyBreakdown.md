@@ -26,7 +26,7 @@ Line chart of latency against request rate, one line per benchmark experiment. O
 ## Logic & Patterns
 - **Grouping**: an experiment is the report's experiment ID (`run.eid`), split at the first `/` into a category and a variant. Reports with no request rate, ISL, or OSL are dropped.
 - **Averaging**: within an experiment, reports with the same request rate are averaged into one point. Use the ISL and OSL filters to avoid averaging different sequence lengths.
-- **Line names**: the variant, shortened. For example, `setup_standalone_` variants become `Standalone …` and `setup_modelservice_` variants become `PD …`.
+- **Line names**: the variant, shortened. For example, `setup_standalone_` variants become `Standalone …` and `setup_modelservice_` variants become `PD …`. An experiment ID without a `/` is used whole.
 - **Gaps**: lines connect across request rates that an experiment did not test (`connectNulls`).
 - **Registration**: card type `latency_breakdown` in `web/src/components/cards/cardRegistry.aiml.ts` (lazy-loaded, default width 12). Placed by the llm-d Benchmarks dashboard (`web/src/config/dashboards/llmd-benchmarks.ts`, route `/llm-d-benchmarks`) as `bench-latency-1` (12 × 4).
 
@@ -35,5 +35,5 @@ Line chart of latency against request rate, one line per benchmark experiment. O
 - **Even spacing on the X axis**: request rates are categories, so the distance between two points does not reflect the difference in rate.
 - **Missing values count as 0**: a report without the selected metric is averaged in as 0 ms, which pulls the line down.
 - **Lines with the same name overwrite each other**: values are stored by the short variant name, so two experiments from different categories that share a name collide. Pick one category to separate them.
-- **Demo data has no variant names**: demo experiment IDs contain no `/`, so all four demo experiments have an empty name. The legend shows colors without labels, the categories are ID strings, and the lines show only the last experiment's points.
+- **Demo lines are almost flat**: the demo reports cover three setups (`llm-d-scheduler`, `prefill-decode`, and `standalone`) at 10, 20, and 30 QPS, but the generated latency does not depend on the request rate. Each rate also belongs to one sequence length, so an ISL or OSL filter leaves only one or two points per line.
 - **Tests**: `web/src/lib/llmd/__tests__/benchmarkDataUtils.test.ts` (grouping) and `web/src/components/cards/llmd/__tests__/LatencyBreakdown.test.tsx`.

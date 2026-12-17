@@ -5,6 +5,7 @@ import {
   generateBenchmarkReports,
   generateTimelineReports,
 } from '../benchmarkMockData.generators'
+import { groupByExperiment } from '../benchmarkDataUtils'
 import type { BenchmarkReport, TimelinePoint } from '../benchmarkMockData.types'
 
 // ─── HARDWARE_SPECS ────────────────────────────────────────────────────────
@@ -66,8 +67,8 @@ describe('generateBenchmarkReport', () => {
     expect(r.run.time.duration).toBe('PT1020S')
     // uid follows the "bench-XXXXXXXX" format
     expect(r.run.uid).toMatch(/^bench-[0-9a-f]{8}$/)
-    // eid is an 8-hex hash of the (dateStr, hw.model) pair
-    expect(r.run.eid).toMatch(/^[0-9a-f]{8}$/)
+    // eid uses the `category/variant` form of real reports
+    expect(r.run.eid).toBe('PD Disaggregation/standalone')
   })
 
   it('standalone config emits exactly one stack component (vllm-svc-0)', () => {
@@ -243,6 +244,24 @@ describe('generateBenchmarkReports', () => {
     for (const r of reports) {
       expect(r.run.time.start.startsWith(`${today}T`)).toBe(true)
     }
+  })
+
+  it('gives each setup a named experiment with the matching config type', () => {
+    const groups = groupByExperiment(reports)
+    expect(groups.map(g => [g.category, g.shortVariant, g.config])).toEqual([
+      ['Inference Scheduling', 'llm-d-scheduler', 'scheduling'],
+      ['PD Disaggregation', 'prefill-decode', 'disaggregated'],
+      ['PD Disaggregation', 'standalone', 'standalone'],
+    ])
+  })
+
+  it('gives all experiments the same request rates, so their lines line up', () => {
+    const groups = groupByExperiment(reports)
+    for (const g of groups) {
+      expect(g.points.map(p => p.qps)).toEqual([10, 20, 30])
+    }
+    // No report is lost when the points are averaged
+    expect(groups.reduce((n, g) => n + g.rawPoints.length, 0)).toBe(reports.length)
   })
 
   it('uids within a single generation are unique', () => {

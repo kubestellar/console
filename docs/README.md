@@ -28,6 +28,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [ai/work.md](ai/work.md) | Captures AI-related work items and planning notes. |
 | [components/ActiveAlerts.md](components/ActiveAlerts.md) | Component reference for the Active Alerts dashboard card. |
 | [components/ArgoCDApplications.md](components/ArgoCDApplications.md) | Component reference for the ArgoCD Applications (GitOps) dashboard card. |
+| [components/ArgoCDApplicationSets.md](components/ArgoCDApplicationSets.md) | Component reference for the ArgoCD ApplicationSets (GitOps) dashboard card and its grouped-rollout view. |
 | [components/BenchmarkHero.md](components/BenchmarkHero.md) | Component reference for the Latest Benchmark (llm-d Benchmarks) dashboard card. |
 | [components/ClusterHealth.md](components/ClusterHealth.md) | Component reference for the Cluster Health dashboard card. |
 | [components/DrasiReactiveGraph.md](components/DrasiReactiveGraph.md) | Component reference for the Drasi Reactive Graph (Drasi suite) dashboard card. |
@@ -48,6 +49,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/KVCacheMonitor.md](components/KVCacheMonitor.md) | Component reference for the KV Cache Monitor (llm-d) dashboard card. |
 | [components/LatencyBreakdown.md](components/LatencyBreakdown.md) | Component reference for the Latency Breakdown (llm-d Benchmarks) dashboard card. |
 | [components/NightlyE2EStatus.md](components/NightlyE2EStatus.md) | Component reference for the Nightly E2E Status (llm-d Benchmarks) dashboard card. |
+| [components/NodeStatus.md](components/NodeStatus.md) | Component reference for the Node Status (Nodes) dashboard card. |
 | [components/ParetoFrontier.md](components/ParetoFrontier.md) | Component reference for the Performance Explorer / Pareto Frontier (llm-d Benchmarks) dashboard card. |
 | [components/PerformanceTimeline.md](components/PerformanceTimeline.md) | Component reference for the Performance Timeline (llm-d Benchmarks) dashboard card. |
 | [components/ResourceUtilization.md](components/ResourceUtilization.md) | Component reference for the Resource Utilization (llm-d Benchmarks) dashboard card. |

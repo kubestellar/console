@@ -103,8 +103,9 @@ export function extractExperimentMeta(report: BenchmarkReport): ExperimentMeta {
     config = 'disaggregated'
   }
 
-  // Short variant name
-  let shortVariant = variant
+  // Short variant name. An ID without a '/' has no variant, so use the whole ID:
+  // charts key their lines by this name, and empty names would overwrite each other.
+  let shortVariant = variant || category || 'unknown'
   if (variant.includes('setup_standalone_')) {
     const nums = variant.replace('pd-disaggregation.setup_standalone_', '').replace(/_NA/g, '').replace(/_/g, '×')
     shortVariant = `Standalone ${nums}`

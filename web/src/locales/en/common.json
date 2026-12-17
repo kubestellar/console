@@ -3315,7 +3315,8 @@
       "noSyncHistory": "No sync history available",
       "noManifest": "No manifest available",
       "clickAnalyze": "Click \"Analyze Application\" to get AI-powered GitOps analysis",
-      "analyzeHint": "AI will analyze sync status, health, and suggest improvements"
+      "analyzeHint": "AI will analyze sync status, health, and suggest improvements",
+      "appSetContextTitle": "Owning ApplicationSet (grouped-rollout context)"
     },
     "crd": {
       "noVersionInfo": "No version information available",

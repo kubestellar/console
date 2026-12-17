@@ -6,6 +6,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+
+	"github.com/kubestellar/console/pkg/apis/v1alpha1"
 )
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -250,6 +252,58 @@ func TestParseArgoApplicationsFromList_NoStatus(t *testing.T) {
 	assert.Equal(t, "Unknown", apps[0].SyncStatus)
 	assert.Equal(t, "Unknown", apps[0].HealthStatus)
 	assert.Empty(t, apps[0].LastSynced)
+}
+
+func TestParseArgoApplicationsFromList_AppSetLabel(t *testing.T) {
+	// The app-to-set relation the grouped-rollout view reads (#25986): the
+	// ApplicationSet controller stamps argocd.argoproj.io/appset-name on
+	// every Application it generates; a hand-created Application carries no
+	// such label and reports an empty AppSet.
+	m := &MultiClusterClient{}
+	list := &unstructured.UnstructuredList{
+		Items: []unstructured.Unstructured{
+			{
+				Object: map[string]interface{}{
+					"metadata": map[string]interface{}{
+						"name":      "generated-app",
+						"namespace": "argocd",
+						"labels": map[string]interface{}{
+							"argocd.argoproj.io/appset-name": "platform-services",
+						},
+					},
+				},
+			},
+			{
+				Object: map[string]interface{}{
+					"metadata": map[string]interface{}{
+						"name":      "handmade-app",
+						"namespace": "argocd",
+						"labels":    map[string]interface{}{"app.kubernetes.io/name": "handmade"},
+					},
+				},
+			},
+			{
+				Object: map[string]interface{}{
+					"metadata": map[string]interface{}{
+						"name":      "labelless-app",
+						"namespace": "argocd",
+					},
+				},
+			},
+		},
+	}
+
+	apps, err := m.parseArgoApplicationsFromList(list, "prod")
+	require.NoError(t, err)
+	require.Len(t, apps, 3)
+
+	byName := make(map[string]v1alpha1.ArgoApplication, len(apps))
+	for _, app := range apps {
+		byName[app.Name] = app
+	}
+	assert.Equal(t, "platform-services", byName["generated-app"].AppSet)
+	assert.Empty(t, byName["handmade-app"].AppSet)
+	assert.Empty(t, byName["labelless-app"].AppSet)
 }
 
 func TestParseArgoApplicationsFromList_NotUnstructuredList(t *testing.T) {

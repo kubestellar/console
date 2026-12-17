@@ -31,4 +31,5 @@ Heatmap of benchmark performance by sequence length: input length (ISL) across, 
 - **Not a timeline**: despite the title, and the `performance_timeline` text in `cardDescriptions.ts`, the card has no time axis and no regression detection.
 - **Colors are relative**: they compare the cells on screen, so a small difference can still span green to red, and changing a filter can change a cell's color.
 - **Missing values count as 0**: a report without the selected metric is averaged in as 0.
+- **The request rate filter leaves one cell in demo mode**: each demo request rate belongs to one ISL and OSL combination.
 - **Tests**: `web/src/lib/llmd/__tests__/benchmarkDataUtils.test.ts` (report details) and `web/src/components/cards/llmd/__tests__/PerformanceTimeline.test.tsx`.

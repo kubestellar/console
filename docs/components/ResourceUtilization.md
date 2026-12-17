@@ -32,5 +32,5 @@ Horizontal bar chart that ranks benchmark experiments on one metric at one reque
 - **Bars can be missing at Peak QPS**: only experiments tested at exactly that rate are shown. If one experiment was tested at a higher rate than the rest, its bar appears alone.
 - **Missing latency can rank first**: a report without the selected latency counts as 0 ms, which sorts as the best.
 - **The legend does not match the bar colors**: it lists the config types (`standalone`, `disaggregated`, `scheduling`), but bars are colored per experiment. The tooltip shows each bar's config type.
-- **Demo data has no variant names**: demo experiments have an empty name, and each demo run has its own request rate. The default view is therefore a single unlabeled bar with no "Best" badge.
+- **Demo data**: three experiments (`llm-d-scheduler`, `prefill-decode`, and `standalone`), each tested at 10, 20, and 30 QPS, so the default view has three bars.
 - **Tests**: `web/src/lib/llmd/__tests__/benchmarkDataUtils.test.ts` (grouping) and `web/src/components/cards/llmd/__tests__/ResourceUtilization.test.tsx`.

@@ -67,6 +67,10 @@ export interface ArgoHeaderProps {
   healthStyle: HealthStatusStyle
   drillToNamespace: (cluster: string, namespace: string) => void
   drillToCluster: (cluster: string) => void
+  /** Owning ApplicationSet, when the drill arrived from a rollout group
+   *  (#25986); rendered as a context chip beside the app's statuses. */
+  appSet?: string
+  appSetStatus?: string
 }
 
 export interface ArgoOverviewTabProps {
