@@ -4,6 +4,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/kubestellar/console/pkg/api/handlers"
+	consoleconfighandlers "github.com/kubestellar/console/pkg/api/handlers/consoleconfig"
 	"github.com/kubestellar/console/pkg/api/handlers/gitops"
 	"github.com/kubestellar/console/pkg/api/handlers/ops"
 )
@@ -14,6 +15,12 @@ func (s *Server) setupGitOpsRoutes(api fiber.Router) {
 	// GitOps routes (drift detection and sync)
 	// SECURITY: All GitOps routes require authentication in both dev and production modes
 	gitopsHandlers := gitops.NewGitOpsHandlers(s.bridge, s.k8sClient, s.store)
+
+	// ConsoleConfiguration read API (GitOps RFC Track 2, issue #25990):
+	// the resolved cluster-defaults snapshot, read-only per contract rule 1.
+	// The Netlify twin is web/netlify/functions/console-configuration.mts.
+	consoleConfigHandlers := consoleconfighandlers.NewConsoleConfigHandlers(s.consoleConfigStore)
+	api.Get("/console-configuration", consoleConfigHandlers.GetConsoleConfiguration)
 	api.Get("/gitops/drifts", gitopsHandlers.ListDrifts)
 	api.Get("/gitops/helm-releases", gitopsHandlers.ListHelmReleases)
 	api.Get("/gitops/helm-history", gitopsHandlers.ListHelmHistory)

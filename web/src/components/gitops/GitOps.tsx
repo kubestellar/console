@@ -52,6 +52,7 @@ export function GitOps() {
         rightExtra={<RotatingTip page="gitops" />}
         storageKey={GITOPS_STORAGE_KEY}
         defaultCards={DEFAULT_GITOPS_CARDS}
+        dashboardId="gitops"
         statsType="gitops"
         getStatValue={getDashboardStatValue}
         onRefresh={handleRefresh}

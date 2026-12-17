@@ -66,7 +66,7 @@ func gitopsSpec() map[string]interface{} {
 			"cards": []interface{}{map[string]interface{}{
 				"id":       "gitops-1",
 				"cardType": "flux_status",
-				"position": map[string]interface{}{"w": 6, "h": 3, "x": 0, "y": 0},
+				"position": map[string]interface{}{"w": int64(6), "h": int64(3), "x": int64(0), "y": int64(0)},
 			}},
 		}},
 	}

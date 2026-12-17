@@ -24,6 +24,7 @@ import { useUniversalStats, createMergedStatValueGetter } from '../../../hooks/u
 import { useRefreshIndicator } from '../../../hooks/useRefreshIndicator'
 import { prefetchCardChunks } from '../../../components/cards/cardRegistry'
 import { useDashboardContextOptional } from '../../../hooks/useDashboardContext'
+import { useConsoleConfigurationDashboardCards } from '../../../hooks/useConsoleConfiguration'
 import { useDashboardCardGridLayout } from './useDashboardCardGridLayout'
 
 const DEFAULT_STAT_BLOCK_VALUE: StatBlockValue = { value: '-', sublabel: '' }
@@ -32,6 +33,10 @@ const DEFAULT_EMPTY_STATE_ACTION_PROPS = { label: 'Add Cards' }
 export interface UseDashboardPageStateParams {
   storageKey: string
   defaultCards: DashboardCardPlacement[]
+  /** Dashboard id the declaration keys its defaults by (the registry id,
+   *  e.g. 'gitops'). When omitted, the compiled-in defaultCards are used
+   *  unchanged. */
+  dashboardId?: string
   customGetStatValue?: (blockId: string) => StatBlockValue
   onRefresh?: () => void
   isLoading: boolean
@@ -49,6 +54,7 @@ export interface UseDashboardPageStateParams {
 export function useDashboardPageState({
   storageKey,
   defaultCards,
+  dashboardId,
   customGetStatValue,
   onRefresh,
   isLoading,
@@ -69,6 +75,13 @@ export function useDashboardPageState({
     onRefresh?.()
   }, [onRefresh])
   const { showIndicator, triggerRefresh } = useRefreshIndicator(combinedRefetch)
+
+  // Cluster-defaults merge (GitOps RFC Track 2, issue #25990): the
+  // declared dashboard default replaces the compiled-in fallback when the
+  // active ConsoleConfiguration lists this dashboard id. The merged list
+  // feeds the persistence path as fallbackCards, so a saved per-browser
+  // layout still wins (contract rule 1).
+  const mergedDefaultCards = useConsoleConfigurationDashboardCards(dashboardId ?? '', defaultCards)
 
   // Use the shared dashboard hook for cards, DnD, modals, auto-refresh
   const {
@@ -101,7 +114,7 @@ export function useDashboardPageState({
     canUndo,
     canRedo } = useDashboard({
       storageKey,
-      defaultCards,
+      defaultCards: mergedDefaultCards,
       isActive: location.pathname === mountedRouteRef.current,
       onRefresh
     })
