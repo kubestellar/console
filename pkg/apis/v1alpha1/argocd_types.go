@@ -103,9 +103,9 @@ type ArgoStatusResponse struct {
 
 // ArgoClusterStatus reports ArgoCD presence on a single cluster
 type ArgoClusterStatus struct {
-	Name              string `json:"name"`
-	HasApplications   bool   `json:"hasApplications"`
-	HasApplicationSets bool  `json:"hasApplicationSets"`
+	Name               string `json:"name"`
+	HasApplications    bool   `json:"hasApplications"`
+	HasApplicationSets bool   `json:"hasApplicationSets"`
 }
 
 // TimeSinceArgo returns a human-readable duration since the given time
