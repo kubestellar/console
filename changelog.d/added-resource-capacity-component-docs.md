@@ -1,0 +1,1 @@
+- Add a Resource Capacity card reference documenting the requests-vs-capacity bars, the two-hook cluster+GPU data sources, and the dead declarative config divergence (issue #26012).
