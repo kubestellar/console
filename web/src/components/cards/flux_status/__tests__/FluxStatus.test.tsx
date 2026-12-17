@@ -241,7 +241,7 @@ describe('FluxStatus', () => {
       setup({ data: FLUX_DEMO_DATA })
       render(<FluxStatus />)
 
-      const driftButton = rowFor('monitoring').querySelector('button')
+      const driftButton = rowFor('monitoring').querySelector('button[aria-label="fluxStatus.driftAnalysis"]')
       expect(driftButton).not.toBeNull()
       await userEvent.click(driftButton!)
 
@@ -256,7 +256,7 @@ describe('FluxStatus', () => {
       setup()
       render(<FluxStatus />)
 
-      const driftButton = rowFor('apps').querySelector('button')
+      const driftButton = rowFor('apps').querySelector('button[aria-label="fluxStatus.driftAnalysis"]')
       expect(driftButton).not.toBeNull()
       await userEvent.click(driftButton!)
 
@@ -271,7 +271,7 @@ describe('FluxStatus', () => {
       setup({ data: FLUX_DEMO_DATA })
       render(<FluxStatus />)
 
-      const driftButton = rowFor('monitoring').querySelector('button')
+      const driftButton = rowFor('monitoring').querySelector('button[aria-label="fluxStatus.driftAnalysis"]')
       await userEvent.click(driftButton!)
 
       expect(mockDrillToKustomization).not.toHaveBeenCalled()

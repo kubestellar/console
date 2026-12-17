@@ -127,7 +127,7 @@ function ResourceSection({
                   {!item.ready && (
                     <button
                       type="button"
-                      onClick={() => launchGuidedMission(item)}
+                      onClick={(e) => { e.stopPropagation(); launchGuidedMission(item) }}
                       className="text-xs px-1.5 py-0.5 rounded-full bg-primary/15 text-primary hover:bg-primary/30 transition-colors inline-flex items-center gap-1"
                       title={t('fluxStatus.guidedMissionTitle')}
                       aria-label={t('fluxStatus.guidedMissionAria', { name: item.name })}
