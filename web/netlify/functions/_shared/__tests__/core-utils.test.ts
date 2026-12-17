@@ -348,6 +348,26 @@ describe("shared core utilities", () => {
     const emptyResponse = new Response(null);
     await expect(readCappedBuffer(emptyResponse, 1, "empty")).resolves.toEqual(new Uint8Array(0));
 
+    // Byte counting, not character counting: each "日" is 3 UTF-8 bytes, so
+    // a 6-character body is 18 bytes and must trip a 12-byte cap.
+    const multibyteResponse = new Response("日本語テスト");
+    await expect(readCappedBuffer(multibyteResponse, 12, OVERSIZED_LABEL)).rejects.toThrow(
+      `${OVERSIZED_LABEL} response too large (body: 18 bytes)`,
+    );
+
+    // A spoofed content-length under the cap must not exempt the real body:
+    // the stream byte count is the enforced limit (CWE-400).
+    const lyingHeader = new Response("12345678", { headers: { "content-length": "2" } });
+    await expect(readCappedBuffer(lyingHeader, 4, OVERSIZED_LABEL)).rejects.toThrow(
+      `${OVERSIZED_LABEL} response too large (body: 8 bytes)`,
+    );
+
+    // Non-numeric and Infinity content-length headers are ignored, not fatal.
+    const junkHeader = new Response("ok", { headers: { "content-length": "not-a-number" } });
+    await expect(readCappedText(junkHeader, 10, "junk")).resolves.toBe("ok");
+    const infiniteHeader = new Response("ok", { headers: { "content-length": "Infinity" } });
+    await expect(readCappedText(infiniteHeader, 10, "junk")).resolves.toBe("ok");
+
     const oversizedHeader = new Response("123456", {
       headers: { "content-length": LARGE_CONTENT_LENGTH },
     });
