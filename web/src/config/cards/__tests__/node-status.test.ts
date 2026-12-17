@@ -28,10 +28,13 @@ describe('node-status configuration coverage', () => {
 
   it('validates filters configuration', () => {
     expect(nodeStatusConfig.filters).toBeDefined()
-    expect(nodeStatusConfig.filters).toHaveLength(2)
+    // The cluster-select filter was removed (#26006 finding 4): it had no
+    // options source and was a no-op. Only the search filter remains, and
+    // cluster filtering still works through its searchFields.
+    expect(nodeStatusConfig.filters).toHaveLength(1)
     expect(nodeStatusConfig.filters?.[0].field).toBe('search')
     expect(nodeStatusConfig.filters?.[0].searchFields).toEqual(['name', 'cluster', 'status'])
-    expect(nodeStatusConfig.filters?.[1].type).toBe('cluster-select')
+    expect(nodeStatusConfig.filters?.[0].storageKey).toBe('node-status')
   })
 
   it('validates content configuration', () => {
@@ -55,7 +58,11 @@ describe('node-status configuration coverage', () => {
   })
 
   it('validates metadata fields', () => {
-    expect(nodeStatusConfig.isDemoData).toBe(true)
+    // `isDemoData` is intentionally omitted from the config (#26006 finding 3):
+    // the `useNodes` hook reports `isDemoFallback` at fetch time and the unified
+    // wrapper propagates it as `isDemoData`, so a hardcoded `true` here showed
+    // the Demo badge on live agent data.
+    expect(nodeStatusConfig.isDemoData).toBeUndefined()
     expect(nodeStatusConfig.isLive).toBe(true)
   })
 })
