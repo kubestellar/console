@@ -108,7 +108,12 @@ jobs:
           # branch already exists": reuse it by pushing today's fold onto
           # its branch instead of opening a second PR. The assembler skips
           # exact duplicate bullets, so stacking folds on one PR is safe.
-          EXISTING=$(gh pr list --state open --limit 100 --json number,headRefName --jq '[.[] | select(.headRefName | startswith("changelog/fold-"))] | sort_by(.number) | .[0].headRefName // empty')
+          # The probe must filter fork PRs out (isCrossRepository): a fork
+          # PR's head ref name is attacker-chosen, so matching on the ref
+          # prefix alone lets anyone steer this workflow's write credential
+          # onto a spoofed branch name in this repository (the force-push
+          # below would land on it daily).
+          EXISTING=$(gh pr list --state open --limit 100 --json number,headRefName,isCrossRepository --jq '[.[] | select(.isCrossRepository == false) | select(.headRefName | startswith("changelog/fold-"))] | sort_by(.number) | .[0].headRefName // empty')
           if [ -n "${EXISTING}" ]; then
             echo "Reusing open fold PR branch ${EXISTING}"
             git push origin "HEAD:${EXISTING}" --force

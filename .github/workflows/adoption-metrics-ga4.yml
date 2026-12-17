@@ -128,8 +128,13 @@ jobs:
           # A refresh PR still open from a previous week (waiting on review)
           # must not make this run fail with "a pull request for this branch
           # already exists": reuse it by pushing this snapshot onto its
-          # branch instead of opening a second PR.
-          EXISTING=$(gh pr list --state open --limit 100 --json number,headRefName --jq '[.[] | select(.headRefName | startswith("adoption-metrics/refresh-"))] | sort_by(.number) | .[0].headRefName // empty')
+          # branch instead of opening a second PR. The probe must filter
+          # fork PRs out (isCrossRepository): a fork PR's head ref name is
+          # attacker-chosen, so matching on the ref prefix alone lets
+          # anyone steer this workflow's write credential onto a spoofed
+          # branch name in this repository (the force-push below would
+          # land on it weekly).
+          EXISTING=$(gh pr list --state open --limit 100 --json number,headRefName,isCrossRepository --jq '[.[] | select(.isCrossRepository == false) | select(.headRefName | startswith("adoption-metrics/refresh-"))] | sort_by(.number) | .[0].headRefName // empty')
           if [ -n "${EXISTING}" ]; then
             echo "Reusing open refresh PR branch ${EXISTING}"
             git push origin "HEAD:${EXISTING}" --force
