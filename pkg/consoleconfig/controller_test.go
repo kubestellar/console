@@ -66,6 +66,10 @@ func gitopsSpec() map[string]interface{} {
 			"cards": []interface{}{map[string]interface{}{
 				"id":       "gitops-1",
 				"cardType": "flux_status",
+				// int64, not int: the fake client's tracker deep-copies stored
+				// objects through runtime.DeepCopyJSONValue, which panics on
+				// plain int (a real API server round-trip only ever produces
+				// int64/float64 in unstructured maps).
 				"position": map[string]interface{}{"w": int64(6), "h": int64(3), "x": int64(0), "y": int64(0)},
 			}},
 		}},
@@ -286,6 +290,80 @@ func TestController_Lifecycle(t *testing.T) {
 	}
 	controller.Stop()
 	controller.Stop() // double Stop is a no-op
+}
+
+// twoDashboardSpec is gitopsSpec plus a second dashboard the controller must
+// apply when it observes the change through the watch.
+func twoDashboardSpec() map[string]interface{} {
+	spec := gitopsSpec()
+	spec["dashboards"] = append(spec["dashboards"].([]interface{}), map[string]interface{}{
+		"id": "main",
+		"cards": []interface{}{map[string]interface{}{
+			"id":       "main-1",
+			"cardType": "cluster_health",
+			"position": map[string]interface{}{"w": int64(6), "h": int64(3), "x": int64(0), "y": int64(0)},
+		}},
+	})
+	return spec
+}
+
+// waitForSnapshot polls the store until cond accepts the snapshot, or the
+// timeout elapses. Returns whether cond was met.
+func waitForSnapshot(store *SnapshotStore, cond func(*Snapshot) bool, timeout time.Duration) bool {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if snapshot := store.Snapshot(); snapshot != nil && cond(snapshot) {
+			return true
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return false
+}
+
+// TestController_WatchAppliesChangesFromEvents: the started controller
+// reconciles the initial list, and a later spec change observed through the
+// watch re-reconciles without a restart — the loop the status audit trail
+// (rule 6) and the replace semantics (rule 2) both ride on.
+func TestController_WatchAppliesChangesFromEvents(t *testing.T) {
+	ctx := context.Background()
+	client := newFakeClient(unstructuredDeclaration("console", time.Now(), gitopsSpec()))
+	controller, store := newTestController(client)
+
+	if err := controller.Start(ctx); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	defer controller.Stop()
+
+	if !waitForSnapshot(store, func(snapshot *Snapshot) bool {
+		_, ok := snapshot.Dashboards["gitops"]
+		return ok
+	}, 5*time.Second) {
+		t.Fatal("controller did not reconcile the initial list")
+	}
+
+	// Change the active declaration through the same tracker the controller
+	// watches. The write can race the watch establishment, so retry it (each
+	// write fires a fresh event) until the reconcile lands.
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		existing, err := client.Resource(v1alpha1.ConsoleConfigurationGVR).Get(ctx, "console", metav1.GetOptions{})
+		if err != nil {
+			t.Fatalf("get console: %v", err)
+		}
+		existing.Object["spec"] = twoDashboardSpec()
+		if _, err := client.Resource(v1alpha1.ConsoleConfigurationGVR).Update(ctx, existing, metav1.UpdateOptions{}); err != nil {
+			t.Fatalf("update console: %v", err)
+		}
+		if waitForSnapshot(store, func(snapshot *Snapshot) bool {
+			_, ok := snapshot.Dashboards["main"]
+			return ok
+		}, time.Second) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("watch event did not re-reconcile the updated declaration")
+		}
+	}
 }
 
 // TestController_StatusEquivalent pins the loop-guard comparison.

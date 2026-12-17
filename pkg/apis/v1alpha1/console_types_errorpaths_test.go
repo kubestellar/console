@@ -81,15 +81,9 @@ func TestWorkloadDeploymentFromUnstructured_UnmarshalError(t *testing.T) {
 // ToUnstructured branches are structurally identical and their structs
 // carry no interface{} spec field, so their marshal-error branches are not
 // reachable from a value the API server could store; the
-// ConsoleConfiguration one is, via the map-valued card config.
-func TestConsoleConfigurationToUnstructured_MarshalError(t *testing.T) {
-	bad := consoleConfigurationFixture()
-	bad.Spec.Dashboards[0].Cards[0].Config = map[string]interface{}{"watch": make(chan int)}
-	if _, err := bad.ToUnstructured(); err == nil {
-		t.Fatal("expected marshal error when a card config holds a channel value, got nil")
-	}
-}
-
+// ConsoleConfiguration one is, via the map-valued card config — covered by
+// TestConsoleConfigurationToUnstructured_MarshalError in
+// consoleconfiguration_types_test.go (merged from main with slice 1).
 func TestConsoleConfigurationFromUnstructured_MarshalError(t *testing.T) {
 	u := unstructuredWithMarshalFailure()
 	u.Object["kind"] = "ConsoleConfiguration"

@@ -54,6 +54,8 @@ a2a-temp/
 kubeflex-rebase/
 kubestellar-rebase/
 data/
+# go:embed root holding the committed console-kb snapshot
+!pkg/kb/data/
 
 # SQLite database
 *.db

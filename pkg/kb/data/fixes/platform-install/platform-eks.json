@@ -1,0 +1,169 @@
+{
+  "version": "kc-mission-v1",
+  "name": "platform-eks",
+  "missionClass": "install",
+  "author": "KubeStellar Bot",
+  "authorGithub": "kubestellar",
+  "mission": {
+    "title": "Install and Configure Amazon Elastic Kubernetes Service (EKS)",
+    "description": "Amazon Elastic Kubernetes Service (EKS) is a managed Kubernetes service that simplifies the process of running Kubernetes on AWS. It provides a highly available and scalable Kubernetes control plane, making it ideal for production workloads. Key trade-offs include reliance on AWS infrastructure and potential costs associated with managed services.",
+    "type": "deploy",
+    "status": "completed",
+    "estimatedMinutes": 30,
+    "steps": [
+      {
+        "title": "Install the AWS CLI",
+        "description": "The AWS CLI is required to interact with AWS services, including EKS. Ensure you have the latest version installed.\n\n```bash\n\npip install awscli --upgrade --user\n\n```\n\n> Install or upgrade AWS CLI to the latest version.",
+        "commands": [
+          "pip install awscli --upgrade --user"
+        ]
+      },
+      {
+        "title": "Create an EKS Cluster",
+        "description": "This command creates an EKS cluster with the specified Kubernetes version and node count in a given region.\n\n```bash\n\naws eks create-cluster --name my-cluster --kubernetes-version 1.31 --role-arn arn:aws:iam::YOUR_ACCOUNT_ID:role/EKS-Cluster-Role --resources-vpc-config subnetIds=subnet-12345678,subnet-87654321,securityGroupIds=sg-12345678 --region us-west-2\n\n```\n\n> Replace YOUR_ACCOUNT_ID with your actual AWS account ID.",
+        "commands": [
+          "aws eks create-cluster --name my-cluster --kubernetes-version 1.31 --role-arn arn:aws:iam::YOUR_ACCOUNT_ID:role/EKS-Cluster-Role --resources-vpc-config subnetIds=subnet-12345678,subnet-87654321,securityGroupIds=sg-12345678 --region us-west-2"
+        ]
+      },
+      {
+        "title": "Update kubeconfig",
+        "description": "This command updates your kubeconfig file to use the new EKS cluster, allowing you to interact with it using kubectl.\n\n```bash\n\naws eks update-kubeconfig --name my-cluster --region us-west-2\n\n```\n\n> Ensure you are using the correct region.",
+        "commands": [
+          "aws eks update-kubeconfig --name my-cluster --region us-west-2"
+        ]
+      },
+      {
+        "title": "Verify Cluster Nodes",
+        "description": "This command checks the status of the nodes in your EKS cluster to ensure they are running correctly.\n\n```bash\n\nkubectl get nodes\n\n```\n\n> You should see the nodes listed with a status of 'Ready'.",
+        "commands": [
+          "kubectl get nodes"
+        ]
+      },
+      {
+        "title": "Post-Install Configuration",
+        "description": "Set up necessary configurations such as autoscaling and monitoring for your EKS cluster.\n\n```bash\n\nkubectl apply -f https://raw.githubusercontent.com/kubernetes/autoscaler/master/cluster-autoscaler/cloudprovider/aws/examples/cluster-autoscaler.yaml\n\nkubectl apply -f https://raw.githubusercontent.com/kubernetes/metrics-server/master/deploy/1.8+/metrics-server-deployment.yaml\n\n```\n\n> This sets up the cluster autoscaler.\n> This installs the metrics server for monitoring.",
+        "commands": [
+          "kubectl apply -f https://raw.githubusercontent.com/kubernetes/autoscaler/master/cluster-autoscaler/cloudprovider/aws/examples/cluster-autoscaler.yaml",
+          "kubectl apply -f https://raw.githubusercontent.com/kubernetes/metrics-server/master/deploy/1.8+/metrics-server-deployment.yaml"
+        ]
+      }
+    ],
+    "uninstall": [
+      {
+        "title": "Delete the EKS Cluster",
+        "description": "This command deletes the EKS cluster and all associated resources. Be aware that this will result in data loss and orphaned resources.\n\n```bash\n\naws eks delete-cluster --name my-cluster --region us-west-2\n\naws ec2 delete-security-group --group-id sg-12345678\n\n```\n\n> Delete any associated security groups if not needed.",
+        "commands": [
+          "aws eks delete-cluster --name my-cluster --region us-west-2",
+          "aws ec2 delete-security-group --group-id sg-12345678"
+        ]
+      }
+    ],
+    "upgrade": [
+      {
+        "title": "Upgrade the EKS Cluster",
+        "description": "Before upgrading, ensure you back up your workloads and configurations. This command upgrades the cluster to a new Kubernetes version.\n\n```bash\n\naws eks update-cluster-version --name my-cluster --kubernetes-version 1.31 --region us-west-2\n\nkubectl get nodes\n\n```\n\n> Monitor the upgrade process for any issues.\n> Verify that all nodes are in 'Ready' state after the upgrade.",
+        "commands": [
+          "aws eks update-cluster-version --name my-cluster --kubernetes-version 1.31 --region us-west-2",
+          "kubectl get nodes"
+        ]
+      }
+    ],
+    "troubleshooting": [
+      {
+        "title": "Error: 'Unable to connect to the server: x509: certificate signed by unknown authority'",
+        "description": "**Cause:** This usually indicates a problem with the kubeconfig file or permissions.\n\n**Fix:**\nRun 'aws eks update-kubeconfig --name my-cluster --region us-west-2' to refresh the kubeconfig."
+      },
+      {
+        "title": "Error: 'No resources found in kube-system namespace'",
+        "description": "**Cause:** This may occur if the cluster is not fully initialized or if the necessary components are not deployed.\n\n**Fix:**\nCheck the status of the cluster with 'aws eks describe-cluster --name my-cluster --region us-west-2'."
+      },
+      {
+        "title": "Error: 'Insufficient permissions to perform this operation'",
+        "description": "**Cause:** The IAM role associated with your AWS CLI user may not have the necessary permissions.\n\n**Fix:**\nEnsure your IAM role has the required permissions for EKS operations."
+      },
+      {
+        "title": "Error: 'Failed to create cluster: VPC already exists'",
+        "description": "**Cause:** This indicates that the specified VPC or subnets are already in use.\n\n**Fix:**\nChoose a different VPC or delete the existing resources before retrying."
+      }
+    ],
+    "versionNotes": [
+      {
+        "version": "v1.31",
+        "changes": "Added support for Kubernetes 1.31, improved integration with AWS services.",
+        "deprecations": "Deprecated support for Kubernetes versions below 1.28.",
+        "migrationSteps": "Ensure your workloads are compatible with the new version before upgrading."
+      }
+    ],
+    "resolution": {
+      "summary": "You should see the output of 'kubectl get nodes' showing the nodes in 'Ready' state, confirming that the EKS cluster is operational.",
+      "codeSnippets": [
+        "pip install awscli --upgrade --user",
+        "aws eks create-cluster --name my-cluster --kubernetes-version 1.31 --role-arn arn:aws:iam::YOUR_ACCOUNT_ID:role/EKS-Cluster-Role --resources-vpc-config subnetIds=subnet-12345678,subnet-87654321,securityGroupIds=sg-12345678 --region us-west-2",
+        "aws eks update-kubeconfig --name my-cluster --region us-west-2",
+        "kubectl get nodes",
+        "kubectl apply -f https://raw.githubusercontent.com/kubernetes/autoscaler/master/cluster-autoscaler/cloudprovider/aws/examples/cluster-autoscaler.yaml",
+        "kubectl apply -f https://raw.githubusercontent.com/kubernetes/metrics-server/master/deploy/1.8+/metrics-server-deployment.yaml"
+      ]
+    }
+  },
+  "metadata": {
+    "tags": [
+      "installation",
+      "configuration",
+      "managed",
+      "managed-k8s",
+      "aws"
+    ],
+    "platform": "eks",
+    "platformType": "managed",
+    "platformProvider": "AWS",
+    "platformVersions": [
+      "1.30",
+      "1.31"
+    ],
+    "supportedK8sVersions": [
+      "1.28",
+      "1.29",
+      "1.30",
+      "1.31"
+    ],
+    "cncfProjects": [],
+    "targetResourceKinds": [
+      "Namespace",
+      "Deployment",
+      "Service"
+    ],
+    "difficulty": "intermediate",
+    "issueTypes": [
+      "installation",
+      "configuration"
+    ],
+    "installMethods": [
+      "cli"
+    ],
+    "containerImages": [
+      "amazon/amazon-eks-ami:v1.31"
+    ],
+    "sourceUrls": {
+      "docs": "https://docs.aws.amazon.com/eks/",
+      "repo": "https://github.com/aws/eks-anywhere"
+    },
+    "qualityScore": 96
+  },
+  "prerequisites": {
+    "kubernetes": ">=1.28",
+    "tools": [
+      "kubectl",
+      "awscli >= 2.x"
+    ],
+    "cloudCLI": "aws-cli >= 2.x",
+    "resources": "Minimum 2 vCPU, 4GB RAM per node",
+    "description": "Ensure you have the necessary tools and resources before starting the installation."
+  },
+  "security": {
+    "scannedAt": "2026-07-03T00:22:27.263Z",
+    "scannerVersion": "platform-install-gen-2.0.0",
+    "sanitized": true,
+    "findings": []
+  }
+}
