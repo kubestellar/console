@@ -2509,8 +2509,8 @@
     "cloudProviders": "Cloud Providers"
   },
   "resourceUsage": {
-    "noClusters": "No clusters available",
-    "noClustersHint": "Connect to clusters to see resource usage",
+    "noClusters": "No clusters connected",
+    "noClustersHint": "Connect a cluster to get started",
     "totalCPU": "Total CPU",
     "totalRAM": "Total RAM",
     "cores": "cores",

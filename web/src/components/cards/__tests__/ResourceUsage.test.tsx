@@ -150,7 +150,7 @@ describe('ResourceUsage', () => {
     it('shows empty state message when showEmptyState=true', () => {
       setupDefaults({ showEmptyState: true })
       render(<ResourceUsage />)
-      expect(screen.getByText('clusterHealth.noClustersConfigured')).toBeInTheDocument()
+      expect(screen.getByText('resourceUsage.noClusters')).toBeInTheDocument()
     })
   })
 
