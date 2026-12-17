@@ -52,6 +52,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/NodeStatus.md](components/NodeStatus.md) | Component reference for the Node Status (Nodes) dashboard card. |
 | [components/ParetoFrontier.md](components/ParetoFrontier.md) | Component reference for the Performance Explorer / Pareto Frontier (llm-d Benchmarks) dashboard card. |
 | [components/PerformanceTimeline.md](components/PerformanceTimeline.md) | Component reference for the Performance Timeline (llm-d Benchmarks) dashboard card. |
+| [components/PodHealthTrend.md](components/PodHealthTrend.md) | Component reference for the Pod Health Trend dashboard card (self-accumulating stacked area chart). |
 | [components/ResourceCapacity.md](components/ResourceCapacity.md) | Component reference for the Resource Capacity (Nodes suite) dashboard card. |
 | [components/ResourceUtilization.md](components/ResourceUtilization.md) | Component reference for the Resource Utilization (llm-d Benchmarks) dashboard card. |
 | [components/ResourceUsage.md](components/ResourceUsage.md) | Component reference for the Resource Usage (Resource Allocation) dashboard card. |
