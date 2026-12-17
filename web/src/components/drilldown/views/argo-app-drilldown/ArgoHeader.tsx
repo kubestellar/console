@@ -13,6 +13,8 @@ export function ArgoHeader({
   healthStyle,
   drillToNamespace,
   drillToCluster,
+  appSet,
+  appSetStatus,
 }: ArgoHeaderProps) {
   const { t } = useTranslation()
   const SyncIcon = syncStyle.icon
@@ -46,6 +48,12 @@ export function ArgoHeader({
         </div>
 
         <div className="flex items-center gap-2">
+          {appSet && (
+            <span className="px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 bg-purple-500/20 text-purple-400 border border-purple-500/30" title={t('drilldown.argoApp.appSetContextTitle')}>
+              <Layers className="w-3 h-3" />
+              {appSet}{appSetStatus ? ` (${appSetStatus})` : ''}
+            </span>
+          )}
           <span className={cn('px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1', syncStyle.bg, syncStyle.text, 'border', syncStyle.border)}>
             <SyncIcon className="w-3 h-3" />
             {syncStatus}

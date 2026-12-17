@@ -34,6 +34,11 @@ type ArgoApplication struct {
 	HealthStatus string                `json:"healthStatus"` // Healthy, Degraded, Progressing, Missing, Unknown
 	Source       ArgoApplicationSource `json:"source"`
 	LastSynced   string                `json:"lastSynced,omitempty"`
+	// AppSet names the ApplicationSet that generated this Application, read
+	// from the argocd.argoproj.io/appset-name label the ApplicationSet
+	// controller stamps on every generated Application. Empty for
+	// hand-created Applications (GitOps RFC Track 3, kubestellar/console#25986).
+	AppSet string `json:"appSet,omitempty"`
 }
 
 // ArgoApplicationSource represents the source of an ArgoCD Application

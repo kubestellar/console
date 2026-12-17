@@ -10,7 +10,7 @@ import React from 'react'
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import type { ArgoApplicationSet } from '../../hooks/useArgoCD'
 
 // ---------------------------------------------------------------------------
@@ -25,8 +25,18 @@ vi.mock('react-i18next', () => ({
 }))
 
 const mockUseArgoApplicationSets = vi.fn()
+const mockUseArgoCDApplications = vi.fn()
+const mockDrillToArgoApp = vi.fn()
+const mockStartMission = vi.fn()
 vi.mock('../../hooks/useArgoCD', () => ({
   useArgoApplicationSets: () => mockUseArgoApplicationSets(),
+  useArgoCDApplications: () => mockUseArgoCDApplications(),
+}))
+vi.mock('../../hooks/useDrillDown', () => ({
+  useDrillDownActions: () => ({ drillToArgoApp: mockDrillToArgoApp }),
+}))
+vi.mock('../../hooks/useMissions', () => ({
+  useMissions: () => ({ startMission: mockStartMission }),
 }))
 
 const mockUseCardLoadingState = vi.fn()
@@ -83,6 +93,20 @@ vi.mock('../../lib/cards/CardComponents', () => ({
 // Helpers
 // ---------------------------------------------------------------------------
 
+function makeGroupApp(overrides: Partial<import('../../hooks/useArgoCD').ArgoApplication> = {}) {
+  return {
+    name: 'frontend-app',
+    namespace: 'production',
+    cluster: 'prod-cluster',
+    syncStatus: 'Synced' as const,
+    healthStatus: 'Healthy' as const,
+    source: { repoURL: 'https://github.com/org/repo', path: 'charts/app', targetRevision: 'main' },
+    lastSynced: '2 minutes ago',
+    appSet: 'platform-services',
+    ...overrides,
+  }
+}
+
 function makeAppSet(overrides: Partial<ArgoApplicationSet> = {}): ArgoApplicationSet {
   return {
     name: 'my-appset',
@@ -129,6 +153,7 @@ const defaultCardData = {
 
 function setupMocks(opts: {
   appSets?: ArgoApplicationSet[]
+  applications?: import('../../hooks/useArgoCD').ArgoApplication[]
   isLoading?: boolean
   isDemoData?: boolean
   showSkeleton?: boolean
@@ -143,6 +168,14 @@ function setupMocks(opts: {
     isFailed: false,
     consecutiveFailures: 0,
     isDemoData: opts.isDemoData ?? false,
+  })
+  mockUseArgoCDApplications.mockReturnValue({
+    applications: opts.applications ?? [],
+    isLoading: false,
+    isRefreshing: false,
+    isFailed: false,
+    consecutiveFailures: 0,
+    isDemoData: false,
   })
   mockUseCardLoadingState.mockReturnValue({
     showSkeleton: opts.showSkeleton ?? false,
@@ -289,6 +322,79 @@ describe('ArgoCDApplicationSets', () => {
       const { ArgoCDApplicationSets } = await import('./ArgoCDApplicationSets')
       const { container } = render(<ArgoCDApplicationSets />)
       expect(container.firstChild).toBeTruthy()
+    })
+  })
+
+  describe('grouped-rollout view (#25986)', () => {
+    it('defaults to the flat sets list and toggles into the grouped view', async () => {
+      setupMocks({ appSets: [makeAppSet({ name: 'platform-services' })] })
+      const { ArgoCDApplicationSets } = await import('./ArgoCDApplicationSets')
+      render(<ArgoCDApplicationSets />)
+      // Flat list shows the set row itself
+      expect(screen.getByText('platform-services')).toBeInTheDocument()
+      expect(screen.queryByTestId('appset-rollout-groups')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('tab', { name: 'viewGroups' }))
+      expect(screen.getByTestId('appset-rollout-groups')).toBeInTheDocument()
+    })
+
+    it('groups members by appSet relation with per-group sync health', async () => {
+      setupMocks({
+        appSets: [makeAppSet({ name: 'platform-services', appCount: 2 })],
+        applications: [
+          makeGroupApp({ name: 'frontend-app', syncStatus: 'Synced' }),
+          makeGroupApp({ name: 'api-gateway', syncStatus: 'OutOfSync' }),
+        ],
+      })
+      const { ArgoCDApplicationSets } = await import('./ArgoCDApplicationSets')
+      render(<ArgoCDApplicationSets />)
+      fireEvent.click(screen.getByRole('tab', { name: 'viewGroups' }))
+      const groupRow = screen.getByTestId('appset-group-platform-services')
+      expect(groupRow).toBeInTheDocument()
+      // 1 synced + 1 out-of-sync member -> per-group health reads the counts
+      expect(groupRow.textContent).toContain('outOfSync count=1')
+    })
+
+    it('drills a member through drillToArgoApp carrying the set context', async () => {
+      const app = makeGroupApp({ name: 'frontend-app' })
+      setupMocks({
+        appSets: [makeAppSet({ name: 'platform-services', status: 'Healthy' })],
+        applications: [app],
+      })
+      const { ArgoCDApplicationSets } = await import('./ArgoCDApplicationSets')
+      render(<ArgoCDApplicationSets />)
+      fireEvent.click(screen.getByRole('tab', { name: 'viewGroups' }))
+      fireEvent.click(screen.getByRole('button', { name: 'groupToggleAria name=platform-services' }))
+      fireEvent.click(screen.getByTitle('groupMemberDrill name=frontend-app'))
+      expect(mockDrillToArgoApp).toHaveBeenCalledWith(
+        'prod-cluster',
+        'production',
+        'frontend-app',
+        expect.objectContaining({
+          appSet: 'platform-services',
+          appSetStatus: 'Healthy',
+          syncStatus: 'Synced',
+        }),
+      )
+    })
+
+    it('launches a guided mission for a degraded group', async () => {
+      setupMocks({
+        appSets: [makeAppSet({ name: 'platform-services', status: 'Error' })],
+        applications: [makeGroupApp({ name: 'frontend-app', healthStatus: 'Degraded' })],
+      })
+      const { ArgoCDApplicationSets } = await import('./ArgoCDApplicationSets')
+      render(<ArgoCDApplicationSets />)
+      fireEvent.click(screen.getByRole('tab', { name: 'viewGroups' }))
+      fireEvent.click(screen.getByRole('button', { name: 'groupMissionAria name=platform-services' }))
+      expect(mockStartMission).toHaveBeenCalledTimes(1)
+      const params = mockStartMission.mock.calls[0][0]
+      expect(params.type).toBe('troubleshoot')
+      expect(params.context).toEqual(expect.objectContaining({
+        kind: 'ApplicationSet',
+        name: 'platform-services',
+        degradedCount: 1,
+      }))
+      expect(params.initialPrompt).toContain('platform-services')
     })
   })
 })

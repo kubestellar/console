@@ -1,7 +1,8 @@
-import { CheckCircle, XCircle, RefreshCw, AlertTriangle, ExternalLink, AlertCircle, Layers, GitBranch } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { CheckCircle, XCircle, RefreshCw, AlertTriangle, ExternalLink, AlertCircle, Layers, GitBranch, ListTree } from 'lucide-react'
 import { ClusterBadge } from '../ui/ClusterBadge'
 import { Skeleton } from '../ui/Skeleton'
-import { useArgoApplicationSets, type ArgoApplicationSet } from '../../hooks/useArgoCD'
+import { useArgoApplicationSets, useArgoCDApplications, type ArgoApplicationSet, type ArgoApplication } from '../../hooks/useArgoCD'
 import { StatusBadge } from '../ui/StatusBadge'
 import { useCardLoadingState } from './CardDataContext'
 import { useCardData, commonComparators, type SortDirection } from '../../lib/cards/cardHooks'
@@ -12,6 +13,11 @@ import {
   CardStatGrid } from '../../lib/cards/CardComponents'
 import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
 import { useTranslation } from 'react-i18next'
+import { useDrillDownActions } from '../../hooks/useDrillDown'
+import { useMissions } from '../../hooks/useMissions'
+import {
+  ArgoCDApplicationSetsGroups,
+  deriveAppSetRolloutGroups } from './ArgoCDApplicationSetsGroups'
 
 interface ArgoCDApplicationSetsProps {
   config?: {
@@ -51,6 +57,13 @@ function ArgoCDApplicationSetsInternal({ config }: ArgoCDApplicationSetsProps) {
     isFailed,
     consecutiveFailures,
     isDemoData } = useArgoApplicationSets()
+  // Grouped-rollout members (GitOps RFC Track 3, issue #25986): the per-set
+  // sync health of the grouped view reads the Applications each set
+  // generated, resolved through the appSet relation the backend reports.
+  const { applications: allApps } = useArgoCDApplications()
+  const { drillToArgoApp } = useDrillDownActions()
+  const { startMission } = useMissions()
+  const [viewMode, setViewMode] = useState<'sets' | 'groups'>('sets')
 
   // Report loading state to CardWrapper
   const hasData = allAppSets.length > 0
@@ -68,6 +81,66 @@ function ArgoCDApplicationSetsInternal({ config }: ArgoCDApplicationSetsProps) {
     if (config?.cluster) filtered = filtered.filter(a => a.cluster === config.cluster)
     return filtered
   })()
+
+  // Grouped-rollout view (#25986): join the (config-scoped) set rows with
+  // the Applications reporting an appSet relation, so per-group sync health
+  // and the set's rollout state read as one operational story.
+  const rolloutGroups = useMemo(
+    () => deriveAppSetRolloutGroups(preFiltered, config?.cluster
+      ? allApps.filter(a => a.cluster === config.cluster)
+      : allApps),
+    [preFiltered, allApps, config?.cluster])
+
+  /** Drill from a group member into the Application's drill-down, carrying
+   *  the grouped-rollout context so the set survives the drill (the issue's
+   *  Done line): appSet names the group, and the set's own condition context
+   *  rides along as appSetStatus. */
+  const handleDrillApp = (app: ArgoApplication, appSetName: string) => {
+    const setRow = rolloutGroups.find(g => g.name === appSetName)?.sets.find(s => s.cluster === app.cluster)
+    drillToArgoApp(app.cluster, app.namespace, app.name, {
+      syncStatus: app.syncStatus,
+      healthStatus: app.healthStatus,
+      source: app.source,
+      lastSynced: app.lastSynced,
+      appSet: appSetName,
+      appSetStatus: setRow?.status })
+  }
+
+  /** Launch a read-only diagnosis mission for a degraded group: the mission
+   *  prompt names the set, its member count, and the degraded members'
+   *  statuses, so the agent starts from the grouped-rollout view the operator
+   *  was looking at. */
+  const handleLaunchGroupMission = (group: { name: string; apps: ArgoApplication[]; degraded: number; outOfSync: number; sets: ArgoApplicationSet[] }) => {
+    const degradedMembers = group.apps
+      .filter(a => a.healthStatus !== 'Healthy' && a.healthStatus !== 'Progressing')
+      .map(a => `${a.name} (${a.namespace}/${a.cluster}, health ${a.healthStatus})`)
+    const cluster = group.apps[0]?.cluster ?? group.sets[0]?.cluster
+    startMission({
+      title: t('argoCDApplicationSets.groupMissionLauncherTitle', { name: group.name }),
+      description: t('argoCDApplicationSets.groupMissionLauncherDescription', {
+        name: group.name, count: group.degraded }),
+      type: 'troubleshoot',
+      cluster,
+      initialPrompt: `Diagnose the degraded Argo CD ApplicationSet rollout "${group.name}".
+
+The rollout group has ${group.apps.length} generated Application(s); ${group.degraded} are degraded and ${group.outOfSync} are out of sync.
+Degraded members:
+${degradedMembers.length > 0 ? degradedMembers.join('\n') : '(the set itself reports an Error condition)'}
+
+Please:
+1. Read the ApplicationSet object and its events to find the set-level failure reason (kubectl get/describe applicationset.argoproj.io ${group.name} -n ${group.sets[0]?.namespace ?? 'argocd'}).
+2. For each degraded member Application, read its status and events to find whether the failure is the controller, the generated Application, or an upstream source.
+3. Explain the rollout's failure in operator language: what the set generates, what broke, and which members are affected.
+4. Recommend the smallest read-only next step for each failure family. Do not mutate cluster state.`,
+      context: {
+        kind: 'ApplicationSet',
+        name: group.name,
+        namespace: group.sets[0]?.namespace,
+        cluster,
+        gitopsFamily: 'controller-health',
+        degradedCount: group.degraded,
+        outOfSyncCount: group.outOfSync } })
+  }
 
   // useCardData for search/cluster filter/sort/pagination
   const {
@@ -229,9 +302,47 @@ function ArgoCDApplicationSetsInternal({ config }: ArgoCDApplicationSetsProps) {
         </div>
       </CardStatGrid>
 
-      {/* ApplicationSet list */}
+      {/* View toggle — flat set list vs per-set grouped rollouts (#25986) */}
+      <div className="flex items-center gap-1 mb-3" role="tablist" aria-label={t('argoCDApplicationSets.viewToggleAria')}>
+        <button
+          role="tab"
+          aria-selected={viewMode === 'sets'}
+          onClick={() => setViewMode('sets')}
+          className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors ${
+            viewMode === 'sets' ? 'bg-purple-500/20 text-purple-400' : 'text-muted-foreground hover:bg-secondary'
+          }`}
+        >
+          <Layers className="w-3 h-3" />
+          {t('argoCDApplicationSets.viewSets')}
+        </button>
+        <button
+          role="tab"
+          aria-selected={viewMode === 'groups'}
+          onClick={() => setViewMode('groups')}
+          className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors ${
+            viewMode === 'groups' ? 'bg-purple-500/20 text-purple-400' : 'text-muted-foreground hover:bg-secondary'
+          }`}
+        >
+          <ListTree className="w-3 h-3" />
+          {t('argoCDApplicationSets.viewGroups')}
+        </button>
+      </div>
+
+      {/* ApplicationSet list / grouped rollouts */}
       <div ref={containerRef} className="flex-1 space-y-2 overflow-y-auto min-h-card-content" style={containerStyle}>
-        {appSets.length === 0 ? (
+        {viewMode === 'groups' ? (
+          rolloutGroups.length === 0 ? (
+            <div className="h-full flex items-center justify-center text-muted-foreground text-sm">
+              {t('argoCDApplicationSets.noRolloutGroups')}
+            </div>
+          ) : (
+            <ArgoCDApplicationSetsGroups
+              groups={rolloutGroups}
+              onDrillApp={handleDrillApp}
+              onLaunchMission={handleLaunchGroupMission}
+            />
+          )
+        ) : appSets.length === 0 ? (
           <div className="h-full flex items-center justify-center text-muted-foreground text-sm">
             No matching ApplicationSets
           </div>

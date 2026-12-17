@@ -385,6 +385,36 @@ describe('useArgoCDApplications', () => {
     expect(() => unmount()).not.toThrow()
   })
 
+  it('passes the appSet relation through from the API payload (#25986)', async () => {
+    const realApps = [makeApp({ name: 'generated-app', appSet: 'platform-services' })]
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({ items: realApps, isDemoData: false })
+    )
+
+    const { result, unmount } = renderHook(() => useArgoCDApplications())
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+
+    expect(result.current.isDemoData).toBe(false)
+    expect(result.current.applications[0].appSet).toBe('platform-services')
+    unmount()
+  })
+
+  it('demo fallback apps carry the appSet relation for the grouped view (#25986)', async () => {
+    vi.mocked(fetch).mockRejectedValue(new Error('fail'))
+
+    const { result, unmount } = renderHook(() => useArgoCDApplications())
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+
+    expect(result.current.isDemoData).toBe(true)
+    // Every demo app names a set the demo appsets generator also produces
+    // (platform-services / microservices-fleet / monitoring-stack), so the
+    // grouped-rollout view renders real groups in demo mode too.
+    const withSet = result.current.applications.filter(a => a.appSet)
+    expect(withSet.length).toBe(result.current.applications.length)
+    expect(new Set(withSet.map(a => a.appSet))).toContain('platform-services')
+    unmount()
+  })
+
   it('includes auth token in headers when present', async () => {
     localStorage.setItem('token', 'my-jwt-token')
     vi.mocked(fetch).mockResolvedValue(

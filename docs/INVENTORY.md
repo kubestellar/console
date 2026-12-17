@@ -19,7 +19,7 @@ Last Verified: 2026-12-11 (source-driven recount; every number below names the f
 | Card Types | 361 | `web/src/components/cards/card-registry-manifest.json` |
 | Drill-Down Views | 31 | `web/src/components/drilldown/views/` (one file per `*DrillDown` view) |
 | Drill-Down Actions | 46 | `web/src/hooks/useDrillDown.actions.ts` |
-| Cards with Drill-Down wired | 56 | non-test card files importing `useDrillDownActions` |
+| Cards with Drill-Down wired | 57 | non-test card files importing `useDrillDownActions` |
 | Stat Block Registry entries | 25 | `web/src/components/ui/StatsBlockDefinitions.ts` |
 | Dashboard stats types | 25 | `web/src/components/ui/StatsBlockDefinitions.ts` |
 | Cards with Demo Data | 44 | per-domain `demoDataCards` sets in `cardRegistry.*.ts` |
@@ -205,9 +205,9 @@ Source: `web/src/hooks/useDrillDown.actions.ts` (`useDrillDownActions()`). The p
 
 ---
 
-## 7. Cards with Drill-Down (55 wired)
+## 7. Cards with Drill-Down (57 wired)
 
-55 non-test card files under `web/src/components/cards/` import `useDrillDownActions` (42 flat card files plus 13 suite files: buildpacks-status, change_timeline, cilium_status, cluster-resource-tree, cubefs_status, harbor_status, jaeger_status; the console-missions suite has 4 wired cards - ConsoleHealthCheckCard, ConsoleIssuesCard, ConsoleKubeconfigAuditCard, ConsoleOfflineDetectionCard; the kyverno suite has a second wired file beyond KyvernoPolicies (KyvernoDetailModal), as does trestlescan (TrestleScanProfiles)). Spot list of long-standing ones: AppStatus, ArgoCDApplications, ClusterComparison, ClusterCosts, ClusterFocus, ClusterLocations, ComputeOverview, DeploymentIssues, DeploymentProgress, DeploymentStatus, EventStream, GPUInventory, GPUNamespaceAllocations, GPUOverview, GPUStatus, GPUWorkloads, HelmHistory, HelmReleaseStatus, HelmValuesDiff, KubecostOverview, KustomizationStatus, KyvernoPolicies, NamespaceEvents, NamespaceMonitor, NamespaceOverview, NamespaceRBAC, NetworkOverview, OpenCostOverview, OperatorStatus, OperatorSubscriptions, OverlayComparison, PodIssues, ProactiveGPUNodeHealthMonitor, ResourceCapacity, ResourceUsage, SecurityIssues, ServiceStatus, TopPods, TrestleScan, UpgradeStatus, UserManagement.
+57 non-test card files under `web/src/components/cards/` import `useDrillDownActions` (43 flat card files plus 14 suite files: buildpacks-status, change_timeline, cilium_status, cluster-resource-tree, cubefs_status, flux_status, harbor_status, jaeger_status; the console-missions suite has 4 wired cards - ConsoleHealthCheckCard, ConsoleIssuesCard, ConsoleKubeconfigAuditCard, ConsoleOfflineDetectionCard; the kyverno suite has a second wired file beyond KyvernoPolicies (KyvernoDetailModal), as does trestlescan (TrestleScanProfiles)). Spot list of long-standing ones: AppStatus, ArgoCDApplications, ArgoCDApplicationSets (grouped-rollout member drills, #25986), ClusterComparison, ClusterCosts, ClusterFocus, ClusterLocations, ComputeOverview, DeploymentIssues, DeploymentProgress, DeploymentStatus, EventStream, GPUInventory, GPUNamespaceAllocations, GPUOverview, GPUStatus, GPUWorkloads, HelmHistory, HelmReleaseStatus, HelmValuesDiff, KubecostOverview, KustomizationStatus, KyvernoPolicies, NamespaceEvents, NamespaceMonitor, NamespaceOverview, NamespaceRBAC, NetworkOverview, OpenCostOverview, OperatorStatus, OperatorSubscriptions, OverlayComparison, PodIssues, ProactiveGPUNodeHealthMonitor, ResourceCapacity, ResourceUsage, SecurityIssues, ServiceStatus, TopPods, TrestleScan, UpgradeStatus, UserManagement.
 
 ---
 

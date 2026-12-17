@@ -40,6 +40,12 @@ export function ArgoAppDrillDown({ data }: Props) {
   const targetRevision = data.targetRevision as string | undefined
   const path = data.path as string | undefined
   const project = data.project as string | undefined
+  // Grouped-rollout context (#25986): when the drill arrived from an
+  // ApplicationSet's rollout group, appSet names the group and appSetStatus
+  // carries the set's own condition status, so the grouped context survives
+  // the drill.
+  const appSetName = data.appSet as string | undefined
+  const appSetStatus = data.appSetStatus as string | undefined
 
   const { isConnected: agentConnected } = useLocalAgent()
   const { drillToNamespace, drillToCluster, drillToPod, drillToDeployment, drillToService } = useDrillDownActions()
@@ -78,6 +84,7 @@ export function ArgoAppDrillDown({ data }: Props) {
       targetRevision,
       path,
       project,
+      ...(appSetName ? { appSet: appSetName, appSetStatus } : {}),
     },
   })
 
@@ -220,6 +227,7 @@ Please:
         cluster,
         syncStatus,
         healthStatus,
+        ...(appSetName ? { appSet: appSetName, appSetStatus } : {}),
       },
     })
   }
@@ -256,6 +264,8 @@ Please:
         healthStyle={healthStyle}
         drillToNamespace={drillToNamespace}
         drillToCluster={drillToCluster}
+        appSet={appSetName}
+        appSetStatus={appSetStatus}
       />
 
       <div className="px-6 pb-4">
