@@ -689,10 +689,10 @@ event-triggered infra caller lands un-enumerated (fails).
 
 **The workflow half is wired** — `startup-failure-patrol.yml` carries
 a "Check for event-caller startup failures" step (issue #26039) that
-reads the count, dedups against the stable title `Workflow failure:
-event-triggered workflow failing at startup` (the same
-select-tracker shape the stuck step carries), files or comments on a
-detected window, and exits 1 so the patrol run reds; the
+reads the count, dedups against the stable title
+`Workflow failure: event-triggered workflow failing at startup` (the
+same select-tracker shape the stuck step carries), files or comments on
+a detected window, and exits 1 so the patrol run reds; the
 `patrol-summary` record carries the window's
 `event_caller_status`/`event_caller_run_count`/`event_caller_action`
 legs with the same absent-measurement polarity the stuck legs carry
