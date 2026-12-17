@@ -32,10 +32,16 @@ for the adoption-metrics refresh and
 same way. The reuse arm (pushing today's fold onto the still-open fold
 PR's branch instead of opening a second PR) is LIVE since #25903 landed
 (2026-12-15, merged as #25908): the probe lists open PRs client-side
-(`gh pr list --state open --limit 100 --json number,headRefName` plus a
-jq `startswith("changelog/fold-")` filter), so it finds dated fold
-branches - `gh pr list --head` was an exact-match filter and the old
-probe passed it a prefix no dated branch equals. The workflow is
+(`gh pr list --state open --limit 100 --json
+number,headRefName,isCrossRepository` plus a jq filter selecting
+same-repository PRs (`isCrossRepository == false`, the #25996 fork
+guard) before the `startswith("changelog/fold-")` match), so it finds
+dated fold branches - `gh pr list --head` was an exact-match filter and
+the old probe passed it a prefix no dated branch equals, and an
+unfiltered prefix match would select a fork PR's attacker-chosen
+branch name (a fork PR's head ref is named by whoever opened it, so
+without the same-repository filter anyone could steer the workflow's
+force-push onto a spoofed `changelog/fold-*` name here). The workflow is
 designed to leave `changelog.d/` empty as its
 steady state once the fold PR merges. Both alert layers are enrolled:
 
@@ -111,14 +117,21 @@ branch push):
   exact-match filter no dated branch equals - so it always found
   nothing and day 2 opened a second PR; if two fold PRs are open at
   once again, read the probe line in the workflow first: it should read
-  `gh pr list --state open --limit 100 --json number,headRefName` with
-  the jq `startswith("changelog/fold-")` filter, not the `--head` form.
+  `gh pr list --state open --limit 100 --json
+  number,headRefName,isCrossRepository` with a jq filter selecting
+  same-repository PRs (`isCrossRepository == false`, the #25996 fork
+  guard) before the `startswith("changelog/fold-")` match, not the
+  `--head` form and not a bare prefix match (a fork PR's head ref name
+  is attacker-chosen; an unfiltered prefix match would steer the
+  workflow's force-push onto a spoofed `changelog/fold-*` branch here).
 
 **Fix:** usually none - retry next day. If two consecutive days fail the
 same way, re-dispatch manually (Actions → Changelog Fragment Fold → Run
 workflow; `dry_run` unchecked) after checking no fold PR is already open
-(`gh pr list --state open --limit 100 --json number,headRefName --jq '[.[] | select(.headRefName | startswith("changelog/fold-"))] | .[].headRefName'` -
-`--limit 100` pages past gh's 30-per-page default; `--head
+(`gh pr list --state open --limit 100 --json number,headRefName,isCrossRepository --jq '[.[] | select(.isCrossRepository == false) | select(.headRefName | startswith("changelog/fold-"))] | .[].headRefName'` -
+`--limit 100` pages past gh's 30-per-page default; the
+`isCrossRepository == false` select keeps fork PRs out of the result
+(a fork PR's head ref name is attacker-chosen, #25996); `--head
 "changelog/fold-"` matches nothing: that filter is exact-match, and no
 branch is named exactly the prefix). If the fold PR is
 open but red on `build-gate`, read that PR's job log - the failure is in
