@@ -1,0 +1,172 @@
+{
+  "version": "kc-mission-v1",
+  "name": "platform-charmed-kubernetes",
+  "missionClass": "install",
+  "author": "KubeStellar Bot",
+  "authorGithub": "kubestellar",
+  "mission": {
+    "title": "Install and Configure Charmed Kubernetes",
+    "description": "Charmed Kubernetes is a distribution of Kubernetes that is designed for easy deployment and management using Juju. It is ideal for users looking for a robust Kubernetes solution that integrates well with Ubuntu and offers extensive support for various cloud environments. Key trade-offs include the need for Juju for deployment and management, which may add complexity for users unfamiliar with it.",
+    "type": "deploy",
+    "status": "completed",
+    "estimatedMinutes": 30,
+    "steps": [
+      {
+        "title": "Install Juju",
+        "description": "Juju is required to deploy Charmed Kubernetes. This step installs the Juju client on your machine.\n\n```bash\n\nsudo snap install juju --classic\n\n```\n\n> Installs the latest stable version of Juju.",
+        "commands": [
+          "sudo snap install juju --classic"
+        ]
+      },
+      {
+        "title": "Bootstrap the Juju controller",
+        "description": "This command initializes the Juju controller, which is necessary for managing your Kubernetes deployment.\n\n```bash\n\njuju bootstrap <cloud-provider> <controller-name> --config bootstrap-series=focal\n\n```\n\n> Replace <cloud-provider> with your cloud (e.g., aws, gcp) and <controller-name> with a name for your controller.",
+        "commands": [
+          "juju bootstrap <cloud-provider> <controller-name> --config bootstrap-series=focal"
+        ]
+      },
+      {
+        "title": "Deploy Charmed Kubernetes",
+        "description": "This command deploys the Charmed Kubernetes bundle, which includes the necessary components for a Kubernetes cluster.\n\n```bash\n\njuju deploy charmed-kubernetes --channel 1.31/stable\n\n```\n\n> Use the desired channel for the Kubernetes version.",
+        "commands": [
+          "juju deploy charmed-kubernetes --channel 1.31/stable"
+        ]
+      },
+      {
+        "title": "Verify the deployment",
+        "description": "This command checks the status of the deployed services to ensure everything is running correctly.\n\n```bash\n\njuju status\n\n```\n\n> Look for all services to be in the 'active' state.",
+        "commands": [
+          "juju status"
+        ]
+      },
+      {
+        "title": "Configure Kubernetes access",
+        "description": "This step sets up your kubeconfig file to allow kubectl to interact with your new Kubernetes cluster.\n\n```bash\n\njuju config kubernetes-control-plane kubeconfig\n\n```\n\n> This will output the kubeconfig which you can save to ~/.kube/config.",
+        "commands": [
+          "juju config kubernetes-control-plane kubeconfig"
+        ]
+      }
+    ],
+    "uninstall": [
+      {
+        "title": "Remove Charmed Kubernetes",
+        "description": "This command will remove the Charmed Kubernetes deployment and all associated resources. Be aware that this will result in data loss.\n\n```bash\n\njuju destroy-controller <controller-name> --destroy-all-models\n\n```\n\n> Replace <controller-name> with your controller name.",
+        "commands": [
+          "juju destroy-controller <controller-name> --destroy-all-models"
+        ]
+      },
+      {
+        "title": "Cleanup orphaned resources",
+        "description": "This step ensures that any orphaned resources such as load balancers or PVCs are removed.\n\n```bash\n\njuju remove-application charmed-kubernetes\n\n```\n\n> This will remove the application from Juju.",
+        "commands": [
+          "juju remove-application charmed-kubernetes"
+        ]
+      }
+    ],
+    "upgrade": [
+      {
+        "title": "Upgrade Charmed Kubernetes",
+        "description": "Before upgrading, ensure you have a backup of your configurations and data. This step will upgrade your Charmed Kubernetes deployment.\n\n```bash\n\njuju upgrade-charm charmed-kubernetes --channel 1.31/stable\n\njuju status\n\n```\n\n> This command upgrades to the specified channel.\n> Verify that all services are running after the upgrade.",
+        "commands": [
+          "juju upgrade-charm charmed-kubernetes --channel 1.31/stable",
+          "juju status"
+        ]
+      }
+    ],
+    "troubleshooting": [
+      {
+        "title": "Error: 'juju bootstrap failed'",
+        "description": "**Cause:** This may occur if the specified cloud provider is not configured correctly.\n\n**Fix:**\nCheck your cloud credentials and ensure the provider is supported."
+      },
+      {
+        "title": "Error: 'kubernetes-control-plane not ready'",
+        "description": "**Cause:** The control plane may not have initialized properly.\n\n**Fix:**\nRun 'juju status' to check for errors and 'juju debug-log' for more details.\n\n**Affected versions:** 1.29, 1.30, 1.31"
+      },
+      {
+        "title": "kubectl command fails with 'Unable to connect to the server'",
+        "description": "**Cause:** This indicates that your kubeconfig is not set up correctly.\n\n**Fix:**\nEnsure your kubeconfig file is correctly configured and points to the right cluster.\n\n**Affected versions:** 1.29, 1.30, 1.31"
+      },
+      {
+        "title": "Error: 'juju deploy failed'",
+        "description": "**Cause:** This may happen if there are insufficient resources available in the cloud.\n\n**Fix:**\nCheck your cloud provider's resource limits and ensure you have enough capacity."
+      }
+    ],
+    "versionNotes": [
+      {
+        "version": "v1.31",
+        "changes": "Added support for Kubernetes 1.31 features, improved charm integration.",
+        "deprecations": "None.",
+        "migrationSteps": "No specific migration steps are required for this version."
+      }
+    ],
+    "resolution": {
+      "summary": "You should see the output of 'juju status' showing all services in the 'active' state, indicating that your Charmed Kubernetes cluster is running successfully.",
+      "codeSnippets": [
+        "sudo snap install juju --classic",
+        "juju bootstrap <cloud-provider> <controller-name> --config bootstrap-series=focal",
+        "juju deploy charmed-kubernetes --channel 1.31/stable",
+        "juju status",
+        "juju config kubernetes-control-plane kubeconfig"
+      ]
+    }
+  },
+  "metadata": {
+    "tags": [
+      "installation",
+      "configuration",
+      "distribution",
+      "distribution",
+      "canonical"
+    ],
+    "platform": "charmed-kubernetes",
+    "platformType": "distribution",
+    "platformProvider": "Canonical",
+    "platformVersions": [
+      "1.29",
+      "1.30",
+      "1.31"
+    ],
+    "supportedK8sVersions": [
+      "1.29",
+      "1.30",
+      "1.31"
+    ],
+    "cncfProjects": [],
+    "targetResourceKinds": [
+      "Namespace",
+      "Deployment",
+      "Service"
+    ],
+    "difficulty": "intermediate",
+    "issueTypes": [
+      "installation",
+      "configuration"
+    ],
+    "installMethods": [
+      "cli"
+    ],
+    "containerImages": [
+      "docker.io/ubuntu/kubernetes:1.31"
+    ],
+    "sourceUrls": {
+      "docs": "https://ubuntu.com/kubernetes/docs",
+      "repo": "https://github.com/charmed-kubernetes/bundle"
+    },
+    "qualityScore": 93
+  },
+  "prerequisites": {
+    "kubernetes": ">=1.29",
+    "tools": [
+      "juju"
+    ],
+    "cloudCLI": "none",
+    "resources": "Minimum 2 vCPU, 4GB RAM per node",
+    "description": "Ensure you have the necessary tools and cloud resources before starting the installation."
+  },
+  "security": {
+    "scannedAt": "2026-07-03T18:27:55.020Z",
+    "scannerVersion": "platform-install-gen-2.0.0",
+    "sanitized": true,
+    "findings": []
+  }
+}

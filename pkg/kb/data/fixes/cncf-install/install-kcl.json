@@ -1,0 +1,108 @@
+{
+  "version": "kc-mission-v1",
+  "name": "install-kcl",
+  "missionClass": "install",
+  "author": "KubeStellar Bot",
+  "authorGithub": "kubestellar",
+  "mission": {
+    "title": "Install and Use KCL on Kubernetes",
+    "description": "KCL is a constraint-based record and functional language made for cloud-native scenarios, with native support for OpenAPI, Kubernetes CRDs and the Kubernetes Resource Model. This mission installs the KCL CLI with the official install script, the route KCL documents today. There is no KCL Helm chart: the chart repository this mission previously referenced (artifacthub helm-charts) hosts only the artifact-hub chart, and kcl-lang/helm-kcl is a Go plugin repo with no chart index. KCL runs where you write configuration (your workstation), not as a cluster workload.",
+    "type": "deploy",
+    "status": "completed",
+    "steps": [
+      {
+        "title": "Install the KCL CLI with the official script",
+        "description": "Install the latest KCL CLI to `/usr/local/bin` with the script from the official installation guide (v0.13.x line):\n```bash\ncurl -fsSL https://kcl-lang.io/script/install-cli.sh | /bin/bash\n```\nOn Linux the guide's equivalent is `wget -q https://kcl-lang.io/script/install-cli.sh -O - | /bin/bash`."
+      },
+      {
+        "title": "Verify the installation",
+        "description": "Check the CLI is on your PATH and reports its version:\n```bash\nkcl --version\n```"
+      },
+      {
+        "title": "Write your first KCL configuration",
+        "description": "KCL files are configuration. Create a simple one and render it:\n```bash\ncat > main.k << 'EOF'\napiVersion = \"apps/v1\"\nkind = \"Deployment\"\nmetadata.name = \"demo\"\nspec.replicas = 1\nEOF\nkcl main.k\n```\nThe rendered YAML is the deployment manifest KCL produced from the program."
+      },
+      {
+        "title": "Apply KCL output to Kubernetes",
+        "description": "Pipe rendered configuration straight to kubectl:\n```bash\nkcl main.k | kubectl apply -f -\n```\nKCL's kubectl plugin (`kubectl kcl`) also runs KCL programs directly against manifests; see https://kcl-lang.io/docs/user_docs/guides/working-with-k8s/mutate-manifests/kubectl-kcl-plugin for the plugin's install and usage."
+      }
+    ],
+    "resolution": {
+      "summary": "The `kcl` CLI is installed and on your PATH (`kcl --version` prints a v0.13.x version), a KCL program renders to YAML, and `kcl main.k | kubectl apply -f -` applies the rendered manifest to your cluster.",
+      "codeSnippets": [
+        "curl -fsSL https://kcl-lang.io/script/install-cli.sh | /bin/bash",
+        "kcl --version",
+        "kcl main.k",
+        "kcl main.k | kubectl apply -f -"
+      ]
+    },
+    "uninstall": [
+      {
+        "title": "Remove the KCL CLI",
+        "description": "Remove the installed binary with the official uninstall script:\n```bash\ncurl -fsSL https://kcl-lang.io/script/uninstall-cli.sh | /bin/bash\n```"
+      }
+    ],
+    "upgrade": [
+      {
+        "title": "Upgrade the KCL CLI",
+        "description": "The install script installs or upgrades to the latest release, so re-running it upgrades in place:\n```bash\ncurl -fsSL https://kcl-lang.io/script/install-cli.sh | /bin/bash\n```\nSee https://github.com/kcl-lang/cli/releases for the release list."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "title": "kcl: command not found",
+        "description": "The script installs to `/usr/local/bin`. Confirm that directory is on your PATH:\n```bash\nls /usr/local/bin/kcl\nexport PATH=$PATH:/usr/local/bin\n```"
+      },
+      {
+        "title": "Install script fails to reach GitHub",
+        "description": "The script resolves the latest release by following the GitHub releases redirect; a network block or API rate limit stops it. Retry, or download a binary directly from https://github.com/kcl-lang/cli/releases and add its directory to your PATH."
+      },
+      {
+        "title": "Rendered output does not apply",
+        "description": "Check the rendered YAML before applying it; kubectl's error names the field that failed validation:\n```bash\nkcl main.k\nkcl main.k | kubectl apply --dry-run=client -f -\n```"
+      }
+    ]
+  },
+  "metadata": {
+    "tags": [
+      "installation",
+      "configuration",
+      "cncf",
+      "app-definition",
+      "sandbox"
+    ],
+    "cncfProjects": [
+      "kcl"
+    ],
+    "targetResourceKinds": [],
+    "difficulty": "beginner",
+    "issueTypes": [
+      "installation",
+      "configuration"
+    ],
+    "installMethods": [
+      "script"
+    ],
+    "maturity": "sandbox",
+    "projectVersion": "v0.13.3",
+    "containerImages": [],
+    "sourceUrls": {
+      "docs": "https://kcl-lang.io",
+      "repo": "https://github.com/kcl-lang/kcl",
+      "installation": "https://kcl-lang.io/docs/user_docs/getting-started/install/"
+    },
+    "qualityScore": 100
+  },
+  "prerequisites": {
+    "tools": [
+      "kubectl"
+    ],
+    "description": "The KCL CLI runs on your workstation; applying its rendered output needs kubectl configured for a cluster."
+  },
+  "security": {
+    "scannedAt": "2026-03-01T16:09:57.350Z",
+    "scannerVersion": "cncf-install-gen-1.0.0",
+    "sanitized": true,
+    "findings": []
+  }
+}

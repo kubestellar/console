@@ -1,0 +1,110 @@
+{
+  "version": "kc-mission-v1",
+  "name": "install-easegress",
+  "missionClass": "install",
+  "author": "KubeStellar Bot",
+  "authorGithub": "kubestellar",
+  "mission": {
+    "title": "Install and Configure Easegress on Kubernetes",
+    "description": "Easegress is a Cloud Native traffic orchestration system that provides high availability, traffic management, and observability features. This mission runs Easegress with Docker, the install route the upstream project documents today; the community Helm chart (charts.kubesphere.io/stable) is frozen at 2022-era versions and is no longer the documented route.",
+    "type": "deploy",
+    "status": "completed",
+    "steps": [
+      {
+        "title": "Pull the Easegress image",
+        "description": "Pull the Easegress image from Docker Hub, as the upstream Install guide documents:\n```bash\ndocker pull megaease/easegress:v2.11.0\n```\nThe image is published at https://hub.docker.com/r/megaease/easegress; `v2.11.0` is the newest versioned tag. `latest` tracks the same line if you prefer it."
+      },
+      {
+        "title": "Run Easegress",
+        "description": "Run the pulled image, publishing the ports your cluster needs. Easegress opens ports 2379, 2380 and 2381 by default (these can be changed with command-line arguments; see `easegress-server --help` for the full flag list):\n```bash\ndocker run -d --name easegress -p 2379:2379 -p 2380:2380 -p 2381:2381 megaease/easegress:v2.11.0\n```\nRun the server command directly if you need to pass arguments:\n```bash\ndocker run -d --name easegress megaease/easegress:v2.11.0 server --help\n```"
+      },
+      {
+        "title": "Check the one-node cluster status",
+        "description": "Use egctl (bundled in the same image) to check the status of the one-node cluster, the verification the upstream Quick Start shows after launching:\n```bash\ndocker exec easegress egctl get member\ndocker exec easegress egctl describe member\n```\nThe member output shows the node role, raft leader status and health."
+      },
+      {
+        "title": "Create an HTTP proxy",
+        "description": "Create a reverse proxy from a port to backend servers with egctl, the Quick Start's primary flow. Substitute your backend URLs:\n```bash\ndocker exec easegress egctl create httpproxy demo --port 10080 \\\n  --rule=\"/pipeline=http://127.0.0.1:9095,http://127.0.0.1:9096\"\n```\nThen try it:\n```bash\ncurl -v 127.0.0.1:10080/pipeline\n```\nThe request is forwarded to one of the backend servers, utilizing a round-robin load-balancing policy. (Publish port 10080 with `-p 10080:10080` on the docker run if you curl from outside the container network.)"
+      }
+    ],
+    "resolution": {
+      "summary": "The Easegress container is running (`docker ps` shows it Up), `egctl get member` reports the one-node cluster healthy, and a request to the HTTP proxy port is forwarded to a backend server.",
+      "codeSnippets": [
+        "docker pull megaease/easegress:v2.11.0",
+        "docker run -d --name easegress -p 2379:2379 -p 2380:2380 -p 2381:2381 megaease/easegress:v2.11.0",
+        "docker exec easegress egctl get member",
+        "docker exec easegress egctl create httpproxy demo --port 10080 --rule=\"/pipeline=http://127.0.0.1:9095\""
+      ]
+    },
+    "uninstall": [
+      {
+        "title": "Stop and remove the container",
+        "description": "Remove the Easegress Docker container and its image:\n```bash\ndocker rm -f easegress\ndocker rmi megaease/easegress:v2.11.0\n```"
+      }
+    ],
+    "upgrade": [
+      {
+        "title": "Upgrade to a newer image",
+        "description": "Easegress ships as a versioned Docker image. Check https://hub.docker.com/r/megaease/easegress/tags for the newest tag, pull it, and recreate the container with the same arguments, substituting the new tag for `<NEW_TAG>`:\n```bash\ndocker pull megaease/easegress:<NEW_TAG>\ndocker rm -f easegress\ndocker run -d --name easegress megaease/easegress:<NEW_TAG>\n```"
+      }
+    ],
+    "troubleshooting": [
+      {
+        "title": "Container exits immediately",
+        "description": "Check the container logs for a startup error (a common cause is a port already in use on the host, since Easegress opens 2379, 2380 and 2381 by default):\n```bash\ndocker logs easegress\n```"
+      },
+      {
+        "title": "egctl command not found",
+        "description": "egctl ships inside the same image; run it through docker exec:\n```bash\ndocker exec easegress egctl --help\n```"
+      },
+      {
+        "title": "HTTP proxy not forwarding",
+        "description": "Confirm the httpproxy exists and that your backend servers answer directly. The proxy port must also be published to the host if you curl from outside the container network:\n```bash\ndocker exec easegress egctl get httpproxies\ncurl -v 127.0.0.1:10080/pipeline\n```"
+      }
+    ]
+  },
+  "metadata": {
+    "tags": [
+      "installation",
+      "configuration",
+      "cncf",
+      "networking",
+      "sandbox"
+    ],
+    "cncfProjects": [
+      "easegress"
+    ],
+    "targetResourceKinds": [],
+    "difficulty": "beginner",
+    "issueTypes": [
+      "installation",
+      "configuration"
+    ],
+    "installMethods": [
+      "docker"
+    ],
+    "maturity": "sandbox",
+    "projectVersion": "v2.11.0",
+    "containerImages": [
+      "megaease/easegress:v2.11.0"
+    ],
+    "sourceUrls": {
+      "docs": "https://github.com/megaease/easegress",
+      "repo": "https://github.com/easegress-io/easegress",
+      "installation": "https://github.com/easegress-io/easegress/blob/main/docs/01.Getting-Started/1.2.Install.md"
+    },
+    "qualityScore": 100
+  },
+  "prerequisites": {
+    "tools": [
+      "docker"
+    ],
+    "description": "Docker must be installed and running. No Kubernetes cluster is required; Easegress runs as a standalone Docker container."
+  },
+  "security": {
+    "scannedAt": "2026-03-01T13:12:03.189Z",
+    "scannerVersion": "cncf-install-gen-1.0.0",
+    "sanitized": true,
+    "findings": []
+  }
+}

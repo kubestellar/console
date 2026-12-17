@@ -1,0 +1,173 @@
+{
+  "version": "kc-mission-v1",
+  "name": "platform-tanzu",
+  "missionClass": "install",
+  "author": "KubeStellar Bot",
+  "authorGithub": "kubestellar",
+  "mission": {
+    "title": "Install and Configure VMware Tanzu Kubernetes Grid",
+    "description": "VMware Tanzu Kubernetes Grid is a distribution that provides a robust platform for deploying and managing Kubernetes clusters in an enterprise environment. It leverages the Tanzu Framework and Carvel packaging to enhance integration and usability. Key trade-offs include the complexity of setup and the need for familiarity with VMware tools.",
+    "type": "deploy",
+    "status": "completed",
+    "estimatedMinutes": 30,
+    "steps": [
+      {
+        "title": "Install the Tanzu CLI",
+        "description": "This step installs the Tanzu CLI, which is essential for managing Tanzu Kubernetes Grid clusters.\n\n```bash\n\ncurl -L https://github.com/vmware-tanzu/tanzu-framework/releases/download/v0.29.0/tanzu-framework-linux-amd64.tar.gz | tar xz -C /usr/local/bin\n\n```\n\n> This command downloads and extracts the Tanzu CLI to /usr/local/bin.",
+        "commands": [
+          "curl -L https://github.com/vmware-tanzu/tanzu-framework/releases/download/v0.29.0/tanzu-framework-linux-amd64.tar.gz | tar xz -C /usr/local/bin"
+        ]
+      },
+      {
+        "title": "Initialize the Tanzu CLI",
+        "description": "This step initializes the Tanzu CLI and sets up the necessary configuration.\n\n```bash\n\ntanzu init\n\n```\n\n> This command initializes the Tanzu CLI and prepares it for use.",
+        "commands": [
+          "tanzu init"
+        ]
+      },
+      {
+        "title": "Create a Tanzu Kubernetes Cluster",
+        "description": "This step creates a new Tanzu Kubernetes cluster with specified Kubernetes version and node count.\n\n```bash\n\ntanzu cluster create my-cluster --kubernetes-version v1.29.0 --plan dev --workers 3\n\n```\n\n> This command creates a cluster named 'my-cluster' with 3 worker nodes.",
+        "commands": [
+          "tanzu cluster create my-cluster --kubernetes-version v1.29.0 --plan dev --workers 3"
+        ]
+      },
+      {
+        "title": "Configure Kubeconfig",
+        "description": "This step configures the kubeconfig file to access the newly created cluster.\n\n```bash\n\ntanzu cluster kubeconfig get my-cluster --admin --context\n\n```\n\n> This command retrieves the kubeconfig for the 'my-cluster' cluster.",
+        "commands": [
+          "tanzu cluster kubeconfig get my-cluster --admin --context"
+        ]
+      },
+      {
+        "title": "Verify Cluster Nodes",
+        "description": "This step verifies that the nodes in the cluster are up and running.\n\n```bash\n\nkubectl get nodes\n\n```\n\n> This command lists all nodes in the cluster and their statuses.",
+        "commands": [
+          "kubectl get nodes"
+        ]
+      }
+    ],
+    "uninstall": [
+      {
+        "title": "Delete the Tanzu Kubernetes Cluster",
+        "description": "This step removes the Tanzu Kubernetes cluster and all associated resources. Data loss may occur.\n\n```bash\n\ntanzu cluster delete my-cluster\n\n```\n\n> This command deletes the 'my-cluster' cluster.",
+        "commands": [
+          "tanzu cluster delete my-cluster"
+        ]
+      },
+      {
+        "title": "Clean Up Orphaned Resources",
+        "description": "This step ensures that any orphaned resources such as load balancers and PVCs are removed.\n\n```bash\n\nkubectl delete pvc --all\n\n```\n\n> This command deletes all persistent volume claims in the current namespace.",
+        "commands": [
+          "kubectl delete pvc --all"
+        ]
+      }
+    ],
+    "upgrade": [
+      {
+        "title": "Upgrade the Tanzu Kubernetes Cluster",
+        "description": "Backup the current cluster, upgrade the cluster, and verify the upgrade.\n\n```bash\n\ntanzu cluster backup my-cluster\n\ntanzu cluster upgrade my-cluster --kubernetes-version v1.29.1\n\nkubectl get nodes\n\n```\n\n> This command creates a backup of the 'my-cluster' cluster.\n> This command upgrades the cluster to Kubernetes version 1.29.1.\n> This command verifies that the nodes are running the new version.",
+        "commands": [
+          "tanzu cluster backup my-cluster",
+          "tanzu cluster upgrade my-cluster --kubernetes-version v1.29.1",
+          "kubectl get nodes"
+        ]
+      }
+    ],
+    "troubleshooting": [
+      {
+        "title": "Error: 'Failed to create cluster: timeout waiting for cluster to be ready'",
+        "description": "**Cause:** The cluster may not have enough resources allocated or there may be network issues.\n\n**Fix:**\nCheck resource allocation and ensure network connectivity to the cluster."
+      },
+      {
+        "title": "Error: 'kubectl: command not found'",
+        "description": "**Cause:** The kubectl CLI is not installed or not in the PATH.\n\n**Fix:**\nInstall kubectl using 'curl -LO https://storage.googleapis.com/kubernetes-release/release/$(curl -s https://storage.googleapis.com/kubernetes-release/release/stable.txt)/bin/linux/amd64/kubectl && chmod +x ./kubectl && sudo mv ./kubectl /usr/local/bin/kubectl'"
+      },
+      {
+        "title": "Error: 'Insufficient permissions to access the cluster'",
+        "description": "**Cause:** The kubeconfig context may not have the necessary permissions.\n\n**Fix:**\nEnsure the kubeconfig is set correctly and the user has the required permissions."
+      },
+      {
+        "title": "Error: 'Cluster not found'",
+        "description": "**Cause:** The specified cluster name may be incorrect or the cluster may not exist.\n\n**Fix:**\nVerify the cluster name and check if it exists using 'tanzu cluster list'."
+      }
+    ],
+    "versionNotes": [
+      {
+        "version": "2.5",
+        "changes": "Added support for Kubernetes 1.29, improved integration with Carvel tools.",
+        "deprecations": "Deprecated support for Kubernetes 1.26.",
+        "migrationSteps": "If upgrading from 2.4, ensure to back up existing clusters and review the new Carvel integration documentation."
+      }
+    ],
+    "resolution": {
+      "summary": "You should see the output of 'kubectl get nodes' listing all nodes in the 'Ready' state.",
+      "codeSnippets": [
+        "curl -L https://github.com/vmware-tanzu/tanzu-framework/releases/download/v0.29.0/tanzu-framework-linux-amd64.tar.gz | tar xz -C /usr/local/bin",
+        "tanzu init",
+        "tanzu cluster create my-cluster --kubernetes-version v1.29.0 --plan dev --workers 3",
+        "tanzu cluster kubeconfig get my-cluster --admin --context",
+        "kubectl get nodes"
+      ]
+    }
+  },
+  "metadata": {
+    "tags": [
+      "installation",
+      "configuration",
+      "distribution",
+      "distribution",
+      "broadcom/vmware"
+    ],
+    "platform": "tanzu",
+    "platformType": "distribution",
+    "platformProvider": "Broadcom/VMware",
+    "platformVersions": [
+      "2.4",
+      "2.5"
+    ],
+    "supportedK8sVersions": [
+      "1.27",
+      "1.28",
+      "1.29"
+    ],
+    "cncfProjects": [],
+    "targetResourceKinds": [
+      "Namespace",
+      "Deployment",
+      "Service"
+    ],
+    "difficulty": "intermediate",
+    "issueTypes": [
+      "installation",
+      "configuration"
+    ],
+    "installMethods": [
+      "cli"
+    ],
+    "containerImages": [
+      "docker.io/library/tanzu:2.5"
+    ],
+    "sourceUrls": {
+      "docs": "https://docs.vmware.com/en/VMware-Tanzu-Kubernetes-Grid/",
+      "repo": "https://github.com/vmware-tanzu/tanzu-framework"
+    },
+    "qualityScore": 100
+  },
+  "prerequisites": {
+    "kubernetes": ">=1.25",
+    "tools": [
+      "kubectl",
+      "tanzu CLI"
+    ],
+    "cloudCLI": "none",
+    "resources": "Minimum 2 vCPU, 4GB RAM per node",
+    "description": "Ensure you have the necessary tools and resources before proceeding with the installation."
+  },
+  "security": {
+    "scannedAt": "2026-07-03T18:26:05.655Z",
+    "scannerVersion": "platform-install-gen-2.0.0",
+    "sanitized": true,
+    "findings": []
+  }
+}
