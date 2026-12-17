@@ -1,6 +1,6 @@
 # GitOps Integration RFC
 
-> Status: accepted-with-scope (Track 1 delivered by #25340; Track 2 Phase 0 schema and contract delivered by #25370; Track 2 implementation tracked by #25377 and Track 3 by #25379 — Track 3 Flux deep links delivered, remaining scope tracked in follow-up issues)
+> Status: accepted-delivered (Track 1 by #25340/#25272; Track 2 complete — Phase 0 schema and contract by #25370, Phase 2 reconciler by #25989 and read API by #25990, both closing tracker #25377; Track 3 complete — Flux deep links by #25988, guided missions by #25992 closing #25987, grouped-rollout views by #25998 closing #25986, all under tracker #25379; Phase 4 GA hardening remains open scope)
 > Horizon: Mid-term (Q3–Q4 2026)
 > Related issue: #16437
 > Delivery tracking: #25272 (Track 1 — Flux Sources completion + default GitOps dashboard preset)
@@ -89,8 +89,8 @@ The CRD path is preferred because it supports validation, status, future expansi
 `deploy/crds/console.kubestellar.io_consoleconfigurations.yaml` and its reconciliation
 contract (precedence rules, secret rejection, read-only RBAC) at
 [docs/plans/GITOPS-TRACK2-CONSOLECONFIG-CONTRACT.md](./GITOPS-TRACK2-CONSOLECONFIG-CONTRACT.md),
-tracked by #25377 (Phase 0: #25341, closed by #25370; Phase 2 reconciler: #25989; Phase 2
-read API and frontend merge: #25990, served at `GET /api/console-configuration` with a
+delivered under tracker #25377 (Phase 0: #25341, closed by #25370; Phase 2 reconciler:
+#25989; Phase 2 read API and frontend merge: #25990, served at `GET /api/console-configuration` with a
 Netlify twin for previews and a demo manifest under `deploy/demo/`). The reasoning beyond the RFC's own preference: structural-schema
 validation makes a bad declaration fail at apply time, the status subresource gives
 rejected fields a visible home, and the repo already ships three
@@ -108,9 +108,9 @@ Connect GitOps objects to higher-level operational workflows.
 
 #### Initial scope
 
-- ApplicationSet-aware Mission Control views for grouped rollouts. **Delivered**: the ApplicationSets card carries a per-set grouped-rollout view (a Sets/Groups toggle) that joins each set to the Applications it generated through the appset-name label relation, showing per-group sync health and degraded-member counts; a group member drills into the Application drill-down carrying its set context, and degraded groups offer a read-only guided-mission launcher.
-- Flux Kustomization and HelmRelease deep links into troubleshooting and drift analysis. **Delivered**: the Flux card's Kustomization rows open the Kustomization troubleshooting drill-down and HelmRelease rows open the HelmRelease drill-down (controller context carried: cluster, namespace, status, revision); each row also carries a drift-analysis deep link into the drift drill-down. Remaining Track 3 scope (grouped-rollout views, guided missions) is tracked in follow-up issues on #25379.
-- Guided missions that explain controller health, blocked reconciliations, and dependency failures.
+- ApplicationSet-aware Mission Control views for grouped rollouts. **Delivered** (#25998, closing #25986): the ApplicationSets card carries a per-set grouped-rollout view (a Sets/Groups toggle) that joins each set to the Applications it generated through the appset-name label relation, showing per-group sync health and degraded-member counts; a group member drills into the Application drill-down carrying its set context, and degraded groups offer a read-only guided-mission launcher.
+- Flux Kustomization and HelmRelease deep links into troubleshooting and drift analysis. **Delivered** (#25988): the Flux card's Kustomization rows open the Kustomization troubleshooting drill-down and HelmRelease rows open the HelmRelease drill-down (controller context carried: cluster, namespace, status, revision); each row also carries a drift-analysis deep link into the drift drill-down.
+- Guided missions that explain controller health, blocked reconciliations, and dependency failures. **Delivered** (#25992, closing #25987): shared family templates (`web/src/lib/gitops/missionPrompts.ts`) wired into the Flux and Argo CD cards — a degraded Source launches *dependency failure*, a degraded Kustomization or HelmRelease launches *blocked reconciliation*, and a Degraded/Missing Argo CD Application launches *controller health*; every prompt states the read-only contract and passes cluster-supplied fields through `sanitizeForPrompt`.
 
 #### Why this matters
 
@@ -122,8 +122,8 @@ This is where the Console differentiates from a passive dashboard. Operators sho
 | --- | --- | --- |
 | 0. Discovery and schema alignment | Q3 2026 start | Finalize normalized GitOps resource model, RBAC requirements, and CRD vs ConfigMap decision. |
 | 1. Observability parity | Q3 2026 | Ship Flux + Argo CD cards and drill-down parity for core resource types. **Delivered scope** (#25272): Flux card covers all four Source kinds + Kustomizations + HelmReleases; default GitOps dashboard preset groups Flux + ArgoCD cards. |
-| 2. Declarative Console bootstrap | Q3–Q4 2026 | Ship GitOps-managed Console configuration for dashboards, presets, and safe global settings. |
-| 3. Mission Control integration | Q4 2026 | Add ApplicationSet and Flux deep links, grouped rollout context, and guided GitOps missions. **Delivered scope**: Flux Kustomization/HelmRelease deep links into troubleshooting and drift analysis from the Flux card; ApplicationSet grouped-rollout views with per-group sync health and set-context drill-through in the ApplicationSets card. |
+| 2. Declarative Console bootstrap | Q3–Q4 2026 | Ship GitOps-managed Console configuration for dashboards, presets, and safe global settings. **Delivered scope**: `ConsoleConfiguration` CRD + reconciliation contract (#25370), reconciler (#25989), read API + frontend stock-default merge (#25990). |
+| 3. Mission Control integration | Q4 2026 | Add ApplicationSet and Flux deep links, grouped rollout context, and guided GitOps missions. **Delivered scope**: Flux Kustomization/HelmRelease deep links into troubleshooting and drift analysis from the Flux card (#25988); ApplicationSet grouped-rollout views with per-group sync health and set-context drill-through in the ApplicationSets card (#25998); guided-mission templates for the three RFC failure families (#25992). |
 | 4. GA hardening | Q4 2026 | Documentation, demo coverage, security review, adoption evidence, and upgrade guidance. |
 
 ## Milestone detail
