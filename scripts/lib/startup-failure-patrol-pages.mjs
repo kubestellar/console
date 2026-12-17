@@ -68,6 +68,71 @@ export const RUNS_JQ = `(if .total_count then "# window_total " + (.total_count 
     | .[]))`
 
 /**
+ * The server-side `gh api --jq` projection for one page of the
+ * `event-caller-failure-count` mode (issue #26039, the five
+ * event-triggered reusable-caller workflows class).
+ *
+ * The same marker-plus-select split RUNS_JQ established for the burst
+ * class, one filter over: the watch table's workflow NAMES ride the
+ * projection (`.name == "..."` membership), because the projected page
+ * no longer carries `name` client-side and the runs endpoint exposes
+ * no server-side name filter (`?workflow_id=` would need one call per
+ * watched file). The page's RAW run count marker (`# page_runs <n>`,
+ * BEFORE the name filter) is what pagination keys on: during a
+ * watched-name incident the page is full of OTHER workflows'
+ * startup_failure runs too (the June 2026 window interleaved Label
+ * Helper with Greetings runs), so a name-filtered count compared
+ * against PER_PAGE would read any full mixed page as partial and stop
+ * pagination early — the exact early-stop truncation RUNS_JQ's
+ * hasMorePages contract forbids for the burst class.
+ *
+ * Deliberately NO `# window_total` marker (unlike RUNS_JQ): the
+ * response's server-computed total_count is the repository-wide
+ * startup_failure total for the window, ALL workflow names, watched
+ * or not — emitting it as a "window total" would invite reading the
+ * wrong number as the mode's count. The mode's count is the sum of
+ * the projected id lines; the burst walk's total-anchor/slice-walk
+ * machinery is not this mode's contract (its capped walk is fatal,
+ * never silently partial — the #25472 class one tier down).
+ *
+ * Output contract, one value per line:
+ *   - the pagination marker `# page_runs <n>` (the page's raw run
+ *     count, before the name filter);
+ *   - one line per watched-name run: the run id (`(.id | tostring)`).
+ *
+ * The mode counts the id lines; pageRunCount/stripPageMarkers read
+ * the markers exactly as they do for RUNS_JQ pages, so the walk shares
+ * the burst family's marker contract (the constants must stay
+ * line-oriented and idempotent across pages).
+ */
+export const EVENT_CALLER_JQ_PREFIX = `(.workflow_runs
+  | (. | length | "# page_runs " + tostring),
+    (map(select(`
+
+/**
+ * The suffix appended to EVENT_CALLER_JQ_PREFIX after the name
+ * membership test the watch table renders (kept as its own constant
+ * so the drift suite can pin the projection's tail shape while the
+ * membership set stays derived from the table).
+ */
+export const EVENT_CALLER_JQ_SUFFIX = `))
+    | .[] | (.id | tostring)))`
+
+/**
+ * Renders the full `event-caller-failure-count` projection for a watch
+ * table's names: the marker header plus the name-membership select.
+ * @param {string[]} names - the watch table's workflow names, as the
+ *        Actions API serves them
+ * @returns {string} the jq program for `gh api --jq`
+ */
+export function buildEventCallerJq(names) {
+  const membership = names
+    .map((name) => `.name == ${JSON.stringify(name)}`)
+    .join(' or ')
+  return `${EVENT_CALLER_JQ_PREFIX}${membership}${EVENT_CALLER_JQ_SUFFIX}`
+}
+
+/**
  * `maxBuffer` for the `gh api` child call, in bytes.
  *
  * 16 MiB: the projection keeps a real page in kilobytes, so this bound

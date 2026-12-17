@@ -44,6 +44,7 @@ import {
   parseRunTsv,
   mdEscapeField,
 } from './startup-failure-patrol-bodies.mjs'
+import { PER_PAGE } from './startup-failure-patrol-constants.mjs'
 
 /**
  * Sanity cap on pagination so a pathological result set cannot loop a
@@ -156,6 +157,157 @@ export const STUCK_ACTION_VOCABULARY = ['none', 'issue', 'comment', 'cancel_clea
  * tests' vocabulary assertions cannot drift apart.
  */
 export const PATROL_ACTION_VOCABULARY = ['none', 'issue', 'comment', 'clean_window', 'unknown']
+
+/**
+ * The watch table for `event-caller-failure-count` (issue #26039, the
+ * script half): the five event-triggered workflows that delegate
+ * their ENTIRE job body to a `kubestellar/infra` reusable at a pinned
+ * SHA and so sit outside every startup-failure detector this
+ * repository runs — the alert's watch list (no `workflow_run` arm can
+ * observe a `startup_failure` source anyway, console-kb#3980),
+ * list-runs (`pull_request_target`-only, by design for the burst
+ * class), the liveness table (`schedule:`-bearing files only) and the
+ * stuck-queued window (concluded runs are not queued).
+ *
+ * `file` is the `.github/workflows/` filename the drift suite pins
+ * presence-and-shape for (a deleted workflow file leaves a stale
+ * entry; a sixth event-triggered infra caller lands un-enumerated);
+ * `name` is the workflow name as the Actions API serves it, the
+ * membership set the mode's --jq projection inlines. Both fields are
+ * required per entry: the projection keys on names because a run's
+ * payload carries `name` (not its file), and the drift pin keys on
+ * files because a name alone cannot prove the file still exists.
+ *
+ * The class has two confirmed multi-day instances in this repository
+ * (both ended by manual filing, not by any detector): label-helper
+ * 2026-06-10 19:59Z .. 2026-06-11 22:28Z (~700 runs, the
+ * workflow-level permissions block #17739, fix #17729), and
+ * feedback + label-helper 2026-07-02 19:58Z .. 2026-07-05 01:06Z
+ * (88 + 39 runs, the sec-check permissions reshape #20190). The
+ * failure mode is structural — a pin bump, a callee contract change,
+ * or another permissions reshape lands each file back in that shape —
+ * which is why the table is enumerated here rather than derived from
+ * the workflows directory at run time (a derived table would silently
+ * drop a deleted-then-restored caller; an enumerated one makes the
+ * drift suite's both-directions pin the enforcement).
+ */
+export const EVENT_CALLER_WATCH_TABLE = [
+  { file: 'add-help-wanted.yml', name: 'Add Help Wanted Label' },
+  { file: 'assignment-helper.yml', name: 'Assignment Helper' },
+  { file: 'copilot-dco.yml', name: 'Copilot DCO' },
+  { file: 'feedback.yml', name: 'Feedback Wanted' },
+  { file: 'label-helper.yml', name: 'Label Helper' },
+]
+
+/**
+ * The watch table's workflow names as a plain array (the membership
+ * set the mode's --jq projection inlines via buildEventCallerJq).
+ * Kept beside the table it derives from so the two cannot drift
+ * apart.
+ */
+export const EVENT_CALLER_WATCH_NAMES = EVENT_CALLER_WATCH_TABLE.map((e) => e.name)
+
+/**
+ * The default window for `event-caller-failure-count`, in hours.
+ *
+ * 26h mirrors LOOKBACK_HOURS's slightly-more-than-a-day shape so a
+ * daily patrol never misses a straddling window, and is deliberately
+ * a SEPARATE constant from LOOKBACK_HOURS and the stuck threshold:
+ * the burst class's evidence window, the never-started class's age
+ * bound and this class's lookback bound different questions, and
+ * coupling them would widen one by widening another. Overridable via
+ * EVENT_CALLER_WINDOW_HOURS (validated by the same
+ * malformed-value-fails-loudly contract the other windows carry).
+ */
+export const DEFAULT_EVENT_CALLER_WINDOW_HOURS = 26
+
+/**
+ * The page-walk bound for `event-caller-failure-count`: how many
+ * pages of PER_PAGE runs the count walk may fetch before the cap
+ * exhaustion is fatal. A 26h window holds at most ~1500
+ * startup_failure runs on the worst day this repository has recorded
+ * (the 2026-12-09 tail day served 1082 in-window runs), so 30 pages
+ * x 100 runs covers any real window with the same headroom
+ * MAX_PAGES gives the burst walk; beyond it the mode fails loudly
+ * (never reports a truncated window as a clean one - the #25472
+ * contract). A separate constant from MAX_PAGES so the burst walk's
+ * bound and this walk's bound can move independently.
+ */
+export const EVENT_CALLER_MAX_PAGES = 30
+
+/**
+ * Builds the Actions API runs endpoint one page of the
+ * `event-caller-failure-count` mode queries (issue #26039's script
+ * half): repository-wide, `status=startup_failure`, the window
+ * bounded server-side in `created=<since>..<until>`, per_page=PER_PAGE,
+ * and the watch-table name filter riding the call's --jq projection
+ * (buildEventCallerJq) — the same server-side/client-side split
+ * RUNS_JQ established for the burst class, one filter over.
+ *
+ * Why not `?workflow_id=` per watched file: the runs endpoint exposes
+ * no server-side name filter, and one call per file would need five
+ * queries (plus one per future table entry) where one query plus a
+ * projection serves; the projection also keeps the page small
+ * server-side-truncated at the fields the mode consumes.
+ *
+ * Why BOTH window bounds server-side (the burst walk's
+ * fetchWholeWindowPage bound, verbatim): an open-ended
+ * `created=<since>..*` page serves the repository's NEWEST
+ * matching runs, not the window's — with 2500+ startup_failure
+ * runs on record, a June-window query would page through December's
+ * Hold Issue Guard tail first and never reach the June runs at all
+ * (measured live: the open-ended June query served Dec-9 runs on
+ * page 1 and zero June runs within the walk). The upper bound is
+ * the walk's own NOW floored to the second, so a historical by-hand
+ * run (NOW set) counts exactly its window, and a patrol run counts
+ * nothing created after its own clock.
+ *
+ * @param {string} repository - e.g. "kubestellar/console"
+ * @param {string} sinceIso - the window's lower bound (now minus
+ *        EVENT_CALLER_WINDOW_HOURS), an ISO-8601 instant at second
+ *        precision (lookbackCutoff's output)
+ * @param {number} [page] - 1-based page number
+ * @param {string} [untilIso] - the window's upper bound (the walk's
+ *        NOW floored to the second); defaults to open-ended `*`,
+ *        which only a caller with no clock may use (tests that pin
+ *        the lower bound alone)
+ * @returns {string} the `gh api` path+query
+ */
+export function buildEventCallerFailureUrl(repository, sinceIso, page = 1, untilIso = null) {
+  const pagePart = page > 1 ? `&page=${page}` : ''
+  const createdRange = untilIso === null ? `${sinceIso}..*` : `${sinceIso}..${untilIso}`
+  return `repos/${repository}/actions/runs?status=startup_failure&created=${createdRange}&per_page=${PER_PAGE}${pagePart}`
+}
+
+/**
+ * The event-caller verdict from a measured watched-runs count (the
+ * `event-caller-failure-count` mode's classification, issue #26039).
+ *
+ * `detected` is the detected state - one or more watched-name runs
+ * concluded `startup_failure` in the window, the alarm a caller
+ * exists to file - not a mode failure, so a well-formed non-zero
+ * count is a valid output the mode prints (`run_count=N`,
+ * `status=detected`, exit 0); the alarm branch (filing the issue,
+ * exiting 1 to red the caller) belongs to the caller, the same
+ * polarity `patrolStatus` gives a burst and `stuckQueuedStatus` gives
+ * a stuck window. `clean` is the healthy window. `query_error` is a
+ * failure of the mode's own query and must never read as either: an
+ * empty or non-numeric count is a broken query result, not a zero —
+ * a dead query must never report a false all-clear, and never a
+ * false alarm either (both cost an operator trust in the one
+ * detector the class has).
+ *
+ * @param {number|string} runCount - the measured count, or the literal
+ *        string "unknown" when the query failed
+ * @returns {'clean'|'detected'|'query_error'} the status vocabulary
+ */
+export function eventCallerStatus(runCount) {
+  if (runCount === 'unknown') return 'query_error'
+  const n = Number(runCount)
+  if (runCount === '' || runCount === undefined || runCount === null) return 'query_error'
+  if (!Number.isFinite(n) || n < 0) return 'query_error'
+  return n > 0 ? 'detected' : 'clean'
+}
 
 /**
  * Builds the Actions API endpoint whose `.total_count` is the
@@ -543,4 +695,7 @@ export {
   pageRunCount,
   pageWindowTotal,
   stripPageMarkers,
+  EVENT_CALLER_JQ_PREFIX,
+  EVENT_CALLER_JQ_SUFFIX,
+  buildEventCallerJq,
 } from './startup-failure-patrol-pages.mjs'

@@ -1126,3 +1126,435 @@ test('the stuck step captures the sweep refused_count leg and its tracker body n
     'the falsified permissions guess must stay out of the tracker body (issue #25804): a permission change shows as 403s in the sweep output, not the 409 refusals the first armed sweep logged',
   )
 })
+
+// ── 17. event-caller-failure-count (issue #26039, the five
+// event-triggered reusable-caller workflows class) ─────────────────────────
+//
+// Five workflows that delegate their entire job body to a
+// kubestellar/infra reusable at a pinned SHA (add-help-wanted,
+// assignment-helper, copilot-dco, feedback, label-helper) sit outside
+// every startup-failure detector this repository runs: the alert's
+// watch list cannot carry them for startup failures (no downstream
+// workflow_run run ever starts for such a source, console-kb#3980),
+// list-runs filters to the pull_request_target burst class by design,
+// the liveness table watches schedule:-bearing files only, and the
+// stuck-queued window holds runs that never concluded. The class has
+// two confirmed multi-day instances, both ended by manual filing:
+// label-helper 2026-06-10 19:59Z..2026-06-11 22:28Z (~700 runs, the
+// workflow-level permissions block #17739, fix #17729) and feedback +
+// label-helper 2026-07-02 19:58Z..2026-07-05 01:06Z (88 + 39 runs, the
+// sec-check permissions reshape #20190). These cases pin the mode's
+// contract: the query shape (the repository-wide runs endpoint,
+// status=startup_failure, server-side window, the watch-table name
+// filter riding the --jq projection), the exit polarity (a non-zero
+// count is the DETECTED state and still exits 0 - the alarm branch is
+// the caller's; a failed or unparsable query exits 1 with no count
+// line, so a dead query can never read as a clean window), the
+// page-cap-exhaustion contract (a truncated window is fatal, never a
+// clean one - the #25472 class), the window guard (malformed
+// EVENT_CALLER_WINDOW_HOURS fails loudly), and the status vocabulary.
+
+// The section-17 symbols are imported dynamically (the same red-first
+// discipline loadStuckQueuedExports established in section 11): a
+// static import of a missing export is a module-level SyntaxError
+// that fails the whole suite before ANY test runs, which would take
+// the pre-existing green cases down with them and hide which contract
+// arms fail. Each case imports through this helper and fails
+// individually when the pristine lib lacks the export.
+async function loadEventCallerExports() {
+  const mod = await import('../lib/startup-failure-patrol.mjs')
+  return {
+    buildEventCallerFailureUrl: mod.buildEventCallerFailureUrl,
+    buildEventCallerJq: mod.buildEventCallerJq,
+    eventCallerStatus: mod.eventCallerStatus,
+    EVENT_CALLER_WATCH_TABLE: mod.EVENT_CALLER_WATCH_TABLE,
+    EVENT_CALLER_WATCH_NAMES: mod.EVENT_CALLER_WATCH_NAMES,
+    DEFAULT_EVENT_CALLER_WINDOW_HOURS: mod.DEFAULT_EVENT_CALLER_WINDOW_HOURS,
+    EVENT_CALLER_MAX_PAGES: mod.EVENT_CALLER_MAX_PAGES,
+    EVENT_CALLER_JQ_PREFIX: mod.EVENT_CALLER_JQ_PREFIX,
+    EVENT_CALLER_JQ_SUFFIX: mod.EVENT_CALLER_JQ_SUFFIX,
+  }
+}
+
+// A fake gh that answers ONLY the event-caller `gh api` invocation,
+// recording argv to <dir>/gh.argv (the URL AND the --jq program are
+// assertable); anything else fails the stub so a mode regression that
+// switches endpoints is caught. Serves one scripted page per call in
+// call order (page 1, then page 2, ...), so multi-page walks work.
+// ORDINAL is the pre-increment call counter (0 for the first call):
+// each execFileSync call is a fresh process, so the ordinal persists
+// through the counter file - the same fresh-process constraint the
+// range-keyed fake gh in the helpers solves with URL keys.
+function makeFakeEventCallerGh(dir, pages) {
+  const gh = join(dir, 'gh')
+  for (let i = 0; i < pages.length; i++) {
+    writeFileSync(join(dir, 'page-' + i), pages[i])
+  }
+  const arms = pages
+    .map((_, i) => `      if [ "$ORDINAL" -eq ${i} ]; then cat "${join(dir, 'page-' + i)}"; exit 0; fi`)
+    .join('\n')
+  writeFileSync(
+    gh,
+    [
+      '#!/bin/bash',
+      'set -u',
+      'CALLS_FILE="' + join(dir, 'gh.calls') + '"',
+      'ORDINAL=0',
+      'if [ -f "$CALLS_FILE" ]; then ORDINAL="$(cat "$CALLS_FILE")"; fi',
+      'printf \'%s\n\' "$*" > "' + join(dir, 'gh.argv') + '"',
+      'NEXT=$((ORDINAL + 1))',
+      'printf \'%s\\n\' "$NEXT" > "$CALLS_FILE"',
+      'if [ "$1" != "api" ]; then',
+      '  echo "unexpected gh invocation: $*" >&2',
+      '  exit 99',
+      'fi',
+      arms,
+      '      echo "fake gh: unexpected call ordinal $ORDINAL (argv: $*)" >&2',
+      '      exit 1',
+      '',
+    ].join('\n'),
+  )
+  chmodSync(gh, 0o755)
+  return gh
+}
+
+// The event-caller spawn shape: separated stdout/stderr (not runCli,
+// which merges them) so the no-count-line-on-a-dead-query contract is
+// under assertion - a caller parsing run_count must break on a dead
+// query, never read a partial or stale value as a window (the same
+// shape runStuckCli established in section 11).
+function runEventCallerCli(gh, env) {
+  return spawnSync('node', [CLI, 'event-caller-failure-count'], {
+    encoding: 'utf8',
+    env: { ...process.env, GH: gh, ...env },
+  })
+}
+
+test('buildEventCallerFailureUrl targets the repository-wide runs endpoint, status=startup_failure, bounded window, per_page=100', async () => {
+  const { buildEventCallerFailureUrl } = await loadEventCallerExports()
+  // The window is bounded BOTH ends server-side: an open-ended
+  // `..*` page serves the repository's NEWEST matching runs (with
+  // 2500+ startup_failure runs on record, a historical window would
+  // page through every newer run first), so the walk always states
+  // its upper bound (the burst walk's fetchWholeWindowPage bound).
+  assert.equal(
+    buildEventCallerFailureUrl('kubestellar/console', '2026-12-07T10:00:00Z', 1, '2026-12-08T12:00:00Z'),
+    'repos/kubestellar/console/actions/runs?status=startup_failure&created=2026-12-07T10:00:00Z..2026-12-08T12:00:00Z&per_page=100',
+  )
+  assert.equal(
+    buildEventCallerFailureUrl('kubestellar/console', '2026-12-07T10:00:00Z', 3, '2026-12-08T12:00:00Z'),
+    'repos/kubestellar/console/actions/runs?status=startup_failure&created=2026-12-07T10:00:00Z..2026-12-08T12:00:00Z&per_page=100&page=3',
+  )
+  // the open-ended default stays available for a caller with no clock
+  assert.equal(
+    buildEventCallerFailureUrl('kubestellar/console', '2026-12-07T10:00:00Z'),
+    'repos/kubestellar/console/actions/runs?status=startup_failure&created=2026-12-07T10:00:00Z..*&per_page=100',
+  )
+})
+
+test('no workflow filter in the URL: the name membership rides the --jq projection, not the query', async () => {
+  const { buildEventCallerFailureUrl } = await loadEventCallerExports()
+  // The runs endpoint exposes no server-side name filter; pinning a
+  // workflow segment (or an event= filter, which would scope to the
+  // burst class list-runs already covers) would silently narrow the
+  // class. The URL must carry the repository-wide runs path.
+  const url = buildEventCallerFailureUrl('kubestellar/console', '2026-12-07T10:00:00Z', 1, '2026-12-08T12:00:00Z')
+  assert.ok(url.startsWith('repos/kubestellar/console/actions/runs?'))
+  assert.ok(!url.includes('/actions/workflows/'))
+  assert.ok(!url.includes('event='))
+})
+
+test('buildEventCallerJq renders the marker, the watch-table membership and the id projection', async () => {
+  const { buildEventCallerJq, EVENT_CALLER_WATCH_NAMES } = await loadEventCallerExports()
+  const jq = buildEventCallerJq(EVENT_CALLER_WATCH_NAMES)
+  // the raw-count marker (pagination keys on it): a full mixed page
+  // is the incident shape, so the count must precede the name filter
+  assert.ok(jq.includes('"# page_runs " + tostring'))
+  // every watch-table name appears exactly once in the membership test
+  for (const name of EVENT_CALLER_WATCH_NAMES) {
+    assert.ok(
+      jq.includes(`.name == ${JSON.stringify(name)}`),
+      `the membership test must carry the watched name ${JSON.stringify(name)}`,
+    )
+  }
+  // the projection emits run ids as strings (one per watched run)
+  assert.ok(jq.includes('(.id | tostring)'))
+  // the projection selects INSIDE .workflow_runs (never the whole
+  // response object)
+  assert.ok(jq.trim().startsWith('(.workflow_runs'))
+  // the jq program is valid (the CLI stubs never run jq; a jq
+  // precedence break in the constant would fail only live - the same
+  // gap the RUNS_JQ validity test closes for the burst projection)
+  const { spawnSync: sp } = await import('node:child_process')
+  const doc = JSON.stringify({
+    workflow_runs: [{ id: 1, name: 'Label Helper' }, { id: 2, name: 'Greetings' }],
+  })
+  const res = sp('jq', ['--exit-status', '--raw-output', jq], {
+    input: doc,
+    encoding: 'utf8',
+  })
+  // jq reads the doc from stdin; --exit-status reds a jq program that
+  // produces no output, and the assertions below pin the output shape
+  assert.equal(res.status, 0, `buildEventCallerJq must be a valid jq program: ${res.stderr}`)
+  assert.deepEqual(res.stdout.trim().split('\n'), ['# page_runs 2', '1'])
+})
+
+test('the watch table carries exactly the five event-triggered infra callers, file and name both', async () => {
+  const { EVENT_CALLER_WATCH_TABLE } = await loadEventCallerExports()
+  assert.deepEqual(
+    EVENT_CALLER_WATCH_TABLE.map((e) => e.file),
+    ['add-help-wanted.yml', 'assignment-helper.yml', 'copilot-dco.yml', 'feedback.yml', 'label-helper.yml'],
+  )
+  // every entry carries BOTH keys: the projection keys on names (a
+  // run payload carries name, not its file), the drift pin keys on
+  // files (a name alone cannot prove the file exists)
+  for (const entry of EVENT_CALLER_WATCH_TABLE) {
+    assert.ok(entry.file && entry.name, `every watch-table entry needs file and name, got ${JSON.stringify(entry)}`)
+  }
+})
+
+test('the default window is 26h, a separate constant from the lookback and the stuck threshold', async () => {
+  const { DEFAULT_EVENT_CALLER_WINDOW_HOURS } = await loadEventCallerExports()
+  assert.equal(DEFAULT_EVENT_CALLER_WINDOW_HOURS, 26)
+  assert.equal(DEFAULT_EVENT_CALLER_WINDOW_HOURS, DEFAULT_LOOKBACK_HOURS)
+  // separate constant, same value today: coupling them would widen
+  // one window by widening another, so the equality above is a
+  // coincidence of tuning, not a shared binding - the drift suite
+  // pins the file-level shape; here the value is pinned so a silent
+  // change to either constant surfaces in review
+})
+
+test('eventCallerStatus: only a well-formed 0 reads as clean; unknown never reads as a window', async () => {
+  const { eventCallerStatus } = await loadEventCallerExports()
+  assert.equal(eventCallerStatus(0), 'clean')
+  assert.equal(eventCallerStatus('0'), 'clean')
+  assert.equal(eventCallerStatus(1), 'detected')
+  assert.equal(eventCallerStatus('700'), 'detected')
+  assert.equal(eventCallerStatus('unknown'), 'query_error')
+  assert.equal(eventCallerStatus(''), 'query_error')
+  assert.equal(eventCallerStatus(undefined), 'query_error')
+  assert.equal(eventCallerStatus('NaN'), 'query_error')
+  assert.equal(eventCallerStatus(-1), 'query_error')
+})
+
+test('CLI event-caller-failure-count: a detected window prints run_count, status, and exits 0 (the alarm branch is the caller\'s)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-event-caller-detected-'))
+  try {
+    // The June 2026 shape: a FULL mixed page (100 raw runs, 66
+    // watched-name ids interleaved with other workflows' runs the
+    // projection drops) plus a partial second page, so the walk
+    // pages on the raw count and stops on the partial page.
+    const watched = Array.from({ length: 66 }, (_, i) => String(27312737000 + i))
+    const page1 = ['# page_runs 100', ...watched].join('\n') + '\n'
+    const page2 = ['# page_runs 30', '27312738000', '27312738001'].join('\n') + '\n'
+    const gh = makeFakeEventCallerGh(dir, [page1, page2])
+    const res = runEventCallerCli(gh, { REPOSITORY: 'kubestellar/console', NOW: NOW.toISOString() })
+    assert.equal(res.status, 0)
+    assert.deepEqual((res.stdout || '').trim().split('\n'), [
+      'run_count=68',
+      'status=detected',
+    ])
+    // the query shape: the repository-wide runs endpoint,
+    // status=startup_failure, the server-side lower-bound window
+    // (26h before the pinned clock), per_page=100, and the
+    // watch-table name filter riding the --jq projection
+    const argv = readFileSync(join(dir, 'gh.argv'), 'utf8')
+    assert.ok(argv.includes('api'))
+    assert.ok(argv.includes('repos/kubestellar/console/actions/runs'))
+    assert.match(argv, /status=startup_failure/)
+    assert.match(argv, /created=2026-12-07T10:00:00Z\.\.2026-12-08T12:00:00Z/)
+    assert.ok(argv.includes('per_page=100'))
+    assert.ok(argv.includes('"# page_runs " + tostring'))
+    assert.ok(argv.includes('.name == "Label Helper"'))
+    assert.ok(argv.includes('(.id | tostring)'))
+    // the walk paged: the second page was served (the call ordinal
+    // file advanced past 1)
+    const calls = Number(readFileSync(join(dir, 'gh.calls'), 'utf8').trim())
+    assert.ok(calls >= 2, `the walk must page on a full raw page, made ${calls} call(s)`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI event-caller-failure-count: a full mixed page pages on its RAW count even when the watched subset is small', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-event-caller-mixed-'))
+  try {
+    // The pagination trap the projection's marker exists for: page 1
+    // holds 100 raw runs of which only ONE is watched. Keying
+    // pagination on the watched count would read the full page as
+    // partial and stop, silently dropping the second page's 40
+    // watched runs - the early-stop truncation RUNS_JQ's
+    // hasMorePages contract forbids for the burst class.
+    const page1 = ['# page_runs 100', '27312737509'].join('\n') + '\n'
+    const page2 = [
+      '# page_runs 100',
+      ...Array.from({ length: 40 }, (_, i) => String(27312739000 + i)),
+    ].join('\n') + '\n'
+    const page3 = '# page_runs 5\n'
+    const gh = makeFakeEventCallerGh(dir, [page1, page2, page3])
+    const res = runEventCallerCli(gh, { REPOSITORY: 'kubestellar/console', NOW: NOW.toISOString() })
+    assert.equal(res.status, 0)
+    assert.match(res.stdout || '', /run_count=41/)
+    assert.match(res.stdout || '', /status=detected/)
+    const calls = Number(readFileSync(join(dir, 'gh.calls'), 'utf8').trim())
+    assert.ok(calls >= 3, `the walk must page past full mixed pages, made ${calls} call(s)`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI event-caller-failure-count: a clean window (zero watched runs) prints run_count=0, status=clean, exits 0', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-event-caller-clean-'))
+  try {
+    const page1 = '# page_runs 0\n'
+    const gh = makeFakeEventCallerGh(dir, [page1])
+    const res = runEventCallerCli(gh, { REPOSITORY: 'kubestellar/console', NOW: NOW.toISOString() })
+    assert.equal(res.status, 0)
+    assert.deepEqual((res.stdout || '').trim().split('\n'), [
+      'run_count=0',
+      'status=clean',
+    ])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI event-caller-failure-count: a failed query exits 1 with NO count line on stdout', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-event-caller-dead-'))
+  try {
+    const gh = makeFakeEventCallerGh(dir, [])
+    const res = runEventCallerCli(gh, { REPOSITORY: 'kubestellar/console', NOW: NOW.toISOString() })
+    assert.equal(res.status, 1)
+    // no count line: a caller parsing run_count must break on a dead
+    // query, never read a partial or stale value as a window
+    assert.doesNotMatch(res.stdout || '', /run_count=/)
+    assert.match(res.stderr || '', /event-caller-failure-count: gh api failed/)
+    assert.match(res.stderr || '', /repo=kubestellar\/console/)
+    assert.match(res.stderr || '', /window=2026-12-07T10:00:00Z\.\.2026-12-08T12:00:00Z/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI event-caller-failure-count: an unparsable run id exits 1 rather than printing an undercount', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-event-caller-bad-'))
+  try {
+    // The projected page carries run ids as digit strings; anything
+    // else is a corrupt or stub-drifted response and fails loudly
+    // rather than reading as a smaller window. The diagnostic must
+    // name the mode and the page, so an operator reading the failure
+    // knows which detector died.
+    const page1 = '# page_runs 2\nnot-an-id\n'
+    const gh = makeFakeEventCallerGh(dir, [page1])
+    const res = runEventCallerCli(gh, { REPOSITORY: 'kubestellar/console', NOW: NOW.toISOString() })
+    assert.equal(res.status, 1)
+    assert.doesNotMatch(res.stdout || '', /run_count=/)
+    assert.match(res.stderr || '', /unparsable run id 'not-an-id'/)
+    assert.match(res.stderr || '', /page=1/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI event-caller-failure-count: missing REPOSITORY exits 1', () => {
+  const res = runEventCallerCli('gh', {})
+  assert.equal(res.status, 1)
+  assert.match(res.stderr || '', /missing required env var REPOSITORY/)
+  // the mode-scoped diagnostic must not have been reached: the env
+  // guard fires before any query, so the window context line cannot
+  // appear
+  assert.doesNotMatch(res.stderr || '', /window=/)
+})
+
+test('CLI event-caller-failure-count: invalid EVENT_CALLER_WINDOW_HOURS exits 1 rather than widening or narrowing the window', () => {
+  const res = runEventCallerCli('gh', {
+    REPOSITORY: 'kubestellar/console',
+    EVENT_CALLER_WINDOW_HOURS: 'NaN',
+  })
+  assert.equal(res.status, 1)
+  assert.match(res.stderr || '', /invalid EVENT_CALLER_WINDOW_HOURS 'NaN'/)
+})
+
+test('CLI event-caller-failure-count: NOW overrides the window clock so the server-side lower bound is testable', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-event-caller-now-'))
+  try {
+    const gh = makeFakeEventCallerGh(dir, ['# page_runs 0\n'])
+    const res = runEventCallerCli(gh, {
+      REPOSITORY: 'kubestellar/console',
+      NOW: NOW.toISOString(),
+    })
+    assert.equal(res.status, 0)
+    const argv = readFileSync(join(dir, 'gh.argv'), 'utf8')
+    // 26h before the pinned clock (2026-12-08T12:00:00Z): the
+    // lower-bound window boundary is derived from the same env clock
+    // every other mode reads, so the mode cannot drift onto a
+    // different clock shape
+    assert.ok(argv.includes('created=2026-12-07T10:00:00Z..2026-12-08T12:00:00Z'), `window bounds not NOW-26h..NOW: ${argv}`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI event-caller-failure-count: a custom EVENT_CALLER_WINDOW_HOURS moves the window boundary', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-event-caller-custom-'))
+  try {
+    const gh = makeFakeEventCallerGh(dir, ['# page_runs 0\n'])
+    const res = runEventCallerCli(gh, {
+      REPOSITORY: 'kubestellar/console',
+      NOW: NOW.toISOString(),
+      EVENT_CALLER_WINDOW_HOURS: '48',
+    })
+    assert.equal(res.status, 0)
+    const argv = readFileSync(join(dir, 'gh.argv'), 'utf8')
+    assert.ok(argv.includes('created=2026-12-06T12:00:00Z..2026-12-08T12:00:00Z'), `window bounds not NOW-48h..NOW: ${argv}`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI event-caller-failure-count: a page-cap-exhausted walk exits 1 naming the cap rather than printing a truncated count', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-event-caller-cap-'))
+  try {
+    // The #25472 class's contract, the count-mode arm: a window whose
+    // walk hits EVENT_CALLER_MAX_PAGES full pages without a partial
+    // page is a TRUNCATED measurement, and the mode must fail loudly
+    // with the cap and the numbers named - never print the
+    // walked-so-far count, which would read as a measured window
+    // (and a small watched subset on those pages would read as
+    // CLEAN, the exact false all-clear the contract forbids).
+    const { EVENT_CALLER_MAX_PAGES } = await loadEventCallerExports()
+    const fullPage = ['# page_runs 100', '27312737000'].join('\n') + '\n'
+    const pages = Array.from({ length: EVENT_CALLER_MAX_PAGES }, () => fullPage)
+    const gh = makeFakeEventCallerGh(dir, pages)
+    const res = runEventCallerCli(gh, { REPOSITORY: 'kubestellar/console', NOW: NOW.toISOString() })
+    assert.equal(res.status, 1)
+    assert.doesNotMatch(res.stdout || '', /run_count=/)
+    assert.match(res.stderr || '', /page cap exhausted/)
+    assert.match(res.stderr || '', new RegExp(`raise EVENT_CALLER_MAX_PAGES \\(currently ${EVENT_CALLER_MAX_PAGES} pages`))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the mode registers in the dispatch table and the unknown-mode diagnostic (issue #26039)', () => {
+  // The #25830 mode-registry contract, this mode's arm: the mode
+  // name must reach the unknown-mode diagnostic (the registry the
+  // drift pin holds in the core suite), and invoking it through the
+  // dispatch must not fall to the diagnostic.
+  const r = runCli(['nonsense'], { REPOSITORY: 'kubestellar/console' })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /event-caller-failure-count/)
+})
+
+test('CLI: the event-caller mode is invocable through the dispatch (a missing export would be a module-level failure)', async () => {
+  // The entry's dispatch table references runEventCallerFailureCount
+  // from the burst family module; this case imports the entry and
+  // asserts the handler is a function (a mode registered without its
+  // handler fails the core suite's registry pin; a handler that
+  // fails to import fails here with the import error, not at 08:13
+  // UTC in the scheduled patrol).
+  const mod = await import('../../scripts/startup-failure-patrol.mjs'.replace('../../scripts/', '../'))
+  assert.equal(typeof mod.main, 'function')
+  const modes = await import('../lib/startup-failure-patrol-modes/modes.mjs')
+  assert.ok(modes.PATROL_MODES.includes('event-caller-failure-count'))
+})

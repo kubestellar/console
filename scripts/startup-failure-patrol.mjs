@@ -113,6 +113,40 @@
  *     walk whether N is zero or non-zero (the alarm branch belongs to
  *     the caller) and 1 on a dead list query, so a dead re-measure
  *     can never read as a resolved window.
+ *   node scripts/startup-failure-patrol.mjs event-caller-failure-count
+ *     The event-triggered reusable-caller observer (issue #26039's
+ *     script half): counts the five event-triggered workflows that
+ *     delegate their entire job body to a kubestellar/infra reusable
+ *     at a pinned SHA (add-help-wanted, assignment-helper,
+ *     copilot-dco, feedback, label-helper - the watch table
+ *     EVENT_CALLER_WATCH_TABLE) whose runs concluded
+ *     `startup_failure` in the EVENT_CALLER_WINDOW_HOURS window
+ *     (default 26). No existing detector can see this class: the
+ *     alert's watch list cannot carry them for startup failures (no
+ *     downstream workflow_run run ever starts for such a source,
+ *     console-kb#3980), list-runs filters to the
+ *     pull_request_target burst class by design, the liveness table
+ *     watches schedule:-bearing files only, and the stuck-queued
+ *     window holds runs that never concluded. The class has two
+ *     confirmed multi-day instances in this repository, both ended
+ *     by manual filing: label-helper 2026-06-10..11 (~700 runs,
+ *     #17739/#17729) and feedback + label-helper 2026-07-02..05
+ *     (88 + 39 runs, #20190). Queries the repository-wide runs
+ *     endpoint with status=startup_failure and a server-side
+ *     created=<since>..<until> window (both bounds server-side, the
+ *     burst walk's fetchWholeWindowPage bound - an open-ended page
+ *     would serve the repository's newest matching runs, not the
+ *     window's), with the watch-table name filter
+ *     riding the --jq projection (the RUNS_JQ split, one filter
+ *     over), pages on the RAW count (a full mixed page is the
+ *     incident shape), stops on the first partial page, and fails
+ *     LOUDLY on a page-cap-exhausted walk (a truncated window must
+ *     never read as a clean one - the #25472 contract). Prints
+ *     `run_count=<N>` and `status=<clean|detected|query_error>`; a
+ *     non-zero count is the DETECTED state and still exits 0 (the
+ *     alarm branch belongs to the caller); a failed or unparsable
+ *     query or a malformed EVENT_CALLER_WINDOW_HOURS exits 1 with no
+ *     count line, so a dead query can never read as a clean window.
  *
  * Required env vars (mirroring the alert workflow's context):
  *   REPOSITORY      - e.g. "kubestellar/console"
@@ -204,6 +238,14 @@
  *                     rather than silently widening or narrowing
  *                     the window (the same contract LOOKBACK_HOURS
  *                     carries).
+ *   EVENT_CALLER_WINDOW_HOURS - event-caller-failure-count only: the
+ *                     lookback window for the event-triggered
+ *                     reusable-caller class (default 26, a separate
+ *                     constant from LOOKBACK_HOURS; see
+ *                     DEFAULT_EVENT_CALLER_WINDOW_HOURS). A
+ *                     malformed value exits 1 rather than silently
+ *                     widening or narrowing the window (the same
+ *                     contract the other windows carry).
  *   STUCK_CANCEL_MAX_PAGES - stuck-queued-cancel and
  *                     stuck-queued-residue-count only: the page-walk
  *                     bound the bounded id walk reads (default 10
@@ -238,7 +280,12 @@
  * outright; stuck-queued-residue-count carries the same polarity (0
  * on a successful walk whether the remaining count is zero or
  * non-zero, 1 on a failed list query so a dead re-measure can never
- * read as a resolved window).
+ * read as a resolved window); event-caller-failure-count 0 on a
+ * successful walk whether the count is zero or non-zero (a non-zero
+ * count is the detected state, the alarm branch is the caller's) and
+ * 1 on a failed or unparsable query, a malformed
+ * EVENT_CALLER_WINDOW_HOURS, or a page-cap-exhausted walk, so a dead
+ * or truncated query can never read as a clean window.
  *
  * Stdout-only structured output: no exporter, metrics backend, or
  * off-box data flow is added. The query uses `gh api` with the
@@ -264,6 +311,7 @@ import {
   runPatrolBody,
   runCleanWindowBody,
   runPatrolSummary,
+  runEventCallerFailureCount,
 } from './lib/startup-failure-patrol-modes/burst.mjs'
 import { runSelectTracker } from './lib/startup-failure-patrol-modes/dedup.mjs'
 import {
@@ -289,6 +337,7 @@ const MODE_HANDLERS = {
   'stuck-queued-count': runStuckQueuedCount,
   'stuck-queued-cancel': runStuckQueuedCancel,
   'stuck-queued-residue-count': runStuckQueuedResidueCount,
+  'event-caller-failure-count': runEventCallerFailureCount,
 }
 
 export function main(mode, env = process.env, stdout = process.stdout) {

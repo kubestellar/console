@@ -631,4 +631,162 @@ else
     "the stuck-queued-cancel sweep guards each cancel POST with the jobs query (issue #25788, PR #25790); without the runbook paragraph a responder following the manual fallback cancels a legitimately queued run with jobs - a capacity wait, not this class - and the manual corollary (confirm total_count 0 before cancelling by hand) is nowhere stated"
 fi
 
+# --- 17. The event-caller class section is pinned (issue #26039) --------------
+
+# The five event-triggered reusable-caller workflows sit outside every
+# startup-failure detector (the watch-list arm is dead on arrival for
+# startup_failure sources, list-runs is pull_request_target-only, the
+# liveness table is schedule-only, the stuck window is for runs that
+# never concluded). The section recording the class, its two
+# multi-day instances and the by-hand backstop must stay; while no
+# workflow invokes the mode, the manual-only caveat must stay too.
+
+if grep -q "Event-triggered reusable callers (the five-file class)" "$RUNBOOK" && \
+   grep -q "event-caller-failure-count" "$RUNBOOK" && \
+   grep -q "EVENT_CALLER_WATCH_TABLE" "$RUNBOOK"; then
+  pass "runbook carries the event-caller class section and names the mode and watch table"
+else
+  fail "runbook carries the event-caller class section and names the mode and watch table" \
+    "the five-file event-triggered reusable-caller class (issue #26039: label-helper 1.83 days dark in June, feedback + label-helper 3.25 days in July, both found by chance audits) is invisible to every detector the runbook names; the section recording the landed event-caller-failure-count mode and the by-hand backstop must stay"
+fi
+
+if grep -q "REPOSITORY=kubestellar/console node scripts/startup-failure-patrol.mjs event-caller-failure-count" "$RUNBOOK"; then
+  pass "the event-caller by-hand backstop command stays runnable verbatim from any checkout"
+else
+  fail "the event-caller by-hand backstop command stays runnable verbatim from any checkout" \
+    "without the verbatim command the manual backstop is prose, not a step a responder can paste (issue #26039)"
+fi
+
+event_caller_invokees=""
+for wf in "$WF_DIR"/*.yml; do
+  if grep -q "event-caller-failure-count" "$wf" 2>/dev/null; then
+    event_caller_invokees="${event_caller_invokees} $(basename "$wf")"
+  fi
+done
+
+if [ -n "$event_caller_invokees" ]; then
+  if grep -q "No workflow invokes the event-caller mode yet" "$RUNBOOK"; then
+    fail "a workflow now invokes the event-caller mode but the runbook still says none does" \
+      "invokees:${event_caller_invokees} - flip the manual-only caveat to the wired state in the same change that wired the mode (issue #26039)"
+  else
+    pass "a workflow invokes the event-caller mode and the runbook no longer claims manual-only"
+  fi
+else
+  if grep -q "No workflow invokes the event-caller mode yet" "$RUNBOOK"; then
+    pass "while the event-caller step is unlanded, the runbook carries the manual-only caveat"
+  else
+    fail "while the event-caller step is unlanded, the runbook carries the manual-only caveat" \
+      "no workflow invokes event-caller-failure-count today; dropping the caveat without the wiring would let the class read as covered when only the by-hand form exists (issue #26039)"
+  fi
+fi
+
+# --- 18. The watch table is pinned to the five workflow files, both
+# directions (issue #26039) ---------------------------------------------------
+
+# The mode's coverage is exactly its watch table, so the table and
+# the workflows directory cannot be allowed to drift apart in EITHER
+# direction: a deleted workflow file leaves a stale entry (the mode
+# counts a name nothing can produce), and a workflow file that joins
+# the class (an event trigger plus a kubestellar/infra reusable call
+# and no other job body) without a table entry is un-enumerated
+# (invisible to the mode exactly as it was before the mode existed).
+# The both-directions pin the scheduled-workflow-liveness suite
+# established for its own table, applied to this one.
+
+LIB_PATROL="${REPO_ROOT}/scripts/lib/startup-failure-patrol.mjs"
+
+if [ ! -f "$LIB_PATROL" ]; then
+  echo "pr-target-startup-failure-runbook-drift: missing file under test: $LIB_PATROL" >&2
+  exit 1
+fi
+
+# (a) every table entry's file exists and carries the infra reusable
+# call plus an event trigger (no schedule:) - the shape that defines
+# the class
+table_entries_ok=true
+while IFS= read -r entry; do
+  file="$(printf '%s' "$entry" | sed -n "s/^.*file: '\([^']*\)'.*$/\1/p")"
+  name="$(printf '%s' "$entry" | sed -n "s/^.*name: '\([^']*\)'.*$/\1/p")"
+  if [ -z "$file" ] || [ -z "$name" ]; then
+    fail "every EVENT_CALLER_WATCH_TABLE entry carries file and name" \
+      "entry ${entry:-<unparsed>} is missing its file or name field; the projection keys on names and the drift pin keys on files (issue #26039)"
+    table_entries_ok=false
+    continue
+  fi
+  wf_path="${WF_DIR}/${file}"
+  if [ ! -f "$wf_path" ]; then
+    fail "watch-table entry ${file} names a workflow file that no longer exists" \
+      "a deleted workflow file leaves a stale entry: the mode's projection counts a name nothing in this repository can produce - remove the entry in the same change that deletes the file (issue #26039)"
+    table_entries_ok=false
+    continue
+  fi
+  if ! grep -q "uses: kubestellar/infra/" "$wf_path"; then
+    fail "watch-table entry ${file} no longer delegates to a kubestellar/infra reusable" \
+      "the class is defined by the infra reusable call; a workflow that stopped delegating left the class and its table entry is stale (issue #26039)"
+    table_entries_ok=false
+    continue
+  fi
+  if grep -qE '^ *- +cron:' "$wf_path" || grep -q "^on:" "$wf_path" && ! grep -qE "issues:|issue_comment:|pull_request:" "$wf_path"; then
+    fail "watch-table entry ${file} no longer carries an issue/pull_request event trigger" \
+      "the class is event-triggered; a scheduled or dispatch-only workflow left the class and its table entry is stale (issue #26039)"
+    table_entries_ok=false
+    continue
+  fi
+  # the entry's name must match the workflow file's own name: field,
+  # because the projection counts API names - a renamed workflow
+  # silently drops out of the count (the stale-entry shape, one edit
+  # earlier)
+  wf_name="$(sed -n 's/^name: *//p' "$wf_path" | head -1)"
+  if [ "$wf_name" != "$name" ]; then
+    fail "watch-table entry ${file} carries name '${name}' but the workflow file's name: is '${wf_name}'" \
+      "the mode's --jq projection counts API names; a workflow rename that does not update the table silently drops the workflow out of the count (issue #26039)"
+    table_entries_ok=false
+    continue
+  fi
+done < <(sed -n '/^export const EVENT_CALLER_WATCH_TABLE = \[/,/^\]/p' "$LIB_PATROL" | grep '{ file:')
+
+if [ "$table_entries_ok" = true ]; then
+  pass "every watch-table entry names an existing event-triggered infra-caller workflow file, name matching"
+fi
+
+# (b) the reverse direction: every workflow file that carries the
+# class shape (an event trigger and a kubestellar/infra reusable as
+# its only job body, no schedule) is enumerated in the table - a
+# sixth caller landing un-enumerated is invisible to the mode
+unenumerated=""
+for wf in "$WF_DIR"/*.yml; do
+  base="$(basename "$wf")"
+  # only files whose ENTIRE job body is the infra reusable call: the
+  # uses: line at job level and no run:/script: steps of their own
+  # (greetings/ai-fix/copilot-automation also call infra reusables
+  # but are pull_request_target-or-dispatch callers covered by the
+  # burst class's own detector)
+  if grep -q "uses: kubestellar/infra/" "$wf" && \
+     grep -qE "issues:|issue_comment:|^ *pull_request:" "$wf" && \
+     ! grep -qE "^ *- +cron:" "$wf" && \
+     ! grep -q "pull_request_target" "$wf" && \
+     ! grep -qE "^ *run: |^ *uses: actions/" "$wf"; then
+    if ! grep -q "file: '${base}'" "$LIB_PATROL"; then
+      unenumerated="${unenumerated} ${base}"
+    fi
+  fi
+done
+
+if [ -z "$unenumerated" ]; then
+  pass "every event-triggered infra-caller workflow file is enumerated in the watch table"
+else
+  fail "every event-triggered infra-caller workflow file is enumerated in the watch table" \
+    "unenumerated:${unenumerated} - a workflow that joins the class without a table entry is invisible to the mode exactly as it was before the mode existed; add it to EVENT_CALLER_WATCH_TABLE in the same change that lands it (issue #26039)"
+fi
+
+# (c) the table is exactly five entries today - the count is pinned
+# so an entry added or removed by a drive-by edit surfaces in review
+entry_count="$(sed -n '/^export const EVENT_CALLER_WATCH_TABLE = \[/,/^\]/p' "$LIB_PATROL" | grep -c '{ file:')"
+if [ "$entry_count" -eq 5 ]; then
+  pass "the watch table carries exactly five entries (the five-file class)"
+else
+  fail "the watch table carries exactly five entries (the five-file class)" \
+    "found ${entry_count} entries; the class is the five event-triggered reusable callers named in issue #26039 - an edit that adds or removes an entry must update this count and name its reason (both-direction pins above hold the membership itself)"
+fi
+
 summary

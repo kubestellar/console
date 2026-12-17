@@ -40,6 +40,7 @@ import {
 import {
   DEFAULT_LOOKBACK_HOURS,
   DEFAULT_STUCK_CANCEL_MAX_PAGES,
+  DEFAULT_EVENT_CALLER_WINDOW_HOURS,
 } from '../startup-failure-patrol.mjs'
 
 /**
@@ -98,6 +99,32 @@ export function stuckThresholdHours(env) {
   if (!Number.isFinite(parsed) || parsed <= 0) {
     process.stderr.write(
       `startup-failure-patrol.mjs: invalid STUCK_THRESHOLD_HOURS '${raw}' (expected a positive number)\n`,
+    )
+    process.exit(1)
+  }
+  return parsed
+}
+
+/**
+ * The window for `event-caller-failure-count`, from
+ * EVENT_CALLER_WINDOW_HOURS (default 26, a separate constant from
+ * LOOKBACK_HOURS - see DEFAULT_EVENT_CALLER_WINDOW_HOURS). Malformed
+ * input fails loudly rather than silently widening or narrowing the
+ * window, the same contract lookbackHours and stuckThresholdHours
+ * carry: a NaN window read as "everything" would count long-settled
+ * June/July history as a live incident on every run (the file
+ * backstop re-alarming daily), and read as "nothing" would blind the
+ * mode to any real window.
+ * @param {object} env
+ * @returns {number}
+ */
+export function eventCallerWindowHours(env) {
+  const raw = env.EVENT_CALLER_WINDOW_HOURS
+  if (raw === undefined || raw === '') return DEFAULT_EVENT_CALLER_WINDOW_HOURS
+  const parsed = Number(raw)
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    process.stderr.write(
+      `startup-failure-patrol.mjs: invalid EVENT_CALLER_WINDOW_HOURS '${raw}' (expected a positive number)\n`,
     )
     process.exit(1)
   }
