@@ -24,11 +24,16 @@ vi.mock('react-i18next', () => ({
     // on the short key name, and the grouped view's count/name/status
     // labels keep the suffix forms the assertions key on (the same
     // mock shape ArgoCDApplicationSets.GroupsPanel.test.tsx uses).
+    // The card also passes plain-string default values as the second
+    // t() argument (empty state, demo notice), so the interpolation
+    // arms must only apply to object options.
     t: (key: string, opts?: Record<string, unknown>) => {
       const short = key.split('.').pop() ?? key
-      if (opts && 'count' in opts) return `${short} count=${opts.count}`
-      if (opts && 'name' in opts) return `${short} name=${opts.name}`
-      if (opts && 'status' in opts) return `${short} status=${opts.status}`
+      if (opts && typeof opts === 'object') {
+        if ('count' in opts) return `${short} count=${opts.count}`
+        if ('name' in opts) return `${short} name=${opts.name}`
+        if ('status' in opts) return `${short} status=${opts.status}`
+      }
       return short
     },
   }),
