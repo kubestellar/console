@@ -159,6 +159,24 @@ export const STUCK_ACTION_VOCABULARY = ['none', 'issue', 'comment', 'cancel_clea
 export const PATROL_ACTION_VOCABULARY = ['none', 'issue', 'comment', 'clean_window', 'unknown']
 
 /**
+ * The closed vocabulary of the record's `event_caller_action` leg
+ * (issue #26039, the workflow half): what the event-caller arm of
+ * the patrol workflow did about the window it measured - the
+ * `stuck_action` shape (#25766) applied to the third window. The
+ * same five words the other arm legs carry, for the same reasons:
+ * `none` is a MEASURED clean window (the event-caller step's
+ * clean-count branch), `issue`/`comment` name the event-caller
+ * tracker's two filings, `cancel_clean` is reserved vocabulary (an
+ * arm that cleared the window itself, so the alarm branch never ran
+ * - nothing is wired here yet), and `unknown` is the absent
+ * binding, never `none` - the same absent-measurement polarity
+ * every action/status leg carries. Kept beside the other arm
+ * vocabularies so the CLI's validation and the tests' vocabulary
+ * assertions cannot drift apart.
+ */
+export const EVENT_CALLER_ACTION_VOCABULARY = ['none', 'issue', 'comment', 'cancel_clean', 'unknown']
+
+/**
  * The watch table for `event-caller-failure-count` (issue #26039, the
  * script half): the five event-triggered workflows that delegate
  * their ENTIRE job body to a `kubestellar/infra` reusable at a pinned
@@ -415,11 +433,14 @@ export function patrolStatus(runCount) {
  * stays a string so the literal `unknown` (a failed query) can never be
  * parsed as a clean `0` by anything reading the record numerically.
  *
- * The record carries TWO windows, because one patrol run measures two:
- * the startup_failure burst window (`list-runs`, the `status` /
- * `run_count` legs) and the run-that-never-starts window
+ * The record carries THREE windows, because one patrol run measures
+ * three: the startup_failure burst window (`list-runs`, the `status` /
+ * `run_count` legs), the run-that-never-starts window
  * (`stuck-queued-count`, the "Check for stuck queued runs" step, issue
- * #25720's wiring half #25732). The stuck legs are additive: a record
+ * #25720's wiring half #25732) and the event-caller window
+ * (`event-caller-failure-count`, the "Check for event-caller startup
+ * failures" step, issue #26039's workflow half). The stuck legs are
+ * additive: a record
  * from a caller that passes no stuck inputs (the pre-#25732 shape, and
  * any sibling port that has not wired them yet) keeps its exact
  * previous field set except `stuck_status`/`stuck_run_count`, which
@@ -431,7 +452,12 @@ export function patrolStatus(runCount) {
  * binds no stuck action cannot read as a measured did-nothing - the
  * exact ambiguity #25766 closes, the run that filed the stuck
  * tracker #25755 recording `action: "none"` because only the burst
- * arm's steps ever wrote `PATROL_ACTION`.
+ * arm's steps ever wrote `PATROL_ACTION`. The event-caller legs
+ * (issue #26039) are additive the same way: they default to
+ * `unknown`/`unknown`/`unknown`, never `clean`/`0`/`none`, so a
+ * caller that binds none of them (a by-hand run, a pre-wiring
+ * sibling port) reads as unmeasured on that arm, never measured
+ * clean.
  * @param {object} options
  * @param {'pass'|'burst'|'query_error'} options.status - from
  *        {@link patrolStatus}
@@ -454,6 +480,18 @@ export function patrolStatus(runCount) {
  *        defaults to "unknown" - the same absent-measurement polarity
  *        the other stuck legs carry, never "none", so a caller that
  *        binds no stuck action cannot read as a measured did-nothing
+ * @param {'clean'|'detected'|'query_error'|'unknown'} [options.eventCallerStatus] -
+ *        from {@link eventCallerStatus} (the event-caller step's own
+ *        window, issue #26039's workflow half); defaults to "unknown"
+ *        (no event-caller measurement in this record), never "clean"
+ * @param {string} [options.eventCallerRunCount] - the event-caller
+ *        window's `run_count` output, or the literal "unknown";
+ *        defaults to "unknown"
+ * @param {string} [options.eventCallerAction] - what the
+ *        event-caller arm's own branch did about its window (the
+ *        {@link EVENT_CALLER_ACTION_VOCABULARY} words); defaults to
+ *        "unknown" - the same absent-measurement polarity, never
+ *        "none"
  * @returns {Record<string, string|number>} the bounded record
  */
 export function buildPatrolSummaryRecord({
@@ -464,9 +502,15 @@ export function buildPatrolSummaryRecord({
   stuckStatus = 'unknown',
   stuckRunCount = 'unknown',
   stuckAction = 'unknown',
+  eventCallerStatus = 'unknown',
+  eventCallerRunCount = 'unknown',
+  eventCallerAction = 'unknown',
 } = {}) {
   return {
-    level: status === 'query_error' || stuckStatus === 'query_error' ? 'error' : 'info',
+    level:
+      status === 'query_error' || stuckStatus === 'query_error' || eventCallerStatus === 'query_error'
+        ? 'error'
+        : 'info',
     status,
     run_count: String(runCount),
     stuck_status: String(stuckStatus),
@@ -474,6 +518,9 @@ export function buildPatrolSummaryRecord({
     lookback_hours: lookbackHours,
     action,
     stuck_action: String(stuckAction),
+    event_caller_status: String(eventCallerStatus),
+    event_caller_run_count: String(eventCallerRunCount),
+    event_caller_action: String(eventCallerAction),
   }
 }
 
@@ -485,7 +532,10 @@ export function buildPatrolSummaryRecord({
  * burst window first, stuck window second — the same order the
  * workflow's steps measure them in. `stuck_action` follows `action`
  * for the same reason: each arm's action reads beside the arm's own
- * measurements, not as a second burst column.
+ * measurements, not as a second burst column. The event-caller legs
+ * (issue #26039) follow the stuck legs the same way: burst, stuck,
+ * event-caller, in the workflow's own step order, each arm's action
+ * beside that arm's own measurements.
  */
 export const PATROL_SUMMARY_ROWS = [
   ['status', 'Status'],
@@ -495,6 +545,9 @@ export const PATROL_SUMMARY_ROWS = [
   ['lookback_hours', 'Lookback (h)'],
   ['action', 'Action'],
   ['stuck_action', 'Stuck arm action'],
+  ['event_caller_status', 'Event-caller status'],
+  ['event_caller_run_count', 'Event-caller startup failures'],
+  ['event_caller_action', 'Event-caller arm action'],
 ]
 
 /**

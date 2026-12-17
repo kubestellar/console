@@ -208,6 +208,42 @@
  *                     unknown, and an unknown status keeps any
  *                     in-vocabulary action - a disagreeing pair
  *                     exits 1.
+ *   EVENT_CALLER_STATUS    - patrol-summary only: the "Check for
+ *                     event-caller startup failures" step's
+ *                     event-caller-window verdict ("clean",
+ *                     "detected", or "query_error"). Optional:
+ *                     unset means no event-caller measurement was
+ *                     bound in this run's wiring, and the record
+ *                     carries "unknown" - never "clean" - for the
+ *                     event-caller legs. A set value is validated
+ *                     against the eventCallerStatus vocabulary; a
+ *                     typo exits 1 instead of emitting a record
+ *                     nothing can interpret.
+ *   EVENT_CALLER_RUN_COUNT - patrol-summary only: the event-caller
+ *                     window's run_count output, or the literal
+ *                     "unknown" after a failed query. Must agree
+ *                     with EVENT_CALLER_STATUS (0 pairs with clean,
+ *                     a positive integer with detected, "unknown"
+ *                     with query_error); a disagreeing pair exits 1.
+ *   EVENT_CALLER_ACTION    - patrol-summary only: what the
+ *                     event-caller arm did about the event-caller
+ *                     window ("none" for a measured clean window,
+ *                     "issue" when the event-caller step's alarm
+ *                     branch filed the tracker, "comment" when it
+ *                     appended to one). Optional: unset means no
+ *                     event-caller action was bound in this run's
+ *                     wiring, and the record carries "unknown" -
+ *                     never "none", the same absent-measurement
+ *                     polarity the other arm legs carry. A set
+ *                     value is validated against the
+ *                     EVENT_CALLER_ACTION_VOCABULARY; a typo exits
+ *                     1. Must agree with EVENT_CALLER_STATUS: a
+ *                     detected window requires a filing action
+ *                     (never none), a clean window only reaches the
+ *                     arm that filed nothing (none or unknown), a
+ *                     query_error requires the literal unknown, and
+ *                     an unknown status keeps any in-vocabulary
+ *                     action - a disagreeing pair exits 1.
  *   SEARCH_TITLE    - select-tracker only: the exact issue title to
  *                     dedup against (required; exported so the --jq
  *                     filter reads it via env.SEARCH_TITLE, the same

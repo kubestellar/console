@@ -727,7 +727,9 @@ test('CLI patrol-summary: pass and burst exit 0, query_error exits 1 after emitt
   // (status, count, action - the action leg is issue #25766's, which
   // this branch's builder places after `action`, each arm's action
   // beside the arm's own measurements in the step-summary table)
-  assert.match(ok.out, /PATROL_SUMMARY: \{"level":"info","status":"pass","run_count":"0","stuck_status":"unknown","stuck_run_count":"unknown","lookback_hours":26,"action":"unknown","stuck_action":"unknown"\}/)
+  // and the three event-caller legs (issue #26039's workflow half,
+  // the same shape one window over)
+  assert.match(ok.out, /PATROL_SUMMARY: \{"level":"info","status":"pass","run_count":"0","stuck_status":"unknown","stuck_run_count":"unknown","lookback_hours":26,"action":"unknown","stuck_action":"unknown","event_caller_status":"unknown","event_caller_run_count":"unknown","event_caller_action":"unknown"\}/)
 
   const burst = runCli(['patrol-summary'], {
     REPOSITORY: 'kubestellar/console',

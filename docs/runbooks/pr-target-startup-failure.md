@@ -687,14 +687,17 @@ the lib and pinned both directions by the drift suite: a deleted
 workflow file leaves a stale entry (fails), and a sixth
 event-triggered infra caller lands un-enumerated (fails).
 
-**No workflow invokes the event-caller mode yet** — the workflow half
-(one "Check for event-caller startup failures" step in
-`startup-failure-patrol.yml` reading the count, filing on a detected
-window with the same dedup/alarm shape the stuck step carries, and
-the `EVENT_CALLER_*` legs in the `patrol-summary` record) waits on a
-workflows-capable lane, because this repository's patrol wiring lives
-in `.github/workflows/`. Until it lands, the by-hand backstop is the
-verbatim command:
+**The workflow half is wired** — `startup-failure-patrol.yml` carries
+a "Check for event-caller startup failures" step (issue #26039) that
+reads the count, dedups against the stable title `Workflow failure:
+event-triggered workflow failing at startup` (the same
+select-tracker shape the stuck step carries), files or comments on a
+detected window, and exits 1 so the patrol run reds; the
+`patrol-summary` record carries the window's
+`event_caller_status`/`event_caller_run_count`/`event_caller_action`
+legs with the same absent-measurement polarity the stuck legs carry
+(unknown, never clean/0/none). The by-hand form stays as the
+backstop for a responder who wants the count between patrol slots:
 
 ```bash
 REPOSITORY=kubestellar/console node scripts/startup-failure-patrol.mjs event-caller-failure-count

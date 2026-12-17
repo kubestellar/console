@@ -300,6 +300,9 @@ test('buildPatrolSummaryRecord: bounded keys, run_count stays a string', () => {
     lookback_hours: 26,
     action: 'comment',
     stuck_action: 'unknown',
+    event_caller_status: 'unknown',
+    event_caller_run_count: 'unknown',
+    event_caller_action: 'unknown',
   })
   const e = buildPatrolSummaryRecord({ status: 'query_error', runCount: 'unknown' })
   assert.equal(e.level, 'error')
@@ -307,6 +310,9 @@ test('buildPatrolSummaryRecord: bounded keys, run_count stays a string', () => {
   // the stuck legs carry the same absent-measurement polarity
   assert.equal(e.stuck_status, 'unknown')
   assert.equal(e.stuck_run_count, 'unknown')
+  // and the event-caller legs (issue #26039) carry it too
+  assert.equal(e.event_caller_status, 'unknown')
+  assert.equal(e.event_caller_run_count, 'unknown')
 })
 
 // ── 12. stuck-queued leg of the patrol record (the #25720 wiring half's
@@ -413,6 +419,73 @@ test('buildPatrolSummaryRecord: a query_error stuck leg raises the record level'
   assert.equal(s.level, 'info')
 })
 
+test('buildPatrolSummaryRecord: the event-caller legs ride the record and default to unknown, never clean (issue #26039)', () => {
+  // A patrol run measures three windows once the event-caller step is
+  // wired: burst, stuck, event-caller (issue #26039's workflow half).
+  // The legs are additive the way the stuck legs were: a caller that
+  // binds none of them keeps its exact previous field set except the
+  // three event-caller legs, which default to the literal unknown -
+  // never clean/0/none - so an absent measurement cannot read as a
+  // measured clean window on that arm.
+  const r = buildPatrolSummaryRecord({ status: 'pass', runCount: '0' })
+  assert.equal(r.event_caller_status, 'unknown')
+  assert.equal(r.event_caller_run_count, 'unknown')
+  assert.equal(r.event_caller_action, 'unknown')
+  const measured = buildPatrolSummaryRecord({
+    status: 'pass',
+    runCount: '0',
+    eventCallerStatus: 'detected',
+    eventCallerRunCount: '7',
+    eventCallerAction: 'issue',
+  })
+  assert.equal(measured.event_caller_status, 'detected')
+  assert.equal(measured.event_caller_run_count, '7')
+  assert.equal(measured.event_caller_action, 'issue')
+  // the burst and stuck legs stay unchanged (additive, not a rename)
+  assert.equal(measured.status, 'pass')
+  assert.equal(measured.stuck_status, 'unknown')
+})
+
+test('buildPatrolSummaryRecord: a query_error event-caller leg raises the record level; a detection stays info (issue #26039)', () => {
+  // The same level rule one window over: the record's own level line
+  // is where a grep-able "error" appears for a dead event-caller
+  // query, and a detection is an incident marker, not a patrol
+  // failure.
+  const r = buildPatrolSummaryRecord({
+    status: 'pass',
+    runCount: '0',
+    eventCallerStatus: 'query_error',
+    eventCallerRunCount: 'unknown',
+  })
+  assert.equal(r.level, 'error')
+  const s = buildPatrolSummaryRecord({
+    status: 'pass',
+    runCount: '0',
+    eventCallerStatus: 'detected',
+    eventCallerRunCount: '7',
+    eventCallerAction: 'issue',
+  })
+  assert.equal(s.level, 'info')
+})
+
+test('buildPatrolSummaryRecord: an event-caller arm that filed records its own action, not the burst none (issue #26039)', () => {
+  // The #25766 shape one window over: only the burst arm's steps
+  // write PATROL_ACTION, so the event-caller arm's filing needs its
+  // own action leg or the run reads as idle in the one grep-able
+  // outcome line.
+  const r = buildPatrolSummaryRecord({
+    status: 'pass',
+    runCount: '0',
+    action: 'none',
+    eventCallerStatus: 'detected',
+    eventCallerRunCount: '7',
+    eventCallerAction: 'comment',
+  })
+  assert.equal(r.event_caller_action, 'comment')
+  // the burst leg stays the burst arm's own word (additive, not a rename)
+  assert.equal(r.action, 'none')
+})
+
 test('PATROL_SUMMARY_ROWS renders the stuck legs beside the burst legs', () => {
   // The rows list is what the $GITHUB_STEP_SUMMARY table renders; a
   // record field without a row is invisible in the summary tab (the
@@ -425,6 +498,19 @@ test('PATROL_SUMMARY_ROWS renders the stuck legs beside the burst legs', () => {
   assert.ok(keys.indexOf('stuck_status') > keys.indexOf('status'))
   // and each arm's action reads beside that arm's own measurements
   assert.ok(keys.indexOf('stuck_action') > keys.indexOf('action'))
+})
+
+test('PATROL_SUMMARY_ROWS renders the event-caller legs after the stuck legs (issue #26039)', () => {
+  // The same visibility rule one window over: the event-caller legs
+  // need rows or a detected window is invisible in the summary tab,
+  // and they follow the stuck legs so the table reads burst, stuck,
+  // event-caller - the workflow's own step order.
+  const keys = PATROL_SUMMARY_ROWS.map(([key]) => key)
+  assert.ok(keys.includes('event_caller_status'), 'event_caller_status has no summary-table row')
+  assert.ok(keys.includes('event_caller_run_count'), 'event_caller_run_count has no summary-table row')
+  assert.ok(keys.includes('event_caller_action'), 'event_caller_action has no summary-table row')
+  assert.ok(keys.indexOf('event_caller_status') > keys.indexOf('stuck_status'))
+  assert.ok(keys.indexOf('event_caller_action') > keys.indexOf('stuck_action'))
 })
 
 // ── 12b. the stuck arm's action leg (issue #25766: a run whose stuck
@@ -680,6 +766,7 @@ test('every select-tracker invocation in this workflow sits in a step whose env:
     const STABLE_TRACKER_TITLES = [
       'Workflow failure: pull_request_target startup_failure burst',
       'Workflow failure: run stuck in queued and never started',
+      'Workflow failure: event-triggered workflow failing at startup',
     ]
     assert.ok(
       envBlock.some((l) =>
