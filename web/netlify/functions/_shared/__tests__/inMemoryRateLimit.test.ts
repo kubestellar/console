@@ -151,6 +151,28 @@ describe("inMemoryRateLimit", () => {
       expect(rateLimitMap.get("user1")?.count).toBe(MAX_REQUESTS);
     });
 
+    it("should not increment an allowed subject when consume is false", () => {
+      checkInMemoryRateLimit("user1", rateLimitMap, MAX_REQUESTS, WINDOW_MS);
+      expect(rateLimitMap.get("user1")?.count).toBe(1);
+
+      const result = checkInMemoryRateLimit("user1", rateLimitMap, MAX_REQUESTS, WINDOW_MS, {
+        consume: false,
+      });
+      expect(result.allowed).toBe(true);
+      expect(rateLimitMap.get("user1")?.count).toBe(1);
+    });
+
+    it("should not re-create an entry on window expiry when consume is false", () => {
+      checkInMemoryRateLimit("user1", rateLimitMap, MAX_REQUESTS, WINDOW_MS);
+      vi.advanceTimersByTime(WINDOW_MS + 1);
+
+      const result = checkInMemoryRateLimit("user1", rateLimitMap, MAX_REQUESTS, WINDOW_MS, {
+        consume: false,
+      });
+      expect(result.allowed).toBe(true);
+      expect(rateLimitMap.has("user1")).toBe(false);
+    });
+
     it("should prune expired entries when map exceeds 1000 subjects", () => {
       const now = Date.now();
       vi.setSystemTime(now);

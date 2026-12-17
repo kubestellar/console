@@ -32,11 +32,12 @@
  * ## History
  *
  * First introduced inline in `src/lib/__tests__/safeLazy.test.ts` (PR #22024,
- * fixing #22004). Rediscovered independently in
- * `netlify/functions/__tests__/fetch-with-retry.test.ts` (PR #22320) — the
- * second rediscovery motivated extracting it into this shared helper so new
- * fake-timer tests can import it directly instead of re-implementing the
- * `.catch(() => {})` guard. See #22327.
+ * fixing #22004). Rediscovered independently in the outer-tree netlify
+ * `fetch-with-retry` suite (PR #22320; that copy has since been consolidated
+ * into the co-located `netlify/functions/_shared/__tests__/fetchWithRetry.test.ts`
+ * per #26024) — the second rediscovery motivated extracting it into this
+ * shared helper so new fake-timer tests can import it directly instead of
+ * re-implementing the `.catch(() => {})` guard. See #22327.
  */
 export function expectEventualRejection<T>(promise: Promise<T>): Promise<T> {
   promise.catch(() => {

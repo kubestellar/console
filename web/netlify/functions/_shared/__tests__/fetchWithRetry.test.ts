@@ -195,6 +195,25 @@ describe("fetchWithRetry", () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
+  it("should default to 3 retries when maxRetries is omitted", async () => {
+    vi.useFakeTimers();
+    const error500 = new Response("server error", { status: 500 });
+    const mockFetch = vi.fn().mockResolvedValue(error500);
+    global.fetch = mockFetch;
+
+    const fetchPromise = fetchWithRetry("http://example.com", {
+      initialDelayMs: 100,
+    });
+
+    // 1 initial call + 3 retries (the module default) = 4 calls
+    await vi.runAllTimersAsync();
+    await fetchPromise;
+
+    expect(mockFetch).toHaveBeenCalledTimes(4);
+
+    vi.useRealTimers();
+  });
+
   it("should retry exactly maxRetries times", async () => {
     const error503 = new Response("service unavailable", { status: 503 });
     const mockFetch = vi.fn().mockResolvedValue(error503);

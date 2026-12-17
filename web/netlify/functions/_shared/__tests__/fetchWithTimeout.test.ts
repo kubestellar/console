@@ -115,6 +115,18 @@ describe("fetchWithTimeout", () => {
     expect(result.status).toBe(200);
   });
 
+  it("should not forward timeoutMs to fetch", async () => {
+    const mockFetch = vi.fn().mockResolvedValueOnce(new Response("success", { status: 200 }));
+    vi.stubGlobal("fetch", mockFetch);
+
+    await fetchWithTimeout("http://example.com", { timeoutMs: 2000 });
+
+    // timeoutMs is a fetchWithTimeout option, not a RequestInit member:
+    // it must be destructured out before the fetch call, not passed through
+    const callArgs = mockFetch.mock.calls[0];
+    expect(callArgs[1]).not.toHaveProperty("timeoutMs");
+  });
+
   it("should preserve existing signal if provided", async () => {
     const controller = new AbortController();
     const mockFetch = vi.fn((url, options) => {
