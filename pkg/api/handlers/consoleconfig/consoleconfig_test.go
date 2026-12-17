@@ -62,6 +62,7 @@ func serveGet(t *testing.T, handlers *ConsoleConfigHandlers) (*http.Response, ap
 	app.Get("/api/console-configuration", handlers.GetConsoleConfiguration)
 	req, err := http.NewRequest(http.MethodGet, "/api/console-configuration", nil)
 	require.NoError(t, err)
+	req.Host = "localhost"
 	resp, err := app.Test(req, fiberTestTimeout)
 	require.NoError(t, err)
 	body, err := io.ReadAll(resp.Body)
