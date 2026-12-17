@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
-import { XCircle, ChevronRight, ExternalLink, AlertCircle, Play, Loader2 } from 'lucide-react'
+import { XCircle, ChevronRight, ExternalLink, AlertCircle, Play, Loader2, Sparkles } from 'lucide-react'
 import { ClusterBadge } from '../ui/ClusterBadge'
 import { useDrillDownActions } from '../../hooks/useDrillDown'
 import { Skeleton } from '../ui/Skeleton'
@@ -17,6 +17,13 @@ import {
 import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
 import { useToast } from '../ui/Toast'
 import { useTranslation } from 'react-i18next'
+import { useMissions } from '../../hooks/useMissions'
+import {
+  controllerHealthPrompt,
+  blockedReconciliationPrompt,
+  GITOPS_MISSION_TITLES,
+} from '../../lib/gitops/missionPrompts'
+import { emitGitOpsMissionLaunched } from '../../lib/analytics'
 import {
   SORT_OPTIONS_KEYS,
   syncStatusConfig,
@@ -37,7 +44,49 @@ function ArgoCDApplicationsInternal({ config }: ArgoCDApplicationsProps) {
     isDemoData } = useArgoCDApplications()
   const { drillToArgoApp } = useDrillDownActions()
   const { triggerSync, isSyncing, lastResult } = useArgoCDTriggerSync()
+  const { startMission } = useMissions()
   const [activeSyncTarget, setActiveSyncTarget] = useState<{ key: string; name: string; namespace: string } | null>(null)
+
+  /** Launch the guided mission matching the Application's failure family
+   *  (GitOps RFC Track 3, issue #25987): a Degraded/Missing app is a
+   *  controller-health mission on the app's own state; an OutOfSync app
+   *  that is otherwise healthy is a blocked-reconciliation mission on
+   *  its sync loop. Read-only diagnosis either way. */
+  function launchGuidedMission(app: ArgoApplication) {
+    const isHealthFailure = app.healthStatus !== 'Healthy' && app.healthStatus !== 'Progressing'
+    const isSyncBlocked = app.syncStatus === 'OutOfSync' || app.syncStatus === 'Unknown'
+    const ctx = {
+      kind: 'Application',
+      name: app.name,
+      namespace: app.namespace,
+      cluster: app.cluster,
+      statusDetail: isHealthFailure
+        ? `health ${app.healthStatus}`
+        : `sync ${app.syncStatus}`,
+      sourceRef: app.source.repoURL,
+    }
+    if (isHealthFailure) {
+      emitGitOpsMissionLaunched('Application', 'controller-health')
+      startMission({
+        title: GITOPS_MISSION_TITLES.controllerHealth,
+        description: `Diagnose the degraded Argo CD Application ${app.name} in ${app.namespace}`,
+        type: 'troubleshoot',
+        cluster: app.cluster,
+        initialPrompt: controllerHealthPrompt(ctx),
+        context: { gitopsFamily: 'controller-health', ...ctx },
+      })
+    } else if (isSyncBlocked) {
+      emitGitOpsMissionLaunched('Application', 'blocked-reconciliation')
+      startMission({
+        title: GITOPS_MISSION_TITLES.blockedReconciliation,
+        description: `Diagnose the blocked sync of the Argo CD Application ${app.name} in ${app.namespace}`,
+        type: 'troubleshoot',
+        cluster: app.cluster,
+        initialPrompt: blockedReconciliationPrompt({ ...ctx, revision: app.source.targetRevision }),
+        context: { gitopsFamily: 'blocked-reconciliation', ...ctx },
+      })
+    }
+  }
 
   useEffect(() => {
     if (isSyncing || !lastResult || !activeSyncTarget) return
@@ -338,6 +387,21 @@ function ArgoCDApplicationsInternal({ config }: ArgoCDApplicationsProps) {
                     <HealthIcon className={`w-4 h-4 ${healthConfig.color}`} aria-label={app.healthStatus} />
                   </div>
                   <div className="flex items-center gap-2">
+                    {(app.healthStatus !== 'Healthy' || app.syncStatus !== 'Synced') && (
+                      <Button
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          launchGuidedMission(app)
+                        }}
+                        className="bg-primary/15 px-2 py-0.5 text-primary hover:bg-primary/30"
+                        title={t('argoCDApplications.guidedMissionTitle')}
+                        aria-label={t('argoCDApplications.guidedMissionAria', { name: app.name })}
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        {t('argoCDApplications.guidedMission')}
+                      </Button>
+                    )}
                     {app.syncStatus === 'OutOfSync' && (
                       <Button
                         size="sm"

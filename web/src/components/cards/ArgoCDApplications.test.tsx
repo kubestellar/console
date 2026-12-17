@@ -55,6 +55,18 @@ vi.mock('../../hooks/useDrillDown', () => ({
   useDrillDownActions: () => ({ drillToArgoApp: mockDrillToArgoApp }),
 }))
 
+// useMissions — guided missions (GitOps RFC Track 3, issue #25987)
+const mockStartMission = vi.fn()
+vi.mock('../../hooks/useMissions', () => ({
+  useMissions: () => ({ startMission: mockStartMission }),
+}))
+
+// GitOps guided-mission analytics
+const emitGitOpsMissionLaunchedMock = vi.hoisted(() => vi.fn())
+vi.mock('../../lib/analytics', () => ({
+  emitGitOpsMissionLaunched: emitGitOpsMissionLaunchedMock,
+}))
+
 // Toasts
 const mockShowToast = vi.fn()
 vi.mock('../ui/Toast', () => ({
@@ -677,6 +689,87 @@ describe('ArgoCDApplications', () => {
       render(<ArgoCDApplications />)
 
       expect(screen.getByTestId('status-badge')).toHaveTextContent('2 apps')
+    })
+  })
+
+  // ---- Guided missions (GitOps RFC Track 3, issue #25987) ----
+
+  describe('guided missions', () => {
+    it('shows a guided-mission button only for degraded or out-of-sync apps', () => {
+      const apps: ArgoApplication[] = [
+        makeMockApp({ name: 'healthy-app', syncStatus: 'Synced', healthStatus: 'Healthy' }),
+        makeMockApp({ name: 'degraded-app', syncStatus: 'Synced', healthStatus: 'Degraded' }),
+        makeMockApp({ name: 'outofsync-app', syncStatus: 'OutOfSync', healthStatus: 'Healthy' }),
+      ]
+      setupMocks({ isDemoData: false, applications: apps, cardDataItems: apps })
+      render(<ArgoCDApplications />)
+
+      const buttons = screen.getAllByText('guidedMission')
+      expect(buttons).toHaveLength(2)
+    })
+
+    it('launches a controller-health mission from a Degraded app row', async () => {
+      const apps: ArgoApplication[] = [
+        makeMockApp({ name: 'degraded-app', syncStatus: 'Synced', healthStatus: 'Degraded' }),
+      ]
+      setupMocks({ isDemoData: false, applications: apps, cardDataItems: apps })
+      render(<ArgoCDApplications />)
+
+      await userEvent.click(screen.getByTitle('guidedMissionTitle'))
+
+      expect(mockStartMission).toHaveBeenCalledTimes(1)
+      const params = mockStartMission.mock.calls[0][0]
+      expect(params.title).toBe('GitOps controller health')
+      expect(params.type).toBe('troubleshoot')
+      expect(params.cluster).toBe('prod-cluster')
+      expect(params.initialPrompt).toContain('degraded')
+      expect(params.initialPrompt).toContain('health Degraded')
+      expect(params.initialPrompt).toContain('Do not change any cluster state')
+      expect(params.context.gitopsFamily).toBe('controller-health')
+      expect(emitGitOpsMissionLaunchedMock).toHaveBeenCalledWith('Application', 'controller-health')
+    })
+
+    it('launches a blocked-reconciliation mission from an OutOfSync healthy app row', async () => {
+      const apps: ArgoApplication[] = [
+        makeMockApp({ name: 'stale-app', syncStatus: 'OutOfSync', healthStatus: 'Healthy' }),
+      ]
+      setupMocks({ isDemoData: false, applications: apps, cardDataItems: apps })
+      render(<ArgoCDApplications />)
+
+      await userEvent.click(screen.getByTitle('guidedMissionTitle'))
+
+      expect(mockStartMission).toHaveBeenCalledTimes(1)
+      const params = mockStartMission.mock.calls[0][0]
+      expect(params.title).toBe('GitOps blocked reconciliation')
+      expect(params.initialPrompt).toContain('blocked reconciliation')
+      expect(params.initialPrompt).toContain('sync OutOfSync')
+      expect(params.initialPrompt).toContain('https://github.com/example-org/my-app')
+      expect(params.context.gitopsFamily).toBe('blocked-reconciliation')
+      expect(emitGitOpsMissionLaunchedMock).toHaveBeenCalledWith('Application', 'blocked-reconciliation')
+    })
+
+    it('renders no guided-mission button when all apps are synced and healthy', () => {
+      const apps: ArgoApplication[] = [
+        makeMockApp({ name: 'healthy-app', syncStatus: 'Synced', healthStatus: 'Healthy' }),
+      ]
+      setupMocks({ isDemoData: false, applications: apps, cardDataItems: apps })
+      render(<ArgoCDApplications />)
+
+      expect(screen.queryByText('guidedMission')).toBeNull()
+      expect(mockStartMission).not.toHaveBeenCalled()
+    })
+
+    it('does not launch a mission when clicking the row itself (drill still fires)', async () => {
+      const apps: ArgoApplication[] = [
+        makeMockApp({ name: 'degraded-app', syncStatus: 'Synced', healthStatus: 'Degraded' }),
+      ]
+      setupMocks({ isDemoData: false, applications: apps, cardDataItems: apps })
+      render(<ArgoCDApplications />)
+
+      await userEvent.click(screen.getByText('degraded-app'))
+
+      expect(mockStartMission).not.toHaveBeenCalled()
+      expect(mockDrillToArgoApp).toHaveBeenCalled()
     })
   })
 })

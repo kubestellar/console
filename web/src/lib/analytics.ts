@@ -355,6 +355,9 @@ export {
   emitACMMScanned,
   emitACMMMissionLaunched,
   emitACMMLevelMissionLaunched,
+
+  // GitOps guided missions (RFC Track 3, issue #25987)
+  emitGitOpsMissionLaunched,
 } from './analytics-events'
 
 // ── Types (for consumers who need them) ───────────────────────────
