@@ -68,6 +68,32 @@ describe('getStatusSeverity', () => {
     expect(getStatusSeverity('SomethingWeird')).toBe('neutral')
   })
 
+  it.each([
+    ['NotReady', 'error'],
+    ['Not Ready', 'error'],
+    ['not-ready', 'error'],
+    ['not_ready', 'error'],
+    ['unready', 'error'],
+    ['Not Available', 'error'],
+    ['Non-Compliant', 'error'],
+    ['not running', 'warning'],
+    ['Unbound', 'warning'],
+    ['not-bound', 'warning'],
+    ['Incomplete', 'warning'],
+    ['Unresolved', 'warning'],
+    ['Inactive', 'neutral'],
+    ['NotInstalled', 'neutral'],
+    ['not-installed', 'neutral'],
+    ['Uninstalled', 'neutral'],
+  ])('does not treat the negated status %s as success', (status, severity) => {
+    expect(getStatusSeverity(status)).toBe(severity)
+  })
+
+  it('still detects success when the status only has other words around it', () => {
+    expect(getStatusSeverity('Ready,SchedulingDisabled')).toBe('success')
+    expect(getStatusSeverity('interactive')).toBe('success')
+  })
+
   it('is case insensitive', () => {
     expect(getStatusSeverity('RUNNING')).toBe('success')
     expect(getStatusSeverity('failed')).toBe('error')
