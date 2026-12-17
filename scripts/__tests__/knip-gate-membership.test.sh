@@ -128,9 +128,22 @@ need_globs = [
     'netlify/functions/**/*.{ts,tsx}',
     'netlify/edge-functions/**/*.{ts,tsx}',
     'scripts/**/*.{mjs,ts}',
+    # #26022: the 60 .mts function entrypoints are project files too
+    # (micromatch does not match .mts under *.ts; without this glob the
+    # netlify production graph is unreachable from any entry)
+    'netlify/functions/**/*.mts',
 ]
 for g in need_globs:
     if g not in project: problems.append(f"missing project glob {g}")
+# #26022: the entry list must resolve the netlify production graph and
+# must not carry the never-matching netlify.toml row (it sits at the
+# repository root while knip runs from web/, so it matched nothing and
+# knip printed a standing configuration hint about it on every run)
+entry = cfg.get('entry', [])
+if 'netlify/functions/*.mts' not in entry:
+    problems.append("missing entry netlify/functions/*.mts")
+if 'netlify.toml' in entry:
+    problems.append("stale entry netlify.toml (never matched from web/ root)")
 # test trees out of scope
 ig = cfg.get('ignore', [])
 for g in ('**/*.test.*', '**/__tests__/**', 'e2e/**'):
