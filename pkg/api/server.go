@@ -21,6 +21,7 @@ import (
 	"github.com/kubestellar/console/pkg/api/middleware"
 	"github.com/kubestellar/console/pkg/api/tracing"
 	"github.com/kubestellar/console/pkg/api/transport"
+	"github.com/kubestellar/console/pkg/consoleconfig"
 	"github.com/kubestellar/console/pkg/k8s"
 	"github.com/kubestellar/console/pkg/mcp"
 	"github.com/kubestellar/console/pkg/models"
@@ -56,6 +57,10 @@ type Server struct {
 	background          *backgroundServices
 	quantumCache        *quantumWorkloadCache
 	tracingShutdown     tracing.Shutdown
+	// consoleConfigStore holds the ConsoleConfiguration cluster defaults
+	// (GitOps RFC Track 2, #25377). Always non-nil so the read surface can
+	// serve "no active declaration" even without a cluster.
+	consoleConfigStore *consoleconfig.SnapshotStore
 	// timeline is the ops event-journal handler, retained so the stellar
 	// route setup (which runs later) can wire its collector into Stellar's
 	// event pipeline (#25490).
@@ -265,6 +270,7 @@ func NewServer(cfg Config) (*Server, error) {
 		background:          newBackgroundServices(),
 		quantumCache:        newQuantumWorkloadCache(),
 		tracingShutdown:     tracingShutdown,
+		consoleConfigStore:  consoleconfig.NewSnapshotStore(),
 	}
 
 	// Enable SQLite persistence for audit entries (#8670 Phase 3).
@@ -279,6 +285,16 @@ func NewServer(cfg Config) (*Server, error) {
 		server.background.gpuUtilWorker.Start()
 	} else {
 		slog.Info("[Server] GPU utilization worker skipped — no Kubernetes client available")
+	}
+	// Start the ConsoleConfiguration reconciler (GitOps RFC Track 2, #25377).
+	// It only watches and writes status; declarations are authored by GitOps
+	// tooling, not the Console. The nil guard matters: a typed-nil
+	// *k8s.MultiClusterClient would pass the interface nil check and panic in
+	// IsInCluster.
+	if k8sClient != nil {
+		server.background.consoleConfigController = server.startConsoleConfigurationController(k8sClient)
+	} else {
+		slog.Info("[Server] ConsoleConfiguration controller skipped — no Kubernetes client available")
 	}
 	server.startKBGapsSweeper(db)
 
