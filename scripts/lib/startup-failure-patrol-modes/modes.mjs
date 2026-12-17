@@ -34,6 +34,10 @@ export const PATROL_MODES = Object.freeze([
   'stuck-queued-count',
   'stuck-queued-cancel',
   'stuck-queued-residue-count',
+  // burst family: the event-triggered reusable-caller count (issue
+  // #26039's script half; queries status=startup_failure, the burst
+  // family's own status, one name filter over)
+  'event-caller-failure-count',
 ])
 
 /**

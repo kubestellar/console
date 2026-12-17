@@ -1372,10 +1372,10 @@ test('the mode list exists exactly once: PATROL_MODES backs the dispatch table a
   const { PATROL_MODES, patrolModesList } = await import(
     '../lib/startup-failure-patrol-modes/modes.mjs'
   )
-  assert.ok(Array.isArray(PATROL_MODES) && PATROL_MODES.length === 8)
+  assert.ok(Array.isArray(PATROL_MODES) && PATROL_MODES.length === 9)
   assert.equal(
     patrolModesList(),
-    'list-runs|patrol-body|clean-window-body|patrol-summary|select-tracker|stuck-queued-count|stuck-queued-cancel|stuck-queued-residue-count',
+    'list-runs|patrol-body|clean-window-body|patrol-summary|select-tracker|stuck-queued-count|stuck-queued-cancel|stuck-queued-residue-count|event-caller-failure-count',
     'the render order is the historical diagnostic order',
   )
   // The entry is a dispatch table over exactly that set.
@@ -1423,7 +1423,7 @@ test('the entry is a dispatch table over mode-family modules, not a switch (issu
   assert.ok(!/switch \(mode\)/.test(entry), 'the entry must stay a dispatch table; a switch is the hotspot shape regrowing')
   const modesDir = join(REPO_ROOT, 'scripts', 'lib', 'startup-failure-patrol-modes')
   const families = {
-    'burst.mjs': ['runListRuns', 'runPatrolBody', 'runCleanWindowBody', 'runPatrolSummary'],
+    'burst.mjs': ['runListRuns', 'runPatrolBody', 'runCleanWindowBody', 'runPatrolSummary', 'runEventCallerFailureCount'],
     'dedup.mjs': ['runSelectTracker'],
     'stuck.mjs': ['runStuckQueuedCount', 'runStuckQueuedCancel', 'runStuckQueuedResidueCount'],
   }

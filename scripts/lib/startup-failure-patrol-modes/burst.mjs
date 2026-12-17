@@ -31,6 +31,11 @@ import {
   buildPatrolSummaryRecord,
   patrolStatus,
   stuckQueuedStatus,
+  eventCallerStatus,
+  buildEventCallerFailureUrl,
+  buildEventCallerJq,
+  EVENT_CALLER_WATCH_NAMES,
+  EVENT_CALLER_MAX_PAGES,
   hasMorePages,
   pageRunCount,
   pageWindowTotal,
@@ -52,6 +57,7 @@ import { readFileSyncUtf8 } from './stdio.mjs'
 import {
   requireEnv,
   lookbackHours,
+  eventCallerWindowHours,
   envNow,
   policyCutoffMs,
 } from './env.mjs'
@@ -522,3 +528,124 @@ if (env.GITHUB_STEP_SUMMARY) {
 if (status !== 'pass' && status !== 'burst') return 1
 if (stuckStatus === 'query_error') return 1
 return 0}
+
+/**
+ * Fetches one page of the `event-caller-failure-count` walk: the
+ * repository-wide startup_failure runs page with the watch-table name
+ * filter projected server-side (the same execFileSync shape fetchPage
+ * uses for the burst walk, one --jq program over).
+ * @param {string} ghBin
+ * @param {string} repository
+ * @param {string} sinceIso - the window's lower bound
+ * @param {string} untilIso - the window's upper bound (the walk's
+ *   own NOW floored to the second; an open-ended page would serve
+ *   the repository's newest matching runs, not the window's)
+ * @param {number} page - 1-based page number
+ * @returns {string} the projected page (markers + watched-name ids)
+ */
+function fetchEventCallerPage(ghBin, repository, sinceIso, untilIso, page) {
+  const url = buildEventCallerFailureUrl(repository, sinceIso, page, untilIso)
+  return execFileSync(
+    ghBin,
+    ['api', url, '--jq', buildEventCallerJq(EVENT_CALLER_WATCH_NAMES)],
+    {
+      encoding: 'utf8',
+      maxBuffer: MAX_BUFFER_BYTES,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    },
+  )
+}
+
+/**
+ * The `event-caller-failure-count` mode handler (issue #26039's
+ * script half): counts the watch table's five event-triggered
+ * reusable-caller workflows' runs that concluded `startup_failure`
+ * in the EVENT_CALLER_WINDOW_HOURS window (default 26).
+ *
+ * The walk: pages of PER_PAGE raw runs, continuing while a page is
+ * full on its RAW count (pageRunCount, before the name filter — a
+ * full mixed page is the expected incident shape, the June 2026
+ * window interleaved Label Helper with Greetings runs), stopping on
+ * the first partial page, and failing LOUDLY on a page-cap-exhausted
+ * walk (a truncated window must never read as a clean one — the
+ * #25472 class's contract, the same rule the burst walk's walkPages
+ * carries; no slice walk here because the mode's output is a count,
+ * and the count a capped walk would emit is exactly the false
+ * all-clear the cap arm forbids).
+ *
+ * Output and exit contract mirror stuck-queued-count: prints
+ * `run_count=<N>` (the summed watched-name id lines) and
+ * `status=<clean|detected|query_error>` back to back, exits 0 on a
+ * successful walk whether N is zero or non-zero (a non-zero count is
+ * the DETECTED state — the alarm branch, filing the tracker and
+ * redding the caller, belongs to the caller), and exits 1 on a failed
+ * or unparsable query or a malformed EVENT_CALLER_WINDOW_HOURS with
+ * NO count line, so a dead query can never read as a clean window.
+ * @param {string} mode
+ * @param {object} env
+ * @param {object} stdout
+ * @returns {number}
+ */
+export function runEventCallerFailureCount(mode, env, stdout) {
+  const repository = requireEnv('REPOSITORY', env)
+  const ghBin = env.GH || 'gh'
+  const windowHours = eventCallerWindowHours(env)
+  const now = envNow(env)
+  const sinceIso = lookbackCutoff(windowHours, now)
+  // The upper bound is the walk's own clock, floored to the second
+  // (the burst walk's fetchWholeWindowPage bound, verbatim): an
+  // open-ended `..*` page serves the repository's NEWEST matching
+  // runs - with 2500+ startup_failure runs on record, a historical
+  // by-hand run (NOW set to a past instant) would page through every
+  // newer run first and never reach its own window (measured live:
+  // the open-ended June query served Dec-9 runs on page 1).
+  const untilIso = new Date(Math.floor(now.getTime() / 1000) * 1000)
+    .toISOString()
+    .replace(/\.\d{3}Z$/, 'Z')
+  let runCount = 0
+  for (let page = 1; page <= EVENT_CALLER_MAX_PAGES; page++) {
+    let pageOutput
+    try {
+      pageOutput = fetchEventCallerPage(ghBin, repository, sinceIso, untilIso, page)
+    } catch (err) {
+      process.stderr.write(
+        `startup-failure-patrol.mjs: event-caller-failure-count: gh api failed for repo=${repository} page=${page} window=${sinceIso}..${untilIso}: ${err.message}\n`,
+      )
+      process.exit(1)
+    }
+    // The id lines are every non-marker, non-empty line of the
+    // projected page. An id that is not a number is an unparsable
+    // page (stub drift or a corrupt response), never a silent
+    // undercount: fail loudly with the page named.
+    const ids = pageOutput
+      .split('\n')
+      .filter((line) => line !== '' && !line.startsWith('#'))
+    for (const id of ids) {
+      if (!/^\d+$/.test(id)) {
+        process.stderr.write(
+          `startup-failure-patrol.mjs: event-caller-failure-count: unparsable run id '${id}' for repo=${repository} page=${page}\n`,
+        )
+        process.exit(1)
+      }
+    }
+    runCount += ids.length
+    const rawCount = pageRunCount(pageOutput)
+    if (!hasMorePages(rawCount)) break
+    if (page === EVENT_CALLER_MAX_PAGES) {
+      // Cap-exhausted walk: fatal, with the numbers the contract
+      // names. The watched-name count so far is deliberately NOT
+      // printed as run_count (the alarm contract reads run_count as
+      // a measured window; a capped one is a truncated measurement).
+      process.stderr.write(
+        `startup-failure-patrol.mjs: event-caller-failure-count: page cap exhausted for repo=${repository} window=${sinceIso}..${untilIso}: fetched ${page} full pages (${page * PER_PAGE} raw runs) without a partial page; raise EVENT_CALLER_MAX_PAGES (currently ${EVENT_CALLER_MAX_PAGES} pages x ${PER_PAGE} runs) so the mode reports the whole window - a truncated window must never read as a clean one (#25472's contract)\n`,
+      )
+      process.exit(1)
+    }
+  }
+  // A non-zero count is the DETECTED state and still exits 0: the
+  // alarm branch (filing the event-caller tracker, exiting 1 to red
+  // the caller) belongs to the caller, the same polarity
+  // stuck-queued-count carries for its window.
+  stdout.write(`run_count=${runCount}\n`)
+  stdout.write(`status=${eventCallerStatus(runCount)}\n`)
+  return 0}
