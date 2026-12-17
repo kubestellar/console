@@ -1,0 +1,135 @@
+{
+  "version": "kc-mission-v1",
+  "name": "install-crossplane",
+  "missionClass": "install",
+  "author": "KubeStellar Bot",
+  "authorGithub": "kubestellar",
+  "mission": {
+    "title": "Install and Configure Crossplane on Kubernetes",
+    "description": "Crossplane is a framework for building cloud native control planes without needing to write code. It allows you to orchestrate applications and infrastructure across various environments, making it a powerful tool for managing cloud resources.",
+    "type": "deploy",
+    "status": "completed",
+    "steps": [
+      {
+        "title": "Add the Helm repository",
+        "description": "Add the Crossplane Helm repository to your local Helm configuration.\n```bash\nhelm repo add crossplane-stable https://charts.crossplane.io/stable\nhelm repo update\n```"
+      },
+      {
+        "title": "Install Crossplane",
+        "description": "Install Crossplane using Helm, creating a namespace for it. Chart 2.5.0 ships Crossplane v2.5.0, the current stable release.\n```bash\nhelm install crossplane crossplane-stable/crossplane --namespace crossplane-system --create-namespace --version 2.5.0\n```"
+      },
+      {
+        "title": "Verify the installation",
+        "description": "Check if the Crossplane pods are running successfully.\n```bash\nkubectl get pods -n crossplane-system\n```"
+      },
+      {
+        "title": "Verify the Crossplane CRDs are established",
+        "description": "Crossplane is controlled through kubectl and its custom APIs, not through a web endpoint. Confirm the Crossplane CRDs are registered in your cluster:\n```bash\nkubectl get crds | grep crossplane.io\n```"
+      }
+    ],
+    "uninstall": [
+      {
+        "title": "Remove the Helm release",
+        "description": "Uninstall Crossplane from your cluster.\n```bash\nhelm uninstall crossplane --namespace crossplane-system\n```"
+      },
+      {
+        "title": "Clean up Crossplane resources",
+        "description": "Delete any remaining Custom Resource Definitions (CRDs) related to Crossplane.\n```bash\nkubectl delete crd `kubectl get crd | grep crossplane.io | awk '{print $1}'`\n```"
+      },
+      {
+        "title": "Remove the Crossplane namespace",
+        "description": "Delete the Crossplane namespace to clean up all resources.\n```bash\nkubectl delete namespace crossplane-system\n```"
+      }
+    ],
+    "upgrade": [
+      {
+        "title": "Backup current state",
+        "description": "Export the current state of Crossplane resources before upgrading.\n```bash\nkubectl get all -n crossplane-system -o yaml > crossplane-backup.yaml\n```"
+      },
+      {
+        "title": "Update the Helm repository",
+        "description": "Update the Helm repository to fetch the latest charts.\n```bash\nhelm repo update\n```"
+      },
+      {
+        "title": "Upgrade Crossplane one minor version at a time",
+        "description": "Upstream requires upgrading sequentially through one minor version at a time, using the most recent patch version of each (https://docs.crossplane.io/latest/guides/upgrade-crossplane/). Crossplane migrates its CRDs on every minor upgrade, so skipping minors is unsupported. For each step in the path (for example 2.4.4 then 2.5.0), run:\n```bash\nhelm upgrade crossplane crossplane-stable/crossplane --namespace crossplane-system --version <NEXT_MINOR_LATEST_PATCH>\n```\nFind the latest patch of each minor release at https://github.com/crossplane/crossplane/releases. If you are still on a v1.x release, upgrade to v1.20 (the final v1.x release) before moving to v2, and run `crossplane beta upgrade check` from the v1.20 CLI first to catch removed v1 features (https://docs.crossplane.io/latest/guides/upgrade-to-crossplane-v2/)."
+      },
+      {
+        "title": "Verify the upgrade",
+        "description": "Check if the Crossplane pods are running the new version successfully.\n```bash\nkubectl get pods -n crossplane-system\n```"
+      }
+    ],
+    "troubleshooting": [
+      {
+        "title": "Pods stuck in CrashLoopBackOff",
+        "description": "If you see pods in a CrashLoopBackOff state, check the logs for more information.\n```bash\nkubectl logs <pod-name> -n crossplane-system\n``` \nEnsure that the configuration is correct and that all dependencies are met."
+      },
+      {
+        "title": "Helm install fails with 'chart not found'",
+        "description": "If the Helm install fails with a 'chart not found' error, verify that the correct Helm repository is added and updated.\n```bash\nhelm repo list\nhelm repo update\n```"
+      },
+      {
+        "title": "Crossplane CRDs not listed",
+        "description": "If `kubectl get crds | grep crossplane.io` returns nothing, check that the Crossplane pods are running and that the release installed from the crossplane-stable repository.\n```bash\nkubectl get pods -n crossplane-system\nhelm list -n crossplane-system\n```"
+      }
+    ],
+    "resolution": {
+      "summary": "A successful installation of Crossplane will have all pods running in the 'crossplane-system' namespace without errors, and the Crossplane CRDs (names ending in .crossplane.io) registered in the cluster.",
+      "codeSnippets": [
+        "helm repo add crossplane-stable https://charts.crossplane.io/stable\nhelm repo update",
+        "helm install crossplane crossplane-stable/crossplane --namespace crossplane-system --create-namespace --version 2.5.0",
+        "kubectl get pods -n crossplane-system",
+        "kubectl get crds | grep crossplane.io"
+      ]
+    }
+  },
+  "metadata": {
+    "tags": [
+      "installation",
+      "configuration",
+      "cncf",
+      "app-definition",
+      "graduated"
+    ],
+    "cncfProjects": [
+      "crossplane"
+    ],
+    "targetResourceKinds": [
+      "Service",
+      "Namespace"
+    ],
+    "difficulty": "intermediate",
+    "issueTypes": [
+      "installation",
+      "configuration"
+    ],
+    "installMethods": [
+      "helm"
+    ],
+    "maturity": "graduated",
+    "projectVersion": "v2.5.0",
+    "containerImages": [
+      "xpkg.crossplane.io/crossplane/crossplane:v2.5.0"
+    ],
+    "sourceUrls": {
+      "docs": "https://crossplane.io",
+      "repo": "https://github.com/crossplane/crossplane",
+      "helm": "https://charts.crossplane.io/stable"
+    },
+    "qualityScore": 100
+  },
+  "prerequisites": {
+    "kubernetes": ">=1.24",
+    "tools": [
+      "helm",
+      "kubectl"
+    ],
+    "description": "Ensure you have a Kubernetes cluster running and have installed Helm and kubectl on your local machine."
+  },
+  "security": {
+    "scannedAt": "2026-03-18T06:23:43.911Z",
+    "scannerVersion": "cncf-install-gen-1.0.0",
+    "sanitized": true,
+    "findings": []
+  }
+}
