@@ -90,6 +90,6 @@ pkg/api/handlers/gitops/installplans.go:294 kubectl validateK8sName(cluster) at 
 pkg/api/handlers/gitops/operators.go:434 kubectl validateK8sName(cluster) at ListOperators/StreamOperators entry; cluster-from-kubeconfig-otherwise
 pkg/api/handlers/gitops/subscriptions.go:246 kubectl validateK8sName(cluster) at subscriptions entry; cluster-from-kubeconfig-otherwise
 pkg/api/handlers/proxy/youtube.go:233 yt-dlp const-argv (playlistID is a repo constant; URL built by fmt)
-pkg/api/startup.go:438 git const-argv (rev-parse HEAD)
-pkg/api/startup.go:451 git const-argv (log -1)
+pkg/api/startup.go:442 git const-argv (rev-parse HEAD)
+pkg/api/startup.go:455 git const-argv (log -1)
 pkg/mcp/client.go:179 mcp-binary-path env-config-or-LookPath (bridge config; args const --mcp-server/--kubeconfig)

@@ -31,6 +31,7 @@ pkg/api/gpuworker 70.6
 
 # --- Tier 3: Previously untracked (have tests, need ratchet baseline) ---
 pkg/apis/v1alpha1 90.9
+pkg/consoleconfig 80.0
 pkg/ai 100.0
 pkg/gpu 98.9
 pkg/kb 100.0

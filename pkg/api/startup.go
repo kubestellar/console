@@ -17,10 +17,10 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"github.com/kubestellar/console/pkg/api/transport"
 	ghhandlers "github.com/kubestellar/console/pkg/api/handlers/github"
 	"github.com/kubestellar/console/pkg/api/handlers/gitops"
 	"github.com/kubestellar/console/pkg/api/middleware"
+	"github.com/kubestellar/console/pkg/api/transport"
 	"github.com/kubestellar/console/pkg/fileutil"
 	"github.com/kubestellar/console/pkg/safego"
 )
@@ -58,7 +58,7 @@ func startLoadingServer(addr string) *http.Server {
 		slog.Error("[Server] failed to bind loading server", "addr", addr, "error", err)
 		return srv
 	}
-	
+
 	safego.GoWith("loading-page-server", func() {
 		slog.Info("[Server] loading page available", "addr", addr)
 		if err := srv.Serve(listener); err != nil && err != http.ErrServerClosed {
@@ -269,6 +269,10 @@ func (s *Server) Shutdown() error {
 
 		if s.background != nil && s.background.gpuUtilWorker != nil {
 			s.background.gpuUtilWorker.Stop()
+		}
+		// Stop the ConsoleConfiguration reconciler's watch loop (#25377).
+		if s.background != nil && s.background.consoleConfigController != nil {
+			s.background.consoleConfigController.Stop()
 		}
 		// Wait for background goroutines tracked by lifecycle.wg (e.g. KB gap sweeper)
 		// to finish any in-flight writes before we close the store and allow
