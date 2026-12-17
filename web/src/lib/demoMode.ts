@@ -233,10 +233,22 @@ export function subscribeDemoMode(callback: (value: boolean) => void): () => voi
  * This is THE canonical way to check for demo token.
  *
  * Replaces all `!token || token === 'demo-token'` patterns.
+ *
+ * A cookie-authenticated production OAuth session holds an HttpOnly
+ * `kc_auth` cookie and intentionally keeps NO bearer token in storage
+ * (see sharedImpl.orchestration.ts), but the OAuth callback marks it
+ * with `STORAGE_KEY_HAS_SESSION === 'true'` (`AuthCallback.tsx`).
+ * That session is NOT a demo session: the same marker is what
+ * `hasBackendSession()` accepts, so `!token` alone no longer implies
+ * demo once a real session is marked (issue #26028). A stored
+ * demo-token still reads as demo, and so does a fully anonymous
+ * browser (no token, no session marker).
  */
 export async function isDemoToken(): Promise<boolean> {
   const token = await getStoredAuthToken()
-  return !token || token === DEMO_TOKEN
+  if (token) return token === DEMO_TOKEN
+  if (localStorage.getItem(STORAGE_KEY_HAS_SESSION) === 'true') return false
+  return true
 }
 
 /**

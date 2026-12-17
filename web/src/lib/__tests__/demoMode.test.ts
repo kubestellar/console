@@ -63,6 +63,23 @@ describe('isDemoToken', () => {
     localStorage.setItem('token', 'real-jwt-token')
     await expect(isDemoToken()).resolves.toBe(false)
   })
+
+  it('returns false for a cookie-backed OAuth session with no stored token (#26028)', async () => {
+    // Production OAuth keeps an HttpOnly kc_auth cookie and stores no
+    // bearer token; AuthCallback.tsx marks the session with
+    // STORAGE_KEY_HAS_SESSION. That session is backend-authenticated
+    // (hasBackendSession accepts it), so it must not read as demo -
+    // the health-check and namespace-distribution gates keyed on
+    // isDemoToken() otherwise no-op on live.
+    localStorage.setItem('kc-has-session', 'true')
+    await expect(isDemoToken()).resolves.toBe(false)
+  })
+
+  it('returns true for the demo token even when a session marker is present', async () => {
+    localStorage.setItem('kc-has-session', 'true')
+    localStorage.setItem('token', 'demo-token')
+    await expect(isDemoToken()).resolves.toBe(true)
+  })
 })
 
 describe('hasRealToken', () => {
