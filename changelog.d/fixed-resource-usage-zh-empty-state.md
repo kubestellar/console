@@ -1,0 +1,1 @@
+- fixed: restore Chinese empty-state strings for Resource Usage card (regression from #26019 key swap)

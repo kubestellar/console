@@ -2509,8 +2509,8 @@
     "cloudProviders": "Cloud Providers"
   },
   "resourceUsage": {
-    "noClusters": "No clusters connected",
-    "noClustersHint": "Connect a cluster to get started",
+    "noClusters": "尚未配置集群",
+    "noClustersHint": "将集群添加到你的 kubeconfig 后即可开始",
     "totalCPU": "Total CPU",
     "totalRAM": "Total RAM",
     "cores": "cores",
