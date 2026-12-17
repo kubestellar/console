@@ -1,0 +1,1 @@
+- Add a Cluster Upgrade Status card reference covering version derivation, three-tier cache, mission launch via prompt-confirmation dialog, and declarative config divergence (#26021).
