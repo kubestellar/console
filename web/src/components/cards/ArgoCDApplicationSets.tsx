@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { CheckCircle, XCircle, RefreshCw, AlertTriangle, ExternalLink, AlertCircle, Layers, GitBranch, ListTree } from 'lucide-react'
 import { ClusterBadge } from '../ui/ClusterBadge'
 import { Skeleton } from '../ui/Skeleton'
@@ -64,6 +64,37 @@ function ArgoCDApplicationSetsInternal({ config }: ArgoCDApplicationSetsProps) {
   const { drillToArgoApp } = useDrillDownActions()
   const { startMission } = useMissions()
   const [viewMode, setViewMode] = useState<'sets' | 'groups'>('sets')
+
+  // WAI-ARIA tablist keyboard navigation for the view toggle (#26014, the
+  // #8883 AIAgents pattern): the two tab buttons carry a roving tabindex
+  // (only the selected tab is tab-reachable; ArrowLeft/ArrowRight move
+  // between them and Home/End wrap to the ends), so a keyboard user can
+  // operate the sets/groups toggle without reaching for the mouse.
+  const setsTabRef = useRef<HTMLButtonElement>(null)
+  const groupsTabRef = useRef<HTMLButtonElement>(null)
+  const viewTabRefs: Record<'sets' | 'groups', React.RefObject<HTMLButtonElement | null>> = {
+    sets: setsTabRef,
+    groups: groupsTabRef,
+  }
+  const focusViewTab = (tab: 'sets' | 'groups') => {
+    setViewMode(tab)
+    viewTabRefs[tab].current?.focus()
+  }
+  const handleViewTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault()
+      focusViewTab(viewMode === 'sets' ? 'groups' : 'sets')
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault()
+      focusViewTab(viewMode === 'sets' ? 'groups' : 'sets')
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      focusViewTab('sets')
+    } else if (e.key === 'End') {
+      e.preventDefault()
+      focusViewTab('groups')
+    }
+  }
 
   // Report loading state to CardWrapper
   const hasData = allAppSets.length > 0
@@ -311,12 +342,20 @@ Please:
         </div>
       </CardStatGrid>
 
-      {/* View toggle — flat set list vs per-set grouped rollouts (#25986) */}
+      {/* View toggle — flat set list vs per-set grouped rollouts (#25986).
+          *  WAI-ARIA tablist keyboard navigation (issue #26014, the AIAgents
+          *  #8883 pattern): ArrowLeft/Right move between the tabs with a
+          *  roving tabindex, Home/End jump to the first/last tab, and
+          *  Enter/Space activate the focused tab (native button behavior,
+          *  kept for completeness with the pattern). */}
       <div className="flex items-center gap-1 mb-3" role="tablist" aria-label={t('argoCDApplicationSets.viewToggleAria')}>
         <button
+          ref={setsTabRef}
           role="tab"
           aria-selected={viewMode === 'sets'}
+          tabIndex={viewMode === 'sets' ? 0 : -1}
           onClick={() => setViewMode('sets')}
+          onKeyDown={handleViewTabKeyDown}
           className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors ${
             viewMode === 'sets' ? 'bg-purple-500/20 text-purple-400' : 'text-muted-foreground hover:bg-secondary'
           }`}
@@ -325,9 +364,12 @@ Please:
           {t('argoCDApplicationSets.viewSets')}
         </button>
         <button
+          ref={groupsTabRef}
           role="tab"
           aria-selected={viewMode === 'groups'}
+          tabIndex={viewMode === 'groups' ? 0 : -1}
           onClick={() => setViewMode('groups')}
+          onKeyDown={handleViewTabKeyDown}
           className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors ${
             viewMode === 'groups' ? 'bg-purple-500/20 text-purple-400' : 'text-muted-foreground hover:bg-secondary'
           }`}
