@@ -1,1 +1,0 @@
-- Recorded Stellar as GA (2026-12-16 owner decision): the ROADMAP's Stellar GA decision line now carries the recorded outcome with all four gate criteria met, including the green criterion-1 deployed-environment evidence run.

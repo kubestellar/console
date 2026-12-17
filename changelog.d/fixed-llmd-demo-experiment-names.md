@@ -1,1 +1,0 @@
-- The llm-d Benchmarks charts now show named, separate lines in demo mode. Before, the demo experiments had no names, so the lines in Latency Breakdown and Throughput Comparison overwrote each other and Resource Utilization showed one unlabeled bar.

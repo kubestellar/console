@@ -1,1 +1,0 @@
-- Added component reference page for the Top Pods card (Nodes suite): `docs/components/TopPods.md`, with index entry in `docs/README.md`.

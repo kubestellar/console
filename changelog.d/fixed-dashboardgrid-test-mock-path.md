@@ -1,1 +1,0 @@
-- **Unified DashboardGrid test**: mock `UnifiedCard` at its defining module (`../card/UnifiedCard`) instead of the `../../card` barrel, so the suite follows the deep-import seam PR #25956 introduced and the 14 card-rendering tests pass again (issue #25964)

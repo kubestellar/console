@@ -1,1 +1,0 @@
-- Added a component reference page for the Node Status card (`docs/components/NodeStatus.md`), which also shows how a config-only card is built on `UnifiedCard`, with Notes on its badge colors, cluster filter and paging.
