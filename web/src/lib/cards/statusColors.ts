@@ -76,17 +76,26 @@ export const STATUS_COLORS: Record<StatusSeverity, StatusColorSet> = {
   },
 }
 
-// Keywords mapped to severity levels (lowercase, checked with includes)
+// Keywords mapped to severity levels (lowercase, checked with includes).
+// The first match wins. Negated words such as 'notready' contain a success
+// keyword, so they must come before the success entry.
 const SEVERITY_KEYWORDS: Array<[string[], StatusSeverity]> = [
   // Error — check first (most specific)
   [['crashloop', 'oomkill', 'oom', 'failed', 'error', 'crash', 'evict', 'unhealthy', 'unavailable', 'replicafailure', 'backoff', 'imagepull', 'errimagepull'], 'error'],
+  [['notready', 'unready', 'nothealthy', 'notavailable', 'noncompliant', 'notcompliant'], 'error'],
   // Warning
   [['pending', 'waiting', 'creating', 'progressing', 'terminating', 'unknown', 'offline', 'unreachable', 'degraded', 'stale'], 'warning'],
+  [['notrunning', 'unbound', 'notbound', 'notsynced', 'incomplete', 'notcomplete', 'unresolved', 'notresolved'], 'warning'],
+  // Neutral — switched off or not there, which is not a fault
+  [['inactive', 'notactive', 'notinstalled', 'uninstalled', 'notdeployed', 'undeployed'], 'neutral'],
   // Success
   [['running', 'healthy', 'ready', 'active', 'deployed', 'succeeded', 'bound', 'available', 'synced', 'compliant', 'passing', 'resolved', 'installed', 'complete'], 'success'],
   // Info
   [['info', 'normal', 'scheduled', 'pulled', 'created', 'started'], 'info'],
 ]
+
+/** Joins a separated "not" or "non" to the next word: 'not-ready' => 'notready' */
+const NEGATION_SEPARATOR = /(^|[^a-z])(not|non)[-_\s]+/g
 
 /**
  * Map a Kubernetes status string to a severity level.
@@ -95,12 +104,13 @@ const SEVERITY_KEYWORDS: Array<[string[], StatusSeverity]> = [
  * @example
  * getStatusSeverity('CrashLoopBackOff') // => 'error'
  * getStatusSeverity('Running')          // => 'success'
+ * getStatusSeverity('NotReady')         // => 'error'
  * getStatusSeverity('Pending')          // => 'warning'
  * getStatusSeverity('custom-thing')     // => 'neutral'
  */
 export function getStatusSeverity(status: string | undefined | null): StatusSeverity {
   if (!status) return 'neutral'
-  const lower = status.toLowerCase()
+  const lower = status.toLowerCase().replace(NEGATION_SEPARATOR, '$1$2')
   for (const [keywords, severity] of SEVERITY_KEYWORDS) {
     if (keywords.some((kw) => lower.includes(kw))) {
       return severity
