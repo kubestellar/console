@@ -48,7 +48,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          FILES=$(gh pr diff "${{ github.event.pull_request.number }}" --name-only 2>/dev/null || git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+          # gh pr diff fails with HTTP 406 once a PR's diff passes GitHub's
+          # 20,000-line cap (PR #25991: 273 files, +107k lines) and the old
+          # git-diff fallback cannot resolve origin/main on this job's
+          # fetch-depth:1 pull/N/merge checkout, which made the whole job
+          # exit 128 on exactly the PRs that most need the analysis. Take the
+          # changed-file list from the paginated pulls API instead: it is
+          # size-unbounded and returns the same paths.
+          PR_NUMBER="${{ github.event.pull_request.number }}"
+          REPO="${{ github.repository }}"
+          FILES=$(gh pr diff "$PR_NUMBER" --repo "$REPO" --name-only 2>&1 || true)
+          if [ -z "$FILES" ]; then
+            echo "::warning::gh pr diff returned nothing (406 over the 20k-line cap, or transient); listing changed files via the pulls API"
+            FILES=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')
+          fi
+          if [ -z "$FILES" ]; then
+            echo "::error::could not list changed files for PR #$PR_NUMBER by either method; nil-safety cannot decide whether to run"
+            exit 1
+          fi
           if echo "$FILES" | grep -qE '\.(go)$|^go\.(mod|sum)$'; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
