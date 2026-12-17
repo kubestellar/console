@@ -17,6 +17,11 @@
  *   3b. #25406: the floor is a PRESENT-count ratchet, not a missing-count
  *       one — English-side growth stays green, locale-side loss goes red,
  *       English-side shrink cannot loosen the floor.
+ *   3c. #26044: the value-identity ratchet — a locale whose
+ *       identical-to-English VALUE count rises above its ratchet fails
+ *       --check (the #26029 regression class: a key-swap edit copying
+ *       English placeholders into a translated locale), at the ratchet
+ *       passes, translations landing lower the count.
  *   4. --verbose lists missing keys, capped.
  *   5. --markdown emits the table shape.
  *   6. A malformed locale JSON fails the run naming the file.
@@ -82,6 +87,31 @@ function runWithFloor(dir, floor, args = []) {
   return { code: res.status, out: (res.stdout || '') + (res.stderr || '') }
 }
 
+// #26044 arms: same sandbox shape for the per-locale value ratchet.
+// The ratchet constant is a map keyed by locale code; the override
+// replaces the whole map with one entry for the named locale, and
+// (like runWithFloor) re-points the present-count floor to the
+// synthetic tree's scale so the value arm is the only red surface.
+function runWithRatchet(dir, locale, ratchet, args = []) {
+  mkdirSync(join(dir, 'scripts'), { recursive: true })
+  const source = readFileSync(SCRIPT_PATH, 'utf8')
+  const patched = source
+    .replace(
+      /const LOCALE_COVERAGE_FLOOR = \d+/,
+      `const LOCALE_COVERAGE_FLOOR = 1`
+    )
+    .replace(
+      /const LOCALE_VALUE_RATCHET = \{[\s\S]*?\}/,
+      `const LOCALE_VALUE_RATCHET = { ${locale}: ${ratchet} }`
+    )
+  writeFileSync(join(dir, 'scripts/check-locale-coverage.mjs'), patched)
+  const res = spawnSync('node', [join(dir, 'scripts/check-locale-coverage.mjs'), ...args], {
+    encoding: 'utf8',
+    cwd: dir,
+  })
+  return { code: res.status, out: (res.stdout || '') + (res.stderr || '') }
+}
+
 // ── 1. Per-locale counts ─────────────────────────────────────────────────────
 
 test('per-locale counts: present, missing, extra against the reference', () => {
@@ -96,7 +126,7 @@ test('per-locale counts: present, missing, extra against the reference', () => {
     const r = run(dir)
     assert.equal(r.code, 0)
     assert.match(r.out, /reference en carries 3 keys/)
-    assert.match(r.out, /de: 1\/3 present \(33\.3%\), 2 missing, 1 extra/)
+    assert.match(r.out, /de: 1\/3 present \(33\.3%\), 2 missing, 0 identical to en, 1 extra/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -341,6 +371,118 @@ test('#25406 arm 4: translations landing allow the floor to be tightened', () =>
   }
 })
 
+// ── 3c. #26044: the value-identity ratchet ─────────────────────────────────
+
+// #26029's regression class: PR #26019 swapped the Resource Usage
+// card to its own keys and synced the zh values of the new pair to
+// the English strings - the key-presence gate stayed green while a
+// previously-translated value regressed to an English placeholder.
+// The three arms below pin the value ratchet that closes it: the
+// failure mode goes red, the at-ratchet state is green, and a
+// translation landing (the count falling) stays green.
+
+test('#26044 arm 1: copying the English value into a translated key fails --check', () => {
+  const dir = sandbox()
+  try {
+    // 3-key reference; de carries all 3: one translated, two
+    // byte-identical to the English values (placeholders). The
+    // ratchet is seeded at the measured count (2): green at rest.
+    makeTree(dir)
+    mkdirSync(join(dir, 'web/src/locales/de'), { recursive: true })
+    let deTree = { actions: { logout: 'Abmelden', save: 'Save' }, nav: { home: 'Home' } }
+    writeFileSync(join(dir, 'web/src/locales/de/common.json'), JSON.stringify(deTree))
+    let r = runWithRatchet(dir, 'de', 2, ['--check'])
+    assert.equal(r.code, 0, `at-ratchet state must be green; output: ${r.out}`)
+
+    // The #26019 failure mode: an edit re-copies the English value
+    // into the one translated key. Identical count rises to 3, the
+    // ratchet (2) is exceeded, and --check goes red naming the
+    // locale - the exact edit the key-presence gate could not see.
+    deTree = { actions: { logout: 'Log out', save: 'Save' }, nav: { home: 'Home' } }
+    writeFileSync(join(dir, 'web/src/locales/de/common.json'), JSON.stringify(deTree))
+    r = runWithRatchet(dir, 'de', 2, ['--check'])
+    assert.equal(r.code, 1, `a value regressing to the English placeholder must fail --check; output: ${r.out}`)
+    assert.match(r.out, /above the value-identity ratchet/)
+    assert.match(r.out, /de: 3 identical to en \(ratchet 2\)/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('#26044 arm 2: a translation landing lowers the count and stays green', () => {
+  const dir = sandbox()
+  try {
+    makeTree(dir)
+    mkdirSync(join(dir, 'web/src/locales/de'), { recursive: true })
+    let deTree = { actions: { logout: 'Abmelden', save: 'Save' }, nav: { home: 'Home' } }
+    writeFileSync(join(dir, 'web/src/locales/de/common.json'), JSON.stringify(deTree))
+    let r = runWithRatchet(dir, 'de', 2, ['--check'])
+    assert.equal(r.code, 0, `at-ratchet baseline must be green; output: ${r.out}`)
+
+    // One placeholder gets translated: the count falls to 1, still
+    // green under ratchet 2, and a maintainer can tighten the
+    // ratchet to the new count in the same PR.
+    deTree = { actions: { logout: 'Abmelden', save: 'Speichern' }, nav: { home: 'Home' } }
+    writeFileSync(join(dir, 'web/src/locales/de/common.json'), JSON.stringify(deTree))
+    r = runWithRatchet(dir, 'de', 2, ['--check'])
+    assert.equal(r.code, 0, `a translation landing must stay green; output: ${r.out}`)
+    // Tightened to the new measured count: green AT the ratchet...
+    r = runWithRatchet(dir, 'de', 1, ['--check'])
+    assert.equal(r.code, 0, `ratchet tightened to the new count must be green AT the ratchet; output: ${r.out}`)
+    // ...and red one above it.
+    deTree = { actions: { logout: 'Log out', save: 'Save' }, nav: { home: 'Home' } }
+    writeFileSync(join(dir, 'web/src/locales/de/common.json'), JSON.stringify(deTree))
+    r = runWithRatchet(dir, 'de', 1, ['--check'])
+    assert.equal(r.code, 1, `count above the tightened ratchet must be red; output: ${r.out}`)
+    assert.match(r.out, /above the value-identity ratchet/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('#26044 arm 3: the identical count is reported in the table and markdown', () => {
+  const dir = sandbox()
+  try {
+    makeTree(dir)
+    mkdirSync(join(dir, 'web/src/locales/de'), { recursive: true })
+    writeFileSync(
+      join(dir, 'web/src/locales/de/common.json'),
+      JSON.stringify({ actions: { logout: 'Abmelden', save: 'Save' }, nav: { home: 'Home' } })
+    )
+    const r = run(dir)
+    assert.match(r.out, /de: 3\/3 present \(100\.0%\), 0 missing, 2 identical to en/)
+    const md = run(dir, ['--markdown'])
+    assert.match(md.out, /\| Locale group \| Locales \| Keys present \| Missing \| Coverage \| Identical to en \|/)
+    assert.match(md.out, /\| de \| 1 \| 3 \| 0 \| 100\.0% \| 2 \|/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('#26044 arm 4: empty-after-trim values do not count as identical', () => {
+  const dir = sandbox()
+  try {
+    // An English empty string has no translation to lose; a locale
+    // key holding the same empty string must not inflate the count
+    // (the probe counts only non-empty-after-trim pairs).
+    mkdirSync(join(dir, 'web/src/locales/en'), { recursive: true })
+    writeFileSync(
+      join(dir, 'web/src/locales/en/common.json'),
+      JSON.stringify({ a: 'x', b: '', c: 'y' })
+    )
+    mkdirSync(join(dir, 'web/src/locales/de'), { recursive: true })
+    writeFileSync(
+      join(dir, 'web/src/locales/de/common.json'),
+      JSON.stringify({ a: 'x', b: '', c: 'z' })
+    )
+    const r = runWithRatchet(dir, 'de', 1, ['--check'])
+    assert.equal(r.code, 0, `only the non-empty identical pair (a) counts; output: ${r.out}`)
+    assert.match(r.out, /de: 3\/3 present \(100\.0%\), 0 missing, 1 identical to en/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 // ── 4. --verbose lists missing keys ─────────────────────────────────────────
 
 test('--verbose lists missing keys capped at the cap', () => {
@@ -365,9 +507,9 @@ test('--markdown emits the table shape', () => {
     mkdirSync(join(dir, 'web/src/locales/de'), { recursive: true })
     writeFileSync(join(dir, 'web/src/locales/de/common.json'), JSON.stringify({ actions: { logout: 'Abmelden' } }))
     const r = run(dir, ['--markdown'])
-    assert.match(r.out, /\| Locale group \| Locales \| Keys present \| Missing \| Coverage \|/)
-    assert.match(r.out, /\| en \(reference\) \| - \| 3 \| 0 \| 100% \|/)
-    assert.match(r.out, /\| de \| 1 \| 1 \| 2 \| 33\.3% \|/)
+    assert.match(r.out, /\| Locale group \| Locales \| Keys present \| Missing \| Coverage \| Identical to en \|/)
+    assert.match(r.out, /\| en \(reference\) \| - \| 3 \| 0 \| 100% \| - \|/)
+    assert.match(r.out, /\| de \| 1 \| 1 \| 2 \| 33\.3% \| 0 \|/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -406,13 +548,16 @@ test('an unknown argument exits 2', () => {
 // ── 8. The real repo runs and groups the eight locales ──────────────────────
 
 test('the real repo reports the eight-locale identical group', () => {
-  const res = spawnSync('node', [SCRIPT_PATH], { encoding: 'utf8', cwd: REPO_ROOT })
+  const res = spawnSync('node', [SCRIPT_PATH, '--check'], { encoding: 'utf8', cwd: REPO_ROOT })
   assert.equal(res.status, 0)
   const out = res.stdout + res.stderr
   assert.match(out, /reference en carries \d+ keys/)
   // The eight non-English locales share one key set; the check groups
   // them rather than repeating a row eight times. The exact missing
-  // count changes as translations land, so assert the grouping shape,
-  // not the number.
-  assert.match(out, /de, es, fr, hi, it, ja, pt, zh: \d+\/\d+ present \(\d+\.\d+%\), \d+ missing/)
+  // and identical counts change as translations land, so assert the
+  // grouping shape, not the numbers.
+  assert.match(out, /de, es, fr, hi, it, ja, pt, zh: \d+\/\d+ present \(\d+\.\d+%\), \d+ missing, \d+ identical to en/)
+  // The ratchet verdict lands green on the real tree (the constants
+  // are seeded at the measured counts).
+  assert.match(out, /OK - every locale group is at or above the floor \(present >= \d+\) and at or below its value ratchet/)
 })
