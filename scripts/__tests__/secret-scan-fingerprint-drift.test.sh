@@ -106,6 +106,24 @@ if [ -z "$FINGERPRINTS" ]; then
   exit 1
 fi
 
+# The generic-api-key regex allowlist, same heredoc region: each entry
+# suppresses a known false-positive MATCH (not a pinned line), so the
+# drift check is "the entry is still listed AND still needed" — the
+# KB snapshot anchor below proves the username:password placeholder
+# the entry suppresses is still in the tree (it returns with every
+# console-kb sync; see the comment block in secret-scan-test.sh).
+# The range end anchors on a line that is only the closing bracket:
+# entries like '''pci-[0-9a-f]{4}''' carry ']' inside the regex, so a
+# bare /\]/ range would close on the first entry's own character class.
+extract_regexes() {
+  sed -n "/cat > \"\$GITLEAKS_CONFIG\" << 'TOML'/,/^TOML$/p" "$SCAN_SH" \
+    | sed -n '/regexes = \[/,/^[[:space:]]*\]$/p' \
+    | grep -oE "'''[^']+'''" \
+    | sed "s/^'''//; s/'''$//"
+}
+
+REGEXES=$(extract_regexes)
+
 # ============================================================================
 # Tests
 # ============================================================================
@@ -284,6 +302,32 @@ if echo "$STALE_LINE_CONTENT" | grep -qF "GA4_MP_API_SECRET"; then
   fail "gitleaksignore inversion" "line 17 of Makefile unexpectedly holds the anchor; the stale-entry simulation needs a line the anchor has moved off"
 else
   pass "inversion: a stale .gitleaksignore line (Makefile:17) no longer holds the anchor and would be reported as drift"
+fi
+
+# --- 7. The regex allowlist carries the KB snapshot's placeholder (#26070) -----
+#
+# The nightly flagged base64("username:password") — the documentation
+# placeholder in the synced console-kb install missions — as a
+# generic-api-key secret. The regex entry suppresses the MATCH, not a
+# pinned line, because the snapshot is regenerated wholesale by
+# scripts/sync-console-kb-snapshot.sh and a file:rule:line pin would go
+# stale on every sync. These checks hold the two halves together:
+# the entry must stay in the allowlist while the placeholder is in the
+# tree, and dropping the placeholder from the KB (upstream) must be a
+# visible edit here, not a silently dead regex.
+
+KB_PLACEHOLDER_FILE="${REPO_ROOT}/pkg/kb/data/fixes/cncf-install/install-modelpack-csi-driver.json"
+
+if echo "$REGEXES" | grep -qxF "dXNlcm5hbWU6cGFzc3dvcmQ="; then
+  pass "regex allowlist carries the KB username:password placeholder entry"
+else
+  fail "regex allowlist carries the KB username:password placeholder entry" "scripts/secret-scan-test.sh's regexes list no longer contains dXNlcm5hbWU6cGFzc3dvcmQ=; the nightly secret-scan will fail on the console-kb snapshot again"
+fi
+
+if grep -qF "dXNlcm5hbWU6cGFzc3dvcmQ=" "$KB_PLACEHOLDER_FILE" 2>/dev/null; then
+  pass "KB snapshot still holds the suppressed placeholder (regex entry is live, not dead)"
+else
+  fail "KB snapshot still holds the suppressed placeholder" "pkg/kb/data/fixes/cncf-install/install-modelpack-csi-driver.json no longer contains dXNlcm5hbWU6cGFzc3dvcmQ=; the upstream console-kb mission was changed and the allowlist entry should be dropped from scripts/secret-scan-test.sh"
 fi
 
 summary
