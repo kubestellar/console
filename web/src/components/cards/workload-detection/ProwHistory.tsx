@@ -8,6 +8,7 @@ import { CardSearchInput } from '../../../lib/cards/CardComponents'
 import { Pagination } from '../../ui/Pagination'
 import { useCachedProwJobs } from '../../../hooks/useCachedData'
 import { useCardData } from '../../../lib/cards/cardHooks'
+import { compareDurations } from '../../../lib/cards/valueComparators'
 import type { ProwJob } from '../../../hooks/useProw'
 import { useCardLoadingState, useCardDemoState } from '../CardDataContext'
 import { useTranslation } from 'react-i18next'
@@ -64,7 +65,7 @@ export function ProwHistory({ config: _config }: ProwHistoryProps) {
         started: (a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
         name: (a, b) => a.name.localeCompare(b.name),
         state: (a, b) => (STATE_ORDER[a.state] ?? 5) - (STATE_ORDER[b.state] ?? 5),
-        duration: (a, b) => a.duration.localeCompare(b.duration) } },
+        duration: (a, b) => compareDurations(a.duration, b.duration) } },
     defaultLimit: 5 })
 
   if (isLoading && !hasData) {

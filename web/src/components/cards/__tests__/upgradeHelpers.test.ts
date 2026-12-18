@@ -247,3 +247,10 @@ describe('buildUpgradePrompt', () => {
     expect(prompt.toLowerCase()).toContain('confirmation')
   })
 })
+
+describe('UPGRADE_SORT_COMPARATORS.version', () => {
+  it('sorts v1.9 before v1.30', () => {
+    const items = ['v1.30.1', 'v1.9.4'].map(currentVersion => ({ currentVersion }) as Parameters<typeof UPGRADE_SORT_COMPARATORS.version>[0])
+    expect(items.sort(UPGRADE_SORT_COMPARATORS.version).map(i => i.currentVersion)).toEqual(['v1.9.4', 'v1.30.1'])
+  })
+})
