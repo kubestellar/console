@@ -92,9 +92,10 @@ vi.mock('../../../hooks/useTokenUsage', () => ({
 }))
 
 // Mock useCardData and useCardFilters from cardHooks
+let mockFiltersHideEverything = false
 vi.mock('../../../lib/cards/cardHooks', () => ({
   useCardData: (items: unknown[]) => ({
-    items,
+    items: mockFiltersHideEverything ? [] : items,
     allFilteredItems: items,
     totalItems: (items as unknown[]).length,
     currentPage: 1,
@@ -216,6 +217,7 @@ function defaultHookResult(overrides: Record<string, unknown> = {}) {
 describe('OperatorStatus', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockFiltersHideEverything = false
     mockUseCachedOperators.mockReturnValue(defaultHookResult())
     mockUseCardLoadingState.mockReturnValue({
       showSkeleton: false,
@@ -390,5 +392,16 @@ describe('OperatorStatus', () => {
         consecutiveFailures: 4,
       }),
     )
+  })
+
+  it('says so when the filters hide every operator', () => {
+    mockFiltersHideEverything = true
+    render(<OperatorStatus />)
+    expect(screen.getByText('operatorStatus.noMatchingOperators')).toBeTruthy()
+  })
+
+  it('does not show the no-match message when operators are listed', () => {
+    render(<OperatorStatus />)
+    expect(screen.queryByText('operatorStatus.noMatchingOperators')).toBeNull()
   })
 })

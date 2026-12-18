@@ -137,6 +137,15 @@ describe('CRDHealth', () => {
     expect(container.firstChild).toBeTruthy()
   })
 
+  it('says so when the filters hide every CRD', () => {
+    mockUseCRDs.mockReturnValue({ ...baseCRDs, crds: [
+      { name: 'certs', cluster: 'prod', group: 'cert-manager.io', version: 'v1', scope: 'Namespaced', status: 'Established', instances: 3 },
+    ] } as unknown as ReturnType<typeof useCRDs>)
+    mockUseCardData.mockReturnValue({ ...baseCardData, items: [], totalItems: 0, filters: { ...baseCardData.filters, search: 'zzz', availableClusters: ['prod'] } } as unknown as ReturnType<typeof useCardData>)
+    render(<CRDHealth />)
+    expect(screen.getByText(/noMatchingCRDs/)).toBeTruthy()
+  })
+
   it('renders without crashing', () => {
     const { container } = render(<CRDHealth />)
     expect(container.firstChild).toBeTruthy()

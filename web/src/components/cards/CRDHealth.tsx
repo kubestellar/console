@@ -237,6 +237,9 @@ export function CRDHealth({ config: _config }: CRDHealthProps) {
 
           {/* CRDs list */}
           <div ref={containerRef} className="flex-1 space-y-2 overflow-y-auto" style={containerStyle}>
+            {crds.length === 0 && (
+              <p className="py-6 text-center text-sm text-muted-foreground">{t('crdHealth.noMatchingCRDs')}</p>
+            )}
             {crds.map((crd) => {
               const StatusIcon = getStatusIcon(crd.status)
               const color = getStatusColor(crd.status)

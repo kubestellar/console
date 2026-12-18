@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 
 // Standard mocks
 vi.mock('../../../lib/demoMode', () => ({
@@ -123,4 +123,8 @@ describe('UpgradeStatus', () => {
     expect(container).toBeTruthy()
   })
 
+  it('says so when the filters hide every cluster', () => {
+    render(<UpgradeStatus />)
+    expect(screen.getByText('common.noClustersMatch')).toBeTruthy()
+  })
 })

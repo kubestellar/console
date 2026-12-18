@@ -320,6 +320,9 @@ export function UpgradeStatus({ config: _config }: UpgradeStatusProps) {
       />
 
       <div ref={containerRef} className="flex-1 space-y-2 overflow-y-auto" style={containerStyle}>
+        {(displayClusters || []).length === 0 && (
+          <p className="py-6 text-center text-sm text-muted-foreground">{t('common.noClustersMatch')}</p>
+        )}
         {(displayClusters || []).map((cluster) => (
           <UpgradeClusterRow
             key={cluster.name}
