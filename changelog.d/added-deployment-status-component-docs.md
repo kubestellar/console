@@ -1,0 +1,1 @@
+- Documented the Deployment Status dashboard card, including its status chips, search and cluster filters, replica readiness and progress rows, and AI actions on failed deployments.
