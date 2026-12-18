@@ -393,11 +393,10 @@ jobs:
             fi
           done
           if [ "$DARK" -ge 7 ] && ! gh issue view "$ISSUE_NUMBER" --json labels --jq '.labels[].name' | grep -qx runner-dark; then
-            gh label create "runner-dark" \
-              --description "Nightly llm-d runner fully dark for 7+ consecutive runs" \
-              --color "b60205" 2>/dev/null || true
+            escalation_body="The nightly suite has executed 0/${TOTAL} guides for ${DARK} consecutive runs (runner unavailable). This label is the escalation the green header used to hide (#26088)."
+            gh label create runner-dark --description "Nightly llm-d runner fully dark for 7+ consecutive runs" --color b60205 2>/dev/null || true
             gh issue edit "$ISSUE_NUMBER" --add-label runner-dark
-            gh issue comment "$ISSUE_NUMBER" --body "The nightly suite has executed 0/${TOTAL} guides for ${DARK} consecutive runs (runner unavailable). This label is the escalation the green header used to hide (#26088)."
+            gh issue comment "$ISSUE_NUMBER" --body "$escalation_body"
           fi
 
       - name: Report workflow status
