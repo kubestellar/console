@@ -53,6 +53,17 @@ fi
 if ! command -v gosec &>/dev/null; then
   echo -e "${YELLOW}Installing gosec...${NC}"
   go install github.com/securego/gosec/v2/cmd/gosec@v2.25.0
+  # go install places binaries in GOPATH/bin which may not be on PATH
+  export PATH="$(go env GOPATH)/bin:$PATH"
+  # Post-install recheck (issue #26105): this script derives its exit
+  # code solely from the parsed report JSON, so a gosec that never ran
+  # (install failed, binary still missing) leaves every count at 0 and
+  # exits 0 as a pass. A missing scanner must fail the suite, not read
+  # as a clean scan - the same recheck secret-scan-test.sh carries.
+  if ! command -v gosec &>/dev/null; then
+    echo -e "${RED}ERROR: gosec installation failed — binary not found after install${NC}"
+    exit 1
+  fi
 fi
 
 # ============================================================================
