@@ -1,0 +1,1 @@
+- Documented the Compliance Score dashboard card, including its Kubescape and Kyverno score fusion, donut gauge, partial-coverage warning, install mission and breakdown modal.
