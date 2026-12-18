@@ -243,6 +243,21 @@ describe('Restart deployment verifies kubectl command (#12478)', () => {
       expect(showToastSpy).toHaveBeenCalledWith('Failed to restart deployment', 'error')
     })
   })
+
+  it('activates a deployment row via Enter and Space (keyboard navigation)', () => {
+    renderWorkloads()
+
+    const row = getWorkloadRow('nginx-web')
+    expect(row).toHaveAttribute('role', 'button')
+    expect(row).toHaveAttribute('tabindex', '0')
+
+    fireEvent.keyDown(row, { key: 'Enter' })
+    expect(drillToDeploymentSpy).toHaveBeenCalledTimes(1)
+    expect(drillToDeploymentSpy).toHaveBeenCalledWith('ctx/prod-east', 'production', 'nginx-web')
+
+    fireEvent.keyDown(row, { key: ' ' })
+    expect(drillToDeploymentSpy).toHaveBeenCalledTimes(2)
+  })
 })
 
 // ---------------------------------------------------------------------------
@@ -335,6 +350,25 @@ describe('Namespace-grouped view (#12479)', () => {
     fireEvent.click(row!)
 
     expect(drillToNamespaceSpy).toHaveBeenCalledWith('ctx/obs', 'monitoring')
+  })
+
+  it('activates a namespace row via Enter and Space (keyboard navigation)', () => {
+    mockDeployments = [
+      { name: 'svc', namespace: 'monitoring', cluster: 'ctx/obs', status: 'running', replicas: 1, readyReplicas: 1 },
+    ]
+
+    renderWorkloads()
+
+    const row = screen.getByText('monitoring').closest('.glass') as HTMLElement
+    expect(row).toHaveAttribute('role', 'button')
+    expect(row).toHaveAttribute('tabindex', '0')
+
+    fireEvent.keyDown(row, { key: 'Enter' })
+    expect(drillToNamespaceSpy).toHaveBeenCalledTimes(1)
+    expect(drillToNamespaceSpy).toHaveBeenCalledWith('ctx/obs', 'monitoring')
+
+    fireEvent.keyDown(row, { key: ' ' })
+    expect(drillToNamespaceSpy).toHaveBeenCalledTimes(2)
   })
 
   it('sorts namespaces with errors first, then warnings, then healthy', () => {

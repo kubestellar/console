@@ -232,3 +232,47 @@ test('scanSource still flags an onClick when the helper spread is conditional an
   const findings = scanSource(src);
   assert.deepEqual(kinds(findings).sort(), [FINDING_KIND.CLICK_NO_KEY, FINDING_KIND.DIV_NO_ROLE].sort());
 });
+
+// ── conditional *KeyboardProps helper forms (kubestellar/console#26069) ──────
+
+test('scanSource honours a helper call inside a conditional ternary spread', () => {
+  // The repo's conditional helper idiom (RecommendedTasksPanel,
+  // SubmitTabAttachments, ViolationRow): the wiring lands only when the
+  // element is interactive. The spread's own `{}` ternary branch sits
+  // before the helper name, so the matcher must look past nested braces.
+  const src = [
+    '<div',
+    '  onClick={() => !isScheduled && setExpandedId(rec.id)}',
+    '  {...(isScheduled ? {} : clickableCardKeyboardProps(() => setExpandedId(rec.id)))}',
+    '>',
+  ].join('\n');
+  assert.deepEqual(scanSource(src), []);
+});
+
+test('scanSource honours a helper call inside an IIFE spread', () => {
+  // ServiceDrillDown's endpoint rows: the targetRef guard decides whether
+  // the row is interactive, and the helper call lives in the IIFE body.
+  const src = [
+    '<div',
+    '  onClick={() => { if (addr.targetRef) onDrillToPod(cluster, ns, addr.targetRef) }}',
+    '  {...(() => {',
+    '    const targetRef = addr.targetRef',
+    '    return targetRef ? clickableRowKeyboardProps(() => onDrillToPod(cluster, ns, targetRef)) : {}',
+    '  })()}',
+    '>',
+  ].join('\n');
+  assert.deepEqual(scanSource(src), []);
+});
+
+test('scanSource still flags a conditional spread that wires no helper', () => {
+  // A ternary spread whose branches are both plain objects is not helper
+  // wiring; the tag keeps both findings.
+  const src = [
+    '<div',
+    '  onClick={activate}',
+    '  {...(cond ? { className: "x" } : {})}',
+    '>',
+  ].join('\n');
+  const findings = scanSource(src);
+  assert.deepEqual(kinds(findings).sort(), [FINDING_KIND.CLICK_NO_KEY, FINDING_KIND.DIV_NO_ROLE].sort());
+});

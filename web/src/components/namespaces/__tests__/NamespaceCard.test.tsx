@@ -125,6 +125,30 @@ describe('NamespaceCard', () => {
     expect(mockOnSelect).toHaveBeenCalled()
   })
 
+  it('is focusable and calls onSelect via Enter and Space (keyboard activation)', async () => {
+    const user = userEvent.setup()
+    const { container } = render(
+      <NamespaceCard
+        namespace={namespace}
+        isSelected={false}
+        onSelect={mockOnSelect}
+      />
+    )
+
+    const card = container.firstChild as HTMLElement
+    expect(card).toHaveAttribute('role', 'option')
+    expect(card).toHaveAttribute('tabindex', '0')
+
+    card.focus()
+    expect(card).toHaveFocus()
+
+    await user.keyboard('{Enter}')
+    expect(mockOnSelect).toHaveBeenCalledTimes(1)
+
+    await user.keyboard(' ')
+    expect(mockOnSelect).toHaveBeenCalledTimes(2)
+  })
+
   it('shows delete button and calls onDelete with stopPropagation', async () => {
     const user = userEvent.setup()
     render(
