@@ -19,7 +19,7 @@ Files:
 - **Cluster list**: `useClusters()` from `web/src/hooks/useMCP` supplies `deduplicatedClusters`, per-cluster `reachable`, and the loading, refreshing, failed and consecutive-failure flags.
 - **Namespaces**: `useCachedNamespaces(selectedCluster || undefined)` from `web/src/hooks/useCachedData` (defined in `web/src/hooks/useCachedK8sResources.ts` line 261) - cache key `namespaces:<cluster|all>`, refresh category `namespaces`.
 - **Pod issues**: `useCachedPodIssues(selectedCluster)` from `web/src/hooks/useCachedData` (`coreIssueHooks.ts` line 28) - cache key `podIssues:<cluster|all>:<namespace|all>`, sorted by restarts descending.
-- **Deployment issues**: `useCachedDeploymentIssues(selectedCluster)` (`coreIssueHooks.ts` line 108) - derived, not fetched: wraps `useCachedDeployments` and filters to deployments where `readyReplicas < replicas`, mapping each to `{ name, namespace, cluster, replicas, readyReplicas, reason: 'DeploymentFailed' | 'ReplicaFailure', message }`.
+- **Deployment issues**: `useCachedDeploymentIssues(selectedCluster)` (`coreIssueHooks.ts` line 109) - derived, not fetched: wraps `useCachedDeployments` and filters to deployments where `readyReplicas < replicas`, mapping each to `{ name, namespace, cluster, replicas, readyReplicas, reason: 'DeploymentFailed' | 'Progressing' | 'ReplicaFailure', message }`.
 - **Global filters**: `useGlobalFilters()` supplies `selectedClusters` and `customFilter`; both narrow the cluster list.
 - **Loading and demo state**: `useCardLoadingState` and `useCardDemoState` report combined loading/refreshing/demo/failure state to `CardWrapper`. `isFailed` is true when any of the four sources fails, and `consecutiveFailures` is the maximum across them.
 

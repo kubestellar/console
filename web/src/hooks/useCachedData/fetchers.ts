@@ -26,6 +26,7 @@ import {
   fetchWorkloadsFromAgent,
   fetchSecurityIssuesViaKubectl,
 } from '../useCachedCoreWorkloads'
+import { getDeploymentIssueReason } from './deploymentIssueReason'
 import type {
   PodInfo,
   PodIssue,
@@ -75,7 +76,7 @@ export const coreFetchers = {
             cluster: d.cluster,
             replicas: d.replicas ?? 1,
             readyReplicas: d.readyReplicas ?? 0,
-            reason: d.status === 'failed' ? 'DeploymentFailed' : 'ReplicaFailure'
+            reason: getDeploymentIssueReason(d.status)
           }))
       }
     }
