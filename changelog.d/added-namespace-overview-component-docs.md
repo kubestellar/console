@@ -1,0 +1,1 @@
+- Documented the Namespace Overview dashboard card, including cluster and namespace selection, persisted state, health summary and issue drill-downs.
