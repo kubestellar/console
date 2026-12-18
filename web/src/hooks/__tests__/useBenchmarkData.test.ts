@@ -58,7 +58,20 @@ let latestFetcher: (() => Promise<unknown>) | null = null
 // ---------------------------------------------------------------------------
 
 function makeReport(id: string): BenchmarkReport {
-  return { id, name: `Report ${id}` } as unknown as BenchmarkReport
+  // #26092: streamed batches are shape-guarded (filterWellFormedReports
+  // requires scenario.stack and results), so test reports must carry the
+  // required shape to survive the stream path.
+  return {
+    id,
+    name: `Report ${id}`,
+    scenario: { stack: [] },
+    results: {},
+  } as unknown as BenchmarkReport
+}
+
+/** A malformed report missing the required scenario/results shape (#26092). */
+function makeMalformedReport(id: string): Record<string, unknown> {
+  return { id, name: `Report ${id}` }
 }
 
 function defaultCacheResult(overrides: Record<string, unknown> = {}) {
@@ -217,6 +230,35 @@ describe('useCachedBenchmarkReports', () => {
     await waitFor(() => {
       expect(result.current.data.length).toBeGreaterThan(0)
     })
+  })
+
+  it('drops malformed batch entries and keeps well-formed ones (#26092)', async () => {
+    const stream = makeSSEStream([
+      sseEvent('batch', [
+        makeReport('good-1'),
+        makeMalformedReport('bad-1'),
+        makeMalformedReport('bad-2'),
+        makeReport('good-2'),
+      ]),
+      sseEvent('done', {}),
+    ])
+
+    vi.mocked(global.fetch).mockResolvedValue({
+      ok: true,
+      body: stream,
+    } as unknown as Response)
+
+    mockCacheResult.mockReturnValue(defaultCacheResult({
+      data: [makeReport('cached-old')],
+    }))
+
+    const { useCachedBenchmarkReports } = await import('../useBenchmarkData')
+    const { result } = renderHook(() => useCachedBenchmarkReports())
+
+    await waitFor(() => {
+      expect(result.current.data.length).toBeGreaterThan(0)
+    })
+    expect(result.current.data.map(r => r.id)).toEqual(['good-1', 'good-2'])
   })
 
   // ---- Auth headers ----
