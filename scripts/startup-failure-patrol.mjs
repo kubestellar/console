@@ -32,7 +32,10 @@
  *     the comment as the recorded evidence.
  *   node scripts/startup-failure-patrol.mjs patrol-summary
  *     Emits the single-line structured outcome record
- *     `PATROL_SUMMARY: {status,run_count,lookback_hours,action}`,
+ *     `PATROL_SUMMARY: {status,run_count,stuck_status,stuck_run_count,lookback_hours,action,stuck_action,event_caller_status,event_caller_run_count,event_caller_action}`
+ *     (level prepended; the stuck and event-caller legs default to
+ *     "unknown" when that arm's measurement is not bound - see
+ *     STUCK_STATUS / EVENT_CALLER_STATUS below),
  *     plus the $GITHUB_STEP_SUMMARY table when that variable is set.
  *     Meant for the workflow's final `if: always()` step so the record
  *     appears on every exit path: the patrol is the only detector for

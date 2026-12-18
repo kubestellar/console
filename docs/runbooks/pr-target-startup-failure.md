@@ -237,7 +237,7 @@ step. The workflow fix is the one `SEARCH_TITLE` env line named in
 issue #25697, landed by the workflows-capable scanner lane in the same
 change that flipped the recorded constant; the pin that guards the
 class - the select-tracker env walk in
-`scripts/__tests__/startup-failure-patrol.test.mjs` - landed with
+`scripts/__tests__/startup-failure-patrol.core.test.mjs` - landed with
 this record and holds the state in both directions: every
 `select-tracker` step must keep its `SEARCH_TITLE` env (the check
 step included, now that the env line is here), and the check step
@@ -292,8 +292,9 @@ The scheduled Actions-API patrol is the automated detector (issue #25210,
 landed 2026-12-08): `.github/workflows/startup-failure-patrol.yml` runs
 daily at 08:13 UTC, queries the Actions API over a 26-hour lookback via
 the regression-tested `scripts/startup-failure-patrol.mjs` (suite:
-`scripts/__tests__/startup-failure-patrol.test.mjs`, wired into
-build-gate), and files or comments on one deduplicated burst-tracking
+`scripts/__tests__/startup-failure-patrol.*.test.mjs`, four parts
+wired into build-gate since the #25704 split), and files or comments
+on one deduplicated burst-tracking
 issue titled "Workflow failure: pull_request_target startup_failure
 burst" (label `workflow-failure`). The CLI is a thin dispatch table
 over mode-family modules under `scripts/lib/startup-failure-patrol-modes/`
@@ -539,15 +540,20 @@ a detected window (exit 1 after commenting or filing), so the class
 now has an automated detector. This section and the mode remain the
 record of the contract.
 
-**The outcome record carries both legs.** One patrol run measures two
-windows — the burst window (`list-runs`) and this stuck window — and
-the `PATROL_SUMMARY` line and the step-summary table the run leaves
-behind must show both, or a detected stuck window reads as a passing
-patrol in the one grep-able line a log pipeline or incident timeline
-can find. Since the stuck legs landed (issue
+**The outcome record carries every arm's legs.** One patrol run
+measures three windows — the burst window (`list-runs`), this stuck
+window, and the event-caller window — and the `PATROL_SUMMARY` line
+and the step-summary table the run leaves behind must show all three,
+or a detected stuck or event-caller window reads as a passing patrol
+in the one grep-able line a log pipeline or incident timeline can
+find. Since the stuck legs landed (issue
 [#25736](https://github.com/kubestellar/console/issues/25736)) the
 record reads
-`{"status":"<burst>","run_count":"<burst>","stuck_status":"<clean|stuck|query_error|unknown>","stuck_run_count":"<N|unknown>","lookback_hours":26,"action":"<...>","stuck_action":"<none|issue|comment|cancel_clean|unknown>"}`:
+`{"status":"<burst>","run_count":"<burst>","stuck_status":"<clean|stuck|query_error|unknown>","stuck_run_count":"<N|unknown>","lookback_hours":26,"action":"<...>","stuck_action":"<none|issue|comment|cancel_clean|unknown>","event_caller_status":"<clean|detected|query_error|unknown>","event_caller_run_count":"<N|unknown>","event_caller_action":"<none|issue|comment|cancel_clean|unknown>"}`:
+the three event-caller legs (issue
+[#26039](https://github.com/kubestellar/console/issues/26039)) follow
+the stuck legs the way the stuck legs follow the burst legs, each
+arm's action beside that arm's own measurements:
 `stuck_status: stuck` with a non-zero `stuck_run_count` marks the
 detected incident (level `info`, the same encoding a detected burst
 carries); `stuck_status: query_error` sets the record's level to
@@ -556,11 +562,16 @@ stuck step already red its own exit, and the `if: always()` summary
 step must not wash that red out); `unknown` on either leg means no
 stuck measurement was bound in that run's wiring — never a clean
 window, the same absent-measurement polarity `run_count`'s literal
-`unknown` carries. Reading the record: a green patrol job with
+`unknown` carries. The event-caller legs read the same way
+(`event_caller_status: detected` with a non-zero
+`event_caller_run_count` is the incident marker;
+`event_caller_status: query_error` reds the summary step the same
+way). Reading the record: a green patrol job with
 `stuck_status: stuck` is the patrol working (the tracker it filed or
-commented on is the alarm); a red one is either a dead query on either
-leg (`status: query_error` or `stuck_status: query_error`) or the
-stuck step's own alarm exit after filing.
+commented on is the alarm); a red one is either a dead query on any
+leg (`status: query_error`, `stuck_status: query_error` or
+`event_caller_status: query_error`) or the stuck or event-caller
+step's own alarm exit after filing.
 
 **Each arm's action is its own leg.** The record's `action` names what
 the *burst* arm's steps did (`comment`, `issue`, `clean_window`,
@@ -579,7 +590,13 @@ measurements on every exit path, so it survives the alarm exit that
 follows a filing. `stuck_action: unknown` means no stuck action was
 bound in that run's wiring — never `none` — so an absent binding
 cannot read as a measured did-nothing, the same absent-measurement
-polarity the other stuck legs carry.
+polarity the other stuck legs carry. `event_caller_action` names what
+the event-caller arm's own branch did, with the same vocabulary
+(`none`, `issue`, `comment`, `cancel_clean`, `unknown`; issue
+[#26039](https://github.com/kubestellar/console/issues/26039) —
+`cancel_clean` is reserved vocabulary, an arm that cleared the window
+itself so the alarm branch never ran, which no event-caller wiring
+produces today) and the same absent-measurement polarity.
 
 **How to read the pair, not just the word**:: `stuck_action` is
 coherent with `stuck_status` by construction — the workflow writes
@@ -593,7 +610,14 @@ is the measurement the status summarizes; bind both or neither).
 The burst pair carries the same rule: a `burst` `PATROL_STATUS`
 requires a filing `PATROL_ACTION`, a `pass` cannot carry `issue`, and
 `PATROL_ACTION` itself is validated against its vocabulary
-(`none|issue|comment|clean_window|unknown`). If a record shows an
+(`none|issue|comment|clean_window|unknown`). The event-caller pair
+carries it too (issue
+[#26039](https://github.com/kubestellar/console/issues/26039)): a
+`detected` `EVENT_CALLER_STATUS` requires a filing
+`EVENT_CALLER_ACTION` (never `none`), a `clean` window only carries
+`none` or `unknown`, a `query_error` requires the literal `unknown`,
+and a bound `EVENT_CALLER_RUN_COUNT` with an unknown status is
+refused. If a record shows an
 incoherent pair, the wiring that produced it is broken — do not
 treat it as a measurement.
 

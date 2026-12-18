@@ -160,10 +160,15 @@ window (the runbook's Current Status subsection is the record), so the
 comment on. No SLO row is proposed for this class: the patrol's
 `PATROL_SUMMARY` record (status/run_count per run, plus the
 stuck-queued legs stuck_status/stuck_run_count since issue
-[#25736](https://github.com/kubestellar/console/issues/25736), and
+[#25736](https://github.com/kubestellar/console/issues/25736), the
+event-caller legs event_caller_status/event_caller_run_count since
+issue
+[#26039](https://github.com/kubestellar/console/issues/26039), and
 each arm's own action leg — `action` for the burst arm,
 `stuck_action` since issue
-[#25766](https://github.com/kubestellar/console/issues/25766)) is the
+[#25766](https://github.com/kubestellar/console/issues/25766),
+`event_caller_action` since issue
+[#26039](https://github.com/kubestellar/console/issues/26039)) is the
 measurement. The status/action pairs are validated, not just the
 words: an incoherent binding (a stuck window with a did-nothing
 action, a filing on a clean window, a count without its status word)
