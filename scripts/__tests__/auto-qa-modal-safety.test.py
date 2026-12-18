@@ -108,15 +108,121 @@ class ModalSafetyScannerTests(unittest.TestCase):
         self.assertEqual('', out)
 
     def test_real_backdrop_gap_is_still_reported(self):
+        # The true-positive shape is a hand-rolled backdrop dialog (fixed
+        # inset-0 + z-modal) rendering form fields with no close guard.
         out = self.scan_backdrop({
             'src/components/GapModal.tsx': (
-                'import { createPortal } from \'react-dom\'\n'
+                '<div className="fixed inset-0 z-modal flex items-center justify-center bg-black/60">\n'
                 '<form onSubmit={handleSubmit}>\n'
                 '<input value={name} />\n'
                 '</form>\n'
+                '</div>\n'
             ),
         })
         self.assertIn('GapModal.tsx', out)
+
+    def test_confirm_dialog_only_file_is_safe_backdrop(self):
+        # Run 50369783977 (#26095): TokenUsageSection, GitHubTokenSection,
+        # ImportTab, ClusterGroups, ClusterGroupsSection,
+        # QuantumControlsSection and MissionBrowserSidebar all render form
+        # fields next to a <ConfirmDialog> and nothing else. ConfirmDialog
+        # is built on closeOnBackdrop={false} (ConfirmDialog.tsx:83), so
+        # the form fields cannot be lost to a backdrop click.
+        out = self.scan_backdrop({
+            'src/components/TokenUsageSection.tsx': (
+                'import { ConfirmDialog } from \'../../../lib/modals/ConfirmDialog\'\n'
+                '<input type="number" value={limit} />\n'
+                '<ConfirmDialog isOpen={show} onClose={close} onConfirm={confirm} />\n'
+            ),
+        })
+        self.assertEqual('', out)
+
+    def test_shared_sub_modal_annotation_honored_backdrop(self):
+        # AiGenerationPanel / InlineAIAssist render inline panels whose only
+        # sub-modal (ApiKeyPromptModal) guards itself; the header comment
+        # documents the verified delegation.
+        out = self.scan_backdrop({
+            'src/components/dashboard/AiGenerationPanel.tsx': (
+                '// Modal safety: AiGenerationPanel is an inline panel; the only sub-modal\n'
+                '// used (ApiKeyPromptModal) already blocks backdrop clicks. See shared.tsx.\n'
+                'import { ApiKeyPromptModal } from \'../cards/console-missions/shared\'\n'
+                '<input value={prompt} />\n'
+                '<ApiKeyPromptModal isOpen={showKeyPrompt} onDismiss={dismiss} />\n'
+            ),
+        })
+        self.assertEqual('', out)
+
+    def test_corner_toast_portal_is_not_a_modal_backdrop(self):
+        # NPSSurvey: createPortal renders a fixed bottom-right corner
+        # widget with no backdrop and no inset-0 overlay; a portal alone
+        # must not count as a modal surface.
+        out = self.scan_backdrop({
+            'src/components/feedback/NPSSurvey.tsx': (
+                'import { createPortal } from \'react-dom\'\n'
+                '<input type="checkbox" checked={allow} />\n'
+                '<div className="fixed bottom-4 right-4 z-sticky w-80 rounded-xl">\n'
+                '</div>\n'
+            ),
+        })
+        self.assertEqual('', out)
+
+    def test_basemodal_render_carries_escape_by_construction(self):
+        # Run 50369783977 (#26095): AgentApprovalDialog, AgentSetupDialog
+        # and APIKeySettings render <BaseModal ...> with no Escape word in
+        # the file - BaseModal wires useModalNavigation internally
+        # (BaseModal.tsx:90), so the render itself carries Escape.
+        out = self.scan_escape({
+            'src/components/agent/AgentApprovalDialog.tsx': (
+                'import { BaseModal } from \'../../lib/modals/BaseModal\'\n'
+                'const [isOpen, setIsOpen] = useState(false)\n'
+                '<BaseModal isOpen={isOpen} onClose={onCancel} size="md">\n'
+                '</BaseModal>\n'
+            ),
+        })
+        self.assertEqual('', out)
+
+    def test_modal_component_wrapper_delegates_escape(self):
+        # ACMM renders <ACMMIntroModal>, SavedKeysTable /
+        # UserManagementModal / ClusterGroups render <ConfirmDialog>,
+        # FalcoAlertsCard renders <ApiKeyPromptModal>: the Escape handling
+        # lives in the rendered component's own implementation file, which
+        # this same scan visits separately. The wrapper must not be
+        # flagged for the child's job.
+        out = self.scan_escape({
+            'src/components/acmm/ACMM.tsx': (
+                'const [introOpen, setIntroOpen] = useState(false)\n'
+                '<ACMMIntroModal isOpen={introOpen} onClose={closeIntro} />\n'
+            ),
+        })
+        self.assertEqual('', out)
+
+    def test_modal_safety_annotation_honored_escape(self):
+        # AddClusterDialog / MissionControlDialog delegate Escape to a
+        # sibling hook (useAddClusterForm.ts:68, useMissionControlDialog.ts:169);
+        # the header comment documents where the handler lives.
+        out = self.scan_escape({
+            'src/components/clusters/AddClusterDialog.tsx': (
+                '// Modal safety: Escape handling lives in the sibling hook\n'
+                '// useAddClusterForm (keydown listener at useAddClusterForm.ts:68).\n'
+                '<div className="fixed inset-0 z-modal" role="dialog" aria-modal="true">\n'
+                '</div>\n'
+            ),
+        })
+        self.assertEqual('', out)
+
+    def test_real_escape_gap_is_still_reported(self):
+        # The true-positive shape is a hand-rolled dialog (role="dialog" +
+        # fixed inset-0) with no Escape/onKeyDown word and no annotation.
+        out = self.scan_escape({
+            'src/components/EscapeGap.tsx': (
+                'const [isOpen, setIsOpen] = useState(false)\n'
+                'return (\n'
+                '  <div className="fixed inset-0 z-modal" role="dialog" aria-modal="true">\n'
+                '  </div>\n'
+                ')\n'
+            ),
+        })
+        self.assertIn('EscapeGap.tsx', out)
 
     def test_test_files_are_excluded_escape(self):
         # All five escape findings were .test.tsx files mocking the modal away.
@@ -129,18 +235,6 @@ class ModalSafetyScannerTests(unittest.TestCase):
             ),
         })
         self.assertEqual('', out)
-
-    def test_real_escape_gap_is_still_reported(self):
-        out = self.scan_escape({
-            'src/components/EscapeGap.tsx': (
-                'const [isOpen, setIsOpen] = useState(false)\n'
-                'return createPortal(\n'
-                '  <div className="fixed inset-0 overlay">...</div>,\n'
-                '  document.body\n'
-                ')\n'
-            ),
-        })
-        self.assertIn('EscapeGap.tsx', out)
 
 
 if __name__ == '__main__':

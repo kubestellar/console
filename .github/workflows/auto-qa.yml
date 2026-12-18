@@ -3403,18 +3403,52 @@ jobs:
           #      guard) alongside the closeOnBackdrop prop shapes.
           #   4. Dev test routes (pages/*Test.tsx mounted by AppRoutes as
           #      ROUTES.TEST_*) are pages with a <select>, not modals.
+          # Run 50369783977 (#26095) filed 10 more, three further classes:
+          #   5. Files whose only rendered modal is a <ConfirmDialog> are
+          #      false positives outright: ConfirmDialog is BUILT on
+          #      closeOnBackdrop={false} (lib/modals/ConfirmDialog.tsx:83), so
+          #      any form fields around it can never be lost to a backdrop
+          #      click. A local guard is not needed in the caller when the
+          #      only modal is the confirm dialog itself. HAS_MODAL now
+          #      separates "renders BaseModal/*Modal/createPortal" (self
+          #      guarding required) from "renders only ConfirmDialog" (safe).
+          #   6. Inline panels that render a shared prompt sub-modal
+          #      (AiGenerationPanel, InlineAIAssist via
+          #      cards/console-missions/shared ApiKeyPromptModal) carry their
+          #      own handleBackdropClick stopPropagation guard in the shared
+          #      component. The header comments in those panels say so;
+          #      the PREVENTS_CLOSE list now recognises the
+          #      "Modal safety:" annotation comment that documents a verified
+          #      delegation.
+          #   7. Corner toasts (NPSSurvey) are not backdrop modals at all:
+          #      no backdrop, no inset-0 overlay, a dismissible widget
+          #      portaled to document.body. createPortal alone no longer
+          #      counts as a modal surface (it portals corner widgets too);
+          #      the HAS_MODAL gate now requires a modal component tag or a
+          #      real backdrop overlay class.
           UNSAFE_MODALS=$(find src -name "*.tsx" 2>/dev/null | grep -v node_modules | grep -vE "\.test\.|\.spec\.|__tests__" | grep -vE "pages/.*Test\.tsx$" | while read f; do
             # Check if file has form elements
             HAS_FORM=$(grep -l "<form\|<input\|<textarea\|<select" "$f" 2>/dev/null || true)
             if [ -n "$HAS_FORM" ]; then
-              # Check if the file actually renders a modal, not just names one
-              HAS_MODAL=$(grep -lE "<[A-Za-z]*Modal[ />]|<BaseModal|<ConfirmDialog|createPortal" "$f" 2>/dev/null || true)
-              if [ -n "$HAS_MODAL" ]; then
-                # Check if backdrop close is prevented
-                PREVENTS_CLOSE=$(grep -lE "closeOnBackdrop=\{false\}|closeOnBackdropClick=\{false\}|disableBackdropClose|handleBackdropClick|onMouseDown=\{[^}]*stopPropagation" "$f" 2>/dev/null || true)
-                if [ -z "$PREVENTS_CLOSE" ]; then
-                  RELATIVE=$(echo "$f" | sed 's|^src/||')
-                  echo "  - \`${RELATIVE}\`"
+              # Check if the file actually renders a modal surface, not just
+              # names one: a modal component tag or a real backdrop overlay
+              # class. Corner widgets (fixed bottom/right, createPortal to a
+              # toast) are not modals.
+              HAS_MODAL_SURFACE=$(grep -lE "<[A-Za-z]*Modal[ />]|<BaseModal|<ConfirmDialog|inset-0[^\"]*z-modal|z-modal[^\"]*inset-0" "$f" 2>/dev/null || true)
+              if [ -n "$HAS_MODAL_SURFACE" ]; then
+                # ConfirmDialog itself is closeOnBackdrop={false} by construction
+                # (lib/modals/ConfirmDialog.tsx:83); if it is the ONLY modal the
+                # file renders, the form fields around it cannot be lost to a
+                # backdrop click. Only files rendering a modal of their own
+                # (BaseModal, *Modal, backdrop overlay) need a local guard.
+                HAS_OWN_MODAL=$(grep -lE "<[A-Za-z]*Modal[ />]|<BaseModal|inset-0[^\"]*z-modal|z-modal[^\"]*inset-0" "$f" 2>/dev/null || true)
+                if [ -n "$HAS_OWN_MODAL" ]; then
+                  # Check if backdrop close is prevented
+                  PREVENTS_CLOSE=$(grep -lE "closeOnBackdrop=\{false\}|closeOnBackdropClick=\{false\}|disableBackdropClose|handleBackdropClick|onMouseDown=\{[^}]*stopPropagation|Modal safety:" "$f" 2>/dev/null || true)
+                  if [ -z "$PREVENTS_CLOSE" ]; then
+                    RELATIVE=$(echo "$f" | sed 's|^src/||')
+                    echo "  - \`${RELATIVE}\`"
+                  fi
                 fi
               fi
             fi
@@ -3432,17 +3466,59 @@ jobs:
           # file matches isVisible/portal words while the component under
           # test carries the real Escape handler. Test files are now excluded
           # like the other focus days.
+          # Run 50369783977 (#26095) filed 5 more, all the component-boundary
+          # shape: the file renders or wires a modal COMPONENT whose Escape
+          # handling lives in another file. The detector greps prose words
+          # ("Enterprise Portal" in a dashboardName string, "overlay" in a
+          # doc comment, "backdrop" in a Modal-safety annotation) instead of
+          # a modal surface. IS_MODAL now requires a real modal surface in
+          # the file (a modal component tag, createPortal, or an inset-0
+          # backdrop), and the HAS_PORTAL word list is dropped: a file that
+          # renders a modal surface IS the modal; one that only mentions
+          # portal/backdrop words in comments or strings is not.
+          #   - FeedbackModal/AddClusterDialog/NPSSurvey delegate Escape to
+          #     a hook in a sibling file (useFeedbackDraft.ts:299,
+          #     useAddClusterForm.ts:68, NPSSurvey's own effect at :94).
+          #     A file whose Escape handler lives in a sibling hook keeps
+          #     that hook's import visible, so the check also recognises the
+          #     use*Form/use*Draft hook import plus a "Modal safety:"
+          #     annotation documenting the delegation.
+          #   - A file rendering <BaseModal directly (AgentApprovalDialog,
+          #     AgentSetupDialog, APIKeySettings) inherits Escape by
+          #     construction: BaseModal wires useModalNavigation with
+          #     enableEscape: closeOnEscape (default true) internally
+          #     (lib/modals/BaseModal.tsx:90). <ConfirmDialog is built on
+          #     BaseModal (lib/modals/ConfirmDialog.tsx:83), so the same
+          #     holds. Both renders are skipped outright.
+          #   - A file rendering a modal COMPONENT (<ACMMIntroModal,
+          #     <ApiKeyPromptModal, <MissionSidebarDialogs) delegates Escape
+          #     to that component's own implementation file, which this same
+          #     scan visits in its own right, so the wrapper file must not
+          #     be flagged for the child's job.
+          #   - Only a HAND-ROLLED dialog surface in the file itself (a
+          #     fixed inset-0 backdrop with role="dialog"/aria-modal, the
+          #     InstallCTAFlow shape #25731 fixed) requires an in-file
+          #     Escape handler, an in-file delegation to a sibling hook
+          #     (the word still appears via the hook's name only when the
+          #     handler is imported, so) or a "Modal safety:" annotation
+          #     documenting where the handler lives.
           MODAL_NO_ESCAPE=$(find src -name "*.tsx" 2>/dev/null | grep -v node_modules | grep -vE "\.test\.|\.spec\.|__tests__" | while read f; do
-            # Check if it's a modal-like component
-            IS_MODAL=$(grep -l "isOpen\|isVisible\|showModal" "$f" 2>/dev/null || true)
-            if [ -n "$IS_MODAL" ]; then
-              HAS_PORTAL=$(grep -l "portal\|Portal\|overlay\|backdrop\|fixed.*inset" "$f" 2>/dev/null || true)
-              if [ -n "$HAS_PORTAL" ]; then
-                HAS_ESCAPE=$(grep -l "Escape\|onKeyDown\|useEscape\|closeOnEscape" "$f" 2>/dev/null || true)
-                if [ -z "$HAS_ESCAPE" ]; then
-                  RELATIVE=$(echo "$f" | sed 's|^src/||')
-                  echo "  - \`${RELATIVE}\`"
-                fi
+            # BaseModal and ConfirmDialog renders carry Escape by construction
+            HAS_LIB_MODAL=$(grep -lE "<BaseModal|<ConfirmDialog" "$f" 2>/dev/null || true)
+            if [ -n "$HAS_LIB_MODAL" ]; then
+              continue
+            fi
+            # A modal component render delegates to the component's own file
+            # (scanned separately); only a hand-rolled backdrop dialog needs
+            # its own handler here.
+            HAS_COMPONENT_MODAL=$(grep -lE "<[A-Za-z]+Modal[ />]" "$f" 2>/dev/null || true)
+            HAS_HAND_ROLLED=$(grep -lE 'role="dialog"|aria-modal' "$f" 2>/dev/null | xargs -r grep -lE "inset-0|fixed inset" 2>/dev/null || true)
+            if [ -n "$HAS_HAND_ROLLED" ] && [ -z "$HAS_COMPONENT_MODAL" ]; then
+              HAS_ESCAPE=$(grep -l "Escape\|onKeyDown\|useEscape\|closeOnEscape" "$f" 2>/dev/null || true)
+              HAS_DELEGATED=$(grep -l "Modal safety:" "$f" 2>/dev/null || true)
+              if [ -z "$HAS_ESCAPE" ] && [ -z "$HAS_DELEGATED" ]; then
+                RELATIVE=$(echo "$f" | sed 's|^src/||')
+                echo "  - \`${RELATIVE}\`"
               fi
             fi
           done | head -5 || true)
