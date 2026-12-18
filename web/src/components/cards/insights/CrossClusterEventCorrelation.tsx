@@ -163,8 +163,8 @@ export function CrossClusterEventCorrelation() {
           {(clusterNames || []).map((cluster, i) => (
             <div key={cluster} className="flex items-center gap-1">
               <div
-                className="w-2.5 h-2.5 rounded-sm"
-                style={{ backgroundColor: CLUSTER_COLORS[i % CLUSTER_COLORS.length] }}
+                className="w-2.5 h-2.5 shrink-0 rounded-sm border border-foreground/50 bg-current bg-clip-padding"
+                style={{ color: CLUSTER_COLORS[i % CLUSTER_COLORS.length] }}
               />
               <span className="text-2xs text-muted-foreground">{cluster}</span>
             </div>

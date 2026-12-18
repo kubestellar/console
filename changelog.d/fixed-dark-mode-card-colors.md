@@ -1,0 +1,1 @@
+- Fixed dark-mode contrast for insight and LLM-d card swatches, badges, and progress bars by replacing fixed inline background colors with theme-aware `currentColor` and CSS custom properties (#26086).

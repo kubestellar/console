@@ -7,7 +7,7 @@
  * TTFT p50, TPOT p50, p99 Latency, Score, llm-d Advantage %.
  * Top 3 get medal styling.
  */
-import { useState, useMemo } from 'react'
+import { useState, useMemo, type CSSProperties } from 'react'
 import { Trophy, ChevronUp, ChevronDown, ArrowUpDown } from 'lucide-react'
 import { useReportCardDataState } from '../CardDataContext'
 import { useCachedBenchmarkReports } from '../../../hooks/useBenchmarkData'
@@ -194,8 +194,8 @@ export function HardwareLeaderboard() {
                    * background + full-saturation foreground pairing reads on
                    * both light and dark by design. */}
                   <span
-                    className="px-1.5 py-0.5 rounded text-2xs font-medium"
-                    style={{ background: `${CONFIG_COLORS[row.config]}20`, color: CONFIG_COLORS[row.config] }}
+                    className="px-1.5 py-0.5 rounded text-2xs font-medium bg-(--config-color)/20 text-(--config-color)"
+                    style={{ '--config-color': CONFIG_COLORS[row.config] } as CSSProperties}
                   >
                     {row.config}
                   </span>
