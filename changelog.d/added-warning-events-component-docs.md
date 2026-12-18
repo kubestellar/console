@@ -1,0 +1,1 @@
+- Documented the Warning Events dashboard card, including its realtime warnings feed, filtering, sorting, limits and diagnose-only AI actions.
