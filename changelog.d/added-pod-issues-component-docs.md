@@ -1,0 +1,1 @@
+- Documented how to filter the Pod Issues card, interpret status indicators and open pod details.
