@@ -108,6 +108,44 @@ duplicated here — see that document for the full playbook, and
 [`runbooks/incident-response-automation-missing.md`](runbooks/incident-response-automation-missing.md)
 for the current state of its automated detection.
 
+---
+
+### SLO 6 — Console App Attribution Roundtrip
+
+**SLI:** Proportion of scheduled `console-app-roundtrip.yml` ("Console App
+Roundtrip") runs that pass, verifying that an issue created through the
+console's `kubestellar-console-bot` App is attributed to it by GitHub
+(`issue.user.login` = `kubestellar-console-bot[bot]`), the signal the rewards
+classifier's console-app tier depends on (`isConsoleAppSubmitted` in
+`pkg/api/handlers/rewards/handler.go`).
+
+**Measurement:** `gh run list --repo kubestellar/console
+--workflow=console-app-roundtrip.yml`. Like SLO 3's canary, a failure is a
+contract violation on a real user-visible path — here, console-submitted
+issues may be misattributed, breaking the rewards tier the classifier
+assigns them (300/100 vs 50 points after `CONSOLE_APP_ATTRIBUTION_CUTOFF`
+is set; before it, points are label-derived and unaffected).
+
+**Objective (proposed):** 100% of scheduled runs pass.
+
+**Current state (known-red, recorded 2026-12-18):** this SLO has been at 0%
+since 2026-10-15 — 65 consecutive daily failures through 2026-12-18, last
+success 2026-10-14T06:22:39Z (run 38521844641). The cause is known,
+owner-parked, and **must not be retried from CI**: the
+`KUBESTELLAR_CONSOLE_APP_*` repo secrets point at the `hivecommons-hive`
+App instead of `kubestellar-console-bot` (run 50238181939 log: `got:
+'hivecommons-hive[bot]'`). The owner decisions on the open hold-labeled
+tracker [#24337](https://github.com/kubestellar/console/issues/24337)
+(2026-10-20, re-confirmed 2026-10-24 and 2026-12-11) rule it
+operator-side: do NOT retry, do NOT change `EXPECTED_USER_LOGIN` /
+`EXPECTED_SLUG`. Today the classifier impact is nil because
+`CONSOLE_APP_ATTRIBUTION_CUTOFF` is unset (Phase 1 rollout —
+`requiresAppAttribution` returns false, every label keeps its full
+points); the moment that env is set, this row becomes the canary for the
+points split. Full triage, including the per-day tracking-issue append
+behavior and the two-consecutive-greens close contract, lives in
+[`runbooks/bot-roundtrip-failures.md`](runbooks/bot-roundtrip-failures.md).
+
 ## Alerting Guidance
 
 None of the SLOs above are currently wired to an alerting backend; `/metrics`
@@ -121,6 +159,17 @@ operator adopting these targets should alert on:
   (opens its own dedicated failure issue — see the workflow's "Create issue
   on failure" step). Both already have automated issue-creation; neither
   depends on manual `gh run list` polling.
+- A `schedule`-triggered failure of `console-app-roundtrip.yml` (SLO 6):
+  same "Create issue on failure" shape — it opens its own
+  `console-app-roundtrip-failure` tracking issue and, since #25253, appends
+  one dated `Still failing` comment per calendar day to the already-open
+  one, so a red canary is never silent. The live tracker is
+  [#24337](https://github.com/kubestellar/console/issues/24337)
+  (hold-labeled, owner-parked on the secrets fix — see the SLO 6 row
+  before touching it). The never-started half is covered too: the workflow
+  is on the `scheduled_workflow_liveness.sh` watch table, so a roundtrip
+  that stops triggering entirely pages the liveness patrol rather than
+  reading as a green SLO.
 
 **Known alert-coverage gap (deliberate, 2026-12-04):** every
 `pull_request_target` workflow failing `startup_failure` with zero jobs is
