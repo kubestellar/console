@@ -204,3 +204,168 @@ class DeepAccessFalsePositiveTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class MockAndMultiLineTryTests(unittest.TestCase):
+    """Run 50369783977 (#26092): the async and fetch loops listed MSW mock
+    handlers, .spec files, and files whose fetch sits inside a multi-line
+    try/catch (the ordinary shape — 'try.*catch' is same-line only)."""
+
+    def run_async_loop(self, tree):
+        start = WORKFLOW.index('          UNHANDLED_ASYNC=$(grep -rn')
+        end = WORKFLOW.index('          if [ -n "$ASYNC_NO_ERROR" ]', start)
+        script = textwrap.dedent(WORKFLOW[start:end])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for rel, content in tree.items():
+                path = root / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content)
+            result = subprocess.run(
+                ['bash', '-eo', 'pipefail', '-c', script + '\nprintf "%s" "$ASYNC_NO_ERROR"'],
+                cwd=root, env={**os.environ, 'LC_ALL': 'C'}, capture_output=True, text=True,
+                check=True,
+            )
+        return result.stdout.strip()
+
+    def run_fetch_loop(self, tree):
+        start = WORKFLOW.index('          FETCH_NO_ERROR=""')
+        end = WORKFLOW.index('          if [ -n "$FETCH_NO_ERROR" ]', start)
+        script = textwrap.dedent(WORKFLOW[start:end])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for rel, content in tree.items():
+                path = root / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content)
+            result = subprocess.run(
+                ['bash', '-eo', 'pipefail', '-c', script + '\nprintf "%s" "$FETCH_NO_ERROR"'],
+                cwd=root, env={**os.environ, 'LC_ALL': 'C'}, capture_output=True, text=True,
+                check=True,
+            )
+        return result.stdout.strip()
+
+    def test_msw_mock_handlers_are_not_reported(self):
+        # handlers.compliance.security.ts: 18 async MSW handlers returning
+        # fixture data — no user to notify when a mock "fails".
+        out = self.run_async_loop({
+            'src/mocks/handlers.compliance.security.ts': (
+                'export const handlers = [\n'
+                '  http.get("/api/x", async () => {\n'
+                '    await delay(DEMO_1_SEC_MS)\n'
+                '    return HttpResponse.json({ ok: true })\n'
+                '  }),\n'
+                ']\n'
+            ),
+        })
+        self.assertEqual('', out)
+
+    def test_spec_files_are_not_reported(self):
+        out = self.run_async_loop({
+            'src/lib/stellar.spec.ts': 'const f = async () => {\n  await x()\n}\n',
+        })
+        self.assertEqual('', out)
+
+    def test_multiline_try_catch_is_not_reported(self):
+        # SubmitTabAttachments shape: fetch inside a try block whose
+        # '} catch' sits lines below — 'try.*catch' never matched it.
+        out = self.run_async_loop({
+            'src/components/feedback/SubmitTabAttachments.tsx': (
+                'const copyScreenshotToClipboard = async (preview: string, index: number) => {\n'
+                '  try {\n'
+                '    const res = await fetch(preview)\n'
+                '    const blob = await res.blob()\n'
+                '    setCopiedIndex(index)\n'
+                '  } catch {\n'
+                '    showToast("Could not copy image to clipboard", "error")\n'
+                '  }\n'
+                '}\n'
+            ),
+        })
+        self.assertEqual('', out)
+
+    def test_unhandled_async_is_still_reported(self):
+        out = self.run_async_loop({
+            'src/components/Fixture.tsx': 'const f = async () => {\n  await x()\n}\n',
+        })
+        self.assertIn('Fixture.tsx', out)
+
+    def test_fetch_loop_excludes_mocks_and_tests(self):
+        out = self.run_fetch_loop({
+            'src/mocks/handlers.integrations.ts': 'http.get("/api/y", () => HttpResponse.json({}))\n',
+            'src/lib/stellar.test.ts': 'await api.get("/api/z")\n',
+            'src/components/Real.tsx': 'const r = await fetch(url)\n',
+        })
+        self.assertEqual('', out)
+
+    def test_fetch_loop_multiline_try_is_not_reported(self):
+        out = self.run_fetch_loop({
+            'src/components/onboarding/Onboarding.tsx': (
+                'const submit = async () => {\n'
+                '  try {\n'
+                '    await api.post("/api/onboarding/responses", responses)\n'
+                '  } catch (err: unknown) {\n'
+                '    setErrorMessage("failed")\n'
+                '  }\n'
+                '}\n'
+            ),
+        })
+        self.assertEqual('', out)
+
+
+class OnErrorWindowTests(unittest.TestCase):
+    """Run 50369783977 (#26092): useInsightActions' storage catch delegates
+    through an onError callback within the 8-line window; the pattern now
+    recognises the callback the caller wires to the toast layer."""
+
+    def scan(self, source):
+        start = WORKFLOW.index("          HANDLER_PATTERN='")
+        end = WORKFLOW.index('          CONSOLE_ERROR_ONLY=""', start)
+        script = textwrap.dedent(WORKFLOW[start:end])
+        with tempfile.TemporaryDirectory() as directory:
+            src = Path(directory) / 'src'
+            src.mkdir()
+            (src / 'Fixture.tsx').write_text(source)
+            result = subprocess.run(
+                ['bash', '-eo', 'pipefail', '-c', script + '\nprintf "%s" "$CONSOLE_ERROR_ONLY"'],
+                cwd=directory, env={**os.environ, 'LC_ALL': 'C'}, capture_output=True, text=True,
+                check=True,
+            )
+        return result.stdout.strip()
+
+    def test_onerror_callback_is_a_handler(self):
+        source = (
+            "console.error(`[useInsightActions] Failed to load ${key} from storage:`, err)\n"
+            "onError?.()\n"
+        )
+        self.assertEqual('', self.scan(source))
+
+    def test_console_only_is_still_reported(self):
+        self.assertIn('console.error(err)', self.scan('console.error(err)\n'))
+
+
+class QuotedLocaleKeyTests(unittest.TestCase):
+    """Run 50369783977 (#26092): StellarAuditLogSection's t('stellar.auditLog…')
+    single-quoted keys are translation strings, not property chains."""
+
+    def scan_unsafe(self, source):
+        start = WORKFLOW.index('          UNSAFE_ACCESS=$(grep -rnE')
+        end = WORKFLOW.index('          if [ -n "$UNSAFE_ACCESS" ]', start)
+        script = textwrap.dedent(WORKFLOW[start:end])
+        with tempfile.TemporaryDirectory() as directory:
+            src = Path(directory) / 'src'
+            src.mkdir()
+            (src / 'Fixture.tsx').write_text(source)
+            result = subprocess.run(
+                ['bash', '-eo', 'pipefail', '-c', script + '\nprintf "%s" "$UNSAFE_ACCESS"'],
+                cwd=directory, env={**os.environ, 'LC_ALL': 'C'}, capture_output=True, text=True,
+                check=True,
+            )
+        return result.stdout.strip()
+
+    def test_quoted_locale_keys_are_not_access(self):
+        source = "{ label: t('stellar.auditLog.dateRanges.allTime'), value: 'all', windowMs: null },\n"
+        self.assertEqual('', self.scan_unsafe(source))
+
+    def test_real_deep_access_is_still_reported(self):
+        self.assertIn('data.status.capacity.storage', self.scan_unsafe('data.status.capacity.storage\n'))
