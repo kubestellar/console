@@ -202,10 +202,6 @@ class DeepAccessFalsePositiveTests(unittest.TestCase):
         self.assertIn('data.foo.bar.baz', self.scan_unsafe('const v = data.foo.bar.baz\n'))
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class MockAndMultiLineTryTests(unittest.TestCase):
     """Run 50369783977 (#26092): the async and fetch loops listed MSW mock
     handlers, .spec files, and files whose fetch sits inside a multi-line
@@ -296,7 +292,12 @@ class MockAndMultiLineTryTests(unittest.TestCase):
             'src/lib/stellar.test.ts': 'await api.get("/api/z")\n',
             'src/components/Real.tsx': 'const r = await fetch(url)\n',
         })
-        self.assertEqual('', out)
+        # The mock handler and the .test file are excluded; the bare
+        # unhandled fetch in Real.tsx is exactly what this loop lists, so
+        # it stays in the report.
+        self.assertNotIn('handlers.integrations.ts', out)
+        self.assertNotIn('stellar.test.ts', out)
+        self.assertIn('Real.tsx', out)
 
     def test_fetch_loop_multiline_try_is_not_reported(self):
         out = self.run_fetch_loop({
@@ -319,8 +320,12 @@ class OnErrorWindowTests(unittest.TestCase):
     recognises the callback the caller wires to the toast layer."""
 
     def scan(self, source):
+        # Slice through the whole while loop up to the normalization line —
+        # ending at the CONSOLE_ERROR_ONLY="" init (which precedes the loop)
+        # left the variable empty, so every assertion saw '' regardless of
+        # the fixture.
         start = WORKFLOW.index("          HANDLER_PATTERN='")
-        end = WORKFLOW.index('          CONSOLE_ERROR_ONLY=""', start)
+        end = WORKFLOW.index('          CONSOLE_ERROR_ONLY=$(echo', start)
         script = textwrap.dedent(WORKFLOW[start:end])
         with tempfile.TemporaryDirectory() as directory:
             src = Path(directory) / 'src'
@@ -369,3 +374,7 @@ class QuotedLocaleKeyTests(unittest.TestCase):
 
     def test_real_deep_access_is_still_reported(self):
         self.assertIn('data.status.capacity.storage', self.scan_unsafe('data.status.capacity.storage\n'))
+
+
+if __name__ == '__main__':
+    unittest.main()
