@@ -37,6 +37,21 @@
 #      runbook's "a quiet tracking issue again means what it should"
 #      claim must be reverted to the skip warning in the same change,
 #      and vice versa.
+#   8. docs/SLO.md's SLO 6 row (issue #26081): through 2026-10-15..
+#      2026-12-18, 65 consecutive daily failures left no trace in the
+#      SLO document - it named exactly two canary SLOs (3, 4), both
+#      healthy, while the only red canary of the class had no row. The
+#      row must exist, carry the honest known-red state (streak start,
+#      last success), the owner-parked no-retry rule from tracker
+#      #24337, and the classifier dependency with its nil-impact-today
+#      reason.
+#   9. The Alerting Guidance names the roundtrip canary alongside the
+#      other two, with the per-day append behavior and the liveness
+#      watch-table coverage (a stopped roundtrip pages the patrol, not
+#      a green SLO).
+#  10. INVERSION: the three canaries the SLO rows name must exist as
+#      scheduled workflows, and the workflow's failure-issue step must
+#      stay in step with the guidance's automated-issue claim.
 #
 # Usage:
 #   bash scripts/__tests__/bot-roundtrip-failure-issue-drift.test.sh
@@ -90,8 +105,13 @@ REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 RUNBOOK="${REPO_ROOT}/docs/runbooks/bot-roundtrip-failures.md"
 RB_INDEX="${REPO_ROOT}/docs/runbooks/README.md"
 WORKFLOW="${REPO_ROOT}/.github/workflows/console-app-roundtrip.yml"
+SLO="${REPO_ROOT}/docs/SLO.md"
+UPGRADE_WF="${REPO_ROOT}/.github/workflows/upgrade-smoke.yml"
+AUTH_WF="${REPO_ROOT}/.github/workflows/auth-login-smoke.yml"
+LIVENESS="${REPO_ROOT}/scripts/scheduled_workflow_liveness.sh"
 
-for f in "$RUNBOOK" "$RB_INDEX" "$WORKFLOW"; do
+for f in "$RUNBOOK" "$RB_INDEX" "$WORKFLOW" "$SLO" "$UPGRADE_WF" \
+         "$AUTH_WF" "$LIVENESS"; do
   if [ ! -f "$f" ]; then
     echo "bot-roundtrip-failure-issue-drift: missing file under test: $f" >&2
     exit 1
@@ -210,5 +230,123 @@ else
       "the workflow's reuse branch returns without commenting (no createComment) but the runbook still claims appends - restore the skip warning so a quiet issue is not read as recovery (issue #25253)"
   fi
 fi
+
+# --- 8. The SLO 6 row exists with its honest state (issue #26081) ------------------
+
+if grep -q "### SLO 6 — Console App Attribution Roundtrip" "$SLO"; then
+  pass "SLO 6 row exists for the roundtrip canary"
+else
+  fail "SLO 6 row exists for the roundtrip canary" \
+    "docs/SLO.md named only SLO 3/SLO 4 canaries while the third scheduled canary sat red for 65 days with no row (issue #26081) - restore the row or renumber deliberately, never silently drop it"
+fi
+
+if grep -q -- "--workflow=console-app-roundtrip.yml" "$SLO" && \
+   grep -q "Proportion of scheduled \`console-app-roundtrip.yml\`" "$SLO" && \
+   grep -q "100% of scheduled runs pass" "$SLO"; then
+  pass "SLO 6 states the canary SLI shape, its measurement and the 100% objective"
+else
+  fail "SLO 6 states the canary SLI shape, its measurement and the 100% objective" \
+    "the row must keep the SLO 3/4 shape (proportion of scheduled runs that pass, a measurement command naming the workflow, objective 100%) - a canary with a partial objective is a canary nobody has to act on"
+fi
+
+for fact in "2026-10-15" "2026-10-14T06:22:39Z" "known-red"; do
+  if grep -q "$fact" "$SLO"; then
+    pass "SLO 6 row pins the current-state fact: ${fact}"
+  else
+    fail "SLO 6 row pins the current-state fact: ${fact}" \
+      "the fact '${fact}' bounds the recorded red state (streak start, last success, the wording that says the row is red) - restore it or update it to the new state in the same change; a stale 'known-red' claim is as wrong as a missing row"
+  fi
+done
+
+if grep -q "kubestellar-console-bot\[bot\]" "$SLO"; then
+  pass "SLO 6 row names the attribution contract the canary verifies"
+else
+  fail "SLO 6 row names the attribution contract the canary verifies" \
+    "the row must say what 'pass' means (issue.user.login = kubestellar-console-bot[bot]) - otherwise the SLI reads as workflow plumbing rather than the rewards-classifier contract it is"
+fi
+
+if grep -q "#24337" "$SLO" && \
+   grep -q "must not be retried" "$SLO"; then
+  pass "SLO 6 row pins the parked tracker and the no-retry rule"
+else
+  fail "SLO 6 row pins the parked tracker and the no-retry rule" \
+    "tracker #24337 is hold-labeled with owner decisions from 2026-10-20 onward; the SLO doc must carry the no-retry rule so a responder landing on the row does not 'helpfully' retry the secrets fix from CI"
+fi
+
+if grep -q "KUBESTELLAR_CONSOLE_APP_\*" "$SLO" && \
+   grep -q "hivecommons-hive" "$SLO"; then
+  pass "SLO 6 row names the parked cause (secrets point at the wrong App)"
+else
+  fail "SLO 6 row names the parked cause (secrets point at the wrong App)" \
+    "the row's known-red statement must name its cause - 'red for 65 days' without the secrets diagnosis sends every reader to re-derive it"
+fi
+
+if grep -q "CONSOLE_APP_ATTRIBUTION_CUTOFF" "$SLO" && \
+   grep -q "isConsoleAppSubmitted" "$SLO"; then
+  pass "SLO 6 row names the classifier dependency and its cutoff gate"
+else
+  fail "SLO 6 row names the classifier dependency and its cutoff gate" \
+    "the row must say WHY the canary matters (isConsoleAppSubmitted tiering) and why the red state costs nothing today (cutoff unset) - that pair is what keeps the row from being read as a live points incident"
+fi
+
+if grep -q "bot-roundtrip-failures.md" "$SLO"; then
+  pass "SLO 6 row links its runbook"
+else
+  fail "SLO 6 row links its runbook" \
+    "the row must link docs/runbooks/bot-roundtrip-failures.md - the runbook holds the full triage; an SLO reader who cannot reach it from the SLO doc never gets there (the #26081 finding)"
+fi
+
+# --- 9. Alerting Guidance names the third canary -----------------------------------
+
+if grep -q "console-app-roundtrip.yml" "$SLO" && \
+   grep -q "#25253" "$SLO" && \
+   grep -q "Still failing" "$SLO"; then
+  pass "Alerting Guidance names the roundtrip canary with its append behavior"
+else
+  fail "Alerting Guidance names the roundtrip canary with its append behavior" \
+    "the guidance's canary list must carry console-app-roundtrip.yml with the #25253 per-day append - naming only the healthy two repeats the original hole the SLO 6 row exists to close"
+fi
+
+if grep -q "scheduled_workflow_liveness.sh" "$SLO" && \
+   grep -q "console-app-roundtrip.yml:Console App Roundtrip:" "$LIVENESS"; then
+  pass "guidance names the liveness-patrol coverage and the watch table carries the workflow"
+else
+  fail "guidance names the liveness-patrol coverage and the watch table carries the workflow" \
+    "the guidance must keep the liveness-patrol sentence AND scripts/scheduled_workflow_liveness.sh must keep the roundtrip watch entry - if the two ever disagree, a stopped roundtrip either pages nobody or pages about a workflow nobody documented"
+fi
+
+# --- 10. INVERSION: SLO rows and canary workflows move together ---------------------
+
+if grep -q "Create issue on failure" "$WORKFLOW"; then
+  if grep -q "console-app-roundtrip-failure" "$SLO"; then
+    pass "guidance's automated-issue claim matches the workflow's failure step"
+  else
+    fail "guidance's automated-issue claim matches the workflow's failure step" \
+      "the workflow keeps its 'Create issue on failure' step but docs/SLO.md no longer names the console-app-roundtrip-failure tracking shape - restore the guidance entry or re-describe the new shape (issue #26081)"
+  fi
+else
+  if grep -q "SLO 6 — Console App Attribution Roundtrip" "$SLO" && \
+     ! grep -q "console-app-roundtrip-failure" "$SLO"; then
+    pass "SLO 6 row makes no automated-issue claim without the workflow step"
+  else
+    fail "SLO 6 row makes no automated-issue claim without the workflow step" \
+      "the workflow lost its 'Create issue on failure' step but docs/SLO.md still credits automated issue-creation - a red canary would now be silent while the SLO doc says it cannot be"
+  fi
+fi
+
+for pair in "upgrade-smoke.yml:$UPGRADE_WF:SLO 3" \
+            "auth-login-smoke.yml:$AUTH_WF:SLO 4"; do
+  wf_file="${pair%%:*}"
+  rest="${pair#*:}"
+  wf_path="${rest%%:*}"
+  slo_row="${rest##*:}"
+  if grep -q "^on:" "$wf_path" && grep -q "schedule:" "$wf_path" && \
+     grep -q -- "--workflow=${wf_file}" "$SLO"; then
+    pass "${slo_row}'s canary workflow exists, stays scheduled and stays measured"
+  else
+    fail "${slo_row}'s canary workflow exists, stays scheduled and stays measured" \
+      "${wf_file} is missing or no longer scheduled while docs/SLO.md still carries its row - delete or re-shape the row in the same change; an SLO for a workflow that no longer runs is a false coverage claim"
+  fi
+done
 
 summary
