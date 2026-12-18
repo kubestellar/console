@@ -2278,6 +2278,7 @@
     "allHealthy": "All deployments healthy",
     "noIssuesDetected": "No issues detected across clusters",
     "noIssues": "No deployment issues found",
+    "noMatchingIssues": "No deployment issues match the current filters",
     "nIssues": "{{count}} issues",
     "nIssues_one": "{{count}} issue",
     "nIssues_other": "{{count}} issues",

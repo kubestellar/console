@@ -39,6 +39,7 @@ The Add Card menu also offers Pod Issues on Main, Compute and [Security](../../w
 - **Failed with no data** — After loading ends, the error state shows “Failed to load pod data” with the hook error or “Pod API is unavailable”.
 - **No issues with clusters configured** — A green check accompanies “All pods healthy” and “No issues detected”.
 - **No clusters configured** — The card prompts the user to add clusters. An empty fleet cannot establish pod health.
+- **No match** — When the search or cluster filter hides every issue, the list shows “No pod issues match the current filters”. The header count stays the same.
 - **Fallback** — If the shared loading hook still requests an empty state, the card displays “No pod issues” and “All pods are healthy”.
 - **Loaded** — A red `StatusBadge` reports `rawIssues.length`. A compact `RefreshIndicator` shows refresh activity and the last update. The footer uses the filtered count for pagination and passes any fetch error to `LimitedAccessWarning`.
 

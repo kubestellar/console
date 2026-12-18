@@ -207,6 +207,11 @@ export function PodIssues() {
 
       {/* Issues list */}
       <div ref={containerRef} className="flex-1 space-y-2 overflow-y-auto min-h-card-content" style={containerStyle}>
+        {issues.length === 0 && (
+          <div className="h-full flex items-center justify-center text-muted-foreground text-sm">
+            {t('podIssues.noMatchingIssues', 'No pod issues match the current filters')}
+          </div>
+        )}
         {issues.map((issue: PodIssue, idx: number) => {
           const { icon: Icon, shouldSpin, tooltip: iconTooltip } = getIssueIcon(issue.status)
           const colors = getStatusColors(issue.status)

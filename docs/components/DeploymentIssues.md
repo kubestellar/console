@@ -37,7 +37,7 @@ The Add Card menu also offers Deployment Issues on Workloads (`availableCardType
 - **Loading** - a list `CardSkeleton` with header and three 100-pixel rows. Existing results stay visible during a background refresh.
 - **Failed with no data** - error `CardEmptyState` (AlertTriangle, "Failed to load deployment data", with the hook error or "Deployment API is unavailable"). Note both failure strings use inline defaults rather than cards.json keys.
 - **Healthy empty state** - a green `CardEmptyState` (CheckCircle, "All deployments healthy" / "No issues detected") when there is no data at all - the card's most-used state on a healthy fleet.
-- **Filtered to zero** - "No deployment issues found" with an "All deployments healthy" hint while the controls stay available.
+- **Filtered to zero** - "No deployment issues match the current filters" while the controls stay available.
 - **Loaded** - a red `StatusBadge` with the issue count, a `RefreshIndicator` (stale after 5 minutes, `staleThresholdMinutes`), red-tinted rows, and `LimitedAccessWarning` at the footer when the hook carries an error but data still shows.
 
 ## Logic & Patterns
@@ -52,4 +52,4 @@ The Add Card menu also offers Deployment Issues on Workloads (`availableCardType
 
 - **Declarative config**: `web/src/config/cards/deployment-issues.ts` declares `dataSource.hook: 'useCachedDeploymentIssues'` - which **matches** the shipped hook (rare; most cards diverge) - and `pageSize: 5` matching `DEFAULT_PAGE_LIMIT`, but it declares a five-column list (cluster/namespace/name/reason/ready) while the component renders `CardListItem` rows. This page documents what ships.
 - **Translations** - title "Deployment Issues" and description "Active deployment problems such as failed rollouts or image pull errors." live in `web/src/locales/en/cards.json` (titles line 258, descriptions line 440), and the `deploymentIssues.*` string family at line 2731 (21 keys including `_one`/`_other` plurals and the crashLoopBackOff/imagePullBackOff/oomKilled/pendingScheduling keys the tests exercise). The two failure-state strings carry inline defaults instead of cards.json keys.
-- [Component tests](../../web/src/components/cards/__tests__/DeploymentIssues.test.tsx) cover 10 tests: render, loading-state integration, skeleton, empty, demo mode, undefined-issues safety, non-demo, fetch failure, background refresh with cached data, and demo fallback reporting.
+- [Component tests](../../web/src/components/cards/__tests__/DeploymentIssues.test.tsx) cover 11 tests: render, loading-state integration, skeleton, empty, demo mode, undefined-issues safety, non-demo, fetch failure, background refresh with cached data, demo fallback reporting, and filters that match nothing.
