@@ -76,7 +76,7 @@ export function MissionSidebarDialogHost({ state, actions, isMobile }: MissionSi
       }}
       clusterSelectionProps={pendingRunMissionId
         ? {
-            open: true,
+            isOpen: true,
             missionTitle: pendingMission?.title ?? 'Mission',
             onSelect: (clusters) => {
               runSavedMission(pendingRunMissionId, clusters.length > 0 ? clusters.join(',') : undefined)
@@ -100,7 +100,7 @@ export function MissionSidebarDialogHost({ state, actions, isMobile }: MissionSi
         variant: 'danger',
       }}
       missionControlProps={{
-        open: showMissionControl,
+        isOpen: showMissionControl,
         onClose: () => {
           setShowMissionControl(false)
           setPendingKubaraChart(undefined)

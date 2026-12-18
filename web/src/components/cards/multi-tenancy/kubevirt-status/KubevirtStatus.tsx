@@ -120,7 +120,7 @@ export function KubevirtStatus() {
         <ApiKeyPromptModal isOpen={showKeyPrompt} onDismiss={dismissPrompt} onGoToSettings={goToSettings} />
         {pendingPrompt !== null && (
           <ConfirmMissionPromptDialog
-            open={pendingPrompt !== null}
+            isOpen={pendingPrompt !== null}
             missionTitle="Install KubeVirt"
             missionDescription="Install KubeVirt for VM-based data-plane tenant isolation"
             initialPrompt={pendingPrompt}

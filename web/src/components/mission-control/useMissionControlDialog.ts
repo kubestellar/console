@@ -12,7 +12,7 @@ import { decodePlan, planToState } from './missionPlanCodec'
 import { PHASE_STEPS } from './MissionControlDialog.constants'
 
 interface UseMissionControlDialogOptions {
-  open: boolean
+  isOpen: boolean
   onClose: () => void
   initialKubaraChart?: string
   reviewPlanEncoded?: string
@@ -21,7 +21,7 @@ interface UseMissionControlDialogOptions {
 }
 
 export function useMissionControlDialog({
-  open,
+  isOpen,
   onClose,
   initialKubaraChart,
   reviewPlanEncoded,
@@ -51,7 +51,7 @@ export function useMissionControlDialog({
   const prevFreshSessionTokenRef = useRef<number | undefined>(undefined)
 
   useLayoutEffect(() => {
-    if (!open) return
+    if (!isOpen) return
 
     if (historicalMissionId) {
       const loaded = mc.loadHistoricalSession(historicalMissionId)
@@ -88,7 +88,7 @@ export function useMissionControlDialog({
     }
 
     prevFreshSessionTokenRef.current = freshSessionToken
-  }, [open, historicalMissionId, reviewPlanEncoded, freshSessionToken]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isOpen, historicalMissionId, reviewPlanEncoded, freshSessionToken]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleClose = useCallback(() => {
     if (isReviewMode) {
@@ -129,7 +129,7 @@ export function useMissionControlDialog({
   // #8483 — Pre-populate Phase 1 with a Kubara chart
   const initialChartAdded = useRef<string | null>(null)
   useLayoutEffect(() => {
-    if (!open) {
+    if (!isOpen) {
       initialChartAdded.current = null
       return
     }
@@ -148,15 +148,15 @@ export function useMissionControlDialog({
       userAdded: true,
     })
     mc.setPhase('define')
-  }, [open, initialKubaraChart]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isOpen, initialKubaraChart]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // issue 6738 — Focus trap and focus restore
   const dialogRef = useRef<HTMLDivElement>(null)
-  useModalFocusTrap(dialogRef, open)
+  useModalFocusTrap(dialogRef, isOpen)
 
   const previouslyFocusedRef = useRef<HTMLElement | null>(null)
   useEffect(() => {
-    if (open) {
+    if (isOpen) {
       previouslyFocusedRef.current = document.activeElement as HTMLElement | null
       return
     }
@@ -164,10 +164,10 @@ export function useMissionControlDialog({
     if (prev && typeof prev.focus === 'function') {
       prev.focus()
     }
-  }, [open])
+  }, [isOpen])
 
   // Nested portalled menus must consume Escape before the mission dialog.
-  const isTopEscapeLayer = useEscapeLayer(open)
+  const isTopEscapeLayer = useEscapeLayer(isOpen)
   // #7150 — Escape to close via capture phase
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
@@ -181,33 +181,33 @@ export function useMissionControlDialog({
   )
 
   useEffect(() => {
-    if (!open) return
+    if (!isOpen) return
     document.addEventListener('keydown', handleKeyDown, { capture: true })
     return () => document.removeEventListener('keydown', handleKeyDown, { capture: true })
-  }, [open, handleKeyDown])
+  }, [isOpen, handleKeyDown])
 
   // Reset submitting flag when leaving blueprint phase
   useEffect(() => {
-    if (!open || state.phase !== 'blueprint') {
+    if (!isOpen || state.phase !== 'blueprint') {
       launchSubmittingRef.current = false
       setIsSubmittingLaunch(false)
     }
-  }, [open, state.phase])
+  }, [isOpen, state.phase])
 
   // #6758 — Surface quota exceeded toast
   useEffect(() => {
-    if (!open) return
+    if (!isOpen) return
     const pendingTitle = consumePersistQuotaBanner()
     if (pendingTitle === null) return
     showToast(
       `Mission '${pendingTitle}' could not be persisted (browser storage quota exceeded). Your work is preserved in memory but will be lost on reload.`,
       'warning',
     )
-  }, [open, showToast])
+  }, [isOpen, showToast])
 
   // #6403 — Surface stale cluster toast
   useEffect(() => {
-    if (!open) return
+    if (!isOpen) return
     if (mc.staleClusterNames.length === 0) return
     const names = (mc.staleClusterNames || []).join(', ')
     showToast(
@@ -215,17 +215,17 @@ export function useMissionControlDialog({
       'warning',
     )
     mc.acknowledgeStaleClusters()
-  }, [open, mc.staleClusterNames, showToast, mc])
+  }, [isOpen, mc.staleClusterNames, showToast, mc])
 
-  // Lock body scroll while modal is open
+  // Lock body scroll while modal is isOpen
   useEffect(() => {
-    if (!open) return
+    if (!isOpen) return
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
       document.body.style.overflow = prev
     }
-  }, [open])
+  }, [isOpen])
 
   // #6828 — Ref-based guard prevents double-click from skipping a phase
   const phaseAdvancingRef = useRef(false)

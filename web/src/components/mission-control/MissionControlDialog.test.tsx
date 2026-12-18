@@ -117,19 +117,19 @@ beforeEach(() => {
 
 describe('MissionControlDialog', () => {
   it('does not render when closed', () => {
-    render(<MissionControlDialog open={false} onClose={vi.fn()} />)
+    render(<MissionControlDialog isOpen={false} onClose={vi.fn()} />)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('renders the dialog with the define phase when open', () => {
-    render(<MissionControlDialog open={true} onClose={vi.fn()} />)
+    render(<MissionControlDialog isOpen={true} onClose={vi.fn()} />)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(screen.getByTestId('fixer-definition-panel')).toBeInTheDocument()
   })
 
   it('calls onClose when the backdrop close button ("Back to Dashboard") is clicked', () => {
     const onClose = vi.fn()
-    render(<MissionControlDialog open={true} onClose={onClose} />)
+    render(<MissionControlDialog isOpen={true} onClose={onClose} />)
 
     fireEvent.click(screen.getByText('Back to Dashboard'))
     expect(onClose).toHaveBeenCalledTimes(1)
@@ -137,14 +137,14 @@ describe('MissionControlDialog', () => {
 
   it('calls onClose when the close ("X") button is clicked', () => {
     const onClose = vi.fn()
-    render(<MissionControlDialog open={true} onClose={onClose} />)
+    render(<MissionControlDialog isOpen={true} onClose={onClose} />)
 
     fireEvent.click(screen.getByTestId('mission-control-cancel'))
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   it('does not advance the stepper to a phase beyond what has been reached', () => {
-    render(<MissionControlDialog open={true} onClose={vi.fn()} />)
+    render(<MissionControlDialog isOpen={true} onClose={vi.fn()} />)
 
     // Phase 2 ("Chart Course") button should be disabled since the user
     // hasn't advanced past phase 1 yet.
@@ -168,21 +168,21 @@ describe('MissionControlDialog', () => {
       },
     ] }
 
-    render(<MissionControlDialog open={true} onClose={vi.fn()} />)
+    render(<MissionControlDialog isOpen={true} onClose={vi.fn()} />)
     expect(screen.getByTestId('cluster-assignment-panel')).toBeInTheDocument()
   })
 
   it('renders the launch sequence when phase is "launching"', () => {
     mockState = { ...baseState, phase: 'launching' }
 
-    render(<MissionControlDialog open={true} onClose={vi.fn()} />)
+    render(<MissionControlDialog isOpen={true} onClose={vi.fn()} />)
     expect(screen.getByTestId('launch-sequence')).toBeInTheDocument()
   })
 
   it('shows the DRY RUN badge when state.isDryRun is true', () => {
     mockState = { ...baseState, isDryRun: true }
 
-    render(<MissionControlDialog open={true} onClose={vi.fn()} />)
+    render(<MissionControlDialog isOpen={true} onClose={vi.fn()} />)
     expect(screen.getByText('DRY RUN')).toBeInTheDocument()
   })
 })

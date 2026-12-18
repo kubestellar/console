@@ -65,19 +65,19 @@ vi.mock('../../console-missions/shared.tsx', () => ({
 
 vi.mock('../../../missions/ConfirmMissionPromptDialog', () => ({
   ConfirmMissionPromptDialog: ({
-    open,
+    isOpen,
     missionTitle,
     initialPrompt,
     onConfirm,
     onCancel,
   }: {
-    open: boolean
+    isOpen: boolean
     missionTitle: string
     initialPrompt: string
     onConfirm: (prompt: string) => void
     onCancel: () => void
   }) => (
-    open
+    isOpen
       ? (
         <div>
           <div data-testid="mission-title">{missionTitle}</div>

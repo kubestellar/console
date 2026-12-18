@@ -44,13 +44,13 @@ vi.mock('../../console-missions/shared', () => ({
 
 vi.mock('../../../missions/ConfirmMissionPromptDialog', () => ({
   ConfirmMissionPromptDialog: ({
-    open,
+    isOpen,
     onConfirm,
   }: {
-    open: boolean
+    isOpen: boolean
     onConfirm: (prompt: string) => void
   }) =>
-    open ? (
+    isOpen ? (
       <button data-testid="confirm-mission" onClick={() => onConfirm('install falco')}>
         confirm
       </button>

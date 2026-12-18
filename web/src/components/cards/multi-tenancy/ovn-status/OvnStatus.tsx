@@ -99,7 +99,7 @@ export function OvnStatus() {
         <ApiKeyPromptModal isOpen={showKeyPrompt} onDismiss={dismissPrompt} onGoToSettings={goToSettings} />
         {pendingPrompt !== null && (
           <ConfirmMissionPromptDialog
-            open={pendingPrompt !== null}
+            isOpen={pendingPrompt !== null}
             missionTitle="Install OVN-Kubernetes"
             missionDescription="Install OVN-Kubernetes with UDN support for tenant network isolation"
             initialPrompt={pendingPrompt}

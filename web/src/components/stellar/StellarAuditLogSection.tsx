@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { stellarApi } from '../../services/stellar'
 import type { StellarAuditEntry } from '../../types/stellar'
 import { cn } from '../../lib/cn'
+import { Button } from '../ui/Button'
 import {
   AUDIT_FETCH_LIMIT,
   ONE_DAY_MS,
@@ -192,14 +193,15 @@ export function StellarAuditLogSection({ className }: StellarAuditLogSectionProp
               {t('stellar.auditLog.description')}
             </p>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
             onClick={() => exportEntries(sortedEntries, csvColumns, getResultLabel)}
             disabled={sortedEntries.length === 0}
-            className="inline-flex items-center justify-center rounded-md border border-[var(--s-border)] bg-[var(--s-surface-2)] px-3 py-2 text-sm font-medium text-[var(--s-text)] transition hover:border-[var(--s-border-focus)] hover:text-[var(--s-text)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-md border border-[var(--s-border)] bg-[var(--s-surface-2)] px-3 py-2 text-sm font-medium text-[var(--s-text)] transition hover:border-[var(--s-border-focus)] hover:text-[var(--s-text)]"
           >
             {t('stellar.auditLog.exportCsv')}
-          </button>
+          </Button>
         </div>
 
         <div className="grid gap-3 md:grid-cols-3">
@@ -235,9 +237,10 @@ export function StellarAuditLogSection({ className }: StellarAuditLogSectionProp
             <span className="font-mono uppercase tracking-[0.12em]">{t('stellar.auditLog.filters.dateRange')}</span>
             <div className="flex flex-wrap gap-2">
               {dateRangeOptions.map(option => (
-                <button
+                <Button
                   key={option.value}
                   type="button"
+                  variant="ghost"
                   onClick={() => setSelectedRange(option.value)}
                   className={cn(
                     'rounded-full border px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] transition',
@@ -247,7 +250,7 @@ export function StellarAuditLogSection({ className }: StellarAuditLogSectionProp
                   )}
                 >
                   {option.label}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -282,14 +285,15 @@ export function StellarAuditLogSection({ className }: StellarAuditLogSectionProp
                     className="border-b border-[var(--s-border)] px-4 py-3 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--s-text-muted)]"
                   >
                     {column.key ? (
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
                         onClick={() => toggleSort(column.key)}
                         className="inline-flex items-center gap-1 transition hover:text-[var(--s-text)]"
                       >
                         {column.label}
                         <span aria-hidden>{sortKey === column.key ? (sortDirection === 'asc' ? '↑' : '↓') : '↕'}</span>
-                      </button>
+                      </Button>
                     ) : column.label}
                   </th>
                 ))}
