@@ -1,6 +1,11 @@
 /**
  * MissionControlDialog — Modal overlay with 3-phase stepper.
  *
+ * Modal safety: Escape handling lives in the sibling hook
+ * useMissionControlDialog (capture-phase keydown listener plus
+ * useEscapeLayer for nested portalled menus, useMissionControlDialog.ts:169),
+ * which this component imports and wires. No in-file handler is needed.
+ *
  * Renders as a proper modal dialog with a backdrop, rounded corners,
  * and clear "Back to Dashboard" navigation so users know they can
  * return to the page they came from.

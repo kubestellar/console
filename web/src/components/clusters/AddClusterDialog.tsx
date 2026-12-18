@@ -1,3 +1,9 @@
+// Modal safety: AddClusterDialog is a hand-rolled backdrop dialog, but its
+// Escape handling lives in the sibling hook useAddClusterForm (a keydown
+// listener at useAddClusterForm.ts:68 that also guards the loading state),
+// which this component imports and wires through isOpen/onClose. Backdrop
+// clicks do not close the dialog at all (the backdrop div is aria-hidden
+// with no click handler). No in-file fix needed.
 import { X, Terminal, Upload, FormInput, AlertTriangle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../ui/Button'
