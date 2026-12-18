@@ -86,7 +86,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | --- | --- |
 | [INCIDENT-RESPONSE.md](INCIDENT-RESPONSE.md) | Incident-response playbook for a red main branch: 4-hour recovery SLA, the weekly build-sheriff rotation, and the detection-to-verification workflow. |
 | [ALERT_NOTIFICATIONS.md](ALERT_NOTIFICATIONS.md) | Configures alert notification channels and delivery behavior. |
-| [SLO.md](SLO.md) | Defines SLIs and proposed SLOs for the console's health/readiness endpoints and scheduled canaries. |
+| [SLO.md](SLO.md) | Defines SLIs and proposed SLOs for the console's health/readiness endpoints and all three scheduled canaries (upgrade smoke, auth login, App attribution roundtrip — the third with its owner-parked outage recorded on the row). |
 | [SUPPORT.md](SUPPORT.md) | Defines support expectations, maintenance policy, and support channels. |
 | [deploy.md](deploy.md) | Full `deploy.sh` reference with flags, environment variables, and examples. |
 | [integrations/argocd.md](integrations/argocd.md) | Integration guide for running the console with Argo CD workflows. |

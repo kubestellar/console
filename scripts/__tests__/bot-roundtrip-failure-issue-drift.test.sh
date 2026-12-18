@@ -90,8 +90,10 @@ REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 RUNBOOK="${REPO_ROOT}/docs/runbooks/bot-roundtrip-failures.md"
 RB_INDEX="${REPO_ROOT}/docs/runbooks/README.md"
 WORKFLOW="${REPO_ROOT}/.github/workflows/console-app-roundtrip.yml"
+SLO="${REPO_ROOT}/docs/SLO.md"
+DOCS_INDEX="${REPO_ROOT}/docs/README.md"
 
-for f in "$RUNBOOK" "$RB_INDEX" "$WORKFLOW"; do
+for f in "$RUNBOOK" "$RB_INDEX" "$WORKFLOW" "$SLO" "$DOCS_INDEX"; do
   if [ ! -f "$f" ]; then
     echo "bot-roundtrip-failure-issue-drift: missing file under test: $f" >&2
     exit 1
@@ -209,6 +211,56 @@ else
     fail "runbook's skip claim matches the non-commenting reuse branch" \
       "the workflow's reuse branch returns without commenting (no createComment) but the runbook still claims appends - restore the skip warning so a quiet issue is not read as recovery (issue #25253)"
   fi
+fi
+
+# --- 8. The SLO row exists (issue #26081) ------------------------------------------
+#
+# docs/SLO.md defined the canary class as exactly two rows (SLO 3
+# upgrade-smoke, SLO 4 auth-login-smoke) while the third scheduled canary
+# of the same class - this workflow - sat in a 65-consecutive-failure
+# outage with no row, no alerting-guidance entry, and no honest-state
+# record. A responder reading docs/SLO.md saw two healthy canaries and
+# nothing about the only red one. The row must keep naming the canary,
+# its SLI basis (the rewards classifier dependency), and the parked
+# outage; a row that stops naming any of these is the gap again.
+
+if grep -q "### SLO 6 — Console App Attribution Roundtrip" "$SLO"; then
+  pass "docs/SLO.md carries the roundtrip canary as SLO 6"
+else
+  fail "docs/SLO.md carries the roundtrip canary as SLO 6" \
+    "the third scheduled canary has no SLO row - SLO 3/4 name only the healthy two, so the only red canary is invisible to an SLO reader (issue #26081)"
+fi
+
+if grep -q "console-app-roundtrip.yml" "$SLO" && \
+   grep -q "isConsoleAppSubmitted" "$SLO"; then
+  pass "SLO 6 names the workflow and the rewards-classifier dependency"
+else
+  fail "SLO 6 names the workflow and the rewards-classifier dependency" \
+    "the row's SLI must state WHY the canary matters (the classifier's console-tier attribution signal), not just that the workflow exists - a row without the dependency reads as a hygiene job (issue #26081)"
+fi
+
+if grep -q "#24337" "$SLO"; then
+  pass "SLO 6 records the parked outage with its tracker"
+else
+  fail "SLO 6 records the parked outage with its tracker" \
+    "the canary has been failing every scheduled run since 2026-10-15 with an owner-parked cause; a row that omits this states an objective for a canary whose current state is red, which is the false-coverage shape (issue #26081)"
+fi
+
+if grep -q "console-app-roundtrip.yml" "$SLO" && \
+   grep -q "Still failing" "$SLO"; then
+  pass "alerting guidance names the roundtrip's failure issue and append behavior"
+else
+  fail "alerting guidance names the roundtrip's failure issue and append behavior" \
+    "the guidance's should-alert-on list names upgrade-smoke and auth-login-smoke as the canaries with automated issue-creation; the roundtrip has the same property and must be named beside them (issue #26081)"
+fi
+
+# --- 9. The docs index row reflects all three canaries (issue #26081) ---------------
+
+if grep -q "all three scheduled canaries" "$DOCS_INDEX"; then
+  pass "docs/README.md SLO row names all three canaries"
+else
+  fail "docs/README.md SLO row names all three canaries" \
+    "the index row describes the SLO doc's canary coverage; with three canary rows the row must not read as a two-canary document (issue #26081)"
 fi
 
 summary

@@ -108,6 +108,42 @@ duplicated here — see that document for the full playbook, and
 [`runbooks/incident-response-automation-missing.md`](runbooks/incident-response-automation-missing.md)
 for the current state of its automated detection.
 
+---
+
+### SLO 6 — Console App Attribution Roundtrip
+
+**SLI:** Proportion of scheduled `console-app-roundtrip.yml` runs that pass,
+verifying that issues created through the `kubestellar-console-bot` App are
+attributed to it (`.user.login` equals `kubestellar-console-bot[bot]`) — the
+signal the rewards classifier (`isConsoleAppSubmitted` in
+`pkg/api/handlers/rewards/handler.go`) depends on to distinguish
+console-submitted issues from github.com ones at points tier.
+
+**Measurement:** `gh run list --repo kubestellar/console
+--workflow=console-app-roundtrip.yml`. A failure means the App identity the
+console's issue-creation path presents is not the one the rewards classifier
+expects — every console-submitted issue created during the failing window is
+misattributed for tier purposes once `CONSOLE_APP_ATTRIBUTION_CUTOFF` is set
+(it is unset as of 2026-12-18, so points are currently unaffected; the
+attribution enforcement gate is a Phase 2 rollout).
+
+**Objective (proposed):** 100% of scheduled runs pass; two consecutive green
+runs are required before the failure tracker can close (the
+[`runbooks/bot-roundtrip-failures.md`](runbooks/bot-roundtrip-failures.md)
+close contract).
+
+**Current state (2026-12-18, this row is the honest record):** the canary is
+in a known, owner-parked outage — every scheduled run has failed since
+2026-10-15 (65 consecutive failures; last success 2026-10-14T06:22:39Z, run
+[38521844641](https://github.com/kubestellar/console/actions/runs/38521844641)).
+The cause is the `KUBESTELLAR_CONSOLE_APP_*` repo secrets pointing at a
+different App, a maintainer decision recorded on tracker
+[#24337](https://github.com/kubestellar/console/issues/24337) as
+operator-side and do-not-retry. This row does not reopen that park; it makes
+the SLO surface state the canary's existence, its objective, and the fact
+that it is red, instead of listing only the two healthy canaries (SLO 3 and
+SLO 4) as if they were the whole canary class.
+
 ## Alerting Guidance
 
 None of the SLOs above are currently wired to an alerting backend; `/metrics`
@@ -121,6 +157,15 @@ operator adopting these targets should alert on:
   (opens its own dedicated failure issue — see the workflow's "Create issue
   on failure" step). Both already have automated issue-creation; neither
   depends on manual `gh run list` polling.
+- A `schedule`-triggered failure of `console-app-roundtrip.yml` (SLO 6) opens
+  its own tracking issue and appends one dated `Still failing` comment per
+  calendar day to the already-open one (the #25253 append behavior), so a
+  quiet tracker means no failure that day. The current tracker
+  ([#24337](https://github.com/kubestellar/console/issues/24337)) is
+  hold-labeled and owner-parked on the secrets fix; a quiet day on it is
+  recovery, and a missing `Still failing` comment on a day whose run failed
+  is the #25253 silent-streak class the runbook's run-history cross-check
+  exists to catch.
 
 **Known alert-coverage gap (deliberate, 2026-12-04):** every
 `pull_request_target` workflow failing `startup_failure` with zero jobs is
