@@ -73,7 +73,7 @@ describe('ClusterSelectionDialog', () => {
     const { ClusterSelectionDialog } = await import('./ClusterSelectionDialog')
     const { container } = render(
       <ClusterSelectionDialog
-        open={true}
+        isOpen={true}
         missionTitle="Test Mission"
         onSelect={vi.fn()}
         onCancel={vi.fn()}
@@ -88,7 +88,7 @@ describe('ConfirmMissionPromptDialog', () => {
     const { ConfirmMissionPromptDialog } = await import('./ConfirmMissionPromptDialog')
     const { container } = render(
       <ConfirmMissionPromptDialog
-        open={true}
+        isOpen={true}
         missionTitle="Confirm"
         missionDescription="Are you sure?"
         initialPrompt=""

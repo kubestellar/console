@@ -99,7 +99,7 @@ export function K3sStatus() {
         <ApiKeyPromptModal isOpen={showKeyPrompt} onDismiss={dismissPrompt} onGoToSettings={goToSettings} />
         {pendingPrompt !== null && (
           <ConfirmMissionPromptDialog
-            open={pendingPrompt !== null}
+            isOpen={pendingPrompt !== null}
             missionTitle="Deploy K3s Clusters"
             missionDescription="Deploy K3s lightweight Kubernetes for multi-tenant control planes"
             initialPrompt={pendingPrompt}

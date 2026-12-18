@@ -74,7 +74,7 @@ export function FalcoAlertsCard({ config: _config }: CardConfig) {
         <ApiKeyPromptModal isOpen={showKeyPrompt} onDismiss={dismissPrompt} onGoToSettings={goToSettings} />
         {pendingPrompt !== null && (
           <ConfirmMissionPromptDialog
-            open={pendingPrompt !== null}
+            isOpen={pendingPrompt !== null}
             missionTitle={t('cards:falcoAlerts.missionTitle')}
             missionDescription={t('cards:falcoAlerts.missionDescription')}
             initialPrompt={pendingPrompt}

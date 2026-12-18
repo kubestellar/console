@@ -20,7 +20,7 @@ const AUTO_SELECT_DELAY_MS = 600
 const SEARCHABLE_CLUSTER_THRESHOLD = 5
 
 interface ClusterSelectionDialogProps {
-  open: boolean
+  isOpen: boolean
   missionTitle: string
   onSelect: (clusters: string[]) => void
   onCancel: () => void
@@ -70,7 +70,7 @@ export function ClusterSelectionDialog(props: ClusterSelectionDialogProps) {
   )
 }
 
-function ClusterSelectionDialogInner({ open, missionTitle, onSelect, onCancel }: ClusterSelectionDialogProps) {
+function ClusterSelectionDialogInner({ isOpen, missionTitle, onSelect, onCancel }: ClusterSelectionDialogProps) {
   const { t } = useTranslation()
   const { deduplicatedClusters: clusters, isLoading, error, refetch } = useClusters()
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -91,14 +91,14 @@ function ClusterSelectionDialogInner({ open, missionTitle, onSelect, onCancel }:
   const hasSearchResults = filteredOnline.length + filteredOffline.length > 0
 
   useEffect(() => {
-    if (open && searchableOnlineClusters.length === 1 && selected.size === 0) {
+    if (isOpen && searchableOnlineClusters.length === 1 && selected.size === 0) {
       const timer = setTimeout(() => {
-        if (!open) return
+        if (!isOpen) return
         onSelect([searchableOnlineClusters[0].id])
       }, AUTO_SELECT_DELAY_MS)
       return () => clearTimeout(timer)
     }
-  }, [open, searchableOnlineClusters, selected.size, onSelect])
+  }, [isOpen, searchableOnlineClusters, selected.size, onSelect])
 
   const toggleCluster = (id: string) => {
     setSelected(prev => {
@@ -125,7 +125,7 @@ function ClusterSelectionDialogInner({ open, missionTitle, onSelect, onCancel }:
   const allSelected = searchableOnlineClusters.length > 0 && selected.size === searchableOnlineClusters.length
 
   return (
-    <BaseModal isOpen={open} onClose={onCancel} size="md" closeOnBackdrop={false}>
+    <BaseModal isOpen={isOpen} onClose={onCancel} size="md" closeOnBackdrop={false}>
       <BaseModal.Header title={t('missions.browser.clusterSelection.title')} description={missionTitle} icon={Server} onClose={onCancel} />
 
       <BaseModal.Content noPadding>

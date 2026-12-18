@@ -334,7 +334,7 @@ export function MissionProvider({ children }: { children: ReactNode }) {
       {state.pendingReviewQueue.length > 0 && (
         <ConfirmMissionPromptDialog
           key={state.pendingReviewQueue[0].missionId}
-          open={state.pendingReviewQueue.length > 0}
+          isOpen={state.pendingReviewQueue.length > 0}
           missionTitle={state.pendingReviewQueue[0].params.title}
           missionDescription={state.pendingReviewQueue[0].params.description}
           initialPrompt={state.pendingReviewQueue[0].params.initialPrompt}

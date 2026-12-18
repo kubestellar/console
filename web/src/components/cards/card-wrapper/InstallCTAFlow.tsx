@@ -112,7 +112,7 @@ export function InstallCTAFlow({ cardType, title }: InstallCTAFlowProps) {
       {/* Cluster selection dialog (agent available) */}
       {showClusterSelect && installInfo && (
         <ClusterSelectionDialog
-          open={showClusterSelect}
+          isOpen={showClusterSelect}
           onCancel={closeClusterSelect}
           onSelect={async (clusters) => {
             closeClusterSelect()
@@ -143,7 +143,7 @@ export function InstallCTAFlow({ cardType, title }: InstallCTAFlowProps) {
       {/* Confirm/edit AI mission prompt (#5913) */}
       {pendingMission && installInfo && (
         <ConfirmMissionPromptDialog
-          open={!!pendingMission}
+          isOpen={!!pendingMission}
           missionTitle={`Install ${installInfo.project}`}
           missionDescription={`Install and configure ${installInfo.project}`}
           initialPrompt={pendingMission.prompt}

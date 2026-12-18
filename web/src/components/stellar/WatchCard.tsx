@@ -1,4 +1,5 @@
 import type { StellarNotification, StellarSolve, StellarWatch } from '../../types/stellar'
+import { Button } from '../ui/Button'
 import type { PendingAction } from './EventCard'
 import { deriveWatchTrend, getWatchAttemptSummary, renderSparkline, trendColor, trendIcon } from './lib/derive'
 
@@ -129,24 +130,30 @@ export function WatchCard({ watch, allNotifications, solves, onResolve, onDismis
         }}>
           {watch.namespace}/{watch.resourceName}
         </span>
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           className="px-1 text-[11px]"
           onClick={() => onSnooze(watch.id, 60)}
           title="Snooze 1h"
           style={iconBtnStyle('var(--s-text-dim)')}
-        >⏸</button>
-        <button
+        >⏸</Button>
+        <Button
+          variant="ghost"
+          size="sm"
           className="px-1 text-[11px]"
           onClick={() => onResolve(watch.id)}
           title="Mark resolved"
           style={iconBtnStyle('var(--s-success)')}
-        >✓</button>
-        <button
+        >✓</Button>
+        <Button
+          variant="ghost"
+          size="sm"
           className="px-1 text-[11px]"
           onClick={() => onDismiss(watch.id)}
           title="Dismiss"
           style={iconBtnStyle('var(--s-text-dim)')}
-        >✕</button>
+        >✕</Button>
       </div>
 
       {/* Meta */}
@@ -228,17 +235,21 @@ export function WatchCard({ watch, allNotifications, solves, onResolve, onDismis
           }}
           className="mt-1.5 flex flex-wrap gap-1.5 pl-3"
         >
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             className="flex items-center gap-1 px-2 py-0.5 text-[11px]"
             onClick={() => onAction(investigatePrompt)}
             style={actionBtnStyle('var(--s-info)')}
             title="Pull logs and analyze"
           >
             🔍 Investigate
-          </button>
+          </Button>
           {actionType && (
-            <button
+            <Button
               className="flex items-center gap-1 px-2 py-0.5 text-[11px]"
+              variant="ghost"
+              size="sm"
               onClick={() => onAction(restartPrompt, {
                 prompt: restartPrompt,
                 actionType,
@@ -250,7 +261,7 @@ export function WatchCard({ watch, allNotifications, solves, onResolve, onDismis
               title={`${actionType} on ${watch.namespace}/${restartTargetName}`}
             >
               ↻ Restart now
-            </button>
+            </Button>
           )}
         </div>
       )}

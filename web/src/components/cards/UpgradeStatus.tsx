@@ -342,7 +342,7 @@ export function UpgradeStatus({ config: _config }: UpgradeStatusProps) {
       {/* #6309: confirm prompt before running the upgrade mission. */}
       {pendingUpgrade && (
         <ConfirmMissionPromptDialog
-          open={true}
+          isOpen={true}
           missionTitle={`Upgrade ${pendingUpgrade.clusterName}`}
           missionDescription={`Upgrade from ${pendingUpgrade.currentVersion} to ${pendingUpgrade.targetVersion}`}
           initialPrompt={pendingUpgrade.prompt}

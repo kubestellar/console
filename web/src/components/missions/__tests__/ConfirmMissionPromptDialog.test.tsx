@@ -56,7 +56,7 @@ describe('ConfirmMissionPromptDialog', () => {
   it('shows the review copy, mission details, and editable prompt', () => {
     render(
       <ConfirmMissionPromptDialog
-        open
+        isOpen
         missionTitle="Install live data"
         missionDescription="Install live data components"
         initialPrompt="Install the missing components"
@@ -77,7 +77,7 @@ describe('ConfirmMissionPromptDialog', () => {
   it('disables Run mission and shows validation when the prompt is blank', () => {
     render(
       <ConfirmMissionPromptDialog
-        open
+        isOpen
         missionTitle="Create cluster"
         initialPrompt="Create a cluster"
         onCancel={vi.fn()}
@@ -98,7 +98,7 @@ describe('ConfirmMissionPromptDialog', () => {
 
     render(
       <ConfirmMissionPromptDialog
-        open
+        isOpen
         missionTitle="Create cluster"
         initialPrompt="Create a cluster"
         onCancel={vi.fn()}
@@ -112,5 +112,19 @@ describe('ConfirmMissionPromptDialog', () => {
     fireEvent.click(getRunMissionButton())
 
     expect(onConfirm).toHaveBeenCalledWith('Create a production cluster')
+  })
+
+  it('does not mount when isOpen is false (isOpen prop shape, #26091)', () => {
+    const { container } = render(
+      <ConfirmMissionPromptDialog
+        isOpen={false}
+        missionTitle="Install live data"
+        missionDescription="Install live data components"
+        initialPrompt="Install the missing components"
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
+    )
+    expect(container.firstChild).toBeNull()
   })
 })

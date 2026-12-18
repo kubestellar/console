@@ -177,7 +177,7 @@ export function TenantIsolationSetup() {
       {/* #5913 — Review/edit the AI mission prompt before running */}
       {pendingMission && (
         <ConfirmMissionPromptDialog
-          open={!!pendingMission}
+          isOpen={!!pendingMission}
           missionTitle={pendingMission.title}
           missionDescription={pendingMission.description}
           initialPrompt={pendingMission.prompt}

@@ -103,7 +103,7 @@ export function KubeFlexStatus() {
         <ApiKeyPromptModal isOpen={showKeyPrompt} onDismiss={dismissPrompt} onGoToSettings={goToSettings} />
         {pendingPrompt !== null && (
           <ConfirmMissionPromptDialog
-            open={pendingPrompt !== null}
+            isOpen={pendingPrompt !== null}
             missionTitle="Install KubeFlex"
             missionDescription="Install KubeFlex for dedicated per-tenant control planes"
             initialPrompt={pendingPrompt}
