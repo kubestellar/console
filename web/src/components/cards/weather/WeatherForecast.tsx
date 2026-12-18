@@ -2,6 +2,8 @@
  * Daily forecast list for the Weather card — expandable rows showing the
  * high/low range bar and, when expanded, condition/precipitation detail.
  */
+// demoData-exempt: presentational piece; demo data is supplied by the parent Weather card
+// via useWeatherData's demoData (see useWeatherData.ts).
 import { Calendar, ChevronDown, ChevronRight } from 'lucide-react'
 import { getWeatherCondition, getConditionColor } from './WeatherAnimation.conditions'
 import type { ForecastDay } from './types'

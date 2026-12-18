@@ -1,6 +1,8 @@
 /**
  * Hourly forecast strip for the Weather card.
  */
+// demoData-exempt: presentational piece; demo data is supplied by the parent Weather card
+// via useWeatherData's demoData (see useWeatherData.ts).
 import type { RefObject } from 'react'
 import { Calendar } from 'lucide-react'
 import { useTranslation } from 'react-i18next'

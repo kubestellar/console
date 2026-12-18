@@ -1,6 +1,8 @@
 import { CheckCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+// demoData-exempt: static feature highlights and external links; the parent
+// IntotoSupplyChain card supplies demo data via useIntoto's demo fallback.
 /** Static feature highlights and external links shown at the bottom of the card. */
 export function IntotoSupplyChainFooter() {
   const { t } = useTranslation(['cards', 'common'])

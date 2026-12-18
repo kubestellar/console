@@ -4,6 +4,8 @@ import { cn } from '../../../lib/cn'
 import type { TabType } from '../UserManagement.types'
 import { USER_MANAGEMENT_TABS } from '../UserManagement.utils'
 
+// demoData-exempt: presentational tab strip; the parent UserManagement card
+// supplies demo data via useDemoMode.
 export function UserManagementTabs({ activeTab, setActiveTab }: {
   activeTab: TabType
   setActiveTab: (tab: TabType) => void

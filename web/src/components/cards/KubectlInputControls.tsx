@@ -5,6 +5,8 @@ import { TRANSITION_DELAY_MS } from '../../lib/constants/network'
 import { cn } from '../../lib/cn'
 import type { OutputFormat } from './Kubectl.types'
 
+// demoData-exempt: presentational controls; the parent Kubectl card supplies
+// demo command history and manifests via useDemoMode (Kubectl.demo.ts).
 interface KubectlFormatControlsProps {
   outputFormat: OutputFormat
   onFormatChange: (format: OutputFormat) => void

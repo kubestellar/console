@@ -3,6 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '../../ui/StatusBadge'
 import type { IntotoLayout, IntotoStep } from '../../../hooks/useIntoto'
 
+// demoData-exempt: presentational row; the parent IntotoSupplyChain card supplies
+// demo layouts via useIntoto's demo fallback.
+
 /** Icon and colour for each step verification status */
 const STEP_STATUS_CONFIG: Record<
   IntotoStep['status'],

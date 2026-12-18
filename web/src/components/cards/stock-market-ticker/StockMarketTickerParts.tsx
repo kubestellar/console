@@ -9,6 +9,8 @@ import { GREEN_500_BRIGHT, RED_500 } from '../../../lib/theme/chartColors'
 import type { StockData } from '../StockMarketTicker.types'
 import { formatLargeNumber, formatVolume } from '../StockMarketTicker.data'
 
+// demoData-exempt: presentational pieces (Sparkline, StockRow); the parent
+// StockMarketTicker card supplies demo data via generateMockStockData.
 // Sparkline component
 export function Sparkline({ data, isPositive }: { data: number[]; isPositive: boolean }) {
   if (data.length < 2) return null

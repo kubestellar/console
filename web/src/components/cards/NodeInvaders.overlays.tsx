@@ -11,6 +11,8 @@ interface NodeInvadersOverlaysProps {
   onTogglePause: () => void
 }
 
+// demoData-exempt: game overlays, client-only UI; NodeInvaders plays against the
+// local cluster state machine (useNodeInvadersGame) and fetches no card data.
 /** Start / paused / game-over overlays rendered over the Node Invaders canvas. */
 export function NodeInvadersOverlays({
   isPlaying,
