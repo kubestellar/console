@@ -195,6 +195,74 @@ describe('useNodes', () => {
     await waitFor(() => expect(mockFetchSSE.mock.calls.length).toBeGreaterThan(callsBefore))
   })
 
+  // #26006 finding 3: useNodes reports isDemoFallback so the unified card
+  // shows the Demo badge ONLY for true demo output. The hook flips the flag
+  // on every fetch path: true in demo mode, false on a live SSE stream and
+  // on a live local-agent response. A regression here re-shows the stale
+  // Demo badge on live node data (or hides it on demo data) without any
+  // other test failing.
+  it('reports isDemoFallback=true when serving demo nodes', async () => {
+    mockIsDemoMode.mockReturnValue(true)
+    mockUseDemoMode.mockReturnValue(true)
+
+    const { result } = renderHook(() => useNodes())
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.nodes.length).toBeGreaterThan(0)
+    expect(result.current.isDemoFallback).toBe(true)
+  })
+
+  it('reports isDemoFallback=false on live SSE data (Demo badge must not show)', async () => {
+    const fakeNodes = [
+      {
+        name: 'live-node-1', cluster: 'c1', status: 'Ready', roles: ['worker'],
+        kubeletVersion: 'v1.28.4', cpuCapacity: '8', memoryCapacity: '16Gi',
+        podCapacity: '110', conditions: [], unschedulable: false,
+      },
+    ]
+    mockFetchSSE.mockResolvedValue(fakeNodes)
+
+    const { result } = renderHook(() => useNodes())
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.nodes).toEqual(fakeNodes)
+    expect(result.current.isDemoFallback).toBe(false)
+  })
+
+  it('flips isDemoFallback from true to false when demo mode is turned off', async () => {
+    // The badge-polarity regression shape: the hook served demo data, the
+    // user toggles demo mode off, the refetch must clear the flag so the
+    // badge disappears with the demo data.
+    const liveNodes = [
+      {
+        name: 'after-toggle', cluster: 'c1', status: 'Ready', roles: ['worker'],
+        kubeletVersion: 'v1.28.4', cpuCapacity: '8', memoryCapacity: '16Gi',
+        podCapacity: '110', conditions: [], unschedulable: false,
+      },
+    ]
+    mockFetchSSE.mockResolvedValue(liveNodes)
+    // The hook's refetch reads the global isDemoMode() (not the useDemoMode
+    // context value) to decide demo vs live, so seed both: the global gates
+    // the first fetch, the context value drives the demo-mode-change effect.
+    mockIsDemoMode.mockReturnValue(true)
+    const { result, rerender } = renderHook(
+      ({ demoMode }) => {
+        mockUseDemoMode.mockReturnValue({ isDemoMode: demoMode })
+        return useNodes()
+      },
+      { initialProps: { demoMode: true } }
+    )
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.isDemoFallback).toBe(true)
+
+    mockIsDemoMode.mockReturnValue(false)
+    rerender({ demoMode: false })
+
+    await waitFor(() => expect(result.current.nodes).toEqual(liveNodes))
+    expect(result.current.isDemoFallback).toBe(false)
+  })
+
   it('re-fetches when demo mode changes and returns demo nodes', async () => {
     mockFetchSSE.mockResolvedValue([])
     const { result, rerender } = renderHook(
