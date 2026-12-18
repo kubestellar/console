@@ -1,1 +1,0 @@
-- The ApplicationSets card's sets/groups view toggle is now fully keyboard-operable (issue #26014): the tablist carries the WAI-ARIA roving-tabindex pattern with ArrowLeft/ArrowRight moving between the tabs (selection follows focus) and Home/End jumping to the first/last tab, so the grouped-rollout view is reachable without a mouse.

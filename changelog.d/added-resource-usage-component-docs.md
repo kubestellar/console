@@ -1,1 +1,0 @@
-- Add a Resource Usage card reference covering cluster filtering, measured usage, request fallback, and accelerator gauges (#25977).
