@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next'
 import { useDrillDownActions } from '../../hooks/useDrillDown'
 import { useMissions } from '../../hooks/useMissions'
 import { sanitizeForPrompt } from '../../lib/sanitizeForPrompt'
+import { emitGitOpsGroupedViewOpened } from '../../lib/analytics'
 import { ArgoCDApplicationSetsGroups } from './ArgoCDApplicationSets.GroupsPanel'
 import { deriveAppSetRolloutGroups } from './ArgoCDApplicationSets.GroupsPanel.helpers'
 
@@ -76,8 +77,17 @@ function ArgoCDApplicationSetsInternal({ config }: ArgoCDApplicationSetsProps) {
     sets: setsTabRef,
     groups: groupsTabRef,
   }
-  const focusViewTab = (tab: 'sets' | 'groups') => {
+  // Switching the toggle to the grouped-rollout view is the GitOps RFC
+  // Phase 4 adoption signal for the grouped-rollout surface (#25986):
+  // one event per switch into the view, mirroring the guided-mission
+  // launcher's emission on the degraded-group path (#26059). Both entry
+  // paths (mouse click and tablist keyboard navigation) route through it.
+  const switchViewMode = (tab: 'sets' | 'groups') => {
+    if (tab === 'groups') emitGitOpsGroupedViewOpened()
     setViewMode(tab)
+  }
+  const focusViewTab = (tab: 'sets' | 'groups') => {
+    switchViewMode(tab)
     viewTabRefs[tab].current?.focus()
   }
   const handleViewTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -354,7 +364,7 @@ Please:
           role="tab"
           aria-selected={viewMode === 'sets'}
           tabIndex={viewMode === 'sets' ? 0 : -1}
-          onClick={() => setViewMode('sets')}
+          onClick={() => switchViewMode('sets')}
           onKeyDown={handleViewTabKeyDown}
           className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors ${
             viewMode === 'sets' ? 'bg-purple-500/20 text-purple-400' : 'text-muted-foreground hover:bg-secondary'
@@ -368,7 +378,7 @@ Please:
           role="tab"
           aria-selected={viewMode === 'groups'}
           tabIndex={viewMode === 'groups' ? 0 : -1}
-          onClick={() => setViewMode('groups')}
+          onClick={() => switchViewMode('groups')}
           onKeyDown={handleViewTabKeyDown}
           className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors ${
             viewMode === 'groups' ? 'bg-purple-500/20 text-purple-400' : 'text-muted-foreground hover:bg-secondary'

@@ -358,6 +358,9 @@ export {
 
   // GitOps guided missions (RFC Track 3, issue #25987)
   emitGitOpsMissionLaunched,
+
+  // GitOps grouped-rollout view adoption signal (GitOps RFC Phase 4, #26059)
+  emitGitOpsGroupedViewOpened,
 } from './analytics-events'
 
 // ── Types (for consumers who need them) ───────────────────────────

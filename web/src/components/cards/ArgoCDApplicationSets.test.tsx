@@ -43,6 +43,17 @@ const mockUseArgoApplicationSets = vi.fn()
 const mockUseArgoCDApplications = vi.fn()
 const mockDrillToArgoApp = vi.fn()
 const mockStartMission = vi.fn()
+
+// The grouped-rollout view toggle emits the GitOps Phase 4 adoption event
+// (ksc_gitops_grouped_view_opened, #26059) through the shared analytics
+// barrel; mock it so the emission is observable without the analytics
+// engine (the same shape ArgoCDApplications.test.tsx uses for the
+// guided-mission launcher's emitGitOpsMissionLaunched).
+const emitGitOpsGroupedViewOpenedMock = vi.hoisted(() => vi.fn())
+vi.mock('../../lib/analytics', () => ({
+  emitGitOpsGroupedViewOpened: emitGitOpsGroupedViewOpenedMock,
+}))
+
 vi.mock('../../hooks/useArgoCD', () => ({
   useArgoApplicationSets: () => mockUseArgoApplicationSets(),
   useArgoCDApplications: () => mockUseArgoCDApplications(),
@@ -348,8 +359,15 @@ describe('ArgoCDApplicationSets', () => {
       // Flat list shows the set row itself
       expect(screen.getByText('platform-services')).toBeInTheDocument()
       expect(screen.queryByTestId('appset-rollout-groups')).not.toBeInTheDocument()
+      // Switching into the grouped view emits the GitOps Phase 4 adoption
+      // event once (#26059); the flat list itself never emits it.
+      expect(emitGitOpsGroupedViewOpenedMock).not.toHaveBeenCalled()
       fireEvent.click(screen.getByRole('tab', { name: 'viewGroups' }))
       expect(screen.getByTestId('appset-rollout-groups')).toBeInTheDocument()
+      expect(emitGitOpsGroupedViewOpenedMock).toHaveBeenCalledTimes(1)
+      // Switching back to the sets list does not emit again.
+      fireEvent.click(screen.getByRole('tab', { name: 'viewSets' }))
+      expect(emitGitOpsGroupedViewOpenedMock).toHaveBeenCalledTimes(1)
     })
 
     it('groups members by appSet relation with per-group sync health', async () => {
@@ -468,6 +486,10 @@ describe('ArgoCDApplicationSets', () => {
       expect(groupsTab).toHaveProperty('tabIndex', 0)
       expect(setsTab).toHaveProperty('tabIndex', -1)
       expect(document.activeElement).toBe(groupsTab)
+      // Keyboard entry into the grouped view emits the same adoption
+      // event as the click path (both route through switchViewMode,
+      // #26059).
+      expect(emitGitOpsGroupedViewOpenedMock).toHaveBeenCalledTimes(1)
       // ArrowLeft wraps back to the sets tab
       fireEvent.keyDown(groupsTab, { key: 'ArrowLeft' })
       expect(screen.queryByTestId('appset-rollout-groups')).not.toBeInTheDocument()
@@ -479,6 +501,8 @@ describe('ArgoCDApplicationSets', () => {
       fireEvent.keyDown(groupsTab, { key: 'Home' })
       expect(screen.queryByTestId('appset-rollout-groups')).not.toBeInTheDocument()
       expect(document.activeElement).toBe(setsTab)
+      // Two keyboard entries into the grouped view: one event each.
+      expect(emitGitOpsGroupedViewOpenedMock).toHaveBeenCalledTimes(2)
     })
   })
 })

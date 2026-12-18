@@ -359,6 +359,13 @@ export function applyGa4Snapshot(docText, snapshot) {
   write('Most popular missions (top 5)', snapshot.missions?.topMissions, 3, renderRankedList)
   write('Mission errors', snapshot.missions?.errors, 3, (v) => Number(v).toLocaleString('en-US'))
 
+  // GitOps Guided Missions table: same four-column shape (Metric|Period|
+  // Value|GA4 event), value in column 3 (GitOps RFC Phase 4, #26059).
+  write('GitOps guided missions launched', snapshot.gitops?.missionsLaunched, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('Missions by failure family (top 3)', snapshot.gitops?.byFailureFamily, 3, renderRankedList)
+  write('Missions by controller kind (top 5)', snapshot.gitops?.byControllerKind, 3, renderRankedList)
+  write('Grouped-rollout views opened', snapshot.gitops?.groupedViewOpened, 3, (v) => Number(v).toLocaleString('en-US'))
+
   // Knowledge Base Engagement: same four-column shape.
   write('Fixers viewed', snapshot.kb?.viewed, 3, (v) => Number(v).toLocaleString('en-US'))
   write('Fixers imported', snapshot.kb?.imported, 3, (v) => Number(v).toLocaleString('en-US'))
@@ -623,6 +630,48 @@ export async function collectGa4Snapshot(runReport, logger = console, sleepMs) {
       sleepMs,
     ),
     errors: await collectSum(runReport, eventCountBody('ksc_mission_error'), logger, 'Mission errors', sleepMs),
+  }
+
+  // GitOps guided missions (GitOps RFC Phase 4 adoption reporting,
+  // #26059): the milestone's exit criterion needs usage numbers for its
+  // headline feature. The count and the two ranked-by rows read
+  // ksc_gitops_mission_launched (emitted by every GitOps guided-mission
+  // launcher: Flux Status not-ready rows, Argo CD Applications degraded
+  // apps, ApplicationSet degraded groups — RFC Track 3); the grouped-view
+  // row reads ksc_gitops_grouped_view_opened (the ApplicationSets
+  // Sets/Groups toggle switching into the grouped-rollout view, #25986).
+  // The by-family and by-kind rows rank on event parameters, so like the
+  // top-missions row they fill only when the property registers the
+  // parameter as a custom dimension (the card_count/title caveat class).
+  snapshot.gitops = {
+    missionsLaunched: await collectSum(
+      runReport,
+      eventCountBody('ksc_gitops_mission_launched'),
+      logger,
+      'GitOps guided missions launched',
+      sleepMs,
+    ),
+    byFailureFamily: await collectRanked(
+      runReport,
+      eventParamBody('ksc_gitops_mission_launched', 'failure_family'),
+      logger,
+      'GitOps missions by failure family',
+      sleepMs,
+    ),
+    byControllerKind: await collectRanked(
+      runReport,
+      eventParamBody('ksc_gitops_mission_launched', 'controller_kind'),
+      logger,
+      'GitOps missions by controller kind',
+      sleepMs,
+    ),
+    groupedViewOpened: await collectSum(
+      runReport,
+      eventCountBody('ksc_gitops_grouped_view_opened'),
+      logger,
+      'Grouped-rollout views opened',
+      sleepMs,
+    ),
   }
 
   // Knowledge base engagement.

@@ -153,6 +153,14 @@ export function emitGitOpsMissionLaunched(controllerKind: string, failureFamily:
   })
 }
 
+/** Fired when the ApplicationSets card's Sets/Groups toggle switches to
+ *  the grouped-rollout view (GitOps RFC Track 3, #25986). Backs the
+ *  "Grouped-rollout views opened" adoption-metrics row (GitOps RFC
+ *  Phase 4 adoption reporting, #26059). */
+export function emitGitOpsGroupedViewOpened() {
+  send('ksc_gitops_grouped_view_opened', {})
+}
+
 // ── Dashboard ACMM ───────────────────────────────────
 
 export function emitACMMScanned(repo: string, level: number, detected: number, total: number) {

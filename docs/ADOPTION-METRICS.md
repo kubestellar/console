@@ -217,6 +217,17 @@ The in-product adoption ask: after 3 days with kc-agent connected, self-hosted u
 | Most popular missions (top 5) | Last 30 days | _TBD_ | `ksc_mission_started` by `mission_type` |
 | Mission errors | Last 30 days | _TBD_ | `ksc_mission_error` (by `error_code`) |
 
+### GitOps Guided Missions
+
+The GitOps RFC's Phase 4 exit criterion ("maintainers have metrics showing real usage and evaluation impact") needs a measurement surface for the milestone's headline feature: guided missions launched from degraded GitOps cards (Flux Status not-ready rows, Argo CD Applications degraded apps, ApplicationSet degraded groups — RFC Track 3, #25987/#25986). Every row below queries events the frontend already emits on the production hostname; none needs a new custom-dimension registration (the ranked rows read `customEvent:failure_family` and `customEvent:controller_kind`, the same parameter-registration caveat class as `card_count`/`title` above applies until the property registers them — see the caveat note in the Dashboard Engagement section).
+
+| Metric | Period | Value | GA4 event |
+|--------|--------|-------|-----------|
+| GitOps guided missions launched | Last 30 days | _TBD_ | `ksc_gitops_mission_launched` |
+| Missions by failure family (top 3) | Last 30 days | _TBD_ | `ksc_gitops_mission_launched` by `failure_family` (`controller-health` / `blocked-reconciliation` / `dependency-failure`) |
+| Missions by controller kind (top 5) | Last 30 days | _TBD_ | `ksc_gitops_mission_launched` by `controller_kind` |
+| Grouped-rollout views opened | Last 30 days | _TBD_ | `ksc_gitops_grouped_view_opened` |
+
 ### Knowledge Base Engagement
 
 Fixers imported from [console-kb](https://github.com/kubestellar/console-kb) and the fixer browser. These events measure the KB adoption flywheel directly: how many users find and import proven fixes instead of re-prompting.
@@ -416,6 +427,8 @@ Every `ksc_*` event referenced in this document is emitted by the console fronte
 | `ksc_fixer_imported` | `missions.ts` | KB fixer imported into Console (`title`, `cncf_project`) |
 | `ksc_fixer_import_error` | `missions.ts` | KB fixer import failed (`error_count`) |
 | `ksc_fixer_link_copied` | `missions.ts` | KB fixer share link copied |
+| `ksc_gitops_mission_launched` | `missions.ts` | GitOps guided mission launched from a degraded controller row (`controller_kind`, `failure_family`; RFC Track 3, #25987) |
+| `ksc_gitops_grouped_view_opened` | `missions.ts` | ApplicationSets Sets/Groups toggle switched to the grouped-rollout view (RFC Track 3, #25986; GitOps RFC Phase 4 adoption row) |
 | `ksc_marketplace_install` | `marketplace.ts` | Marketplace item installed (`item_type`, `item_name`) |
 | `ksc_marketplace_install_failed` | `marketplace.ts` | Marketplace install failed |
 | `ksc_marketplace_item_viewed` | `marketplace.ts` | Marketplace item viewed (**no live emitter**): `emitMarketplaceItemViewed` has never been called from a component (the marketplace grid has no item-detail surface); queries against it return nothing and must not be read as zero engagement |

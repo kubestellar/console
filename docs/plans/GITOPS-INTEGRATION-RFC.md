@@ -1,6 +1,6 @@
 # GitOps Integration RFC
 
-> Status: accepted-delivered (Track 1 by #25340/#25272; Track 2 complete — Phase 0 schema and contract by #25370, Phase 2 reconciler by #25989 and read API by #25990, both closing tracker #25377; Track 3 complete — Flux deep links by #25988, guided missions by #25992 closing #25987, grouped-rollout views by #25998 closing #25986, all under tracker #25379; Phase 4 GA hardening remains open scope)
+> Status: accepted-delivered (Track 1 by #25340/#25272; Track 2 complete — Phase 0 schema and contract by #25370, Phase 2 reconciler by #25989 and read API by #25990, both closing tracker #25377; Track 3 complete — Flux deep links by #25988, guided missions by #25992 closing #25987, grouped-rollout views by #25998 closing #25986, all under tracker #25379; Phase 4 GA hardening delivered — operator workflow docs and upgrade notes in [integrations/gitops-workflows.md](../integrations/gitops-workflows.md), adoption reporting rows in [ADOPTION-METRICS.md](../ADOPTION-METRICS.md), tracker #26059)
 > Horizon: Mid-term (Q3–Q4 2026)
 > Related issue: #16437
 > Delivery tracking: #25272 (Track 1 — Flux Sources completion + default GitOps dashboard preset)
@@ -178,10 +178,10 @@ Exit criteria:
 ### Phase 4 — GA hardening
 
 Deliverables:
-- End-user docs for Flux and Argo CD workflows.
-- Demo-mode coverage and example manifests.
-- Upgrade and migration notes.
-- Adoption reporting and release messaging.
+- End-user docs for Flux and Argo CD workflows. **Delivered** (#26059's tracker PR): [integrations/gitops-workflows.md](../integrations/gitops-workflows.md) — the operator walkthrough connecting cluster connection, the GitOps preset, the degraded-row → guided-mission flow across the three failure families, grouped rollouts, drift analysis, and `ConsoleConfiguration`.
+- Demo-mode coverage and example manifests. **Delivered**: the demo declaration `deploy/demo/consoleconfiguration-demo.yaml` (served statically by the Netlify twin on the hosted demo) plus the per-card demo data in the Flux and ArgoCD suites.
+- Upgrade and migration notes. **Delivered**: the [upgrade notes](../integrations/gitops-workflows.md#7-upgrade-notes-declarative-configuration) section of the operator guide (defaults-never-overrides from the operator's point of view, precedence order, running alongside an existing installation).
+- Adoption reporting and release messaging. **Delivered**: the GitOps Guided Missions rows in [ADOPTION-METRICS.md](../ADOPTION-METRICS.md) (queryable by the weekly GA4 collector: `ksc_gitops_mission_launched` by failure family and controller kind, `ksc_gitops_grouped_view_opened`), and the release-messaging line in the changelog fragment for the next release announcement.
 
 Exit criteria:
 - Feature is ready to market as first-class GitOps support.
