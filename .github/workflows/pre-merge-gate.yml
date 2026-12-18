@@ -266,3 +266,40 @@ jobs:
           --exclude 'src/components/compliance/**'
         env:
           CI: true
+
+      - name: Excluded-dirs import check (gate subset compensator)
+        working-directory: web
+        # Compensating check for the exclusions above (#26047): vitest
+        # list collects each excluded test file (resolving its imports)
+        # without running the suites, so a deleted module or a renamed
+        # export fails the gate at review time while the
+        # vi.resetModules() timeout causes stay untouched. The #26032
+        # class (orphaned read-capped-body.test.ts import) is caught
+        # here; it cannot reach the Coverage Suite post-merge.
+        run: |
+          npx vitest list \
+            'src/lib/**' 'src/hooks/**' 'src/contexts/**' 'netlify/**' \
+            'src/components/missions/**' 'src/components/mission-control/**' \
+            'src/components/deployments/**' 'src/components/drilldown/**' \
+            'src/components/namespaces/**' 'src/components/teams/**' \
+            'src/config/cards/**' \
+            'src/components/cards/grpc_status/**' \
+            'src/components/cards/linkerd_status/**' \
+            'src/components/cards/rook_status/**' \
+            'src/components/cards/spiffe_status/**' \
+            'src/components/cards/quantum/**' \
+            'src/components/cards/llmd/**' \
+            'src/components/compliance/**'
+        env:
+          CI: true
+
+      - name: Config cards suite (gate subset direct run)
+        working-directory: web
+        # Second arm of #26047: the config/cards suites are pure
+        # assertions on exported config objects (no DOM, no network,
+        # no module resets), so they run inside the gate budget and
+        # catch the #26037 class (config changed, co-located
+        # assertions not updated) at review time.
+        run: npx vitest run 'src/config/cards/**'
+        env:
+          CI: true
