@@ -1,0 +1,1 @@
+- Update the Node Status component reference: `NotReady` is red, the cluster dropdown is gone, the list page follows the search, and the Demo badge appears only for demo data.
