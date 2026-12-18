@@ -64,6 +64,16 @@ if ! command -v semgrep &>/dev/null; then
     echo -e "${RED}ERROR: Cannot install semgrep — install manually: brew install semgrep${NC}"
     exit 1
   fi
+  # Post-install recheck (issue #26105): the install attempts above are
+  # silenced (2>/dev/null), and this script's exit code comes solely
+  # from the parsed report JSON - a semgrep that never ran leaves every
+  # count at 0 and exits 0 printing "No security issues found". A
+  # missing scanner must fail the suite, not read as a clean scan (the
+  # same recheck secret-scan-test.sh carries).
+  if ! command -v semgrep &>/dev/null; then
+    echo -e "${RED}ERROR: semgrep installation failed — binary not found after install${NC}"
+    exit 1
+  fi
 fi
 
 # ============================================================================
