@@ -1,8 +1,13 @@
 name: Export-only Test Stub Check
 
-# Phase 1 (advisory, issue #24890): reports trivial export-only test stubs
-# against a recorded baseline. continue-on-error keeps it non-blocking.
-# After one week of data, propose a dated flip to `--strict` (fail on increase).
+# Phase 2 (enforcement, issue #26056): reports trivial export-only test
+# stubs against a recorded baseline and fails on any increase. The Phase 1
+# advisory window (issue #24890, 2026-11-10) asked for one week of data and
+# a dated flip; the count only fell over it (123 -> 118), while the warning
+# that shipped a new stub on 2026-12-07 (#25432's LLMdMonitoring) went green
+# on ~30 runs because continue-on-error swallowed it. The ratchet only
+# fails on increases, so the baselined stubs stay green until they are
+# individually fixed.
 
 on:
   pull_request:
@@ -27,7 +32,6 @@ jobs:
   check:
     name: Export-only test stub report
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -37,4 +41,4 @@ jobs:
 
       - name: Report export-only test stubs
         working-directory: web
-        run: node scripts/check-export-only-tests.mjs
+        run: node scripts/check-export-only-tests.mjs --strict
