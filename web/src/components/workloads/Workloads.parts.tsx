@@ -5,6 +5,7 @@ import { ClusterBadge } from '../ui/ClusterBadge'
 import { Skeleton } from '../ui/Skeleton'
 import { PortalTooltip } from '../cards/llmd/shared/PortalTooltip'
 import { getClusterDisplayName } from '../../utils/clusterNames'
+import { clickableCardKeyboardProps } from '../../lib/cards/clickableCardKeyboardProps'
 import type { AppSummary, DeploymentSummary, WorkloadItem } from './Workloads.types'
 
 export const WORKLOAD_SKELETON_COUNT = 5
@@ -100,13 +101,15 @@ export function WorkloadRow({ item, onDrillToDeployment, onDrillToNamespace, onR
     ? (deploy.status === 'failed' ? 'error' : deploy.status === 'deploying' ? 'warning' : 'healthy')
     : app.status
 
+  const handleActivate = () => isDeployment
+    ? onDrillToDeployment(deploy.cluster, deploy.namespace, deploy.name)
+    : onDrillToNamespace(app.cluster, app.namespace)
+
   return (
     <div
       data-testid="workload-row"
-      onClick={() => isDeployment
-        ? onDrillToDeployment(deploy.cluster, deploy.namespace, deploy.name)
-        : onDrillToNamespace(app.cluster, app.namespace)
-      }
+      onClick={handleActivate}
+      {...clickableCardKeyboardProps(handleActivate)}
       className={`glass p-4 rounded-lg cursor-pointer transition-all hover:scale-[1.01] border-l-4 ${status === 'error' ? 'border-l-red-500' :
         status === 'warning' ? 'border-l-yellow-500' :
           'border-l-green-500'

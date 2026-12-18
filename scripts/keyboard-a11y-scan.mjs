@@ -49,8 +49,15 @@ const ROLE_OR_TABINDEX_PATTERN = /\b(role|tabIndex)\s*[=:]/
 // Spread of a keyboard-wiring helper (`{...clickableRowKeyboardProps(fn)}`,
 // `{...treeRowKeyboardProps(fn, open)}`): helpers whose names end in
 // `KeyboardProps` return role/tabIndex/onKeyDown by contract, the same way
-// *Button components return a native <button>.
-const KEYBOARD_PROPS_HELPER_PATTERN = /\{\s*\.\.\.\s*[A-Za-z_$][A-Za-z0-9_$]*KeyboardProps\s*\(/
+// *Button components return a native <button>. The helper call may sit
+// inside a conditional ternary (`{...(cond ? clickableRowKeyboardProps(fn)
+// : {})}`) or an IIFE body (`{...(() => { return cond ?
+// clickableRowKeyboardProps(fn) : {} })()}`), the conditional forms the
+// call sites use so the wiring lands only when the element is interactive
+// — any `KeyboardProps(` call inside a spread expression wires the tag.
+// Matched with dot-all (not [^}]) because the conditional forms carry `{`
+// and `}` of their own ternary branches before the helper name.
+const KEYBOARD_PROPS_HELPER_PATTERN = /\{\s*\.\.\..*KeyboardProps\s*\(/s
 const ARIA_HIDDEN_PATTERN = /\baria-hidden\s*=\s*(\{?\s*["']?true["']?\s*\}?|\{true\})/
 const GENERIC_CONTAINER_TAGS = new Set(['div', 'span'])
 const TAG_START_PATTERN = /<([A-Za-z][A-Za-z0-9_.]*)(?=[\s/>])/g

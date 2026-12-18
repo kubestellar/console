@@ -28,7 +28,15 @@ export function NamespaceCard({ namespace, isSelected, onSelect, onDelete, isSys
   return (
     <div
       onClick={onSelect}
+      role="option"
       aria-selected={isSelected}
+      tabIndex={0}
+      onKeyDown={(e: React.KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onSelect()
+        }
+      }}
       className={`flex items-center gap-4 p-4 rounded-lg cursor-pointer transition-colors group ${isSelected
           ? 'bg-blue-500/20 border border-blue-500/50'
           : 'bg-secondary/30 hover:bg-secondary/50 border border-transparent'
