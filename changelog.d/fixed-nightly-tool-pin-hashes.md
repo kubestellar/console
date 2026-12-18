@@ -1,0 +1,1 @@
+- Correct the three tarball checksum pins in the nightly security suite's "Install test tools" step (gosec, gitleaks, trivy): every pinned install had failed on every nightly run since the pins landed, silently falling back to unpinned installs inside the test scripts. The workflow now installs and sha256-verifies the pinned tool versions it claims to pin (issue #26105).
