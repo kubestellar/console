@@ -9,6 +9,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
+import { ToastProvider } from '../../ui/Toast'
 import type { ClusterFilter, ClusterGroup } from '../../../hooks/useClusterGroups'
 import {
   AIAssistant,
@@ -70,7 +71,11 @@ function buildHealthMap() {
 }
 
 function renderWithRouter(ui: ReactElement) {
-  return render(<MemoryRouter>{ui}</MemoryRouter>)
+  return render(
+    <MemoryRouter>
+      <ToastProvider>{ui}</ToastProvider>
+    </MemoryRouter>,
+  )
 }
 
 function getNameInput() {
@@ -92,6 +97,10 @@ function getCreateSaveButton(kind: 'static' | 'dynamic' = 'static') {
 
 async function switchToDynamicMode(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'cards:clusterGroups.dynamic' }))
+}
+
+function getPreviewButton() {
+  return screen.getByRole('button', { name: 'cards:clusterGroups.previewMatches' })
 }
 
 describe('ClusterGroupsForms', () => {
@@ -209,6 +218,22 @@ describe('ClusterGroupsForms', () => {
 
       await user.click(screen.getByRole('button', { name: 'cards:clusterGroups.queryBuilder' }))
       expect(getLabelSelectorInput()).toBeInTheDocument()
+    })
+
+    it('shows a failure toast instead of a match count when previewQuery rejects', async () => {
+      const user = userEvent.setup()
+      mockPreviewQuery.mockRejectedValueOnce(new Error('eval failed'))
+      renderCreateForm()
+
+      await switchToDynamicMode(user)
+      await user.type(getLabelSelectorInput(), LABEL_SELECTOR_VALUE)
+      await user.click(getPreviewButton())
+
+      // The failure toast renders the i18n key (test env returns keys untranslated).
+      await screen.findByText('cards:clusterGroups.previewFailed')
+      // A failed preview must not read as "0 matches".
+      expect(screen.queryByText('cards:clusterGroups.matchCount:0')).not.toBeInTheDocument()
+      expect(screen.queryByText('cards:clusterGroups.none')).not.toBeInTheDocument()
     })
   })
 

@@ -71,7 +71,9 @@ export function CreateGroupForm({ availableClusters, clusterHealthMap, onSave, o
       const result = await previewQuery(buildQuery())
       setPreviewClusters(result.clusters)
     } catch {
-      setPreviewClusters([])
+      // A failed preview must not render as "0 matches" — say it failed.
+      setPreviewClusters(null)
+      showToast(t('cards:clusterGroups.previewFailed'), 'error')
     } finally {
       setIsPreviewing(false)
     }
@@ -98,7 +100,9 @@ export function CreateGroupForm({ availableClusters, clusterHealthMap, onSave, o
           const preview = await previewQuery(result.query)
           setPreviewClusters(preview.clusters)
         } catch {
-          setPreviewClusters([])
+          // Same as handlePreview: a failed preview is not "no matches".
+          setPreviewClusters(null)
+          showToast(t('cards:clusterGroups.previewFailed'), 'error')
         } finally {
           setIsPreviewing(false)
         }

@@ -954,6 +954,7 @@
     "resourceFilters": "Resource Filters",
     "noFilters": "No filters — add one above",
     "previewMatches": "Preview Matches",
+    "previewFailed": "Failed to preview matches — the cluster query could not be evaluated",
     "selectClusters": "Select clusters",
     "loadingClusters": "Loading clusters...",
     "describeClusters": "Describe the clusters you want",

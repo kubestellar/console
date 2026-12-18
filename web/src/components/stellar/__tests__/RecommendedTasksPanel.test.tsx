@@ -2,13 +2,18 @@ import React from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { RecommendedTasksPanel } from '../RecommendedTasksPanel'
+import { ToastProvider } from '../../ui/Toast'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function renderPanel(
   createTask: (...args: unknown[]) => Promise<unknown> = vi.fn(() => Promise.resolve()),
 ) {
-  return render(<RecommendedTasksPanel createTask={createTask} />)
+  return render(
+    <ToastProvider>
+      <RecommendedTasksPanel createTask={createTask} />
+    </ToastProvider>,
+  )
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
@@ -56,6 +61,17 @@ describe('RecommendedTasksPanel', () => {
     fireEvent.click(screen.getByText('stellar.recommendedTasks.items.auditRbac.title'))
     fireEvent.click(screen.getByText('stellar.recommendedTasks.schedule.doNow'))
     expect(createTask).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a failure toast when createTask rejects', async () => {
+    const createTask = vi.fn(() => Promise.reject(new Error('network down')))
+    renderPanel(createTask)
+    fireEvent.click(screen.getByText('stellar.recommendedTasks.items.auditRbac.title'))
+    fireEvent.click(screen.getByText('stellar.recommendedTasks.schedule.doNow'))
+    // The toast renders the i18n key (test env returns keys untranslated).
+    await screen.findByText('stellar.recommendedTasks.scheduleFailed')
+    // The card is NOT marked scheduled after a failure.
+    expect(screen.queryByText('stellar.recommendedTasks.scheduled')).not.toBeInTheDocument()
   })
 
   it('collapses and re-expands the panel when the header is clicked', () => {

@@ -1,0 +1,1 @@
+- Failed Stellar recommendation scheduling and cluster-group match previews now show an error toast instead of failing silently or rendering as "0 matches" (#26094).
