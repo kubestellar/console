@@ -28,6 +28,31 @@ function authHeaders(): Record<string, string> {
 
 const DEMO_REPORTS = generateBenchmarkReports()
 
+/**
+ * #26092 — shape-guard a parsed SSE batch before it enters the store.
+ * The stream does `JSON.parse(raw) as BenchmarkReport[]` (an assertion, not
+ * validation), and the llm-d benchmark cards walk report.scenario.stack,
+ * report.results.request_performance.aggregate and report.run.time on every
+ * render. A malformed batch frame previously flowed straight into the store
+ * and threw inside the component (caught by DynamicCardErrorBoundary, but
+ * the card degraded to its error state instead of rendering the valid
+ * entries of the same batch). Filter to entries that actually carry the
+ * required shape so the valid majority of a partially-malformed batch
+ * still renders.
+ */
+function filterWellFormedReports(batch: unknown): BenchmarkReport[] {
+  if (!Array.isArray(batch)) return []
+  return batch.filter((report): report is BenchmarkReport => {
+    if (typeof report !== 'object' || report === null) return false
+    const r = report as Record<string, unknown>
+    return (
+      typeof r.scenario === 'object' && r.scenario !== null
+      && Array.isArray((r.scenario as Record<string, unknown>).stack)
+      && typeof r.results === 'object' && r.results !== null
+    )
+  })
+}
+
 // ---------------------------------------------------------------------------
 // Module-level SSE singleton — shared across all card hook instances
 // ---------------------------------------------------------------------------
@@ -153,7 +178,7 @@ async function startGlobalStream(since: string) {
               const rawData = dataLines.join('\n')
               if (eventType === 'batch') {
                 try {
-                  const batch = JSON.parse(rawData) as BenchmarkReport[]
+                  const batch = filterWellFormedReports(JSON.parse(rawData))
                   streamState = {
                     ...streamState,
                     reports: [...streamState.reports, ...batch],
@@ -225,7 +250,7 @@ export function useCachedBenchmarkReports() {
       if (res.status === HTTP_SERVICE_UNAVAILABLE) throw new Error('BENCHMARK_UNAVAILABLE')
       if (!res.ok) throw new Error(`Benchmark API error: ${res.status}`)
       const data = await res.json()
-      return (data.reports ?? []) as BenchmarkReport[]
+      return filterWellFormedReports((data as { reports?: unknown }).reports ?? [])
     },
     // Do NOT use demoWhenEmpty — in live (non-demo) mode an empty API response
     // should render an empty/loading state, not silently inject demo data (#3328).
