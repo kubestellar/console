@@ -321,7 +321,7 @@ Deploy each policy to every cluster where it's missing. Proceed cluster by clust
                             {rec.eligibleClusters.length > 0 && (
                               <div className="flex-1 h-1 rounded-full bg-secondary max-w-[80px]">
                                 <div
-                                  className={`h-full rounded-full ${isCovered ? 'bg-green-400' : 'bg-yellow-400'}`}
+                                  className={`h-full rounded-full ${isCovered ? 'bg-status-success' : 'bg-status-warning'}`}
                                   style={{ width: `${(rec.coveredClusters.length / rec.eligibleClusters.length) * 100}%` }}
                                 />
                               </div>

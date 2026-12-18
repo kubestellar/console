@@ -45,9 +45,9 @@ export const STATUS_COLORS: Record<CellStatus, string> = {
 }
 
 export const STATUS_DOTS: Record<CellStatus, string> = {
-  good: 'bg-green-400',
-  warning: 'bg-yellow-400',
-  critical: 'bg-red-400',
+  good: 'bg-status-success',
+  warning: 'bg-status-warning',
+  critical: 'bg-status-error',
   'not-installed': 'hidden',
 }
 

@@ -20,11 +20,17 @@ const READY_AGENT_STATUSES = new Set(['Running', 'Ready'])
 const ACTIVE_BUILD_STATUSES = new Set(['Building', 'Pending'])
 
 // Status badge component
-function StatusDot({ status }: { status: string }) {
+/**
+ * Status dot for a kagenti build. Uses the semantic status tokens
+ * (bg-status-success/warning/error) so themes can override the colors;
+ * the palette shades bg-green-400/bg-yellow-400/bg-red-400 are
+ * theme-invisible (#26093).
+ */
+export function StatusDot({ status }: { status: string }) {
   const color =
-    status === 'Running' || status === 'Ready' || status === 'Succeeded' ? 'bg-green-400' :
-    status === 'Building' || status === 'Pending' ? 'bg-yellow-400' :
-    status === 'Failed' ? 'bg-red-400' : 'bg-status-neutral'
+    status === 'Running' || status === 'Ready' || status === 'Succeeded' ? 'bg-status-success' :
+    status === 'Building' || status === 'Pending' ? 'bg-status-warning' :
+    status === 'Failed' ? 'bg-status-error' : 'bg-status-neutral'
   return <span className={`inline-block w-1.5 h-1.5 rounded-full ${color}`} />
 }
 

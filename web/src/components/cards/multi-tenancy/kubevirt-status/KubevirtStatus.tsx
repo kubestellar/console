@@ -250,7 +250,7 @@ export function KubevirtStatus() {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="text-muted-foreground">{ci.runningCount}/{ci.vmCount} {t('kubevirtStatus.vmsRunning')}</span>
-                  <span className={`w-2 h-2 rounded-full ${ci.health === 'healthy' ? 'bg-green-400' : 'bg-orange-400'}`} />
+                  <span className={`w-2 h-2 rounded-full ${ci.health === 'healthy' ? 'bg-status-success' : 'bg-status-error'}`} />
                 </div>
               </div>
             ))}
