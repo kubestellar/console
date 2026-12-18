@@ -1,1 +1,0 @@
-- Add a Pod Health Trend card reference documenting the self-accumulating history (localStorage persistence, change-only sampling), the three-layer cluster filtering, and the partial i18n coverage (issue #26041).

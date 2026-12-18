@@ -1,1 +1,0 @@
-- Restore the Chinese Resource Usage empty state: the `zh` `resourceUsage.noClusters` / `noClustersHint` values regressed to English when the card switched to its own keys in #26019, so they are synced back from the already-translated `clusterHealth` pair the card rendered before the swap (issue #26029).
