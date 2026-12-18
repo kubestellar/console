@@ -328,7 +328,7 @@ export function KubevirtDetailModal({ isOpen, onClose, data, isDemoData }: Kubev
                     <div className="flex items-center gap-3 shrink-0 text-xs text-muted-foreground">
                       <span>{ci.infraPods} {t('kubevirtStatus.infraPods', 'pods')}</span>
                       <span className="text-foreground font-medium">{ci.runningCount}/{ci.vmCount} {t('kubevirtStatus.vmsRunning', 'VMs running')}</span>
-                      <span className={`w-2 h-2 rounded-full ${ci.health === 'healthy' ? 'bg-green-400' : 'bg-orange-400'}`} />
+                      <span className={`w-2 h-2 rounded-full ${ci.health === 'healthy' ? 'bg-status-success' : 'bg-status-error'}`} />
                     </div>
                   </div>
                 ))}

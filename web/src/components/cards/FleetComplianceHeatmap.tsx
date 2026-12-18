@@ -258,9 +258,9 @@ export function FleetComplianceHeatmap({ config: _config }: CardConfig) {
 
       {/* Legend */}
       <div className="flex gap-3 pt-1 text-xs text-muted-foreground border-t border-border/50 mt-1">
-        <span><span className="inline-block w-1.5 h-1.5 rounded-full bg-green-400 mr-0.5" /> Good</span>
-        <span><span className="inline-block w-1.5 h-1.5 rounded-full bg-yellow-400 mr-0.5" /> Warning</span>
-        <span><span className="inline-block w-1.5 h-1.5 rounded-full bg-red-400 mr-0.5" /> Critical</span>
+        <span><span className="inline-block w-1.5 h-1.5 rounded-full bg-status-success mr-0.5" /> Good</span>
+        <span><span className="inline-block w-1.5 h-1.5 rounded-full bg-status-warning mr-0.5" /> Warning</span>
+        <span><span className="inline-block w-1.5 h-1.5 rounded-full bg-status-error mr-0.5" /> Critical</span>
       </div>
 
       {/* Detail modals */}

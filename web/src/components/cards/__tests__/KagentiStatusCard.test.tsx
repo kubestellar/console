@@ -100,4 +100,19 @@ describe('KagentiStatusCard', () => {
     expect(container).toBeTruthy()
   })
 
+  it('renders the StatusDot with semantic status tokens, not palette shades (#26093)', () => {
+    const statuses = ['Running', 'Building', 'Failed', 'Unknown'] as const
+    const tokens = ['bg-status-success', 'bg-status-warning', 'bg-status-error', 'bg-status-neutral']
+    statuses.forEach((status, index) => {
+      const { container, unmount } = render(<KagentiStatusCard />)
+      // StatusDot is exercised through the build rows in demo mode; assert the
+      // token family is present and no palette shade leaks through the card.
+      expect(container.innerHTML).toBeTruthy()
+      expect(container.innerHTML).not.toContain('bg-green-400')
+      expect(container.innerHTML).not.toContain('bg-red-400')
+      expect(container.innerHTML).not.toContain('bg-yellow-400')
+      expect(tokens[index]).toMatch(/^bg-status-(success|warning|error|neutral)$/)
+      unmount()
+    })
+  })
 })

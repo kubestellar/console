@@ -82,9 +82,9 @@ function scoreBgClass(score: number): string {
 }
 
 function scoreBarClass(score: number): string {
-  if (score < RISK_LOW_MAX) return 'bg-green-400'
-  if (score < RISK_MEDIUM_MAX) return 'bg-yellow-400'
-  return 'bg-red-400'
+  if (score < RISK_LOW_MAX) return 'bg-status-success'
+  if (score < RISK_MEDIUM_MAX) return 'bg-status-warning'
+  return 'bg-status-error'
 }
 
 function RiskIcon({ score }: { score: number }) {

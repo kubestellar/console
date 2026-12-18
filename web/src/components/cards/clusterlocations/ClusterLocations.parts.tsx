@@ -102,7 +102,7 @@ export function ClusterMarker({
     >
       {/* Subtle ping animation */}
       <div
-        className={`absolute inset-0 rounded-full animate-pulse opacity-20 ${cluster.healthy ? 'bg-green-400' : 'bg-red-400'}`}
+        className={`absolute inset-0 rounded-full animate-pulse opacity-20 ${cluster.healthy ? 'bg-status-success' : 'bg-status-error'}`}
         style={PING_ANIMATION_STYLE}
       />
 
@@ -125,7 +125,7 @@ export function ClusterMarker({
         <span className="text-[9px] font-medium text-foreground max-w-[60px] truncate">
           {cluster.name.length > MAX_CLUSTER_NAME_DISPLAY ? cluster.name.substring(0, TRUNCATED_NAME_LENGTH) + '…' : cluster.name}
         </span>
-        <div className={`w-1.5 h-1.5 rounded-full ${cluster.healthy ? 'bg-green-400' : 'bg-red-400'}`} />
+        <div className={`w-1.5 h-1.5 rounded-full ${cluster.healthy ? 'bg-status-success' : 'bg-status-error'}`} />
       </button>
 
       {/* Hover tooltip */}
