@@ -213,7 +213,7 @@ function SecurityIssuesInternal({ config }: SecurityIssuesProps) {
     )
   }
 
-  if (isFailed && !isLoading && issues.length === 0) {
+  if (isFailed && !isLoading && rawIssues.length === 0) {
     return (
       <div className="h-full flex flex-col">
         <div className="flex-1 flex flex-col items-center justify-center text-center">
@@ -227,7 +227,9 @@ function SecurityIssuesInternal({ config }: SecurityIssuesProps) {
     )
   }
 
-  if (showEmptyState || (!isLoading && issues.length === 0)) {
+  // Check the unfiltered list: a search or cluster filter that hides every issue
+  // must not report that all pods pass, or remove the controls that clear it.
+  if (showEmptyState || (!isLoading && rawIssues.length === 0)) {
     return (
       <div className="h-full flex flex-col">
         <div className="flex items-center justify-end mb-3">
@@ -301,6 +303,11 @@ function SecurityIssuesInternal({ config }: SecurityIssuesProps) {
           p-2 per row, and suppressed mt-2 on the meta row. This keeps the
           card within standard card height when rendered at lg grid size. */}
       <div ref={containerRef} className="flex-1 space-y-2 overflow-y-auto min-h-card-content" style={containerStyle}>
+        {issues.length === 0 && (
+          <div className="h-full flex items-center justify-center text-muted-foreground text-sm">
+            {t('securityIssues.noMatchingIssues')}
+          </div>
+        )}
         {issues.map((issue: SecurityIssue, idx: number) => {
           const { icon: Icon, tooltip: iconTooltip } = getIssueIcon(issue.issue, t as unknown as TranslateFn)
           const colors = getSeverityColor(issue.severity)

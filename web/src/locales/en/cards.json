@@ -92,6 +92,7 @@
     "hostPidNamespace": "Host PID namespace - Container can see host processes",
     "securityIssueDetected": "Security issue detected - Review container configuration",
     "noSecurityIssues": "No security issues",
+    "noMatchingIssues": "No security issues match the current filters",
     "allPodsPass": "All pods pass security checks",
     "securityScanPassed": "Security scan passed",
     "clickViewPod": "Click to view pod {{name}} with security issue: {{issue}}"
@@ -2433,6 +2434,7 @@
     "critical": "Critical",
     "warning": "Warning",
     "noActiveAlerts": "No active alerts",
+    "noMatchingAlerts": "No alerts match the current filters",
     "allSystemsOperational": "All systems operational",
     "acknowledged": "Acknowledged",
     "acknowledge": "Acknowledge",
@@ -2860,6 +2862,7 @@
     "nEvents_one": "{{count}} event",
     "nEvents_other": "{{count}} events",
     "noWarningEvents": "No Warning Events",
+    "noMatchingEvents": "No events match the current filters",
     "allNormal": "All systems operating normally",
     "justNow": "Just now",
     "minutesAgo": "{{count}}m ago",

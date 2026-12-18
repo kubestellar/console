@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 
 // Standard mocks
 vi.mock('../../../lib/demoMode', () => ({
@@ -132,6 +132,26 @@ describe('SecurityIssues', () => {
     mockSecurityIssues.mockReturnValue({ issues: [], isLoading: false, isRefreshing: true, isDemoFallback: false, isFailed: false, consecutiveFailures: 0, error: false, lastRefresh: Date.now() })
     const { container } = render(<SecurityIssues />)
     expect(container).toBeTruthy()
+  })
+
+  it('reports a pass only when there are no issues at all', () => {
+    render(<SecurityIssues />)
+    expect(screen.getByText('securityIssues.allPodsPass')).toBeInTheDocument()
+  })
+
+  // useCardData is mocked to return no items, as when the filters match nothing.
+  const filteredOut = [{ name: 'api', namespace: 'prod', cluster: 'c1', issue: 'Privileged container', severity: 'high' }]
+
+  it.each([
+    ['after a successful scan', { isFailed: false, consecutiveFailures: 0, error: null }],
+    ['after a failed refresh', { isFailed: true, consecutiveFailures: 3, error: 'Network error' }],
+  ])('keeps the search and does not report a pass when filters hide every issue, %s', (_name, state) => {
+    mockSecurityIssues.mockReturnValue({ issues: filteredOut, isLoading: false, isRefreshing: false, isDemoFallback: false, lastRefresh: Date.now(), ...state })
+    render(<SecurityIssues />)
+    expect(screen.getByText('securityIssues.noMatchingIssues')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('common:common.searchIssues')).toBeInTheDocument()
+    expect(screen.queryByText('securityIssues.allPodsPass')).not.toBeInTheDocument()
+    expect(screen.queryByText('Failed to load security scan')).not.toBeInTheDocument()
   })
 
   it('reports demo fallback state', () => {

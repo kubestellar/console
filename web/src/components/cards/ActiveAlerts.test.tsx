@@ -344,6 +344,14 @@ describe('ActiveAlerts', () => {
       expect(screen.getByText('allSystemsOperational')).toBeInTheDocument()
     })
 
+    it('does not claim that all systems are operational when filters hide every alert', () => {
+      setupMocks({ activeAlerts: [makeAlert()], displayedAlerts: [] })
+      render(<ActiveAlerts />)
+      expect(screen.getByText('noMatchingAlerts')).toBeInTheDocument()
+      expect(screen.queryByText('noActiveAlerts')).not.toBeInTheDocument()
+      expect(screen.queryByText('allSystemsOperational')).not.toBeInTheDocument()
+    })
+
     it('does not show "no active alerts" when alerts exist', () => {
       const alert = makeAlert()
       setupMocks({ activeAlerts: [alert], displayedAlerts: [makeGrouped(alert)] })

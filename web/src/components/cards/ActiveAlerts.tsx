@@ -330,7 +330,11 @@ export function ActiveAlerts() {
       <AlertStatsRow critical={stats?.critical ?? 0} warning={stats?.warning ?? 0} acknowledged={stats?.acknowledged ?? 0} />
 
       {/* Alerts List */}
-      {displayedAlerts.length === 0 ? (
+      {displayedAlerts.length === 0 && allAlertsToShow.length > 0 ? (
+        <div ref={containerRef} className="flex-1 flex items-center justify-center min-h-card-content text-sm text-muted-foreground" style={containerStyle}>
+          {t('activeAlerts.noMatchingAlerts')}
+        </div>
+      ) : displayedAlerts.length === 0 ? (
         <div ref={containerRef} className="flex-1 overflow-y-auto min-h-card-content" style={containerStyle}>
           <div className="rounded-lg border border-border/50 bg-secondary/10 p-3 text-sm text-muted-foreground">
             <div className="flex items-start gap-3">

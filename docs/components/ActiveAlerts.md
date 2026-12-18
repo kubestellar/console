@@ -15,7 +15,7 @@ The `ActiveAlerts` component provides a summarized view of currently firing or a
 
 ## UI States  
 - **Loading:** Handled globally by broadcasting status using the `useCardLoadingState` hook to the parent `CardWrapper`.
-- **Empty:** Renders a "No Active Alerts / All systems operational" empty state with a green checkmark when zero alerts match the active filters.
+- **Empty:** Renders a "No Active Alerts / All systems operational" empty state with a green checkmark when there are no alerts. When alerts exist but the filters hide all of them, it shows "No alerts match the current filters" instead.
 - **Error:** Handled at a higher level by `DynamicCardErrorBoundary` or graceful degradation within the hooks.
 
 ## Logic & Patterns  
