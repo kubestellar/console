@@ -117,6 +117,15 @@ useDefault = true
 # PCI vendor IDs (15b3=Mellanox, 10de=NVIDIA) flagged as generic-api-key
 # Port numbers and URL paths in comments flagged as generic-api-key
 # GA4 Measurement Protocol API secret (non-sensitive, client-side analytics)
+# Base64("username:password") — the canonical Docker registry-auth
+# documentation placeholder. The committed console-kb snapshot ships install
+# missions whose YAML examples show how to format registryAuths entries
+# (pkg/kb/data/fixes/cncf-install/install-modelpack-csi-driver.json:15,
+# synced from kubestellar/console-kb by scripts/sync-console-kb-snapshot.sh;
+# gitleaks flags the base64 of the literal username:password documentation
+# string as generic-api-key). Suppressed by regex, not a fingerprint: the
+# snapshot is regenerated wholesale by the sync script, so a pinned
+# file:rule:line would go stale on every sync.
 # The fingerprints pin file:rule:LINE and go stale when a pinned file
 # gains or loses lines above a finding (#25426: pinning JSCPD_VERSION in
 # #25375 moved the GA4 secret from Makefile line 17 to 27 and the next
@@ -131,6 +140,7 @@ useDefault = true
     regexes = [
       '''pci-[0-9a-f]{4}''',
       '''8080/v1/continuousQueries''',
+      '''dXNlcm5hbWU6cGFzc3dvcmQ=''',
     ]
     fingerprints = [
       '''Makefile:generic-api-key:27''',
