@@ -1,0 +1,1 @@
+- Documented how the Warning Events card filters events, displays repeat counts and handles fetch failures.
