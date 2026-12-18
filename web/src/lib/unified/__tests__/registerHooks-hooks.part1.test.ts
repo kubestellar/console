@@ -246,6 +246,39 @@ describe('useUnifiedNodes via renderHook', () => {
     expect(mockUseNodes).toHaveBeenCalledWith('gpu')
     expect(result.current.data).toEqual([{ name: 'n1' }])
   })
+
+  // #26006 finding 3 (the useIngresses #9357 pattern one hook later):
+  // hookTables maps useNodes's isDemoFallback to the unified isDemoData so
+  // the Node Status card shows the Demo badge ONLY for true demo output.
+  // Before PR #26037 the card config hardcoded isDemoData: true, which
+  // showed the badge on live data; if this extra() mapping is dropped, the
+  // badge silently reverts to never showing (undefined reads as false in
+  // deriveCardDisplayState) — the polarity this pair pins.
+  it('propagates isDemoFallback as isDemoData so the Node Status Demo badge shows on demo data', () => {
+    mockUseNodes.mockReturnValue({
+      nodes: [{ name: 'demo-node' }],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+      isDemoFallback: true,
+    })
+    const hook = getHook('useNodes')
+    const { result } = renderHook(() => hook({ cluster: 'gpu' }))
+    expect(result.current.isDemoData).toBe(true)
+  })
+
+  it('reports isDemoData: false on live node data (Demo badge must not show)', () => {
+    mockUseNodes.mockReturnValue({
+      nodes: [{ name: 'live-node' }],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+      isDemoFallback: false,
+    })
+    const hook = getHook('useNodes')
+    const { result } = renderHook(() => hook({ cluster: 'gpu' }))
+    expect(result.current.isDemoData).toBe(false)
+  })
 })
 
 // ============================================================================
