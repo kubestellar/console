@@ -269,6 +269,8 @@ jobs:
 
       - name: Excluded-dirs import check (gate subset compensator)
         working-directory: web
+        # NOTE: vitest CLI filters are substring matches, not globs —
+        # 'src/lib/**' matches nothing and list exits 0 empty.
         # Compensating check for the exclusions above (#26047): vitest
         # list collects each excluded test file (resolving its imports)
         # without running the suites, so a deleted module or a renamed
@@ -278,18 +280,18 @@ jobs:
         # here; it cannot reach the Coverage Suite post-merge.
         run: |
           npx vitest list \
-            'src/lib/**' 'src/hooks/**' 'src/contexts/**' 'netlify/**' \
-            'src/components/missions/**' 'src/components/mission-control/**' \
-            'src/components/deployments/**' 'src/components/drilldown/**' \
-            'src/components/namespaces/**' 'src/components/teams/**' \
-            'src/config/cards/**' \
-            'src/components/cards/grpc_status/**' \
-            'src/components/cards/linkerd_status/**' \
-            'src/components/cards/rook_status/**' \
-            'src/components/cards/spiffe_status/**' \
-            'src/components/cards/quantum/**' \
-            'src/components/cards/llmd/**' \
-            'src/components/compliance/**'
+            'src/lib/' 'src/hooks/' 'src/contexts/' 'netlify/' \
+            'src/components/missions/' 'src/components/mission-control/' \
+            'src/components/deployments/' 'src/components/drilldown/' \
+            'src/components/namespaces/' 'src/components/teams/' \
+            'src/config/cards/' \
+            'src/components/cards/grpc_status/' \
+            'src/components/cards/linkerd_status/' \
+            'src/components/cards/rook_status/' \
+            'src/components/cards/spiffe_status/' \
+            'src/components/cards/quantum/' \
+            'src/components/cards/llmd/' \
+            'src/components/compliance/'
         env:
           CI: true
 
@@ -300,6 +302,6 @@ jobs:
         # no module resets), so they run inside the gate budget and
         # catch the #26037 class (config changed, co-located
         # assertions not updated) at review time.
-        run: npx vitest run 'src/config/cards/**'
+        run: npx vitest run 'src/config/cards/'
         env:
           CI: true
