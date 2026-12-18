@@ -2126,8 +2126,12 @@ jobs:
           ISSUES=""
 
           # Find unhandled promise rejections (async without catch)
+          # Run 50369783977 (#26092): src/mocks/ MSW handlers return fixture
+          # data for the demo backend — there is no user to notify when a
+          # mock "fails" — and .spec files mock the network away, so both are
+          # excluded from the producer like the .test files already were.
           UNHANDLED_ASYNC=$(grep -rn "async\s*(" src/ --include="*.tsx" --include="*.ts" 2>/dev/null | \
-            grep -v "node_modules\|\.test\.\|try\|catch" | head -20 || true)
+            grep -v "node_modules\|\.test\.\|\.spec\.\|src/mocks/\|try\|catch" | head -20 || true)
 
           # Cross-reference with files that don't have error handling
           # grep -c exits 1 on zero matches, and `|| echo "0"` then APPENDS a
@@ -2136,10 +2140,21 @@ jobs:
           # errors with "integer expression expected" (#25692): the file is
           # silently dropped from the report. Read the count through a single
           # arithmetic always-numeric expression instead.
+          # Run 50369783977 (#26092): 'try.*catch' is same-line only, so a
+          # multi-line try { ... } catch block (the ordinary shape in this
+          # codebase — SubmitTabAttachments, Onboarding, CardRequestDialog)
+          # counted as unhandled. A file now counts as handled when it has
+          # a .catch call, an onError prop, OR both a 'try' opener and a
+          # 'catch' closer anywhere in the file.
           ASYNC_NO_ERROR=""
           for f in $(echo "$UNHANDLED_ASYNC" | cut -d: -f1 | sort -u | head -15); do
             if [ -n "$f" ] && [ -f "$f" ]; then
-              HAS_CATCH=$(( $(grep -c "\.catch\|try.*catch\|onError" "$f" 2>/dev/null || true) + 0 ))
+              HAS_CATCH=$(( $(grep -c "\.catch\|onError" "$f" 2>/dev/null || true) + 0 ))
+              HAS_TRY=$(( $(grep -c "try *{" "$f" 2>/dev/null || true) + 0 ))
+              HAS_CATCH_WORD=$(( $(grep -c "catch *(\|catch *{" "$f" 2>/dev/null || true) + 0 ))
+              if [ "$HAS_TRY" -gt 0 ] && [ "$HAS_CATCH_WORD" -gt 0 ]; then
+                HAS_CATCH=1
+              fi
               HAS_ASYNC=$(( $(grep -c "async\s*(" "$f" 2>/dev/null || true) + 0 ))
               if [ "$HAS_ASYNC" -gt 0 ] && [ "$HAS_CATCH" -eq 0 ]; then
                 ASYNC_NO_ERROR="${ASYNC_NO_ERROR}  - \`${f}\` (${HAS_ASYNC} async functions, no error handling)\n"
@@ -2152,11 +2167,32 @@ jobs:
           fi
 
           # Find fetch/API calls without error handling
-          # Same grep -c || echo "0" double-zero fix as the async loop above (#25692).
+          # Same grep -c || echo "0" double-zero fix as the async loop above (#25692),
+          # the same mocks/spec exclusion (#26092), and the same multi-line
+          # try/catch counting (#26092: the loop listed files whose fetch sits
+          # inside a multi-line try/catch that toasts on failure).
+          # The producer also requires a non-identifier character before
+          # 'fetch(' (#26092): 'kyvernoRefetch()' and friends contain the
+          # substring 'fetch(' while being cached-hook refresh callbacks whose
+          # error handling lives inside the hook (useCachedData & co), which
+          # put nine card files on the list with no fetch of their own.
           FETCH_NO_ERROR=""
-          for f in $(grep -rln "fetch(\|axios\.\|api\." src/ --include="*.tsx" --include="*.ts" 2>/dev/null | head -20); do
+          for f in $(grep -rlE "(^|[^a-zA-Z])fetch\(|axios\.|api\.(get|post|put|delete|patch)" src/ --include="*.tsx" --include="*.ts" 2>/dev/null | \
+              grep -v "src/mocks/\|\.test\.\|\.spec\." | head -20); do
             if [ -f "$f" ]; then
-              HAS_CATCH=$(( $(grep -c "\.catch\|try.*catch\|onError\|error:" "$f" 2>/dev/null || true) + 0 ))
+              # A fetch written as a useCache/useCached* fetcher hands its
+              # rejection to the cache layer (isFailed state), the same
+              # callee-guarded contract as useMarketplace/useClusterLocations
+              # (#26092): the hook owns the catch.
+              if grep -q "useCache" "$f" 2>/dev/null; then
+                continue
+              fi
+              HAS_CATCH=$(( $(grep -c "\.catch\|onError\|error:" "$f" 2>/dev/null || true) + 0 ))
+              HAS_TRY=$(( $(grep -c "try *{" "$f" 2>/dev/null || true) + 0 ))
+              HAS_CATCH_WORD=$(( $(grep -c "catch *(\|catch *{" "$f" 2>/dev/null || true) + 0 ))
+              if [ "$HAS_TRY" -gt 0 ] && [ "$HAS_CATCH_WORD" -gt 0 ]; then
+                HAS_CATCH=1
+              fi
               if [ "$HAS_CATCH" -eq 0 ]; then
                 FETCH_NO_ERROR="${FETCH_NO_ERROR}  - \`$(basename "$f")\`\n"
               fi
@@ -2241,7 +2277,10 @@ jobs:
           # dispatches 'theme-error' on the next line, which
           # ErrorToastListener turns into a user-visible toast — the toast
           # lives in another file, so the window grep needs the dispatch (#25692).
-          HANDLER_PATTERN='showToast|set([A-Z][a-zA-Z_]*)?Error|setYamlContent|generateMock|[Ff]allback|dispatchEvent'
+          # onError? counts (#26092): useInsightActions' storage catch delegates
+          # through an onError callback the caller wires to the toast layer,
+          # the same shape as dispatchEvent one hop away.
+          HANDLER_PATTERN='showToast|set([A-Z][a-zA-Z_]*)?Error|setYamlContent|generateMock|[Ff]allback|dispatchEvent|onError'
           # src/lib/logger.ts is the logging wrapper itself, not a call site.
           CONSOLE_ERROR_CANDIDATES=$(grep -rn "console\.error" src/ --include="*.tsx" --include="*.ts" 2>/dev/null | \
             grep -v "node_modules\|test\|spec" | \
@@ -2275,11 +2314,23 @@ jobs:
           # `{this.state.error && ...}` guard whose bound-class state is typed
           # `Error | null` — both were reported as deep-access risks while
           # being safe (#25692).
+          # Single-quoted i18n key strings are the same class (#26092):
+          # t('stellar.auditLog.dateRanges.allTime') is a translation KEY,
+          # not a runtime property chain — the dotted segments never touch
+          # an object. The existing backtick exclusion covers the template
+          # form; this covers the quoted form.
+          # Three.js animation refs are the third class (#26092): the globe
+          # components' useFrame callbacks read clusterRef.current.rotation.y
+          # and friends on objects three.js assigns while the frame runs —
+          # a null ref stops the frame before the read. The .current method
+          # exclusion already covers refs; these are .current property reads.
           UNSAFE_ACCESS=$(grep -rnE '\b[[:alpha:]_$][[:alnum:]_$]*(\.[[:alpha:]_$][[:alnum:]_$]*){3,}' src/ --include="*.tsx" --exclude="*.test.tsx" --exclude="*.spec.tsx" 2>/dev/null | \
             grep -v "node_modules\|\?\.\|&&\|import\|from\|console\|window\." | \
             grep -v '`' | \
+            grep -vE "t\('[a-z]+(\.[a-zA-Z0-9_]+){2,}'?\)?\.?" | \
             grep -v 'this\.state\.error\.' | \
-            grep -vE '\.current\.(entries|values|keys|clear|delete|has|get|set|add|forEach|size|length|push|shift|splice)\b' | head -15 || true)
+            grep -vE '\.current\.(entries|values|keys|clear|delete|has|get|set|add|forEach|size|length|push|shift|splice)\b' | \
+            grep -vE '\.current\.(rotation|scale|position|geometry|material|quaternion|children)\b' | head -15 || true)
 
           if [ -n "$UNSAFE_ACCESS" ]; then
             COUNT=$(echo "$UNSAFE_ACCESS" | wc -l | tr -d ' ')

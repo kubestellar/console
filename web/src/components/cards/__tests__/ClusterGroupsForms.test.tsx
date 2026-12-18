@@ -5,7 +5,7 @@ import React from 'react'
  * Run from web/:  npm run test:cluster-groups-forms
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
@@ -92,6 +92,10 @@ function getCreateSaveButton(kind: 'static' | 'dynamic' = 'static') {
 
 async function switchToDynamicMode(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'cards:clusterGroups.dynamic' }))
+}
+
+function getPreviewButton() {
+  return screen.getByRole('button', { name: 'cards:clusterGroups.previewMatches' })
 }
 
 describe('ClusterGroupsForms', () => {
@@ -396,6 +400,31 @@ describe('ClusterGroupsForms', () => {
           color: 'blue',
         }),
       )
+    })
+
+    it('renders no match count when a dynamic-group preview rejects', async () => {
+      const user = userEvent.setup()
+      mockPreviewQuery.mockRejectedValueOnce(new Error('eval failed'))
+
+      renderWithRouter(
+        <EditGroupForm
+          group={{ ...baseGroup, kind: 'dynamic', query: { labelSelector: LABEL_SELECTOR_VALUE } }}
+          availableClusters={AVAILABLE_CLUSTERS}
+          clusterHealthMap={buildHealthMap()}
+          onSave={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      )
+
+      await user.type(getLabelSelectorInput(), 'x')
+      await user.click(getPreviewButton())
+
+      // A rejected preview neither throws unhandled nor renders "0 matches".
+      await waitFor(() => {
+        expect(mockPreviewQuery).toHaveBeenCalledTimes(1)
+      })
+      expect(screen.queryByText(/cards:clusterGroups\.matchCount/)).not.toBeInTheDocument()
+      expect(screen.queryByText('cards:clusterGroups.none')).not.toBeInTheDocument()
     })
   })
 })

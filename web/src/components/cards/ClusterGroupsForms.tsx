@@ -55,9 +55,17 @@ function EditGroupForm({ group, availableClusters, clusterHealthMap, onSave, onC
 
   const handlePreview = async () => {
     setIsPreviewing(true)
-    const result = await previewQuery(buildQuery())
-    setPreviewClusters(result.clusters)
-    setIsPreviewing(false)
+    try {
+      const result = await previewQuery(buildQuery())
+      setPreviewClusters(result.clusters)
+    } catch {
+      // Same contract as CreateGroupForm's preview: a failed evaluation is
+      // not "no matches" — show nothing rather than an empty list, and the
+      // rejection must not go unhandled.
+      setPreviewClusters(null)
+    } finally {
+      setIsPreviewing(false)
+    }
   }
 
   const addFilter = () => setFilters(prev => [...prev, { field: 'healthy', operator: 'eq', value: 'true' }])
