@@ -115,9 +115,9 @@ vi.mock('../../../missions/MissionTypeExplainer', () => ({
 }))
 
 vi.mock('../../../mission-control/MissionControlDialog', () => ({
-  MissionControlDialog: (props: { open: boolean; freshSessionToken?: number; historicalMissionId?: string }) => {
+  MissionControlDialog: (props: { isOpen: boolean; freshSessionToken?: number; historicalMissionId?: string }) => {
     lastMissionControlProps = props
-    return props.open ? <div data-testid="mission-control-dialog" /> : null
+    return props.isOpen ? <div data-testid="mission-control-dialog" /> : null
   },
 }))
 
@@ -250,7 +250,7 @@ describe('MissionSidebar visibility', () => {
     expect(screen.getByTestId('mission-control-dialog')).toBeInTheDocument()
     expect(screen.queryByPlaceholderText('missionSidebar.newMissionPlaceholder')).not.toBeInTheDocument()
     expect(lastMissionControlProps).toMatchObject({
-      open: true,
+      isOpen: true,
       historicalMissionId: undefined,
       freshSessionToken: 1,
     })
@@ -271,7 +271,7 @@ describe('MissionSidebar visibility', () => {
 
     expect(screen.getByTestId('mission-control-dialog')).toBeInTheDocument()
     expect(lastMissionControlProps).toMatchObject({
-      open: true,
+      isOpen: true,
       historicalMissionId: 'mc-history',
       freshSessionToken: undefined,
     })
