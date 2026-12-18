@@ -42,5 +42,3 @@
 # .github/workflows/inventory-count-drift.yml in the same PR that first
 # landed it; its former entry here is dropped rather than carried, the
 # same as the check-api-list-pagination entry above.
-
-nightly-tool-pin-drift.test.sh #26105: its wiring spec is pre-merge-gate.yml's "Run repo-script test suites (wiring backlog)" step, which runs every backlog suite on every PR - but adding a line to that workflow file is the workflows-lane half this lane's token cannot push (the same split the suite's own header records: its tests 2-3 pin workflow-file values only a workflows-capable lane can land). The workflows lane drops this entry when it adds the run line.
