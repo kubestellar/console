@@ -205,10 +205,10 @@ export function DeploymentRolloutTracker() {
                   <span className="font-medium min-w-20">{cp.cluster}</span>
                   <div className="flex-1 bg-secondary/30 rounded-full h-1.5">
                     <div
-                      className="h-full rounded-full transition-all"
+                      className="h-full rounded-full bg-current inset-ring-1 inset-ring-foreground/50 transition-all"
                       style={{
                         width: `${cp.progress}%`,
-                        backgroundColor: getProgressColor(cp.status) }}
+                        color: getProgressColor(cp.status) }}
                     />
                   </div>
                   <span className="text-2xs text-muted-foreground w-10 text-right">{cp.progress}%</span>

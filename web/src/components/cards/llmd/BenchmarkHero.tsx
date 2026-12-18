@@ -5,7 +5,7 @@
  * TPOT, request latency), delta indicators vs previous run, and a bottom
  * strip with total requests, failure rate, GPU util, and power draw.
  */
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { motion } from 'framer-motion'
 import { Zap, Clock, Activity, Cpu, TrendingUp, TrendingDown, ArrowRight, CalendarDays } from 'lucide-react'
 import { useCardLoadingState } from '../CardDataContext'
@@ -72,14 +72,15 @@ function HeroMetric({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay }}
       className="flex-1 bg-secondary/60 border border-border/50 rounded-xl p-4 relative overflow-hidden group"
+      style={{ '--metric-color': color } as CSSProperties}
     >
       <div
         className="absolute inset-0 opacity-[0.04] group-hover:opacity-[0.08] transition-opacity"
-        style={{ background: `radial-gradient(ellipse at 50% 0%, ${color}, transparent 70%)` }}
+        style={{ background: 'radial-gradient(ellipse at 50% 0%, var(--metric-color), transparent 70%)' }}
       />
       <div className="relative">
         <div className="flex items-center gap-1.5 mb-2">
-          <Icon size={13} style={{ color }} />
+          <Icon size={13} className="text-(--metric-color)" />
           <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">{label}</span>
         </div>
         <div className="flex items-baseline gap-1.5">
@@ -183,22 +184,23 @@ export function BenchmarkHero() {
     <div className="p-5 min-h-full flex flex-col gap-4">
       {/* Top row: Run info + time range filter */}
       <div className="flex flex-wrap items-center justify-between gap-y-2 flex-shrink-0 min-w-0">
-        <div className="flex items-center gap-3 min-w-0">
+        <div
+          className="flex items-center gap-3 min-w-0"
+          style={{ '--config-color': CONFIG_COLORS[config] } as CSSProperties}
+        >
           <motion.div
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
-            className="p-2 rounded-xl shrink-0"
-            style={{ background: `${CONFIG_COLORS[config]}20` }}
+            className="p-2 rounded-xl shrink-0 bg-(--config-color)/20"
           >
-            <Zap size={20} style={{ color: CONFIG_COLORS[config] }} />
+            <Zap size={20} className="text-(--config-color)" />
           </motion.div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-white font-semibold text-lg truncate">{model}</span>
               <ArrowRight size={14} className="text-muted-foreground shrink-0" />
               <span className="text-foreground font-medium">{hw}</span>
-              <span className="text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap"
-                style={{ background: `${CONFIG_COLORS[config]}20`, color: CONFIG_COLORS[config] }}>
+              <span className="text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap bg-(--config-color)/20 text-(--config-color)">
                 {config}
               </span>
             </div>

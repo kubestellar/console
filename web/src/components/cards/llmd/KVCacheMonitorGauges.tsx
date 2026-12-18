@@ -105,6 +105,7 @@ export const PremiumGauge = memo(function PremiumGauge({ label, maxValue, size =
             transition={{ duration: 1.2, ease: 'easeOut' }}
           />
 
+          {/* ai-quality-ignore: SVG glow uses the gauge's data-driven accent color */}
           <text
             x={cx}
             y={cy - 2}
@@ -132,6 +133,7 @@ export const HeatCell = memo(function HeatCell({ delay, stat, t }: HeatCellProps
   const colors = getHeatCellColors(stat.utilizationPercent)
 
   return (
+    // ai-quality-ignore: heat-cell background encodes the utilization percentage
     <motion.div
       animate={{ opacity: 0.85, scale: 1 }}
       className="group relative cursor-pointer rounded-md"

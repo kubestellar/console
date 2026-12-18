@@ -275,7 +275,10 @@ export const KVCacheMonitorVisualization = memo(function KVCacheMonitorVisualiza
           <div className="mt-4 flex items-center justify-center gap-4 text-xs">
             {HEATMAP_LEGEND.map(({ color, label }) => (
               <div key={label} className="flex items-center gap-1.5">
-                <div className="h-3 w-3 rounded" style={{ backgroundColor: color, boxShadow: `0 0 6px ${color}80` }} />
+                <div
+                  className="h-3 w-3 rounded border border-foreground/50 bg-current bg-clip-padding"
+                  style={{ color, boxShadow: `0 0 6px ${color}80` }}
+                />
                 <span className="text-muted-foreground">{label}</span>
               </div>
             ))}
