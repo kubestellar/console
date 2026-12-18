@@ -2,7 +2,7 @@
 
 This document outlines the planned direction for KubeStellar Console. It is a living document and will be updated as priorities evolve based on community feedback, user needs, and ecosystem changes.
 
-**Last Updated:** 2026-12-15
+**Last Updated:** 2026-12-18
 
 ## Completed Milestones
 
@@ -87,7 +87,7 @@ Focus: the `v0.4.0` minor release is cut (published 2026-12-05, #25217), `v0.4.1
 
 ## Mid-Term (Q1–Q2 2027)
 
-- **GitOps integration milestone** — First-class Flux + Argo CD support with observability parity, declarative Console configuration, and Mission Control deep links; see `docs/plans/GITOPS-INTEGRATION-RFC.md`. Track 1 (Flux Sources completion plus the GitOps dashboard preset) is delivered in #25340; Track 2's `ConsoleConfiguration` schema and reconciliation contract are delivered (#25370) and its implementation is tracked in #25377; Track 3 (Mission Control deep links) is tracked in #25379.
+- **GitOps integration milestone** — First-class Flux + Argo CD support with observability parity, declarative Console configuration, and Mission Control deep links; see `docs/plans/GITOPS-INTEGRATION-RFC.md` (status `accepted-delivered` for Tracks 1–3; Phase 4 GA hardening remains open scope). Track 1 (Flux Sources completion plus the GitOps dashboard preset) is delivered in #25340; Track 2 is complete — schema and contract in #25370, the `ConsoleConfiguration` reconciler in #25989 and the read API in #25990, both under tracker #25377; Track 3 is complete — Flux deep links in #25988, guided missions in #25992 and ApplicationSet grouped-rollout views in #25998, all under tracker #25379. What remains of the milestone is its Phase 4 (GA hardening) scope.
 - **Multi-tenant RBAC** — Role-based access control for teams sharing a Console instance, with namespace-scoped permissions
 - **Plugin architecture** — Extensible card and mission system allowing third-party developers to build custom dashboard components; see `docs/plans/PLUGIN-ARCHITECTURE-RFC.md`. Phase 0 (the `v1alpha1` manifest contract and extension-surface inventory) is delivered and tracked in #25404; Phase 1 (frontend card plugin loader) is unimplemented.
 - **Helm operator** — Kubernetes operator for fleet-wide Console deployment and lifecycle management
