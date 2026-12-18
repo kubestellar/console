@@ -94,7 +94,7 @@ Focus: the `v0.4.0` minor release is cut (published 2026-12-05, #25217), `v0.4.1
 - **Enhanced AI missions** — AI-assisted troubleshooting missions that diagnose cluster issues and suggest remediation steps
 - **Offline/air-gapped mode** — Full Console functionality without internet connectivity for restricted environments
 - **CNCF incubation preparation** — Governance documentation, adopters program, and community growth metrics; target application after the v0.4 adoption-metrics gate closes (see Near-Term). The criterion-by-criterion status of every incubation requirement lives in `docs/plans/CNCF-INCUBATION-READINESS.md`
-- **Third-party security audit** — Engage CNCF-sponsored auditors (e.g., ADA Logics) for a formal code security audit; required gate for CNCF incubation
+- **Third-party security audit** — Engage CNCF-sponsored auditors (e.g., ADA Logics) for a formal code security audit; suggested (not required) for CNCF incubation since the 2026-12-01 criteria template move (issue #26074): the current template lists the joint security assessment under Suggested, and the required security half (the self-assessment) is current. Still worth executing for signal per the option-A decision on #25297
 - **Multi-model AI backend** — Support for multiple LLM providers (OpenAI, Ollama, vLLM) behind a unified mission interface, reducing vendor lock-in
 - **Webhook-driven card updates** — Push-based card refresh via Kubernetes webhooks instead of polling, reducing API server load on large clusters
 - **Custom alert rules** — User-defined threshold alerts on any card metric, with notification channels (Slack, email, PagerDuty)
