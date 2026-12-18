@@ -258,7 +258,14 @@ jobs:
 
           # Build comment body
           TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          if [ $FAILED -eq 0 ] && [ $SKIPPED -eq 0 ]; then
+          if [ $PASSED -eq 0 ] && [ $FAILED -eq 0 ]; then
+            # Nothing executed: every guide was skipped (runner unavailable).
+            # Reporting a pass rate here manufactured confidence during the
+            # 2026-09-24..2026-12-18+ runner outage, when the tracker showed
+            # "Pass rate: 100% (0/8 passed, 8 skipped)" nightly (#26088).
+            HEADER="## ⚪ Nightly llm-d Guide E2E — ${TIMESTAMP}"
+            RATE="**No guides ran** (${SKIPPED}/${TOTAL} skipped, runner unavailable). Pass rate is undefined, not 100%."
+          elif [ $FAILED -eq 0 ] && [ $SKIPPED -eq 0 ]; then
             HEADER="## ✅ Nightly llm-d Guide E2E — ${TIMESTAMP}"
             RATE="**Pass rate: 100%** (${PASSED}/${TOTAL} passed)"
           elif [ $FAILED -eq 0 ]; then
@@ -282,6 +289,9 @@ jobs:
             echo "COMMENT_EOF"
           } >> "$GITHUB_OUTPUT"
           echo "failed=${FAILED}" >> "$GITHUB_OUTPUT"
+          echo "passed=${PASSED}" >> "$GITHUB_OUTPUT"
+          echo "skipped=${SKIPPED}" >> "$GITHUB_OUTPUT"
+          echo "total=${TOTAL}" >> "$GITHUB_OUTPUT"
 
       - name: Find or create tracking issue
         id: issue
@@ -349,6 +359,46 @@ jobs:
           ISSUE_NUMBER: ${{ steps.issue.outputs.issue_number }}
         run: |
           gh issue comment "$ISSUE_NUMBER" --body "${{ steps.summary.outputs.COMMENT_BODY }}"
+
+      - name: Escalate fully-dark streak
+        # The #26088 gap: a months-long runner outage produced zero
+        # human-visible signal because every layer (run conclusion via
+        # continue-on-error, report header, tracker comment) was green
+        # by construction. When every guide was skipped, count the
+        # tracker's trailing dark comments (pre-fix signature
+        # "0/${TOTAL} passed", post-fix signature "No guides ran"); at
+        # 7 consecutive, apply the runner-dark label to the tracker
+        # once per streak and post one comment naming the streak
+        # length, the same escalation shape console-live-promote.yml
+        # failures reach #21087 by. Best-effort: a label API hiccup
+        # must not fail the report job.
+        if: steps.issue.outputs.issue_number != '' && steps.summary.outputs.passed == '0' && steps.summary.outputs.failed == '0'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ steps.issue.outputs.issue_number }}
+          TOTAL: ${{ steps.summary.outputs.total }}
+        run: |
+          DARK=0
+          # The comments API returns oldest-first; --paginate + tail keeps the
+          # TRAILING 7 comments and tac walks them newest-first, so the count
+          # is the length of the current fully-dark streak, not a sample of
+          # the tracker's oldest week.
+          for C in $(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/comments?per_page=100" --jq '.[].id' | tail -7 | tac); do
+            if gh api "repos/${GITHUB_REPOSITORY}/issues/comments/${C}" --jq '.body' \
+               | grep -q "No guides ran\|0/${TOTAL} passed"; then
+              DARK=$((DARK + 1))
+            else
+              break
+            fi
+          done
+          if [ "$DARK" -ge 7 ] && ! gh issue view "$ISSUE_NUMBER" --json labels --jq '.labels[].name' | grep -qx runner-dark; then
+            gh label create "runner-dark" \
+              --description "Nightly llm-d runner fully dark for 7+ consecutive runs" \
+              --color "b60205" 2>/dev/null || true
+            gh issue edit "$ISSUE_NUMBER" --add-label runner-dark
+            gh issue comment "$ISSUE_NUMBER" --body "The nightly suite has executed 0/${TOTAL} guides for ${DARK} consecutive runs (runner unavailable). This label is the escalation the green header used to hide (#26088)."
+          fi
 
       - name: Report workflow status
         if: always()
