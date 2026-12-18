@@ -216,6 +216,25 @@ For the next scheduled runs:
    failures with the exact endpoint, cluster, status history, Retry-After and
    timestamp rather than filing another unrelated one-off fix.
 
+### Deployer RBAC escalation pre-flight (#26085)
+
+The `Pre-flight deployer RBAC escalation check` step runs before
+`Deploy candidate to console-live` and fails fast when the deploy kubeconfig's
+identity cannot patch the chart's ClusterRole
+(`kc-live-kubestellar-console`): the Kubernetes RBAC escalation guard refuses
+an identity that grants permissions it does not itself hold, which otherwise
+surfaces only as a mid-deploy `UPGRADE FAILED` with a 29-rule API error after
+a 30-second Helm attempt, and the auto-filed tracker (#21087) reports it as
+generic `deployment-rollout` with an empty `forbiddenMatches` set. The check
+mirrors the groundtruth pre-flight below (`kubectl auth can-i` issues a
+SelfSubjectAccessReview any authenticated identity may do for itself), and
+its `::error::` names the deployer identity so the next occurrence reports
+the cause in one line. The fix is owner-only: grant the
+`console-live-deployer` ServiceAccount every permission the chart's
+ClusterRole grants on the live cluster (the #6118 resolution shape); a
+namespace-scoped deployer can never satisfy the chart as it stands, because
+the release renders cluster-scoped objects.
+
 ### Groundtruth RBAC pre-flight (the workflow's own authorization verdict)
 
 The `Pre-flight groundtruth RBAC check on CI clusters` step runs on every promote

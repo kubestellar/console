@@ -470,6 +470,31 @@ jobs:
             exit 1
           fi
 
+      - name: Pre-flight deployer RBAC escalation check
+        # Fails fast when the deploy kubeconfig identity cannot grant the
+        # chart's ClusterRole (RBAC escalation refusal, issue #26085):
+        # the helm upgrade then dies mid-deploy with a 29-rule API error
+        # after a 30s attempt and the auto-filed tracker (#21087) reports
+        # the failure as generic deployment-rollout with an empty
+        # forbiddenMatches set. kubectl auth can-i issues a
+        # SelfSubjectAccessReview, which any authenticated identity may do
+        # for itself - the same idiom the groundtruth RBAC pre-flight
+        # below this step already uses.
+        id: deployer_rbac_preflight
+        if: env.PROMOTE_PRODUCTION == 'true' && steps.live-state.outputs.skip != 'true'
+        env:
+          KUBECONFIG: ${{ env.DEPLOY_KUBECONFIG }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          target="clusterrole.rbac.authorization.k8s.io/${LIVE_DEPLOYMENT:-kc-live-kubestellar-console}"
+          if ! kubectl auth can-i patch "$target" >/dev/null 2>&1; then
+            identity="$(kubectl config view --minify -o jsonpath='{.contexts[0].context.user}' 2>/dev/null || echo unknown)"
+            echo "::error::Deploy kubeconfig identity (${identity}) cannot patch ${target}: RBAC escalation refusal will fail the live helm upgrade (issue #26085). Grant the deployer SA every permission the chart ClusterRole grants on the live cluster."
+            exit 1
+          fi
+          echo "Deployer can patch ${target}; escalation check passed."
+
       - name: Deploy candidate to console-live
         id: deploy_live
         if: env.PROMOTE_PRODUCTION == 'true' && steps.live-state.outputs.skip != 'true'

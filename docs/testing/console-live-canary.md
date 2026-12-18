@@ -54,7 +54,7 @@ The OAuth app must be owned by project maintainers.
 
 ## Kubernetes Requirements
 
-The deploy kubeconfig should be scoped to the `kubestellar-console-live` namespace and must support Helm upgrades for the live release.
+The deploy kubeconfig should be scoped to the `kubestellar-console-live` namespace and must support Helm upgrades for the live release. Because the chart renders cluster-scoped objects (a ClusterRole and ClusterRoleBinding when `rbac.create` is true, the promote values' default), the deploy kubeconfig's identity must also hold every permission the chart's ClusterRole grants, or the Kubernetes RBAC escalation guard refuses the upgrade mid-deploy and Helm's `--atomic` rollback fires (issue #26085; the same class as #6118). The workflow's `Pre-flight deployer RBAC escalation check` step fails fast with a one-line cause when this constraint is missing.
 
 The groundtruth kubeconfig in `KUBECONFIG_B64` should be read-only and must support `get`, `list`, and `watch` for:
 
