@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import {
   safeJsonParse,
   isLlmdNamespace,
@@ -52,6 +52,32 @@ describe('safeJsonParse', () => {
   it('returns fallback for invalid JSON and does not throw', () => {
     expect(() => safeJsonParse('not-json', 'fallback', 'test')).not.toThrow()
     expect(safeJsonParse('not-json', 'fallback', 'test')).toBe('fallback')
+  })
+
+  it('dispatches a critical storage-error event for invalid JSON (#26094)', () => {
+    const listener = vi.fn()
+    window.addEventListener('storage-error', listener)
+    try {
+      expect(safeJsonParse('not-json', 'fallback', 'stack cache')).toBe('fallback')
+      expect(listener).toHaveBeenCalledTimes(1)
+      const detail = (listener.mock.calls[0][0] as CustomEvent).detail
+      expect(detail.severity).toBe('critical')
+      expect(detail.operation).toBe('parse')
+      expect(detail.key).toBe(encodeURIComponent('stack cache'))
+    } finally {
+      window.removeEventListener('storage-error', listener)
+    }
+  })
+
+  it('does not dispatch storage-error for valid JSON', () => {
+    const listener = vi.fn()
+    window.addEventListener('storage-error', listener)
+    try {
+      expect(safeJsonParse('{"key":"val"}', null, 'test')).toEqual({ key: 'val' })
+      expect(listener).not.toHaveBeenCalled()
+    } finally {
+      window.removeEventListener('storage-error', listener)
+    }
   })
 })
 

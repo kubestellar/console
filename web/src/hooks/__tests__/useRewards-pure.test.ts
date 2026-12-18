@@ -94,6 +94,41 @@ describe('loadRewards', () => {
     localStorage.setItem(REWARDS_STORAGE_KEY, 'not-json!!!')
     expect(loadRewards('user-1')).toBeNull()
   })
+
+  it('dispatches a critical storage-error event when the blob is corrupted (#26094)', () => {
+    const listener = vi.fn()
+    window.addEventListener('storage-error', listener)
+    try {
+      localStorage.setItem(REWARDS_STORAGE_KEY, 'not-json!!!')
+      expect(loadRewards('user-1')).toBeNull()
+      expect(listener).toHaveBeenCalledTimes(1)
+      const detail = (listener.mock.calls[0][0] as CustomEvent).detail
+      expect(detail.severity).toBe('critical')
+      expect(detail.operation).toBe('load')
+      expect(detail.key).toBe(REWARDS_STORAGE_KEY)
+    } finally {
+      window.removeEventListener('storage-error', listener)
+    }
+  })
+
+  it('dispatches a critical storage-error event when the save fails (#26094)', () => {
+    const listener = vi.fn()
+    const original = localStorage.setItem
+    localStorage.setItem = vi.fn(() => { throw new DOMException('quota exceeded', 'QuotaExceededError') })
+    window.addEventListener('storage-error', listener)
+    try {
+      const rewards = { userId: 'u1', totalCoins: 1, lifetimeCoins: 1, events: [], achievements: [] }
+      saveRewards('u1', rewards as never)
+      expect(listener).toHaveBeenCalledTimes(1)
+      const detail = (listener.mock.calls[0][0] as CustomEvent).detail
+      expect(detail.severity).toBe('critical')
+      expect(detail.operation).toBe('save')
+      expect(detail.key).toBe(REWARDS_STORAGE_KEY)
+    } finally {
+      window.removeEventListener('storage-error', listener)
+      localStorage.setItem = original
+    }
+  })
 })
 
 describe('saveRewards', () => {

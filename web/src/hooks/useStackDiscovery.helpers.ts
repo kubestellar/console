@@ -15,8 +15,28 @@ export function safeJsonParse<T>(value: string, fallback: T, context: string): T
     return JSON.parse(value) as T
   } catch (err) {
     console.error(`[useStackDiscovery] Ignoring malformed JSON for ${context}:`, err)
+    reportStackDiscoveryParseError(context, err)
     return fallback
   }
+}
+
+/**
+ * #26094 — surface a corrupted stack-cache parse failure to the user.
+ * A malformed kubestellar-stack-cache entry previously fell back to
+ * defaults with only a console log, the same silent-failure shape
+ * #25716 fixed for useSearchIndex. ErrorToastListener renders the
+ * `storage-error` event as a critical toast.
+ */
+function reportStackDiscoveryParseError(context: string, err: unknown): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent('storage-error', {
+    detail: {
+      operation: 'parse',
+      key: encodeURIComponent(context),
+      error: err instanceof Error ? err.message : String(err),
+      severity: 'critical',
+    },
+  }))
 }
 
 export interface LLMdStackComponent {

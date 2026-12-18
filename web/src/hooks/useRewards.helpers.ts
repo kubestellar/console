@@ -36,6 +36,7 @@ export function loadRewards(userId: string): UserRewards | null {
     }
   } catch (e: unknown) {
     console.error('[useRewards] Failed to load rewards:', e)
+    reportRewardsStorageError('load', e)
   }
   return null
 }
@@ -48,7 +49,27 @@ export function saveRewards(userId: string, rewards: UserRewards): void {
     localStorage.setItem(REWARDS_STORAGE_KEY, JSON.stringify(allRewards))
   } catch (e: unknown) {
     console.error('[useRewards] Failed to save rewards:', e)
+    reportRewardsStorageError('save', e)
   }
+}
+
+/**
+ * #26094 — surface a rewards-storage failure to the user. A quota-exceeded
+ * save or a corrupted kubestellar-rewards blob previously lost the user's
+ * coin balance with only a console log; the hook has no toast context, so
+ * this dispatches the critical `storage-error` event ErrorToastListener
+ * already renders (the #25716 bridge for useSearchIndex/useResolutions).
+ */
+function reportRewardsStorageError(operation: 'load' | 'save', err: unknown): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent('storage-error', {
+    detail: {
+      operation,
+      key: REWARDS_STORAGE_KEY,
+      error: err instanceof Error ? err.message : String(err),
+      severity: 'critical',
+    },
+  }))
 }
 
 export function createInitialRewards(userId: string): UserRewards {
