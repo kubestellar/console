@@ -39,7 +39,7 @@ describe('ClusterSelectionDialog', () => {
   it('does not render when isOpen is false', () => {
     const { container } = render(
       <ClusterSelectionDialog
-        open={false}
+        isOpen={false}
         missionTitle="Test Mission"
         onCancel={vi.fn()}
         onSelect={vi.fn()}
@@ -51,7 +51,7 @@ describe('ClusterSelectionDialog', () => {
   it('renders dialog when isOpen is true', () => {
     render(
       <ClusterSelectionDialog
-        open={true}
+        isOpen={true}
         missionTitle="Test Mission"
         onCancel={vi.fn()}
         onSelect={vi.fn()}
@@ -64,7 +64,7 @@ describe('ClusterSelectionDialog', () => {
     const onSelect = vi.fn()
     render(
       <ClusterSelectionDialog
-        open={true}
+        isOpen={true}
         missionTitle="Test Mission"
         onCancel={vi.fn()}
         onSelect={onSelect}
@@ -77,7 +77,7 @@ describe('ClusterSelectionDialog', () => {
     const onClose = vi.fn()
     render(
       <ClusterSelectionDialog
-        open={true}
+        isOpen={true}
         missionTitle="Test Mission"
         onCancel={onClose}
         onSelect={vi.fn()}

@@ -9,7 +9,7 @@
  *
  * Usage:
  *   <ConfirmMissionPromptDialog
- *     open={open}
+ *     isOpen={isOpen}
  *     missionTitle="Install cert-manager"
  *     missionDescription="Install and configure cert-manager"
  *     initialPrompt={prompt}
@@ -32,7 +32,7 @@ const PROMPT_TEXTAREA_ROWS = 20
 
 interface ConfirmMissionPromptDialogProps {
   /** Whether the dialog is open. */
-  open: boolean
+  isOpen: boolean
   /** Title of the mission — shown in the modal header. */
   missionTitle: string
   /** Short description of the mission — shown under the header title. */
@@ -46,7 +46,7 @@ interface ConfirmMissionPromptDialogProps {
 }
 
 export function ConfirmMissionPromptDialog({
-  open,
+  isOpen,
   missionTitle,
   missionDescription,
   initialPrompt,
@@ -69,7 +69,7 @@ export function ConfirmMissionPromptDialog({
 
   // Ctrl/Cmd+Enter submits the mission
   useEffect(() => {
-    if (!open) return
+    if (!isOpen) return
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault()
@@ -78,12 +78,12 @@ export function ConfirmMissionPromptDialog({
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [open, handleConfirm])
+  }, [isOpen, handleConfirm])
 
   const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform ?? '')
 
   return (
-    <BaseModal isOpen={open} onClose={onCancel} size="lg">
+    <BaseModal isOpen={isOpen} onClose={onCancel} size="lg">
       <BaseModal.Header
         title={t('confirmMissionPrompt.title', 'Review AI mission prompt')}
         description={missionTitle}

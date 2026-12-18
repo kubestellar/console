@@ -94,26 +94,26 @@ describe('MissionControlDialog', () => {
 
   it('renders nothing when closed', () => {
     const { container } = render(
-      <MissionControlDialog open={false} onClose={vi.fn()} />
+      <MissionControlDialog isOpen={false} onClose={vi.fn()} />
     )
     expect(container.firstChild).toBeNull()
   })
 
   it('renders Phase 1 by default when opened', () => {
-    render(<MissionControlDialog open={true} onClose={vi.fn()} />)
+    render(<MissionControlDialog isOpen={true} onClose={vi.fn()} />)
     expect(screen.getByTestId('mission-control-dialog')).toBeInTheDocument()
     expect(screen.getByTestId('phase-define')).toBeInTheDocument()
   })
 
   it('preserves seeded state on first sidebar CTA open and resets after the token increments', () => {
     const { rerender } = render(
-      <MissionControlDialog open={true} onClose={vi.fn()} freshSessionToken={1} />
+      <MissionControlDialog isOpen={true} onClose={vi.fn()} freshSessionToken={1} />
     )
 
     expect(mockMC.reset).not.toHaveBeenCalled()
 
-    rerender(<MissionControlDialog open={false} onClose={vi.fn()} freshSessionToken={1} />)
-    rerender(<MissionControlDialog open={true} onClose={vi.fn()} freshSessionToken={2} />)
+    rerender(<MissionControlDialog isOpen={false} onClose={vi.fn()} freshSessionToken={1} />)
+    rerender(<MissionControlDialog isOpen={true} onClose={vi.fn()} freshSessionToken={2} />)
 
     expect(mockMC.reset).toHaveBeenCalledTimes(1)
   })
@@ -127,7 +127,7 @@ describe('MissionControlDialog', () => {
     vi.mocked(useMissionControl).mockReturnValue(mcWithHistory as unknown as ReturnType<typeof useMissionControl>)
 
     const { rerender } = render(
-      <MissionControlDialog open={true} onClose={onClose} historicalMissionId="mission-1" />
+      <MissionControlDialog isOpen={true} onClose={onClose} historicalMissionId="mission-1" />
     )
 
     expect(mcWithHistory.loadHistoricalSession).toHaveBeenCalledWith('mission-1')
@@ -139,17 +139,17 @@ describe('MissionControlDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(mcWithHistory.reset).toHaveBeenCalledTimes(1)
 
-    rerender(<MissionControlDialog open={false} onClose={onClose} freshSessionToken={1} />)
-    rerender(<MissionControlDialog open={true} onClose={onClose} freshSessionToken={1} />)
+    rerender(<MissionControlDialog isOpen={false} onClose={onClose} freshSessionToken={1} />)
+    rerender(<MissionControlDialog isOpen={true} onClose={onClose} freshSessionToken={1} />)
 
     expect(mcWithHistory.reset).toHaveBeenCalledTimes(1)
   })
 
   it('opens cleanly after rendering closed first', () => {
-    const { rerender } = render(<MissionControlDialog open={false} onClose={vi.fn()} />)
+    const { rerender } = render(<MissionControlDialog isOpen={false} onClose={vi.fn()} />)
 
     expect(() => {
-      rerender(<MissionControlDialog open={true} onClose={vi.fn()} />)
+      rerender(<MissionControlDialog isOpen={true} onClose={vi.fn()} />)
     }).not.toThrow()
 
     expect(screen.getByTestId('mission-control-dialog')).toBeInTheDocument()
@@ -163,7 +163,7 @@ describe('MissionControlDialog', () => {
     }
     vi.mocked(useMissionControl).mockReturnValue(mcWithProjects as unknown as ReturnType<typeof useMissionControl>)
 
-    render(<MissionControlDialog open={true} onClose={vi.fn()} />)
+    render(<MissionControlDialog isOpen={true} onClose={vi.fn()} />)
 
     const nextBtn = screen.getByText('Next')
     fireEvent.click(nextBtn)
@@ -171,7 +171,7 @@ describe('MissionControlDialog', () => {
   })
 
   it('navigates via stepper', () => {
-    render(<MissionControlDialog open={true} onClose={vi.fn()} />)
+    render(<MissionControlDialog isOpen={true} onClose={vi.fn()} />)
     
     const step2 = screen.getByTestId('mission-control-phase-2')
     // Should be disabled because we haven't reached it yet (highestReached = 0)
@@ -181,7 +181,7 @@ describe('MissionControlDialog', () => {
   it('pre-populates project when initialKubaraChart is provided', () => {
     render(
       <MissionControlDialog 
-        open={true} 
+        isOpen={true} 
         onClose={vi.fn()} 
         initialKubaraChart="falco-operator" 
       />
@@ -200,7 +200,7 @@ describe('MissionControlDialog', () => {
     }
     vi.mocked(useMissionControl).mockReturnValue(mcWithStale as unknown as ReturnType<typeof useMissionControl>)
 
-    render(<MissionControlDialog open={true} onClose={vi.fn()} />)
+    render(<MissionControlDialog isOpen={true} onClose={vi.fn()} />)
     
     // Check if acknowledge was called
     expect(mcWithStale.acknowledgeStaleClusters).toHaveBeenCalled()
@@ -212,7 +212,7 @@ describe('MissionControlDialog', () => {
 
     render(
       <MissionControlDialog 
-        open={true} 
+        isOpen={true} 
         onClose={vi.fn()} 
         reviewPlanEncoded="base64data" 
       />
@@ -238,7 +238,7 @@ describe('MissionControlDialog', () => {
     }
     vi.mocked(useMissionControl).mockReturnValue(mcBlueprint as unknown as ReturnType<typeof useMissionControl>)
 
-    render(<MissionControlDialog open={true} onClose={vi.fn()} />)
+    render(<MissionControlDialog isOpen={true} onClose={vi.fn()} />)
 
     const deployBtn = screen.getByTestId('mission-control-launch')
 

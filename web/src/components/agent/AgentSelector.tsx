@@ -220,7 +220,7 @@ export function AgentSelector({
 
       {pendingInstall && (
         <ClusterSelectionDialog
-          open
+          isOpen
           missionTitle={`Install ${pendingInstall.displayName}`}
           onSelect={(clusters) => {
             const m = pendingInstall.mission;

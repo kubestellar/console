@@ -38,7 +38,7 @@ import {
 } from './MissionControlDialog.constants'
 
 interface MissionControlDialogProps {
-  open: boolean
+  isOpen: boolean
   onClose: () => void
   /** Pre-populate Phase 1 with this Kubara chart project (#8483) */
   initialKubaraChart?: string
@@ -51,7 +51,7 @@ interface MissionControlDialogProps {
 }
 
 export function MissionControlDialog(props: MissionControlDialogProps) {
-  const { open } = props
+  const { isOpen } = props
   const { showToast } = useToast()
   const approvalModal = useModalState()
 
@@ -77,11 +77,11 @@ export function MissionControlDialog(props: MissionControlDialogProps) {
     handleRollback,
   } = useMissionControlDialog(props)
 
-  if (!open) return null
+  if (!isOpen) return null
 
   return (
     <AnimatePresence>
-      {open && (
+      {isOpen && (
         <>
           {/* ── Backdrop ──────────────────────────────────────────── */}
           <motion.div
