@@ -94,6 +94,10 @@ async function switchToDynamicMode(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'cards:clusterGroups.dynamic' }))
 }
 
+function getPreviewButton() {
+  return screen.getByRole('button', { name: 'cards:clusterGroups.previewMatches' })
+}
+
 describe('ClusterGroupsForms', () => {
   beforeEach(() => {
     vi.clearAllMocks()
