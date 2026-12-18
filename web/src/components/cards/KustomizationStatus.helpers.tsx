@@ -1,6 +1,10 @@
 import { CheckCircle, AlertTriangle, XCircle, RefreshCw, Clock } from 'lucide-react'
 import { safeGetJSON } from '../../lib/utils/localStorage'
 
+// demoData-exempt: helpers and the card's own demo kustomizations
+// (getDemoKustomizations below); the parent KustomizationStatus card picks
+// them via useDemoMode.
+
 export interface Kustomization {
   name: string
   namespace: string

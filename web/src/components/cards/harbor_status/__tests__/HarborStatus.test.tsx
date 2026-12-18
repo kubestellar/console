@@ -242,4 +242,20 @@ describe('HarborStatus', () => {
     fireEvent.click(screen.getAllByText('Repositories')[1])
     expect(screen.getByText('No repositories found')).toBeTruthy()
   })
+
+  // ── Demo badge (issue #26058) ────────────────────────────────────────
+
+  it('shows the demo badge when the hook reports a demo fallback', () => {
+    render(<HarborStatus />)
+    expect(screen.getByText('harbor.demo')).toBeTruthy()
+  })
+
+  it('hides the demo badge when the hook reports live data', () => {
+    mockHookReturn = {
+      ...mockHookReturn,
+      isDemoFallback: false,
+    }
+    render(<HarborStatus />)
+    expect(screen.queryByText('harbor.demo')).toBeFalsy()
+  })
 })

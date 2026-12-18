@@ -4832,6 +4832,7 @@
   "harbor": {
     "healthy": "Healthy",
     "degraded": "Degraded",
+    "demo": "Demo",
     "notInstalled": "Harbor not detected",
     "notInstalledHint": "No Harbor registry pods found. Deploy Harbor to enable container image management.",
     "fetchError": "Failed to fetch Harbor status",

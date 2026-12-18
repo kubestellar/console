@@ -36,6 +36,7 @@ export function HarborStatus() {
     showEmptyState,
     isRefreshing,
     lastRefresh,
+    isDemoFallback,
   } = useHarborStatus()
   const { drillToAllStorage } = useDrillDownActions()
 
@@ -133,6 +134,7 @@ export function HarborStatus() {
               {currentData.instanceName}
             </span>
           )}
+          {isDemoFallback && <span className="demo-badge">{t('harbor.demo')}</span>}
         </div>
         <RefreshIndicator
           isRefreshing={isRefreshing}
