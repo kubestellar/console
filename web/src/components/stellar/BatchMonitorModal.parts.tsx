@@ -13,6 +13,16 @@ interface EventRowProps {
 }
 
 const FAILURE_REASON_STYLE = { fontSize: 10, color: 'var(--s-critical)' } as const
+// EventRow renders once per batch event (batch.events.map), so these
+// style objects are hoisted the same way FAILURE_REASON_STYLE already
+// was: a fresh inline object per row per render defeats React's
+// element reuse (issue #26109's re-render finding).
+const EVENT_STEP_LABEL_STYLE = { fontFamily: 'var(--s-mono)', fontSize: 10, color: 'var(--s-text-muted)' } as const
+const EVENT_ELAPSED_STYLE = { fontFamily: 'var(--s-mono)', fontSize: 10, color: 'var(--s-text-dim)', flexShrink: 0 } as const
+const EVENT_NAME_STYLE = { fontSize: 12, fontWeight: 500, color: 'var(--s-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
+const STEPS_HEADER_STYLE = { fontFamily: 'var(--s-mono)', fontSize: 10, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--s-text-muted)' } as const
+const STEP_OUTPUT_STYLE = { fontFamily: 'var(--s-mono)', fontSize: 10, color: 'var(--s-text-muted)', wordBreak: 'break-all' } as const
+const STEP_ERROR_STYLE = { fontFamily: 'var(--s-mono)', fontSize: 10, color: 'var(--s-critical)' } as const
 
 export function EventRow({ event }: EventRowProps) {
   const [expanded, setExpanded] = useState(false)
@@ -61,22 +71,11 @@ export function EventRow({ event }: EventRowProps) {
         </span>
 
         <div style={FLEX_MIN_WIDTH_STYLE}>
-          <div className="mb-0.5" style={{
-            fontSize: 12,
-            fontWeight: 500,
-            color: 'var(--s-text)',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}>
+          <div className="mb-0.5" style={EVENT_NAME_STYLE}>
             {event.name}
           </div>
           {event.step && (
-            <div style={{
-              fontFamily: 'var(--s-mono)',
-              fontSize: 10,
-              color: 'var(--s-text-muted)',
-            }}>
+            <div style={EVENT_STEP_LABEL_STYLE}>
               {event.step}
             </div>
           )}
@@ -87,12 +86,7 @@ export function EventRow({ event }: EventRowProps) {
           )}
         </div>
 
-        <div style={{
-          fontFamily: 'var(--s-mono)',
-          fontSize: 10,
-          color: 'var(--s-text-dim)',
-          flexShrink: 0,
-        }}>
+        <div style={EVENT_ELAPSED_STYLE}>
           {formatElapsedSeconds(event.durationSeconds)}
         </div>
 
@@ -117,14 +111,7 @@ export function EventRow({ event }: EventRowProps) {
         <div className="flex flex-col gap-2 px-3 pb-3 pl-6 pt-2.5" style={{
           borderTop: '1px solid var(--s-border)',
         }}>
-          <div className="mb-1" style={{
-            fontFamily: 'var(--s-mono)',
-            fontSize: 10,
-            fontWeight: 600,
-            letterSpacing: '0.08em',
-            textTransform: 'uppercase',
-            color: 'var(--s-text-muted)',
-          }}>
+          <div className="mb-1" style={STEPS_HEADER_STYLE}>
             {t('stellar.batch.resolutionSteps')}
           </div>
           {event.steps.map((step, i) => (
@@ -151,21 +138,12 @@ export function EventRow({ event }: EventRowProps) {
                   {step.name}
                 </div>
                 {step.output && (
-                  <div className="mt-0.5" style={{
-                    fontFamily: 'var(--s-mono)',
-                    fontSize: 10,
-                    color: 'var(--s-text-muted)',
-                    wordBreak: 'break-all',
-                  }}>
+                  <div className="mt-0.5" style={STEP_OUTPUT_STYLE}>
                     {step.output}
                   </div>
                 )}
                 {step.error && (
-                  <div className="mt-0.5" style={{
-                    fontFamily: 'var(--s-mono)',
-                    fontSize: 10,
-                    color: 'var(--s-critical)',
-                  }}>
+                  <div className="mt-0.5" style={STEP_ERROR_STYLE}>
                     {step.error}
                   </div>
                 )}

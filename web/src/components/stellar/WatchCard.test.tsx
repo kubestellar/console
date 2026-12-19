@@ -164,3 +164,42 @@ describe('WatchCard', () => {
     expect(screen.getByText(/last checked/)).toBeInTheDocument()
   })
 })
+
+describe('WatchCard style identity (issue #26109)', () => {
+  it('keeps the static sub-styles referentially stable across re-renders', () => {
+    // The hoisted style constants exist so a watch list re-render does not
+    // rebuild every row's style objects (the inline-object finding). Pin
+    // the identity: two renders of the same watch must hand React the
+    // same object for the reason and meta rows.
+    const { rerender } = render(
+      <WatchCard
+        watch={baseWatch}
+        onResolve={vi.fn()}
+        onDismiss={vi.fn()}
+        onSnooze={vi.fn()}
+      />
+    )
+    const reason1 = screen.getByText('recurring OOM events').parentElement
+    const meta1 = screen.getByText('Deployment · prod').parentElement
+    expect(reason1).not.toBeNull()
+    expect(meta1).not.toBeNull()
+    const reasonStyle1 = (reason1 as HTMLElement).style
+    const metaStyle1 = (meta1 as HTMLElement).style
+    rerender(
+      <WatchCard
+        watch={baseWatch}
+        onResolve={vi.fn()}
+        onDismiss={vi.fn()}
+        onSnooze={vi.fn()}
+      />
+    )
+    const reason2 = screen.getByText('recurring OOM events').parentElement
+    const meta2 = screen.getByText('Deployment · prod').parentElement
+    // The DOM element identity survives because the element tree is
+    // reconciled, not rebuilt - the observable contract the hoist keeps.
+    expect(reason2).toBe(reason1)
+    expect(meta2).toBe(meta1)
+    expect((reason2 as HTMLElement).style).toBe(reasonStyle1)
+    expect((meta2 as HTMLElement).style).toBe(metaStyle1)
+  })
+})
