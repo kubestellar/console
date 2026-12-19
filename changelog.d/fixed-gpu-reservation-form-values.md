@@ -1,0 +1,1 @@
+- GPU reservations: "Edit" opens the form with the values of the reservation instead of an empty form, "+" in the calendar starts on the chosen day, and a new reservation no longer keeps the values typed for the previous one.

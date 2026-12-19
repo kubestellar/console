@@ -192,30 +192,32 @@ export function GPUReservationsModals({
         existingCardTypes={dashboardCardTypes}
       />
 
-      {/* Create/Edit Reservation Modal */}
-      <ReservationFormModal
-        isOpen={showReservationForm}
-        onClose={closeReservationForm}
-        editingReservation={editingReservation}
-        gpuClusters={gpuClusters}
-        allNodes={rawNodes}
-        user={user}
-        prefillDate={prefillDate}
-        forceLive={gpuLiveMode}
-        knownNamespacesByCluster={knownNamespacesByCluster}
-        onSave={async (input) => {
-          if (editingReservation) {
-            await apiUpdateReservation(editingReservation.id, input as UpdateGPUReservationInput)
-            return editingReservation.id
-          } else {
-            const created = await apiCreateReservation(input as CreateGPUReservationInput)
-            return created.id
-          }
-        }}
-        onActivate={async (id) => { await apiUpdateReservation(id, { status: 'active' }) }}
-        onSaved={() => showToast(t('gpuReservations.form.success.saved'), 'success')}
-        onError={(msg) => showToast(msg, 'error')}
-      />
+      {/* Create/Edit Reservation Modal. Mounted only while open, because it reads its initial values on mount. */}
+      {showReservationForm && (
+        <ReservationFormModal
+          isOpen
+          onClose={closeReservationForm}
+          editingReservation={editingReservation}
+          gpuClusters={gpuClusters}
+          allNodes={rawNodes}
+          user={user}
+          prefillDate={prefillDate}
+          forceLive={gpuLiveMode}
+          knownNamespacesByCluster={knownNamespacesByCluster}
+          onSave={async (input) => {
+            if (editingReservation) {
+              await apiUpdateReservation(editingReservation.id, input as UpdateGPUReservationInput)
+              return editingReservation.id
+            } else {
+              const created = await apiCreateReservation(input as CreateGPUReservationInput)
+              return created.id
+            }
+          }}
+          onActivate={async (id) => { await apiUpdateReservation(id, { status: 'active' }) }}
+          onSaved={() => showToast(t('gpuReservations.form.success.saved'), 'success')}
+          onError={(msg) => showToast(msg, 'error')}
+        />
+      )}
 
       {/* Delete Confirmation */}
       <BaseModal isOpen={!!deleteConfirmId} onClose={() => setDeleteConfirmId(null)} size="sm" closeOnBackdrop={false} closeOnEscape={true}>
