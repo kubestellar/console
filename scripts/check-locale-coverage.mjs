@@ -40,13 +40,22 @@
  *      translated locale (PR #26019 regressed the zh Resource Usage
  *      empty state with the gate green the whole time).
  *   6. Missing keys are listed (capped) with --verbose.
+ *   7. --json emits one machine-readable object (present, missing,
+ *      extra, identical, translated) per locale plus the reference
+ *      count, so a doc refresh or a collector can consume the
+ *      authenticity split without parsing the table (issue #26145:
+ *      present-count alone overstates localization state — the
+ *      identical-to-English count is the authentic-translation
+ *      number a reader of "55.2% coverage" needs beside it).
  *
  * Usage:
- *   node scripts/check-locale-coverage.mjs [--check] [--verbose] [--markdown]
+ *   node scripts/check-locale-coverage.mjs [--check] [--verbose] [--markdown|--json]
  *
  *   --check    fail (exit 1) when any locale is below the floor
  *   --verbose  list the first MISSING_LIST_CAP missing keys per locale
  *   --markdown emit the table in Markdown (for doc updates)
+ *   --json     emit one JSON object on stdout (for doc refreshes and
+ *              collectors); mutually exclusive with --markdown
  *
  * Exit codes: 0 ok, 1 below-floor locale or malformed locale file, 2
  * usage error.
@@ -136,7 +145,7 @@ const REFERENCE_LOCALE = 'en'
 
 function usageError(msg) {
   console.error(`check-locale-coverage: ${msg}`)
-  console.error('usage: node scripts/check-locale-coverage.mjs [--check] [--verbose] [--markdown]')
+  console.error('usage: node scripts/check-locale-coverage.mjs [--check] [--verbose] [--markdown|--json]')
   process.exit(2)
 }
 
@@ -144,8 +153,12 @@ const args = process.argv.slice(2)
 const CHECK = args.includes('--check')
 const VERBOSE = args.includes('--verbose')
 const MARKDOWN = args.includes('--markdown')
+const JSON_MODE = args.includes('--json')
+if (MARKDOWN && JSON_MODE) {
+  usageError('--markdown and --json are mutually exclusive output formats')
+}
 for (const a of args) {
-  if (!['--check', '--verbose', '--markdown'].includes(a)) {
+  if (!['--check', '--verbose', '--markdown', '--json'].includes(a)) {
     usageError(`unknown argument '${a}'`)
   }
 }
@@ -223,13 +236,19 @@ for (const locale of localeDirs) {
   const keys = loadLocaleKeys(locale)
   const missing = [...referenceKeys.keys()].filter((k) => !keys.has(k))
   const extra = [...keys.keys()].filter((k) => !referenceKeys.has(k))
+  const identical = countIdenticalValues(keys)
   locales.push({
     locale,
     present: keys.size - extra.length,
     missing: missing.length,
     missingKeys: missing,
     extra: extra.length,
-    identical: countIdenticalValues(keys),
+    identical,
+    // #26145: the authentic-translation count. A present key is
+    // either byte-identical to English (placeholder) or a real
+    // translation, so `translated` is the per-locale number a
+    // "coverage" reader actually wants beside the present count.
+    translated: keys.size - extra.length - identical,
   })
 }
 
@@ -253,7 +272,11 @@ for (const l of locales) {
 const lines = []
 const fmtPct = (n) => `${((n / referenceCount) * 100).toFixed(1)}%`
 
-if (MARKDOWN) {
+if (JSON_MODE) {
+  // The table is the human surface; --json is the machine surface.
+  // Skip the header line so stdout is the JSON document alone (the
+  // doc-refresh and collector consumers parse stdout directly).
+} else if (MARKDOWN) {
   lines.push(`| Locale group | Locales | Keys present | Missing | Coverage | Identical to en |`)
   lines.push(`| --- | --- | --- | --- | --- | --- |`)
   lines.push(`| ${REFERENCE_LOCALE} (reference) | - | ${referenceCount} | 0 | 100% | - |`)
@@ -268,10 +291,10 @@ for (const g of groups.sort((a, b) => b.locales.length - a.locales.length)) {
   const label = g.locales.length === 1 ? l.locale : g.locales.join(', ')
   if (MARKDOWN) {
     lines.push(`| ${label} | ${g.locales.length} | ${l.present} | ${l.missing} | ${fmtPct(l.present)} | ${l.identical} |`)
-  } else {
+  } else if (!JSON_MODE) {
     lines.push(`  ${label}: ${l.present}/${referenceCount} present (${fmtPct(l.present)}), ${l.missing} missing, ${l.identical} identical to en${l.extra > 0 ? `, ${l.extra} extra` : ''}`)
   }
-  if (VERBOSE && l.missing > 0) {
+  if (VERBOSE && !JSON_MODE && l.missing > 0) {
     const shown = l.missingKeys.slice(0, MISSING_LIST_CAP)
     lines.push(`    missing (first ${shown.length} of ${l.missing}): ${shown.join(', ')}`)
   }
@@ -294,7 +317,36 @@ for (const g of groups.sort((a, b) => b.locales.length - a.locales.length)) {
 }
 
 const report = lines.join('\n')
-console.log(report)
+// In --json mode the lines are empty (header and per-group rows are
+// suppressed); printing an empty string would add a stray blank line
+// ahead of the JSON document and break single-document parsing.
+if (!JSON_MODE) {
+  console.log(report)
+}
+
+// #26145: machine-readable output. One object per locale (ungrouped:
+// grouping is a display concern) carrying both halves of the
+// authenticity split, plus the reference count so a consumer can
+// derive percentages without re-reading the table. Emitted on stdout
+// as a single JSON document; --check verdicts go to stderr.
+if (JSON_MODE) {
+  const payload = {
+    referenceLocale: REFERENCE_LOCALE,
+    referenceKeys: referenceCount,
+    locales: locales
+      .slice()
+      .sort((a, b) => a.locale.localeCompare(b.locale))
+      .map(({ locale, present, missing, extra, identical, translated }) => ({
+        locale,
+        present,
+        missing,
+        extra,
+        identical,
+        translated,
+      })),
+  }
+  console.log(JSON.stringify(payload, null, 2))
+}
 
 if (CHECK) {
   if (belowFloor.length > 0) {
@@ -311,5 +363,11 @@ if (CHECK) {
     }
     process.exit(1)
   }
-  console.log(`check-locale-coverage: OK - every locale group is at or above the floor (present >= ${LOCALE_COVERAGE_FLOOR}) and at or below its value ratchet`)
+  // The OK verdict goes to stderr in --json mode so stdout stays a
+  // single parseable JSON document when both flags combine.
+  if (JSON_MODE) {
+    console.error(`check-locale-coverage: OK - every locale group is at or above the floor (present >= ${LOCALE_COVERAGE_FLOOR}) and at or below its value ratchet`)
+  } else {
+    console.log(`check-locale-coverage: OK - every locale group is at or above the floor (present >= ${LOCALE_COVERAGE_FLOOR}) and at or below its value ratchet`)
+  }
 }
