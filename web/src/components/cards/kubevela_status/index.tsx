@@ -25,7 +25,6 @@ import { useCachedKubevela } from '../../../hooks/useCachedKubevela'
 import { useReportCardDataState } from '../CardDataContext'
 import type { KubeVelaApplication, KubeVelaAppStatus } from './demoData'
 import {
-import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
   SKELETON_TITLE_WIDTH,
   SKELETON_TITLE_HEIGHT,
   SKELETON_BADGE_WIDTH,
@@ -42,6 +41,7 @@ import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
   appStatusIcon,
   appStatusLabel,
 } from './helpers'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 // ---------------------------------------------------------------------------
 // Subsections

@@ -10,6 +10,7 @@ import {
   Radio,
   ArrowRightLeft,
 } from 'lucide-react'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 import { useTranslation } from 'react-i18next'
 import { Skeleton, SkeletonStats, SkeletonList } from '../../ui/Skeleton'
 import { RefreshIndicator } from '../../ui/RefreshIndicator'
@@ -17,7 +18,6 @@ import { CardSearchInput } from '../../../lib/cards/CardComponents'
 import { useKnativeStatus } from './useKnativeStatus'
 import { useDemoMode } from '../../../hooks/useDemoMode'
 import {
-import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
   SERVING_TAB,
   EVENTING_TAB,
   ServiceRow,
