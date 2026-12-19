@@ -333,6 +333,67 @@ test('classifies live PVC migration failures as production rollout even with can
   ].join('\n')), 'deployment-rollout')
 })
 
+// --- The #26085 pre-flight classification (issue #26110) -------------------
+//
+// The pre-flight step (PR #26090) fails fast BEFORE the helm upgrade with
+// "RBAC escalation refusal will fail the live helm upgrade" - a phrase none
+// of rolloutFailureType's symptom words matched ("will fail", not "upgrade
+// failed"), so a pre-flight failure fell through the whole chain to the
+// canary-setup fallback: a NEW tracker titled
+// "[console-live][canary-blocked][canary-setup] private canary setup failed"
+// instead of an append to the escalation tracker #21087
+// ("[console-live][canary-blocked][deployment-rollout] console-live
+// deployment rollout failed"), splitting one owner-parked cause across two
+// issues and mislabeling a production RBAC escalation refusal as a
+// private-canary setup problem.
+
+test('classifies the #26085 pre-flight RBAC refusal as deployment-rollout (issue #26110)', () => {
+  // The full workflow shape: the fallback failure object carries only the
+  // exit-code line (logExcerpt drops the ::error:: line - it contains
+  // "kubeconfig", which isSensitiveLogLine filters), so the classification
+  // must come from logText.
+  assert.equal(classify({}, [
+    '##[error]Deploy kubeconfig identity (deployer) cannot patch clusterrole.rbac.authorization.k8s.io/kc-live-kubestellar-console: RBAC escalation refusal will fail the live helm upgrade (issue #26085). Grant the deployer SA every permission the chart ClusterRole grants on the live cluster.',
+    '##[error]Process completed with exit code 1.',
+  ].join('\n')), 'deployment-rollout')
+})
+
+test('classifies the pre-flight refusal from the log-text-only form (no structured failure object)', () => {
+  // The shape the failure-issue script actually sees when no job-level
+  // failure object parses: raw log text with the pre-flight error line.
+  assert.equal(classify({}, [
+    '2026-12-19T12:17:00.0000000Z ##[group]Run Pre-flight deployer RBAC escalation check',
+    '2026-12-19T12:17:01.0000000Z ##[error]Deploy kubeconfig identity (live-deployer) cannot patch clusterrole.rbac.authorization.k8s.io/kc-live-kubestellar-console: RBAC escalation refusal will fail the live helm upgrade (issue #26085). Grant the deployer SA every permission the chart ClusterRole grants on the live cluster.',
+    '2026-12-19T12:17:01.0000000Z ##[error]Process completed with exit code 1.',
+  ].join('\n')), 'deployment-rollout')
+})
+
+test('does not fire the pre-flight arm for a private-canary-only log (issue #26110)', () => {
+  // The scope discriminator: the chart's canary release renders no
+  // ClusterRole, so the phrase cannot honestly appear in a canary-only
+  // log - but a log that mentions the escalation phrase only as echoed
+  // prose (a runbook quote, a passing reference) alongside real canary
+  // setup symptoms must still classify by its symptoms. The arm keys on
+  // the exact refusal phrase, not on "RBAC" or "escalation" alone.
+  assert.equal(classify({}, [
+    'Deploy candidate to private canary',
+    'Error: UPGRADE FAILED: context deadline exceeded',
+    'private canary port-forward did not become healthy',
+    'note: the live pre-flight checks RBAC escalation separately',
+  ].join('\n')), 'canary-setup')
+})
+
+test('keeps the mid-deploy WARN symptom classification working alongside the pre-flight arm (issue #26110)', () => {
+  // The Dec 18 run (50294768415) classified as deployment-rollout only
+  // because the failure happened mid-Helm-upgrade with the deploy step
+  // name in the excerpt; that path must keep working with the new arm in
+  // place (the arm runs ahead of the generic markers, not instead of them).
+  assert.equal(classify({}, [
+    'Deploy candidate to console-live',
+    'level=WARN msg="upgrade failed" error="timed out waiting for the condition"',
+  ].join('\n')), 'deployment-rollout')
+})
+
 test('classifies signed-session /api/me 401 as auth boundary before browser layout', () => {
   assert.equal(classify({
     browserMatrixFailures: [{

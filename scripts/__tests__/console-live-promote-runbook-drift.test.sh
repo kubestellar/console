@@ -579,4 +579,76 @@ else
     "the reader manifest grants nodes/namespaces/pods/events/the four workload kinds/HPAs/PVCs but not services; run 330 shows the GetServices WARN per cluster while /api/mcp/services stays 200 with zero counts - the data-accuracy gap must be recorded so a future probe/grant pair fixes it deliberately, see #25438"
 fi
 
+# --- 16. The #26085 pre-flight classifier arm (issue #26110) ---------------
+#
+# Why: PR #26090 added the Pre-flight deployer RBAC escalation check to fail
+# fast with a one-line cause, but taught nothing to the failure-issue
+# classifier (.github/scripts/console-live-promote-failure-issue.cjs) that
+# turns a failed promote run into (or into an append on) the canary-blocked
+# tracker. The pre-flight's error phrase - "RBAC escalation refusal will
+# fail the live helm upgrade" - matched none of rolloutFailureType's symptom
+# words ("will fail", not "upgrade failed"), so the first pre-flight failure
+# would have fallen through the whole chain to the canary-setup fallback,
+# filing a NEW tracker titled "[console-live][canary-blocked][canary-setup]
+# private canary setup failed" instead of appending to the escalation
+# tracker #21087, splitting one owner-parked cause across two issues.
+# These pins hold the pair together: the workflow step name, the classifier
+# arm, the error phrase on both sides (a reworded step error silently
+# un-classifies the class again), the unit-test coverage, and the
+# safety-gate entry.
+
+PREFLIGHT_STEP_NAME="Pre-flight deployer RBAC escalation check"
+PREFLIGHT_PHRASE="rbac escalation refusal will fail the live helm upgrade"
+ALERT_CJS="${REPO_ROOT}/.github/scripts/console-live-promote-failure-issue.cjs"
+ALERT_TEST_CJS="${REPO_ROOT}/.github/scripts/console-live-promote-failure-issue.test.cjs"
+
+for f in "$ALERT_CJS" "$ALERT_TEST_CJS"; do
+  if [ ! -f "$f" ]; then
+    echo "console-live-promote-runbook-drift: missing file under test: $f" >&2
+    exit 1
+  fi
+done
+
+if grep -qF "$PREFLIGHT_STEP_NAME" "$PROMOTE_YML"; then
+  pass "the #26085 pre-flight step exists in the promote workflow"
+else
+  fail "the #26085 pre-flight step exists in the promote workflow" \
+    "the classifier arm below is keyed to this step's error phrase; a step rename or removal must take the arm and the runbook paragraph with it, see #26110"
+fi
+
+if grep -qi "$PREFLIGHT_PHRASE" "$ALERT_CJS"; then
+  pass "the classifier carries the pre-flight phrase arm (rolloutFailureType)"
+else
+  fail "the classifier carries the pre-flight phrase arm (rolloutFailureType)" \
+    "a pre-flight failure matches none of the symptom words ('will fail', not 'upgrade failed') and falls through to the canary-setup fallback, filing a new mislabeled tracker instead of appending to #21087, see #26110"
+fi
+
+if grep -qi "$PREFLIGHT_PHRASE" "$PROMOTE_YML"; then
+  pass "the workflow's pre-flight error and the classifier arm share the exact phrase"
+else
+  fail "the workflow's pre-flight error and the classifier arm share the exact phrase" \
+    "a reworded step ::error:: silently un-classifies the class again (the phrase is the only discriminator; logExcerpt drops the error line because it contains 'kubeconfig'), see #26110"
+fi
+
+if grep -qF "$PREFLIGHT_STEP_NAME" "$ALERT_CJS"; then
+  pass "the pre-flight step name is in the safety-gate step set (productionBlocked)"
+else
+  fail "the pre-flight step name is in the safety-gate step set (productionBlocked)" \
+    "a pre-flight failure stops the run before any deploy/rollback step, so without this entry the tracker's safety-gate field reads 'unknown' instead of 'yes', see #26110"
+fi
+
+if grep -qF "$PREFLIGHT_STEP_NAME" "$ALERT_TEST_CJS" && grep -qi "26110" "$ALERT_TEST_CJS"; then
+  pass "the classifier test suite covers the pre-flight shape (issue #26110)"
+else
+  fail "the classifier test suite covers the pre-flight shape (issue #26110)" \
+    "the arm needs its red-first unit tests (full workflow shape, log-text-only form, and the canary-only guard) in the .test.cjs, see #26110"
+fi
+
+if grep -q "How a pre-flight failure reaches the tracker" "$RUNBOOK"; then
+  pass "the runbook explains how a pre-flight failure reaches the tracker"
+else
+  fail "the runbook explains how a pre-flight failure reaches the tracker" \
+    "a responder reading the tracker must know why there is no Helm rollback log in the evidence, why the safety-gate reads yes, and why the log excerpt carries only the exit-code line (the kubeconfig excerpt caveat), see #26110"
+fi
+
 summary

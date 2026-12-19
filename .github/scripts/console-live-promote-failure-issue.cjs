@@ -533,6 +533,20 @@ function artifactPathsFromText(logText) {
 }
 
 function rolloutFailureType(text) {
+  // The #26085 pre-flight's one-line cause (issue #26110): the pre-flight
+  // step fails fast BEFORE the helm upgrade with "RBAC escalation refusal
+  // will fail the live helm upgrade", a phrase none of the symptom words
+  // below match ("will fail", not "upgrade failed") - so a pre-flight
+  // failure fell through the whole chain to the canary-setup fallback,
+  // filing a new mislabeled tracker instead of appending to the escalation
+  // tracker #21087. The phrase itself is the scope discriminator: the
+  // chart's canary release renders no ClusterRole, so this arm cannot
+  // fire for a private-canary log. It must run AHEAD of the generic
+  // production markers below, which match every promote log's echoed env
+  // and would also fire for a private-canary log.
+  if (/rbac escalation refusal will fail the live helm upgrade/i.test(text)) {
+    return 'deployment-rollout'
+  }
   const hasRolloutSymptom = (
     /crashloopbackoff|back-off restarting failed container|deployment [^\r\n]+ not ready|rollout status[^\r\n]+timed out/i.test(text)
     || /timed out waiting for the condition|context deadline exceeded|upgrade failed|installation failed/i.test(text)
@@ -724,6 +738,11 @@ function parseImageState(logText, run) {
 function productionBlocked(jobs) {
   const steps = jobs.flatMap((job) => job.steps || [])
   const safetyStepNames = new Set([
+    // The #26085 pre-flight (issue #26110): a pre-flight failure is a
+    // production-blocked failure by definition - it stops the run before
+    // any deploy/rollback step can run, so without this entry the safety
+    // gate field read 'unknown' (no safety step had run) instead of 'yes'.
+    'Pre-flight deployer RBAC escalation check',
     'Deploy candidate to console-live',
     'Verify live deployment and auth boundary',
     'Run production auth/session smoke',
