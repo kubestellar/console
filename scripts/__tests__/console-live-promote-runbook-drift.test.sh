@@ -91,8 +91,16 @@ RUNBOOK="${REPO_ROOT}/docs/runbooks/console-live-promote-no-alert.md"
 PROMOTE_YML="${REPO_ROOT}/.github/workflows/console-live-promote.yml"
 ALERT_YML="${REPO_ROOT}/.github/workflows/console-live-promote-failure-issue.yml"
 DOCS_INDEX="${REPO_ROOT}/docs/README.md"
+# The failure-issue classifier the alert workflow runs
+# (.github/scripts/console-live-promote-failure-issue.cjs): section 14 pins
+# the link between the workflow's deployer RBAC pre-flight step and the
+# classifier's arm for it, so the two cannot drift apart.
+CLASSIFIER_CJS="${REPO_ROOT}/.github/scripts/console-live-promote-failure-issue.cjs"
+# The classifier's own unit tests: the pre-flight classification arm must
+# also exist there, or the .cjs pin guards a code path nothing exercises.
+CLASSIFIER_TEST_CJS="${REPO_ROOT}/.github/scripts/console-live-promote-failure-issue.test.cjs"
 
-for f in "$RUNBOOK" "$PROMOTE_YML" "$ALERT_YML" "$DOCS_INDEX"; do
+for f in "$RUNBOOK" "$PROMOTE_YML" "$ALERT_YML" "$DOCS_INDEX" "$CLASSIFIER_CJS" "$CLASSIFIER_TEST_CJS"; do
   if [ ! -f "$f" ]; then
     echo "console-live-promote-runbook-drift: missing file under test: $f" >&2
     exit 1
@@ -577,6 +585,70 @@ if grep -q "services is forbidden" "$RUNBOOK" || grep -q "does not grant \`servi
 else
   fail "runbook records the services grant gap and its zero-count symptom" \
     "the reader manifest grants nodes/namespaces/pods/events/the four workload kinds/HPAs/PVCs but not services; run 330 shows the GetServices WARN per cluster while /api/mcp/services stays 200 with zero counts - the data-accuracy gap must be recorded so a future probe/grant pair fixes it deliberately, see #25438"
+fi
+
+# --- 14. The deployer RBAC pre-flight and the failure-issue classifier -----
+#
+# Why: PR #26090 landed the `Pre-flight deployer RBAC escalation check`
+# (workflow + runbook section) but taught nothing to
+# .github/scripts/console-live-promote-failure-issue.cjs, so the FIRST
+# pre-flight failure (the next scheduled promote while the owner-side grant
+# is pending) classified as `canary-setup` - the fallback - instead of
+# `deployment-rollout`. Because the failure-issue script dedupes by
+# failure-type-titled trackers, that meant a NEW "[canary-setup] private
+# canary setup failed" issue instead of appending to the existing
+# deployment-rollout tracker #21087, splitting one owner-parked cause's
+# recurrence history across two issues (found as #26110, 2026-12-19, before
+# any pre-flight run had fired: the classification was verified by replaying
+# the step's ::error:: text through the module's _test.classifyFailure).
+# The pre-flight's error line contains no "upgrade failed"/timeout symptom
+# word (it says "RBAC escalation refusal will fail the live helm upgrade"),
+# so the arm must be explicit. These pins fail the PR that removes either
+# half of the pair.
+
+if grep -q -- "- name: Pre-flight deployer RBAC escalation check" "$PROMOTE_YML"; then
+  pass "workflow has the deployer RBAC escalation pre-flight step"
+else
+  fail "workflow has the deployer RBAC escalation pre-flight step" \
+    "console-live-promote.yml must keep the Pre-flight deployer RBAC escalation check step before Deploy candidate to console-live, see #26085"
+fi
+
+# The classifier must carry a dedicated arm for the pre-flight's error text.
+if grep -q "DEPLOYER_RBAC_PREFLIGHT_PATTERN" "$CLASSIFIER_CJS" \
+  && grep -q "rbac escalation refusal will fail the live helm upgrade" "$CLASSIFIER_CJS"; then
+  pass "classifier has a dedicated deployer RBAC pre-flight arm"
+else
+  fail "classifier has a dedicated deployer RBAC pre-flight arm" \
+    "console-live-promote-failure-issue.cjs must classify the pre-flight's ::error:: line (RBAC escalation refusal will fail the live helm upgrade) as deployment-rollout; without the arm it falls through to canary-setup and files a new tracker instead of appending to #21087, see #26110"
+fi
+
+# The pre-flight's ::error:: wording in the workflow must stay inside the
+# classifier's arm pattern: the arm matches on the phrase, and a reworded
+# step error silently un-classifies the failure class again.
+if grep -q "RBAC escalation refusal will fail the live helm upgrade" "$PROMOTE_YML"; then
+  pass "workflow's pre-flight error keeps the phrase the classifier matches"
+else
+  fail "workflow's pre-flight error keeps the phrase the classifier matches" \
+    "the Pre-flight deployer RBAC escalation check ::error:: line must keep the phrase 'RBAC escalation refusal will fail the live helm upgrade' (or the classifier arm and this pin must change together), see #26110"
+fi
+
+# The classifier's own unit tests must exercise the arm, so the .cjs pin
+# above never guards a dead code path.
+if grep -q "classifies the deployer RBAC escalation pre-flight failure as production rollout" "$CLASSIFIER_TEST_CJS"; then
+  pass "classifier unit tests cover the pre-flight classification"
+else
+  fail "classifier unit tests cover the pre-flight classification" \
+    "console-live-promote-failure-issue.test.cjs must keep a test classifying the pre-flight ::error:: text as deployment-rollout, see #26110"
+fi
+
+# The pre-flight step must also count as a production safety gate for the
+# tracker's "Safety rollback/auth gate triggered" field: without it the
+# field reports unknown on every pre-flight failure (no deploy/rollback ran).
+if grep -q "'Pre-flight deployer RBAC escalation check'" "$CLASSIFIER_CJS"; then
+  pass "classifier counts the pre-flight as a production safety gate"
+else
+  fail "classifier counts the pre-flight as a production safety gate" \
+    "productionBlocked's safetyStepNames must include 'Pre-flight deployer RBAC escalation check' so the tracker's safety-gate field answers yes instead of unknown on a pre-flight failure, see #26110"
 fi
 
 summary

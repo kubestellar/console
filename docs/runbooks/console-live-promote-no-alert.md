@@ -235,6 +235,24 @@ ClusterRole grants on the live cluster (the #6118 resolution shape); a
 namespace-scoped deployer can never satisfy the chart as it stands, because
 the release renders cluster-scoped objects.
 
+**How a pre-flight failure reaches the tracker (#26108).** The
+failure-issue classifier (`console-live-promote-failure-issue.cjs`) has a
+dedicated arm for this step's error text ("RBAC escalation refusal will
+fail the live helm upgrade"), so a pre-flight failure is filed as
+`deployment-rollout` — it appends to the same
+`[console-live][canary-blocked][deployment-rollout]` tracker that the
+mid-deploy form of the same refusal used (the run-50294768415 recurrence on
+#21087) — and the step counts as a production safety gate, so the tracker's
+"Safety rollback/auth gate triggered" field reads `yes`. Do not expect a
+Helm rollback or `live-rollback.log` in the evidence for this form: the run
+stops before the deploy step, and the only diagnostic is the one-line
+`::error::` naming the deployer identity (the log line itself is filtered
+from the tracker's excerpt because it contains the word `kubeconfig`; read
+it from the linked run). If a pre-flight failure ever appears as a new
+`[canary-setup]` tracker instead, the classifier arm has drifted from the
+step's error wording — `scripts/__tests__/console-live-promote-runbook-drift.test.sh`
+section 14 pins the pair.
+
 ### Groundtruth RBAC pre-flight (the workflow's own authorization verdict)
 
 The `Pre-flight groundtruth RBAC check on CI clusters` step runs on every promote
