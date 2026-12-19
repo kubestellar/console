@@ -14,11 +14,12 @@ const SEVERITY_CONFIG = {
 
 interface LLMdIssuesListProps {
   issues: MonitorIssue[]
-  searchQuery: string
+  /** True when issues exist, so an empty list means the search or severity filter hid them. */
+  hasIssues: boolean
   onDiagnoseItem: (item: ComponentItem) => void
 }
 
-export function LLMdIssuesList({ issues, searchQuery, onDiagnoseItem }: LLMdIssuesListProps) {
+export function LLMdIssuesList({ issues, hasIssues, onDiagnoseItem }: LLMdIssuesListProps) {
   return (
     <div className="flex-1 overflow-y-auto space-y-2">
       {issues.length > 0 ? (
@@ -70,8 +71,8 @@ export function LLMdIssuesList({ issues, searchQuery, onDiagnoseItem }: LLMdIssu
       ) : (
         <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
           <AlertTriangle className="w-8 h-8 opacity-30 mb-2" />
-          <p className="text-sm">{searchQuery ? 'No issues match your search' : 'No issues detected'}</p>
-          {!searchQuery && <p className="text-xs opacity-70 mt-1">All components are healthy</p>}
+          <p className="text-sm">{hasIssues ? 'No issues match the current filters' : 'No issues detected'}</p>
+          {!hasIssues && <p className="text-xs opacity-70 mt-1">All components are healthy</p>}
         </div>
       )}
     </div>

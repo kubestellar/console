@@ -26,6 +26,7 @@ interface LLMdIssuesTabProps {
   search: string
   onSearchChange: (value: string) => void
   issues: MonitorIssue[]
+  hasIssues: boolean
   onDiagnoseItem: (item: ComponentItem) => void
   needsPagination: boolean
   currentPage: number
@@ -46,6 +47,7 @@ export function LLMdIssuesTab({
   search,
   onSearchChange,
   issues,
+  hasIssues,
   onDiagnoseItem,
   needsPagination,
   currentPage,
@@ -92,7 +94,7 @@ export function LLMdIssuesTab({
       {/* Issues list */}
       <LLMdIssuesList
         issues={issues}
-        searchQuery={search}
+        hasIssues={hasIssues}
         onDiagnoseItem={onDiagnoseItem}
       />
 

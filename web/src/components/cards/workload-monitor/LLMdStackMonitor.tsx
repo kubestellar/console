@@ -155,8 +155,12 @@ export function LLMdStackMonitor({ config: _config }: LLMdStackMonitorProps) {
     needsPagination: needsIssuePagination,
   } = paginate(sortedIssues, issueItemsPerPage, issueCurrentPage)
 
-  // Calculate overall health
-  const stackHealth = computeStackHealth(overallStatus, sections)
+  // Overall health covers every component in the selected clusters, not only the rows
+  // left after the search, status filter and pagination.
+  const stackHealth = computeStackHealth(
+    overallStatus,
+    buildComponentItems(filterServers(servers, localClusterFilter, '')),
+  )
 
   const toggleSection = (label: string) => {
     setExpandedSections(prev => {
@@ -303,6 +307,7 @@ export function LLMdStackMonitor({ config: _config }: LLMdStackMonitorProps) {
           search={issueSearch}
           onSearchChange={(v) => { setIssueSearch(v); setIssueCurrentPage(1) }}
           issues={paginatedIssues}
+          hasIssues={allIssues.length > 0}
           onDiagnoseItem={handleItemDiagnose}
           needsPagination={needsIssuePagination}
           currentPage={safeIssueCurrentPage}
