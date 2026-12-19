@@ -235,6 +235,38 @@ ClusterRole grants on the live cluster (the #6118 resolution shape); a
 namespace-scoped deployer can never satisfy the chart as it stands, because
 the release renders cluster-scoped objects.
 
+**The check's predicate sweeps every rendered rule (run 50486883293
+closed the pass-through shape, #26149).** The step now asks the admission
+guard's actual question, not only the patch verb. History: the original
+single-question form (`kubectl auth can-i patch
+clusterrole.rbac.authorization.k8s.io/<release>`, a SelfSubjectAccessReview
+for `verb=patch, resource=clusterroles`) passed on the first scheduled run
+that carried it (2026-12-19 12:23:59Z, "Deployer can patch ... escalation
+check passed") and the helm upgrade was refused eight seconds later with
+exactly the escalation refusal the step exists to catch: `cannot patch ...
+is attempting to grant RBAC permissions not currently held`, 29 rules,
+`Error: UPGRADE FAILED`, atomic rollback. The reason is that patch
+permission and escalation admission are different checks: the SSAR only
+answers whether the identity holds the `patch` verb on `clusterroles`
+(the deployer did), while the RBAC admission guard for
+`rbac.authorization.k8s.io` objects requires the actor to hold
+**every rule in the resulting object**, which the deployer did not (the refusal's
+own list: `limitranges`, `namespaces`, `nodes`, `persistentvolumes`
+`watch`, and the rest). The landed predicate is the per-rule sweep over
+the rendered chart: the step renders the ClusterRole the release will
+apply (the same `rbac:` values the deploy step sets, via `helm template`),
+extracts each rule's `(apiGroup, resource, verbs)`, and issues one
+`kubectl auth can-i <verb> <resource>.<apiGroup>` per pair; any missing
+pair fails fast with the missing list, which is exactly the refusal's own
+rule list and needs no cluster-side render to compare against. The patch
+verb survives as the fast path (no patch verb means certain refusal), and
+while the owner-side grant (#26085's Option A) is pending the sweep fails
+fast listing the missing pairs instead of redding mid-deploy. The
+replacement text's spec lives on the original tracking issue
+([#26147](https://github.com/kubestellar/console/issues/26147)); the
+landing is tracked by
+[#26149](https://github.com/kubestellar/console/issues/26149).
+
 **How a pre-flight failure reaches the tracker (#26108).** The
 failure-issue classifier (`console-live-promote-failure-issue.cjs`) has a
 dedicated arm for this step's error text ("RBAC escalation refusal will
