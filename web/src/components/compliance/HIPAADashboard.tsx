@@ -12,6 +12,7 @@ import { DashboardHeader } from '../shared/DashboardHeader'
 import { RotatingTip } from '../ui/RotatingTip'
 import { TechnicalAcronym } from '../shared/TechnicalAcronym'
 import { Button } from '../ui/Button'
+import { useAutoRefresh, useFirstLoad } from './useAutoRefresh'
 
 interface HIPAACheck {
   id: string; name: string; description: string; status: string
@@ -105,7 +106,10 @@ export const HIPAADashboardContent = memo(function HIPAADashboardContent() {
     return 'text-red-400'
   }, [summary])
 
-  if (loading) return (
+  useAutoRefresh(autoRefresh, fetchData)
+  const isFirstLoad = useFirstLoad(loading, error)
+
+  if (isFirstLoad) return (
     <div className="flex items-center justify-center h-64">
       <Loader2 className="w-8 h-8 animate-spin text-blue-400" />
       <span className="ml-3 text-muted-foreground">Loading HIPAA compliance data…</span>

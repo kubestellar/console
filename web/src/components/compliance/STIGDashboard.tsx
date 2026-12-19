@@ -8,6 +8,7 @@ import {
 import { authFetch } from '../../lib/api'
 import { DashboardHeader } from '../shared/DashboardHeader'
 import { RotatingTip } from '../ui/RotatingTip'
+import { useAutoRefresh, useFirstLoad } from './useAutoRefresh'
 
 interface Finding {
   id: string
@@ -116,7 +117,10 @@ export const STIGDashboardContent = memo(function STIGDashboardContent() {
     return findings.filter(f => f.severity === severityFilter)
   }, [findings, severityFilter])
 
-  if (loading) return (
+  useAutoRefresh(autoRefresh, fetchData)
+  const isFirstLoad = useFirstLoad(loading, error)
+
+  if (isFirstLoad) return (
     <div className="flex items-center justify-center h-64">
       <Loader2 className="w-8 h-8 animate-spin text-blue-400" />
       <span className="ml-3 text-muted-foreground">Loading DISA STIG compliance…</span>

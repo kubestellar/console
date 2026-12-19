@@ -9,6 +9,7 @@ import {
 import { authFetch } from '../../lib/api'
 import { DashboardHeader } from '../shared/DashboardHeader'
 import { RotatingTip } from '../ui/RotatingTip'
+import { useAutoRefresh, useFirstLoad } from './useAutoRefresh'
 
 // ── Types ─────────────────────────────────────────────────────────────
 
@@ -111,9 +112,10 @@ export const RiskMatrixDashboardContent = memo(function RiskMatrixDashboardConte
     return () => { cancelledRef.current = true }
   }, [fetchData])
 
+  const isFirstLoad = useFirstLoad(loading, error)
   useEffect(() => {
-    onStateChange?.({ loading, error })
-  }, [loading, error, onStateChange])
+    onStateChange?.({ loading: isFirstLoad, error })
+  }, [isFirstLoad, error, onStateChange])
 
   // Build a lookup from heatmap data
   const heatmapLookup = useMemo(() => {
@@ -135,7 +137,9 @@ export const RiskMatrixDashboardContent = memo(function RiskMatrixDashboardConte
     [...risks].sort((a, b) => b.score - a.score).slice(0, 10)
   , [risks])
 
-  if (loading) return (
+  useAutoRefresh(autoRefresh, fetchData)
+
+  if (isFirstLoad) return (
     <div className="flex items-center justify-center h-64">
       <Loader2 className="w-8 h-8 animate-spin text-blue-400" />
       <span className="ml-3 text-muted-foreground">Loading risk matrix…</span>

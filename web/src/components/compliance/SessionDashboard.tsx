@@ -9,6 +9,7 @@ import {
 import { authFetch } from '../../lib/api'
 import { DashboardHeader } from '../shared/DashboardHeader'
 import { RotatingTip } from '../ui/RotatingTip'
+import { useAutoRefresh, useFirstLoad } from './useAutoRefresh'
 
 interface ActiveSession {
   id: string; user: string; login_time: string; last_activity: string
@@ -76,7 +77,10 @@ export const SessionDashboardContent = memo(function SessionDashboardContent() {
     return () => { cancelledRef.current = true }
   }, [])
 
-  if (loading) return (
+  useAutoRefresh(autoRefresh, fetchData)
+  const isFirstLoad = useFirstLoad(loading, error)
+
+  if (isFirstLoad) return (
     <div className="flex items-center justify-center h-64">
       <Loader2 className="w-8 h-8 animate-spin text-blue-400" />
       <span className="ml-3 text-muted-foreground">Loading session data…</span>

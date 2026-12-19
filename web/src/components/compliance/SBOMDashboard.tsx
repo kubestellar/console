@@ -29,6 +29,7 @@ import {
   buildSummary,
 } from './SBOMDashboard.data'
 import { SEVERITY_COLORS, SEVERITY_BG, STATUS_ICON } from './SBOMDashboard.styles'
+import { useAutoRefresh, useFirstLoad } from './useAutoRefresh'
 
 // ── Content Component ───────────────────────────────────────────────────
 
@@ -79,7 +80,10 @@ export const SBOMDashboardContent = memo(function SBOMDashboardContent() {
     return () => { cancelledRef.current = true }
   }, [fetchData])
 
-  if (loading) return (
+  useAutoRefresh(autoRefresh, fetchData)
+  const isFirstLoad = useFirstLoad(loading, error)
+
+  if (isFirstLoad) return (
     <div className="flex items-center justify-center h-64">
       <Loader2 className="w-8 h-8 animate-spin text-blue-400" />
       <span className="ml-3 text-muted-foreground">Loading SBOM data…</span>

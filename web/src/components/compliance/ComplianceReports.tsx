@@ -15,6 +15,7 @@ import { Select } from '../ui/Select'
 import { Skeleton } from '../ui/Skeleton'
 import { DashboardHeader } from '../shared/DashboardHeader'
 import { RotatingTip } from '../ui/RotatingTip'
+import { useAutoRefresh } from './useAutoRefresh'
 
 type ReportFormat = 'pdf' | 'json'
 
@@ -93,6 +94,8 @@ export const ComplianceReportsContent = memo(function ComplianceReportsContent()
       setGenerating(false)
     }
   }
+
+  useAutoRefresh(autoRefresh, refetch)
 
   const selectedFramework = frameworks.find((f: Framework) => f.id === selectedFw)
 

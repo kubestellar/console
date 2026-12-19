@@ -11,6 +11,7 @@ import { authFetch, safeJson } from '../../lib/api'
 import { useCache } from '../../lib/cache'
 import { DashboardHeader } from '../shared/DashboardHeader'
 import { RotatingTip } from '../ui/RotatingTip'
+import { useAutoRefresh } from './useAutoRefresh'
 
 interface OIDCProvider {
   id: string; name: string; issuer_url: string; status: string
@@ -98,6 +99,8 @@ export const OIDCDashboardContent = memo(function OIDCDashboardContent() {
   const fetchData = useCallback(async () => {
     await Promise.all([refetchSummary(), refetchProviders(), refetchSessions()])
   }, [refetchProviders, refetchSessions, refetchSummary])
+
+  useAutoRefresh(autoRefresh, fetchData)
 
   if (loading) return (
     <div className="flex items-center justify-center h-64">
