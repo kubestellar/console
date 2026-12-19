@@ -38,11 +38,11 @@ The Add Card menu also offers Deployment Issues on Workloads (`availableCardType
 - **Failed with no data** - error `CardEmptyState` (AlertTriangle, "Failed to load deployment data", with the hook error or "Deployment API is unavailable"). Note both failure strings use inline defaults rather than cards.json keys.
 - **Healthy empty state** - a green `CardEmptyState` (CheckCircle, "All deployments healthy" / "No issues detected") when there is no data at all - the card's most-used state on a healthy fleet.
 - **Filtered to zero** - "No deployment issues match the current filters" while the controls stay available.
-- **Loaded** - a red `StatusBadge` with the issue count, a `RefreshIndicator` (stale after 5 minutes, `staleThresholdMinutes`), red-tinted rows, and `LimitedAccessWarning` at the footer when the hook carries an error but data still shows.
+- **Loaded** - a red `StatusBadge` with the issue count, a `RefreshIndicator` (stale after 5 minutes, `staleThresholdMinutes`), red-tinted rows (blue for the reason `Progressing`), and `LimitedAccessWarning` at the footer when the hook carries an error but data still shows.
 
 ## Logic & Patterns
 
-1. **Read the row.** Each red-tinted `CardListItem` (`bg-red-500/10`) carries the reason icon in a red chip, `ClusterBadge` + namespace, the deployment name, a red `StatusBadge` with the reason, `readyReplicas/replicas ready`, and a truncated message.
+1. **Read the row.** Each red-tinted `CardListItem` (`bg-red-500/10`) carries the reason icon in a red chip, `ClusterBadge` + namespace, the deployment name, a red `StatusBadge` with the reason (chip, row and badge are blue when the reason is `Progressing`, a rollout that is under way), `readyReplicas/replicas ready`, and a truncated message.
 2. **Reason icons.** `getIssueIcon` maps the `reason` string - contains `Unavailable` → AlertCircle, `Progressing` → Clock, `ReplicaFailure` → Scale, else AlertTriangle - each with a translated tooltip. The derived hook only ever produces `DeploymentFailed`, `Progressing` or `ReplicaFailure`, so the Unavailable arm serves other callers of the pattern.
 3. **Drill down.** Clicking a row calls `drillToDeployment(cluster, namespace, name, { replicas, readyReplicas, reason, message })`; rows without a cluster do not drill (the handler returns early).
 4. **AI actions on every row.** [`CardAIActions`](../../web/src/lib/cards/CardComponents.tsx) offers Diagnose / Repair / Ask with the Deployment resource (cluster falling back to `default`), the reason as the issue and the replica counts as additional context.
