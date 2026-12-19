@@ -10,6 +10,7 @@ import { CardSearchInput, CardControlsRow, CardPaginationFooter, CardAIActions }
 import { useCardData } from '../../../lib/cards/cardHooks'
 import { useCardLoadingState } from '../CardDataContext'
 import { useDrillDownActions } from '../../../hooks/useDrillDown'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 interface BuildpacksStatusProps {
   config?: {
@@ -150,7 +151,7 @@ export function BuildpacksStatus({ config }: BuildpacksStatusProps) {
 
   if (showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         {error ? (
           <>
             <AlertTriangle className="w-6 h-6 text-red-400" />
@@ -166,7 +167,7 @@ export function BuildpacksStatus({ config }: BuildpacksStatusProps) {
             </p>
           </>
         )}
-      </div>
+      </CardBodyEmpty>
     )
   }
 

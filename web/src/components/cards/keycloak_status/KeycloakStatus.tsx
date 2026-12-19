@@ -22,6 +22,7 @@ import {
 import { useCardData } from '../../../lib/cards/cardHooks'
 import { useKeycloakStatus } from './useKeycloakStatus'
 import type { KeycloakRealm, KeycloakRealmStatus } from './demoData'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 
 // Default page size for the paginated realm list. Named constant per
@@ -202,19 +203,19 @@ export function KeycloakStatus() {
   // ── Error ─────────────────────────────────────────────────────────────────
   if (isFailed && showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <AlertTriangle className="w-6 h-6 text-red-400" />
         <p className="text-sm text-red-400">
           {t('keycloak.fetchError')}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 
   // ── Not installed ──────────────────────────────────────────────────────────
   if (data.health === 'not-installed') {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <Shield className="w-6 h-6 text-muted-foreground/50" />
         <p className="text-sm font-medium">
           {t('keycloak.notInstalled')}
@@ -222,7 +223,7 @@ export function KeycloakStatus() {
         <p className="text-xs text-center max-w-xs">
           {t('keycloak.notInstalledHint')}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

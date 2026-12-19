@@ -8,6 +8,7 @@ import { Target, TrendingDown, TrendingUp, Shield } from 'lucide-react'
 import { Skeleton } from '../../ui/Skeleton'
 import { useSLOCompliance } from './useSLOCompliance'
 import type { SLOTarget } from './demoData'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -92,11 +93,11 @@ export function SLOCompliance() {
 
   if (showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <Shield className="w-8 h-8 opacity-40" />
         <p className="text-sm">No SLO targets configured</p>
         <p className="text-xs opacity-60">Configure SLO targets via Prometheus to track compliance</p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

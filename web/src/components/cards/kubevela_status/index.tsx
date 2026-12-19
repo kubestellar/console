@@ -25,6 +25,7 @@ import { useCachedKubevela } from '../../../hooks/useCachedKubevela'
 import { useReportCardDataState } from '../CardDataContext'
 import type { KubeVelaApplication, KubeVelaAppStatus } from './demoData'
 import {
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
   SKELETON_TITLE_WIDTH,
   SKELETON_TITLE_HEIGHT,
   SKELETON_BADGE_WIDTH,
@@ -214,18 +215,18 @@ export function KubeVelaStatus() {
 
   if (error && showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <AlertTriangle className="w-6 h-6 text-red-400" />
         <p className="text-sm text-red-400">
           {t('kubeVela.fetchError', 'Failed to fetch KubeVela status')}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 
   if (data.health === 'not-installed') {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <Layers className="w-6 h-6 text-muted-foreground/50" />
         <p className="text-sm font-medium">
           {t('kubeVela.notInstalled', 'KubeVela not detected')}
@@ -236,7 +237,7 @@ export function KubeVelaStatus() {
             'No KubeVela controller pods found. Deploy KubeVela to manage application delivery.',
           )}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

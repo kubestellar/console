@@ -18,6 +18,7 @@ import { Skeleton, SkeletonStats, SkeletonList } from '../../ui/Skeleton'
 import { CardSearchInput } from '../../../lib/cards/CardComponents'
 import { useOpenYurtStatus } from './useOpenYurtStatus'
 import type { OpenYurtNodePool, NodePoolStatus, NodePoolType, OpenYurtGateway, GatewayStatus } from './demoData'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 
 // ---------------------------------------------------------------------------
@@ -216,19 +217,19 @@ export function OpenYurtStatus() {
   // ── Error ─────────────────────────────────────────────────────────────────
   if (error && showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <AlertTriangle className="w-6 h-6 text-red-400" />
         <p className="text-sm text-red-400">
           {t('openyurt.fetchError', 'Failed to fetch OpenYurt status')}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 
   // ── Not installed ─────────────────────────────────────────────────────────
   if (data.health === 'not-installed') {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <Radio className="w-6 h-6 text-muted-foreground/50" />
         <p className="text-sm font-medium">
           {t('openyurt.notInstalled', 'OpenYurt not detected')}
@@ -239,7 +240,7 @@ export function OpenYurtStatus() {
             'No OpenYurt controller pods found. Deploy OpenYurt to enable edge computing features.',
           )}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

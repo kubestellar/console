@@ -27,6 +27,7 @@ import { useCardLoadingState } from '../CardDataContext'
 import { cn } from '../../../lib/cn'
 import type { TufMetadataStatus, TufRole } from '../../../lib/demo/tuf'
 import { MS_PER_MINUTE, MS_PER_HOUR, MS_PER_DAY } from '../../../lib/constants/time'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 // ---------------------------------------------------------------------------
 // Named constants (no magic numbers)
@@ -205,7 +206,7 @@ export function TufStatus() {
 
   if (data.health === 'not-installed' && !isDemoData) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <ShieldOff className="w-6 h-6 text-muted-foreground/50" />
         <p className="text-sm font-medium">
           {t('tufStatus.notInstalled', 'TUF not detected')}
@@ -216,7 +217,7 @@ export function TufStatus() {
             'No TUF repository metadata reachable. Configure a TUF repository to monitor role metadata signing and expiration.',
           )}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

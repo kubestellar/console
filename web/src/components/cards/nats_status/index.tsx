@@ -6,6 +6,7 @@ import { cn } from '@/lib/cn'
 import { Skeleton, SkeletonStats, SkeletonList } from '../../ui/Skeleton'
 import { useNatsStatus } from './useNatsStatus'
 import type { NatsServerState } from './demoData'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 // STATE_STYLE maps each server state to visual styles
 // Keeping this outside the component means it's created once, not on every render
@@ -71,23 +72,23 @@ function NatsStatusInternal() {
   // Show error state if fetch failed and we have no data at all
   if (error && showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <AlertTriangle className="w-6 h-6 text-red-400" />
         <p className="text-sm text-red-400">Could not reach NATS monitoring endpoint</p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 
   // Show not-installed state when NATS isn't found in the cluster
   if (data.health === 'not-installed') {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <Radio className="w-6 h-6 text-muted-foreground/50" />
         <p className="text-sm font-medium">NATS not detected</p>
         <p className="text-xs text-center max-w-xs">
           No NATS servers were found in your cluster. Deploy NATS to start monitoring.
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

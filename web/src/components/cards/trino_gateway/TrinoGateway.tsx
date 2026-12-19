@@ -12,6 +12,7 @@ import { Skeleton } from '../../ui/Skeleton'
 import { StatGrid } from '../../ui/StatGrid'
 import { useTrinoGateway } from './useTrinoGateway'
 import type { TrinoGatewayStatus } from './demoData'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -54,11 +55,11 @@ export function TrinoGateway() {
 
   if (showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <Database className="w-8 h-8 opacity-40" />
         <p className="text-sm">Trino Gateway not detected</p>
         <p className="text-xs opacity-60">Deploy Trino clusters and gateway to see status</p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

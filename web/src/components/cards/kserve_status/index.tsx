@@ -40,6 +40,7 @@ import type {
   KServeServiceStatus,
 } from '../../../lib/demo/kserve'
 import { formatTimeAgo } from '../../../lib/formatters'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 // ---------------------------------------------------------------------------
 // Named constants (no magic numbers)
@@ -215,7 +216,7 @@ export function KServeStatus() {
 
   if (data.health === 'not-installed' && !isDemoData) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <BrainCircuit className="w-6 h-6 text-muted-foreground/50" />
         <p className="text-sm font-medium">
           {t('kserveStatus.notInstalled', 'KServe not detected')}
@@ -226,7 +227,7 @@ export function KServeStatus() {
             'No KServe controller pods found. Deploy KServe to monitor model-serving inference workloads.',
           )}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

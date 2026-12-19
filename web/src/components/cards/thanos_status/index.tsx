@@ -6,6 +6,7 @@ import { useCardLoadingState } from '../CardDataContext'
 import { createCardSyncFormatter } from '../../../lib/formatters'
 import { cn } from '../../../lib/cn'
 import { STATUS_COLORS } from '../../../lib/statusColors'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 const MAX_VISIBLE_TARGETS = 5
 
@@ -76,13 +77,13 @@ export function ThanosStatus() {
 
     if (showEmptyState || (isFailed && !data)) {
         return (
-            <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+            <CardBodyEmpty>
                 <AlertTriangle className="w-6 h-6 text-red-400" />
                 <p className="text-sm text-red-400">
                     {isFailed ? t('thanosStatus.fetchError') : t('thanosStatus.noTargets')}
                 </p>
                 <p className="text-xs">{t('thanosStatus.checkRunning')}</p>
-            </div>
+            </CardBodyEmpty>
         )
     }
 

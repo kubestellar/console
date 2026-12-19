@@ -41,6 +41,7 @@ import type {
   OpenFeatureProviderStatus,
 } from './demoData'
 import { formatTimeAgo } from '../../../lib/formatters'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 // ---------------------------------------------------------------------------
 // Named constants (no magic numbers)
@@ -209,18 +210,18 @@ export function OpenFeatureStatus() {
 
   if (error && showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <AlertTriangle className="w-6 h-6 text-red-400" />
         <p className="text-sm text-red-400">
           {t('openFeature.fetchError', 'Unable to fetch OpenFeature status')}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 
   if (data.health === 'not-installed') {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <Flag className="w-6 h-6 text-muted-foreground/50" />
         <p className="text-sm font-medium">
           {t('openFeature.notInstalled', 'OpenFeature not detected')}
@@ -231,7 +232,7 @@ export function OpenFeatureStatus() {
             'No OpenFeature provider reachable from the connected clusters.',
           )}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

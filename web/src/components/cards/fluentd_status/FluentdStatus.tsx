@@ -12,6 +12,7 @@ import { useFluentdStatus } from './useFluentdStatus'
 // scan looks for, and it also guarantees re-render on toggle.
 import { useDemoMode } from '../../../hooks/useDemoMode'
 import type { FluentdOutputPlugin } from './demoData'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 function pluginStatusColor(status: FluentdOutputPlugin['status']): string {
   if (status === 'healthy') return 'text-green-400'
@@ -77,22 +78,22 @@ function FluentdStatusInternal() {
 
   if (error && showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <AlertTriangle className="w-6 h-6 text-red-400" />
         <div className="text-sm text-red-400">{t('fluentd.fetchError', 'Failed to fetch Fluentd status')}</div>
-      </div>
+      </CardBodyEmpty>
     )
   }
 
   if (data.health === 'not-installed') {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <Layers className="w-6 h-6 text-muted-foreground/50" />
         <div className="text-sm font-medium">{t('fluentd.notInstalled', 'Fluentd not detected')}</div>
         <div className="text-xs text-center max-w-xs">
           {t('fluentd.notInstalledHint', 'No Fluentd pods found. Deploy Fluentd as a DaemonSet to monitor log pipelines.')}
         </div>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

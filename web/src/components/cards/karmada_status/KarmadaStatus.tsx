@@ -16,6 +16,7 @@ import { CardSearchInput } from '../../../lib/cards/CardComponents'
 import { useCardData, commonComparators } from '../../../lib/cards/cardHooks'
 import { useKarmadaStatus } from './useKarmadaStatus'
 import type { KarmadaMemberCluster, KarmadaClusterStatus, KarmadaBindingStatus, KarmadaResourceBinding } from './demoData'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 type ClusterSortField = 'name'
 type BindingSortField = 'name'
@@ -181,19 +182,19 @@ export function KarmadaStatus() {
   // ── Error ─────────────────────────────────────────────────────────────────
   if (error && showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <AlertTriangle className="w-6 h-6 text-red-400" />
         <p className="text-sm text-red-400">
           {t('karmada.fetchError', 'Failed to fetch Karmada status')}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 
   // ── Not installed ─────────────────────────────────────────────────────────
   if (data.health === 'not-installed') {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <Globe className="w-6 h-6 text-muted-foreground/50" />
         <p className="text-sm font-medium">
           {t('karmada.notInstalled', 'Karmada not detected')}
@@ -204,7 +205,7 @@ export function KarmadaStatus() {
             'No Karmada controller pods found. Deploy Karmada to enable multi-cluster resource propagation.',
           )}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 
