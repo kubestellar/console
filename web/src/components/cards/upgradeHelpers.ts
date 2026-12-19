@@ -1,6 +1,7 @@
 import { createElement, type ReactNode } from 'react'
 import { ArrowUp, CheckCircle, AlertTriangle, WifiOff, Loader2 } from 'lucide-react'
 import { commonComparators } from '../../lib/cards/cardHooks'
+import { compareVersions } from '../../lib/cards/valueComparators'
 
 export type SortByOption = 'status' | 'version' | 'cluster'
 
@@ -29,7 +30,7 @@ export const STATUS_ORDER: Record<string, number> = {
 
 export const UPGRADE_SORT_COMPARATORS: Record<SortByOption, (a: UpgradeItem, b: UpgradeItem) => number> = {
   status: commonComparators.statusOrder<UpgradeItem>('status', STATUS_ORDER),
-  version: commonComparators.string<UpgradeItem>('currentVersion'),
+  version: (a, b) => compareVersions(a.currentVersion, b.currentVersion),
   cluster: commonComparators.string<UpgradeItem>('name'),
 }
 

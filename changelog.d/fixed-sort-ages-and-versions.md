@@ -1,0 +1,1 @@
+- Sort PVC ages, Prow job durations, and operator and cluster versions by value instead of as text, so `2d` comes before `10d` and `v1.9` before `v1.30`.

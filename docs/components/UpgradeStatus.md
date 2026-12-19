@@ -66,7 +66,7 @@ Card-local defaults (from `useCardData` in `UpgradeStatus.tsx`):
 | `version` | Version |
 | `cluster` | Cluster |
 
-Status comparator orders: `available` (0) → `loading` (1) → `unreachable` (2) → `current` (3) via `STATUS_ORDER`. Version and cluster use string comparators.
+Status comparator orders: `available` (0) → `loading` (1) → `unreachable` (2) → `current` (3) via `STATUS_ORDER`. Version compares number by number (`v1.9` before `v1.30`), and cluster uses a string comparator.
 
 ## UI States
 

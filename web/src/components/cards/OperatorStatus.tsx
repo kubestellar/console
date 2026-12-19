@@ -8,6 +8,7 @@ import { Skeleton } from '../ui/Skeleton'
 import { useCardLoadingState } from './CardDataContext'
 import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
 import { useCardData, useCardFilters, commonComparators, type SortDirection } from '../../lib/cards/cardHooks'
+import { compareVersions } from '../../lib/cards/valueComparators'
 import {
   CardSearchInput,
   CardControlsRow,
@@ -37,7 +38,7 @@ const OPERATOR_SORT_COMPARATORS = {
   status: (a: Operator, b: Operator) => (STATUS_ORDER[a.status] ?? 5) - (STATUS_ORDER[b.status] ?? 5),
   name: commonComparators.string<Operator>('name'),
   namespace: commonComparators.string<Operator>('namespace'),
-  version: commonComparators.string<Operator>('version') }
+  version: (a: Operator, b: Operator) => compareVersions(a.version, b.version) }
 
 // Shared filter config for counting and display
 const FILTER_CONFIG = {

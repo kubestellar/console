@@ -6,6 +6,7 @@ import { useGlobalFilters } from '../../hooks/useGlobalFilters'
 import { useDemoMode } from '../../hooks/useDemoMode'
 import { useCardLoadingState } from './CardDataContext'
 import { useCardData, commonComparators } from '../../lib/cards/cardHooks'
+import { compareDurations } from '../../lib/cards/valueComparators'
 import { CardSearchInput, CardControlsRow, CardPaginationFooter, CardAIActions } from '../../lib/cards/CardComponents'
 import { ClusterBadge } from '../ui/ClusterBadge'
 import { RefreshIndicator } from '../ui/RefreshIndicator'
@@ -45,7 +46,7 @@ const PVC_SORT_COMPARATORS = {
   status: (a: PVC, b: PVC) => (STATUS_ORDER[(a.status ?? '').toLowerCase()] ?? 1) - (STATUS_ORDER[(b.status ?? '').toLowerCase()] ?? 1),
   name: commonComparators.string<PVC>('name'),
   capacity: (a: PVC, b: PVC) => parseCapacity(b.capacity) - parseCapacity(a.capacity),
-  age: (a: PVC, b: PVC) => (a.age || '').localeCompare(b.age || ''),
+  age: (a: PVC, b: PVC) => compareDurations(a.age, b.age),
 }
 
 function getStatusIcon(status: string) {

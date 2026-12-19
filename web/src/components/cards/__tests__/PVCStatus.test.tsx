@@ -64,8 +64,9 @@ vi.mock('../../../hooks/useGlobalFilters', () => ({
   useGlobalFilters: () => ({ selectedClusters: [], isAllClustersSelected: true }),
 }))
 
+const mockUseCardDataArgs = vi.fn()
 vi.mock('../../../lib/cards/cardHooks', () => ({
-  useCardData: () => ({
+  useCardData: (...args: unknown[]) => (mockUseCardDataArgs(...args), {
     items: [], totalItems: 0, currentPage: 1, totalPages: 0, itemsPerPage: 5,
     goToPage: vi.fn(), needsPagination: false, setItemsPerPage: vi.fn(),
     filters: { search: '', setSearch: vi.fn(), localClusterFilter: [], toggleClusterFilter: vi.fn(), clearClusterFilter: vi.fn(), availableClusters: [], showClusterFilter: false, setShowClusterFilter: vi.fn(), clusterFilterRef: { current: null }, clusterFilterBtnRef: { current: null }, dropdownStyle: null },
@@ -140,4 +141,10 @@ describe('PVCStatus', () => {
     expect(mockUseCardLoadingState).toHaveBeenCalled()
   })
 
+  it('sorts ages by duration, not by text', () => {
+    render(<PVCStatus />)
+    const { sort } = mockUseCardDataArgs.mock.calls[0][1] as { sort: { comparators: { age: (a: { age?: string }, b: { age?: string }) => number } } }
+    const ages = ['10d', '2d', '45m', '3h', '100d', undefined].map(age => ({ age }))
+    expect(ages.sort(sort.comparators.age).map(p => p.age)).toEqual([undefined, '45m', '3h', '2d', '10d', '100d'])
+  })
 })
