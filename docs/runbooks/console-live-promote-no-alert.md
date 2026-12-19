@@ -235,6 +235,34 @@ ClusterRole grants on the live cluster (the #6118 resolution shape); a
 namespace-scoped deployer can never satisfy the chart as it stands, because
 the release renders cluster-scoped objects.
 
+**The check's predicate is necessary, not sufficient — the pass-through
+shape (run 50486883293, 2026-12-19).** The landed check asks one question:
+`kubectl auth can-i patch clusterrole.rbac.authorization.k8s.io/<release>`,
+a SelfSubjectAccessReview for `verb=patch, resource=clusterroles`. That
+predicate passed on the first scheduled run that carried it (2026-12-19
+12:23:59Z, "Deployer can patch ... escalation check passed") and the helm
+upgrade was refused eight seconds later with exactly the escalation
+refusal the step exists to catch: `cannot patch ... is attempting to grant
+RBAC permissions not currently held`, 29 rules, `Error: UPGRADE FAILED`,
+atomic rollback. The reason is that patch permission and escalation
+admission are different checks: the SSAR only answers whether the identity
+holds the `patch` verb on `clusterroles` (the deployer does), while the
+RBAC admission guard for `rbac.authorization.k8s.io` objects requires the
+actor to hold **every rule in the resulting object**, which the deployer
+does not (the refusal's own list: `limitranges`, `namespaces`, `nodes`,
+`persistentvolumes` `watch`, and the rest). While the owner-side grant
+(#26085's Option A) is pending, a green pre-flight line therefore does
+not mean the upgrade will be admitted — read the upgrade result, not the
+pre-flight verdict, as the authority. The corrected predicate for the
+applying lane is a per-rule sweep over the rendered chart: render the
+ClusterRole the release will apply (the same `rbac:` values the deploy
+step sets), extract each rule's `(apiGroup, resource, verbs)`, and issue
+one `kubectl auth can-i <verb> <resource>.<apiGroup>` per pair; any
+missing pair fails fast with the missing list, which is exactly the
+refusal's own rule list and needs no cluster-side render to compare
+against. The exact replacement text for the step lives on the tracking
+issue ([#26147](https://github.com/kubestellar/console/issues/26147)).
+
 **How a pre-flight failure reaches the tracker (#26108).** The
 failure-issue classifier (`console-live-promote-failure-issue.cjs`) has a
 dedicated arm for this step's error text ("RBAC escalation refusal will

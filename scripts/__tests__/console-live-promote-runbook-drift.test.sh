@@ -651,4 +651,61 @@ else
     "productionBlocked's safetyStepNames must include 'Pre-flight deployer RBAC escalation check' so the tracker's safety-gate field answers yes instead of unknown on a pre-flight failure, see #26110"
 fi
 
+# --- 15. The pre-flight's predicate honesty (the pass-through shape) ---------
+#
+# Why: the landed pre-flight asks `kubectl auth can-i patch <clusterrole>`,
+# a SelfSubjectAccessReview for verb=patch on clusterroles. On the first
+# scheduled run that carried it (50486883293, 2026-12-19 12:23:59Z) the
+# predicate PASSED and the helm upgrade was refused eight seconds later
+# with the exact escalation refusal the step exists to fail fast on
+# (29 rules "not currently held", UPGRADE FAILED, atomic rollback): patch
+# permission is necessary but not sufficient, because the RBAC admission
+# guard for rbac.authorization.k8s.io objects requires the actor to hold
+# every rule in the resulting object, not the patch verb alone. While the
+# workflow keeps the single-question predicate, the runbook must carry the
+# pass-through paragraph so an operator reading a green pre-flight line
+# does not treat it as an admission verdict; when a workflows-capable lane
+# lands the per-rule sweep (the tracking issue's replacement text), the
+# paragraph must flip in the same change.
+
+# The runbook's pre-flight section must state the necessary-not-sufficient
+# predicate while the workflow keeps the single can-i patch question.
+preflight_block="$(sed -n "/- name: Pre-flight deployer RBAC escalation check/,/- name: Deploy candidate to console-live/p" "$PROMOTE_YML")"
+runbook_preflight_section="$(sed -n "/### Deployer RBAC escalation pre-flight/,/### Groundtruth RBAC pre-flight/p" "$RUNBOOK")"
+if printf '%s' "$preflight_block" | grep -q -- 'kubectl auth can-i patch' \
+  && ! printf '%s' "$preflight_block" | grep -q -- 'auth can-i --list'; then
+  single_predicate_step=true
+else
+  single_predicate_step=false
+fi
+if [ "$single_predicate_step" = true ]; then
+  if printf '%s' "$runbook_preflight_section" | grep -q -- "necessary, not sufficient"; then
+    pass "runbook states the pre-flight predicate is necessary, not sufficient"
+  else
+    fail "runbook states the pre-flight predicate is necessary, not sufficient" \
+      "while the pre-flight keeps the single can-i patch question, the runbook's deployer RBAC section must keep the pass-through paragraph (run 50486883293: the predicate passed and the upgrade was refused eight seconds later); a reader treating a green pre-flight as an admission verdict re-derives the outage by hand"
+  fi
+  if printf '%s' "$runbook_preflight_section" | grep -q -- "50486883293"; then
+    pass "runbook cites the pass-through run"
+  else
+    fail "runbook cites the pass-through run" \
+      "the pass-through paragraph must cite run 50486883293 (the first scheduled run carrying the pre-flight) so the evidence is checkable from the Actions tab"
+  fi
+  if printf '%s' "$runbook_preflight_section" | grep -q -- "every rule in the resulting object"; then
+    pass "runbook names the admission guard's actual requirement"
+  else
+    fail "runbook names the admission guard's actual requirement" \
+      "the pass-through paragraph must state WHY the predicate passes through: the RBAC admission guard requires the actor to hold every rule in the resulting object, not the patch verb alone"
+  fi
+else
+  # The per-rule sweep landed: the pass-through paragraph is now stale and
+  # must flip with the workflow change.
+  if printf '%s' "$runbook_preflight_section" | grep -q -- "necessary, not sufficient"; then
+    fail "runbook flips the predicate paragraph when the step changes" \
+      "the pre-flight now sweeps every rendered rule (auth can-i --list or per-rule SSAR), so the necessary-not-sufficient paragraph describes a predicate the step no longer carries; flip it in the same change that landed the sweep"
+  else
+    pass "runbook flipped the predicate paragraph with the sweep"
+  fi
+fi
+
 summary
