@@ -1,0 +1,1 @@
+- Added the GitOps operator workflow guide (connecting clusters, guided missions, grouped rollouts, drift analysis, ConsoleConfiguration with its upgrade and migration notes), the GitOps guided-mission adoption-metrics rows with their GA4 collector queries, and the v0.4.0 announcement postscript naming the completed integration (RFC Phase 4, #26059).

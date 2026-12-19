@@ -359,6 +359,11 @@ export function applyGa4Snapshot(docText, snapshot) {
   write('Most popular missions (top 5)', snapshot.missions?.topMissions, 3, renderRankedList)
   write('Mission errors', snapshot.missions?.errors, 3, (v) => Number(v).toLocaleString('en-US'))
 
+  // GitOps Guided Missions (issue #26059): same four-column shape.
+  write('GitOps missions launched', snapshot.gitops?.launched, 3, (v) => Number(v).toLocaleString('en-US'))
+  write('By failure family', snapshot.gitops?.byFailureFamily, 3, renderRankedList)
+  write('By controller kind', snapshot.gitops?.byControllerKind, 3, renderRankedList)
+
   // Knowledge Base Engagement: same four-column shape.
   write('Fixers viewed', snapshot.kb?.viewed, 3, (v) => Number(v).toLocaleString('en-US'))
   write('Fixers imported', snapshot.kb?.imported, 3, (v) => Number(v).toLocaleString('en-US'))
@@ -623,6 +628,28 @@ export async function collectGa4Snapshot(runReport, logger = console, sleepMs) {
       sleepMs,
     ),
     errors: await collectSum(runReport, eventCountBody('ksc_mission_error'), logger, 'Mission errors', sleepMs),
+  }
+
+  // GitOps guided missions (issue #26059, Phase 4 adoption reporting).
+  // ksc_gitops_mission_launched is emitted by the Flux Status and ArgoCD
+  // cards' guided-mission launchers (web/src/lib/analytics-events/missions.ts,
+  // emitGitOpsMissionLaunched) with controller_kind and failure_family.
+  snapshot.gitops = {
+    launched: await collectSum(runReport, eventCountBody('ksc_gitops_mission_launched'), logger, 'GitOps missions launched', sleepMs),
+    byFailureFamily: await collectRanked(
+      runReport,
+      eventParamBody('ksc_gitops_mission_launched', 'failure_family'),
+      logger,
+      'GitOps missions by failure family',
+      sleepMs,
+    ),
+    byControllerKind: await collectRanked(
+      runReport,
+      eventParamBody('ksc_gitops_mission_launched', 'controller_kind'),
+      logger,
+      'GitOps missions by controller kind',
+      sleepMs,
+    ),
   }
 
   // Knowledge base engagement.

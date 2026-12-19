@@ -343,6 +343,12 @@ const metricsDoc = [
   '',
   '| Metric | Period | Value | GA4 event |',
   '|--------|--------|-------|-----------|',
+  '| GitOps missions launched | Last 30 days | _TBD_ | `ksc_gitops_mission_launched` |',
+  '| By failure family | Last 30 days | _TBD_ | `ksc_gitops_mission_launched` by `failure_family` |',
+  '| By controller kind | Last 30 days | _TBD_ | `ksc_gitops_mission_launched` by `controller_kind` |',
+  '',
+  '| Metric | Period | Value | GA4 event |',
+  '|--------|--------|-------|-----------|',
   '| Fixers viewed | Last 30 days | _TBD_ | `ksc_fixer_viewed` |',
   '| Fixers imported | Last 30 days | _TBD_ | `ksc_fixer_imported` |',
   '| Top imported fixers (top 5) | Last 30 days | _TBD_ | `ksc_fixer_imported` |',
@@ -424,6 +430,11 @@ const fullSnapshot = {
   // and the row's writer went with it.
   marketplace: { installs: 260, installFailures: 6 },
   adopterNudge: { shown: 80, actionedAddOrg: 6, conversionRatePct: 7.5 },
+  gitops: {
+    launched: 42,
+    byFailureFamily: [{ key: 'blocked-reconciliation', count: 25 }, { key: 'dependency-failure', count: 17 }],
+    byControllerKind: [{ key: 'Kustomization', count: 20 }, { key: 'Application', count: 22 }],
+  },
 }
 
 test('applyGa4Snapshot writes every GA4-defined field', () => {
@@ -450,6 +461,9 @@ test('applyGa4Snapshot writes every GA4-defined field', () => {
     'Completion rate (%)',
     'Most popular missions (top 5)',
     'Mission errors',
+    'GitOps missions launched',
+    'By failure family',
+    'By controller kind',
     'Fixers viewed',
     'Fixers imported',
     'Top imported fixers (top 5)',
@@ -469,6 +483,8 @@ test('applyGa4Snapshot writes every GA4-defined field', () => {
   assert.ok(text.includes('| Adopter nudge actioned (add org) | Last 30 days | 6 |'))
   assert.ok(text.includes('| Nudge conversion rate (%) | Last 30 days | 7.5% |'))
   assert.ok(text.includes('| Most popular missions (top 5) | Last 30 days | install-cncf (120) |'))
+  assert.ok(text.includes('| GitOps missions launched | Last 30 days | 42 |'))
+  assert.ok(text.includes('| By failure family | Last 30 days | blocked-reconciliation (25) |'))
 })
 
 test('applyGa4Snapshot leaves every owner-only _TBD_ untouched', () => {
@@ -704,6 +720,37 @@ test('collectGa4Snapshot queries the engagement rows from their own emitters, ne
   assert.ok(eventNames.includes('ksc_chat_session_started'), 'AI chat sessions comes from ksc_chat_session_started')
   assert.ok(!eventNames.includes('ksc_widget_loaded'), 'ksc_widget_loaded is the /widget MiniDashboard event, not a dashboard load')
   assert.ok(!eventNames.includes('ksc_session_start'), 'ksc_session_start is an install-method session heartbeat, not a chat event')
+})
+
+test('collectGa4Snapshot queries the GitOps mission rows from ksc_gitops_mission_launched (issue #26059)', async () => {
+  // The Phase 4 adoption rows: the event exists and is wired (the Flux
+  // Status and ArgoCD cards' guided-mission launchers emit it with
+  // controller_kind and failure_family), so the three rows have a real
+  // query basis. The ranked rows use the two params the emitter carries.
+  const bodies = []
+  const runReport = async (body) => {
+    bodies.push(body)
+    const dim = body.dimensions?.[0]?.name
+    const eventName = body.dimensionFilter?.andGroup?.expressions?.find(
+      (e) => e.filter?.fieldName === 'eventName',
+    )?.filter?.stringFilter?.value
+    if (dim === 'eventName' && eventName === 'ksc_gitops_mission_launched') {
+      return ga4Response([{ dimensionValues: [{ value: eventName }], metricValues: [{ value: '42' }] }])
+    }
+    return ga4Response([])
+  }
+  const quiet = { warn: () => {} }
+  const snapshot = await collectGa4Snapshot(runReport, quiet, () => Promise.resolve())
+  assert.ok('launched' in snapshot.gitops, 'launched is collected')
+  assert.equal(snapshot.gitops.launched, 42)
+  assert.ok('byFailureFamily' in snapshot.gitops, 'byFailureFamily is collected')
+  assert.ok('byControllerKind' in snapshot.gitops, 'byControllerKind is collected')
+  const paramBodies = bodies.filter((body) =>
+    (body.dimensions ?? []).some((d) => d.name?.startsWith('customEvent:')),
+  )
+  const params = paramBodies.flatMap((body) => body.dimensions.map((d) => d.name))
+  assert.ok(params.includes('customEvent:failure_family'), 'the failure-family row breaks out by failure_family')
+  assert.ok(params.includes('customEvent:controller_kind'), 'the controller-kind row breaks out by controller_kind')
 })
 
 test('collectGa4Snapshot collects the adopter-nudge rows without the hostname filter and derives the rate', async () => {
