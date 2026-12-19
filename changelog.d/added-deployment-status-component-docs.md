@@ -1,1 +1,0 @@
-- Documented the Deployment Status dashboard card, including its derived status model, three-layer filtering, image-tag extraction and failed-row AI actions.

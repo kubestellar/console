@@ -1,1 +1,0 @@
-- Documented the Deployment Progress dashboard card, including its converging-rollout pre-filter, healthy all-satisfied state and two-registry registration.
