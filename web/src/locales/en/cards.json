@@ -2734,6 +2734,7 @@
     "allHealthy": "All deployments healthy",
     "noIssuesDetected": "No issues detected across clusters",
     "noIssues": "No deployment issues found",
+    "noMatchingIssues": "No deployment issues match the current filters",
     "nIssues": "{{count}} issues",
     "nIssues_one": "{{count}} issue",
     "nIssues_other": "{{count}} issues",
@@ -3019,6 +3020,7 @@
   "podIssues": {
     "allHealthy": "All pods healthy",
     "noIssuesDetected": "No issues detected",
+    "noMatchingIssues": "No pod issues match the current filters",
     "failedLoadTitle": "Failed to load pod data",
     "apiUnavailable": "Pod API is unavailable"
   },

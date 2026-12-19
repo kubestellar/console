@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 
 // Standard mocks
@@ -136,6 +136,12 @@ describe('DeploymentIssues', () => {
     mockDeploymentIssues.mockReturnValue({ issues: [], isLoading: false, isRefreshing: true, isDemoFallback: false, isFailed: false, consecutiveFailures: 0, error: false, lastRefresh: Date.now() })
     const { container } = render(<DeploymentIssues />)
     expect(container).toBeTruthy()
+  })
+
+  it('says that no issue matches when the filters hide every issue', () => {
+    mockDeploymentIssues.mockReturnValue({ issues: [{ name: 'web', namespace: 'prod', cluster: 'c1', replicas: 3, readyReplicas: 1, reason: 'DeploymentFailed' }], isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0, error: null, lastRefresh: Date.now() })
+    render(<DeploymentIssues />)
+    expect(screen.getByText('deploymentIssues.noMatchingIssues')).toBeInTheDocument()
   })
 
   it('reports demo fallback state', () => {

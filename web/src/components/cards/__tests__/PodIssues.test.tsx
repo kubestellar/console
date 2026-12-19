@@ -261,6 +261,22 @@ describe('PodIssues', () => {
   })
 
   // -------------------------------------------------------------------------
+  describe('filters with no match', () => {
+    it('says that no issue matches instead of leaving the list blank', () => {
+      setupDefaults({ issues: [makePodIssue()] })
+      mockUseCardData.mockReturnValue(makeCardDataReturn([]))
+      render(<PodIssues />)
+      expect(screen.getByText(/No pod issues match the current filters|podIssues\.noMatchingIssues/)).toBeInTheDocument()
+    })
+
+    it('does not show the message when issues are listed', () => {
+      setupDefaults({ issues: [makePodIssue()] })
+      render(<PodIssues />)
+      expect(screen.queryByText(/No pod issues match the current filters|podIssues\.noMatchingIssues/)).not.toBeInTheDocument()
+    })
+  })
+
+  // -------------------------------------------------------------------------
   describe('issue list', () => {
     it('renders pod name', () => {
       setupDefaults({ issues: [makePodIssue({ name: 'my-bad-pod' })] })
