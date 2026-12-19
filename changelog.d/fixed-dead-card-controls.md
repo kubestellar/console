@@ -1,0 +1,1 @@
+- GPU Node Health card: the page-size dropdown now changes how many nodes are listed. Removed two controls that had no effect: the page-size dropdown on GPU Overview and the second cluster filter on Kustomization Status.
