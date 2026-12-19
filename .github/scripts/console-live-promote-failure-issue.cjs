@@ -542,6 +542,19 @@ function artifactPathsFromText(logText) {
 // escalation refusal's recurrence history across two issues (#26110).
 const DEPLOYER_RBAC_PREFLIGHT_PATTERN = /rbac escalation refusal will fail the live helm upgrade/i
 
+// The escalation refusal's other shape: when the pre-flight PASSES (the
+// deployer can patch the ClusterRole object) but the chart's new rules
+// still grant permissions the deployer itself does not hold, the refusal
+// surfaces mid-upgrade from the API server instead - helm logs it as a
+// WARN ("cannot patch ... with kind ClusterRole ... is attempting to
+// grant RBAC permissions not currently held") followed by "Error:
+// UPGRADE FAILED". That is exactly what the Dec 19 2026 recurrence of
+// #21087 looked like (run 50486883293): classified deployment-rollout
+// correctly (the "upgrade failed" symptom arm), but the log-excerpt
+// builder's patterns match neither line, so the tracker body carried
+// only the rollback tail and never the cause.
+const RBAC_ESCALATION_CAUSE_PATTERN = /attempting to grant RBAC permissions not currently held|Error: UPGRADE FAILED/i
+
 function rolloutFailureType(text) {
   const hasRolloutSymptom = (
     /crashloopbackoff|back-off restarting failed container|deployment [^\r\n]+ not ready|rollout status[^\r\n]+timed out/i.test(text)
@@ -717,6 +730,20 @@ function logExcerpt(logs) {
 
   let excerpts = collect(primaryPatterns)
   if (!excerpts.length) excerpts = collect(fallbackPatterns)
+  // Root-cause lines a deployer-RBAC escalation refusal emits mid-step
+  // (issue #21087's Dec 19 recurrence): the helm "cannot patch ...
+  // attempting to grant RBAC permissions not currently held" WARN and the
+  // "Error: UPGRADE FAILED" line carry the cause, but neither matches the
+  // patterns above, and both sit far earlier in the step than the
+  // "Process completed with exit code 1" line the fallback keys on, so the
+  // excerpt showed only the rollback tail. Pin them in whenever they are
+  // present, replacing the generic excerpt for that job (the excerpt pair
+  // would otherwise repeat the same lines twice).
+  const rbacCauseExcerpts = collect([RBAC_ESCALATION_CAUSE_PATTERN])
+  if (rbacCauseExcerpts.length) {
+    const causeJobs = new Set(rbacCauseExcerpts.map((excerpt) => excerpt.split('\n')[0]))
+    excerpts = [...rbacCauseExcerpts, ...excerpts.filter((excerpt) => !causeJobs.has(excerpt.split('\n')[0]))]
+  }
   return excerpts.join('\n\n') || 'No concise log excerpt could be extracted. Use the run link and artifacts.'
 }
 
@@ -1209,6 +1236,7 @@ module.exports._test = {
   inferLiveUiFailuresFromText,
   labelsForFailureType,
   liveFailuresFromRouteReports,
+  logExcerpt,
   parseImageState,
   selectExistingIssue,
 }

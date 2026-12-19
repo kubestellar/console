@@ -395,6 +395,54 @@ test('does not let the escalation pre-flight arm fire for private-canary-only lo
   ].join('\n')), 'canary-setup')
 })
 
+// The escalation refusal's mid-upgrade shape (issue #21087's Dec 19 2026
+// recurrence, run 50486883293): the pre-flight PASSES (the deployer can
+// patch the ClusterRole object) but the chart's new rules still grant
+// permissions the deployer does not hold, so the API server refuses the
+// patch mid-upgrade. Classification is already correct via the
+// "upgrade failed" symptom arm; what was missing is the log excerpt -
+// the refusal WARN and "Error: UPGRADE FAILED" lines match neither the
+// primary nor the fallback excerpt patterns, and both sit far earlier in
+// the step than the "Process completed with exit code 1" line the
+// fallback keys on, so the tracker body carried only the rollback tail
+// and never the cause a responder needs.
+test('classifies the mid-upgrade escalation refusal as production rollout', () => {
+  const logText = [
+    '2026-12-19T12:24:07.8900585Z level=WARN msg="upgrade failed" name=kc-live error="cannot patch \\"kc-live-kubestellar-console\\" with kind ClusterRole: clusterroles.rbac.authorization.k8s.io \\"kc-live-kubestellar-console\\" is forbidden: user \\"system:serviceaccount:kubestellar-console-live:console-live-deployer\\" (groups=[\\"system:serviceaccounts\\"]) is attempting to grant RBAC permissions not currently held:{APIGroups:[\\"\\"], Resources:[\\"limitranges\\"], Verbs:[\\"get\\" \\"list\\" \\"watch\\"]}"',
+    '2026-12-19T12:24:27.6536313Z Error: UPGRADE FAILED: release kc-live failed, and has been rolled back due to rollback-on-failure being set: cannot patch "kc-live-kubestellar-console" with kind ClusterRole',
+    '2026-12-19T12:24:28.1824007Z ##[error]Process completed with exit code 1.',
+  ].join('\n')
+  assert.equal(classify({}, logText), 'deployment-rollout')
+})
+
+test('log excerpt carries the mid-upgrade escalation refusal cause', () => {
+  const logText = [
+    '2026-12-19T12:23:59.7000000Z ##[endgroup]',
+    '2026-12-19T12:24:07.8900585Z level=WARN msg="upgrade failed" name=kc-live error="cannot patch \\"kc-live-kubestellar-console\\" with kind ClusterRole: ... user \\"system:serviceaccount:kubestellar-console-live:console-live-deployer\\" is attempting to grant RBAC permissions not currently held:{APIGroups:[\\"\\"], Resources:[\\"limitranges\\"]}"',
+    '2026-12-19T12:24:27.6536313Z Error: UPGRADE FAILED: release kc-live failed, and has been rolled back due to rollback-on-failure being set',
+    '2026-12-19T12:24:27.6560405Z ##[warning]helm upgrade for kc-live failed; capturing pvc-migration hook diagnostics',
+    '2026-12-19T12:24:28.0409997Z error: error from server (NotFound): jobs.batch "kc-live-kubestellar-console-pvc-migration" not found in namespace "kubestellar-console-live"',
+    '2026-12-19T12:24:28.1824007Z ##[error]Process completed with exit code 1.',
+    '2026-12-19T12:24:28.1895473Z helm rollback "$LIVE_RELEASE" "1294" -n "$LIVE_NAMESPACE" --wait --timeout 5m',
+  ].join('\n')
+  const excerpt = _test.logExcerpt([{ job: 'Deploy Console Live Then Test', text: logText }])
+  assert.ok(
+    excerpt.includes('attempting to grant RBAC permissions not currently held'),
+    'the excerpt must carry the RBAC escalation refusal line, not only the rollback tail'
+  )
+  assert.ok(excerpt.includes('Error: UPGRADE FAILED'), 'the excerpt must carry the UPGRADE FAILED line')
+})
+
+test('log excerpt stays unchanged for logs without the escalation refusal', () => {
+  const logText = [
+    '2026-12-19T12:24:27.6560405Z ##[warning]helm upgrade for kc-live failed; capturing pvc-migration hook diagnostics',
+    '2026-12-19T12:24:28.1824007Z ##[error]Process completed with exit code 1.',
+  ].join('\n')
+  const excerpt = _test.logExcerpt([{ job: 'Deploy Console Live Then Test', text: logText }])
+  assert.ok(excerpt.includes('exit code 1'), 'the plain fallback excerpt is unchanged')
+  assert.ok(!excerpt.includes('RBAC'), 'no RBAC cause line is invented where none exists')
+})
+
 test('classifies signed-session /api/me 401 as auth boundary before browser layout', () => {
   assert.equal(classify({
     browserMatrixFailures: [{
