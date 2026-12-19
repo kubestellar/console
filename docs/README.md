@@ -34,6 +34,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/ComplianceScore.md](components/ComplianceScore.md) | Component reference for the Compliance Score dashboard card (compliance surface). |
 | [components/DeploymentIssues.md](components/DeploymentIssues.md) | Component reference for the Deployment Issues dashboard card (Deployments suite). |
 | [components/DeploymentStatus.md](components/DeploymentStatus.md) | Component reference for the Deployment Status dashboard card (Deployments suite). |
+| [components/DeploymentProgress.md](components/DeploymentProgress.md) | Component reference for the Deployment Progress dashboard card (Deployments suite). |
 | [components/DrasiReactiveGraph.md](components/DrasiReactiveGraph.md) | Component reference for the Drasi Reactive Graph (Drasi suite) dashboard card. |
 | [components/EPPRouting.md](components/EPPRouting.md) | Component reference for the EPP Routing card. |
 | [components/FluxStatus.md](components/FluxStatus.md) | Component reference for the Flux Status (Flux CD GitOps suite) dashboard card. |
