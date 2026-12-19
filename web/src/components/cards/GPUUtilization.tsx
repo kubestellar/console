@@ -34,6 +34,7 @@ import {
   MARK_LINE_FONT_SIZE,
   TIME_RANGE_OPTIONS,
 } from './GPUUtilization.constants'
+import { appendTrendPoint, trendPointTime, useTrendPointsInRange } from './trendHistory'
 import type { GPUPoint, TimeRange } from './GPUUtilization.constants'
 
 const GPUUtilization = memo(function GPUUtilization() {
@@ -138,9 +139,8 @@ const GPUUtilization = memo(function GPUUtilization() {
   useEffect(() => {
     if (isLoading) return
     if (currentStats.total === 0) return
-    const now = new Date()
     const newPoint: GPUPoint = {
-      time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      ...trendPointTime(Date.now()),
       allocated: currentStats.allocated,
       available: currentStats.available,
       total: currentStats.total }
@@ -149,7 +149,7 @@ const GPUUtilization = memo(function GPUUtilization() {
       lastPoint.allocated !== newPoint.allocated ||
       lastPoint.available !== newPoint.available
     if (shouldAdd) {
-      const newHistory = [...historyRef.current, newPoint].slice(-20)
+      const newHistory = appendTrendPoint(historyRef.current, newPoint)
       historyRef.current = newHistory
       setHistory(newHistory)
     }
@@ -172,13 +172,15 @@ const GPUUtilization = memo(function GPUUtilization() {
     }],
   }), [currentStats])
 
+  const visibleHistory = useTrendPointsInRange(history, timeRange)
+
   // Trend chart option
   const trendOption = useMemo(() => ({
     backgroundColor: 'transparent',
     grid: { left: 30, right: 5, top: 5, bottom: 20 },
     xAxis: {
       type: 'category' as const,
-      data: history.map(d => d.time),
+      data: visibleHistory.map(d => d.time),
       axisLabel: { color: CHART_TICK_COLOR, fontSize: CHART_AXIS_FONT_SIZE_SM },
       axisLine: { lineStyle: { color: CHART_AXIS_STROKE } },
       axisTick: { show: false },
@@ -204,7 +206,7 @@ const GPUUtilization = memo(function GPUUtilization() {
         name: 'Allocated GPUs',
         type: 'line',
         step: 'end' as const,
-        data: history.map(d => d.allocated),
+        data: visibleHistory.map(d => d.allocated),
         lineStyle: { color: PURPLE_600, width: 2 },
         itemStyle: { color: PURPLE_600 },
         areaStyle: {
@@ -218,7 +220,7 @@ const GPUUtilization = memo(function GPUUtilization() {
         },
       },
     ],
-  }), [history, currentStats.total])
+  }), [visibleHistory, currentStats.total])
 
   if (isLoading && history.length === 0 && hasReachableClusters) {
     return (

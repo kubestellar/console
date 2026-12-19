@@ -1,0 +1,1 @@
+- GPU Utilization and Resource Trend cards: the time-range selector now changes the chart. Each range shows the data of that period, where every range showed the same last 20 changes before.

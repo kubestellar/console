@@ -33,7 +33,7 @@ Card-local controls, all held in component state and none persisted:
 
 | Control | Default | Effect |
 | :--- | :--- | :--- |
-| Time range (`TIME_RANGE_OPTIONS`) | `1h` | Stored in `timeRange` and shown in the select; it does not re-query or rescale the chart (see Logic & Patterns). |
+| Time range (`TIME_RANGE_OPTIONS`) | `1h` | Stored in `timeRange` and shown in the select; sets the time window of the trend chart (see Logic & Patterns). |
 | Cluster filter (`CardClusterFilter`, `minClusters={1}`) | empty = all reachable clusters | Narrows the stats, trend, and footer to the chosen clusters. |
 | Taint tolerance (`GPUTaintFilterControl`) | empty = untainted nodes only | Re-admits nodes whose `NoSchedule` / `NoExecute` taints are checked. |
 
@@ -51,9 +51,9 @@ Declared default size is 8x3 in `web/src/config/cards/gpu-utilization.ts`; the G
 - **Allocation, not live usage**: `total = Σ gpuCount`, `allocated = Σ gpuAllocated`, `available = total - allocated`, and `utilization = Math.round(allocated / total * 100)` (0 when `total` is 0). The ring, the tiles, and the trend are all views of that claim-vs-present ratio - the semantic `GPUOverview.md` documents for its gauge, not a utilisation counter read from the device.
 - **History is computed in-component, not fetched**:
   - A `useEffect` appends a `GPUPoint` (`time` as local `HH:MM`, plus `allocated` / `available` / `total`) only when allocated or available actually changed, and skips while loading or while `total === 0` - so a steady fleet produces a flat line rather than a point per tick.
-  - The buffer is capped at 20 points in `historyRef`, mirrored into `history` state.
+  - The buffer keeps the last 24 hours (at most 500 points, `appendTrendPoint` in `web/src/components/cards/trendHistory.ts`) in `historyRef`, mirrored into `history` state. It starts empty when the card mounts.
   - The series is `step: 'end'` allocated GPUs with a purple gradient area fill, a dashed `Total` mark line at `currentStats.total`, and a y-axis pinned to `[0, total]`.
-- **The time-range selector does not re-query**: `timeRange` is only read back by its own `<select>`. The chart always plots the in-memory 20-point window whatever range is displayed.
+- **The time-range selector filters the in-memory history**: `useTrendPointsInRange` plots the points inside the range. Because a point is stored only on a change, it also fills in the values at the start of the range and now, so a steady period is a flat line. Nothing is fetched for a longer range.
 - **Taint-aware filtering**: `useGPUTaintFilter(gpuNodes)` (`web/src/components/cards/GPUTaintFilter.tsx`) owns a component-local set of tolerated `key=value:effect` keys and returns `distinctTaints`, `toleratedKeys`, `toggle`, `clear`, and the `isVisible` predicate.
   - Nodes carrying `NoSchedule` or `NoExecute` taints are dropped from every stat, the trend, and the footer unless each gating taint on the node is tolerated, so "Available" means available to the current user.
   - State is deliberately not persisted (no localStorage, context, or URL sync) per the module header; stale tolerations are dropped on read by intersecting the stored set with the current distinct taints, avoiding `setState` in an effect.
