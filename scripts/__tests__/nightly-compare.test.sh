@@ -15,6 +15,12 @@
 #   8. Missing CLI argument → exits non-zero with usage error
 #   9. Suite details table is always rendered
 #   10. Currently Failing section shows reason when failures exist
+#   11. The nightly results directory stays trackable: the ignore patterns
+#       under test-results/ must not ignore the dated JSONs this script's
+#       PREV_FILE baseline reads (issue #26152: a '*' pattern ignored them
+#       for 190 days while the commit step stayed green)
+#   12. The per-suite output at test-results/ top level stays ignored (the
+#       #18007 intent the '*' pattern exists for)
 #
 # Usage:
 #   bash scripts/__tests__/nightly-compare.test.sh
@@ -66,6 +72,7 @@ summary() {
 
 SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 SUT="${SCRIPT_DIR}/nightly-compare.sh"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 # ============================================================================
 # Helpers to generate JSON structures cleanly
@@ -293,6 +300,84 @@ if echo "$OUTPUT" | grep -q "Currently Failing" && echo "$OUTPUT" | grep -q "bro
 else
   fail "shows Currently Failing section with failure reason for failed suites" "output missing failure details"
 fi
+
+# ---------- Test 11: The nightly results directory stays trackable ----------
+#
+# Issue #26152: test-results/.gitignore's '*' pattern (landed by #18007 to
+# keep per-suite output out of git) also ignored test-results/nightly/
+# DATE.json - the one path the nightly workflow's "Commit results to repo"
+# step commits. The add of an ignored path is silently swallowed
+# (2>/dev/null || true), the commit finds nothing, the push reports
+# "Everything up-to-date", and the step is green: 190 days of results
+# dropped while every consumer (this script's PREV_FILE included) read
+# 2026-06-12.json as the previous run. The patterns are evaluated with git
+# check-ignore inside a scratch clone of this checkout's tree, exactly as
+# the runner evaluates them.
+
+SCRATCH_DIR="$(mktemp -d "${TMPDIR:-/tmp}/nightly-compare-tracking-XXXXXX")"
+if git -C "$REPO_ROOT" clone -q --no-local --depth 1 "file://${REPO_ROOT}" "$SCRATCH_DIR/clone" 2>/dev/null \
+   || git -C "$REPO_ROOT" clone -q --depth 1 "file://${REPO_ROOT}" "$SCRATCH_DIR/clone" 2>/dev/null; then
+  # The clone carries HEAD's patterns; the suite judges THIS checkout's
+  # patterns (the PR under test), so the working-tree .gitignore is copied
+  # over the clone's copy before probing. On main (pre-#26152) the copy is
+  # the bare '*' pattern and this test fails; on the fix it passes - the
+  # red/green line this test exists to hold.
+  if [ -f "$REPO_ROOT/test-results/.gitignore" ]; then
+    cp "$REPO_ROOT/test-results/.gitignore" "$SCRATCH_DIR/clone/test-results/.gitignore"
+  fi
+  mkdir -p "$SCRATCH_DIR/clone/test-results/nightly/weekly-summaries"
+  touch "$SCRATCH_DIR/clone/test-results/nightly/2026-12-20.json" \
+        "$SCRATCH_DIR/clone/test-results/nightly/README.md" \
+        "$SCRATCH_DIR/clone/test-results/nightly/weekly-summaries/2026-week-51.md" \
+        "$SCRATCH_DIR/clone/test-results/auth-lifecycle-report.json" \
+        "$SCRATCH_DIR/clone/test-results/nightly/stray.tmp"
+
+  CLONE_DIR="$SCRATCH_DIR/clone"
+  TRACKING_OK=1
+  git -C "$CLONE_DIR" check-ignore -q "test-results/nightly/2026-12-20.json" && TRACKING_OK=0
+  git -C "$CLONE_DIR" check-ignore -q "test-results/nightly/README.md" && TRACKING_OK=0
+  git -C "$CLONE_DIR" check-ignore -q "test-results/nightly/weekly-summaries/2026-week-51.md" && TRACKING_OK=0
+
+  if [ "$TRACKING_OK" -eq 1 ]; then
+    pass "nightly results JSONs, README and weekly summaries are NOT ignored (the #26152 fix holds)"
+  else
+    fail "nightly results JSONs, README and weekly summaries are NOT ignored" \
+      "git check-ignore matches at least one of test-results/nightly/DATE.json, nightly/README.md or nightly/weekly-summaries/*.md; this is the #26152 regression - the nightly workflow commits those exact paths, and an ignored add is silently swallowed, so every run drops its results while the commit step stays green (190 days of missing data the last time this held) and this script's PREV_FILE baseline freezes"
+  fi
+else
+  fail "nightly results JSONs, README and weekly summaries are NOT ignored" \
+    "cannot create the scratch clone used to evaluate the ignore patterns (git clone of this checkout failed)"
+fi
+rm -rf "$SCRATCH_DIR"
+
+# ---------- Test 12: Per-suite output at top level stays ignored ----------
+
+SCRATCH_DIR="$(mktemp -d "${TMPDIR:-/tmp}/nightly-compare-tracking-XXXXXX")"
+if git -C "$REPO_ROOT" clone -q --no-local --depth 1 "file://${REPO_ROOT}" "$SCRATCH_DIR/clone" 2>/dev/null \
+   || git -C "$REPO_ROOT" clone -q --depth 1 "file://${REPO_ROOT}" "$SCRATCH_DIR/clone" 2>/dev/null; then
+  if [ -f "$REPO_ROOT/test-results/.gitignore" ]; then
+    cp "$REPO_ROOT/test-results/.gitignore" "$SCRATCH_DIR/clone/test-results/.gitignore"
+  fi
+  mkdir -p "$SCRATCH_DIR/clone/test-results/.auth-lifecycle-tmp-abc123"
+  touch "$SCRATCH_DIR/clone/test-results/auth-lifecycle-report.json" \
+        "$SCRATCH_DIR/clone/test-results/.auth-lifecycle-tmp-abc123/scratch.txt"
+
+  CLONE_DIR="$SCRATCH_DIR/clone"
+  IGNORE_OK=1
+  git -C "$CLONE_DIR" check-ignore -q "test-results/auth-lifecycle-report.json" || IGNORE_OK=0
+  git -C "$CLONE_DIR" check-ignore -q "test-results/.auth-lifecycle-tmp-abc123/scratch.txt" || IGNORE_OK=0
+
+  if [ "$IGNORE_OK" -eq 1 ]; then
+    pass "per-suite report files and hidden scratch dirs at test-results/ top level ARE ignored (the #18007 intent)"
+  else
+    fail "per-suite report files and hidden scratch dirs at test-results/ top level ARE ignored" \
+      "git check-ignore does not match a top-level per-suite report or a hidden '.*-tmp-' scratch dir; the #18007 patterns must keep ignoring them or every local test run dirties the tree (the reason the '*' pattern exists)"
+  fi
+else
+  fail "per-suite report files and hidden scratch dirs at test-results/ top level ARE ignored" \
+    "cannot create the scratch clone used to evaluate the ignore patterns (git clone of this checkout failed)"
+fi
+rm -rf "$SCRATCH_DIR"
 
 # ============================================================================
 # Summary
