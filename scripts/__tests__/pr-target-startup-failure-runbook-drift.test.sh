@@ -633,21 +633,25 @@ fi
 
 # --- 17. The event-caller class section is pinned (issue #26039) --------------
 
-# The five event-triggered reusable-caller workflows sit outside every
+# The seven event-triggered reusable-caller workflows sit outside every
 # startup-failure detector (the watch-list arm is dead on arrival for
 # startup_failure sources, list-runs is pull_request_target-only, the
 # liveness table is schedule-only, the stuck window is for runs that
 # never concluded). The section recording the class, its two
 # multi-day instances and the by-hand backstop must stay; while no
 # workflow invokes the mode, the manual-only caveat must stay too.
+# The #26123 widening moved the heading from five-file to seven-file
+# (greetings and ai-fix joined the class; the boundary keys on the
+# event, not the whole trigger set), so this grep pins the new
+# heading verbatim.
 
-if grep -q "Event-triggered reusable callers (the five-file class)" "$RUNBOOK" && \
+if grep -q "Event-triggered reusable callers (the seven-file class)" "$RUNBOOK" && \
    grep -q "event-caller-failure-count" "$RUNBOOK" && \
    grep -q "EVENT_CALLER_WATCH_TABLE" "$RUNBOOK"; then
   pass "runbook carries the event-caller class section and names the mode and watch table"
 else
   fail "runbook carries the event-caller class section and names the mode and watch table" \
-    "the five-file event-triggered reusable-caller class (issue #26039: label-helper 1.83 days dark in June, feedback + label-helper 3.25 days in July, both found by chance audits) is invisible to every detector the runbook names; the section recording the landed event-caller-failure-count mode and the by-hand backstop must stay"
+    "the seven-file event-triggered reusable-caller class (issue #26039, widened by #26123: label-helper 1.83 days dark in June, feedback + label-helper 3.25 days in July, four Greetings issues-event runs uncounted in the June-30..July-3 window) is invisible to every detector the runbook names; the section recording the landed event-caller-failure-count mode and the by-hand backstop must stay"
 fi
 
 if grep -q "REPOSITORY=kubestellar/console node scripts/startup-failure-patrol.mjs event-caller-failure-count" "$RUNBOOK"; then
@@ -697,8 +701,8 @@ if [ -n "$event_caller_invokees" ]; then
   fi
 fi
 
-# --- 18. The watch table is pinned to the five workflow files, both
-# directions (issue #26039) ---------------------------------------------------
+# --- 18. The watch table is pinned to the seven workflow files, both
+# directions (issue #26039, widened by #26123) ------------------------------
 
 # The mode's coverage is exactly its watch table, so the table and
 # the workflows directory cannot be allowed to drift apart in EITHER
@@ -709,6 +713,12 @@ fi
 # (invisible to the mode exactly as it was before the mode existed).
 # The both-directions pin the scheduled-workflow-liveness suite
 # established for its own table, applied to this one.
+# The #26123 widening moved the exclusion from "carries a
+# pull_request_target trigger" to "pull_request_target is its sole
+# event trigger" (the prt-only rule): a dual-trigger workflow's
+# issues-event runs are dropped by the burst projection's
+# server-side event filter, so carrying prt does NOT remove a
+# workflow from this class.
 
 LIB_PATROL="${REPO_ROOT}/scripts/lib/startup-failure-patrol.mjs"
 
@@ -768,20 +778,61 @@ fi
 
 # (b) the reverse direction: every workflow file that carries the
 # class shape (an event trigger and a kubestellar/infra reusable as
-# its only job body, no schedule) is enumerated in the table - a
-# sixth caller landing un-enumerated is invisible to the mode
+# its only job body, no schedule) is enumerated in the table - an
+# eighth caller landing un-enumerated is invisible to the mode.
+# The #26123 rule: the exclusion keys on the EVENT, not the whole
+# trigger set - a workflow is excluded only when pull_request_target
+# is its SOLE event trigger (the burst projection's server-side
+# event filter covers prt runs only, so a dual-trigger workflow's
+# issues/issue_comment/pull_request runs are still uncounted). The
+# trigger greps read the on: block only (from ^on: to the next
+# top-level key), because a permissions: block's `issues: write`
+# line is indented like a trigger key and would otherwise
+# over-match (the drift-test bug #26123's widening exposed: the old
+# file-wide grep matched copilot-automation's permissions mapping
+# and flagged it un-enumerated).
+#
+# on_block: the file's `on:` block, from ^on: to the next top-level
+# key (permissions:, jobs:, env:, concurrency: - the first line
+# matching ^[a-z_]+: after the on: line).
+on_block() {
+  sed -n "/^on:/,/^[a-z_]*:/p" "$1" | sed '$d'
+}
+
+# The on: block's direct (two-space-indented) keys.
+on_keys() {
+  on_block "$1" | grep -E "^  [a-z_]+:" | tr -d ' :'
+}
+
+# Whether the workflow carries one of the three class triggers
+# (issues, issue_comment, pull_request - an on:-block key).
+has_class_trigger() {
+  on_keys "$1" | grep -Eq '^(issues|issue_comment|pull_request)$'
+}
+
+# Whether the workflow's ONLY event triggers are pull_request_target
+# (workflow_dispatch, workflow_call and schedule produce no
+# event-driven runs, so they cannot leave a gap either way and are
+# ignored here). A prt-only workflow's runs are fully inside the
+# burst projection; a workflow carrying prt BESIDE a class trigger
+# is NOT covered (the burst projection drops its class-event runs).
+prt_only_events() {
+  on_keys "$1" | grep -q '^pull_request_target$' || return 1
+  ! on_keys "$1" | grep -Eq '^(issues|issue_comment|pull_request)$'
+}
+
 unenumerated=""
 for wf in "$WF_DIR"/*.yml; do
   base="$(basename "$wf")"
   # only files whose ENTIRE job body is the infra reusable call: the
-  # uses: line at job level and no run:/script: steps of their own
-  # (greetings/ai-fix/copilot-automation also call infra reusables
-  # but are pull_request_target-or-dispatch callers covered by the
-  # burst class's own detector)
+  # uses: line at job level and no run:/script: steps of their own.
+  # copilot-automation (pull_request_target plus dispatch, no class
+  # event) is excluded by the prt-only rule; stale/scorecard carry
+  # schedule: and sit in the liveness table's class instead.
   if grep -q "uses: kubestellar/infra/" "$wf" && \
-     grep -qE "issues:|issue_comment:|^ *pull_request:" "$wf" && \
+     has_class_trigger "$wf" && \
+     ! prt_only_events "$wf" && \
      ! grep -qE "^ *- +cron:" "$wf" && \
-     ! grep -q "pull_request_target" "$wf" && \
      ! grep -qE "^ *run: |^ *uses: actions/" "$wf"; then
     if ! grep -q "file: '${base}'" "$LIB_PATROL"; then
       unenumerated="${unenumerated} ${base}"
@@ -796,14 +847,33 @@ else
     "unenumerated:${unenumerated} - a workflow that joins the class without a table entry is invisible to the mode exactly as it was before the mode existed; add it to EVENT_CALLER_WATCH_TABLE in the same change that lands it (issue #26039)"
 fi
 
-# (c) the table is exactly five entries today - the count is pinned
+# (c) the table is exactly seven entries today - the count is pinned
 # so an entry added or removed by a drive-by edit surfaces in review
 entry_count="$(sed -n '/^export const EVENT_CALLER_WATCH_TABLE = \[/,/^\]/p' "$LIB_PATROL" | grep -c '{ file:')"
-if [ "$entry_count" -eq 5 ]; then
-  pass "the watch table carries exactly five entries (the five-file class)"
+if [ "$entry_count" -eq 7 ]; then
+  pass "the watch table carries exactly seven entries (the seven-file class)"
 else
-  fail "the watch table carries exactly five entries (the five-file class)" \
-    "found ${entry_count} entries; the class is the five event-triggered reusable callers named in issue #26039 - an edit that adds or removes an entry must update this count and name its reason (both-direction pins above hold the membership itself)"
+  fail "the watch table carries exactly seven entries (the seven-file class)" \
+    "found ${entry_count} entries; the class is the seven event-triggered reusable callers named in issues #26039/#26123 - an edit that adds or removes an entry must update this count and name its reason (both-direction pins above hold the membership itself)"
 fi
+
+# (d) the two dual-trigger members are held in the table, both
+# directions (issue #26123): greetings.yml and ai-fix.yml carry
+# pull_request_target beside their class triggers, so a re-application
+# of the old file-scoped exclusion (drop any workflow carrying prt)
+# would silently remove them again. Each is pinned present in the
+# table AND carrying a class trigger in its on: block.
+for dual in greetings.yml ai-fix.yml; do
+  if ! grep -q "file: '${dual}'" "$LIB_PATROL"; then
+    fail "the dual-trigger member ${dual} is pinned in the watch table" \
+      "${dual} fires on a class event (its issues-event startup_failure runs are dropped by the burst projection's server-side event filter) and delegates to kubestellar/infra; the #26123 widening added it and the prt-only exclusion rule keeps it - removing it re-opens the four-layer blindness for its class-event runs"
+  else
+    pass "the dual-trigger member ${dual} is pinned in the watch table"
+  fi
+  if ! has_class_trigger "${WF_DIR}/${dual}"; then
+    fail "the dual-trigger member ${dual} still carries a class event trigger" \
+      "a workflow that stops firing on issues/issue_comment/pull_request leaves the class (the burst projection or nothing covers it); remove its table entry in the same change (issue #26123)"
+  fi
+done
 
 summary

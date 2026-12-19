@@ -69,8 +69,9 @@ export const RUNS_JQ = `(if .total_count then "# window_total " + (.total_count 
 
 /**
  * The server-side `gh api --jq` projection for one page of the
- * `event-caller-failure-count` mode (issue #26039, the five
- * event-triggered reusable-caller workflows class).
+ * `event-caller-failure-count` mode (issue #26039, the seven
+ * event-triggered reusable-caller workflows class - widened by
+ * #26123).
  *
  * The same marker-plus-select split RUNS_JQ established for the burst
  * class, one filter over: the watch table's workflow NAMES ride the

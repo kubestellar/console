@@ -178,42 +178,63 @@ export const EVENT_CALLER_ACTION_VOCABULARY = ['none', 'issue', 'comment', 'canc
 
 /**
  * The watch table for `event-caller-failure-count` (issue #26039, the
- * script half): the five event-triggered workflows that delegate
- * their ENTIRE job body to a `kubestellar/infra` reusable at a pinned
- * SHA and so sit outside every startup-failure detector this
- * repository runs — the alert's watch list (no `workflow_run` arm can
- * observe a `startup_failure` source anyway, console-kb#3980),
- * list-runs (`pull_request_target`-only, by design for the burst
- * class), the liveness table (`schedule:`-bearing files only) and the
+ * script half, widened to the seven-member class by issue #26123):
+ * the seven event-triggered workflows that delegate their ENTIRE job
+ * body to a `kubestellar/infra` reusable at a pinned SHA and so sit
+ * outside every startup-failure detector this repository runs — the
+ * alert's watch list (no `workflow_run` arm can observe a
+ * `startup_failure` source anyway, console-kb#3980), list-runs
+ * (`pull_request_target`-only, by design for the burst class), the
+ * liveness table (`schedule:`-bearing files only) and the
  * stuck-queued window (concluded runs are not queued).
+ *
+ * The class boundary keys on the EVENT, not the whole trigger set
+ * (issue #26123, the #1715 rule both sibling merges carry): a
+ * workflow is excluded only when `pull_request_target` is its SOLE
+ * event trigger, because the burst projection's server-side event
+ * filter covers a dual-trigger workflow's `pull_request_target` runs
+ * only — its `issues`-event runs are dropped by that same filter
+ * exactly like a pure event caller's. `greetings.yml` and
+ * `ai-fix.yml` fire on `issues` events and delegate to the same
+ * pinned infra SHA the five original members carry, so they carry
+ * class-trigger runs no other detector sees (four Greetings
+ * `issues`-event `startup_failure` runs sat uncounted in the
+ * 2026-06-30..2026-07-03 incident window); `copilot-automation.yml`
+ * (`pull_request_target`-plus-`workflow_dispatch` only, no class
+ * event) stays out exactly as before. `pr-verifier.yml` is
+ * self-contained (no infra delegation) and also stays out.
  *
  * `file` is the `.github/workflows/` filename the drift suite pins
  * presence-and-shape for (a deleted workflow file leaves a stale
- * entry; a sixth event-triggered infra caller lands un-enumerated);
+ * entry; an eighth event-triggered infra caller lands un-enumerated);
  * `name` is the workflow name as the Actions API serves it, the
  * membership set the mode's --jq projection inlines. Both fields are
  * required per entry: the projection keys on names because a run's
  * payload carries `name` (not its file), and the drift pin keys on
  * files because a name alone cannot prove the file still exists.
  *
- * The class has two confirmed multi-day instances in this repository
- * (both ended by manual filing, not by any detector): label-helper
+ * The class has confirmed multi-day instances in this repository
+ * (all ended by manual filing, not by any detector): label-helper
  * 2026-06-10 19:59Z .. 2026-06-11 22:28Z (~700 runs, the
  * workflow-level permissions block #17739, fix #17729), and
  * feedback + label-helper 2026-07-02 19:58Z .. 2026-07-05 01:06Z
- * (88 + 39 runs, the sec-check permissions reshape #20190). The
- * failure mode is structural — a pin bump, a callee contract change,
- * or another permissions reshape lands each file back in that shape —
- * which is why the table is enumerated here rather than derived from
- * the workflows directory at run time (a derived table would silently
- * drop a deleted-then-restored caller; an enumerated one makes the
- * drift suite's both-directions pin the enforcement).
+ * (88 + 39 runs, the sec-check permissions reshape #20190); the four
+ * Greetings `issues`-event runs of 2026-06-30..2026-07-01 rode the
+ * same June-30..July-3 window uncounted until the #26123 re-audit.
+ * The failure mode is structural — a pin bump, a callee contract
+ * change, or another permissions reshape lands each file back in that
+ * shape — which is why the table is enumerated here rather than
+ * derived from the workflows directory at run time (a derived table
+ * would silently drop a deleted-then-restored caller; an enumerated
+ * one makes the drift suite's both-directions pin the enforcement).
  */
 export const EVENT_CALLER_WATCH_TABLE = [
   { file: 'add-help-wanted.yml', name: 'Add Help Wanted Label' },
+  { file: 'ai-fix.yml', name: 'AI Fix with Copilot' },
   { file: 'assignment-helper.yml', name: 'Assignment Helper' },
   { file: 'copilot-dco.yml', name: 'Copilot DCO' },
   { file: 'feedback.yml', name: 'Feedback Wanted' },
+  { file: 'greetings.yml', name: 'Greetings' },
   { file: 'label-helper.yml', name: 'Label Helper' },
 ]
 
