@@ -18,6 +18,7 @@ import {
 } from '../../lib/cache/fetcherUtils'
 import { fetchPodIssuesViaAgent } from './agentFetchers'
 import { getDemoPodIssues } from './demoData'
+import { getDeploymentIssueReason } from './deploymentIssueReason'
 import { useCachedDeployments } from './coreResourceHooks'
 import type { PodIssue, DeploymentIssue, Deployment } from '../useMCP'
 
@@ -121,7 +122,7 @@ export function useCachedDeploymentIssues(
         cluster: d.cluster,
         replicas: d.replicas ?? 1,
         readyReplicas: d.readyReplicas ?? 0,
-        reason: d.status === 'failed' ? 'DeploymentFailed' : 'ReplicaFailure',
+        reason: getDeploymentIssueReason(d.status),
         message: d.message || '',
       }))
 

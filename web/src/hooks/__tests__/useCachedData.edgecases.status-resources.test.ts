@@ -590,6 +590,19 @@ describe('useCachedData', () => {
       ])
     })
 
+    it('derives Progressing reason for a rollout that is still under way', async () => {
+      mockUseCache.mockReturnValue(makeCacheResult([
+        { name: 'rolling-dep', namespace: 'prod', cluster: 'c1', status: 'deploying', replicas: 3, readyReplicas: 1 },
+      ]))
+
+      const { useCachedDeploymentIssues } = await loadModule()
+      const { result } = renderHook(() => useCachedDeploymentIssues())
+
+      expect(result.current.issues).toEqual([
+        { name: 'rolling-dep', namespace: 'prod', cluster: 'c1', replicas: 3, readyReplicas: 1, reason: 'Progressing', message: '' },
+      ])
+    })
+
     it('derives DeploymentFailed reason for failed status', async () => {
       mockUseCache.mockReturnValue(makeCacheResult([
         { name: 'failed-dep', namespace: 'prod', cluster: 'c1', status: 'failed', replicas: 3, readyReplicas: 0 },
