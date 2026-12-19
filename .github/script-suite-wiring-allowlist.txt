@@ -42,3 +42,5 @@
 # .github/workflows/inventory-count-drift.yml in the same PR that first
 # landed it; its former entry here is dropped rather than carried, the
 # same as the check-api-list-pagination entry above.
+
+# (empty): the nightly-tool-pin-drift suite (#26105) is wired by this PR adding its run line to pre-merge-gate.yml's "Run repo-script test suites (wiring backlog)" step; the entry #26106 carried while the wiring was this workflows-lane half is dropped here, the same as the inventory-count-drift entry above.

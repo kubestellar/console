@@ -79,11 +79,11 @@ jobs:
       - name: Install test tools
         env:
           GOSEC_VERSION: '2.21.4'
-          GOSEC_SHA: '7f0ff09dbc2e5e55d915cbb01ceb79c2dd2d85b07ba5e42b78ccbf91c01c9b5e'
+          GOSEC_SHA: '9229dbfdc092b176e628b9ea6e4210757373b819f47365cedd9f9e12d3b2c173'
           GITLEAKS_VERSION: '8.21.2'
-          GITLEAKS_SHA: 'b9b81a09e0873f73c5060271e46e9e638ba10f8bf1ec7a0a6e95dd90c6e2b9c5'
+          GITLEAKS_SHA: '5bc41815076e6ed6ef8fbecc9d9b75bcae31f39029ceb55da08086315316e3ba'
           TRIVY_VERSION: '0.69.3'
-          TRIVY_SHA: '3efb9ea57badf80b2ac43aba925dd088b45b1accd2f62fb0fbc23edd3ee2ec1fb'
+          TRIVY_SHA: '1816b632dfe529869c740c0913e36bd1629cb7688bd5634f4a858c1d57c88b75'
         shell: bash {0}
         run: |
           # Non-fatal installs: test scripts handle missing tools gracefully.
