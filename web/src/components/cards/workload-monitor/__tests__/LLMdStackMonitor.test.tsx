@@ -83,7 +83,7 @@ describe('LLMdStackMonitor', () => {
 
     fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'info' } })
 
-    expect(screen.getByText('No issues match the current filters')).toBeInTheDocument()
-    expect(screen.queryByText('All components are healthy')).not.toBeInTheDocument()
+    expect(screen.getByText('llmd.noMatchingIssues')).toBeInTheDocument()
+    expect(screen.queryByText('llmd.allComponentsHealthy')).not.toBeInTheDocument()
   })
 })

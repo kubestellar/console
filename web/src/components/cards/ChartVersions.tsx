@@ -189,7 +189,7 @@ export function ChartVersions({ config: _config }: ChartVersionsProps) {
           <div ref={containerRef} className="flex-1 space-y-2 overflow-y-auto" style={containerStyle}>
             {charts.length === 0 ? (
               <div className="flex items-center justify-center text-muted-foreground text-sm py-4">
-                No Helm releases found
+                {allCharts.length > 0 ? t('cards:chartVersions.noMatchingReleases') : 'No Helm releases found'}
               </div>
             ) : (
               charts.map((chart, idx) => (
@@ -228,7 +228,7 @@ export function ChartVersions({ config: _config }: ChartVersionsProps) {
           <div className="mt-4 pt-3 border-t border-border/50 text-xs text-muted-foreground">
             {localClusterFilter.length > 0
               ? t('chartVersions.releasesInClusters', '{{count}} releases in {{clusters}} cluster(s)', { count: totalItems, clusters: localClusterFilter.length })
-              : t('chartVersions.releasesAllClusters', '{{count}} releases across all clusters', { count: totalItems })}
+              : t('chartVersions.releasesAllClusters', '{{count}} releases across all clusters', { count: allCharts.length })}
           </div>
         </>
       )}

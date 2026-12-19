@@ -257,7 +257,7 @@ describe('ChartVersions', () => {
       expect(screen.getByTestId('card-search')).toBeInTheDocument()
     })
 
-    it('shows no releases found when card data items are empty after filter', async () => {
+    it('says that no release matches when the filters hide every release', async () => {
       setupMocks({
         releases: [makeHelmRelease()],
         cardDataItems: [],
@@ -265,7 +265,7 @@ describe('ChartVersions', () => {
       })
       const { ChartVersions } = await import('./ChartVersions')
       render(<ChartVersions />)
-      expect(screen.getByText('No Helm releases found')).toBeInTheDocument()
+      expect(screen.getByText('noMatchingReleases')).toBeInTheDocument()
     })
   })
 

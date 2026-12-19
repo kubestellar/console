@@ -1,0 +1,1 @@
+- GPU Overview, Alert Rules, Chart Versions, Recent Events, llm-d Models and llm-d Inference cards: say that nothing matches when a search or filter hides every item, instead of reporting that there is no data. GPU Overview also keeps its search box.

@@ -167,8 +167,8 @@ export function LLMModels({ config: _config }: LLMModelsProps) {
         {paginatedItems.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-32 text-muted-foreground">
             <Layers className="w-8 h-8 mb-2 opacity-50" />
-            <p className="text-sm">{t('cards:llmModels.noInferencePools')}</p>
-            <p className="text-xs">Scanning {llmdClusters.length} cluster{llmdClusters.length !== 1 ? 's' : ''}</p>
+            <p className="text-sm">{t(hasData ? 'cards:llmModels.noMatchingModels' : 'cards:llmModels.noInferencePools')}</p>
+            {!hasData && <p className="text-xs">Scanning {llmdClusters.length} cluster{llmdClusters.length !== 1 ? 's' : ''}</p>}
           </div>
         ) : (
           <table className="w-full text-sm">

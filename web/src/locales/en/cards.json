@@ -1154,6 +1154,9 @@
     "close": "Close"
   },
   "llmd": {
+    "noMatchingIssues": "No issues match the current filters",
+    "noIssues": "No issues detected",
+    "allComponentsHealthy": "All components are healthy",
     "inference": "Inference",
     "models": "Models",
     "requestFlow": "Request Flow",
@@ -2461,6 +2464,7 @@
     "createNewRule": "Create new rule",
     "searchRules": "Search rules...",
     "noRulesConfigured": "No alert rules configured",
+    "noMatchingRules": "No alert rules match the current filters",
     "createRule": "Create Rule",
     "editRule": "Edit rule",
     "disableRule": "Disable rule",
@@ -2692,7 +2696,8 @@
     "gpuTypeRowTitle_one": "{{count}} {{type}} GPU - Click to view nodes with this GPU type",
     "gpuTypeRowTitle_other": "{{count}} {{type}} GPUs - Click to view nodes with this GPU type",
     "noGPUData": "No GPU Data",
-    "gpuMetricsNotAvailable": "GPU metrics not available"
+    "gpuMetricsNotAvailable": "GPU metrics not available",
+    "noMatchingGPUs": "No GPUs match the current filters"
   },
   "gpuStatus": {
     "noGPUData": "No GPU Data",
@@ -3259,9 +3264,16 @@
     "scanning": "Scanning...",
     "failedToLoadKyverno": "Failed to load Kyverno data"
   },
+  "llmInference": {
+    "noMatchingServers": "No inference servers match the current filters"
+  },
+  "chartVersions": {
+    "noMatchingReleases": "No Helm releases match the current filters"
+  },
   "llmModels": {
     "inferencePoolDetection": "InferencePool Detection",
     "noInferencePools": "No InferencePools found",
+    "noMatchingModels": "No models match the current filters",
     "loaded": "Loaded",
     "downloading": "Downloading",
     "stopped": "Stopped"
@@ -4440,6 +4452,7 @@
     "healthHealthyTitle": "Namespace is healthy"
   },
   "recentEvents": {
+    "noMatchingEvents": "No events match the current filters",
     "searchPlaceholder": "Search events..."
   },
   "appStatus": {
