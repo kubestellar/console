@@ -1,0 +1,1 @@
+- Security Issues, Active Alerts and Namespace Events cards: no longer report that everything is healthy when a search or filter hides every item. Security Issues also keeps its search and filter controls, so the filter can be cleared.

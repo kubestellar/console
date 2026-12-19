@@ -230,6 +230,20 @@ describe('NamespaceEvents', () => {
     expect(screen.getByText('Pod/crashing-pod')).toBeInTheDocument()
   })
 
+  it('shows the all-normal message when there are no warning events', () => {
+    setupMocks()
+    render(<NamespaceEvents />)
+    expect(screen.getByText('noWarningEvents')).toBeInTheDocument()
+    expect(screen.queryByText('noMatchingEvents')).not.toBeInTheDocument()
+  })
+
+  it('does not claim that all is normal when the search hides every event', () => {
+    setupMocks({ events: [makeEvent()], cardItems: [] })
+    render(<NamespaceEvents />)
+    expect(screen.getByText('noMatchingEvents')).toBeInTheDocument()
+    expect(screen.queryByText('allNormal')).not.toBeInTheDocument()
+  })
+
   it('renders multiple events', () => {
     const e1 = makeEvent({ id: 'e1', object: 'Pod/alpha' })
     const e2 = makeEvent({ id: 'e2', object: 'Pod/beta' })
