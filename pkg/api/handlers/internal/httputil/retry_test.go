@@ -3,6 +3,7 @@ package httputil
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
 	"testing"
 	"time"
@@ -199,4 +200,62 @@ func TestDoWithRetry_NetworkErrorNotRetriedByDefault(t *testing.T) {
 	)
 	require.Error(t, err)
 	require.Equal(t, 1, calls)
+}
+
+func TestDoWithRetry_BackoffShiftIsClampedForHugeMaxAttempts(t *testing.T) {
+	// gosec G115 (issue #26121): the old expression converted
+	// attempt-1 through uint after shifting int64(1), which the pinned
+	// nightly gosec flags as an integer-overflow conversion. Worse, the
+	// naive shift overflows int64 negative once attempt-1 reaches ~44
+	// for a 1ms base, and a negative duration escapes DoWithRetry's
+	// MaxDelay cap (negative < MaxDelay), leaking a garbage backoff
+	// through OnRetry. The shift is now clamped and saturated by
+	// shiftBackoff, so every computed backoff stays positive and the
+	// MaxDelay cap still bounds it.
+	var backoffs []time.Duration
+	_, err := DoWithRetry(context.Background(),
+		RetryConfig{
+			MaxAttempts: 100,
+			BaseDelay:   time.Millisecond,
+			MaxDelay:    2 * time.Millisecond,
+			OnRetry: func(attempt int, backoff time.Duration) {
+				backoffs = append(backoffs, backoff)
+			},
+		},
+		func() (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusTooManyRequests}, nil
+		},
+		alwaysRetryableClassifier(),
+	)
+	require.Error(t, err)
+	require.NotEmpty(t, backoffs)
+	// The unshifted first retry is exactly BaseDelay.
+	require.Equal(t, time.Millisecond, backoffs[0], "first retry backoff should be BaseDelay, got %v", backoffs[0])
+	// The second retry is BaseDelay<<1; from the third on, MaxDelay caps.
+	for i, b := range backoffs {
+		require.Positive(t, int64(b), "backoff %d must stay positive, got %v (an overflowed shift reads negative)", i, b)
+		require.LessOrEqual(t, b, 2*time.Millisecond, "backoff %d must stay capped by MaxDelay, got %v", i, b)
+	}
+	// All 99 retries ran their OnRetry (MaxAttempts 100, first attempt
+	// is not a retry).
+	require.Len(t, backoffs, 99)
+}
+
+func TestShiftBackoffSaturatesInsteadOfWrapping(t *testing.T) {
+	// A base large enough that even the clamped shift would carry a bit
+	// past int64's sign: shiftBackoff must saturate at math.MaxInt64
+	// rather than wrap negative (a negative duration escapes the
+	// MaxDelay cap in DoWithRetry).
+	base := 100 * time.Second // 37 bits; maxBackoffShift 29 >= 64-37
+	got := shiftBackoff(base, 50)
+	require.Equal(t, time.Duration(math.MaxInt64), got, "oversized shift must saturate at MaxInt64, got %v", got)
+
+	// Small bases use the clamped shift directly.
+	require.Equal(t, time.Millisecond, shiftBackoff(time.Millisecond, 0))
+	require.Equal(t, 2*time.Millisecond, shiftBackoff(time.Millisecond, 1))
+	require.Equal(t, time.Millisecond<<maxBackoffShift, shiftBackoff(time.Millisecond, 99))
+
+	// Non-positive bases pass through untouched.
+	require.Zero(t, shiftBackoff(0, 7))
+	require.Equal(t, -time.Second, shiftBackoff(-time.Second, 7))
 }

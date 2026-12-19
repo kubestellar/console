@@ -2,6 +2,8 @@ package httputil
 
 import (
 	"context"
+	"math"
+	"math/bits"
 	"net/http"
 	"strconv"
 	"strings"
@@ -40,6 +42,43 @@ type RetryConfig struct {
 	OnRetry func(attempt int, backoff time.Duration)
 }
 
+// maxBackoffShift caps the exponential-backoff shift amount so a huge
+// MaxAttempts cannot overflow the backoff computation (gosec G115): the
+// shift is clamped before the uint conversion. The bound leaves headroom
+// under int64's 63 usable bits for any sane BaseDelay (a BaseDelay of up
+// to ~9.2s of nanoseconds occupies 34 bits, leaving 29 for the shift),
+// and DoWithRetry's MaxDelay cap still bounds every positive result; a
+// saturating helper below handles the (absurd-config) case where even
+// this bound would overflow the multiply.
+const maxBackoffShift = 29
+
+// shiftBackoff returns base scaled by 2^shift, saturating at
+// math.MaxInt64 instead of wrapping negative when the shift would
+// overflow an int64-based Duration. A negative result would silently
+// escape the MaxDelay cap in DoWithRetry (negative < MaxDelay), so the
+// saturation keeps the "huge MaxAttempts" configuration bounded: the
+// backoff grows to the largest representable duration and the cap (or
+// the context's cancellation, which time.After honors immediately on a
+// long wait) still applies. The shift is additionally clamped by
+// maxBackoffShift before the conversion, removing the int -> uint
+// conversion gosec's G115 flags (issue #26121).
+func shiftBackoff(base time.Duration, shift int) time.Duration {
+	s := min(shift, maxBackoffShift)
+	if s <= 0 {
+		return base
+	}
+	if base <= 0 {
+		return base
+	}
+	// bits.LeadingZeros64 counts the leading zero bits of base's
+	// uint64 representation: the largest shift that cannot carry a
+	// bit past bit 63.
+	if uint(s) >= uint(bits.LeadingZeros64(uint64(base))) {
+		return time.Duration(math.MaxInt64)
+	}
+	return base << uint(s)
+}
+
 // DoWithRetry calls do up to cfg.MaxAttempts times. After each call,
 // classify inspects the (resp, err) pair and decides whether to retry.
 // classify must drain/close resp.Body itself before returning Retry: true,
@@ -68,7 +107,7 @@ func DoWithRetry(ctx context.Context, cfg RetryConfig, do func() (*http.Response
 			break
 		}
 
-		backoff := cfg.BaseDelay * time.Duration(int64(1)<<uint(attempt-1))
+		backoff := shiftBackoff(cfg.BaseDelay, attempt-1)
 		if cfg.RespectRetryAfter && resp != nil {
 			if ra := resp.Header.Get("Retry-After"); ra != "" {
 				if secs, parseErr := strconv.Atoi(strings.TrimSpace(ra)); parseErr == nil && secs > 0 {
