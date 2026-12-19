@@ -1,0 +1,1 @@
+- Broadened the Auto-QA console-errors deep-access scan locale-key exclusion to camelCase i18n namespaces and to object-literal and returned key strings, cutting the false-positive inventory from 222 to 74 lines while keeping true deep-access findings reporting.

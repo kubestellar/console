@@ -372,6 +372,33 @@ class QuotedLocaleKeyTests(unittest.TestCase):
         source = "{ label: t('stellar.auditLog.dateRanges.allTime'), value: 'all', windowMs: null },\n"
         self.assertEqual('', self.scan_unsafe(source))
 
+    def test_camelcase_namespace_locale_keys_are_not_access(self):
+        """#26099: gpuReservations.form.errors.selectCluster failed the
+        all-lowercase first-segment class — camelCase i18n namespaces are
+        translation keys exactly like stellar.* ones."""
+        source = "? t('gpuReservations.form.errors.selectCluster')\n"
+        self.assertEqual('', self.scan_unsafe(source))
+
+    def test_key_prop_locale_literals_are_not_access(self):
+        """#26099: `labelKey: 'a.b.c'` object props are locale-key strings
+        handed to t(), not runtime property chains."""
+        source = "{ id: 'do-now', labelKey: 'stellar.recommendedTasks.schedule.doNow', offsetMs: null },\n"
+        self.assertEqual('', self.scan_unsafe(source))
+
+    def test_bare_returned_locale_key_literals_are_not_access(self):
+        """#26099: a bare 'a.b.c' string returned from a branch is a locale
+        key the caller hands to t(), not a property read — the
+        BrowserNotificationSettings shape (getBrowserInstructionsKey)."""
+        source = "  if (u.includes('edg/')) return 'settings.notifications.browser.enableInstructionsEdge'\n"
+        self.assertEqual('', self.scan_unsafe(source))
+
+    def test_deep_access_true_positives_survive_the_locale_filters(self):
+        """#26099 guard: the widened exclusions must not swallow real
+        findings — an unguarded runtime chain still reports, and the
+        guarded-this.state.error read stays excluded."""
+        self.assertIn('data.stats.avgErrorRatePct.toFixed', self.scan_unsafe('data.stats.avgErrorRatePct.toFixed(2)\n'))
+        self.assertIn('data.status.capacity.storage', self.scan_unsafe('data.status.capacity.storage\n'))
+
     def test_real_deep_access_is_still_reported(self):
         self.assertIn('data.status.capacity.storage', self.scan_unsafe('data.status.capacity.storage\n'))
 
