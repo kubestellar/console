@@ -25,6 +25,14 @@ export function toDateInputValue(value: string | undefined | null): string {
   return value.split('T')[0]
 }
 
+/** Today's date as `YYYY-MM-DD` in the user's time zone. */
+export function todayDateInputValue(): string {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}
+
 /**
  * Convert a `<input type="date">` value (`YYYY-MM-DD`) to an RFC 3339
  * timestamp representing local midnight with an explicit timezone offset.
@@ -33,7 +41,8 @@ export function toRFC3339StartDate(value: string): string {
   if (!value) return ''
   if (value.includes('T')) return value
 
-  const offsetMinutesWestOfUTC = new Date().getTimezoneOffset()
+  // The offset of the chosen date, which daylight saving time can make different from today's
+  const offsetMinutesWestOfUTC = new Date(`${value}T00:00:00`).getTimezoneOffset()
   const totalOffsetMinutes = -offsetMinutesWestOfUTC
   const offsetSign = totalOffsetMinutes >= 0 ? '+' : '-'
   const absoluteOffsetMinutes = Math.abs(totalOffsetMinutes)

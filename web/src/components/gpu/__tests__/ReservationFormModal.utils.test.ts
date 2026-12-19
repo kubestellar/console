@@ -68,7 +68,7 @@ describe('toRFC3339StartDate', () => {
     // toRFC3339StartDate flips the sign of getTimezoneOffset() (minutes-west-of-UTC → offset-east-of-UTC).
     // Adding 0 normalizes a possible -0 (e.g. in UTC, where the offset is zero) to +0 so the
     // comparison doesn't fail due to Object.is distinguishing -0 from 0.
-    expect(signedMinutes + 0).toBe(-new Date().getTimezoneOffset() + 0)
+    expect(signedMinutes + 0).toBe(-new Date('2026-05-01T00:00:00').getTimezoneOffset() + 0)
   })
 
   it('zero-pads single-digit hour and minute components of the offset', () => {

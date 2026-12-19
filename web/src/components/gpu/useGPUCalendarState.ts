@@ -1,6 +1,19 @@
 import { useState, useCallback, useMemo } from 'react'
 import type { GPUReservation } from '../../hooks/useGPUReservations'
+import { MS_PER_HOUR } from '../../lib/constants/time'
 import type { CalendarBar } from './GPUCalendarTab'
+import { DEFAULT_RESERVATION_DURATION_HOURS } from './ReservationFormModal.utils'
+
+/** The first and last day that a reservation covers, as the start and end of those days. */
+function getReservedDays(r: GPUReservation): { start: Date; end: Date } {
+  const start = new Date(r.start_date)
+  const durationHours = r.duration_hours || DEFAULT_RESERVATION_DURATION_HOURS
+  // One millisecond less, so that a reservation ending at midnight does not cover the next day
+  const end = new Date(start.getTime() + durationHours * MS_PER_HOUR - 1)
+  start.setHours(0, 0, 0, 0)
+  end.setHours(23, 59, 59, 999)
+  return { start, end }
+}
 
 export function useGPUCalendarState(filteredReservations: GPUReservation[]) {
   const [currentMonth, setCurrentMonth] = useState(new Date())
@@ -20,17 +33,7 @@ export function useGPUCalendarState(filteredReservations: GPUReservation[]) {
   // Get the start/end day index (0-based from month start) for a reservation within the visible month.
   const getReservationDayRange = useCallback((r: GPUReservation) => {
     if (!r.start_date) return null
-    const MS_PER_HOUR = 3_600_000
-    const DEFAULT_DURATION_HOURS = 24
-
-    const originalStart = new Date(r.start_date)
-    const durationHours = r.duration_hours || DEFAULT_DURATION_HOURS
-    const exactEnd = new Date(originalStart.getTime() + durationHours * MS_PER_HOUR)
-
-    const start = new Date(originalStart)
-    start.setHours(0, 0, 0, 0)
-    const end = new Date(exactEnd)
-    end.setHours(23, 59, 59, 999)
+    const { start, end } = getReservedDays(r)
 
     const monthStart = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1)
     monthStart.setHours(0, 0, 0, 0)
@@ -115,20 +118,12 @@ export function useGPUCalendarState(filteredReservations: GPUReservation[]) {
   }, [filteredReservations, startingDay, daysInMonth, getReservationDayRange])
 
   const getGPUCountForDay = (day: number) => {
-    const MS_PER_HOUR = 3_600_000
-    const DEFAULT_DURATION_HOURS = 24
     const date = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), day)
     date.setHours(0, 0, 0, 0)
     let total = 0
     for (const r of filteredReservations) {
       if (!r.start_date) continue
-      const originalStart = new Date(r.start_date)
-      const durationHours = r.duration_hours || DEFAULT_DURATION_HOURS
-      const exactEnd = new Date(originalStart.getTime() + durationHours * MS_PER_HOUR)
-      const start = new Date(originalStart)
-      start.setHours(0, 0, 0, 0)
-      const end = new Date(exactEnd)
-      end.setHours(23, 59, 59, 999)
+      const { start, end } = getReservedDays(r)
       if (date >= start && date <= end) {
         total += r.gpu_count
       }

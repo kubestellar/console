@@ -1,0 +1,1 @@
+- GPU reservations: a reservation that ends at midnight, such as a one-day one, no longer also covers the next day in the calendar. New reservations start on the local day instead of the UTC day, and the saved start uses the time-zone offset of the chosen date.
