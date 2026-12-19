@@ -1,1 +1,0 @@
-- Documented the Deployment Issues dashboard card, including its client-side derivation from the deployments hook, reason-icon mapping and per-row AI actions.

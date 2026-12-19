@@ -1,1 +1,0 @@
-- The Auto-QA console-errors scan no longer files MSW mock handlers, spec files, `*Refetch()` callbacks, `useCache` fetchers, or multi-line try/catch blocks as unhandled, and no longer reads i18n key strings and three.js animation refs as unsafe property access (#26092).

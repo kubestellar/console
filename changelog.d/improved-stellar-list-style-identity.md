@@ -1,1 +1,0 @@
-- Hoisted the fully-static inline style objects in the stellar watch list, chat panel and batch-monitor event rows to module-scope constants, so list re-renders stop reallocating every row style (the Auto-QA efficiency scan re-render finding).
