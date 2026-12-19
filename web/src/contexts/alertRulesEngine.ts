@@ -111,7 +111,8 @@ export function applyMutations(prev: Alert[], mutations: AlertMutation[], rules:
         result[i].ruleId === mutation.ruleId &&
         result[i].status === 'firing' &&
         result[i].cluster === mutation.cluster &&
-        (!mutation.resource || result[i].resource === mutation.resource)
+        (!mutation.resource || result[i].resource === mutation.resource) &&
+        (!mutation.namespace || result[i].namespace === mutation.namespace)
       ) {
         result[i] = { ...result[i], status: 'resolved', resolvedAt }
       }
@@ -340,7 +341,7 @@ export function createAlertRulesEngine({
       if (alert.ruleId !== rule.id || alert.status !== 'firing') continue
       const key = alertDedupKey(alert.ruleId, rule.condition.type, alert.cluster, alert.resource, alert.namespace)
       if (!stillFiringKeys.has(key) && mutationAccRef.current) {
-        mutationAccRef.current.mutations.push({ type: 'resolve', ruleId: rule.id, cluster: alert.cluster, resource: alert.resource })
+        mutationAccRef.current.mutations.push({ type: 'resolve', ruleId: rule.id, cluster: alert.cluster, resource: alert.resource, namespace: alert.namespace })
       }
     }
   }
@@ -583,8 +584,21 @@ export function createAlertRulesEngine({
         evaluators[rule.condition.type]?.(rule)
       }
       const currentClusterNames = new Set((clustersRef.current || []).map(cluster => cluster.name))
+      const enabledRules = new Map((rulesRef.current || []).filter(rule => rule.enabled).map(rule => [rule.id, rule]))
       for (const alert of (alertsRef.current || [])) {
-        if (alert.status === 'firing' && alert.cluster && currentClusterNames.size > 0 && !currentClusterNames.has(alert.cluster)) {
+        if (alert.status !== 'firing') continue
+        // Nothing evaluates this alert any more when its rule is gone, disabled or limited to other clusters
+        const rule = enabledRules.get(alert.ruleId)
+        if (!rule) {
+          queueAutoResolve(alert.ruleId, undefined, true)
+          continue
+        }
+        const ruleClusters = rule.condition.clusters || []
+        if (alert.cluster && ruleClusters.length > 0 && !ruleClusters.includes(alert.cluster)) {
+          queueAutoResolve(alert.ruleId, alert.cluster)
+          continue
+        }
+        if (alert.cluster && currentClusterNames.size > 0 && !currentClusterNames.has(alert.cluster)) {
           queueAutoResolve(alert.ruleId, alert.cluster)
         }
       }

@@ -26,6 +26,7 @@ export interface ResolveMutation {
   cluster?: string
   /** When set, narrow the match to a specific resource (e.g., pod name) */
   resource?: string
+  namespace?: string
   /** When set, match any alert for this rule regardless of cluster */
   matchAny?: boolean
 }

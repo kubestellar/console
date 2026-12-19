@@ -1,0 +1,1 @@
+- Alerts: firing alerts are now resolved when their rule is disabled, deleted or limited to other clusters, where they stayed active before. A recovered pod no longer resolves the alert of a pod with the same name in another namespace.
