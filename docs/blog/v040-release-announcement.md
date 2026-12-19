@@ -146,6 +146,16 @@ contributor-onboarding items remain open. The GitOps integration milestone
 (Flux + Argo CD observability parity) is scoped for later in the roadmap, with
 its RFC in `docs/plans/GITOPS-INTEGRATION-RFC.md`.
 
+> **Postscript (December 18, 2026):** the GitOps integration milestone's
+> implementation tracks have since landed — Flux Source coverage and the
+> GitOps dashboard preset (#25340), the declarative `ConsoleConfiguration`
+> surface (#25370/#25989/#25990), and the Mission Control workflows: Flux
+> deep links, guided missions on degraded rows, and ApplicationSet
+> grouped-rollout views (#25988/#25992/#25998). The operator walkthrough is
+> `docs/integrations/gitops-workflows.md`. What remains is the RFC's Phase 4
+> GA hardening (#26059): end-user docs, adoption reporting and release
+> messaging — this note is its first piece.
+
 Stating the gap plainly is part of the announcement: the version number marks
 the feature work, and the community and measurement work continues.
 

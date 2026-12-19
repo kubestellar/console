@@ -217,6 +217,16 @@ The in-product adoption ask: after 3 days with kc-agent connected, self-hosted u
 | Most popular missions (top 5) | Last 30 days | _TBD_ | `ksc_mission_started` by `mission_type` |
 | Mission errors | Last 30 days | _TBD_ | `ksc_mission_error` (by `error_code`) |
 
+### GitOps Guided Missions
+
+GitOps RFC Track 3's guided-mission launchers (#25992): every degraded Flux or Argo CD row offers a read-only troubleshoot mission. These rows measure whether operators use them — the milestone's Phase 4 exit criterion "maintainers have metrics showing real usage".
+
+| Metric | Period | Value | GA4 event |
+|--------|--------|-------|-----------|
+| GitOps missions launched | Last 30 days | _TBD_ | `ksc_gitops_mission_launched` |
+| By failure family | Last 30 days | _TBD_ | `ksc_gitops_mission_launched` by `failure_family` |
+| By controller kind | Last 30 days | _TBD_ | `ksc_gitops_mission_launched` by `controller_kind` |
+
 ### Knowledge Base Engagement
 
 Fixers imported from [console-kb](https://github.com/kubestellar/console-kb) and the fixer browser. These events measure the KB adoption flywheel directly: how many users find and import proven fixes instead of re-prompting.
