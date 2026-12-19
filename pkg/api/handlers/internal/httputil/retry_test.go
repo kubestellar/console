@@ -229,10 +229,14 @@ func TestDoWithRetry_BackoffShiftIsClampedForHugeMaxAttempts(t *testing.T) {
 	)
 	require.Error(t, err)
 	require.NotEmpty(t, backoffs)
+	// The unclamped first retry (shift 0) is exactly BaseDelay.
+	require.Equal(t, time.Millisecond, backoffs[0], "first retry backoff should be BaseDelay, got %v", backoffs[0])
 	for _, b := range backoffs {
 		// MaxDelay caps every backoff; an overflowed shift would produce
-		// a negative duration that escapes the cap (negative < MaxDelay).
-		require.Equal(t, 2*time.Millisecond, b, "clamped shift must stay capped by MaxDelay, got %v", b)
+		// a negative or zero duration that escapes the cap (negative <
+		// MaxDelay passes the cap check in DoWithRetry).
+		require.Positive(t, int64(b), "backoff must stay positive, got %v (an overflowed shift reads negative)", b)
+		require.LessOrEqual(t, b, 2*time.Millisecond, "clamped shift must stay capped by MaxDelay, got %v", b)
 	}
 	// The clamp itself: attempt-1 beyond maxBackoffShift saturates instead
 	// of converting a value that does not fit the shift range.
