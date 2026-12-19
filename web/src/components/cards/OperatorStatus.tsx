@@ -270,6 +270,9 @@ function OperatorStatusInternal({ config: _config }: OperatorStatusProps) {
 
           {/* Operators list */}
           <div ref={containerRef} className="flex-1 space-y-2 overflow-y-auto" style={containerStyle} role="group" aria-label="Operators">
+            {operators.length === 0 && (
+              <p className="py-6 text-center text-sm text-muted-foreground">{t('operatorStatus.noMatchingOperators')}</p>
+            )}
             {operators.map((op, idx) => {
               const StatusIcon = getStatusIcon(op.status)
               const color = getStatusColor(op.status)

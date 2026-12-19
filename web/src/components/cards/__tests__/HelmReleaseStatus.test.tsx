@@ -44,9 +44,10 @@ vi.mock('../CardDataContext', () => ({
   useCardLoadingState: vi.fn(() => ({ showSkeleton: false, showEmptyState: false })),
 }))
 
+let mockFiltersHideEverything = false
 vi.mock('../../../lib/cards/cardHooks', () => ({
   useCardData: (items: unknown[], _opts: unknown) => ({
-    items,
+    items: mockFiltersHideEverything ? [] : items,
     allFilteredItems: items,
     totalItems: (items as unknown[]).length,
     currentPage: 1,
@@ -109,6 +110,7 @@ vi.mock('../../ui/ClusterBadge', () => ({
 describe('HelmReleaseStatus', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
+    mockFiltersHideEverything = false
     const { useCardLoadingState } = await import('../CardDataContext')
     vi.mocked(useCardLoadingState).mockReturnValue({ showSkeleton: false, showEmptyState: false } as never)
   })
@@ -146,6 +148,17 @@ describe('HelmReleaseStatus', () => {
   })
 
   describe('Release list', () => {
+    it('says so when the filters hide every release', async () => {
+      const { useCachedHelmReleases } = await import('../../../hooks/useCachedData')
+      vi.mocked(useCachedHelmReleases).mockReturnValue({
+        releases: [makeRelease()],
+        isLoading: false, isRefreshing: false, isFailed: false, consecutiveFailures: 0, isDemoFallback: false,
+      } as never)
+      mockFiltersHideEverything = true
+      render(<HelmReleaseStatus />)
+      expect(screen.getByText('helmReleaseStatus.noMatchingReleases')).toBeTruthy()
+    })
+
     it('renders release name', async () => {
       const { useCachedHelmReleases } = await import('../../../hooks/useCachedData')
       vi.mocked(useCachedHelmReleases).mockReturnValue({

@@ -72,6 +72,7 @@ Status comparator orders: `available` (0) → `loading` (1) → `unreachable` (2
 
 - **Loading**: centered spinner (`<div className="spinner w-8 h-8" />`) when `isLoadingHook && allClusters.length === 0` (only on initial mount before any cluster data arrives).
 - **Empty/Error**: `CardEmptyState` with `AlertTriangle` icon (red), message `t('common.fetchFailed', 'Failed to fetch upgrade status')`, and a ghost Retry button that calls `refetch()`. Triggered by `showEmptyState` from `useCardLoadingState` when no data and not loading.
+- **No match**: "No clusters match the current filter" when the search or cluster filter hides every cluster.
 - **Populated**: list of cluster rows via `UpgradeClusterRow`. A yellow `StatusBadge` in the header shows "`N` upgrades available" when any cluster has `status === 'available'`.
 - **Demo and refresh**: `useCardLoadingState` reports demo state when `isDemoMode && !isLoadingHook`. Refresh indicator handled by the card wrapper framework.
 - **Mission confirmation dialog**: `ConfirmMissionPromptDialog` appears when `pendingUpgrade` is set. Shows editable upgrade prompt with cluster name, current/target versions. Cancel dismisses; Confirm launches `useMissions().startMission({ type: 'upgrade', ... })` with a synchronous double-click guard (`startingMissionRef`).

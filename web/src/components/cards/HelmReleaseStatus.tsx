@@ -309,6 +309,9 @@ export function HelmReleaseStatus({ config }: HelmReleaseStatusProps) {
 
           {/* Releases list */}
           <div ref={containerRef} className="flex-1 space-y-1.5 overflow-y-auto" style={containerStyle}>
+            {releases.length === 0 && (
+              <p className="py-6 text-center text-sm text-muted-foreground">{t('helmReleaseStatus.noMatchingReleases')}</p>
+            )}
             {releases.map((release, idx) => {
               const StatusIcon = getStatusIcon(release.status)
               const color = getStatusColor(release.status)
