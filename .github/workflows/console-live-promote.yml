@@ -480,6 +480,19 @@ jobs:
         # SelfSubjectAccessReview, which any authenticated identity may do
         # for itself - the same idiom the groundtruth RBAC pre-flight
         # below this step already uses.
+        #
+        # The check asks the admission guard's actual question, not just
+        # the patch verb (#26147, tracker #26149): on the first scheduled
+        # run carrying the original single-question form (50486883293,
+        # 2026-12-19) the predicate passed and the upgrade was refused
+        # eight seconds later with the 29-rule escalation refusal, because
+        # the RBAC admission guard for rbac.authorization.k8s.io objects
+        # requires the actor to hold every rule in the resulting object,
+        # not the patch verb alone. The sweep below renders the
+        # ClusterRole the release will apply (the deploy step's rbac:
+        # values) and SelfSubjectAccessReviews each (verb, resource)
+        # pair, so a missing grant fails fast with the missing list -
+        # the refusal's own rule list - instead of redding mid-deploy.
         id: deployer_rbac_preflight
         if: env.PROMOTE_PRODUCTION == 'true' && steps.live-state.outputs.skip != 'true'
         env:
@@ -488,12 +501,68 @@ jobs:
         run: |
           set -euo pipefail
           target="clusterrole.rbac.authorization.k8s.io/${LIVE_DEPLOYMENT:-kc-live-kubestellar-console}"
-          if ! kubectl auth can-i patch "$target" >/dev/null 2>&1; then
+          # The verb the #26085 original check asked about (patch), kept
+          # as the fast path's parameter so the single-question SSAR and
+          # the sweep below read as one predicate story.
+          PREFLIGHT_PATCH_VERB="patch"
+          # Necessary-but-not-sufficient fast path (the #26085 original
+          # check): no patch verb means certain refusal. The fast path
+          # keeps the original single-question SSAR; the sweep below it
+          # carries the sufficient predicate.
+          if ! kubectl auth can-i "$PREFLIGHT_PATCH_VERB" "$target" >/dev/null 2>&1; then
             identity="$(kubectl config view --minify -o jsonpath='{.contexts[0].context.user}' 2>/dev/null || echo unknown)"
             echo "::error::Deploy kubeconfig identity (${identity}) cannot patch ${target}: RBAC escalation refusal will fail the live helm upgrade (issue #26085). Grant the deployer SA every permission the chart ClusterRole grants on the live cluster."
             exit 1
           fi
-          echo "Deployer can patch ${target}; escalation check passed."
+          # Sufficient check (#26147): the admission guard requires the
+          # actor to hold every rule in the resulting ClusterRole. Render
+          # it with the deploy step's rbac: values and SelfSubjectAccessReview
+          # each (verb, apiGroup, resource) pair the chart grants.
+          render_dir="$(mktemp -d)"
+          cat > "$render_dir/preflight-values.yaml" <<'YAML'
+          rbac:
+            resourceQuotasReadOnly: true
+            namespaceCreationEnabled: false
+          YAML
+          helm template "$LIVE_RELEASE" ./deploy/helm/kubestellar-console \
+            --namespace "$LIVE_NAMESPACE" \
+            -f "$render_dir/preflight-values.yaml" \
+            > "$render_dir/rendered.yaml"
+          # PyYAML is on the runner toolcache (main-broken.yml's resolver
+          # jobs rely on the same check); the pinned fallback follows the
+          # repo's own convention for the dependency.
+          python3 -c 'import yaml' 2>/dev/null \
+            || python3 -m pip install --quiet --user --require-hashes -r .github/requirements-main-broken.txt
+          rendered_pairs="$(python3 - "$render_dir/rendered.yaml" <<'PYEOF'
+          import sys, yaml
+          docs = [d for d in yaml.safe_load_all(open(sys.argv[1]))
+                  if d and d.get("kind") == "ClusterRole"]
+          rules = [r for d in docs for r in d.get("rules", [])]
+          print("\n".join(
+              f"{verb}\t{(r.get('apiGroups') or [''])[0]}\t{res}"
+              for r in rules for res in r.get("resources", [])
+              for verb in r.get("verbs", [])), end="")
+          PYEOF
+          )"
+          rm -rf "$render_dir"
+          missing_pairs=""
+          while IFS=$'\t' read -r verb api_group resource; do
+            [ -n "$verb" ] || continue
+            fq_resource="${resource}.${api_group}"
+            if ! kubectl auth can-i "$verb" "$fq_resource" >/dev/null 2>&1; then
+              missing_pairs="${missing_pairs}${verb} ${fq_resource}\n"
+            fi
+          done <<EOF_SWEEP
+          $rendered_pairs
+          EOF_SWEEP
+          if [ -n "$missing_pairs" ]; then
+            identity="$(kubectl config view --minify -o jsonpath='{.contexts[0].context.user}' 2>/dev/null || echo unknown)"
+            echo "::error::Deploy kubeconfig identity (${identity}) holds the patch verb on ${target} but NOT every rule the chart's ClusterRole grants; the RBAC escalation guard will refuse the upgrade (run 50486883293 shape, #26147). Missing permissions:"
+            printf '%b' "$missing_pairs"
+            echo "Grant the deployer SA every permission the chart ClusterRole grants on the live cluster (issue #26085 Option A)."
+            exit 1
+          fi
+          echo "Deployer holds the patch verb and every rendered ClusterRole rule; escalation check passed."
 
       - name: Deploy candidate to console-live
         id: deploy_live
