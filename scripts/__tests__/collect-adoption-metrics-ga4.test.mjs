@@ -484,7 +484,7 @@ test('applyGa4Snapshot writes every GA4-defined field', () => {
   assert.ok(text.includes('| Nudge conversion rate (%) | Last 30 days | 7.5% |'))
   assert.ok(text.includes('| Most popular missions (top 5) | Last 30 days | install-cncf (120) |'))
   assert.ok(text.includes('| GitOps missions launched | Last 30 days | 42 |'))
-  assert.ok(text.includes('| By failure family | Last 30 days | blocked-reconciliation (25) |'))
+  assert.ok(text.includes('| By failure family | Last 30 days | blocked-reconciliation (25), dependency-failure (17) |'))
 })
 
 test('applyGa4Snapshot leaves every owner-only _TBD_ untouched', () => {
