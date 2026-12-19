@@ -333,6 +333,68 @@ test('classifies live PVC migration failures as production rollout even with can
   ].join('\n')), 'deployment-rollout')
 })
 
+// The deployer RBAC escalation pre-flight (#26085) fails before any Helm
+// command runs, so its log carries none of the upgrade/timeout symptom words
+// the rollout arms above key on: one ::error:: line saying "RBAC escalation
+// refusal will fail the live helm upgrade". Without the dedicated arm it fell
+// through to the canary-setup fallback, whose different title and signature
+// filed a NEW "private canary setup failed" tracker instead of appending to
+// the existing deployment-rollout tracker (#21087) - splitting the
+// recurrence history of one owner-parked cause across two issues (#26108).
+// These use the same fallback-failure-object shape the workflow builds when
+// no results.json artifacts exist (the deploy step never ran).
+test('classifies the deployer RBAC escalation pre-flight failure as production rollout', () => {
+  const logText = [
+    '2026-12-19T12:25:30.0000000Z ##[group]Run set -euo pipefail',
+    '2026-12-19T12:25:30.0000000Z target=clusterrole.rbac.authorization.k8s.io/kc-live-kubestellar-console',
+    '2026-12-19T12:25:31.0000000Z ##[error]Deploy kubeconfig identity (system:serviceaccount:kubestellar-console-live:console-live-deployer) cannot patch clusterrole.rbac.authorization.k8s.io/kc-live-kubestellar-console: RBAC escalation refusal will fail the live helm upgrade (issue #26085). Grant the deployer SA every permission the chart ClusterRole grants on the live cluster.',
+    '2026-12-19T12:25:31.0000000Z ##[error]Process completed with exit code 1.',
+  ].join('\n')
+  assert.equal(_test.classifyFailure({
+    failures: [{
+      sourceFile: 'workflow logs',
+      specPath: 'not parsed',
+      title: 'Console Live Promote failed',
+      project: 'not parsed',
+      status: 'failed',
+      retry: 0,
+      // logExcerpt filters the ::error:: line itself (isSensitiveLogLine
+      // drops any line containing "kubeconfig"), so the fallback failure
+      // object's error carries only the bare exit-code line. The logText is
+      // what must carry the classification.
+      error: '2026-12-19T12:25:31.0000000Z ##[error]Process completed with exit code 1.',
+      attachments: [],
+    }],
+    evidenceItems: [],
+    liveUiFailures: {
+      forbiddenMatches: [], warningBadges: [], textCollisions: [],
+      unexpectedNetworkResponses: [], unexpectedRequestFailures: [],
+      dashboardMismatches: [], routeFailures: [], apiUiMismatches: [],
+      interactiveFailures: [], fixtureMismatches: [],
+      browserMatrixFailures: [], networkClassifications: [],
+    },
+    logText,
+  }), 'deployment-rollout')
+})
+
+test('classifies the deployer RBAC escalation pre-flight failure from log text alone', () => {
+  assert.equal(classify({}, [
+    '2026-12-19T12:25:31.0000000Z ##[error]Deploy kubeconfig identity (deployer) cannot patch clusterrole.rbac.authorization.k8s.io/kc-live-kubestellar-console: RBAC escalation refusal will fail the live helm upgrade (issue #26085). Grant the deployer SA every permission the chart ClusterRole grants on the live cluster.',
+    '2026-12-19T12:25:31.0000000Z ##[error]Process completed with exit code 1.',
+  ].join('\n')), 'deployment-rollout')
+})
+
+test('does not let the escalation pre-flight arm fire for private-canary-only logs', () => {
+  // A log that mentions the escalation phrase nowhere must keep classifying
+  // by its own content: a private canary crash loop stays canary-setup even
+  // with production env echoes present, as before.
+  assert.equal(classify({}, [
+    'Deploy candidate to private canary',
+    'Deployment kc-live-canary not ready. Available: 0/1',
+    'pod/kc-live-canary-abc123 CrashLoopBackOff',
+  ].join('\n')), 'canary-setup')
+})
+
 test('classifies signed-session /api/me 401 as auth boundary before browser layout', () => {
   assert.equal(classify({
     browserMatrixFailures: [{

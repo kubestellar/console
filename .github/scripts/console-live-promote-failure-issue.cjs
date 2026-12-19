@@ -532,14 +532,34 @@ function artifactPathsFromText(logText) {
   )
 }
 
+// The deployer RBAC escalation pre-flight step (#26085) fails before Helm
+// ever runs, so none of the upgrade/timeout symptom words appear in its log:
+// its one ::error:: line says "RBAC escalation refusal will fail the live
+// helm upgrade" and names kc-live-kubestellar-console. Without this arm the
+// pre-flight failure falls through to the canary-setup fallback, files a NEW
+// "[canary-setup] private canary setup failed" tracker instead of appending
+// to the existing deployment-rollout tracker (#21087), and splits the
+// escalation refusal's recurrence history across two issues (#26110).
+const DEPLOYER_RBAC_PREFLIGHT_PATTERN = /rbac escalation refusal will fail the live helm upgrade/i
+
 function rolloutFailureType(text) {
   const hasRolloutSymptom = (
     /crashloopbackoff|back-off restarting failed container|deployment [^\r\n]+ not ready|rollout status[^\r\n]+timed out/i.test(text)
     || /timed out waiting for the condition|context deadline exceeded|upgrade failed|installation failed/i.test(text)
     || /failed to prepare watcher runtime|read-only file system|create watcher runtime info temp file/i.test(text)
     || /minimum availability|available:\s*0\/1|pod [^\r\n]+ crashloopbackoff/i.test(text)
+    || DEPLOYER_RBAC_PREFLIGHT_PATTERN.test(text)
   )
   if (!hasRolloutSymptom) return ''
+  if (DEPLOYER_RBAC_PREFLIGHT_PATTERN.test(text)) {
+    // The pre-flight names the deployer identity and the live ClusterRole it
+    // cannot patch, which is production scope by definition (the gate runs
+    // only when PROMOTE_PRODUCTION is true), so it skips the generic
+    // production/live markers below: those match every promote log's echoed
+    // env and would also fire for a private-canary escalation, which the
+    // chart cannot produce (canary releases render no ClusterRole).
+    return 'deployment-rollout'
+  }
   if (
     /deploy candidate to console-live|production|live deployment|live_release|live_deployment|promote candidate to production/i.test(text)
     || /release ["']?kc-live["']? failed|persistentvolumeclaim\/kubestellar-console-live\/kc-live-kubestellar-console/i.test(text)
@@ -725,6 +745,11 @@ function productionBlocked(jobs) {
   const steps = jobs.flatMap((job) => job.steps || [])
   const safetyStepNames = new Set([
     'Deploy candidate to console-live',
+    // The deployer RBAC escalation pre-flight (#26085) is the first
+    // production-gated step: when it fails, the run stops before Deploy
+    // candidate ever starts, so without this entry the tracker reported
+    // `unknown` for the safety-rollback field on every pre-flight failure.
+    'Pre-flight deployer RBAC escalation check',
     'Verify live deployment and auth boundary',
     'Run production auth/session smoke',
     'Promote candidate to production',
