@@ -1,0 +1,1 @@
+- Compliance dashboards: the "Auto" switch now refreshes the data every 30 seconds on all 24 pages where it did nothing, and turns the polling off on License Compliance and Signing Status, which ignored it. A refresh keeps the current data on screen instead of replacing the page with a spinner.

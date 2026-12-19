@@ -25,6 +25,7 @@ import { RotatingTip } from '../ui/RotatingTip'
 import { RefreshIndicator } from '../ui/RefreshIndicator'
 import { useTranslation } from 'react-i18next'
 import { moveFocusByKey } from '../../lib/a11y/rovingFocus'
+import { useAutoRefresh, useFirstLoad } from './useAutoRefresh'
 
 /* ────────── status badge helpers ────────── */
 
@@ -251,7 +252,10 @@ export const ComplianceFrameworksContent = memo(function ComplianceFrameworksCon
 
   /* ────────── render ────────── */
 
-  if (fwLoading) {
+  useAutoRefresh(autoRefresh, refetch)
+  const isFirstLoad = useFirstLoad(fwLoading, fwError)
+
+  if (isFirstLoad) {
     return (
       <div className="flex items-center justify-center h-64 text-muted-foreground">
         <Loader2 className="w-6 h-6 animate-spin mr-2" />

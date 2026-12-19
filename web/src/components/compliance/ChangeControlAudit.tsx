@@ -11,6 +11,7 @@ import { DashboardHeader } from '../shared/DashboardHeader'
 import { RotatingTip } from '../ui/RotatingTip'
 import { Select } from '../ui/Select'
 import { cn } from '../../lib/cn'
+import { useAutoRefresh, useFirstLoad } from './useAutoRefresh'
 
 interface ChangeRecord {
   id: string; timestamp: string; cluster: string; namespace: string
@@ -124,7 +125,10 @@ export const ChangeControlAuditContent = memo(function ChangeControlAuditContent
     [changes, filterApproval]
   )
 
-  if (loading) return <div className="flex items-center justify-center h-64"><Loader2 className="w-8 h-8 animate-spin text-muted-foreground" /></div>
+  useAutoRefresh(autoRefresh, fetchData)
+  const isFirstLoad = useFirstLoad(loading, error)
+
+  if (isFirstLoad) return <div className="flex items-center justify-center h-64"><Loader2 className="w-8 h-8 animate-spin text-muted-foreground" /></div>
 
   if (error) return (
     <div className="flex flex-col items-center justify-center h-64 gap-3">

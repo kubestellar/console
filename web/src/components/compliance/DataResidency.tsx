@@ -13,6 +13,7 @@ import { DashboardHeader } from '../shared/DashboardHeader'
 import { RotatingTip } from '../ui/RotatingTip'
 import { Select } from '../ui/Select'
 import { cn } from '../../lib/cn'
+import { useAutoRefresh, useFirstLoad } from './useAutoRefresh'
 
 /* ─── Types ─── */
 
@@ -142,7 +143,10 @@ export const DataResidencyContent = memo(function DataResidencyContent() {
     [violations, filterSeverity]
   )
 
-  if (loading) {
+  useAutoRefresh(autoRefresh, fetchData)
+  const isFirstLoad = useFirstLoad(loading, error)
+
+  if (isFirstLoad) {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />

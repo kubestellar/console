@@ -14,6 +14,7 @@ import {
 import { authFetch } from '../../lib/api'
 import { DashboardHeader } from '../shared/DashboardHeader'
 import { RotatingTip } from '../ui/RotatingTip'
+import { useAutoRefresh, useFirstLoad } from './useAutoRefresh'
 
 /** How often to re-scan license data (ms) */
 const LICENSE_REFRESH_MS = 300_000
@@ -69,7 +70,7 @@ export default function LicenseComplianceDashboard() {
   const [error, setError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'violations' | 'inventory' | 'categories'>('violations')
   const [filterRisk, setFilterRisk] = useState<LicenseRisk | null>('denied')
-  const [autoRefresh, setAutoRefresh] = useState(false)
+  const [autoRefresh, setAutoRefresh] = useState(true)
   const mountedRef = useRef(true)
 
   const fetchData = async () => {
@@ -102,14 +103,15 @@ export default function LicenseComplianceDashboard() {
   useEffect(() => {
     mountedRef.current = true
     fetchData()
-    const id = setInterval(fetchData, LICENSE_REFRESH_MS)
     return () => {
       mountedRef.current = false
-      clearInterval(id)
     }
   }, [])
 
-  if (loading) return (
+  useAutoRefresh(autoRefresh, fetchData, LICENSE_REFRESH_MS)
+  const isFirstLoad = useFirstLoad(loading, error)
+
+  if (isFirstLoad) return (
     <div className="flex items-center justify-center h-64">
       <Loader2 className="w-8 h-8 animate-spin text-indigo-400" />
       <span className="ml-3 text-muted-foreground">{t('compliance.licenseScanningInventory')}</span>

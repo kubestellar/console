@@ -8,6 +8,7 @@ import {
 import { authFetch } from '../../lib/api'
 import { DashboardHeader } from '../shared/DashboardHeader'
 import { RotatingTip } from '../ui/RotatingTip'
+import { useAutoRefresh, useFirstLoad } from './useAutoRefresh'
 
 interface Requirement {
   id: string
@@ -112,7 +113,10 @@ export const AirGapDashboardContent = memo(function AirGapDashboardContent() {
     return requirements.filter(r => r.category === categoryFilter)
   }, [requirements, categoryFilter])
 
-  if (loading) return (
+  useAutoRefresh(autoRefresh, fetchData)
+  const isFirstLoad = useFirstLoad(loading, error)
+
+  if (isFirstLoad) return (
     <div className="flex items-center justify-center h-64">
       <Loader2 className="w-8 h-8 animate-spin text-primary" />
       <span className="ml-3 text-muted-foreground">Loading air-gap readiness…</span>

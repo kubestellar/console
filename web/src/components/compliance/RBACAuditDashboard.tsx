@@ -13,6 +13,7 @@ import { DashboardHeader } from '../shared/DashboardHeader'
 import { RotatingTip } from '../ui/RotatingTip'
 import { DashboardHealthIndicator } from '../dashboard/DashboardHealthIndicator'
 import { TechnicalAcronym } from '../shared/TechnicalAcronym'
+import { useAutoRefresh, useFirstLoad } from './useAutoRefresh'
 
 interface RBACBinding {
   id: string; name: string; kind: string; subject_kind: string
@@ -105,7 +106,10 @@ export const RBACAuditDashboardContent = memo(function RBACAuditDashboardContent
     return 'text-red-400'
   }, [summary])
 
-  if (loading) return (
+  useAutoRefresh(autoRefresh, fetchData)
+  const isFirstLoad = useFirstLoad(loading, error)
+
+  if (isFirstLoad) return (
     <div className="flex items-center justify-center h-64">
       <Loader2 className="w-8 h-8 animate-spin text-blue-400" />
       <span className="ml-3 text-muted-foreground">Loading RBAC audit data…</span>
