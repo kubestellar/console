@@ -85,7 +85,7 @@ Outcome:
 - No advancement this cycle: the Reviewer role requires Organization Membership first, and the sustained-participation criterion (3 months) lands 2027-01-15.
 - Pre-commitment: if participation holds through 2027-01-15, advance to Reviewer (OWNERS reviewers entry plus triage permissions) at the January 2027 review. Org membership nomination to start immediately via the dev mailing list.
 
-Nomination record (added 2026-12-08, issue #25317): as of 2026-12-08, no in-repo or observable artifact records the org-membership nomination having been sent - the dev mailing list is not observable from this repository, and four days after the review no tracking line existed anywhere in it. The nomination state is therefore **unrecorded**: the maintainer who owns the pre-commitment records here (one line: sent date, sender, and the response deadline) once it is sent, or notes here that it was sent before this record landed. Until a line appears, the January 2027 review must treat the nomination as not started, and the advancement path it unblocks (Reviewer at 2027-01-15) as waiting on it.
+Nomination record (added 2026-12-08, issue #25317): as of 2026-12-08, no in-repo or observable artifact records the org-membership nomination having been sent - the dev mailing list is not observable from this repository, and four days after the review no tracking line existed anywhere in it. The nomination state is therefore **unrecorded**: the maintainer who owns the pre-commitment records here (one line: sent date, sender, and the response deadline) once it is sent, or notes here that it was sent before this record landed. Until a line appears, the January 2027 review must treat the nomination as not started, and the advancement path it unblocks (Reviewer at 2027-01-15) as waiting on it. **Deadline (added 2026-12-19, issue #26133):** the record line must appear by the January 2027 review (pre-registered above), or the pre-commitment is treated as lapsed per its own terms.
 
 ### December 2026 addendum: emeritus move
 
@@ -100,6 +100,26 @@ Dormancy check (maintainers and reviewers), against public GitHub data as of 202
 Outcome:
 - All three flagged entries moved to [emeritus](#emeritus-maintainers) per the ruling, with the OWNERS, SECURITY_CONTACTS, and on-call-fallback entries removed in the same change. None had re-confirmed as a security contact at the time of the move, so each is re-added there on re-confirmation rather than by default.
 - This is the first exercise of the maintainer lifecycle's offboarding half — the outcome the CNCF incubation criteria ask projects to demonstrate — recorded here so the next review can see the lifecycle has run end to end.
+
+### January 2027 review (pre-registered)
+
+Pre-registered 2026-12-19 (issue #26133), so the monthly cadence cannot be silently skipped: the December review happened only because issue #25246/#25260 prompted it, and a cadence that runs only when prompted is a cadence that skips. This section seeds the candidates list with the cohort measured as of 2026-12-19; the review itself (the Maintainer Committee's act) re-measures at review time.
+
+Candidates considered (measured 2026-12-19, against public GitHub data; re-measure at review time):
+- **@Chaithanya123123** — 23 merged PRs since first merge #25667 (2026-12-10), spanning GPU reservation fixes, alert-rule resolution, compliance dashboard auto-refresh, and llm-d card health counting; sustained-participation criterion (3 months) lands mid-March 2027.
+- **@jay23606** — 3 merged PRs, first closed 2026-12-13.
+- **@Abhinash-Singh** — 2 merged PRs, first closed 2026-12-18.
+- **@Sarbansah07** — 2 merged PRs, first closed 2026-12-18.
+- **@hasan2733** — 2 merged PRs, first closed 2026-12-17.
+- **@Saifjafri212213** — 2 merged PRs, first closed 2026-12-08.
+- **@Dgprogramas** — 1 merged PR, first closed 2026-12-17.
+- **@tony-nyagah** — 1 merged PR, first closed 2026-12-18.
+
+December pre-commitment carried forward:
+- [ ] Participation through 2027-01-15: @Karibhou's last activity in the kubestellar org was 2026-12-10 (kubestellar-mcp CI work; last console activity 2026-12-04) as of 2026-12-19 — re-measure at review time.
+- [ ] Org-membership nomination recorded: still unrecorded (see the nomination record above). **Deadline:** the nomination record line must appear by this January 2027 review, or the pre-commitment is treated as lapsed per its own terms and the advancement question returns to a fresh review.
+
+Dormancy check (maintainers and reviewers): to run at review time against public GitHub data as of the review date.
 
 ## Emeritus maintainers
 
