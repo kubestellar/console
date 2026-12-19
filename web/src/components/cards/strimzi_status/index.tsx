@@ -31,11 +31,11 @@ import { Skeleton, SkeletonList, SkeletonStats } from '../../ui/Skeleton'
 import { useCachedStrimzi } from '../../../hooks/useCachedStrimzi'
 import { useReportCardDataState } from '../CardDataContext'
 import type {
-import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
   ClusterHealth,
   StrimziConsumerGroup,
   StrimziKafkaCluster,
 } from './demoData'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 // ---------------------------------------------------------------------------
 // Named constants (no magic numbers)
