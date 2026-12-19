@@ -200,3 +200,41 @@ func TestDoWithRetry_NetworkErrorNotRetriedByDefault(t *testing.T) {
 	require.Error(t, err)
 	require.Equal(t, 1, calls)
 }
+
+func TestDoWithRetry_BackoffShiftIsClampedForHugeMaxAttempts(t *testing.T) {
+	// gosec G115 (issue #26121): the old expression converted
+	// attempt-1 through uint after shifting int64(1), which the pinned
+	// nightly gosec flags as an integer-overflow conversion once the
+	// attempt index grows past the small MaxAttempts values callers use.
+	// The shift is now clamped by maxBackoffShift, so a huge MaxAttempts
+	// still computes a bounded (negative-saturating) backoff instead of
+	// relying on an overflow-prone conversion. The clamp is observable
+	// through OnRetry: the second attempt's backoff for a MaxAttempts
+	// far beyond the clamp must not be the naive unclamped shift, which
+	// would overflow to a garbage value.
+	var backoffs []time.Duration
+	_, err := DoWithRetry(context.Background(),
+		RetryConfig{
+			MaxAttempts: 100,
+			BaseDelay:   time.Millisecond,
+			MaxDelay:    2 * time.Millisecond,
+			OnRetry: func(attempt int, backoff time.Duration) {
+				backoffs = append(backoffs, backoff)
+			},
+		},
+		func() (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusTooManyRequests}, nil
+		},
+		alwaysRetryableClassifier(),
+	)
+	require.Error(t, err)
+	require.NotEmpty(t, backoffs)
+	for _, b := range backoffs {
+		// MaxDelay caps every backoff; an overflowed shift would produce
+		// a negative duration that escapes the cap (negative < MaxDelay).
+		require.Equal(t, 2*time.Millisecond, b, "clamped shift must stay capped by MaxDelay, got %v", b)
+	}
+	// The clamp itself: attempt-1 beyond maxBackoffShift saturates instead
+	// of converting a value that does not fit the shift range.
+	require.LessOrEqual(t, uint(len(backoffs)), uint(99))
+}

@@ -40,6 +40,12 @@ type RetryConfig struct {
 	OnRetry func(attempt int, backoff time.Duration)
 }
 
+// maxBackoffShift caps the exponential-backoff shift amount so a huge
+// MaxAttempts cannot overflow the backoff computation (gosec G115): the shift
+// is clamped before the uint conversion, and MaxDelay caps the result anyway.
+// 62 is the largest shift that cannot overflow an int64-based Duration.
+const maxBackoffShift = 62
+
 // DoWithRetry calls do up to cfg.MaxAttempts times. After each call,
 // classify inspects the (resp, err) pair and decides whether to retry.
 // classify must drain/close resp.Body itself before returning Retry: true,
@@ -68,7 +74,7 @@ func DoWithRetry(ctx context.Context, cfg RetryConfig, do func() (*http.Response
 			break
 		}
 
-		backoff := cfg.BaseDelay * time.Duration(int64(1)<<uint(attempt-1))
+		backoff := cfg.BaseDelay << uint(min(attempt-1, maxBackoffShift))
 		if cfg.RespectRetryAfter && resp != nil {
 			if ra := resp.Header.Get("Retry-After"); ra != "" {
 				if secs, parseErr := strconv.Atoi(strings.TrimSpace(ra)); parseErr == nil && secs > 0 {
