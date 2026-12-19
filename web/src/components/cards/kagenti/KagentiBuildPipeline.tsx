@@ -73,7 +73,7 @@ export function KagentiBuildPipeline({ config }: KagentiBuildPipelineProps) {
       clusterField: 'cluster' },
     sort: {
       defaultField: 'status' as SortField,
-      defaultDirection: 'desc',
+      defaultDirection: 'asc',
       comparators: {
         name: commonComparators.string('name'),
         status: (a, b) => {

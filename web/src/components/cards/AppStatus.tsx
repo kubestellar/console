@@ -22,10 +22,10 @@ const APP_SORT_COMPARATORS = {
   status: (a: AppData, b: AppData) => {
     const aScore = a.status.warning * 10 + a.status.pending
     const bScore = b.status.warning * 10 + b.status.pending
-    return bScore - aScore
+    return aScore - bScore
   },
   name: commonComparators.string<AppData>('name'),
-  clusters: (a: AppData, b: AppData) => (b.clusters || []).length - (a.clusters || []).length,
+  clusters: (a: AppData, b: AppData) => (a.clusters || []).length - (b.clusters || []).length,
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type

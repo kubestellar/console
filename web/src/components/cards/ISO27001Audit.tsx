@@ -154,7 +154,7 @@ export function ISO27001Audit({ config }: ISO27001AuditProps) {
       storageKey: 'iso27001-audit' },
     sort: {
       defaultField: 'severity',
-      defaultDirection: 'desc',
+      defaultDirection: 'asc',
       comparators: {
         severity: (a, b) => (SEVERITY_ORDER[a.severity] ?? 9) - (SEVERITY_ORDER[b.severity] ?? 9),
         category: (a, b) => a.category.localeCompare(b.category),

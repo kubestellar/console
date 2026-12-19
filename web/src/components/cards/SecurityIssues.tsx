@@ -158,9 +158,9 @@ function SecurityIssuesInternal({ config }: SecurityIssuesProps) {
       storageKey: 'security-issues' },
     sort: {
       defaultField: 'severity',
-      defaultDirection: 'desc',
+      defaultDirection: 'asc',
       comparators: {
-        severity: (a, b) => (severityOrder[a.severity] || 5) - (severityOrder[b.severity] || 5),
+        severity: (a, b) => (severityOrder[a.severity] ?? 5) - (severityOrder[b.severity] ?? 5),
         name: (a, b) => a.name.localeCompare(b.name),
         cluster: (a, b) => (a.cluster || '').localeCompare(b.cluster || '') } },
     defaultLimit: 5 })
