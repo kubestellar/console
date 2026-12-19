@@ -225,9 +225,10 @@ export function sortIssues(issues: MonitorIssue[], sortBy: IssueSortField, sortD
 }
 
 /** Calculate overall stack health, preferring the workload monitor's verdict. */
-export function computeStackHealth(overallStatus: ResourceHealthStatus, sections: LLMdSection[]): string {
+export function computeStackHealth(overallStatus: ResourceHealthStatus, items: ComponentItem[]): string {
   if (overallStatus !== 'unknown') return overallStatus
-  const statuses = sections.flatMap(s => s.items.map(i => i.status))
+  if (items.length === 0) return 'unknown'
+  const statuses = items.map(i => i.status)
   if (statuses.some(s => s === 'unhealthy')) return 'unhealthy'
   if (statuses.some(s => s === 'degraded')) return 'degraded'
   if (statuses.every(s => s === 'healthy')) return 'healthy'

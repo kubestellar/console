@@ -1,5 +1,6 @@
 // Hierarchical component list for the llm-d stack monitor card.
 // Extracted from LLMdStackMonitor.tsx (issue #21614) — markup unchanged.
+import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
 import { cn } from '../../../lib/cn'
 import { StatusBadge } from '../../ui/StatusBadge'
@@ -26,8 +27,12 @@ export function LLMdComponentSections({
   onToggleSection,
   onDiagnoseItem,
 }: LLMdComponentSectionsProps) {
+  const { t } = useTranslation('common')
   return (
     <div className="flex-1 overflow-y-auto space-y-0.5">
+      {sections.length === 0 && (
+        <p className="py-6 text-center text-sm text-muted-foreground">{t('common.noMatchingItems')}</p>
+      )}
       {sections.map(section => {
         const SectionIcon = section.icon
         const isExpanded = expandedSections.has(section.label)
