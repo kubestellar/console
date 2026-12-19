@@ -5,6 +5,34 @@ import { deriveWatchTrend, getWatchAttemptSummary, renderSparkline, trendColor, 
 
 const WARNING_TEXT_STYLE = { color: 'var(--s-warning)' } as const
 const SPARKLINE_STYLE = { letterSpacing: '-1px', opacity: 0.8 } as const
+// WatchCard renders once per active watch (WatchesPanel's active.map),
+// so these fully-static sub-styles are hoisted the way the two above
+// already were: inline objects were reallocated per row per render
+// (issue #26109's re-render finding).
+const PULSE_DOT_STYLE = {
+  width: 7,
+  height: 7,
+  borderRadius: '50%',
+  flexShrink: 0,
+  background: 'var(--s-info)',
+  boxShadow: 'var(--shadow-info-ring)',
+  animation: 's-pulse 2s ease-in-out infinite',
+} as const
+const WATCH_TITLE_STYLE = {
+  fontWeight: 600,
+  color: 'var(--s-text)',
+  flex: 1,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+} as const
+const WATCH_META_STYLE = { color: 'var(--s-text-muted)' } as const
+const WATCH_REASON_STYLE = { color: 'var(--s-text-dim)', fontStyle: 'italic', lineHeight: 1.4 } as const
+const WATCH_LAST_UPDATE_STYLE = {
+  color: 'var(--s-text-muted)',
+  background: 'rgba(var(--s-info-rgb), 0.05)',
+  borderRadius: 'var(--s-rs)',
+} as const
 
 interface Props {
   watch: StellarWatch
@@ -111,23 +139,8 @@ export function WatchCard({ watch, allNotifications, solves, onResolve, onDismis
         className="flex items-center gap-1.5"
       >
         {/* Pulse dot */}
-        <div style={{
-          width: 7,
-          height: 7,
-          borderRadius: '50%',
-          flexShrink: 0,
-          background: 'var(--s-info)',
-          boxShadow: 'var(--shadow-info-ring)',
-          animation: 's-pulse 2s ease-in-out infinite',
-        }} />
-        <span className="text-xs" style={{
-          fontWeight: 600,
-          color: 'var(--s-text)',
-          flex: 1,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-        }}>
+        <div style={PULSE_DOT_STYLE} />
+        <span className="text-xs" style={WATCH_TITLE_STYLE}>
           {watch.namespace}/{watch.resourceName}
         </span>
         <Button
@@ -157,9 +170,7 @@ export function WatchCard({ watch, allNotifications, solves, onResolve, onDismis
       </div>
 
       {/* Meta */}
-      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 pl-3 text-[10px] font-mono" style={{
-        color: 'var(--s-text-muted)',
-      }}>
+      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 pl-3 text-[10px] font-mono" style={WATCH_META_STYLE}>
         <span>{watch.resourceKind} · {watch.cluster}</span>
         {showTrend && (
           <span
@@ -184,31 +195,21 @@ export function WatchCard({ watch, allNotifications, solves, onResolve, onDismis
       </div>
 
       {attemptSummary && (
-        <div className="mt-1 pl-3 text-[10px] font-mono" style={{
-          color: 'var(--s-text-muted)',
-        }}>
+        <div className="mt-1 pl-3 text-[10px] font-mono" style={WATCH_META_STYLE}>
           Stellar: {attemptSummary.total} attempt{attemptSummary.total === 1 ? '' : 's'} · {attemptSummary.resolved}✓ · {attemptSummary.escalated}⚠ · {attemptSummary.paused}⏸
         </div>
       )}
 
       {/* Reason */}
       {watch.reason && (
-        <div className="mt-1 pl-3 text-[11px]" style={{
-          color: 'var(--s-text-dim)',
-          fontStyle: 'italic',
-          lineHeight: 1.4,
-        }}>
+        <div className="mt-1 pl-3 text-[11px]" style={WATCH_REASON_STYLE}>
           {watch.reason}
         </div>
       )}
 
       {/* Last update from observer */}
       {watch.lastUpdate && (
-        <div className="mt-1 pl-3 pr-1.5 py-1 text-[11px]" style={{
-          color: 'var(--s-text-muted)',
-          background: 'rgba(var(--s-info-rgb), 0.05)',
-          borderRadius: 'var(--s-rs)',
-        }}>
+        <div className="mt-1 pl-3 pr-1.5 py-1 text-[11px]" style={WATCH_LAST_UPDATE_STYLE}>
           {watch.lastUpdate}
         </div>
       )}

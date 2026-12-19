@@ -29,6 +29,14 @@ const CLEAR_BUTTON_STYLE = { background: 'none', border: 'none', cursor: 'pointe
 const PENDING_CANCEL_BUTTON_STYLE = { marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--s-text-dim)' } as const
 const INPUT_FOOTER_STYLE = { flexShrink: 0, borderTop: '1px solid var(--s-border)' } as const
 const TEXT_DIM_STYLE = { color: 'var(--s-text-dim)' } as const
+// Header styles: the chat header renders once, but its label style is a
+// template several sibling components repeat; hoisted so the object
+// identity is stable across renders (issue #26109's re-render finding).
+const CHAT_HEADER_BAR_STYLE = { flexShrink: 0, borderBottom: '1px solid var(--s-border)' } as const
+const CHAT_HEADER_LABEL_STYLE = { fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--s-text-muted)' } as const
+// Rendered inside the msgs.map loop: the "Log as task" button's style
+// object was rebuilt for every message on every keystroke.
+const LOG_AS_TASK_BUTTON_STYLE = { background: 'none', border: '1px solid var(--s-border)', borderRadius: 'var(--s-rs)', color: 'var(--s-text-muted)', cursor: 'pointer' } as const
 
 const WELCOME: Msg = {
   id: 'welcome',
@@ -220,18 +228,10 @@ export function ChatPanel({
 
   return (
     <div style={CHAT_PANEL_ROOT_STYLE}>
-      <div className="flex items-center gap-1.5 px-3 py-2" style={{
-        flexShrink: 0,
-        borderBottom: '1px solid var(--s-border)',
-      }}>
+      <div className="flex items-center gap-1.5 px-3 py-2" style={CHAT_HEADER_BAR_STYLE}>
         <span
           className="font-mono text-xs"
-          style={{
-            fontWeight: 600,
-            letterSpacing: '0.1em',
-            textTransform: 'uppercase',
-            color: 'var(--s-text-muted)',
-          }}
+          style={CHAT_HEADER_LABEL_STYLE}
         >
           Chat
         </span>
@@ -275,13 +275,7 @@ export function ChatPanel({
                 <button
                   className="mt-1 px-2 py-0.5 text-xs"
                   onClick={() => { void createTask(msg.suggestedTask || '', `From Stellar chat message ${msg.id}`, 'stellar') }}
-                  style={{
-                    background: 'none',
-                    border: '1px solid var(--s-border)',
-                    borderRadius: 'var(--s-rs)',
-                    color: 'var(--s-text-muted)',
-                    cursor: 'pointer',
-                  }}
+                  style={LOG_AS_TASK_BUTTON_STYLE}
                 >
                   + Log as task
                 </button>
