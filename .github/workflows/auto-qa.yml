@@ -2318,7 +2318,12 @@ jobs:
           # t('stellar.auditLog.dateRanges.allTime') is a translation KEY,
           # not a runtime property chain — the dotted segments never touch
           # an object. The existing backtick exclusion covers the template
-          # form; this covers the quoted form.
+          # form; this covers the quoted form. #26099 broadened the first
+          # segment to camelCase (gpuReservations.form.errors... failed the
+          # all-lowercase class), and added the two object-literal shapes
+          # the same audit found: `labelKey: 'a.b.c'` style i18n-key props
+          # and bare 'a.b.c' key literals passed to tWithFallback or
+          # arrays of keys — all locale-key strings, never property reads.
           # Three.js animation refs are the third class (#26092): the globe
           # components' useFrame callbacks read clusterRef.current.rotation.y
           # and friends on objects three.js assigns while the frame runs —
@@ -2327,7 +2332,10 @@ jobs:
           UNSAFE_ACCESS=$(grep -rnE '\b[[:alpha:]_$][[:alnum:]_$]*(\.[[:alpha:]_$][[:alnum:]_$]*){3,}' src/ --include="*.tsx" --exclude="*.test.tsx" --exclude="*.spec.tsx" 2>/dev/null | \
             grep -v "node_modules\|\?\.\|&&\|import\|from\|console\|window\." | \
             grep -v '`' | \
-            grep -vE "t\('[a-z]+(\.[a-zA-Z0-9_]+){2,}'?\)?\.?" | \
+            grep -vE "t\('[a-zA-Z][a-zA-Z0-9]*(\.[a-zA-Z0-9_]+){2,}'?\)?\.?" | \
+            grep -vE "(labelKey|titleKey|blurbKey|descriptionKey|textKey|tooltipKey|placeholderKey|nameKey|subtitleKey|buttonKey|hintKey|messageKey|headerKey|categoryKey): '[a-zA-Z][a-zA-Z0-9]*(\.[a-zA-Z0-9_]+)+" | \
+            grep -vE "'[a-zA-Z][a-zA-Z0-9]*(\.[a-zA-Z0-9_]+){2,}'," | \
+            grep -vE "return '[a-zA-Z][a-zA-Z0-9]*(\.[a-zA-Z0-9_]+){2,}'$" | \
             grep -v 'this\.state\.error\.' | \
             grep -vE '\.current\.(entries|values|keys|clear|delete|has|get|set|add|forEach|size|length|push|shift|splice)\b' | \
             grep -vE '\.current\.(rotation|scale|position|geometry|material|quaternion|children)\b' | head -15 || true)
