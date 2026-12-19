@@ -668,7 +668,8 @@ function fetchEventCallerPage(ghBin, repository, sinceIso, untilIso, page) {
 
 /**
  * The `event-caller-failure-count` mode handler (issue #26039's
- * script half): counts the watch table's five event-triggered
+ * script half, widened to seven members by #26123): counts the watch
+ * table's seven event-triggered
  * reusable-caller workflows' runs that concluded `startup_failure`
  * in the EVENT_CALLER_WINDOW_HOURS window (default 26).
  *

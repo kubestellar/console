@@ -621,17 +621,35 @@ refused. If a record shows an
 incoherent pair, the wiring that produced it is broken — do not
 treat it as a measurement.
 
-### Event-triggered reusable callers (the five-file class)
+### Event-triggered reusable callers (the seven-file class)
 
 The burst class above is `pull_request_target`-triggered. Its second
-shadow class is the five **event-triggered workflows that delegate
+shadow class is the seven **event-triggered workflows that delegate
 their entire job body to a `kubestellar/infra` reusable at a pinned
 SHA** — `add-help-wanted.yml` ("Add Help Wanted Label",
-`issues: labeled`), `assignment-helper.yml` ("Assignment Helper",
+`issues: labeled`), `ai-fix.yml` ("AI Fix with Copilot", `issues:
+labeled` plus `pull_request_target: opened` and `workflow_dispatch`),
+`assignment-helper.yml` ("Assignment Helper",
 `issue_comment: created`), `copilot-dco.yml` ("Copilot DCO",
 `pull_request`), `feedback.yml` ("Feedback Wanted",
-`pull_request: closed`) and `label-helper.yml` ("Label Helper",
-`issue_comment: created`). When one of them cannot even start (a stale
+`pull_request: closed`), `greetings.yml` ("Greetings", `issues:
+opened, reopened` plus `pull_request_target: opened, reopened`) and
+`label-helper.yml` ("Label Helper",
+`issue_comment: created`).
+
+The class boundary keys on the **event**, not the whole trigger set
+(issue #26123, the rule both merged sibling ports carry): a workflow
+is excluded only when `pull_request_target` is its SOLE event
+trigger, because the burst projection's server-side event filter
+covers a dual-trigger workflow's `pull_request_target` runs only -
+its `issues`-event runs are dropped by that same filter exactly like
+a pure event caller's. `greetings.yml` and `ai-fix.yml` fire on
+`issues` events and delegate to the same pinned infra SHA the five
+original members carry, so their `issues`-event runs were uncounted
+until the #26123 widening; `copilot-automation.yml`
+(`pull_request_target` plus `workflow_dispatch`, no class event)
+stays out exactly as before. When one of the members cannot even
+start (a stale
 infra pin, a callee contract change, a permissions reshape that blocks
 the reusable call), every triggering event produces a run that
 concludes `startup_failure` with zero jobs — and **no detector in
@@ -677,18 +695,26 @@ by manual filing, not by any detector:
    `label-helper` and `add-help-wanted` rode the same minutes as the
    org burst's tail.
 
-The failure mode is structural: all five files are near-identical
+The failure mode is structural: all seven files are near-identical
 across the kubestellar repos (console-kb tracks the same class as
-[#4311](https://github.com/kubestellar/console-kb/issues/4311)), so a
+[#4311](https://github.com/kubestellar/console-kb/issues/4311), and
+the identical boundary gap was fixed in kubestellar-mcp #1716 and
+console-marketplace #1440), so a
 future pin bump, a callee contract change, or another permissions
 reshape lands each file back in the June/July shape — green in the
 Actions tab's default view (old runs pushed off page one by newer
-triggers), silent everywhere else.
+triggers), silent everywhere else. The #26123 widening's own
+motivating record: four Greetings `issues`-event `startup_failure`
+runs (2026-06-30 05:12Z through 2026-07-01 21:59Z, each verified
+zero-jobs from the jobs API) rode the same June-30..July-3 window and
+sat uncounted by the five-member table.
 
 The tested script half is landed (issue
-[#26039](https://github.com/kubestellar/console/issues/26039)): the
+[#26039](https://github.com/kubestellar/console/issues/26039),
+widened to seven members by
+[#26123](https://github.com/kubestellar/console/issues/26123)): the
 `event-caller-failure-count` mode of
-`scripts/startup-failure-patrol.mjs` counts the watch table's five
+`scripts/startup-failure-patrol.mjs` counts the watch table's seven
 workflows' runs that concluded `startup_failure` in a 26-hour window
 (`EVENT_CALLER_WINDOW_HOURS`, overridable), querying the
 repository-wide runs endpoint with the status and BOTH window bounds
@@ -708,8 +734,12 @@ caller), and a failed or unparsable query or a malformed window exits
 1 with NO count line, so a dead query can never read as a clean
 window. The watch table (`EVENT_CALLER_WATCH_TABLE`) is enumerated in
 the lib and pinned both directions by the drift suite: a deleted
-workflow file leaves a stale entry (fails), and a sixth
-event-triggered infra caller lands un-enumerated (fails).
+workflow file leaves a stale entry (fails), and an eighth
+event-triggered infra caller lands un-enumerated (fails). The drift
+suite's exclusion keys on the event (a workflow is excluded only when
+`pull_request_target` is its sole event trigger), and the two
+dual-trigger members (`greetings.yml`, `ai-fix.yml`) are pinned in
+the table against a re-application of the old file-scoped exclusion.
 
 **The workflow half is wired** — `startup-failure-patrol.yml` carries
 a "Check for event-caller startup failures" step (issue #26039) that

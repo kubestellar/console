@@ -1127,18 +1127,25 @@ test('the stuck step captures the sweep refused_count leg and its tracker body n
   )
 })
 
-// ── 17. event-caller-failure-count (issue #26039, the five
-// event-triggered reusable-caller workflows class) ─────────────────────────
+// ── 17. event-caller-failure-count (issue #26039, the seven
+// event-triggered reusable-caller workflows class - widened by
+// #26123) ─────────────────────────────────────────────────────────
 //
-// Five workflows that delegate their entire job body to a
-// kubestellar/infra reusable at a pinned SHA (add-help-wanted,
-// assignment-helper, copilot-dco, feedback, label-helper) sit outside
+// Seven workflows that delegate their entire job body to a
+// kubestellar/infra reusable at a pinned SHA (add-help-wanted, ai-fix,
+// assignment-helper, copilot-dco, feedback, greetings, label-helper)
+// sit outside
 // every startup-failure detector this repository runs: the alert's
 // watch list cannot carry them for startup failures (no downstream
 // workflow_run run ever starts for such a source, console-kb#3980),
 // list-runs filters to the pull_request_target burst class by design,
 // the liveness table watches schedule:-bearing files only, and the
-// stuck-queued window holds runs that never concluded. The class has
+// stuck-queued window holds runs that never concluded. The class
+// boundary keys on the event, not the whole trigger set (#26123):
+// greetings and ai-fix also carry pull_request_target, but the burst
+// projection's server-side event filter covers their prt runs only,
+// so their issues-event runs were uncounted until the widening. The
+// class has
 // two confirmed multi-day instances, both ended by manual filing:
 // label-helper 2026-06-10 19:59Z..2026-06-11 22:28Z (~700 runs, the
 // workflow-level permissions block #17739, fix #17729) and feedback +
@@ -1294,16 +1301,19 @@ test('buildEventCallerJq renders the marker, the watch-table membership and the 
     encoding: 'utf8',
   })
   // jq reads the doc from stdin; --exit-status reds a jq program that
-  // produces no output, and the assertions below pin the output shape
+  // produces no output, and the assertions below pin the output shape.
+  // Greetings is a watched name since the #26123 widening, so its run
+  // is selected beside Label Helper's (the dual-trigger member the
+  // widening exists to count).
   assert.equal(res.status, 0, `buildEventCallerJq must be a valid jq program: ${res.stderr}`)
-  assert.deepEqual(res.stdout.trim().split('\n'), ['# page_runs 2', '1'])
+  assert.deepEqual(res.stdout.trim().split('\n'), ['# page_runs 2', '1', '2'])
 })
 
-test('the watch table carries exactly the five event-triggered infra callers, file and name both', async () => {
+test('the watch table carries exactly the seven event-triggered infra callers, file and name both', async () => {
   const { EVENT_CALLER_WATCH_TABLE } = await loadEventCallerExports()
   assert.deepEqual(
     EVENT_CALLER_WATCH_TABLE.map((e) => e.file),
-    ['add-help-wanted.yml', 'assignment-helper.yml', 'copilot-dco.yml', 'feedback.yml', 'label-helper.yml'],
+    ['add-help-wanted.yml', 'ai-fix.yml', 'assignment-helper.yml', 'copilot-dco.yml', 'feedback.yml', 'greetings.yml', 'label-helper.yml'],
   )
   // every entry carries BOTH keys: the projection keys on names (a
   // run payload carries name, not its file), the drift pin keys on

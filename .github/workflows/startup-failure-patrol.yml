@@ -24,8 +24,9 @@
 # title below, the same shape workflow-failure-issue.yml's check step
 # uses — is inline here. The same split holds for each additional
 # window the patrol measures: the stuck-queued step (#25720) and the
-# event-caller step (issue #26039, the five event-triggered
-# reusable-caller workflows no startup-failure detector can see) each
+# event-caller step (issue #26039, widened to seven members by #26123:
+# the event-triggered reusable-caller workflows no startup-failure
+# detector can see) each
 # invoke their own tested count mode and keep only their dedup/alarm
 # orchestration inline.
 #
@@ -388,13 +389,20 @@ jobs:
           exit 1
 
       - name: Check for event-caller startup failures
-        # The event-triggered reusable-caller leg (issue #26039, the
-        # stuck step's shape one window later): the five
+        # The event-triggered reusable-caller leg (issue #26039,
+        # widened to seven members by #26123, the
+        # stuck step's shape one window later): the seven
         # event-triggered reusable-caller workflows (add-help-wanted,
-        # assignment-helper, copilot-dco, feedback, label-helper) fire
+        # ai-fix, assignment-helper, copilot-dco, feedback,
+        # greetings, label-helper) fire
         # on `issues`, `issue_comment` and `pull_request` events, so
         # no startup-failure detector this repository runs can see
-        # them fail at startup - the alert's workflow_run watch list
+        # them fail at startup. The class boundary keys on the event,
+        # not the whole trigger set: greetings and ai-fix also carry
+        # pull_request_target, but the burst projection's
+        # server-side event filter covers their prt runs only, so
+        # their issues-event runs were uncounted until #26123.
+        # The alert's workflow_run watch list
         # never arms for them (GitHub never starts the downstream run
         # for a startup_failure source, console-kb#3980), list-runs
         # filters to pull_request_target by design, the liveness
@@ -465,7 +473,7 @@ jobs:
           # the default workflow-failure label, the same label the
           # else-branch below creates.
           EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
-          BODY="An event-triggered reusable-caller workflow failed at startup ${COUNT} time(s) in the window: one of add-help-wanted.yml, assignment-helper.yml, copilot-dco.yml, feedback.yml or label-helper.yml concluded \`startup_failure\` (a reusable callee that did not start - a stale infra pin, a callee contract change, or a repository Actions policy change rejecting its event type; check the run's name against scripts/lib/startup-failure-patrol.mjs's EVENT_CALLER_WATCH_TABLE). A startup_failure run has no jobs and no logs, so no failure-based alert can see it and the workflow's own trigger event never re-fires on its own. See docs/runbooks/pr-target-startup-failure.md, 'An event-triggered workflow failing at startup'. Patrol run: ${PATROL_RUN_URL}."
+          BODY="An event-triggered reusable-caller workflow failed at startup ${COUNT} time(s) in the window: one of add-help-wanted.yml, ai-fix.yml, assignment-helper.yml, copilot-dco.yml, feedback.yml, greetings.yml or label-helper.yml concluded \`startup_failure\` (a reusable callee that did not start - a stale infra pin, a callee contract change, or a repository Actions policy change rejecting its event type; check the run's name against scripts/lib/startup-failure-patrol.mjs's EVENT_CALLER_WATCH_TABLE). A startup_failure run has no jobs and no logs, so no failure-based alert can see it and the workflow's own trigger event never re-fires on its own. See docs/runbooks/pr-target-startup-failure.md, 'An event-triggered workflow failing at startup'. Patrol run: ${PATROL_RUN_URL}."
           if [ -n "$EXISTING" ]; then
             echo "event_caller_action=comment" >> "$GITHUB_OUTPUT"
             gh issue comment "$EXISTING" --repo "$REPOSITORY" --body "$BODY"

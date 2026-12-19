@@ -118,13 +118,19 @@
  *     can never read as a resolved window.
  *   node scripts/startup-failure-patrol.mjs event-caller-failure-count
  *     The event-triggered reusable-caller observer (issue #26039's
- *     script half): counts the five event-triggered workflows that
+ *     script half, widened to the seven-member class by #26123):
+ *     counts the seven event-triggered workflows that
  *     delegate their entire job body to a kubestellar/infra reusable
- *     at a pinned SHA (add-help-wanted, assignment-helper,
- *     copilot-dco, feedback, label-helper - the watch table
- *     EVENT_CALLER_WATCH_TABLE) whose runs concluded
+ *     at a pinned SHA (add-help-wanted, ai-fix, assignment-helper,
+ *     copilot-dco, feedback, greetings, label-helper - the watch
+ *     table EVENT_CALLER_WATCH_TABLE) whose runs concluded
  *     `startup_failure` in the EVENT_CALLER_WINDOW_HOURS window
- *     (default 26). No existing detector can see this class: the
+ *     (default 26). The class boundary keys on the event, not the
+ *     whole trigger set: a dual-trigger workflow (greetings, ai-fix
+ *     also carry pull_request_target) stays in the class because the
+ *     burst projection's server-side event filter covers its prt
+ *     runs only, never its issues-event runs. No existing detector
+ *     can see this class: the
  *     alert's watch list cannot carry them for startup failures (no
  *     downstream workflow_run run ever starts for such a source,
  *     console-kb#3980), list-runs filters to the
@@ -134,7 +140,10 @@
  *     confirmed multi-day instances in this repository, both ended
  *     by manual filing: label-helper 2026-06-10..11 (~700 runs,
  *     #17739/#17729) and feedback + label-helper 2026-07-02..05
- *     (88 + 39 runs, #20190). Queries the repository-wide runs
+ *     (88 + 39 runs, #20190), plus the four Greetings issues-event
+ *     startup_failure runs of 2026-06-30..2026-07-01 the
+ *     five-member table counted as zero (the #26123 widening's own
+ *     motivating instance). Queries the repository-wide runs
  *     endpoint with status=startup_failure and a server-side
  *     created=<since>..<until> window (both bounds server-side, the
  *     burst walk's fetchWholeWindowPage bound - an open-ended page
