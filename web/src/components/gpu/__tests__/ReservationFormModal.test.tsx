@@ -166,4 +166,17 @@ describe('ReservationFormModal', () => {
     renderModal({ editingReservation: makeEditingReservation() })
     expect(screen.getByText('gpuReservations.form.fields.namespaceLabel')).toBeTruthy()
   })
+
+  it('starts a new reservation on the local day', () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime('2026-07-15T02:00:00Z') // 14 July, 22:00 in New York
+    try {
+      renderModal()
+      expect(screen.getByDisplayValue('2026-07-14')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllEnvs()
+    }
+  })
 })

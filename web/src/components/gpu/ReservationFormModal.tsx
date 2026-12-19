@@ -13,6 +13,7 @@ import { normalizeGpuTypes } from '../../hooks/useGPUReservations'
 import {
   DEFAULT_RESERVATION_DURATION_HOURS,
   toDateInputValue,
+  todayDateInputValue,
   toRFC3339StartDate,
   deriveQuotaName,
   type GPUClusterInfo,
@@ -57,7 +58,7 @@ export function ReservationFormModal({
   const [gpuCount, setGpuCount] = useState(editingReservation ? String(editingReservation.gpu_count) : '')
   const [gpuPreferences, setGpuPreferences] = useState<string[]>(() => normalizeGpuTypes(editingReservation))
   const [startDate, setStartDate] = useState(
-    toDateInputValue(editingReservation?.start_date) || prefillDate || new Date().toISOString().split('T')[0],
+    toDateInputValue(editingReservation?.start_date) || prefillDate || todayDateInputValue(),
   )
   const [durationHours, setDurationHours] = useState(editingReservation ? String(editingReservation.duration_hours) : '')
   const [notes, setNotes] = useState(editingReservation?.notes || '')
@@ -75,7 +76,7 @@ export function ReservationFormModal({
       description: editingReservation?.description || '',
       gpuCount: editingReservation ? String(editingReservation.gpu_count) : '',
       gpuPreferences: [...normalizeGpuTypes(editingReservation)].sort(),
-      startDate: toDateInputValue(editingReservation?.start_date) || prefillDate || new Date().toISOString().split('T')[0],
+      startDate: toDateInputValue(editingReservation?.start_date) || prefillDate || todayDateInputValue(),
       durationHours: editingReservation ? String(editingReservation.duration_hours) : '',
       notes: editingReservation?.notes || '',
     }),
