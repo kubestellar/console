@@ -1,0 +1,1 @@
+- VCluster, OLM Subscriptions, ISO 27001, Cluster Costs, OpenCost, Service Export/Import, Drasi Pipelines, ML, Prow and Kagenti list cards: show "No matching items" when a search or filter hides every item, instead of a blank list.

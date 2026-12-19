@@ -13,6 +13,7 @@ import type { ProwJob } from '../../../hooks/useProw'
 import { useCardLoadingState, useCardDemoState } from '../CardDataContext'
 import { useTranslation } from 'react-i18next'
 import { sanitizeUrl } from '../../../lib/utils/sanitizeUrl'
+import { NoMatchingItems } from '../NoMatchingItems'
 
 interface ProwHistoryProps {
   config?: Record<string, unknown>
@@ -110,6 +111,7 @@ export function ProwHistory({ config: _config }: ProwHistoryProps) {
       <div ref={containerRef} className="flex-1 overflow-y-auto relative" style={containerStyle}>
         <div className="absolute left-2 top-2 bottom-2 w-0.5 bg-border" />
         <div className="space-y-2">
+          {items.length === 0 && completedJobs.length > 0 && <NoMatchingItems />}
           {items.map((job) => (
             <div key={job.id} className="relative pl-6 group">
               <div className={`absolute left-0 top-2 w-4 h-4 rounded-full flex items-center justify-center ${

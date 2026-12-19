@@ -5,6 +5,7 @@ import { CardSearchInput, CardControlsRow, CardPaginationFooter } from '../../..
 import { useCardData, commonComparators } from '../../../lib/cards/cardHooks'
 import { Skeleton } from '../../ui/Skeleton'
 import { formatTimeAgo } from '../../../lib/formatters'
+import { NoMatchingItems } from '../NoMatchingItems'
 
 interface KagentiBuildPipelineProps {
   config?: { cluster?: string }
@@ -152,6 +153,7 @@ export function KagentiBuildPipeline({ config }: KagentiBuildPipelineProps) {
       />
 
       <div ref={containerRef} className="space-y-1" style={containerStyle}>
+        {paginatedItems.length === 0 && builds.length > 0 && <NoMatchingItems />}
         {paginatedItems.map(build => (
           <div
             key={`${build.cluster}-${build.namespace}-${build.name}`}

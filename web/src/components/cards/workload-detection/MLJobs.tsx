@@ -12,6 +12,7 @@ import { DEMO_ML_JOBS } from './shared'
 import { useDemoData } from './shared'
 import { useCardLoadingState } from '../CardDataContext'
 import { useTranslation } from 'react-i18next'
+import { NoMatchingItems } from '../NoMatchingItems'
 
 type MLJob = typeof DEMO_ML_JOBS[number]
 type SortByOption = 'name' | 'status' | 'framework' | 'gpus'
@@ -155,6 +156,7 @@ export function MLJobs({ config: _config }: MLJobsProps) {
 
       {/* Jobs list */}
       <div ref={containerRef} className="flex-1 overflow-y-auto space-y-2" style={containerStyle}>
+        {items.length === 0 && jobs.length > 0 && <NoMatchingItems />}
         {items.map((job, idx) => (
           <div key={idx} className="p-3 rounded-lg bg-secondary/30 hover:bg-secondary/50 transition-colors">
             <div className="flex flex-wrap items-center justify-between gap-y-2 mb-2">

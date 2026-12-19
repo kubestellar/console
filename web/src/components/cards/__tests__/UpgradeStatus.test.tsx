@@ -124,6 +124,8 @@ describe('UpgradeStatus', () => {
   })
 
   it('says so when the filters hide every cluster', () => {
+    const clusters = [{ name: 'prod-cluster', healthy: true, reachable: true }]
+    mockUseClusters.mockReturnValue({ clusters, deduplicatedClusters: clusters, isLoading: false, isRefreshing: false, error: false, lastRefresh: Date.now() })
     render(<UpgradeStatus />)
     expect(screen.getByText('common.noClustersMatch')).toBeTruthy()
   })

@@ -124,7 +124,13 @@ exports[`VClusterStatus > matches snapshot 1`] = `
     </div>
     <div
       class="flex-1 overflow-y-auto space-y-2"
-    />
+    >
+      <p
+        class="py-6 text-center text-sm text-muted-foreground"
+      >
+        common.noMatchingItems
+      </p>
+    </div>
   </div>
 </div>
 `;

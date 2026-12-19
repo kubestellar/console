@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { useServiceExports } from '../../hooks/useServiceExports'
 import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
 import { StatGrid } from '../ui/StatGrid'
+import { NoMatchingItems } from './NoMatchingItems'
 
 const getStatusIcon = (status: ServiceExportStatus) => {
   switch (status) {
@@ -239,6 +240,7 @@ function ServiceExportsInternal({ config: _config }: ServiceExportsProps) {
 
       {/* Exports list */}
       <div ref={containerRef} className="flex-1 overflow-y-auto space-y-2" style={containerStyle}>
+        {filteredExports.length === 0 && <NoMatchingItems />}
         {filteredExports.map((exp, idx) => {
           const Icon = getStatusIcon(exp.status)
           const colors = getStatusColors(exp.status)

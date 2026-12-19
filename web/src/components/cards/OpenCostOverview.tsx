@@ -6,6 +6,7 @@ import { useCardData, commonComparators } from '../../lib/cards/cardHooks'
 import { CardSearchInput, CardControlsRow, CardPaginationFooter } from '../../lib/cards/CardComponents'
 import { useReportCardDataState } from './CardDataContext'
 import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
+import { NoMatchingItems } from './NoMatchingItems'
 
 interface OpenCostOverviewProps {
   config?: {
@@ -329,6 +330,7 @@ function OpenCostOverviewInternal({ config: _config }: OpenCostOverviewProps) {
       <div ref={containerRef} className="flex-1 overflow-y-auto space-y-2" style={containerStyle}>
         <p className="text-xs text-muted-foreground font-medium mb-2">Cost by Namespace</p>
         <div role="group" aria-label="Namespace costs" className="space-y-2">
+        {filteredCosts.length === 0 && <NoMatchingItems />}
         {filteredCosts.map((ns, idx) => (
           <NamespaceCostRow
             key={ns.namespace}
