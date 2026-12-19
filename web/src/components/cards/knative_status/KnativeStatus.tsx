@@ -10,6 +10,7 @@ import {
   Radio,
   ArrowRightLeft,
 } from 'lucide-react'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 import { useTranslation } from 'react-i18next'
 import { Skeleton, SkeletonStats, SkeletonList } from '../../ui/Skeleton'
 import { RefreshIndicator } from '../../ui/RefreshIndicator'
@@ -104,19 +105,19 @@ export function KnativeStatus() {
   // ── Error ──────────────────────────────────────────────────────────────────
   if (error && showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <AlertTriangle className="w-6 h-6 text-red-400" />
         <p className="text-sm text-red-400">
           {t('knative.fetchError', 'Failed to fetch Knative status')}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 
   // ── Not installed ──────────────────────────────────────────────────────────
   if (data.health === 'not-installed') {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <Zap className="w-6 h-6 text-muted-foreground/50" />
         <p className="text-sm font-medium">
           {t('knative.notInstalled', 'Knative not detected')}
@@ -127,7 +128,7 @@ export function KnativeStatus() {
             'No Knative controller pods found. Deploy Knative to enable serverless workloads.',
           )}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

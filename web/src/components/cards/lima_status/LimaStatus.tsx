@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Skeleton } from '../../ui/Skeleton'
 import { useLimaStatus } from './useLimaStatus'
 import { MetricTile } from '../../../lib/cards/CardComponents'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 
 const STATUS_COLORS: Record<string, string> = {
@@ -42,26 +43,26 @@ export function LimaStatus() {
 
   if (error && showEmptyState) {
     return (
-      <div
+      <CardBodyEmpty
         {...cardStateAttributes}
-        className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2"
+        className="gap-2"
       >
         <AlertTriangle className="w-6 h-6 text-red-400" />
         <p className="text-sm text-red-400">{t('lima.fetchError')}</p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 
   if (data.health === 'not-detected') {
     return (
-      <div
+      <CardBodyEmpty
         {...cardStateAttributes}
-        className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2"
+        className="gap-2"
       >
         <Monitor className="w-6 h-6 text-muted-foreground/50" />
         <p className="text-sm font-medium">{t('lima.notDetected')}</p>
         <p className="text-xs text-center max-w-xs">{t('lima.notDetectedHint')}</p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

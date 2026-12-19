@@ -35,6 +35,7 @@ import type {
   StrimziConsumerGroup,
   StrimziKafkaCluster,
 } from './demoData'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 // ---------------------------------------------------------------------------
 // Named constants (no magic numbers)
@@ -206,18 +207,18 @@ export function StrimziStatus() {
 
   if (error && showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <AlertTriangle className="w-6 h-6 text-red-400" />
         <p className="text-sm text-red-400">
           {t('strimziStatus.fetchError', 'Unable to fetch Strimzi status')}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 
   if (data.health === 'not-installed') {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <MessageSquare className="w-6 h-6 text-muted-foreground/50" />
         <p className="text-sm font-medium">
           {t('strimziStatus.notInstalled', 'Strimzi not detected')}
@@ -228,7 +229,7 @@ export function StrimziStatus() {
             'No Strimzi Cluster Operator or Kafka custom resources found in the connected clusters.',
           )}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

@@ -33,6 +33,7 @@ import { useCardLoadingState } from '../CardDataContext'
 import { cn } from '../../../lib/cn'
 import { PolicyRow, TopResourceRow } from './CloudCustodianRows'
 import { severityClass } from './severity'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 // ---------------------------------------------------------------------------
 // Named constants (no magic numbers)
@@ -117,7 +118,7 @@ export function CloudCustodianStatus() {
 
   if (data.health === 'not-installed' && !isDemoData) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <ShieldOff className="w-6 h-6 text-muted-foreground/50" />
         <p className="text-sm font-medium">
           {t('cloudCustodianStatus.notInstalled', 'Cloud Custodian not detected')}
@@ -128,7 +129,7 @@ export function CloudCustodianStatus() {
             'No Cloud Custodian policy telemetry reachable. Configure Cloud Custodian to monitor cloud policy runs and violations.',
           )}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

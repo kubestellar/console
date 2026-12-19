@@ -12,6 +12,7 @@ import { Skeleton } from '../../ui/Skeleton'
 import { StatGrid } from '../../ui/StatGrid'
 import { useKubeRayFleet } from './useKubeRayFleet'
 import type { RayClusterState, RayJobStatus, RayServiceStatus } from './demoData'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -63,11 +64,11 @@ export function KubeRayFleet() {
 
   if (showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <Layers className="w-8 h-8 opacity-40" />
         <p className="text-sm">{t('kuberayFleet.notDetected', 'KubeRay not detected')}</p>
         <p className="text-xs opacity-60">{t('kuberayFleet.notDetectedHint', 'Install KubeRay operator to see Ray clusters')}</p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

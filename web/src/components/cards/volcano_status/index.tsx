@@ -44,6 +44,7 @@ import type {
 import { formatTimeAgo } from '../../../lib/formatters'
 import { TechnicalAcronym } from '../../shared/TechnicalAcronym'
 import { cn } from '@/lib/cn'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 // ---------------------------------------------------------------------------
 // Named constants (no magic numbers)
@@ -219,18 +220,18 @@ export function VolcanoStatus() {
 
   if (error && showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <AlertTriangle className="w-6 h-6 text-red-400" />
         <p className="text-sm text-red-400">
           {t('volcanoStatus.fetchError', 'Unable to fetch Volcano status')}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 
   if (data.health === 'not-installed') {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <Layers className="w-6 h-6 text-muted-foreground/50" />
         <p className="text-sm font-medium">
           {t('volcanoStatus.notInstalled', 'Volcano scheduler not detected')}
@@ -241,7 +242,7 @@ export function VolcanoStatus() {
             'No Volcano scheduler reachable from the connected clusters.',
           )}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

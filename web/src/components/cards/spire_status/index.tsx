@@ -29,6 +29,7 @@ import { useCachedSpire } from '../../../hooks/useCachedSpire'
 import { useCardLoadingState } from '../CardDataContext'
 import { cn } from '@/lib/cn'
 import type { SpirePodPhase, SpireServerPod } from '../../../lib/demo/spire'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 // ---------------------------------------------------------------------------
 // Named constants (no magic numbers)
@@ -178,7 +179,7 @@ export function SpireStatus() {
 
   if (data.health === 'not-installed' && !isDemoData) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <ShieldOff className="w-6 h-6 text-muted-foreground/50" />
         <p className="text-sm font-medium">
           {t('spireStatus.notInstalled', 'SPIRE not detected')}
@@ -189,7 +190,7 @@ export function SpireStatus() {
             'No SPIRE server pods reachable. Deploy SPIRE (server + agent DaemonSet) to monitor workload identity issuance across the fleet.',
           )}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

@@ -20,6 +20,7 @@ import { useKedaStatus } from './useKedaStatus'
 // falls back after a failed fetch.
 import { useDemoMode } from '../../../hooks/useDemoMode'
 import type { KedaScaledObject, KedaScaledObjectStatus, KedaTriggerType } from './demoData'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -229,19 +230,19 @@ export function KedaStatus() {
   // ── Error ─────────────────────────────────────────────────────────────────
   if (error && showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <AlertTriangle className="w-6 h-6 text-red-400" />
         <p className="text-sm text-red-400">
           {t('keda.fetchError', 'Failed to fetch KEDA status')}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 
   // ── Not installed ─────────────────────────────────────────────────────────
   if (data.health === 'not-installed') {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <Layers className="w-6 h-6 text-muted-foreground/50" />
         <p className="text-sm font-medium">
           {t('keda.notInstalled', 'KEDA not detected')}
@@ -252,7 +253,7 @@ export function KedaStatus() {
             'No KEDA operator pods found. Deploy KEDA to enable event-driven autoscaling.',
           )}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

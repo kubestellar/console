@@ -19,6 +19,7 @@ import { useK3sStatus } from './useK3sStatus'
 import { K3S_INSTALL_PROMPT } from '../shared'
 import { loadMissionPrompt } from '../missionLoader'
 import { K3sDetailModal } from './K3sDetailModal'
+import { CardBodyEmpty } from '../../../../lib/cards/CardLayout'
 
 
 // ============================================================================
@@ -70,10 +71,10 @@ export function K3sStatus() {
   // ------ Error ------
   if (error && showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <AlertTriangle className="w-6 h-6 text-red-400" />
         <p className="text-sm text-red-400">{t('k3sStatus.fetchError')}</p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

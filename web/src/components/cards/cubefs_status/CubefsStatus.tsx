@@ -14,6 +14,7 @@ import type {
   CubefsVolume,
   CubefsNode,
 } from './demoData'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 import {
   DEFAULT_SORT,
   NODES_TAB,
@@ -114,19 +115,19 @@ export function CubefsStatus() {
   // ── Error ──────────────────────────────────────────────────────────────────
   if (error && showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <AlertTriangle className="w-6 h-6 text-red-400" />
         <div className="text-sm text-red-400">
           {t('cubefs.fetchError', 'Failed to fetch CubeFS status')}
         </div>
-      </div>
+      </CardBodyEmpty>
     )
   }
 
   // ── Not installed ──────────────────────────────────────────────────────────
   if (data.health === 'not-installed') {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <Database className="w-6 h-6 text-muted-foreground/50" />
         <div className="text-sm font-medium">
           {t('cubefs.notInstalled', 'CubeFS not detected')}
@@ -137,7 +138,7 @@ export function CubefsStatus() {
             'No CubeFS pods found. Deploy CubeFS to enable distributed file system storage.',
           )}
         </div>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

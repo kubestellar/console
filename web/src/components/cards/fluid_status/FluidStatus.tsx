@@ -8,6 +8,7 @@ import {
   Server,
   Download,
 } from 'lucide-react'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 import { useTranslation } from 'react-i18next'
 import { Skeleton, SkeletonStats, SkeletonList } from '../../ui/Skeleton'
 import { RefreshIndicator } from '../../ui/RefreshIndicator'
@@ -102,19 +103,19 @@ export function FluidStatus() {
   // ── Error ──────────────────────────────────────────────────────────────────
   if (error && showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <AlertTriangle className="w-6 h-6 text-red-400" />
         <p className="text-sm text-red-400">
           {t('fluid.fetchError', 'Failed to fetch Fluid status')}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 
   // ── Not installed ──────────────────────────────────────────────────────────
   if (data.health === 'not-installed') {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <Database className="w-6 h-6 text-muted-foreground/50" />
         <p className="text-sm font-medium">
           {t('fluid.notInstalled', 'Fluid not detected')}
@@ -125,7 +126,7 @@ export function FluidStatus() {
             'No Fluid controller pods found. Deploy Fluid to enable dataset caching and acceleration.',
           )}
         </p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Skeleton } from '../../ui/Skeleton'
 import { useCrioStatus } from './useCrioStatus'
 import { MetricTile } from '../../../lib/cards/CardComponents'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 export function CrioStatus() {
   const { t } = useTranslation('cards')
   const { data, error, isDemoData, isRefreshing, showSkeleton, showEmptyState } = useCrioStatus()
@@ -32,26 +33,26 @@ export function CrioStatus() {
 
   if (error && showEmptyState) {
     return (
-      <div
+      <CardBodyEmpty
         {...cardStateAttributes}
-        className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2"
+        className="gap-2"
       >
         <AlertTriangle className="w-6 h-6 text-red-400" />
         <p className="text-sm text-red-400">{t('crio.fetchError')}</p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 
   if (!data.detected || data.health === 'not-installed') {
     return (
-      <div
+      <CardBodyEmpty
         {...cardStateAttributes}
-        className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2"
+        className="gap-2"
       >
         <Box className="w-6 h-6 text-muted-foreground/50" />
         <p className="text-sm font-medium">{t('crio.notInstalled')}</p>
         <p className="text-xs text-center max-w-xs">{t('crio.notInstalledHint')}</p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 

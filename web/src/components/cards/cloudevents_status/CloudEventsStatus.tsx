@@ -7,6 +7,7 @@ import { useCloudEventsStatus } from './useCloudEventsStatus'
 import type { CloudEventResourceState } from './demoData'
 import { getHealthBadgeClasses } from '../../../lib/cards/statusColors'
 import { cn } from '../../../lib/cn'
+import { CardBodyEmpty } from '../../../lib/cards/CardLayout'
 
 const STATUS_STYLE: Record<CloudEventResourceState, { badge: string; icon: React.ReactNode }> = {
   ready: {
@@ -63,20 +64,20 @@ export function CloudEventsStatus() {
 
   if (error && showEmptyState) {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <AlertTriangle className="w-6 h-6 text-status-error" />
         <p className="text-sm text-status-error">{t('cloudevents.fetchError')}</p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 
   if (data.health === 'not-installed') {
     return (
-      <div className="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2">
+      <CardBodyEmpty>
         <RadioTower className="w-6 h-6 text-muted-foreground/50" />
         <p className="text-sm font-medium">{t('cloudevents.notInstalled')}</p>
         <p className="text-xs text-center max-w-xs">{t('cloudevents.notInstalledHint')}</p>
-      </div>
+      </CardBodyEmpty>
     )
   }
 
