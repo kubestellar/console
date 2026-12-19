@@ -40,6 +40,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../../lib/cards/cardHooks', () => ({
   useCardData: () => ({
     items: [],
+    allFilteredItems: [],
     totalItems: 0,
     currentPage: 1,
     totalPages: 0,

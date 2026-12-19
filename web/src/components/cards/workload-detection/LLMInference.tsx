@@ -86,7 +86,7 @@ export function LLMInference({ config: _config }: LLMInferenceProps) {
   const componentOrder: Record<string, number> = { model: 0, epp: 1, gateway: 2, prometheus: 3, autoscaler: 4, other: 5 }
 
   const {
-    items, totalItems, currentPage, totalPages, goToPage, needsPagination,
+    items, allFilteredItems, totalItems, currentPage, totalPages, goToPage, needsPagination,
     itemsPerPage, setItemsPerPage, filters, sorting,
     containerRef,
     containerStyle } = useCardData<LLMdServer, LLMdSortByOption>(componentFiltered, {
@@ -185,7 +185,7 @@ export function LLMInference({ config: _config }: LLMInferenceProps) {
             </span>
           )}
           <StatusBadge color="purple">
-            {items.filter(s => s.status === 'running').length} running
+            {allFilteredItems.filter(s => s.status === 'running').length} running
           </StatusBadge>
         </div>
         <div className="flex items-center gap-2 @xs:flex-wrap">
