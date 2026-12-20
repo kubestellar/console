@@ -65,13 +65,14 @@
     "size_acceptance": {},
     "type_acceptance": {},
     "common_rejection_reasons": [
-      "- PR #25723: <!-- hive:status -->",
-      "**Hive status** — updated in place; edits do not notify. Full history is in the Activity Monitor.",
-      "- PR #25593: Closing as superseded by #25595, which carries the complete fix for #25592.",
-      "Why the cap raise alone (this PR) is not the remedy: the Actions API's runs enumeration stops after the first 1000 matched items no matter which page is requested (verified live: page 11 of `per_page=100` returns `total_count: 0, workflow_runs: []` against a ~1127-run window; the same boundary holds at `per_page=50` page 21 and `per_page=1` page 1001). Under this PR's raised cap the walk breaks on that empty page as if it were a partial page, and because the windowTotal-vs-fetched verification lives only in the `page === MAX_PAGES` branch, it exits 0 reporting 1000 of 1127 runs - the silent-truncation shape the #25472 pagination class exists to forbid, on the burst day the patrol exists to size. #25595 keeps the cap raise (one slice must cover a full enumeration) and adds the disjoint-slice walk that actually enumerates past the ceiling, the whole-window total verification on every path, and the body byte budget the 1082-run table needs."
+      "- PR #26106: <!-- hive:scanner-note head=2b1111755a644019f80177df0662971a96f19505 checks=e3b0c44298fc -->",
+      "Both halves of #26105 are now together on #26107's branch: that PR merged this branch's scripts half in and wired the suite into pre-merge-gate.yml (dropping the wiring-allowlist entry that made build-gate fail here with 'allowlisted suites are still unwired'). The drift suite passes 24/24 there against the corrected hash pins. Closing this PR in favour of #26107, which carries the full fix; credit for the scripts half (dead-probe rechecks, deprecated revert, the suite) stays on the #26106 commits merged into it.",
+      "- PR #25949: <!-- hive:start -->",
+      "Superseded: the maintainer merged the other fix for this defect (the two-mock form, merged as `cb22b5736` at 07:21:18Z, which closes this issue), so closing this PR - its barrel-mock shape reached the same green result (verified locally against the same red-first reproduction) and is no longer needed. For the record, the in-file rationale this branch added is worth keeping in mind for the next barrel-removal pass: `Deployments.tsx` is a `safeLazy` route, so its barrel import is not an eager seam, and any `vi.mock` redirect must follow the component's actual import, not the seam pattern.",
+      "- PR #25945: Closing per the fix-loop breaker: three heads have now failed the same never-boots check family (TTFI hard gate on 64d35a4 and 9c2cc1e2; TTFI + Accessibility + Visual Regression on 0948fc9). The newest run (49743626307, on the post-merge head 9c2cc1e2) again times out in `getManifestForBatch` waiting for `window.__TTFI_MANIFEST__`, the exact signature the 07:04 triage root-caused, so the merge-repair did not change the outcome."
     ],
     "best_change_type": "bug_fix",
-    "last_report_date": "2026-12-13"
+    "last_report_date": "2026-12-20"
   },
   "cncf_insights": {
     "last_scan_date": "2026-12-16",
