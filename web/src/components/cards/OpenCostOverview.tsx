@@ -147,13 +147,6 @@ function OpenCostOverviewInternal({ config: _config }: OpenCostOverviewProps) {
     filters: {
       search: localSearch,
       setSearch: setLocalSearch,
-      localClusterFilter,
-      toggleClusterFilter,
-      clearClusterFilter,
-      availableClusters,
-      showClusterFilter,
-      setShowClusterFilter,
-      clusterFilterRef,
     },
     sorting: {
       sortBy,
@@ -189,32 +182,6 @@ function OpenCostOverviewInternal({ config: _config }: OpenCostOverviewProps) {
       source: 'opencost',
     })
   }, [drillToCost])
-
-  const clusterIndicator = useMemo(() =>
-    localClusterFilter.length > 0
-      ? { selectedCount: localClusterFilter.length, totalCount: (availableClusters || []).length }
-      : undefined,
-    [localClusterFilter, availableClusters]
-  )
-
-  const clusterFilter = useMemo(() => ({
-    availableClusters,
-    selectedClusters: localClusterFilter,
-    onToggle: toggleClusterFilter,
-    onClear: clearClusterFilter,
-    isOpen: showClusterFilter,
-    setIsOpen: setShowClusterFilter,
-    containerRef: clusterFilterRef,
-    minClusters: 1,
-  }), [
-    availableClusters,
-    localClusterFilter,
-    toggleClusterFilter,
-    clearClusterFilter,
-    showClusterFilter,
-    setShowClusterFilter,
-    clusterFilterRef,
-  ])
 
   const onSortChange = useCallback((v: string) => setSortBy(v as SortByOption), [setSortBy])
 
@@ -255,8 +222,6 @@ function OpenCostOverviewInternal({ config: _config }: OpenCostOverviewProps) {
         </div>
         <div className="flex items-center gap-2">
           <CardControlsRow
-            clusterIndicator={clusterIndicator}
-            clusterFilter={clusterFilter}
             cardControls={cardControls}
             className="mb-0!"
           />

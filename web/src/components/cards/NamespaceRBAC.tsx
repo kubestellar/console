@@ -208,17 +208,6 @@ function NamespaceRBACInternal({ config }: NamespaceRBACProps) {
           />
         </div>
         <CardControlsRow
-          clusterIndicator={{
-            selectedCount: filters.localClusterFilter.length,
-            totalCount: filters.availableClusters.length }}
-          clusterFilter={{
-            availableClusters: filters.availableClusters,
-            selectedClusters: filters.localClusterFilter,
-            onToggle: filters.toggleClusterFilter,
-            onClear: filters.clearClusterFilter,
-            isOpen: filters.showClusterFilter,
-            setIsOpen: filters.setShowClusterFilter,
-            containerRef: filters.clusterFilterRef }}
           cardControls={{
             limit: itemsPerPage,
             onLimitChange: setItemsPerPage,
