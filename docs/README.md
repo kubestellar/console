@@ -51,6 +51,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/GPUWorkloads.md](components/GPUWorkloads.md) | Component reference for the GPU Workloads (GPU Reservations suite) dashboard card. |
 | [components/HardwareHealth.md](components/HardwareHealth.md) | Component reference for the Hardware Health dashboard card. |
 | [components/HardwareLeaderboard.md](components/HardwareLeaderboard.md) | Component reference for the Hardware Leaderboard (llm-d Benchmarks) dashboard card. |
+| [components/JobStatus.md](components/JobStatus.md) | Component reference for the Job Status (Workloads suite) dashboard card. |
 | [components/KVCacheMonitor.md](components/KVCacheMonitor.md) | Component reference for the KV Cache Monitor (llm-d) dashboard card. |
 | [components/LatencyBreakdown.md](components/LatencyBreakdown.md) | Component reference for the Latency Breakdown (llm-d Benchmarks) dashboard card. |
 | [components/NightlyE2EStatus.md](components/NightlyE2EStatus.md) | Component reference for the Nightly E2E Status (llm-d Benchmarks) dashboard card. |
