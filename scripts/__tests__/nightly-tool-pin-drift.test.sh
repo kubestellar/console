@@ -543,4 +543,25 @@ else
     "pin count ${PIN_COUNT} (floor ${PIN_FLOOR}), malformed pin lines: ${BAD_LINES}, pins without a following 64-hex --hash line: ${HASHLESS}; the file lost coherence once before while keeping its shape (issue #26155) - regenerate it from semgrep==<version> rather than hand-editing pins"
 fi
 
+# --- 14. The dependabot config ignores wcmatch while semgrep pins it (issue #26175) -
+#
+# GHSA-53pm-wgxf-c6qf (wcmatch ReDoS) fixes only in wcmatch 11.2, but every
+# semgrep release through 1.190.0 declares wcmatch~=8.3, so a dependabot
+# bump above 8.x can never pass section 12's guard: it makes
+# requirements-nightly.txt unresolvable under --require-hashes. The
+# /.github pip section of .github/dependabot.yml therefore carries an
+# ignore entry for wcmatch so the alert-driven PR stops re-arriving
+# weekly (PR #26159 was the first). This pin holds the ignore in place
+# until a semgrep release admits wcmatch 11.2+; at that point drop the
+# ignore, regenerate the file from that semgrep, and update this pin and
+# section 12's SEMGREP_CONSTRAINTS row in the same PR.
+DEPENDABOT_YML="${REPO_ROOT}/.github/dependabot.yml"
+PIP_SECTION="$(awk '/^  directory: \/\.github$/,0' "$DEPENDABOT_YML" 2>/dev/null)"
+if echo "$PIP_SECTION" | grep -q 'package-ecosystem: pip' && echo "$PIP_SECTION" | grep -q 'dependency-name: "wcmatch"'; then
+  pass "dependabot ignores wcmatch while semgrep holds it at ~=8.3"
+else
+  fail "dependabot ignores wcmatch while semgrep holds it at ~=8.3" \
+    "the /.github pip section no longer ignores wcmatch; dependabot will reopen the structurally unresolvable bump (GHSA-53pm-wgxf-c6qf fixes only in 11.2, semgrep through 1.190.0 declares ~=8.3) and it fails section 12's guard every Monday. Re-add the ignore, or if a semgrep release now admits wcmatch 11.2+, regenerate requirements-nightly.txt from it and update this pin and the SEMGREP_CONSTRAINTS row in the same PR (issue #26175)"
+fi
+
 summary
