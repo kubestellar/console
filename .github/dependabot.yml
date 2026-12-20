@@ -99,6 +99,11 @@ updates:
   - dependency-name: "exceptiongroup" # Range-constrained by semgrep (exceptiongroup~=1.2.0 through 1.190.0); a bump to 1.3.x can never resolve under --require-hashes (issue #26211, PR #26191 the guard caught). Drop when a semgrep regeneration admits 1.3.x; regenerate together.
   - dependency-name: "opentelemetry-exporter-otlp-proto-http" # Family-pinned to 1.37.* by the otel set semgrep 1.186.0 requires (opentelemetry-sdk 1.37.0 / instrumentation 0.58b0 pin each other); a bump outside 1.37.x breaks resolution (issue #26211, PR #26212). Drop when a semgrep regeneration moves the family.
   - dependency-name: "opentelemetry-proto" # Family-pinned to 1.37.* by the same otel set; a bump outside 1.37.x breaks resolution (issue #26211, PR #26213). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "opentelemetry-instrumentation-threading" # Exact-pinned by the otel 0.58b0 instrumentation family (opentelemetry-instrumentation 0.58b0 and its siblings declare ==0.58b0); a bump to 0.67b1 breaks resolution under --require-hashes (issue #26240, PR #26231). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "opentelemetry-api" # Family-pinned to 1.37.* by the otel set semgrep 1.186.0 requires (opentelemetry-sdk 1.37.0 / instrumentation 0.58b0 pin each other); a bump to 1.46.1 breaks resolution (issue #26240, PR #26233). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "boltons" # Range-constrained by semgrep (boltons~=21.0 through 1.190.0); a bump to 26.2.0 can never resolve under --require-hashes (issue #26240, PR #26234). Drop when a semgrep regeneration admits 26.x; regenerate together.
+  - dependency-name: "click" # Range-constrained by semgrep (click~=8.4 through 1.190.0); a bump to 8.5.1 can never resolve under --require-hashes (issue #26240, PR #26235). Drop when a semgrep regeneration admits 8.5.x; regenerate together.
+  - dependency-name: "opentelemetry-exporter-otlp-proto-common" # Family-pinned to 1.37.* by the same otel set; a bump to 1.46.1 breaks resolution (issue #26240, PR #26236). Drop when a semgrep regeneration moves the family.
   labels:
   - dependencies
   - python
