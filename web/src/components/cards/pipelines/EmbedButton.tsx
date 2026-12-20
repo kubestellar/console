@@ -31,13 +31,16 @@ export function EmbedButton({ cardType, cardTitle, currentRepo }: EmbedButtonPro
       >
         <Code2 size={12} />
       </button>
-      <EmbedCodeDialog
-        isOpen={open}
-        cardType={cardType}
-        cardTitle={cardTitle}
-        currentRepo={currentRepo}
-        onClose={() => setOpen(false)}
-      />
+      {/* Mounted only while open: the dialog reads currentRepo once, on mount */}
+      {open && (
+        <EmbedCodeDialog
+          isOpen
+          cardType={cardType}
+          cardTitle={cardTitle}
+          currentRepo={currentRepo}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   )
 }
