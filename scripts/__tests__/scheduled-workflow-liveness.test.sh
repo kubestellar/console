@@ -140,6 +140,7 @@ REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 CHECK="${REPO_ROOT}/scripts/scheduled_workflow_liveness.sh"
 RUNBOOK="${REPO_ROOT}/docs/runbooks/scheduled-workflow-liveness.md"
 RUNBOOK_INDEX="${REPO_ROOT}/docs/runbooks/README.md"
+ADOPTION_RUNBOOK="${REPO_ROOT}/docs/runbooks/adoption-metrics-refresh.md"
 WORKFLOWS_DIR="${REPO_ROOT}/.github/workflows"
 
 for f in "$CHECK"; do
@@ -212,6 +213,26 @@ for arg in "$@"; do
       fi
       echo "$val"
       exit 0
+      ;;
+    # The adoption-refresh staleness check's open-PR probe (issue
+    # #26170): answers `gh pr list` from the PRS fixture, one JSON
+    # array per invocation. An unset PRS fixture fails the query so a
+    # query-shape change in the script is caught as a failed query,
+    # never silently satisfied with an empty list (the false
+    # all-clear shape the suite exists to prevent).
+    pr)
+      if [ -z "${PRS:-}" ] || [ ! -f "$PRS" ]; then
+        echo "fake gh: PRS fixture missing" >&2
+        exit 1
+      fi
+      cat "$PRS"
+      exit 0
+      ;;
+    api)
+      # The staleness check's newest-run query rides the same
+      # runs-fixture table as the liveness loop above (it reads
+      # adoption-metrics-ga4.yml's newest run as context, not as a
+      # gate), so it falls through to the repos/*/actions/... arms.
       ;;
   esac
 done
@@ -969,6 +990,201 @@ if grep -q '25842' "$TRIAGE_PLAN" 2>/dev/null; then
 else
   fail "SLA plan crash record" "docs/plans/PR-TRIAGE-SLA.md carries the workflow's landed-state note but not the #25842 first-run crash - record it there (the note must not describe a healthy weekly report the workflow did not deliver)"
 fi
+
+# ============================================================================
+# Adoption-refresh staleness check (issue #26170): the publish-outcome
+# detector for adoption-metrics-ga4.yml's refresh PR. Cases below use the
+# suite's own fake gh (the `pr` arm reads the PRS fixture) and the same
+# fixed NOW, so each case is hermetic. The wiring half (a step in
+# scheduled-workflow-liveness.yml, which also needs pull-requests: read on
+# the job token) is specced in issue #26170 and needs a workflows-capable
+# lane; these cases pin the script's contract so that wiring lands against
+# a tested check, the same two-half order the liveness check itself
+# followed (#25435).
+# ============================================================================
+
+STALENESS="${REPO_ROOT}/scripts/adoption_refresh_staleness.sh"
+PRS="$(mktemp)"
+
+run_staleness() {
+  ( cd "$REPO_ROOT" && REPOSITORY="kubestellar/console" \
+      GH="$FAKE_GH" PRS="$PRS" FIXTURE="$FIXTURE" REGISTRY="$REGISTRY" NOW="$NOW" \
+      bash scripts/adoption_refresh_staleness.sh check 2>&1 )
+}
+
+if [ -f "$STALENESS" ]; then
+  # --- S1. Clean window: no open refresh PR prints nothing, exits 0 ----
+  echo '[]' > "$PRS"
+  out="$(run_staleness)"; rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+    pass "staleness: clean window (no open refresh PR) is silent, exit 0"
+  else
+    fail "staleness: clean window (no open refresh PR) is silent, exit 0" \
+      "got exit ${rc} and output: ${out}"
+  fi
+
+  # --- S2. A fresh refresh PR (under the limit) is silent ----------------
+  cat > "$PRS" << JSON
+[
+  {"number": 300, "headRefName": "adoption-metrics/refresh-20261207-081700", "isCrossRepository": false, "createdAt": "$(age_hours 100)"}
+]
+JSON
+  out="$(run_staleness)"; rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+    pass "staleness: a refresh PR under the limit is silent (100h < 204h)"
+  else
+    fail "staleness: a refresh PR under the limit is silent (100h < 204h)" \
+      "got exit ${rc} and output: ${out}"
+  fi
+
+  # --- S3. A stalled refresh PR (at/over the limit) pages ----------------
+  cat > "$PRS" << JSON
+[
+  {"number": 301, "headRefName": "adoption-metrics/refresh-20261130-081700", "isCrossRepository": false, "createdAt": "$(age_hours 204)"}
+]
+JSON
+  out="$(run_staleness)"; rc=$?
+  if [ "$rc" -eq 0 ] && \
+     printf '%s' "$out" | grep -q 'adoption-metrics/refresh-20261130-081700' && \
+     printf '%s' "$out" | grep -q 'PR #301' && \
+     printf '%s' "$out" | grep -q '204h old, limit 204h'; then
+    pass "staleness: a 204h-old refresh PR pages with number, age, and limit"
+  else
+    fail "staleness: a 204h-old refresh PR pages with number, age, and limit" \
+      "got exit ${rc} and output: ${out}"
+  fi
+
+  # --- S4. The boundary is inclusive and one hour under is silent --------
+  cat > "$PRS" << JSON
+[
+  {"number": 302, "headRefName": "adoption-metrics/refresh-20261130-091700", "isCrossRepository": false, "createdAt": "$(age_hours 203)"}
+]
+JSON
+  out="$(run_staleness)"; rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+    pass "staleness: 203h is silent (the boundary is inclusive at 204h)"
+  else
+    fail "staleness: 203h is silent (the boundary is inclusive at 204h)" \
+      "got exit ${rc} and output: ${out}"
+  fi
+
+  # --- S5. Fork PRs never count (the #25996 fork guard) ------------------
+  cat > "$PRS" << JSON
+[
+  {"number": 303, "headRefName": "adoption-metrics/refresh-20260101-000000", "isCrossRepository": true, "createdAt": "$(age_hours 400)"}
+]
+JSON
+  out="$(run_staleness)"; rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+    pass "staleness: a cross-repository PR with a refresh-prefixed head ref is ignored"
+  else
+    fail "staleness: a cross-repository PR with a refresh-prefixed head ref is ignored" \
+      "got exit ${rc} and output: ${out}"
+  fi
+
+  # --- S6. A non-refresh branch never counts -----------------------------
+  cat > "$PRS" << JSON
+[
+  {"number": 304, "headRefName": "changelog/fold-20261130-064300", "isCrossRepository": false, "createdAt": "$(age_hours 400)"}
+]
+JSON
+  out="$(run_staleness)"; rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+    pass "staleness: an old PR on a non-refresh branch is ignored"
+  else
+    fail "staleness: an old PR on a non-refresh branch is ignored" \
+      "got exit ${rc} and output: ${out}"
+  fi
+
+  # --- S7. A failed pr-list query exits 1 (no false all-clear) -----------
+  out="$( cd "$REPO_ROOT" && REPOSITORY="kubestellar/console" \
+      GH="$FAKE_GH" PRS="/nonexistent-mps-fixture" NOW="$NOW" \
+      bash scripts/adoption_refresh_staleness.sh check 2>&1 )"; rc=$?
+  if [ "$rc" -eq 1 ]; then
+    pass "staleness: a failed open-PR query exits 1, never a clean report"
+  else
+    fail "staleness: a failed open-PR query exits 1, never a clean report" \
+      "got exit ${rc} and output: ${out}"
+  fi
+
+  # --- S8. Missing REPOSITORY exits 1 ------------------------------------
+  out="$( cd "$REPO_ROOT" && GH="$FAKE_GH" PRS="$PRS" FIXTURE="$FIXTURE" REGISTRY="$REGISTRY" NOW="$NOW" \
+      bash scripts/adoption_refresh_staleness.sh check 2>&1 )"; rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q "REPOSITORY"; then
+    pass "staleness: missing REPOSITORY exits 1 naming the env var"
+  else
+    fail "staleness: missing REPOSITORY exits 1 naming the env var" \
+      "got exit ${rc} and output: ${out}"
+  fi
+
+  # --- S9. Unknown mode exits 2 -------------------------------------------
+  out="$( cd "$REPO_ROOT" && REPOSITORY="kubestellar/console" \
+      bash scripts/adoption_refresh_staleness.sh frobnicate 2>&1 )"; rc=$?
+  if [ "$rc" -eq 2 ]; then
+    pass "staleness: unknown mode exits 2 with usage"
+  else
+    fail "staleness: unknown mode exits 2 with usage" \
+      "got exit ${rc} and output: ${out}"
+  fi
+
+  # --- S10. The output carries the runbook's discriminating context ------
+  # The header names the class (the reuse arm's green steady state) and
+  # the bullet carries the newest-run and doc-snapshot context lines, so
+  # an issue built from this output is actionable without a re-query.
+  cat > "$PRS" << JSON
+[
+  {"number": 305, "headRefName": "adoption-metrics/refresh-20261123-081700", "isCrossRepository": false, "createdAt": "$(age_hours 300)"}
+]
+JSON
+  out="$(run_staleness)"; rc=$?
+  if [ "$rc" -eq 0 ] && \
+     printf '%s' "$out" | grep -q 'Adoption-metrics refresh PR stalled' && \
+     printf '%s' "$out" | grep -q 'newest refresh run' && \
+     printf '%s' "$out" | grep -q 'doc snapshot date on main'; then
+    pass "staleness: the stall bullet carries the newest-run and doc-snapshot context"
+  else
+    fail "staleness: the stall bullet carries the newest-run and doc-snapshot context" \
+      "got exit ${rc} and output: ${out}"
+  fi
+
+  # --- S11. The default limit matches the liveness table's arithmetic ----
+  # 216h = the workflow's 168h weekly period + the 36h grace the
+  # scheduled-workflow-liveness watch table carries for
+  # adoption-metrics-ga4.yml; a drift between the two bounds would make
+  # one check page while the other stays silent on the same workflow.
+  limit_in_script="$(grep -oE 'DEFAULT_LIMIT_HOURS=[0-9]+' "$STALENESS" | head -1 | cut -d= -f2)"
+  table_row="$(sed -n '/^[[:space:]]*WATCHED_SCHED=/,/^EOF$/p' "$CHECK" \
+    | grep 'adoption-metrics-ga4.yml' | head -1)"
+  table_period="$(printf '%s' "$table_row" | cut -d: -f3)"
+  table_grace="$(printf '%s' "$table_row" | cut -d: -f4)"
+  if [ "$limit_in_script" = "$(( table_period + table_grace ))" ]; then
+    pass "staleness: default limit ${limit_in_script}h = watch table's ${table_period}h + ${table_grace}h"
+  else
+    fail "staleness: default limit matches the watch table's period+grace" \
+      "script default is ${limit_in_script}h but the watch table's row for adoption-metrics-ga4.yml encodes $(( table_period + table_grace ))h (${table_period}h + ${table_grace}h) - keep the two bounds in the same PR when either changes"
+  fi
+
+  # --- S12. The runbook exists and documents the by-hand check ------------
+  if grep -q 'adoption_refresh_staleness.sh check' "$ADOPTION_RUNBOOK" 2>/dev/null && \
+     grep -q 'Adoption-metrics refresh PR stalled' "$ADOPTION_RUNBOOK" 2>/dev/null; then
+    pass "staleness: the adoption-refresh runbook documents the by-hand check and the stall class"
+  else
+    fail "staleness: the adoption-refresh runbook documents the by-hand check and the stall class" \
+      "docs/runbooks/adoption-metrics-refresh.md must name scripts/adoption_refresh_staleness.sh check as the standing detection command and describe the green-run-unmerged-PR class it detects (issue #26170)"
+  fi
+
+  # --- S13. The runbooks README index row ---------------------------------
+  if grep -q 'adoption-metrics-refresh.md' "$RUNBOOK_INDEX" 2>/dev/null; then
+    pass "staleness: runbooks README index row exists for the adoption-refresh runbook"
+  else
+    fail "staleness: runbooks README index row exists for the adoption-refresh runbook" \
+      "add a row to docs/runbooks/README.md for docs/runbooks/adoption-metrics-refresh.md (the index is the on-call discovery path)"
+  fi
+else
+  fail "staleness: scripts/adoption_refresh_staleness.sh exists" \
+    "the issue #26170 script half is missing - restore it or drop these cases with it"
+fi
+rm -f "$PRS"
 
 # ============================================================================
 summary
