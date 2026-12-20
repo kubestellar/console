@@ -1,2 +1,0 @@
-- llm-d Stack Monitor: the health badge now covers every component in the selected clusters, so a search, status filter or page change no longer turns a failing stack "healthy", and filtered-out issues are no longer reported as "All components are healthy".
-- llm-d Inference: the "running" badge now counts the servers on every page instead of only the visible one.

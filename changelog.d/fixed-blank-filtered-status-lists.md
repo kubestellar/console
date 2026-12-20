@@ -1,1 +1,0 @@
-- Show a message instead of a blank list when filters hide every item on the Upgrade Status, CRD Health, Operator Status, and Helm Release Status cards.

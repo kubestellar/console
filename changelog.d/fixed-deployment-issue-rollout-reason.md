@@ -1,1 +1,0 @@
-- Deployment issues: a rollout that is still under way is now labelled `Progressing` instead of `ReplicaFailure`, with the matching icon and tooltip.
