@@ -632,6 +632,32 @@ else
     "the Pre-flight deployer RBAC escalation check ::error:: line must keep the phrase 'RBAC escalation refusal will fail the live helm upgrade' (or the classifier arm and this pin must change together), see #26110"
 fi
 
+# The per-rule sweep's ::error:: wording (the sufficient predicate PR #26150
+# added) must stay inside the classifier's arm too, in both directions: the
+# workflow keeps its phrase, and the classifier keeps the alternative that
+# matches it. A reword on either side silently un-classifies the sweep's
+# red-first failure back to the canary-setup fallback (#26172, the #26110
+# split-history class).
+if grep -q "the RBAC escalation guard will refuse the upgrade" "$PROMOTE_YML"; then
+  pass "workflow's sweep error keeps the phrase the classifier matches"
+else
+  fail "workflow's sweep error keeps the phrase the classifier matches" \
+    "the per-rule sweep ::error:: line must keep the phrase 'the RBAC escalation guard will refuse the upgrade' (or the classifier arm and this pin must change together), see #26172"
+fi
+if grep -q "rbac escalation guard will refuse the upgrade" "$CLASSIFIER_CJS"; then
+  pass "classifier arm matches the sweep error phrase"
+else
+  fail "classifier arm matches the sweep error phrase" \
+    "DEPLOYER_RBAC_PREFLIGHT_PATTERN must keep the 'rbac escalation guard will refuse the upgrade' alternative so the per-rule sweep's failure classifies as deployment-rollout (or the workflow wording and this pin must change together), see #26172"
+fi
+if grep -q "Grant the deployer SA every permission the chart" "$PROMOTE_YML" \
+  && grep -q "Grant the deployer SA every permission the chart" "$CLASSIFIER_CJS"; then
+  pass "sweep guidance line stays in the workflow and the excerpt pattern"
+else
+  fail "sweep guidance line stays in the workflow and the excerpt pattern" \
+    "the sweep prints 'Grant the deployer SA every permission the chart ...' after the missing set (the only cause line that survives the kubeconfig sensitive-word filter); both the workflow's echo and RBAC_ESCALATION_CAUSE_PATTERN must keep it so the tracker excerpt carries the cause, see #26172"
+fi
+
 # The classifier's own unit tests must exercise the arm, so the .cjs pin
 # above never guards a dead code path.
 if grep -q "classifies the deployer RBAC escalation pre-flight failure as production rollout" "$CLASSIFIER_TEST_CJS"; then
@@ -639,6 +665,12 @@ if grep -q "classifies the deployer RBAC escalation pre-flight failure as produc
 else
   fail "classifier unit tests cover the pre-flight classification" \
     "console-live-promote-failure-issue.test.cjs must keep a test classifying the pre-flight ::error:: text as deployment-rollout, see #26110"
+fi
+if grep -q "classifies the per-rule sweep pre-flight failure from log text alone" "$CLASSIFIER_TEST_CJS"; then
+  pass "classifier unit tests cover the sweep classification"
+else
+  fail "classifier unit tests cover the sweep classification" \
+    "console-live-promote-failure-issue.test.cjs must keep a test classifying the per-rule sweep ::error:: text as deployment-rollout, see #26172"
 fi
 
 # The pre-flight step must also count as a production safety gate for the
