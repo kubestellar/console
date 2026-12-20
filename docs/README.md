@@ -67,6 +67,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/ThroughputComparison.md](components/ThroughputComparison.md) | Component reference for the Throughput Comparison (llm-d Benchmarks) dashboard card. |
 | [components/TopPods.md](components/TopPods.md) | Component reference for the Top Pods (Nodes suite) dashboard card. |
 | [components/UpgradeStatus.md](components/UpgradeStatus.md) | Component reference for the Cluster Upgrade Status (Nodes suite) dashboard card. |
+| [components/WorkloadDeployment.md](components/WorkloadDeployment.md) | Component reference for importing, deploying and scaling workloads across clusters. |
 | [components/WarningEvents.md](components/WarningEvents.md) | Component reference for filtering, sorting and diagnosing Kubernetes warning events. |
 | [components/component-criteria.md](components/component-criteria.md) | Defines the criteria and review checklist for dashboard components. |
 | [change-classification.md](change-classification.md) | Defines risk tiers for console changes to guide autonomous agent operations and governance boundaries. |
