@@ -1,0 +1,1 @@
+- Fixed the cluster filters of App Status. The filter in the card had no effect, and with a global cluster selection the status counts still covered every cluster. Selecting `prod` also no longer includes `prod-2`.

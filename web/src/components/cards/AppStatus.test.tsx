@@ -167,6 +167,7 @@ function setupMocks(opts: {
   })
 
   mockUseGlobalFilters.mockReturnValue({
+    filterByCluster: <T,>(items: T[]) => items,
     selectedClusters: opts.selectedClusters ?? [],
     isAllClustersSelected: opts.isAllClustersSelected ?? true,
     customFilter: opts.customFilter ?? '',
@@ -430,6 +431,7 @@ describe('AppStatus', () => {
         lastRefresh: null,
       })
       mockUseGlobalFilters.mockReturnValue({
+        filterByCluster: <T,>(items: T[]) => items,
         selectedClusters: [],
         isAllClustersSelected: true,
         customFilter: '',
