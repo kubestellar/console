@@ -159,6 +159,9 @@ export const isClusterLoading = (c: ClusterInfo): boolean => {
 }
 
 // Helper to format labels/annotations for tooltip
+/** Max characters shown for a label/annotation value before it truncates. */
+const METADATA_VALUE_TRUNCATE_LIMIT = 50
+
 export function formatMetadata(labels?: Record<string, string>, annotations?: Record<string, string>): string {
   const parts: string[] = []
   if (labels && Object.keys(labels).length > 0) {
@@ -174,7 +177,7 @@ export function formatMetadata(labels?: Record<string, string>, annotations?: Re
     if (parts.length > 0) parts.push('')
     parts.push('Annotations:')
     Object.entries(annotations).slice(0, 3).forEach(([k, v]) => {
-      const truncatedValue = v.length > 50 ? v.slice(0, 50) + '...' : v
+      const truncatedValue = v.length > METADATA_VALUE_TRUNCATE_LIMIT ? v.slice(0, METADATA_VALUE_TRUNCATE_LIMIT) + '...' : v
       parts.push(`  ${k}=${truncatedValue}`)
     })
     if (Object.keys(annotations).length > 3) {

@@ -5,6 +5,9 @@ import type { HelmOverviewPanelProps } from './types'
 
 type ReleaseStatus = 'deployed' | 'pending' | 'failed'
 
+/** Max helm resources rendered inline before the "show more" button appears. */
+const RESOURCE_PREVIEW_COUNT = 10
+
 const RELEASE_STATUS_CONFIG = {
   deployed: { icon: CheckCircle, color: 'text-green-400', bgColor: 'bg-green-500/10' },
   pending: { icon: RefreshCw, color: 'text-yellow-400', bgColor: 'bg-yellow-500/10' },
@@ -96,7 +99,7 @@ export function HelmOverviewPanel({
         <div className="p-4 rounded-lg border border-border bg-card/50">
           <h4 className="text-sm font-medium text-foreground mb-3">{t('drilldown.helm.deployedResources')}</h4>
           <div className="flex flex-wrap gap-2">
-            {parsedResources.slice(0, 10).map((resource, i) => (
+            {parsedResources.slice(0, RESOURCE_PREVIEW_COUNT).map((resource, i) => (
               <button
                 key={`${resource.kind}-${resource.name}-${i}`}
                 onClick={() => onResourceClick(resource)}
@@ -113,12 +116,12 @@ export function HelmOverviewPanel({
                 <span className="font-mono">{resource.name}</span>
               </button>
             ))}
-            {parsedResources.length > 10 && (
+            {parsedResources.length > RESOURCE_PREVIEW_COUNT && (
               <button
                 onClick={onShowMoreResources}
                 className="text-xs text-primary hover:underline"
               >
-                {t('labels.moreItems', { count: parsedResources.length - 10 })}
+                {t('labels.moreItems', { count: parsedResources.length - RESOURCE_PREVIEW_COUNT })}
               </button>
             )}
           </div>

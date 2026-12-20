@@ -27,6 +27,10 @@ const ERROR_THROTTLE_MS = 300_000
 const MAX_ERRORS_PER_PAGE_SESSION = 50
 const HTTP_ERROR_THROTTLE_MS = 300_000
 const GLOBAL_RELOAD_THROTTLE_MS = 5_000
+/** Map size past which the HTTP-error throttle map prunes expired entries. */
+const HTTP_ERROR_EMISSION_MAP_PRUNE_SIZE = 100
+/** Map size past which the error throttle map prunes expired entries. */
+const ERROR_EMISSION_MAP_PRUNE_SIZE = 200
 const STRICT_CHUNK_INDICATORS = [
   'dynamically imported module',
   'Loading chunk',
@@ -195,7 +199,7 @@ function isHttpErrorThrottled(httpStatus: string, page: string): boolean {
   if (initialized && userHasInteracted) {
     recentHttpErrorEmissions.set(key, Date.now())
   }
-  if (recentHttpErrorEmissions.size > 100) {
+  if (recentHttpErrorEmissions.size > HTTP_ERROR_EMISSION_MAP_PRUNE_SIZE) {
     const now = Date.now()
     for (const [mapKey, timestamp] of recentHttpErrorEmissions) {
       if (now - timestamp > HTTP_ERROR_THROTTLE_MS) recentHttpErrorEmissions.delete(mapKey)
@@ -255,7 +259,7 @@ function isErrorThrottled(category: string, page: string, cardId?: string): bool
   recentErrorEmissions.set(throttleKey, Date.now())
   pageErrorCounts.set(page, pageCount + 1)
 
-  if (recentErrorEmissions.size > 200) {
+  if (recentErrorEmissions.size > ERROR_EMISSION_MAP_PRUNE_SIZE) {
     const now = Date.now()
     for (const [key, timestamp] of recentErrorEmissions) {
       if (now - timestamp > ERROR_THROTTLE_MS) recentErrorEmissions.delete(key)

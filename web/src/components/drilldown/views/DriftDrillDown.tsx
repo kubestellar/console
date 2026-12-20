@@ -21,6 +21,9 @@ import { DriftChangesTab, DriftDiffTab } from './DriftDrillDown.changes'
 import { DriftAITab } from './DriftDrillDown.ai'
 import { useDriftDrillDown } from './useDriftDrillDown'
 
+/** Max drift changes listed in the AI prompt before the "... and N more" tail. */
+const DRIFT_CHANGES_PROMPT_LIMIT = 10
+
 export function DriftDrillDown({ data }: Props) {
   const { t } = useTranslation()
   const cluster = data.cluster as string
@@ -91,8 +94,8 @@ Git Source:
 
 ${changes && changes.length > 0 ? `
 Detected Changes (${changes.length}):
-${changes.slice(0, 10).map(c => `- ${c.changeType.toUpperCase()}: ${c.kind}/${c.name}${c.namespace ? ` in ${c.namespace}` : ''}`).join('\n')}
-${changes.length > 10 ? `... and ${changes.length - 10} more` : ''}
+${changes.slice(0, DRIFT_CHANGES_PROMPT_LIMIT).map(c => `- ${c.changeType.toUpperCase()}: ${c.kind}/${c.name}${c.namespace ? ` in ${c.namespace}` : ''}`).join('\n')}
+${changes.length > DRIFT_CHANGES_PROMPT_LIMIT ? `... and ${changes.length - DRIFT_CHANGES_PROMPT_LIMIT} more` : ''}
 ` : 'No specific drift changes detected.'}
 
 Please:

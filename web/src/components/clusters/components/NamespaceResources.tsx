@@ -20,6 +20,11 @@ interface NamespaceResourcesProps {
   onClose?: () => void
 }
 
+/** Max rows listed in the flat resource view before the "+N more resources" note. */
+const FLAT_VIEW_ROW_LIMIT = 50
+/** Max rows listed per resource-type section before the "+N more" note. */
+const SECTION_ROW_LIMIT = 20
+
 export function NamespaceResources({ clusterName, namespace, onClose }: NamespaceResourcesProps) {
   const { t } = useTranslation()
   const {
@@ -89,7 +94,7 @@ export function NamespaceResources({ clusterName, namespace, onClose }: Namespac
               onClick={() => handleResourceClick(resource.kind, resource.name, resource.namespace || namespace, resource.data)}
             />
           ))}
-          {allResources.length > 50 && <div className="text-xs text-muted-foreground text-center py-2">+{allResources.length - 50} more resources</div>}
+          {allResources.length > FLAT_VIEW_ROW_LIMIT && <div className="text-xs text-muted-foreground text-center py-2">+{allResources.length - FLAT_VIEW_ROW_LIMIT} more resources</div>}
         </div>
       ) : (
         /* Tree View */
@@ -140,7 +145,7 @@ export function NamespaceResources({ clusterName, namespace, onClose }: Namespac
                     onClick={() => handleResourceClick('Pod', pod.name, pod.namespace, { status: pod.status, restarts: pod.restarts })}
                   />
                 ))}
-                {podsByDeployment.standalone.length > 20 && <div className="text-xs text-muted-foreground pl-5">+{podsByDeployment.standalone.length - 20} more</div>}
+                {podsByDeployment.standalone.length > SECTION_ROW_LIMIT && <div className="text-xs text-muted-foreground pl-5">+{podsByDeployment.standalone.length - SECTION_ROW_LIMIT} more</div>}
               </ResourceTypeAccordion>
             )}
 
@@ -235,7 +240,7 @@ export function NamespaceResources({ clusterName, namespace, onClose }: Namespac
                     onClick={() => handleResourceClick('ServiceAccount', sa.name, sa.namespace, { secrets: sa.secrets, imagePullSecrets: sa.imagePullSecrets })}
                   />
                 ))}
-                {serviceAccounts.length > 20 && <div className="text-xs text-muted-foreground pl-5">+{serviceAccounts.length - 20} more</div>}
+                {serviceAccounts.length > SECTION_ROW_LIMIT && <div className="text-xs text-muted-foreground pl-5">+{serviceAccounts.length - SECTION_ROW_LIMIT} more</div>}
               </ResourceTypeAccordion>
             )}
 
@@ -260,7 +265,7 @@ export function NamespaceResources({ clusterName, namespace, onClose }: Namespac
                     onClick={() => handleResourceClick('PVC', pvc.name, pvc.namespace, { status: pvc.status, storageClass: pvc.storageClass, capacity: pvc.capacity })}
                   />
                 ))}
-                {pvcs.length > 20 && <div className="text-xs text-muted-foreground pl-5">+{pvcs.length - 20} more</div>}
+                {pvcs.length > SECTION_ROW_LIMIT && <div className="text-xs text-muted-foreground pl-5">+{pvcs.length - SECTION_ROW_LIMIT} more</div>}
               </ResourceTypeAccordion>
             )}
 
@@ -283,7 +288,7 @@ export function NamespaceResources({ clusterName, namespace, onClose }: Namespac
                     onClick={() => handleResourceClick('ConfigMap', cm.name, cm.namespace, { dataCount: cm.dataCount })}
                   />
                 ))}
-                {configmaps.length > 20 && <div className="text-xs text-muted-foreground pl-5">+{configmaps.length - 20} more</div>}
+                {configmaps.length > SECTION_ROW_LIMIT && <div className="text-xs text-muted-foreground pl-5">+{configmaps.length - SECTION_ROW_LIMIT} more</div>}
               </ResourceTypeAccordion>
             )}
 
@@ -308,7 +313,7 @@ export function NamespaceResources({ clusterName, namespace, onClose }: Namespac
                     onClick={() => handleResourceClick('Secret', secret.name, secret.namespace, { type: secret.type, dataCount: secret.dataCount })}
                   />
                 ))}
-                {secrets.length > 20 && <div className="text-xs text-muted-foreground pl-5">+{secrets.length - 20} more</div>}
+                {secrets.length > SECTION_ROW_LIMIT && <div className="text-xs text-muted-foreground pl-5">+{secrets.length - SECTION_ROW_LIMIT} more</div>}
               </ResourceTypeAccordion>
             )}
           </div>
