@@ -104,6 +104,11 @@ updates:
   - dependency-name: "boltons" # Range-constrained by semgrep (boltons~=21.0 through 1.190.0); a bump to 26.2.0 can never resolve under --require-hashes (issue #26240, PR #26234). Drop when a semgrep regeneration admits 26.x; regenerate together.
   - dependency-name: "click" # Range-constrained by semgrep (click~=8.4 through 1.190.0); a bump to 8.5.1 can never resolve under --require-hashes (issue #26240, PR #26235). Drop when a semgrep regeneration admits 8.5.x; regenerate together.
   - dependency-name: "opentelemetry-exporter-otlp-proto-common" # Family-pinned to 1.37.* by the same otel set; a bump to 1.46.1 breaks resolution (issue #26240, PR #26236). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "peewee" # Range-constrained by semgrep (peewee~=3.19 through 1.190.0); a bump to 4.5.3 can never resolve under --require-hashes (issue #26240, PR #26258, the third wave: opened 16:59Z one minute after #26250's second-wave ignores merged). Drop when a semgrep regeneration admits 4.x; regenerate together.
+  - dependency-name: "tomli" # Range-constrained by semgrep (tomli~=2.4 through 1.190.0); a bump to 2.5.0 can never resolve under --require-hashes (issue #26240, PR #26259, the third wave). Drop when a semgrep regeneration admits 2.5.x; regenerate together.
+  - dependency-name: "opentelemetry-util-http" # Exact-pinned by the otel 0.58b0 instrumentation family (its siblings declare ==0.58b0); a bump to 0.67b1 breaks resolution under --require-hashes (issue #26240, PR #26260, the third wave). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "opentelemetry-instrumentation" # Exact-pinned by the otel 0.58b0 family (opentelemetry-instrumentation-requests==0.58b0 declares opentelemetry-instrumentation==0.58b0, and it pins wrapt<2.0.0); a bump to 0.67b1 breaks resolution (issue #26240, PR #26261, the third wave). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "opentelemetry-sdk" # Family-pinned to 1.37.* by the otel set (its 1.37.0 declares opentelemetry-semantic-conventions==0.58b0, pinning the instrumentation set); a bump to 1.46.1 breaks resolution (issue #26240, PR #26262, the third wave). Drop when a semgrep regeneration moves the family.
   labels:
   - dependencies
   - python
