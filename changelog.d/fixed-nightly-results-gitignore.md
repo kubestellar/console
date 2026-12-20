@@ -1,1 +1,0 @@
-- Stopped the nightly test suite's results pipeline silently dropping its dated JSONs: `test-results/.gitignore`'s `*` pattern ignored the very files the workflow's commit step adds, so every comparison, trend, health dashboard and weekly summary had been running on 2026-06-12 data for 190 days while the commit step stayed green (#26152).

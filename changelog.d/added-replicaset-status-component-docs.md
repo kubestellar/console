@@ -1,1 +1,0 @@
-- Documented the ReplicaSet Status dashboard card, the Deployments suite's first config-driven (UnifiedCard) card: its factory-generated data hook, config-declared filters and columns, demo-badge history (#6647) and title divergence.

@@ -1,1 +1,0 @@
-- Centralized the remaining 56 raw card empty/error-state wrappers (`h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2`) across 35 status cards onto the shared `CardBodyEmpty` layout component, the same migration the Auto-QA centralization scan tracks (#26120).

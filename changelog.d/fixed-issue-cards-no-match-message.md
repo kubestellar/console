@@ -1,1 +1,0 @@
-- Pod Issues and Deployment Issues cards: show a message when the search or cluster filter matches nothing, instead of a blank list.

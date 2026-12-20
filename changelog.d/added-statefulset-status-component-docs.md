@@ -1,1 +1,0 @@
-- Documented the StatefulSet Status dashboard card, the Workloads suite's first config-driven (UnifiedCard) card page: its factory-generated data hook, config-declared filters and columns, demo-badge history (#6642) and title divergence.
