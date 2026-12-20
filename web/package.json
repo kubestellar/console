@@ -141,7 +141,7 @@
     "knip": "6.55.0",
     "msw": "^3.0.9",
     "postcss": "^8.5.32",
-    "rimraf": "^6.1.4",
+    "rimraf": "^6.1.5",
     "storybook": "^11.0.5",
     "tailwindcss": "^4.3.3",
     "typescript": "npm:@typescript/typescript6@~6.0.2",
