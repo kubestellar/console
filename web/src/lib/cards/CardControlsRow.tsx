@@ -21,8 +21,9 @@ export interface CardControlsRowProps {
   }
   /** Sort & limit controls */
   cardControls?: {
-    limit: number | 'unlimited'
-    onLimitChange: (limit: number | 'unlimited') => void
+    /** Leave out `limit` and `onLimitChange` for a card that has no page size. */
+    limit?: number | 'unlimited'
+    onLimitChange?: (limit: number | 'unlimited') => void
     sortBy: string
     sortOptions: { value: string; label: string }[]
     onSortChange: (sortBy: string) => void

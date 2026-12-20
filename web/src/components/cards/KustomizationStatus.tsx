@@ -124,14 +124,7 @@ export function KustomizationStatus({ config }: KustomizationStatusProps) {
     setItemsPerPage,
     filters: {
       search: localSearch,
-      setSearch: setLocalSearch,
-      localClusterFilter,
-      toggleClusterFilter,
-      clearClusterFilter,
-      availableClusters,
-      showClusterFilter,
-      setShowClusterFilter,
-      clusterFilterRef },
+      setSearch: setLocalSearch },
     sorting: {
       sortBy,
       setSortBy,
@@ -191,15 +184,6 @@ export function KustomizationStatus({ config }: KustomizationStatusProps) {
           </span>
         </div>
         <CardControlsRow
-          clusterFilter={{
-            availableClusters,
-            selectedClusters: localClusterFilter,
-            onToggle: toggleClusterFilter,
-            onClear: clearClusterFilter,
-            isOpen: showClusterFilter,
-            setIsOpen: setShowClusterFilter,
-            containerRef: clusterFilterRef,
-            minClusters: 1 }}
           cardControls={{
             limit: itemsPerPage,
             onLimitChange: setItemsPerPage,

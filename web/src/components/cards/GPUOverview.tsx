@@ -225,8 +225,6 @@ export function GPUOverview({ config: _config }: GPUOverviewProps) {
               : undefined
           }
           cardControls={{
-            limit: 'unlimited',
-            onLimitChange: () => {},
             sortBy: sorting.sortBy,
             sortOptions: SORT_OPTIONS,
             onSortChange: (v) => sorting.setSortBy(v as SortByOption),
