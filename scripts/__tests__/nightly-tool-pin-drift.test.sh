@@ -99,10 +99,11 @@
 #      opentelemetry-instrumentation requires wrapt<2.0.0 - four
 #      dependabot bumps outside these sets all passed sections 11-13
 #      green on 2026-12-20 and then made the file unresolvable).
-#  16. The dependabot config ignores the four names whose one-package
-#      bumps can never resolve while those pins hold (issue #26205:
-#      the same wcmatch shape - each reopen merges green and reddens
-#      the nightly).
+#  16. The dependabot config ignores the names whose one-package
+#      bumps can never resolve while those pins hold (issues #26205
+#      and #26240: the same wcmatch shape - each reopen merges green
+#      and reddens the nightly; twelve names now, five from the
+#      2026-12-20 second wave).
 #
 # Usage:
 #   bash scripts/__tests__/nightly-tool-pin-drift.test.sh
@@ -638,19 +639,24 @@ fi
 
 # --- 16. Dependabot ignores the packages whose bumps can never resolve (issue #26205) ---
 #
-# The same four names that broke the set on 2026-12-20 are structurally
+# The names that broke the set on 2026-12-20 are structurally
 # unresolvable one-package bumps while semgrep==1.186.0 and the otel
 # 1.37.0/0.58b0 family hold their pins - the wcmatch shape of section
 # 14. The /.github pip section of .github/dependabot.yml therefore
 # carries an ignore entry for each, so the weekly dependabot run stops
 # reopening a PR that can only fail (each reopen merges green under
 # sections 11-13 and reddens the nightly, which is exactly how the
-# 2026-12-20 break landed). Drop an entry only when regenerating from
-# a semgrep whose metadata admits the newer version, updating sections
-# 12 and 15 in the same PR.
+# 2026-12-20 break landed). Issue #26240 added the second wave: the
+# otel trio opentelemetry-instrumentation-threading (0.58b0 family),
+# opentelemetry-api and opentelemetry-exporter-otlp-proto-common
+# (1.37.* family), plus the semgrep-range pair boltons (~=21.0) and
+# click (~=8.4) - same shape, five more red PRs occupying the pip
+# section's five-slot open-PR limit. Drop an entry only when
+# regenerating from a semgrep whose metadata admits the newer
+# version, updating sections 12 and 15 in the same PR.
 PIP_SECTION="$(awk '/^  directory: \/\.github$/,0' "$DEPENDABOT_YML" 2>/dev/null)"
 missing_ignores=""
-for dep in mcp wrapt opentelemetry-semantic-conventions opentelemetry-instrumentation-requests exceptiongroup opentelemetry-exporter-otlp-proto-http opentelemetry-proto; do
+for dep in mcp wrapt opentelemetry-semantic-conventions opentelemetry-instrumentation-requests exceptiongroup opentelemetry-exporter-otlp-proto-http opentelemetry-proto opentelemetry-instrumentation-threading opentelemetry-api boltons click opentelemetry-exporter-otlp-proto-common; do
   if echo "$PIP_SECTION" | grep -q "dependency-name: \"${dep}\""; then
     continue
   fi
@@ -660,7 +666,7 @@ if [ -z "$missing_ignores" ]; then
   pass "dependabot ignores the pins another pin holds to an exact version or family"
 else
   fail "dependabot ignores the pins another pin holds to an exact version or family" \
-    "no ignore entry for:${missing_ignores}; while semgrep==1.186.0 pins mcp==1.29.0 and exceptiongroup~=1.2.0, and the otel 1.37.0/0.58b0 family pins its set (wrapt<2.0.0 and the exporter/proto 1.37.* pair included), a dependabot bump of any of these makes requirements-nightly.txt unresolvable, passes sections 11-13 green on its own PR, and reddens the nightly's semgrep install (issues #26205/#26211: five such bumps merged 2026-12-20, #26191/#26212/#26213 arrived red the same day). Add the ignore entries, or regenerate from a semgrep whose metadata admits the newer versions and update sections 12 and 15 in the same PR"
+    "no ignore entry for:${missing_ignores}; while semgrep==1.186.0 pins mcp==1.29.0, exceptiongroup~=1.2.0, boltons~=21.0 and click~=8.4, and the otel 1.37.0/0.58b0 family pins its set (wrapt<2.0.0, the exporter/proto 1.37.* pair, opentelemetry-api and the instrumentation 0.58b0 set included), a dependabot bump of any of these makes requirements-nightly.txt unresolvable, passes sections 11-13 green on its own PR, and reddens the nightly's semgrep install (issues #26205/#26211/#26240: five bumps merged and eight more arrived red on 2026-12-20, #26191/#26212/#26213/#26231/#26233/#26234/#26235/#26236). Add the ignore entries, or regenerate from a semgrep whose metadata admits the newer versions and update sections 12 and 15 in the same PR"
 fi
 
 summary
