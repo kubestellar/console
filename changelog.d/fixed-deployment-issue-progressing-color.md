@@ -1,0 +1,1 @@
+- Deployment Issues card: a rollout that is still under way (`Progressing`) has a blue row instead of the red one used for failures.
