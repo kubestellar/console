@@ -645,12 +645,19 @@ fi
 # carries an ignore entry for each, so the weekly dependabot run stops
 # reopening a PR that can only fail (each reopen merges green under
 # sections 11-13 and reddens the nightly, which is exactly how the
-# 2026-12-20 break landed). Drop an entry only when regenerating from
-# a semgrep whose metadata admits the newer version, updating sections
+# 2026-12-20 break landed). The 12:11 UTC wave (#26231/#26233/#26234/
+# #26235/#26236, issue #26240) added five more names the same day PR
+# #26228 landed the first ignore set - opentelemetry-instrumentation-
+# threading, opentelemetry-api and opentelemetry-exporter-otlp-
+# proto-common on the otel family side, boltons and click on semgrep's
+# own range side - and the five red PRs consumed the section's entire
+# open-pull-requests-limit: 5, so the ignores also unblock future
+# valid bumps. Drop an entry only when regenerating from a semgrep
+# whose metadata admits the newer version, updating sections
 # 12 and 15 in the same PR.
 PIP_SECTION="$(awk '/^  directory: \/\.github$/,0' "$DEPENDABOT_YML" 2>/dev/null)"
 missing_ignores=""
-for dep in mcp wrapt opentelemetry-semantic-conventions opentelemetry-instrumentation-requests exceptiongroup opentelemetry-exporter-otlp-proto-http opentelemetry-proto; do
+for dep in mcp wrapt opentelemetry-semantic-conventions opentelemetry-instrumentation-requests exceptiongroup opentelemetry-exporter-otlp-proto-http opentelemetry-proto opentelemetry-instrumentation-threading opentelemetry-api opentelemetry-exporter-otlp-proto-common boltons click; do
   if echo "$PIP_SECTION" | grep -q "dependency-name: \"${dep}\""; then
     continue
   fi
@@ -660,7 +667,7 @@ if [ -z "$missing_ignores" ]; then
   pass "dependabot ignores the pins another pin holds to an exact version or family"
 else
   fail "dependabot ignores the pins another pin holds to an exact version or family" \
-    "no ignore entry for:${missing_ignores}; while semgrep==1.186.0 pins mcp==1.29.0 and exceptiongroup~=1.2.0, and the otel 1.37.0/0.58b0 family pins its set (wrapt<2.0.0 and the exporter/proto 1.37.* pair included), a dependabot bump of any of these makes requirements-nightly.txt unresolvable, passes sections 11-13 green on its own PR, and reddens the nightly's semgrep install (issues #26205/#26211: five such bumps merged 2026-12-20, #26191/#26212/#26213 arrived red the same day). Add the ignore entries, or regenerate from a semgrep whose metadata admits the newer versions and update sections 12 and 15 in the same PR"
+    "no ignore entry for:${missing_ignores}; while semgrep==1.186.0 pins mcp==1.29.0, exceptiongroup~=1.2.0, boltons~=21.0 and click~=8.4.0, and the otel 1.37.0/0.58b0 family pins its set (wrapt<2.0.0 and the exporter/proto 1.37.* pair included), a dependabot bump of any of these makes requirements-nightly.txt unresolvable, passes sections 11-13 green on its own PR, and reddens the nightly's semgrep install (issues #26205/#26211/#26240: five such bumps merged 2026-12-20, #26191/#26212/#26213 arrived red the same day, and the 12:11 UTC five-PR wave #26231/#26233/#26234/#26235/#26236 filled the pip section's open-pull-requests-limit). Add the ignore entries, or regenerate from a semgrep whose metadata admits the newer versions and update sections 12 and 15 in the same PR"
 fi
 
 summary
