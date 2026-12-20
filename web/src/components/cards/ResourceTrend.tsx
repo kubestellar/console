@@ -20,9 +20,9 @@ import {
   CHART_BODY_FONT_SIZE,
   CHART_TEXT_MUTED } from '../../lib/constants'
 import { getChartColor } from '../../lib/chartColors'
+import { appendTrendPoint, trendPointTime, useTrendPointsInRange, type TrendPoint, type TrendTimeRange } from './trendHistory'
 
-interface ResourcePoint {
-  time: string
+interface ResourcePoint extends TrendPoint {
   cpuCores: number
   memoryGB: number
   pods: number
@@ -30,13 +30,12 @@ interface ResourcePoint {
 }
 
 type MetricView = 'all' | 'compute' | 'workloads'
-type TimeRange = '15m' | '1h' | '6h' | '24h'
 
-const TIME_RANGE_OPTIONS: { value: TimeRange; label: string; points: number }[] = [
-  { value: '15m', label: '15 min', points: 15 },
-  { value: '1h', label: '1 hour', points: 20 },
-  { value: '6h', label: '6 hours', points: 24 },
-  { value: '24h', label: '24 hours', points: 24 },
+const TIME_RANGE_OPTIONS: { value: TrendTimeRange; label: string }[] = [
+  { value: '15m', label: '15 min' },
+  { value: '1h', label: '1 hour' },
+  { value: '6h', label: '6 hours' },
+  { value: '24h', label: '24 hours' },
 ]
 
 const RESOURCE_TREND_CHART_CONTAINER_STYLE = { width: '100%', minHeight: CHART_HEIGHT_STANDARD, height: CHART_HEIGHT_STANDARD } as const
@@ -48,7 +47,7 @@ export const ResourceTrend = memo(function ResourceTrend() {
   const { selectedClusters, isAllClustersSelected } = useGlobalFilters()
   const { shouldUseDemoData: isDemoMode } = useCardDemoState({ requires: 'agent' })
   const [view, setView] = useState<MetricView>('all')
-  const [timeRange, setTimeRange] = useState<TimeRange>('1h')
+  const [timeRange, setTimeRange] = useState<TrendTimeRange>('1h')
   const {
     localClusterFilter,
     toggleClusterFilter,
@@ -78,7 +77,8 @@ export const ResourceTrend = memo(function ResourceTrend() {
       if (saved) {
         const parsed = JSON.parse(saved) as { data: ResourcePoint[]; timestamp: number }
         if (Date.now() - parsed.timestamp < MAX_AGE_MS) {
-          return parsed.data
+          // Points saved by older versions have no timestamp
+          return parsed.data.filter(p => Number.isFinite(p.timestamp))
         }
       }
     } catch {
@@ -141,9 +141,8 @@ export const ResourceTrend = memo(function ResourceTrend() {
     if (isLoading) return
     if (currentTotals.nodes === 0) return
 
-    const now = new Date()
     const newPoint: ResourcePoint = {
-      time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      ...trendPointTime(Date.now()),
       ...currentTotals }
 
     // Only add if data changed
@@ -155,7 +154,7 @@ export const ResourceTrend = memo(function ResourceTrend() {
       lastPoint.nodes !== newPoint.nodes
 
     if (shouldAdd) {
-      const newHistory = [...historyRef.current, newPoint].slice(-20)
+      const newHistory = appendTrendPoint(historyRef.current, newPoint)
       historyRef.current = newHistory
       setHistory(newHistory)
     }
@@ -164,9 +163,8 @@ export const ResourceTrend = memo(function ResourceTrend() {
   // Initialize with a single real data point (no synthetic history)
   useEffect(() => {
     if (history.length === 0 && currentTotals.nodes > 0) {
-      const now = new Date()
       const initialPoint: ResourcePoint = {
-        time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        ...trendPointTime(Date.now()),
         cpuCores: currentTotals.cpuCores,
         memoryGB: currentTotals.memoryGB,
         pods: currentTotals.pods,
@@ -203,12 +201,14 @@ export const ResourceTrend = memo(function ResourceTrend() {
     }
   }, [view, t])
 
+  const visibleHistory = useTrendPointsInRange(history, timeRange)
+
   const chartOption = useMemo(() => ({
     backgroundColor: 'transparent',
     grid: { left: 40, right: 5, top: 5, bottom: 40 },
     xAxis: {
       type: 'category' as const,
-      data: history.map(d => d.time),
+      data: visibleHistory.map(d => d.time),
       axisLabel: { color: CHART_TICK_COLOR, fontSize: CHART_AXIS_FONT_SIZE },
       axisLine: { lineStyle: { color: CHART_AXIS_STROKE } },
       axisTick: { show: false },
@@ -251,7 +251,7 @@ export const ResourceTrend = memo(function ResourceTrend() {
     series: lines.map((line, idx) => ({
       name: line.name,
       type: 'line',
-      data: history.map(d => d[line.dataKey as keyof ResourcePoint]),
+      data: visibleHistory.map(d => d[line.dataKey as keyof ResourcePoint]),
       smooth: 0.4,
       showSymbol: false,
       lineStyle: {
@@ -261,7 +261,7 @@ export const ResourceTrend = memo(function ResourceTrend() {
       },
       itemStyle: { color: line.color },
     })),
-  }), [history, lines, t])
+  }), [visibleHistory, lines, t])
 
   // Loading gate — runs AFTER all hooks to keep hook order stable (React #310).
   if (isLoading && history.length === 0) {
@@ -289,7 +289,7 @@ export const ResourceTrend = memo(function ResourceTrend() {
             <Clock className="w-3 h-3 text-muted-foreground" />
             <select
               value={timeRange}
-              onChange={(e) => setTimeRange(e.target.value as TimeRange)}
+              onChange={(e) => setTimeRange(e.target.value as TrendTimeRange)}
               className="px-2 py-1 text-xs rounded-lg bg-secondary border border-border text-foreground cursor-pointer"
               title="Select time range"
             >
