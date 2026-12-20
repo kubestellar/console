@@ -85,23 +85,20 @@ The tracker-level tell: the newest comment on #24312 opening with
    posted comments on #24312. The gap days stay missing; the consumers
    re-baseline on the next successful run's file. Do not hand-craft JSONs to
    fill the gap — the trend math reads timestamps from the files themselves.
-4. Verify on the next scheduled run: a new
-   `chore: nightly test results for DATE` commit on `main` (skip-ci), and the
-   tracker comment's comparison line naming the previous day. **This
-   criterion is currently unreachable — the publish half is still dead
-   (issue #26208)**: the step's `git push origin main` is rejected by branch
-   protection (`GH006: Protected branch update failed for refs/heads/main` /
-   `protected branch hook declined`, run 50588931563, the first run after
-   the #26152 fix), because `main` requires the `build-gate` check on every
-   direct push. The rejection is swallowed by the step's
-   `|| echo "::warning::Failed to push results — will retry next run"`, so
-   the step reads green while the dated JSON exists only in that run's
-   artifact. Until the workflow publishes through a PR instead (the
-   #25880/#25886 shape for adoption-metrics and the changelog fold; the
-   exact replacement is recorded in #26208 and needs a workflows-capable
-   lane — this lane's token cannot push workflow files), the commit the
-   step mints never lands, `PREV_FILE` stays frozen at the last tracked
-   JSON, and the only live record of each night is the tracker comment.
+4. Verify on the next scheduled run: a `chore: nightly test results for
+   DATE` results PR (branch `nightly-results/DATE`) opened or force-pushed
+   by the run, its required `build-gate` green, and — once Tide (or a
+   maintainer) merges it — the dated JSON on `main` plus the tracker
+   comment's comparison line naming the previous day. The workflow
+   publishes through a PR rather than a direct push because `main`
+   requires the `build-gate` check on every direct push (the Dec 20 2026
+   rejection, issue #26208) — the same PR-publish shape
+   adoption-metrics (#25880) and the changelog fold (#25886) already use.
+   A results PR that sits open past the next night is the stall signal:
+   the next run reuses and force-pushes its branch, so data never gaps,
+   but the merge not landing means the tracked directory (and
+   `PREV_FILE`) stays behind — check the PR's checks, not the workflow
+   run, which exits green once the PR is open.
 
 ## Related
 
