@@ -1,0 +1,61 @@
+# RecentEvents
+
+## Purpose
+
+Use **Recent Events** to see what just happened across the fleet: every Kubernetes event from the last hour, warnings and normals together, newest first. For example, open the Events dashboard, glance at the header line ("N events in last hour (W warnings)") to gauge the fleet's recent noise, then search for a reason such as `FailedScheduling` to see which objects keep tripping it. A row represents one event record; its repeat count appears as an `xN` chip.
+
+This is the Events suite's third card and one of its **hybrid** specimens: unlike the suite's Warning Events card (bespoke-only, no config), this card HAS a declarative config in [recent-events.ts](../../web/src/config/cards/recent-events.ts) - yet the registry renders it through the **bespoke component**. [cardRegistry.core.ts](../../web/src/components/cards/cardRegistry.core.ts) line 164 maps `recent_events: RecentEvents` (the `safeLazy` import at line 62) and the lazy chunk map at line 274 loads `./RecentEvents`; there is **no `makeUnifiedEntry('recent_events')`** and the type is absent from [unifiedEntryConfigs.ts](../../web/src/components/cards/unifiedEntryConfigs.ts) - the config is not wired into the unified status-card path. The config is real (its shape is pinned by [recent-events.test.ts](../../web/src/config/cards/__tests__/recent-events.test.ts)), but the visible card is the component. The type sits at zero-based `cardTypes` index 281 of 361 in the checked-in [manifest](../../web/src/components/cards/card-registry-manifest.json), and is a migration-set member ([cardMigrationSets.ts](../../web/src/lib/unified/card/adapters/cardMigrationSets.ts) line 31, comment `// useRecentEvents`).
+
+Unlike the Workloads-suite cards whose `isLive: true` was inert, this card's flag **is honored**: `recent_events` is a member of the registry's 21-member `liveDataCards` set ([cardRegistry.core.ts](../../web/src/components/cards/cardRegistry.core.ts) lines 213-235), so the config flag matches the live badge the card renders.
+
+| Dashboard | Card ID | Width × height |
+| :--- | :--- | :--- |
+| [Events](../../web/src/config/dashboards/events.ts) (third card) | `events-3` | 6 × 3 |
+
+The Events dashboard also lists the type in its Add Card menu (`availableCardTypes`, line 83). Its statistics bar carries four blocks (`total-events`, `warning-events`, `error-events`, `normal-events`, reading `summary.totalEvents` and friends) - that bar belongs to the dashboard, not this card. The registry's default-height map sets `recent_events: 6` (line 329) while the dashboard placement pins 3; the dashboard placement wins when rendered on `/events`.
+
+## Data Sources
+
+The card's defining complexity is that **three different one-hour cutoffs appear in its plumbing, and the rendered card uses none of the ones the config names**:
+
+1. **What the rendered component does** - [RecentEvents.tsx](../../web/src/components/cards/RecentEvents.tsx) calls [`useCachedEvents`](../../web/src/hooks/useCachedData/corePodHooks.ts) **directly** with `(undefined, undefined, { limit: 100, category: 'realtime' })` (line ~85), then applies its own one-hour cutoff in a plain `useMemo` (`EVENT_CUTOFF_MS = MS_PER_HOUR`, lines 98-105): `filterByCluster(events).filter(e => e.lastSeen && new Date(e.lastSeen).getTime() >= cutoff)`, memo dependencies `[events, filterByCluster]`. **No interval drives this cutoff** - it recomputes only when the cached data changes, so a card left open on stale data keeps its stale window until the next fetch.
+2. **What the config names** is a different hook: `dataSource.hook: 'useRecentEvents'` - a hand-written wrapper in [customHooks.ts](../../web/src/lib/unified/registerHooks/customHooks.ts) (line 58), registered by name in [registerHooks.ts](../../web/src/lib/unified/registerHooks.ts) (line 29). That wrapper's cutoff DOES tick: a `cutoffTime` state refreshed by a 60-second `setInterval`, filtered via `useMemo` on `[result.data, cutoffTime]`. The rendered card never calls it. The config's data source and the component's data source are two implementations of the same one-hour window, one ticking and one not.
+3. **`useCachedEvents` itself** ([corePodHooks.ts](../../web/src/hooks/useCachedData/corePodHooks.ts) line 124) - hand-written, not factory-generated (unlike the StatefulSet/DaemonSet/CronJob siblings). Cache key `events:{cluster|all}:{namespace|all}:{limit}` (this card's call makes it `events:all:all:100`), refresh category `realtime`, demo data `getDemoEvents()`, three-path fetcher: kubectl-proxy agent first (per-cluster, or bounded-concurrency all-clusters), REST fallback (`/api/mcp/events`, `EventsResponseSchema`), SSE progressive fetch when unscoped. It is ALSO registered under its own name in the table-driven path ([hookTables.ts](../../web/src/lib/unified/registerHooks/hookTables.ts) line 79: `RESOURCE_HOOKS`, `dataField: 'data'`, `arity: 'cluster+namespace'`) - so the same underlying hook is registered twice under two names (`useCachedEvents` in the table, `useRecentEvents` via `registerDataHook`), and the config names only the wrapper neither path renders.
+
+- **Type**: [`ClusterEvent`](../../web/src/hooks/mcp/types.ts) (line 123) - `type`, `reason`, `message`, `object`, `namespace` required; `cluster?`, `count`, `firstSeen?`, `lastSeen?` optional/numeric. The Go mirror is [client_events.go](../../pkg/k8s/client_events.go) line 14 (same fields); `EffectiveEventTime` (line 26) prefers `EventTime` over `LastTimestamp`/`FirstTimestamp`, so modern kubelet events that populate only `EventTime` still sort correctly.
+- **Handler**: `GetEvents` in [cluster.go](../../pkg/api/handlers/mcp/cluster.go) line 256 - demo path `httputil.DemoResponse(c, "events", GetDemoEvents())` when no clusters are reachable, then the bridge path and per-cluster `k8sClient.GetEvents` fallback.
+- **Demo data, two disjoint sets** (a gotcha worth stating): the frontend's [getDemoEvents](../../web/src/hooks/useCachedData/demoData.ts) (line 168) returns **8 rows with relative timestamps** (`minutesAgo(25)` and friends), so the one-hour cutoff always passes in demo mode - 6 of the 8 rows are inside the window. The Go handler's [GetDemoEvents](../../pkg/api/handlers/mcp/demo_data.go) (line 79) returns **8 different rows with `Age` strings** ("1h", "30m") and NO `lastSeen` timestamps at all. The frontend set feeds this card's hook; the Go set feeds the backend fallback. They share only theme, not rows - and the Go set's rows would ALL be dropped by a `lastSeen` cutoff if they ever reached one (they never do: the fallback path returns before any frontend filtering).
+
+## Props / Configuration
+
+The bespoke component takes no props. All controls come from `useCardData` with the same storage keys the config declares - the card is config-shaped even though the config does not drive the render:
+
+| Setting | Default | Behavior |
+| :--- | :--- | :--- |
+| Search | (empty) | Text input (placeholder "Search events...") matching `reason`, `object`, `message`, `namespace`, case-insensitive substring. Storage key `recent-events`. |
+| Cluster filter | all | A cluster-select dropdown with per-cluster toggle, driven by `useGlobalFilters`'s `filterByCluster` pre-filter plus `useCardData`'s local cluster filter. Storage key `recent-events-cluster`. |
+| Sort | `time` desc | Options `time | reason | object` (component's own `sortOptions`, not the config's column list). |
+| Page size | 5 | `defaultLimit: 5`; a `CardPaginationFooter` appears when pagination is needed. Changing filters does not reset the page; the footer clamps to `totalPages`. |
+| Row click | none | Rows are not clickable; no drill-down or AI actions render on this card. |
+
+## UI States
+
+- **Loading** - `useCardLoadingState` requests a three-row list skeleton without a header (`CardSkeleton rows={3} type="list"`); cached events stay visible during a background refresh.
+- **Empty** - the shared `showEmptyState` branch renders "No events / Recent events will appear here"; the component's own zero-matches branch shows an Activity icon and "No events in the last hour".
+- **No matches** - when events exist but none match the filters or the one-hour window, the same empty view renders with the controls still available. Clear the search or cluster selection to see the other events.
+- **Fetch failure** - a red banner ("Error loading events", with the consecutive-failure count) plus the wrapper's failure badge; the `RefreshButton` invokes `refetch` and shows refresh status and `lastRefresh`.
+- **Demo** - the Demo badge comes from `useDemoMode() || isDemoFallback` (the hook's reported fallback), not from the config's `isDemoData: false` - the config flag is metadata-only here (the same class as the #7791/#6689 family, but this config still carries the hardcoded `false`).
+
+## Logic & Patterns
+
+1. **Config exists but does not drive the render.** The registry maps `recent_events` straight to the bespoke component; there is no `makeUnifiedEntry` and no `UNIFIED_ENTRY_CONFIGS` entry. A doc change to columns or page size in the config changes nothing the user sees; the component's own `useCardData` call is the effective configuration.
+2. **Two cutoffs, one ticking and one not.** The component's `useMemo` cutoff recomputes only when `events` or `filterByCluster` change; the config-named `useRecentEvents` wrapper refreshes its `cutoffTime` every 60 seconds. Events with no `lastSeen` are dropped by both. When tracing "why is a stale event still showing", check the cache's last refresh, not the wall clock.
+3. **The bespoke column set differs from the config's.** The config's `content.columns` (cluster, namespace, type, reason, object, lastSeen - the unified-adapter shape) is not what the component draws: [EventRow](../../web/src/components/cards/RecentEvents.tsx) renders a reason badge colored by `type` (yellow for Warning, green otherwise), the object, the message, an `xN` count chip when `count > 1`, the namespace, a cluster badge (final path segment), and a minutes-ago string from `getMinutesAgo` ("Just now", "5m ago", "2h ago", "Unknown" for a missing timestamp). The page documents the component's rendering because that is what users see; the config's column list maps back to it field-for-field except `type` (rendered as badge color) and `lastSeen` (rendered as relative time).
+4. **Field-vs-column gap, the inverse case.** The type carries `count`, `firstSeen` and `message` with no config column for them - but the bespoke component DOES show message and the count chip, so on this card the rendered surface is richer than the config's column list.
+
+## Notes
+
+- **`isLive: true` is honored** - `recent_events` is in the 21-member `liveDataCards` set, so the config flag matches the live badge. The Workloads-suite pages (JobStatus, StatefulSetStatus, DaemonSetStatus) document the inert inverse; this card is the contrast case that keeps the suite set coherent.
+- **Two registrations of the same hook**: `useCachedEvents` sits in `RESOURCE_HOOKS` (hookTables.ts line 79) AND `useRecentEvents` is registered via `registerDataHook` (registerHooks.ts line 29); the config names only the second. Neither registration renders this card - the component imports `useCachedEvents` directly.
+- **Catalog and i18n**: [cardCatalog.ts](../../web/src/components/dashboard/shared/cardCatalog.ts) line 221 ("Most recent events across all clusters", visualization `events`); [cards.json](../../web/src/locales/en/cards.json) `titles.recent_events: "Recent Events"` (line 282), `descriptions.recent_events` (line 464). No title divergence: the config title matches the i18n title.
+- **Tests to cite**: [recent-events.test.ts](../../web/src/config/cards/__tests__/recent-events.test.ts) (`registerCardConfigTest('recent-events', moduleExports)` shape check), [events.test.ts](../../web/src/config/dashboards/__tests__/events.test.ts) (`registerDashboardConfigTest('events', moduleExports)`), [customHooks.test.ts](../../web/src/lib/unified/registerHooks/__tests__/customHooks.test.ts) (the `useRecentEvents` cutoff-time suite, "initial render snapshot"), and [RecentEvents.test.tsx](../../web/src/components/cards/__tests__/RecentEvents.test.tsx) (component behavior: loading, empty, demo, failure, refresh states).
