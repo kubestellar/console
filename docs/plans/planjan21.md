@@ -1,5 +1,7 @@
 # Console Filtering & Data Consistency Plan - January 21, 2026
 
+> **Status**: Closed out 2026-12-19 (11 months after filing); the plan is retained as the record of what was tiered and why, not as open work. Five of its seven items shipped and are verified in the close-out below; the two partial items are re-scoped to their own tracker (issue #26161) rather than staying open lines here. Read the close-out before reusing the inventory tables below: they describe the January 2026 surface (57 cards), and the registry now carries 361 card types.
+
 ## Scope
 
 Fix filtering, data handling, and consistency issues across the console application.
@@ -12,6 +14,28 @@ Fix filtering, data handling, and consistency issues across the console applicat
 - Item 26: Take acknowledged alerts out of alert notifications
 - Item 27: Remove dummy data alerts when demo mode is off
 - Item 28: Pagination and filter consistency
+
+---
+
+## Close-out (2026-12-19)
+
+Verified against `main` file-by-file, not against the plan's own claims.
+
+**Shipped and verified:**
+
+- **Item 6 (status/severity filters honored)** — `filterByStatus` is exact-match (`web/src/hooks/globalFilters/useFilterFunctions.ts`); `ActiveAlerts` applies the global severity filter through `mapAlertSeverityToGlobal`, and `GitOpsDrift` pre-filters by severity the same way. The plan's substring-matching bug no longer exists in the code.
+- **Item 23 (time-series, live mode)** — `ResourceTrend` and `PodHealthTrend` initialize live-mode history with a single real data point; the synthetic 10-point history the plan describes is gone from both.
+- **Item 25 (card search)** — 42 card configs carry `searchFields` through `useCardData`, including `AlertRules` (the plan's named target); search is the shared pipeline's job now, not per-card work.
+- **Item 26 (acknowledged alerts)** — `ActiveAlerts` separates acknowledged alerts behind a toggle rather than mixing them into notifications.
+- **Item 27 (demo-mode gating)** — alert cards gate demo data on `isDemoMode`.
+
+**Partial, re-scoped to #26161 (the plan does not track them further):**
+
+- **Item 23, phase 2.3 (ClusterMetrics simulated-data indicator)** — the badge mechanism exists (`DEMO_DATA_CARDS` drives the Demo badge), but `cluster_metrics` is classified in `liveDataCards` (`web/src/components/cards/cardRegistry.core.ts`), so the synthetic demo-mode history it renders carries no indicator. Phase 2.3 of this plan named exactly this gap and it is still open.
+- **Item 24 (local cluster filter memory)** — `useLocalClusterFilter` exists (`web/src/lib/cards/cardFilters.ts`) and persists selections, but it has no restore-previous-selection-on-global-clear semantics, and only 4 cards adopt it (ResourceTrend, PodHealthTrend, GPUNamespaceAllocations); the plan's remaining targets (ClusterMetrics, GPUUtilization, ActiveAlerts) do not.
+- **Item 28 (pagination/filter consistency)** — `useCardData` resets the page when the card-local search or cluster filter changes (`web/src/lib/cards/cardSort.ts`), but a global filter change does not reset the page, so a user can sit on page 2 of a list the global filter has emptied.
+
+**Why this matters now.** The plan predates the v0.2-v0.4 feature waves: its inventory lists 57 cards where the registry now has 361 card types, and its named files (`KlaudeMissions.tsx`, renamed `ConsoleMissions.tsx` in the January rebrand) have moved or been restructured. A plan doc that reads as live while its substance has shipped or drifted misdirects every reader who trusts `docs/README.md`'s description of it; this close-out follows the same convention `docs/plans/V04-MILESTONE-SCOPE.md` set when it closed out.
 
 ---
 

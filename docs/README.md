@@ -81,7 +81,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [plans/CNCF-INCUBATION-READINESS.md](plans/CNCF-INCUBATION-READINESS.md) | Criterion-by-criterion checklist of CNCF Incubating requirements with current status and trackers. |
 | [plans/CNCF-GTR-DRAFT.md](plans/CNCF-GTR-DRAFT.md) | First-pass draft of the CNCF General Technical Review questionnaire (Day 0 + Day 1, incubation level), answered from citable project documents with gaps recorded honestly; the owner's review-then-request input. |
 | [plans/V04-MILESTONE-SCOPE.md](plans/V04-MILESTONE-SCOPE.md) | Closed-out v0.4 milestone scope and close-out notes; read before reusing its tier table. |
-| [plans/planjan21.md](plans/planjan21.md) | Plan for console filtering and data-consistency improvements from January 2026. |
+| [plans/planjan21.md](plans/planjan21.md) | Closed-out January 2026 filtering and data-consistency plan; five of seven items verified shipped, the two partial items re-scoped to their own tracker. |
 | [qa/AI-UX-ISSUE-AGENT-BRIEF.md](qa/AI-UX-ISSUE-AGENT-BRIEF.md) | Operating brief for the agent that turns Playwright UX findings into issues. |
 | [qa/CONSOLE_TESTING_REPORT.md](qa/CONSOLE_TESTING_REPORT.md) | UI testing and consistency audit report for the console. |
 | [qa/EFFICIENCY_IMPROVEMENTS.md](qa/EFFICIENCY_IMPROVEMENTS.md) | Summary of React efficiency changes made in response to Auto-QA findings. |
