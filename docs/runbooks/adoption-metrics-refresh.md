@@ -25,7 +25,7 @@ publish path is the next Monday 08:17 UTC slot (or a `workflow_dispatch`
 before it). `docs/plans/CNCF-INCUBATION-READINESS.md`'s adoption row
 names that first green-through-publish run as its watch.
 
-The two enrolled alert layers:
+The three enrolled alert layers:
 
 - a scheduled run that **fails** files a deduplicated `workflow-failure`
   issue through `workflow-failure-issue.yml` (`"Adoption Metrics GA4
@@ -33,11 +33,14 @@ The two enrolled alert layers:
 - a refresh that **stops triggering entirely** (60-day inactivity
   auto-disable, a dropped `schedule:` block, a manual Actions-UI disable)
   goes late through `scheduled-workflow-liveness.sh`'s watch table
-  (`adoption-metrics-ga4.yml:Adoption Metrics GA4 Refresh:168:36`).
-
-Neither watches the publish **outcome** - that is the third class below,
-and until its workflow wiring lands (issue #26170's workflow half) its
-detector is the by-hand check in that section.
+  (`adoption-metrics-ga4.yml:Adoption Metrics GA4 Refresh:168:36`);
+- a refresh PR that **never merges** (the publish-outcome class, the
+  third class below) files a deduplicated `Adoption metrics refresh PR
+  stalled` issue through the staleness arm
+  `scheduled-workflow-liveness.yml` gained with issue #26170's workflow
+  half (issue #26227 landed it): the `Check adoption-metrics refresh PR
+  staleness` step runs this runbook's check on every daily patrol and
+  its issue arm dedups against that stable title.
 
 ## Why This Matters
 
@@ -98,15 +101,17 @@ GA4 field. Read the step log for which shape:
 ### 3. Green run, unmerged PR (the silent class)
 
 A green run whose snapshot never landed on `main`: the PR opened (or
-the reuse arm force-pushed onto it) and stayed open. No issue is filed,
-because the run's conclusion is `success` and both enrolled alert
-layers gate on failure or staleness. The workflow's own reuse arm
+the reuse arm force-pushed onto it) and stayed open. Before the
+staleness arm landed, no issue was filed, because the run's conclusion
+is `success` and the other enrolled alert layers gate on failure or
+trigger-liveness. The workflow's own reuse arm
 makes this the steady state: each new weekly run force-pushes the
 fresh snapshot onto the still-open PR (by design, so data keeps
 flowing), so the PR keeps getting newer while the doc on `main` keeps
 reading its old snapshot date.
 
-**Detect by hand (the standing check, issue #26170's script half):**
+**Detect (the standing check, issue #26170's script half; wired into
+the daily liveness patrol by its workflow half, issue #26227):**
 
 ```bash
 bash scripts/adoption_refresh_staleness.sh check   # REPOSITORY=kubestellar/console
@@ -130,12 +135,14 @@ snapshot it carries is fresher than `main`'s), or close it so the next
 weekly run opens a fresh one. Then confirm the doc's `Last updated`
 line moved and `_TBD_` cells filled.
 
-The workflow wiring for this class (a staleness step in
-`scheduled-workflow-liveness.yml`, which also needs
-`pull-requests: read` added to that job's token) is specced in
-[#26170](https://github.com/kubestellar/console/issues/26170) and needs
-a workflows-capable lane; the script half above landed first, the same
-two-half order the liveness check itself followed (#25435).
+The workflow wiring for this class landed in
+`scheduled-workflow-liveness.yml` (issue #26170's workflow half,
+delivered as issue #26227): the `Check adoption-metrics refresh PR
+staleness` step runs the check above on the patrol's daily 09:26 UTC
+cron, and its issue arm files or comments on the `Adoption metrics
+refresh PR stalled` tracker through the tested `select-tracker` dedup.
+The by-hand check above remains the between-runs backstop, the same
+shape the liveness check itself kept (#25435).
 
 ## Escalation
 
