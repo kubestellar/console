@@ -32,6 +32,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/BenchmarkHero.md](components/BenchmarkHero.md) | Component reference for the Latest Benchmark (llm-d Benchmarks) dashboard card. |
 | [components/ClusterHealth.md](components/ClusterHealth.md) | Component reference for the Cluster Health dashboard card. |
 | [components/ComplianceScore.md](components/ComplianceScore.md) | Component reference for the Compliance Score dashboard card (compliance surface). |
+| [components/CronJobStatus.md](components/CronJobStatus.md) | Component reference for the CronJob Status dashboard card (Workloads suite, config-driven via UnifiedCard). |
 | [components/DaemonSetStatus.md](components/DaemonSetStatus.md) | Component reference for the DaemonSet Status dashboard card (Workloads suite, config-driven via UnifiedCard). |
 | [components/DeploymentIssues.md](components/DeploymentIssues.md) | Component reference for the Deployment Issues dashboard card (Deployments suite). |
 | [components/DeploymentStatus.md](components/DeploymentStatus.md) | Component reference for the Deployment Status dashboard card (Deployments suite). |
