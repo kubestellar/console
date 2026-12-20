@@ -651,12 +651,17 @@ fi
 # opentelemetry-api and opentelemetry-exporter-otlp-proto-common
 # (1.37.* family), plus the semgrep-range pair boltons (~=21.0) and
 # click (~=8.4) - same shape, five more red PRs occupying the pip
-# section's five-slot open-PR limit. Drop an entry only when
+# section's five-slot open-PR limit. Issue #26240's third wave added
+# the remaining five names the set holds (PRs #26258-#26262, opened
+# 16:59Z one minute after the second wave's ignores merged): peewee
+# and tomli (semgrep ranges ~=3.19 and ~=2.4), opentelemetry-util-http
+# and opentelemetry-instrumentation (the 0.58b0 family's exact pins),
+# and opentelemetry-sdk (the family's 1.37.* anchor). Drop an entry only when
 # regenerating from a semgrep whose metadata admits the newer
 # version, updating sections 12 and 15 in the same PR.
 PIP_SECTION="$(awk '/^  directory: \/\.github$/,0' "$DEPENDABOT_YML" 2>/dev/null)"
 missing_ignores=""
-for dep in mcp wrapt opentelemetry-semantic-conventions opentelemetry-instrumentation-requests exceptiongroup opentelemetry-exporter-otlp-proto-http opentelemetry-proto opentelemetry-instrumentation-threading opentelemetry-api boltons click opentelemetry-exporter-otlp-proto-common; do
+for dep in mcp wrapt opentelemetry-semantic-conventions opentelemetry-instrumentation-requests exceptiongroup opentelemetry-exporter-otlp-proto-http opentelemetry-proto opentelemetry-instrumentation-threading opentelemetry-api boltons click opentelemetry-exporter-otlp-proto-common peewee tomli opentelemetry-util-http opentelemetry-instrumentation opentelemetry-sdk; do
   if echo "$PIP_SECTION" | grep -q "dependency-name: \"${dep}\""; then
     continue
   fi
