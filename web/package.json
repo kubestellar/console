@@ -91,7 +91,7 @@
     "i18next-browser-languagedetector": "^8.3.1",
     "isomorphic-dompurify": "^4.10.0",
     "jose": "^6.3.1",
-    "js-yaml": "^5.5.1",
+    "js-yaml": "^5.6.0",
     "lucide-react": "^1.88.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
