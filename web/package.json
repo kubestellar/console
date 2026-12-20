@@ -138,7 +138,7 @@
     "istanbul-lib-report": "^3.0.1",
     "istanbul-reports": "^3.1.7",
     "jsdom": "^31.3.0",
-    "knip": "6.55.0",
+    "knip": "6.56.0",
     "msw": "^3.0.10",
     "postcss": "^8.5.32",
     "rimraf": "^6.1.5",
