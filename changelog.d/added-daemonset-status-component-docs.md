@@ -1,0 +1,1 @@
+- Documented the DaemonSet Status dashboard card, the Workloads suite's second config-driven (UnifiedCard) card page: its factory-generated data hook, the three dash-columns divergence (columns naming fields only the SPIRE demo surface carries, while the computed `status` field has no column), demo-badge history (#6645) and title divergence.
