@@ -12,7 +12,7 @@ import { DEMO_ML_JOBS } from './shared'
 import { useDemoData } from './shared'
 import { useCardLoadingState } from '../CardDataContext'
 import { useTranslation } from 'react-i18next'
-import { NoMatchingItems } from '../NoMatchingItems'
+import { NoMatchingItems } from '../../../lib/cards/NoMatchingItems'
 
 type MLJob = typeof DEMO_ML_JOBS[number]
 type SortByOption = 'name' | 'status' | 'framework' | 'gpus'

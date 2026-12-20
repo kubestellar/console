@@ -6,7 +6,7 @@ import { CardPaginationFooter, CardControlsRow, CardSearchInput } from '../../..
 import { DEMO_NOTEBOOKS, useDemoData } from './shared'
 import { useCardLoadingState } from '../CardDataContext'
 import { useTranslation } from 'react-i18next'
-import { NoMatchingItems } from '../NoMatchingItems'
+import { NoMatchingItems } from '../../../lib/cards/NoMatchingItems'
 
 type Notebook = typeof DEMO_NOTEBOOKS[number]
 type SortByOption = 'name' | 'user' | 'status'

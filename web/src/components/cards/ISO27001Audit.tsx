@@ -17,7 +17,7 @@ import { Pagination } from '../ui/Pagination'
 import { RefreshIndicator } from '../ui/RefreshIndicator'
 import { wrapAbbreviations } from '../shared/TechnicalAcronym'
 import { useState } from 'react'
-import { NoMatchingItems } from './NoMatchingItems'
+import { NoMatchingItems } from '../../lib/cards/NoMatchingItems'
 
 // ── Demo Data ──────────────────────────────────────────────────────
 

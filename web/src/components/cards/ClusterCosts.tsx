@@ -28,7 +28,7 @@ import {
   type PricingMode,
   type SortByOption,
 } from './ClusterCosts.constants'
-import { NoMatchingItems } from './NoMatchingItems'
+import { NoMatchingItems } from '../../lib/cards/NoMatchingItems'
 
 
 export const ClusterCosts = memo(function ClusterCosts({ config }: ClusterCostsProps) {

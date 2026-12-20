@@ -21,7 +21,7 @@ import { useCardData, commonComparators } from '../../lib/cards/cardHooks'
 import { useCardLoadingState } from './CardDataContext'
 import { useCachedDrasiPipelines } from '../../hooks/useCachedDrasiPipelines'
 import type { DrasiPipelineData } from '../../lib/demo/drasi'
-import { NoMatchingItems } from './NoMatchingItems'
+import { NoMatchingItems } from '../../lib/cards/NoMatchingItems'
 
 // ---------------------------------------------------------------------------
 // Sorting

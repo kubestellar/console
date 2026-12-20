@@ -5,7 +5,7 @@ import { CardSearchInput, CardControlsRow, CardPaginationFooter } from '../../..
 import { useCardData, commonComparators } from '../../../lib/cards/cardHooks'
 import { Skeleton } from '../../ui/Skeleton'
 import { formatTimeAgo } from '../../../lib/formatters'
-import { NoMatchingItems } from '../NoMatchingItems'
+import { NoMatchingItems } from '../../../lib/cards/NoMatchingItems'
 
 interface KagentiBuildPipelineProps {
   config?: { cluster?: string }

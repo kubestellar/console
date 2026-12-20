@@ -13,7 +13,7 @@ import type { ProwJob } from '../../../hooks/useProw'
 import { useCardLoadingState, useCardDemoState } from '../CardDataContext'
 import { useTranslation } from 'react-i18next'
 import { sanitizeUrl } from '../../../lib/utils/sanitizeUrl'
-import { NoMatchingItems } from '../NoMatchingItems'
+import { NoMatchingItems } from '../../../lib/cards/NoMatchingItems'
 
 interface ProwHistoryProps {
   config?: Record<string, unknown>

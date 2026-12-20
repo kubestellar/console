@@ -12,7 +12,7 @@ import { useDemoMode } from '../../hooks/useDemoMode'
 import { MS_PER_DAY } from '../../lib/constants/time'
 import { DEFAULT_PAGE_SIZE } from '../../lib/constants/ui'
 import { StatGrid } from '../ui/StatGrid'
-import { NoMatchingItems } from './NoMatchingItems'
+import { NoMatchingItems } from '../../lib/cards/NoMatchingItems'
 
 type VClusterStatusType = 'Running' | 'Paused' | 'Failed' | 'Unknown'
 

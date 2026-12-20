@@ -6,7 +6,7 @@ import { useCardData, commonComparators } from '../../lib/cards/cardHooks'
 import { CardSearchInput, CardControlsRow, CardPaginationFooter } from '../../lib/cards/CardComponents'
 import { useReportCardDataState } from './CardDataContext'
 import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
-import { NoMatchingItems } from './NoMatchingItems'
+import { NoMatchingItems } from '../../lib/cards/NoMatchingItems'
 
 interface OpenCostOverviewProps {
   config?: {

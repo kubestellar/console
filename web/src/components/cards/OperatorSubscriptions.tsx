@@ -13,7 +13,7 @@ import {
   CardControlsRow,
   CardPaginationFooter } from '../../lib/cards/CardComponents'
 import { useTranslation } from 'react-i18next'
-import { NoMatchingItems } from './NoMatchingItems'
+import { NoMatchingItems } from '../../lib/cards/NoMatchingItems'
 
 interface OperatorSubscriptionsProps {
   config?: {

@@ -4,7 +4,7 @@ import { useCardLoadingState } from '../CardDataContext'
 import { CardSearchInput, CardControlsRow, CardPaginationFooter } from '../../../lib/cards/CardComponents'
 import { useCardData, commonComparators } from '../../../lib/cards/cardHooks'
 import { Skeleton } from '../../ui/Skeleton'
-import { NoMatchingItems } from '../NoMatchingItems'
+import { NoMatchingItems } from '../../../lib/cards/NoMatchingItems'
 
 interface KagentiAgentFleetProps {
   config?: { cluster?: string }

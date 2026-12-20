@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { useServiceExports } from '../../hooks/useServiceExports'
 import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
 import { StatGrid } from '../ui/StatGrid'
-import { NoMatchingItems } from './NoMatchingItems'
+import { NoMatchingItems } from '../../lib/cards/NoMatchingItems'
 
 const getStatusIcon = (status: ServiceExportStatus) => {
   switch (status) {

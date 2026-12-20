@@ -16,7 +16,7 @@ import { useCachedProwJobs } from '../../../hooks/useCachedData'
 import type { ProwJob } from '../../../hooks/useProw'
 import { useCardLoadingState, useCardDemoState } from '../CardDataContext'
 import { sanitizeUrl } from '../../../lib/utils/sanitizeUrl'
-import { NoMatchingItems } from '../NoMatchingItems'
+import { NoMatchingItems } from '../../../lib/cards/NoMatchingItems'
 
 interface ProwJobsProps {
   config?: Record<string, unknown>

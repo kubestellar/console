@@ -11,7 +11,7 @@ import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
 import { useTranslation } from 'react-i18next'
 import { useServiceImportsCard } from '../../hooks/useServiceImportsCard'
 import { StatGrid } from '../ui/StatGrid'
-import { NoMatchingItems } from './NoMatchingItems'
+import { NoMatchingItems } from '../../lib/cards/NoMatchingItems'
 
 const getEndpointStatus = (endpoints: number) => {
   if (endpoints > 0) {
