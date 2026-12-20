@@ -50,7 +50,7 @@ const statusOrder: Record<string, number> = { Failed: 0, Pending: 1, Ready: 2 }
 
 const EXPORT_SORT_COMPARATORS = {
   name: commonComparators.string<ServiceExport>('name'),
-  status: (a: ServiceExport, b: ServiceExport) => (statusOrder[a.status] || 3) - (statusOrder[b.status] || 3),
+  status: (a: ServiceExport, b: ServiceExport) => (statusOrder[a.status] ?? 3) - (statusOrder[b.status] ?? 3),
   cluster: commonComparators.string<ServiceExport>('cluster') }
 
 interface ServiceExportsProps {
