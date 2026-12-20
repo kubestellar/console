@@ -1,0 +1,1 @@
+- Documented the CronJob Status dashboard card, the Workloads suite's sixth and last card page: its factory-generated useCachedCronJobs hook (with the isDemoData propagation its Job Status sibling lacks), the boolean-rendered suspend column, the #7791 demo-pin history, the two disjoint demo-data sets and the stale useCronJobs migration-set comment.
