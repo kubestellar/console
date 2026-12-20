@@ -192,4 +192,23 @@ describe('GPUNamespaceAllocations', () => {
     localStorage.removeItem('kubestellar-card-filter:gpu-namespace-allocations')
   })
 
+  it('keeps the cluster filter when the selected cluster has no GPU pods', () => {
+    mockClusters.mockReturnValue({ deduplicatedClusters: [{ name: 'cluster-a' }, { name: 'cluster-b' }] })
+    mockAllPods.mockReturnValue({
+      pods: [{ name: 'trainer-a', namespace: 'ml', cluster: 'cluster-a', node: 'node-a', containers: [{ name: 'trainer', gpuRequested: 1 }] }],
+      isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0, error: false, lastRefresh: Date.now(),
+    })
+    render(<GPUNamespaceAllocations />)
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by cluster' }))
+    fireEvent.click(screen.getByRole('button', { name: 'cluster-b' }))
+
+    expect(screen.getByText('common:common.noMatchingItems')).toBeInTheDocument()
+    expect(screen.queryByText('gpuNamespaceAllocations.noGPUWorkloads')).not.toBeInTheDocument()
+
+    // Clearing the selection brings the row back
+    fireEvent.click(screen.getByRole('button', { name: 'cluster-b' }))
+    expect(screen.getByText('ml')).toBeInTheDocument()
+    localStorage.removeItem('kubestellar-card-filter:gpu-namespace-allocations')
+  })
+
 })

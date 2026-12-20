@@ -169,7 +169,9 @@ function GPUNamespaceAllocationsInternal({ config: _config }: GPUNamespaceAlloca
     )
   }
 
-  if (namespaceAllocations.length === 0) {
+  // A cluster selected in this card can have no GPU pods. Keep the header then,
+  // because it holds the control that clears the selection.
+  if (namespaceAllocations.length === 0 && localClusterFilter.length === 0) {
     return (
       <div className="h-full flex flex-col content-loaded">
         <div className="flex-1 flex flex-col items-center justify-center text-center">
@@ -253,6 +255,9 @@ function GPUNamespaceAllocationsInternal({ config: _config }: GPUNamespaceAlloca
 
       {/* Namespace list */}
       <div ref={containerRef} className="flex-1 space-y-2 overflow-y-auto" style={containerStyle}>
+        {displayItems.length === 0 && (
+          <p className="py-6 text-center text-sm text-muted-foreground">{t('common:common.noMatchingItems')}</p>
+        )}
         {displayItems.map((ns) => (
           <div
             key={ns.namespace}
