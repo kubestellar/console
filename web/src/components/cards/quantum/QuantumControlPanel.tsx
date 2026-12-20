@@ -112,12 +112,15 @@ export const QuantumControlPanel: React.FC = () => {
         </p>
       </div>
 
-      <CustomQASMModal
-        isOpen={q.customQasmModal.isOpen}
-        initialContent={q.customQasmContent}
-        onSubmit={q.handleCustomQasmSubmit}
-        onCancel={q.handleCustomQasmCancel}
-      />
+      {/* Mounted only while open: the dialog reads initialContent once, on mount */}
+      {q.customQasmModal.isOpen && (
+        <CustomQASMModal
+          isOpen
+          initialContent={q.customQasmContent}
+          onSubmit={q.handleCustomQasmSubmit}
+          onCancel={q.handleCustomQasmCancel}
+        />
+      )}
     </div>
   )
 }

@@ -58,9 +58,11 @@ vi.mock('../../../ui/Toast', () => ({
 }))
 
 vi.mock('../CustomQASMModal', () => ({
-  CustomQASMModal: ({ isOpen, onSubmit, disabled }: { isOpen: boolean; onSubmit: (content: string) => void; disabled?: boolean }) => (
-    isOpen ? <button data-testid="custom-qasm-submit" onClick={() => onSubmit('OPENQASM 2.0;')} disabled={disabled}>Submit custom QASM</button> : null
-  ),
+  // Like the real dialog, the mock reads initialContent once, on mount
+  CustomQASMModal: function MockCustomQASMModal({ isOpen, onSubmit, disabled, initialContent = '' }: { isOpen: boolean; onSubmit: (content: string) => void; disabled?: boolean; initialContent?: string }) {
+    const [content] = React.useState(initialContent)
+    return isOpen ? <button data-testid="custom-qasm-submit" data-content={content} onClick={() => onSubmit('OPENQASM 2.0;')} disabled={disabled}>Submit custom QASM</button> : null
+  },
 }))
 
 import { QuantumControlPanel } from '../QuantumControlPanel'
@@ -358,6 +360,17 @@ describe('QuantumControlPanel — feedback', () => {
 
     expect(mockShowToast).toHaveBeenCalledWith('quantumControlPanel.customQasmSaved', 'success')
     expect(screen.queryByTestId('custom-qasm-submit')).toBeNull()
+  })
+
+  it('opens the saved custom QASM when editing it', () => {
+    render(<QuantumControlPanel />)
+    const qasmSelect = screen.getByRole('option', { name: 'quantumControlPanel.qasmFiles.customQasm' }).closest('select') as HTMLSelectElement
+    fireEvent.change(qasmSelect, { target: { value: 'custom' } })
+    fireEvent.click(screen.getByTestId('custom-qasm-submit'))
+
+    fireEvent.click(screen.getByTitle('Edit custom QASM'))
+
+    expect(screen.getByTestId('custom-qasm-submit')).toHaveAttribute('data-content', 'OPENQASM 2.0;')
   })
 
   it('opens the credentials drilldown with translated copy and shows a success toast after save', async () => {
