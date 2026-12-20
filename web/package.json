@@ -139,7 +139,7 @@
     "istanbul-reports": "^3.1.7",
     "jsdom": "^31.0.1",
     "knip": "6.55.0",
-    "msw": "^3.0.9",
+    "msw": "^3.0.10",
     "postcss": "^8.5.32",
     "rimraf": "^6.1.5",
     "storybook": "^11.0.5",
