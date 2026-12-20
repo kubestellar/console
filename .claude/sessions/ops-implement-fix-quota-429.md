@@ -50,6 +50,14 @@ comments as the only record.
 
 ## What this session delivers
 
+Filed issue #26168 (close-then-dedup-refusal wobble recorded in the issue
+comment: it was first filed without --ready-branch while the fix was
+already on the branch, which stamped filed-for-help and refused this
+lane's own PR claim; closed not_planned to unwind the mis-filing, re-file
+refused by dedup against the closure, PR then admitted with the issue
+closed - Closes #26168 in the PR body closes it completed on merge).
+PR #26169 (branch ops/implement-fix-quota-429-runbook, 67b7692).
+
 - docs/runbooks/implement-fix-quota-429.md: the runbook (symptom, incident,
   why-no-detector-can-see-it with the three structural reasons, manual
   detection commands with the discriminator from other agent-failure
