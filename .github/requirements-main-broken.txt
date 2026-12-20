@@ -12,17 +12,19 @@
 #
 # Regenerate with:
 #   pip download --only-binary :all: --platform manylinux_2_17_x86_64 \
-#     --python-version 3.12 pyyaml==6.0.2 -d wheels/
+#     --python-version 3.12 pyyaml==6.0.4 -d wheels/
 #   pip hash wheels/*.whl
-# or verify hashes at: https://pypi.org/pypi/pyyaml/6.0.2/json (urls[].digests.sha256)
+# or verify hashes at: https://pypi.org/pypi/pyyaml/6.0.4/json (urls[].digests.sha256)
 #
-# Hashes cover all manylinux x86_64 wheels (cp38 through cp313) for the
-# ubuntu-latest GitHub Actions runner, whichever Python 3.x it ships:
+# Hashes cover all manylinux x86_64 wheels (cp310 through cp315, including
+# the free-threaded -t builds) for the ubuntu-latest GitHub Actions runner,
 # pip picks the wheel matching the runner's interpreter.
 pyyaml==6.0.4 \
-    --hash=sha256:9056c1ecd25795207ad294bcf39f2db3d845767be0ea6e6a34d856f006006083 \
-    --hash=sha256:3b1fdb9dc17f5a7677423d508ab4f243a726dea51fa5e70992e59a7411c89d19 \
-    --hash=sha256:ec031d5d2feb36d1d1a24380e4db6d43695f3748343d99434e6f5f9156aaa2ed \
-    --hash=sha256:3ad2a3decf9aaba3d29c8f537ac4b243e36bef957511b4766cb0057d32b0be85 \
-    --hash=sha256:80bab7bfc629882493af4aa31a4cfa43a4c57c83813253626916b8c7ada83476 \
-    --hash=sha256:70b189594dbe54f75ab3a1acec5f1e3faa7e8cf2f1e08d9b561cb41b845f69d5
+    --hash=sha256:88a089e6424a8a256321270620d5a4328ad5227fb2061b07d33f596894336914 \
+    --hash=sha256:622aa875fa6533f25fedcffe23079357d65a690d462200afed5d8e9d0e01ebee \
+    --hash=sha256:93bfb2459195406a518e2f487a9bbf01df240175f31e06f5a252ac6734c7bbf0 \
+    --hash=sha256:50588147ab2c6a59b5f990a4905db80899a6c2bd197e046a6201f1e67587e794 \
+    --hash=sha256:c604dc2613c417130479cdd6e55c2faa691b6365aa82b3dafddfcecc2eaf1ac7 \
+    --hash=sha256:15c52bb238a15bb4fd7e6342a5ac71d594507667c7fe0e5a5abbc0f6875d1e91 \
+    --hash=sha256:c57e40928738c4a202852759f9e1ee2c7063429a9469ee1ac15651bbf7d69963 \
+    --hash=sha256:e956541cc7a3fff2bb5b17aeb6c5bb42c86c8e6dafb5ebdd41a05e72e702076b

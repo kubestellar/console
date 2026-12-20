@@ -264,11 +264,11 @@ WF_PY="$(sed -n "s/^[[:space:]]*python-version:[[:space:]]*['\"]\?\([0-9][0-9.]*
 WF_PY_MINOR="$(echo "${WF_PY:-3.11}" | cut -d. -f2)"
 
 # Frozen requires_python floors for every version pinned in
-# requirements-nightly.txt, read from PyPI metadata on 2026-12-18
-# (issue #26105). "<none>" = no floor (any Python 3). Only floors that
-# exclude the workflow's Python matter; a new or bumped pin without a
-# row here fails test 5c so the floor gets read before the nightly
-# does.
+# requirements-nightly.txt, read from the downloaded wheels' METADATA
+# on 2026-12-20 at the semgrep==1.189.0 regeneration (issue #26105).
+# "<none>" = no floor (any Python 3). Only floors that exclude the
+# workflow's Python matter; a new or bumped pin without a row here
+# fails test 5c so the floor gets read before the nightly does.
 REQ_FLOORS='
 annotated-types=10
 anyio=10
@@ -282,8 +282,6 @@ click=10
 click-option-group=7
 colorama=none
 cryptography=9
-defusedxml=none
-deprecated=none
 exceptiongroup=7
 face=10
 glom=none
@@ -293,26 +291,27 @@ httpcore=8
 httpx=10
 httpx-sse=9
 idna=10
-importlib-metadata=9
-jeepney=none
 jsonschema=9
 jsonschema-specifications=9
 markdown-it-py=10
 mcp=10
 mdurl=7
-opentelemetry-api=9
-opentelemetry-exporter-otlp-proto-common=9
-opentelemetry-exporter-otlp-proto-http=9
-opentelemetry-instrumentation=9
-opentelemetry-instrumentation-requests=9
-opentelemetry-instrumentation-threading=9
-opentelemetry-proto=9
-opentelemetry-sdk=9
-opentelemetry-semantic-conventions=9
-opentelemetry-util-http=9
+opentelemetry-api=10
+opentelemetry-exporter-http-transport=10
+opentelemetry-exporter-otlp-common=10
+opentelemetry-exporter-otlp-proto-common=10
+opentelemetry-exporter-otlp-proto-http=10
+opentelemetry-instrumentation=10
+opentelemetry-instrumentation-logging=10
+opentelemetry-instrumentation-requests=10
+opentelemetry-instrumentation-threading=10
+opentelemetry-proto=10
+opentelemetry-sdk=10
+opentelemetry-semantic-conventions=10
+opentelemetry-util-http=10
 packaging=10
 peewee=none
-protobuf=9
+protobuf=10
 pycparser=11
 pydantic=10
 pydantic-core=10
@@ -326,10 +325,8 @@ requests=10
 rich=9
 rpds-py=11
 ruamel-yaml=9
-ruamel-yaml-clib=9
 semantic-version=none
 semgrep=10
-setuptools=none
 sse-starlette=11
 starlette=11
 structlog=10
@@ -339,8 +336,7 @@ typing-inspection=10
 urllib3=10
 uvicorn=11
 wcmatch=8
-wrapt=8
-zipp=10
+wrapt=9
 '
 
 # 5a. The workflow still pins a python-version at all.
@@ -466,6 +462,7 @@ mcp
 opentelemetry-api
 opentelemetry-sdk
 opentelemetry-exporter-otlp-proto-http
+opentelemetry-instrumentation-logging
 opentelemetry-instrumentation-requests
 opentelemetry-instrumentation-threading
 packaging
@@ -474,7 +471,6 @@ pyjwt
 requests
 rich
 ruamel-yaml
-ruamel-yaml-clib
 semantic-version
 structlog
 tomli
@@ -503,9 +499,11 @@ fi
 
 # --- 12. The semgrep-constrained pins sit inside semgrep's ranges (issue #26155) ---
 #
-# Frozen ranges from semgrep==1.186.0's published metadata (the seven
+# Frozen ranges from semgrep==1.189.0's published metadata (the seven
 # packages whose one-at-a-time dependabot bumps pushed the file out of
-# resolution). Each row: name=allowed-version-set (bash case pattern).
+# resolution; 1.186.0 carried the same seven, 1.189.0 narrowed click
+# to ~=8.4.2 and jsonschema to ~=4.25.1, both still inside these
+# patterns). Each row: name=allowed-version-set (bash case pattern).
 # A pin outside its range fails here; a semgrep bump that changes a
 # range must update this table in the same PR.
 SEMGREP_CONSTRAINTS='
@@ -590,14 +588,20 @@ fi
 # this suite green on its own PR - then made requirements-nightly.txt
 # unresolvable (pip: ResolutionImpossible) so the Dec 20 nightly's
 # semgrep install failed and ts-sast scanned on the 1.160.0 unpinned
-# fallback again. The constraints those bumps broke:
+# fallback again. The constraints at the semgrep==1.189.0
+# regeneration (read from the resolved wheels' METADATA, 2026-12-20):
 #
-#   semgrep==1.186.0 declares mcp==1.29.0 (exact)
-#   opentelemetry-sdk==1.37.0 declares opentelemetry-semantic-conventions==0.58b0 (exact)
-#   opentelemetry-instrumentation-requests==0.58b0 declares
-#     opentelemetry-instrumentation==0.58b0 and
-#     opentelemetry-semantic-conventions==0.58b0 (exact family)
-#   opentelemetry-instrumentation==0.58b0 declares wrapt<2.0.0 (family ceiling)
+#   semgrep==1.189.0 declares mcp==1.29.0 (exact)
+#   opentelemetry-sdk==1.45.3 declares opentelemetry-api==1.45.3 and
+#     opentelemetry-semantic-conventions==0.66b3 (exact)
+#   opentelemetry-instrumentation-requests==0.66b3 declares
+#     opentelemetry-instrumentation==0.66b3,
+#     opentelemetry-semantic-conventions==0.66b3 and
+#     opentelemetry-util-http==0.66b3 (exact family)
+#   opentelemetry-exporter-otlp-proto-http==1.45.3 declares the
+#     exporter trio and proto at its own versions (exact family)
+#   opentelemetry-instrumentation==0.66b3 declares wrapt<3.0.0
+#     (family ceiling; 2.5.2 resolves, 3.x cannot)
 #
 # Each row: name=allowed-version-set (bash case pattern), read from the
 # same published metadata the regeneration used. A pin outside its set
@@ -605,17 +609,20 @@ fi
 # table in the same PR as the regeneration.
 PINNED_SET_CONSTRAINTS='
 mcp:1.29.0
-opentelemetry-semantic-conventions:0.58b0
-opentelemetry-instrumentation:0.58b0
-opentelemetry-instrumentation-requests:0.58b0
-opentelemetry-instrumentation-threading:0.58b0
-opentelemetry-util-http:0.58b0
-opentelemetry-api:1.37.*
-opentelemetry-sdk:1.37.*
-opentelemetry-exporter-otlp-proto-common:1.37.*
-opentelemetry-exporter-otlp-proto-http:1.37.*
-opentelemetry-proto:1.37.*
-wrapt:1.*
+opentelemetry-semantic-conventions:0.66b3
+opentelemetry-instrumentation:0.66b3
+opentelemetry-instrumentation-requests:0.66b3
+opentelemetry-instrumentation-threading:0.66b3
+opentelemetry-instrumentation-logging:0.66b3
+opentelemetry-util-http:0.66b3
+opentelemetry-exporter-http-transport:0.66b3
+opentelemetry-exporter-otlp-common:0.66b3
+opentelemetry-api:1.45.3
+opentelemetry-sdk:1.45.3
+opentelemetry-exporter-otlp-proto-common:1.45.3
+opentelemetry-exporter-otlp-proto-http:1.45.3
+opentelemetry-proto:1.45.3
+wrapt:[12].*
 '
 
 set_fail=""
@@ -634,34 +641,39 @@ if [ -z "$set_fail" ]; then
   pass "exact-pinned and family-constrained pins sit inside their pinned set"
 else
   fail "exact-pinned and family-constrained pins sit inside their pinned set" \
-    "drifted:${set_fail}; each of these is a package another pin holds to an exact version or family range (semgrep 1.186.0 pins mcp==1.29.0; the otel 1.37.0/0.58b0 family pins its semantic-conventions and instrumentation set; opentelemetry-instrumentation 0.58b0 requires wrapt<2.0.0), so a single-package dependabot bump makes the whole file unresolvable under --require-hashes while this suite stays green (issue #26205: four such bumps merged on 2026-12-20 and every one passed). Regenerate the file from semgrep==<version> instead of bumping one pin"
+    "drifted:${set_fail}; each of these is a package another pin holds to an exact version or family range (semgrep 1.189.0 pins mcp==1.29.0; the otel 1.45.3/0.66b3 family pins its semantic-conventions, instrumentation, exporter and proto set; opentelemetry-instrumentation 0.66b3 requires wrapt<3.0.0), so a single-package dependabot bump makes the whole file unresolvable under --require-hashes while this suite stays green (issue #26205: four such bumps merged on 2026-12-20 and every one passed). Regenerate the file from semgrep==<version> instead of bumping one pin"
 fi
 
 # --- 16. Dependabot ignores the packages whose bumps can never resolve (issue #26205) ---
 #
 # The names that broke the set on 2026-12-20 are structurally
-# unresolvable one-package bumps while semgrep==1.186.0 and the otel
-# 1.37.0/0.58b0 family hold their pins - the wcmatch shape of section
+# unresolvable one-package bumps while semgrep==1.189.0 and the otel
+# 1.45.3/0.66b3 family hold their pins - the wcmatch shape of section
 # 14. The /.github pip section of .github/dependabot.yml therefore
 # carries an ignore entry for each, so the weekly dependabot run stops
 # reopening a PR that can only fail (each reopen merges green under
 # sections 11-13 and reddens the nightly, which is exactly how the
 # 2026-12-20 break landed). Issue #26240 added the second wave: the
-# otel trio opentelemetry-instrumentation-threading (0.58b0 family),
-# opentelemetry-api and opentelemetry-exporter-otlp-proto-common
-# (1.37.* family), plus the semgrep-range pair boltons (~=21.0) and
-# click (~=8.4) - same shape, five more red PRs occupying the pip
-# section's five-slot open-PR limit. Issue #26240's third wave added
-# the remaining five names the set holds (PRs #26258-#26262, opened
-# 16:59Z one minute after the second wave's ignores merged): peewee
-# and tomli (semgrep ranges ~=3.19 and ~=2.4), opentelemetry-util-http
-# and opentelemetry-instrumentation (the 0.58b0 family's exact pins),
-# and opentelemetry-sdk (the family's 1.37.* anchor). Drop an entry only when
-# regenerating from a semgrep whose metadata admits the newer
-# version, updating sections 12 and 15 in the same PR.
+# otel trio opentelemetry-instrumentation-threading, opentelemetry-api
+# and opentelemetry-exporter-otlp-proto-common, plus the semgrep-range
+# pair boltons and click - same shape, five more red PRs occupying the
+# pip section's five-slot open-PR limit. Issue #26240's third wave
+# added the remaining five names the 1.186.0-era set held (PRs
+# #26258-#26262, opened 16:59Z one minute after the second wave's
+# ignores merged). The 2026-12-20 regeneration to semgrep==1.189.0
+# (PR #26268 merged the version bump without the file, leaving the
+# 1.186.0 wheel hash under a 1.189.0 pin) moved the family anchors but
+# kept every name pinned to an exact version or family range, and
+# added three new exact-pinned siblings (opentelemetry-instrumentation
+# -logging, opentelemetry-exporter-http-transport,
+# opentelemetry-exporter-otlp-common). The fourth wave is jsonschema
+# (PR #26266, 4.25.1 -> 4.26.0: semgrep 1.189.0 pins ~=4.25.1, so the
+# bump can never resolve and has no ignore entry until now). Drop an
+# entry only when regenerating from a semgrep whose metadata admits
+# the newer version, updating sections 12 and 15 in the same PR.
 PIP_SECTION="$(awk '/^  directory: \/\.github$/,0' "$DEPENDABOT_YML" 2>/dev/null)"
 missing_ignores=""
-for dep in mcp wrapt opentelemetry-semantic-conventions opentelemetry-instrumentation-requests exceptiongroup opentelemetry-exporter-otlp-proto-http opentelemetry-proto opentelemetry-instrumentation-threading opentelemetry-api boltons click opentelemetry-exporter-otlp-proto-common peewee tomli opentelemetry-util-http opentelemetry-instrumentation opentelemetry-sdk; do
+for dep in mcp wrapt opentelemetry-semantic-conventions opentelemetry-instrumentation-requests exceptiongroup opentelemetry-exporter-otlp-proto-http opentelemetry-proto opentelemetry-instrumentation-threading opentelemetry-api boltons click opentelemetry-exporter-otlp-proto-common peewee tomli opentelemetry-util-http opentelemetry-instrumentation opentelemetry-sdk jsonschema opentelemetry-instrumentation-logging opentelemetry-exporter-http-transport opentelemetry-exporter-otlp-common; do
   if echo "$PIP_SECTION" | grep -q "dependency-name: \"${dep}\""; then
     continue
   fi
@@ -671,7 +683,7 @@ if [ -z "$missing_ignores" ]; then
   pass "dependabot ignores the pins another pin holds to an exact version or family"
 else
   fail "dependabot ignores the pins another pin holds to an exact version or family" \
-    "no ignore entry for:${missing_ignores}; while semgrep==1.186.0 pins mcp==1.29.0, exceptiongroup~=1.2.0, boltons~=21.0 and click~=8.4, and the otel 1.37.0/0.58b0 family pins its set (wrapt<2.0.0, the exporter/proto 1.37.* pair, opentelemetry-api and the instrumentation 0.58b0 set included), a dependabot bump of any of these makes requirements-nightly.txt unresolvable, passes sections 11-13 green on its own PR, and reddens the nightly's semgrep install (issues #26205/#26211/#26240: five bumps merged and eight more arrived red on 2026-12-20, #26191/#26212/#26213/#26231/#26233/#26234/#26235/#26236). Add the ignore entries, or regenerate from a semgrep whose metadata admits the newer versions and update sections 12 and 15 in the same PR"
+    "no ignore entry for:${missing_ignores}; while semgrep==1.189.0 pins mcp==1.29.0, exceptiongroup~=1.2.0, boltons~=21.0, click~=8.4.2 and jsonschema~=4.25.1, and the otel 1.45.3/0.66b3 family pins its set (wrapt<3.0.0, the exporter/proto 1.45.3 pair, opentelemetry-api and the instrumentation 0.66b3 set included), a dependabot bump of any of these makes requirements-nightly.txt unresolvable, passes sections 11-13 green on its own PR, and reddens the nightly's semgrep install (issues #26205/#26211/#26240: five bumps merged and eight more arrived red on 2026-12-20, #26191/#26212/#26213/#26231/#26233/#26234/#26235/#26236; the fourth wave jsonschema PR #26266 arrived 17:50Z the same day). Add the ignore entries, or regenerate from a semgrep whose metadata admits the newer versions and update sections 12 and 15 in the same PR"
 fi
 
 summary
