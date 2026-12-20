@@ -130,6 +130,112 @@ else
   fail "the lock's gh-aw-manifest header must list noop in the safeoutputs tools"
 fi
 
+# ============================================================================
+# 7. quota-429 runbook section (the 2026-12-19 buried-signal burst)
+#
+# On 2026-12-19 07:22 UTC a maintainer's one-pass triage of issue #26120
+# fired five label events, each queueing this workflow; all five runs
+# (50459435308, 50459435392, 50459435719, 50459436023, 50459436547) died
+# in the agent job on Copilot `429 quota exceeded` with every harness
+# error classifier false (isCAPIQuotaExceededError=false, tokenCount=0,
+# source=stderr, category=unclassified) while the AIC guardrail read
+# under_budget (964.8 of 5000) - the metered quota cannot see an engine
+# rejection that bills nothing. The only automated record was five
+# generic `detector_execution_failure` comments on the [aw] Detection
+# Runs tracker (#24835). The runbook
+# docs/runbooks/implement-fix-quota-429.md documents the class; these
+# pins hold it to the workflow shape it rests on (the same suite is the
+# natural home: it already pins this md and lock).
+# ============================================================================
+
+QUOTA_RUNBOOK="$REPO_ROOT/docs/runbooks/implement-fix-quota-429.md"
+QUOTA_RB_INDEX="$REPO_ROOT/docs/runbooks/README.md"
+QUOTA_DOCS_INDEX="$REPO_ROOT/docs/README.md"
+
+if [ ! -f "$QUOTA_RUNBOOK" ]; then
+  fail "quota-429 runbook exists" "docs/runbooks/implement-fix-quota-429.md is missing; the 2026-12-19 buried-signal burst had no runbook"
+else
+  pass "quota-429 runbook exists"
+
+  # 7a. the runbook names the incident runs and issue
+  if grep -q "26120" "$QUOTA_RUNBOOK" && grep -q "50459435308" "$QUOTA_RUNBOOK" && grep -q "50459436547" "$QUOTA_RUNBOOK"; then
+    pass "quota runbook names incident issue #26120 and the burst's first/last runs"
+  else
+    fail "quota runbook names incident issue #26120 and the burst's first/last runs" \
+      "the runbook must keep the evidence linking it to the 2026-12-19 five-run burst"
+  fi
+
+  # 7b. the runbook quotes the signature and the false-classifier markers
+  if grep -q "429 quota exceeded" "$QUOTA_RUNBOOK"; then
+    pass "quota runbook quotes the 429 quota exceeded signature"
+  else
+    fail "quota runbook quotes the 429 quota exceeded signature" \
+      "the output-tail string is the class's discriminator; a triager needs it verbatim"
+  fi
+  if grep -q "isCAPIQuotaExceededError=false" "$QUOTA_RUNBOOK" && grep -q "tokenCount=0" "$QUOTA_RUNBOOK"; then
+    pass "quota runbook states the false-classifier markers"
+  else
+    fail "quota runbook states the false-classifier markers" \
+      "without isCAPIQuotaExceededError=false and tokenCount=0 the runbook cannot distinguish this class from an API-error 429"
+  fi
+
+  # 7c. the guardrail-blindness premise
+  if grep -q "under_budget" "$QUOTA_RUNBOOK" && grep -q "different quota" "$QUOTA_RUNBOOK"; then
+    pass "quota runbook states the AIC guardrail blindness"
+  else
+    fail "quota runbook states the AIC guardrail blindness" \
+      "the under_budget reading during an engine-quota outage is why the guardrail cannot be the detector; the runbook must keep saying so"
+  fi
+
+  # 7d. the detection tracker is named as the only signal
+  if grep -q "24835" "$QUOTA_RUNBOOK"; then
+    pass "quota runbook names the detection tracker #24835"
+  else
+    fail "quota runbook names the detection tracker #24835" \
+      "the [aw] Detection Runs tracker is the only automated record of this class; the runbook must point at it"
+  fi
+
+  # 7e. the runbook names its drift guard
+  if grep -q "aw-noop-tool-wiring.test.sh" "$QUOTA_RUNBOOK"; then
+    pass "quota runbook names its drift guard"
+  else
+    fail "quota runbook names its drift guard" \
+      "the runbook must point at this suite (section 7) so deleting the runbook fails CI with the incident link"
+  fi
+
+  # 7f. INVERSION: the runbook's premise keys on the md's issues/labeled
+  # trigger and the lock's AIC guardrail plumbing. If a future gh-aw
+  # recompile changes either, the runbook's detection analysis needs
+  # re-verification, not silent rot.
+  MD_TRIGGER="$(sed -n '/^on:/,/^[a-z]/p' "$MD" | head -8)"
+  if echo "$MD_TRIGGER" | grep -q "issues:" && echo "$MD_TRIGGER" | grep -q "labeled"; then
+    pass "workflow source still triggers on issues labeled"
+  else
+    fail "workflow source still triggers on issues labeled" \
+      "implement-fix.md's trigger is no longer issues/labeled; re-verify the runbook's detection analysis against the new shape"
+  fi
+  if grep -q "daily_ai_credits_guardrail_status" "$LOCK" && grep -q "GH_AW_DAILY_AI_CREDITS_THRESHOLD" "$LOCK"; then
+    pass "lock still carries the AIC guardrail plumbing the runbook describes"
+  else
+    fail "lock still carries the AIC guardrail plumbing the runbook describes" \
+      "implement-fix.lock.yml lost the daily AI-credits guardrail or its threshold env; re-verify the runbook's under_budget blindness premise"
+  fi
+fi
+
+# 7g. both indexes carry the runbook row
+if [ -f "$QUOTA_RB_INDEX" ] && grep -q "implement-fix-quota-429.md" "$QUOTA_RB_INDEX"; then
+  pass "docs/runbooks/README.md indexes the quota runbook"
+else
+  fail "docs/runbooks/README.md indexes the quota runbook" \
+    "an unindexed runbook is undiscoverable; add the row (docs-index-drift enforces docs/README.md, this pin enforces the runbook index)"
+fi
+if [ -f "$QUOTA_DOCS_INDEX" ] && grep -q "implement-fix-quota-429" "$QUOTA_DOCS_INDEX"; then
+  pass "docs/README.md indexes the quota runbook"
+else
+  fail "docs/README.md indexes the quota runbook" \
+    "docs/README.md covers the docs/ tree (enforced by docs-index-drift); add the row"
+fi
+
 echo ""
 echo "  tests: $TESTS_RUN  passed: $TESTS_PASSED  failed: $TESTS_FAILED"
 if [ "$TESTS_FAILED" -gt 0 ]; then
@@ -137,3 +243,4 @@ if [ "$TESTS_FAILED" -gt 0 ]; then
   exit 1
 fi
 echo "  all noop surfaces agree (md, prompt, both configs, validation, conclusion step, manifest)"
+echo "  quota-429 runbook pinned to the workflow shape it documents (section 7)"
