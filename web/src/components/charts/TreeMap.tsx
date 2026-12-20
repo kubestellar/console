@@ -28,6 +28,15 @@ interface TreeMapProps {
 
 const DEFAULT_COLORS = CLUSTER_CHART_PALETTE as unknown as string[]
 
+/** Max label characters before a treemap node name truncates (with ellipsis). */
+const LABEL_TRUNCATE_THRESHOLD = 15
+/** Characters kept when a treemap node name truncates (room for the ellipsis). */
+const LABEL_TRUNCATE_KEEP = 12
+
+/** Truncate a treemap node name once it passes the threshold. */
+const truncateLabel = (name: string) =>
+  name.length > LABEL_TRUNCATE_THRESHOLD ? name.slice(0, LABEL_TRUNCATE_KEEP) + '...' : name
+
 export function TreeMap({
   data,
   height = 200,
@@ -63,7 +72,7 @@ export function TreeMap({
         label: {
           show: showLabels,
           formatter: (params: { name: string; value: number }) => {
-            const name = params.name.length > 15 ? params.name.slice(0, 12) + '...' : params.name
+            const name = truncateLabel(params.name)
             return `{name|${name}}\n{value|${formatValue(params.value)}}`
           },
           rich: {
@@ -145,7 +154,7 @@ export function NestedTreeMap({
         label: {
           show: true,
           formatter: (params: { name: string; value: number }) => {
-            const name = params.name.length > 15 ? params.name.slice(0, 12) + '...' : params.name
+            const name = truncateLabel(params.name)
             return `{name|${name}}\n{value|${formatValue(params.value)}}`
           },
           rich: {

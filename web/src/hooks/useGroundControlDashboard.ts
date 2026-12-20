@@ -19,6 +19,10 @@ import type { DashboardCard } from './useDashboards'
 const DEFAULT_CARD_WIDTH = 6
 /** Default card height in grid rows */
 const DEFAULT_CARD_HEIGHT = 3
+/** Max dashboard-name length before the joined project names truncate (with ellipsis). */
+const DASHBOARD_NAME_MAX_LENGTH = 40
+/** Characters kept when the dashboard name truncates (room for the ellipsis). */
+const DASHBOARD_NAME_TRUNCATE_KEEP = 37
 
 /**
  * Assign grid positions to cards in a 2-column flow layout.
@@ -78,7 +82,7 @@ export function useGroundControlDashboard() {
     const projectNames = params.projects.map(p => p.name).join(', ')
     const dashboardName = GROUND_CONTROL_DASHBOARD_NAME_TEMPLATE.replace(
       '{project}',
-      projectNames.length > 40 ? `${projectNames.slice(0, 37)}...` : projectNames
+      projectNames.length > DASHBOARD_NAME_MAX_LENGTH ? `${projectNames.slice(0, DASHBOARD_NAME_TRUNCATE_KEEP)}...` : projectNames
     )
 
     // Create the dashboard

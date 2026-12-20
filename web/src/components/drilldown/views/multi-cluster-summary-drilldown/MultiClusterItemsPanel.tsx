@@ -20,6 +20,9 @@ interface MultiClusterItemsPanelProps {
   onItemClick: (item: SummaryItem) => void
 }
 
+/** Max items rendered before the "use filters to narrow down" note. */
+const ITEM_RENDER_LIMIT = 100
+
 export function MultiClusterItemsPanel({
   filteredItems,
   viewType,
@@ -91,7 +94,7 @@ export function MultiClusterItemsPanel({
           <div className="text-center py-8 text-muted-foreground">No items found</div>
         )
       ) : (
-        filteredItems.slice(0, 100).map((item, idx) => {
+        filteredItems.slice(0, ITEM_RENDER_LIMIT).map((item, idx) => {
           const name =
             (item[config.nameKey] as string) ||
             (item.name as string) ||
@@ -141,9 +144,9 @@ export function MultiClusterItemsPanel({
           )
         })
       )}
-      {filteredItems.length > 100 && (
+      {filteredItems.length > ITEM_RENDER_LIMIT && (
         <div className="text-center py-4 text-muted-foreground text-sm">
-          Showing 100 of {filteredItems.length} items. Use filters to narrow down.
+          Showing {ITEM_RENDER_LIMIT} of {filteredItems.length} items. Use filters to narrow down.
         </div>
       )}
     </div>
