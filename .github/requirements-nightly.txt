@@ -123,8 +123,9 @@ opentelemetry-sdk==1.37.0 \
 opentelemetry-semantic-conventions==0.58b0 \
     --hash=sha256:5564905ab1458b96684db1340232729fce3b5375a06e140e8904c78e4f815b28
 
-opentelemetry-util-http==0.58b0 \
-    --hash=sha256:6c6b86762ed43025fbd593dc5f700ba0aa3e09711aedc36fd48a13b23d8cb1e7
+opentelemetry-util-http==0.67b1 \
+    --hash=sha256:65d3e9e51a91ef92a3d1f59ebf20180549c8a7d22208dac0a249f7e70b7c0535 \
+    --hash=sha256:8137ff3322117c34796d252e4bf9466a4488335d06515da85f185cfa2783b9f5
 
 packaging==26.4 \
     --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2
