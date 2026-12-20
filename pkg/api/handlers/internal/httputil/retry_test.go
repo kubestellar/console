@@ -5,6 +5,10 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -258,4 +262,32 @@ func TestShiftBackoffSaturatesInsteadOfWrapping(t *testing.T) {
 	// Non-positive bases pass through untouched.
 	require.Zero(t, shiftBackoff(0, 7))
 	require.Equal(t, -time.Second, shiftBackoff(-time.Second, 7))
+
+	// The saturation must hold for the extreme base as well: doubling
+	// MaxInt64 wraps negative in plain int64 arithmetic, so the helper
+	// must saturate rather than return a negative duration.
+	require.Equal(t, time.Duration(math.MaxInt64), shiftBackoff(time.Duration(math.MaxInt64), 1))
+}
+
+func TestShiftBackoffAvoidsG115Conversions(t *testing.T) {
+	// Issue #26121 recurred because the first fix's rewritten helper
+	// introduced NEW integer type conversions (uint(s), uint64(base))
+	// that gosec's G115 also flags: the nightly went from 1 HIGH finding
+	// to 2. The helper must keep its whole computation in int64-typed
+	// arithmetic with no conversions at all, so nothing in the file
+	// matches the G115 shape. This test pins that contract on the
+	// helper's own source, mirroring pkg/k8s's boundary test style.
+	_, filename, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("failed to determine current test file path")
+	}
+	src, err := os.ReadFile(filepath.Join(filepath.Dir(filename), "retry.go"))
+	if err != nil {
+		t.Fatalf("reading retry.go source: %v", err)
+	}
+	for _, banned := range []string{"uint(", "uint64(", "uint32(", "int64("} {
+		if strings.Contains(string(src), banned) {
+			t.Fatalf("retry.go reintroduces an integer type conversion %q that gosec G115 can flag (issue #26121): keep shiftBackoff in plain int64 arithmetic", banned)
+		}
+	}
 }
