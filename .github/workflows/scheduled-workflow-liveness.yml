@@ -51,6 +51,7 @@ jobs:
       actions: read   # needed: query this repository's workflow runs
       issues: write   # needed: comment on / open the late-tracking issue
       contents: read  # needed: checkout for the check script
+      pull-requests: read  # needed: the adoption-refresh staleness check's open-PR probe (issue #26170's workflow half, landed as issue #26227)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -84,6 +85,36 @@ jobs:
             echo "late=true" >> "$GITHUB_OUTPUT"
           else
             echo "late=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check adoption-metrics refresh PR staleness
+        id: adoption-staleness
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          PATROL_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        # The publish-outcome half of the adoption-metrics watch (issue
+        # #26170's workflow half, landed as issue #26227): delegated to
+        # the tested check mode of scripts/adoption_refresh_staleness.sh
+        # (pinned by the S1-S13 staleness arms of
+        # scripts/__tests__/scheduled-workflow-liveness.test.sh), which
+        # queries this repository's open adoption-metrics/refresh-* PRs
+        # and prints markdown on a stalled one, nothing on a clean
+        # window. Exits 0 on both clean and stalled output and 1 only on
+        # a failed query, so a dead check fails this job instead of
+        # reporting a false all-clear.
+        run: |
+          STALE="$(bash scripts/adoption_refresh_staleness.sh check)"
+          if [ -n "$STALE" ]; then
+            {
+              printf '%s\n\n' "$STALE"
+              printf 'Follow the [Adoption Metrics Refresh runbook](https://github.com/%s/blob/main/docs/runbooks/adoption-metrics-refresh.md): confirm whether the PR is waiting on a reviewable state or a genuine stall, then merge or close it.\n\n' "$REPOSITORY"
+              printf -- '---\n'
+              printf '*This issue was automatically created by the scheduled-workflow liveness workflow.*\n'
+            } > adoption-stale-body.md
+            echo "adoption_stale=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "adoption_stale=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Check for existing open issue
@@ -145,3 +176,50 @@ jobs:
             --title "$TITLE" \
             --label "workflow-failure,bug" \
             --body-file "$GITHUB_WORKSPACE/late-body.md"
+
+      - name: Check for existing adoption-stale issue
+        if: steps.adoption-staleness.outputs.adoption_stale == 'true'
+        id: adoption-check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          SEARCH_TITLE: Adoption metrics refresh PR stalled
+        # The same tested select-tracker dedup the late-workflow arm
+        # above uses, against the adoption-stale tracker's own stable
+        # title, so a PR stalled across multiple daily patrols comments
+        # on one issue instead of filing one per day.
+        run: |
+          EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
+
+          if [ -n "$EXISTING" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "issue_number=$EXISTING" >> "$GITHUB_OUTPUT"
+            echo "Found existing adoption-stale issue #${EXISTING}"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Comment on existing adoption-stale issue
+        if: steps.adoption-staleness.outputs.adoption_stale == 'true' && steps.adoption-check.outputs.exists == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ steps.adoption-check.outputs.issue_number }}
+        run: |
+          gh issue comment "$ISSUE_NUMBER" \
+            --repo "$REPOSITORY" \
+            --body-file "$GITHUB_WORKSPACE/adoption-stale-body.md"
+
+      - name: Open new adoption-stale issue
+        if: steps.adoption-staleness.outputs.adoption_stale == 'true' && steps.adoption-check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          TITLE="Adoption metrics refresh PR stalled"
+
+          gh issue create \
+            --repo "$REPOSITORY" \
+            --title "$TITLE" \
+            --label "workflow-failure,bug" \
+            --body-file "$GITHUB_WORKSPACE/adoption-stale-body.md"

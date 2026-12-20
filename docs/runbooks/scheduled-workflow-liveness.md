@@ -336,6 +336,21 @@ suite (`scripts/__tests__/scheduled-workflow-liveness.test.sh`, case
 16) enforces that, by design, so the runbook cannot keep claiming a
 gap the workflow closed.
 
+## The adoption-staleness arm (landed)
+
+The patrol's job later gained a second watch, the publish-outcome half
+of the adoption-metrics detector (issue #26170's workflow half,
+delivered as issue #26227): the `Check adoption-metrics refresh PR
+staleness` step runs `scripts/adoption_refresh_staleness.sh check`
+(the same tested-script shape above) after the liveness check and
+before the dedup steps, gated on its own `adoption_stale` output with
+its own issue arm (`Adoption metrics refresh PR stalled`, the same
+`select-tracker` dedup). The job's `permissions:` carries
+`pull-requests: read` for the check's open-PR probe. The embedded YAML
+block above predates the arm and shows the liveness half only;
+`docs/runbooks/adoption-metrics-refresh.md` is the authoritative
+runbook for the staleness class.
+
 ## Escalation
 
 Sub-daily canaries (route-smoke, console-app-smoke, the perf gates,
