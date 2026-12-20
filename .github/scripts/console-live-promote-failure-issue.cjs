@@ -540,7 +540,14 @@ function artifactPathsFromText(logText) {
 // "[canary-setup] private canary setup failed" tracker instead of appending
 // to the existing deployment-rollout tracker (#21087), and splits the
 // escalation refusal's recurrence history across two issues (#26110).
-const DEPLOYER_RBAC_PREFLIGHT_PATTERN = /rbac escalation refusal will fail the live helm upgrade/i
+// The per-rule sweep (#26150) is the same step's sufficient predicate: its
+// ::error:: line says the identity "holds the patch verb ... but NOT every
+// rule the chart's ClusterRole grants" and that "the RBAC escalation guard
+// will refuse the upgrade". Without the second alternative here the sweep's
+// red-first failure (expected while #26085's owner grant is pending) falls
+// through to the canary-setup fallback and splits the history the same way
+// (#26172).
+const DEPLOYER_RBAC_PREFLIGHT_PATTERN = /rbac escalation refusal will fail the live helm upgrade|rbac escalation guard will refuse the upgrade/i
 
 // The escalation refusal's other shape: when the pre-flight PASSES (the
 // deployer can patch the ClusterRole object) but the chart's new rules
@@ -553,7 +560,14 @@ const DEPLOYER_RBAC_PREFLIGHT_PATTERN = /rbac escalation refusal will fail the l
 // correctly (the "upgrade failed" symptom arm), but the log-excerpt
 // builder's patterns match neither line, so the tracker body carried
 // only the rollback tail and never the cause.
-const RBAC_ESCALATION_CAUSE_PATTERN = /attempting to grant RBAC permissions not currently held|Error: UPGRADE FAILED/i
+// The per-rule sweep's failure shape (#26172): its ::error:: line names the
+// deployer identity as "Deploy kubeconfig identity", so isSensitiveLogLine
+// drops it from the excerpt (the KUBECONFIG word filter); the guidance line
+// the sweep prints right after the missing-permissions list ("Grant the
+// deployer SA every permission the chart ClusterRole grants ...") survives
+// the filter and carries both the cause and the fix pointer, so it is the
+// line pinned here - the -4/+8 window around it pulls the missing set in.
+const RBAC_ESCALATION_CAUSE_PATTERN = /attempting to grant RBAC permissions not currently held|Error: UPGRADE FAILED|Grant the deployer SA every permission the chart/i
 
 function rolloutFailureType(text) {
   const hasRolloutSymptom = (
