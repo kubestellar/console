@@ -686,4 +686,33 @@ else
     "no ignore entry for:${missing_ignores}; while semgrep==1.189.0 pins mcp==1.29.0, exceptiongroup~=1.2.0, boltons~=21.0, click~=8.4.2 and jsonschema~=4.25.1, and the otel 1.45.3/0.66b3 family pins its set (wrapt<3.0.0, the exporter/proto 1.45.3 pair, opentelemetry-api and the instrumentation 0.66b3 set included), a dependabot bump of any of these makes requirements-nightly.txt unresolvable, passes sections 11-13 green on its own PR, and reddens the nightly's semgrep install (issues #26205/#26211/#26240: five bumps merged and eight more arrived red on 2026-12-20, #26191/#26212/#26213/#26231/#26233/#26234/#26235/#26236; the fourth wave jsonschema PR #26266 arrived 17:50Z the same day). Add the ignore entries, or regenerate from a semgrep whose metadata admits the newer versions and update sections 12 and 15 in the same PR"
 fi
 
+# --- 17. Dependabot ignores go.opentelemetry.io/otel/trace while go.mod's replace block holds the family (issue #26273) ---
+#
+# The go.mod replace block (the CVE-remediation pins from issue #22339,
+# extended by #23910) pins four of the five direct otel requires to
+# v1.47.0 - core, sdk, otlptrace and otlptracehttp - but otel/trace has
+# no replace entry. Dependabot's weekly go_modules update job therefore
+# keeps proposing trace v1.48.0, and its resolution dies with
+# dependency_file_not_resolvable: trace v1.48.0's auto.go imports
+# go.opentelemetry.io/otel/semconv/v1.45.0, which only the otel core
+# v1.48.0 tree provides, while the replace holds core at v1.47.0 (its
+# tree stops at semconv v1.43.0). Every go_modules update run since
+# 2026-12-14 has failed on this one dependency (seven runs: 49308519223
+# plus the six on 2026-12-20). The Go-side twin of the pip sections'
+# wcmatch shape: a single-package bump another pin makes
+# unresolvable. The gomod section of .github/dependabot.yml carries an
+# ignore entry so the update job stops dying on it. Drop the ignore
+# only when the replace block moves the whole otel family past 1.47.0
+# (all five requires plus the four replaces in one PR) - then a trace
+# proposal resolves again and the weekly bump is wanted.
+GOMOD_SECTION="$(awk 'BEGIN{RS="- commit-message:"} /package-ecosystem: gomod/' "$DEPENDABOT_YML" 2>/dev/null)"
+GO_MOD="${REPO_ROOT}/go.mod"
+if echo "$GOMOD_SECTION" | grep -q 'dependency-name: "go.opentelemetry.io/otel/trace"' \
+  && grep -Eq '^[[:space:]]*go\.opentelemetry\.io/otel/trace v1\.47\.0$' "$GO_MOD" 2>/dev/null; then
+  pass "dependabot ignores otel/trace while the go.mod replace block holds the otel family at 1.47.0"
+else
+  fail "dependabot ignores otel/trace while the go.mod replace block holds the otel family at 1.47.0" \
+    "the gomod section no longer ignores go.opentelemetry.io/otel/trace (or go.mod's require for it is no longer v1.47.0); while the replace block pins otel core, sdk, otlptrace and otlptracehttp to 1.47.0, a trace-only bump can never resolve (trace v1.48.0 imports semconv/v1.45.0, which only core v1.48.0 provides), and the weekly go_modules update job fails dependency_file_not_resolvable on it - every run since 2026-12-14 (issue #26273). Re-add the ignore, or move the whole otel family past 1.47.0 in one PR (all five requires plus the four replaces) and drop the ignore in the same PR"
+fi
+
 summary
