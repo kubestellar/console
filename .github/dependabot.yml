@@ -96,6 +96,9 @@ updates:
   - dependency-name: "wrapt" # Constrained by opentelemetry-instrumentation 0.58b0 (wrapt<2.0.0,>=1.0.0) in the otel family semgrep 1.186.0 pins; a bump to 2.x makes the file unresolvable (issue #26205). Drop when a semgrep regeneration moves the family.
   - dependency-name: "opentelemetry-semantic-conventions" # Exact-pinned by the otel 1.37.0/0.58b0 family semgrep 1.186.0 requires (opentelemetry-sdk 1.37.0 declares ==0.58b0); a one-package bump breaks resolution (issue #26205). Drop when a semgrep regeneration moves the family.
   - dependency-name: "opentelemetry-instrumentation-requests" # Exact-pinned by the same otel family (its 0.58b0 siblings declare ==0.58b0); a one-package bump breaks resolution (issue #26205). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "exceptiongroup" # Range-constrained by semgrep (exceptiongroup~=1.2.0 through 1.190.0); a bump to 1.3.x can never resolve under --require-hashes (issue #26211, PR #26191 the guard caught). Drop when a semgrep regeneration admits 1.3.x; regenerate together.
+  - dependency-name: "opentelemetry-exporter-otlp-proto-http" # Family-pinned to 1.37.* by the otel set semgrep 1.186.0 requires (opentelemetry-sdk 1.37.0 / instrumentation 0.58b0 pin each other); a bump outside 1.37.x breaks resolution (issue #26211, PR #26212). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "opentelemetry-proto" # Family-pinned to 1.37.* by the same otel set; a bump outside 1.37.x breaks resolution (issue #26211, PR #26213). Drop when a semgrep regeneration moves the family.
   labels:
   - dependencies
   - python

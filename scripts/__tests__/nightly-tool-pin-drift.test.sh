@@ -650,17 +650,17 @@ fi
 # 12 and 15 in the same PR.
 PIP_SECTION="$(awk '/^  directory: \/\.github$/,0' "$DEPENDABOT_YML" 2>/dev/null)"
 missing_ignores=""
-for dep in mcp wrapt opentelemetry-semantic-conventions opentelemetry-instrumentation-requests; do
+for dep in mcp wrapt opentelemetry-semantic-conventions opentelemetry-instrumentation-requests exceptiongroup opentelemetry-exporter-otlp-proto-http opentelemetry-proto; do
   if echo "$PIP_SECTION" | grep -q "dependency-name: \"${dep}\""; then
     continue
   fi
   missing_ignores="${missing_ignores} ${dep}"
 done
 if [ -z "$missing_ignores" ]; then
-  pass "dependabot ignores the four pins another pin holds to an exact version"
+  pass "dependabot ignores the pins another pin holds to an exact version or family"
 else
-  fail "dependabot ignores the four pins another pin holds to an exact version" \
-    "no ignore entry for:${missing_ignores}; while semgrep==1.186.0 pins mcp==1.29.0 and the otel 1.37.0/0.58b0 family pins its set (wrapt<2.0.0 included), a dependabot bump of any of these makes requirements-nightly.txt unresolvable, passes sections 11-13 green on its own PR, and reddens the nightly's semgrep install (issue #26205, the 2026-12-20 four-bump break). Add the ignore entries, or regenerate from a semgrep whose metadata admits the newer versions and update sections 12 and 15 in the same PR"
+  fail "dependabot ignores the pins another pin holds to an exact version or family" \
+    "no ignore entry for:${missing_ignores}; while semgrep==1.186.0 pins mcp==1.29.0 and exceptiongroup~=1.2.0, and the otel 1.37.0/0.58b0 family pins its set (wrapt<2.0.0 and the exporter/proto 1.37.* pair included), a dependabot bump of any of these makes requirements-nightly.txt unresolvable, passes sections 11-13 green on its own PR, and reddens the nightly's semgrep install (issues #26205/#26211: five such bumps merged 2026-12-20, #26191/#26212/#26213 arrived red the same day). Add the ignore entries, or regenerate from a semgrep whose metadata admits the newer versions and update sections 12 and 15 in the same PR"
 fi
 
 summary
