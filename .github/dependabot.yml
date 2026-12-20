@@ -90,6 +90,8 @@ updates:
   cooldown:
     default-days: 7
   directory: /.github
+  ignore:
+  - dependency-name: "wcmatch" # Transitive of semgrep; every release through 1.190.0 declares wcmatch~=8.3, so a bump above 8.x makes requirements-nightly.txt unresolvable under --require-hashes (issue #26175, guard from #26155). GHSA-53pm-wgxf-c6qf fixes only in 11.2. Drop this ignore when a semgrep release admits wcmatch 11.2+, then regenerate requirements-nightly.txt from that semgrep.
   labels:
   - dependencies
   - python

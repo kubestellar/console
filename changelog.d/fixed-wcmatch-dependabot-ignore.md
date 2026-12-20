@@ -1,0 +1,1 @@
+- Added a dependabot ignore for `wcmatch` in the `/.github` pip section (with a drift-suite pin): the ReDoS alert GHSA-53pm-wgxf-c6qf fixes only in 11.2, but every semgrep release through 1.190.0 declares `wcmatch~=8.3`, so the alert-driven bump PR can never pass the requirements-nightly.txt coherence guard and re-arrives weekly (#26175; first occurrence PR #26159).
