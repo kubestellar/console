@@ -4,6 +4,8 @@ updates:
   cooldown:
     default-days: 7
   directory: /
+  ignore:
+  - dependency-name: "go.opentelemetry.io/otel/trace" # The go.mod replace block (issue #22339, extended by #23910) pins the otel family's other four members to 1.47.0, but trace has no replace entry, so the weekly update job proposes trace 1.48.0 - whose auto.go imports semconv/v1.45.0, a package only otel core 1.48.0 provides while the replace holds core at 1.47.0 (issue #26273: every go_modules update run since 2026-12-14 fails dependency_file_not_resolvable). A trace-only bump can never resolve. Drop this ignore when the replace block moves the whole family past 1.47.0 (all five requires plus the four replaces in one PR), then let dependabot propose the family bump.
   labels:
   - dependencies
   - go
