@@ -25,6 +25,7 @@ jobs:
     permissions:
       contents: write
       issues: write
+      pull-requests: write # open the results PR (#26208: main is protected, no direct push)
     if: github.repository == 'kubestellar/console'
     # Pinned to ubuntu-24.04: ubuntu-latest rolled to ubuntu-26.04 on
     # 2026-10-27 and that image silently stalls console vitest shards (same
@@ -183,10 +184,40 @@ jobs:
 
           echo "has_regression=${REGRESSION}" >> "$GITHUB_OUTPUT"
 
+      # #26208: main requires the build-gate check on every direct push, so
+      # the results can never publish by pushing main (GH006, run
+      # 50588931563 - the first run whose dated-JSON commit minted after the
+      # #26152 gitignore fix). This is the identical rejection that moved
+      # adoption-metrics-ga4.yml (#25879, fixed by #25880's PR-publish) and
+      # changelog-fragment-fold.yml (#25882, fixed by #25886) off direct
+      # pushes. The results publish through a PR instead: push a dated
+      # branch, open (or reuse) the results PR, let the required checks run
+      # on it, and Tide (or a maintainer) merges it.
+      - name: Mint KubeStellar Console App token
+        id: app-token
+        continue-on-error: true # fall back to GITHUB_TOKEN if the App is not installed (same shape as adoption-metrics-ga4)
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.KUBESTELLAR_CONSOLE_APP_ID }}
+          private-key: ${{ secrets.KUBESTELLAR_CONSOLE_APP_PRIVATE_KEY }}
+
       - name: Commit results to repo
+        env:
+          # PRs created with plain GITHUB_TOKEN are authored by
+          # github-actions[bot], and GitHub then holds every pull_request
+          # workflow on such PRs in action_required until a human clicks
+          # "Approve and run" - so the required build-gate never runs and
+          # the results PR could never merge unattended. Opening the PR as
+          # the KubeStellar Console App keeps CI unattended (the exact
+          # reason adoption-metrics-ga4.yml mints the same token).
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug || 'github-actions' }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BOT_LOGIN="${APP_SLUG}[bot]"
+          BOT_ID=$(gh api "/users/${BOT_LOGIN}" --jq .id)
+          echo "Authoring as ${BOT_LOGIN} (id ${BOT_ID})"
+          git config user.name "$BOT_LOGIN"
+          git config user.email "${BOT_ID}+${BOT_LOGIN}@users.noreply.github.com"
 
           # Pull latest main to avoid rejection (other workflows may have pushed).
           # Reset any tracked-file changes first (test artifacts, node_modules lock
@@ -203,13 +234,42 @@ jobs:
           fi
 
           git add "${RESULTS_DIR}/${DATE}.json" 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
           git commit -s -m "chore: nightly test results for ${DATE}
 
           Passed: $(jq -r '.summary.passed' ${{ steps.tests.outputs.result_file }} 2>/dev/null || echo '?')/$( jq -r '.summary.total' ${{ steps.tests.outputs.result_file }} 2>/dev/null || echo '?')
           Failed: $(jq -r '.summary.failed' ${{ steps.tests.outputs.result_file }} 2>/dev/null || echo '?')
 
-          [skip ci]" || echo "No changes to commit"
-          git push origin main || echo "::warning::Failed to push results — will retry next run"
+          [skip ci]"
+          # The dated JSONs are append-only, so a per-date branch is safe:
+          # a manual re-run of the same date force-pushes onto the same
+          # branch (the results PR reuses itself, never a second PR).
+          BRANCH="nightly-results/${DATE}"
+          # A results PR still open from a previous day (waiting on review
+          # or Tide) must not make this run fail with "a pull request for
+          # this branch already exists": reuse it by pushing tonight's
+          # results onto its branch instead of opening a second PR. The
+          # probe must filter fork PRs out (isCrossRepository): a fork
+          # PR's head ref name is attacker-chosen, so matching on the ref
+          # prefix alone lets anyone steer this workflow's write
+          # credential onto a spoofed branch name in this repository (the
+          # same #25996 fork guard adoption-metrics-ga4.yml carries).
+          EXISTING=$(gh pr list --state open --limit 100 --json number,headRefName,isCrossRepository --jq '[.[] | select(.isCrossRepository == false) | select(.headRefName | startswith("nightly-results/"))] | sort_by(.number) | .[0].headRefName // empty')
+          if [ -n "${EXISTING}" ]; then
+            echo "Reusing open results PR branch ${EXISTING}"
+            git push origin "HEAD:${EXISTING}" --force
+          elif git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            git push origin "HEAD:${BRANCH}" --force
+          else
+            git push origin "HEAD:${BRANCH}"
+            gh pr create \
+              --title "chore: nightly test results for ${DATE}" \
+              --body "Nightly results JSON for ${DATE} from the Nightly Test Suite workflow (run ${{ github.run_id }}, issue #26208's PR-publish path: main requires the build-gate check on every direct push, so the dated JSON lands through this PR). Do not squash when merging - the dated JSONs are append-only history and the per-suite counts live in each day's commit." \
+              --base main || echo "::warning::Failed to open results PR (may already exist)"
+          fi
 
       - name: Find or create tracking issue
         if: always() && (steps.tests.outputs.result_file != '' || job.status == 'cancelled')
