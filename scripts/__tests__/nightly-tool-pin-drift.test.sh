@@ -75,6 +75,21 @@
 #      drift from the values recorded here, the suite fails - the
 #      fallback version is what actually scans the tree today, so an
 #      unrecorded bump is an unreviewed scanner change.
+#  11. requirements-nightly.txt pins every package semgrep's published
+#      metadata requires by name (frozen direct-deps list), so a
+#      regeneration that drops a dep - or a semgrep bump whose new deps
+#      are never pinned - fails here instead of in the nightly (issue
+#      #26155: eight semgrep deps were simply absent for months).
+#  12. The pins semgrep constrains by range sit inside semgrep's own
+#      declared ranges (frozen constraint table for the seven packages
+#      whose one-at-a-time dependabot bumps broke the set: boltons,
+#      click, exceptiongroup, jsonschema, peewee, tomli, wcmatch), so
+#      the next single-package bump outside the range fails its PR
+#      (issue #26155: all seven had drifted out of range).
+#  13. Every pin line is name==version with at least one 64-hex
+#      --hash sha256, and the pin count stays at or above the floor
+#      recorded here (issue #26155: the file silently lost coherence
+#      while keeping its shape).
 #
 # Usage:
 #   bash scripts/__tests__/nightly-tool-pin-drift.test.sh
@@ -241,61 +256,77 @@ WF_PY_MINOR="$(echo "${WF_PY:-3.11}" | cut -d. -f2)"
 # row here fails test 5c so the floor gets read before the nightly
 # does.
 REQ_FLOORS='
-attrs=none
+annotated-types=10
+anyio=10
+attrs=9
 boltons=none
-bracex=none
-certifi=none
-charset-normalizer=none
-click=none
-setuptools=none
-click-option-group=none
+bracex=11
+certifi=7
+cffi=10
+charset-normalizer=7
+click=10
+click-option-group=7
 colorama=none
+cryptography=9
 defusedxml=none
 deprecated=none
-exceptiongroup=none
-face=none
+exceptiongroup=7
+face=10
 glom=none
-googleapis-common-protos=none
-idna=none
-importlib-metadata=none
+googleapis-common-protos=10
+h11=8
+httpcore=8
+httpx=10
+httpx-sse=9
+idna=10
+importlib-metadata=9
 jeepney=none
-jsonschema=none
-jsonschema-specifications=none
-markdown-it-py=none
-mdurl=none
-mcp=none
-opentelemetry-api=none
-opentelemetry-exporter-otlp-proto-common=none
-opentelemetry-exporter-otlp-proto-http=none
-opentelemetry-instrumentation=none
-opentelemetry-instrumentation-requests=none
-opentelemetry-instrumentation-threading=none
-opentelemetry-proto=none
-opentelemetry-sdk=none
-opentelemetry-semantic-conventions=none
-opentelemetry-util-http=none
-packaging=none
+jsonschema=9
+jsonschema-specifications=9
+markdown-it-py=10
+mcp=10
+mdurl=7
+opentelemetry-api=9
+opentelemetry-exporter-otlp-proto-common=9
+opentelemetry-exporter-otlp-proto-http=9
+opentelemetry-instrumentation=9
+opentelemetry-instrumentation-requests=9
+opentelemetry-instrumentation-threading=9
+opentelemetry-proto=9
+opentelemetry-sdk=9
+opentelemetry-semantic-conventions=9
+opentelemetry-util-http=9
+packaging=10
 peewee=none
-protobuf=none
-pydantic=none
-pydantic-core=none
-pydantic-settings=none
-pygments=none
-pyjwt=none
-referencing=none
-requests=none
-rich=none
-rpds-py=none
-ruamel-yaml=none
+protobuf=9
+pycparser=11
+pydantic=10
+pydantic-core=10
+pydantic-settings=11
+pygments=9
+pyjwt=9
+python-dotenv=10
+python-multipart=11
+referencing=10
+requests=10
+rich=9
+rpds-py=11
+ruamel-yaml=9
+ruamel-yaml-clib=9
 semantic-version=none
-semgrep=none
-tomli=none
-typing-extensions=none
-typing-inspection=none
-urllib3=none
-wcmatch=none
-wrapt=none
-zipp=none
+semgrep=10
+setuptools=none
+sse-starlette=11
+starlette=11
+structlog=10
+tomli=8
+typing-extensions=9
+typing-inspection=10
+urllib3=10
+uvicorn=11
+wcmatch=8
+wrapt=8
+zipp=10
 '
 
 # 5a. The workflow still pins a python-version at all.
@@ -396,5 +427,120 @@ pin_script_version() {
 pin_script_version "$GOSEC_SH" 'go install github.com/securego/gosec/v2/cmd/gosec@v2.25.0' 'gosec-test.sh gosec v2.25.0'
 pin_script_version "$TS_SAST_SH" 'pip3 install semgrep==1.160.0' 'ts-sast-test.sh semgrep 1.160.0'
 pin_script_version "$SECRET_SCAN_SH" 'go install github.com/zricethezav/gitleaks/v8@v8.30.1' 'secret-scan-test.sh gitleaks v8.30.1'
+
+# --- 11. Every semgrep direct dep is pinned (issue #26155) -------------------------
+#
+# semgrep==1.186.0's published requires_dist (read from PyPI metadata,
+# 2026-12-19). The file exists to install semgrep and nothing else, so
+# every name semgrep requires must appear as a pin - the previous file
+# was missing eight of them (mcp, opentelemetry-instrumentation-
+# threading, pyjwt, ruamel.yaml.clib, semantic-version, structlog, and
+# the otel exporter pair), which is the first wall --require-hashes
+# hits. A semgrep version bump changes this list: update it in the same
+# PR as the pin regeneration (read the new version's requires_dist).
+SEMGREP_DIRECT_DEPS='
+attrs
+boltons
+certifi
+click-option-group
+click
+colorama
+exceptiongroup
+glom
+jsonschema
+mcp
+opentelemetry-api
+opentelemetry-sdk
+opentelemetry-exporter-otlp-proto-http
+opentelemetry-instrumentation-requests
+opentelemetry-instrumentation-threading
+packaging
+peewee
+pyjwt
+requests
+rich
+ruamel-yaml
+ruamel-yaml-clib
+semantic-version
+structlog
+tomli
+typing-extensions
+urllib3
+wcmatch
+'
+
+req_pin_names() {
+  sed -n 's/^\([a-zA-Z0-9_.-]\+\)==.*/\1/p' "$REQS" | tr '[:upper:]' '[:lower:]' | tr '_' '-'
+}
+
+missing_deps=""
+while IFS= read -r dep; do
+  [ -z "$dep" ] && continue
+  if ! req_pin_names | grep -qx "$dep"; then
+    missing_deps="${missing_deps} ${dep}"
+  fi
+done <<< "$SEMGREP_DIRECT_DEPS"
+if [ -z "$missing_deps" ]; then
+  pass "requirements-nightly.txt pins every semgrep direct dep by name"
+else
+  fail "requirements-nightly.txt pins every semgrep direct dep by name" \
+    "no pin for:${missing_deps}; semgrep's published metadata requires these, and --require-hashes rejects an unpinned transitive, so the nightly install fails and ts-sast scans on the unpinned fallback (issue #26155). Read semgrep's requires_dist from PyPI and regenerate the file"
+fi
+
+# --- 12. The semgrep-constrained pins sit inside semgrep's ranges (issue #26155) ---
+#
+# Frozen ranges from semgrep==1.186.0's published metadata (the seven
+# packages whose one-at-a-time dependabot bumps pushed the file out of
+# resolution). Each row: name=allowed-version-set (bash case pattern).
+# A pin outside its range fails here; a semgrep bump that changes a
+# range must update this table in the same PR.
+SEMGREP_CONSTRAINTS='
+boltons:21.*
+click:8.4.*
+exceptiongroup:1.2.*
+jsonschema:4.25.*
+peewee:3.*
+tomli:2.4.*
+wcmatch:8.*
+'
+
+constraints_fail=""
+while IFS= read -r row; do
+  [ -z "$row" ] && continue
+  name="${row%%:*}"
+  pattern="${row#*:}"
+  pinned="$(sed -n "s/^${name}==\([^ \\]*\).*/\1/p" "$REQS" | head -1)"
+  if [ -z "$pinned" ]; then
+    constraints_fail="${constraints_fail} ${name}(unpinned)"
+  elif ! case "$pinned" in $pattern) true ;; *) false ;; esac; then
+    constraints_fail="${constraints_fail} ${name}==${pinned}(outside ${pattern})"
+  fi
+done <<< "$SEMGREP_CONSTRAINTS"
+if [ -z "$constraints_fail" ]; then
+  pass "semgrep-constrained pins sit inside semgrep's declared ranges"
+else
+  fail "semgrep-constrained pins sit inside semgrep's declared ranges" \
+    "drifted:${constraints_fail}; a single-package dependabot bump outside semgrep's own range makes the whole file unresolvable under --require-hashes, and the nightly swallows it with a warning while ts-sast scans on the unpinned fallback (issue #26155). Regenerate the file from semgrep==<version> instead of bumping one pin"
+fi
+
+# --- 13. Pin-line shape and count floor (issue #26155) -----------------------------
+
+PIN_COUNT="$(sed -n 's/^\([a-zA-Z0-9_.-]\+\)==.*/\1/p' "$REQS" | wc -l | tr -d ' ')"
+BAD_LINES="$(grep -nE '^[a-zA-Z0-9_.-]+==' "$REQS" | grep -vEc '^[0-9]+:[a-zA-Z0-9_.-]+==[^ \]+ \\')"
+HASHLESS=0
+while IFS= read -r pin_line_no; do
+  [ -z "$pin_line_no" ] && continue
+  next_line="$(sed -n "$((pin_line_no + 1))p" "$REQS")"
+  echo "$next_line" | grep -qE '^    --hash=sha256:[0-9a-f]{64}' || HASHLESS=1
+done < <(grep -nE '^[a-zA-Z0-9_.-]+==' "$REQS" | cut -d: -f1)
+
+# The floor from the 2026-12-19 regeneration (67 pins, issue #26155).
+PIN_FLOOR=67
+if [ "$PIN_COUNT" -ge "$PIN_FLOOR" ] && [ "$BAD_LINES" -eq 0 ] && [ "$HASHLESS" -eq 0 ]; then
+  pass "every pin line is name==version with a 64-hex hash (${PIN_COUNT} pins, floor ${PIN_FLOOR})"
+else
+  fail "every pin line is name==version with a 64-hex hash" \
+    "pin count ${PIN_COUNT} (floor ${PIN_FLOOR}), malformed pin lines: ${BAD_LINES}, pins without a following 64-hex --hash line: ${HASHLESS}; the file lost coherence once before while keeping its shape (issue #26155) - regenerate it from semgrep==<version> rather than hand-editing pins"
+fi
 
 summary
