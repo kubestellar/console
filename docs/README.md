@@ -62,6 +62,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/PerformanceTimeline.md](components/PerformanceTimeline.md) | Component reference for the Performance Timeline (llm-d Benchmarks) dashboard card. |
 | [components/PodHealthTrend.md](components/PodHealthTrend.md) | Component reference for the Pod Health Trend dashboard card (self-accumulating stacked area chart). |
 | [components/PodIssues.md](components/PodIssues.md) | Component reference for the Pod Issues dashboard card, including filters, status indicators and pod drill-down. |
+| [components/RecentEvents.md](components/RecentEvents.md) | Component reference for the Recent Events (Events suite) dashboard card, hybrid config-plus-bespoke with two one-hour cutoffs. |
 | [components/ReplicaSetStatus.md](components/ReplicaSetStatus.md) | Component reference for the ReplicaSet Status dashboard card (Deployments suite, config-driven via UnifiedCard). |
 | [components/StatefulSetStatus.md](components/StatefulSetStatus.md) | Component reference for the StatefulSet Status dashboard card (Workloads suite, config-driven via UnifiedCard). |
 | [components/ResourceCapacity.md](components/ResourceCapacity.md) | Component reference for the Resource Capacity (Nodes suite) dashboard card. |
