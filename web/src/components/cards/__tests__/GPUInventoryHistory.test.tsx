@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 
 // Standard mocks
 vi.mock('../../../lib/demoMode', () => ({
@@ -135,6 +135,46 @@ describe('GPUInventoryHistory', () => {
     })
     const { container } = render(<GPUInventoryHistory />)
     expect(container).toBeTruthy()
+  })
+
+  it('shows the current GPUs, not generated history, until the first snapshot', () => {
+    mockUseDemoMode.mockReturnValue({ isDemoMode: false, toggleDemoMode: vi.fn(), setDemoMode: vi.fn() })
+    mockGPUNodes.mockReturnValue({
+      nodes: [{ name: 'node-a', cluster: 'cl-1', gpuType: 'H100', gpuAllocated: 3, gpuCount: 8 }],
+      isLoading: false, isRefreshing: false, isDemoFallback: false,
+      isFailed: false, consecutiveFailures: 0, error: false, lastRefresh: Date.now(),
+    })
+    render(<GPUInventoryHistory />)
+
+    expect(screen.getByText('cards:gpuInventoryHistory.collecting')).toBeInTheDocument()
+    expect(screen.getByTitle('8 total GPUs')).toBeInTheDocument()
+    expect(screen.getByTitle('3 GPUs allocated')).toBeInTheDocument()
+    expect(screen.getByTitle('5 GPUs available')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTitle('cards:gpuInventoryHistory.tableView'))
+    expect(screen.getByRole('table')).toHaveTextContent('node-a')
+  })
+
+  it('does not count a cluster whose name only contains the selected one', () => {
+    mockUseDemoMode.mockReturnValue({ isDemoMode: false, toggleDemoMode: vi.fn(), setDemoMode: vi.fn() })
+    const gpuNodes = [
+      { name: 'node-a', cluster: 'prod', gpuType: 'H100', gpuAllocated: 3, gpuCount: 8, gpuTotal: 8 },
+      { name: 'node-b', cluster: 'prod-2', gpuType: 'H100', gpuAllocated: 1, gpuCount: 4, gpuTotal: 4 },
+    ]
+    mockGPUNodes.mockReturnValue({
+      nodes: gpuNodes, isLoading: false, isRefreshing: false, isDemoFallback: false,
+      isFailed: false, consecutiveFailures: 0, error: false, lastRefresh: Date.now(),
+    })
+    mockUseMetricsHistory.mockReturnValue({
+      history: [{ timestamp: new Date().toISOString(), clusters: [], podIssues: [], gpuNodes }], isLoading: false,
+    })
+    render(<GPUInventoryHistory />)
+    expect(screen.getByTitle('12 total GPUs')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by cluster' }))
+    fireEvent.click(screen.getByRole('button', { name: /^prod( \(.*)?$/ }))
+
+    expect(screen.getByTitle('8 total GPUs')).toBeInTheDocument()
   })
 
 })

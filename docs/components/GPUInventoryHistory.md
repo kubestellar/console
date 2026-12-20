@@ -35,7 +35,6 @@ Files: `GPUInventoryHistory.tsx` (state switch), `useGPUInventoryHistory.ts` (al
 - **Dropdowns**: the GPU type and node menus close on an outside click or Escape.
 
 ## Notes (Optional)
-- **Live mode can briefly plot demo data**: `chartData` falls back to `generateDemoData()` whenever there are no snapshots, even when demo mode is off. On a fresh browser with GPU nodes loaded but no snapshot yet (the first capture runs 5 seconds after mount, and none run while no clusters are loaded), the chart shows generated numbers without the demo badge, while the table view is empty.
+- **Before the first snapshot**: the first capture runs 5 seconds after mount, and none run while no clusters are loaded. Until then the chart says that data is being collected, and the totals and the table use the current GPU nodes.
 - **The failure view is rarely reachable**: `showEmptyState` is true only when there are no GPU nodes and no snapshots, but the earlier "No GPU History" branch already returns in that case unless demo mode is on. So a fetch failure with no cached data shows "No GPU History" rather than the Retry view.
-- **Cluster matching is by substring**: both cluster filters keep a node when either name contains the other, so selecting `prod` also matches `prod-2`.
 - **Tests to read for behavior**: `web/src/components/cards/__tests__/GPUInventoryHistory.test.tsx` (render, loading-state reporting, demo and failure modes, a zero-total snapshot mixed with real data).

@@ -1,0 +1,1 @@
+- Fixed GPU Inventory History showing generated demo numbers, without a demo badge, on a live cluster until the first snapshot was taken. It now shows the current GPU totals and says that history is being collected. Selecting a cluster such as `prod` also no longer includes `prod-2`.
