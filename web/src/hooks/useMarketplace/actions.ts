@@ -270,17 +270,22 @@ export function useMarketplaceActions(installedItems: InstalledMap) {
         position: { x: 0, y: 0, ...size },
       }
 
+      // Server persistence when a dashboard exists (self-hosted). When the
+      // dashboard list is empty (demo/hosted deployment) or the lookup fails,
+      // fall back to the local persistence the dashboard shell already uses:
+      // the 'kc-add-card-from-marketplace' event dispatched below makes
+      // DashboardCards add the card locally (localStorage card store).
       try {
         const { data: dashboards } = await api.get<DashboardSummary[]>('/api/dashboards')
         const target = (dashboards || []).find(dashboard => dashboard.is_default) || (dashboards || [])[0]
         if (!target?.id) {
-          throw new Error('no dashboard available to install card-preset into')
+          // No dashboard to persist into server-side; continue to local path.
+        } else {
+          await api.post(`/api/dashboards/${target.id}/cards`, newCard)
         }
-        await api.post(`/api/dashboards/${target.id}/cards`, newCard)
-      } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : 'backend persist failed'
-        emitMarketplaceInstallFailed(item.type, item.name, message, 'persist')
-        throw error
+      } catch {
+        // Backend lookup failed (e.g. demo/hosted MSW or backend hiccup);
+        // continue to local persistence instead of failing the install.
       }
 
       window.dispatchEvent(new CustomEvent('kc-add-card-from-marketplace', { detail: json }))
