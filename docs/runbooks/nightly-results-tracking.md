@@ -21,6 +21,10 @@ results tracker (#24312), but one or more of these holds:
 - `test-results/nightly/` on `main` has no file newer than some fixed date.
 - The weekly summaries under `test-results/nightly/weekly-summaries/` stop at
   an old week.
+- The nightly run is green and its log shows the dated branch pushed
+  (`* [new branch] HEAD -> nightly-results/DATE`), but no
+  `chore: nightly test results for DATE` PR is open - the create arm's
+  abort (below).
 
 ## Root Cause (the 190-day incident, issue #26152)
 
@@ -54,6 +58,48 @@ issue #26152. Tests 11-12 of `scripts/__tests__/nightly-compare.test.sh`
 the pattern: they evaluate the tracked patterns with `git check-ignore`
 inside a scratch clone and assert the nightly paths stay trackable while
 the per-suite output stays ignored.
+
+### The create arm's abort (issue #26285, first live firing Dec 21 2026)
+
+The PR-publish path that replaced the protected-main rejection landed
+Dec 20 (#26226) and aborted on its first live firing. The Dec 21 nightly
+(run 50739774898, conclusion `success`) minted the dated-JSON commit,
+pushed the branch `nightly-results/2026-12-21`, and then died at:
+
+```text
+aborted: you must first push the current branch to a remote, or use the --head flag
+##[warning]Failed to open results PR (may already exist)
+```
+
+The mechanism is structural, not intermittent: `actions/checkout` leaves
+the runner on local `main` (`git checkout --progress --force -B main
+refs/remotes/origin/main`), the `Commit results to repo` step commits ON
+`main` (the run log's own `[main e087a160f]` line), pushes
+`HEAD:nightly-results/DATE` so the ref exists on the remote while the
+local branch name stays `main` ahead of its upstream, and then calls
+`gh pr create` with no `--head`. gh resolves the head from the current
+branch when `--head` is absent, sees `main` whose tip is the unpushed
+dated commit, and refuses. The `|| echo "::warning::"` fallback swallows
+the abort, the step exits 0, and the run is green with the branch pushed
+and no PR open. The two PR-publish siblings the shape was copied from
+(`adoption-metrics-ga4.yml`, `changelog-fragment-fold.yml`) both
+`git checkout -b` their dated branch before committing, which is why
+they do not hit it.
+
+A second defect rides in the same commit message: the trailer `[skip
+ci]` skips workflow runs for `pull_request` events too, so even with the
+head resolution fixed, a results PR whose single commit carries the
+marker would skip the `pull_request`-triggered `pre-merge-gate.yml` -
+the `build-gate` check branch protection requires - and could never
+merge through Tide. The marker dates from the pre-protection era
+(#2000), when the results landed by direct push to `main` and skipping
+CI on that push was the point.
+
+Issue #26285 records the exact workflow replacement (check out the
+dated branch before the commit, push it by name, pass `--head`, drop the
+`[skip ci]` trailer, and let a failed create redden the run instead of
+the warning fallback). It needs a workflows-capable lane; this
+repository's operations lane cannot push `.github/workflows/**`.
 
 ## Detecting a Failure (manual check)
 
@@ -99,6 +145,18 @@ The tracker-level tell: the newest comment on #24312 opening with
    but the merge not landing means the tracked directory (and
    `PREV_FILE`) stays behind — check the PR's checks, not the workflow
    run, which exits green once the PR is open.
+5. **The PR-never-opens case (issue #26285)**: the run log's last lines
+   show the branch pushed and then `aborted: you must first push the
+   current branch to a remote, or use the --head flag` swallowed by a
+   `::warning::` - the run is green, the branch exists, no PR does.
+   Until the workflow fix lands (a workflows-capable lane; see the root
+   cause section above), open the results PR by hand from the branch the
+   run pushed (`nightly-results/DATE`, unprotected): with an open
+   results PR, the next run's reuse arm force-pushes onto it and the
+   pipeline resumes landing data. Note the stranded commit itself
+   carries `[skip ci]`, so a PR opened from it as-is may skip
+   build-gate; if so, merge it by maintainer action or push an empty
+   follow-up commit without the marker.
 
 ## Related
 
