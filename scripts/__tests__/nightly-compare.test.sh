@@ -446,6 +446,73 @@ else
   fi
 fi
 
+# ---------- Test 14: the results PR's create arm matches the runbook's abort caveat ----------
+#
+# Issue #26285: the PR-publish path #26226 landed for #26208 aborted on
+# its first live firing. The Dec 21 2026 nightly (run 50739774898,
+# conclusion success) minted the dated-JSON commit, pushed the branch
+# nightly-results/2026-12-21, and then died at:
+#
+#   aborted: you must first push the current branch to a remote, or use the --head flag
+#   ##[warning]Failed to open results PR (may already exist)
+#
+# The mechanism is structural: actions/checkout leaves the runner on
+# local 'main' (git checkout --progress --force -B main
+# refs/remotes/origin/main), the step commits ON 'main' (the run log's
+# own "[main e087a160f]" line), pushes HEAD:nightly-results/DATE so the
+# ref exists on the remote while the local branch name stays 'main'
+# ahead of its upstream, and then calls gh pr create with no --head. gh
+# resolves the head from the CURRENT branch when --head is absent, sees
+# 'main' whose tip is the unpushed commit, and refuses. The
+# || echo "::warning::" fallback swallows the abort, so the run is green
+# with the branch pushed and no PR open. The two PR-publish siblings
+# this shape was copied from (adoption-metrics-ga4.yml,
+# changelog-fragment-fold.yml) both git checkout -b their dated branch
+# BEFORE committing, which is why they do not hit it.
+#
+# Both directions, the same scheduled-workflow-liveness shape as arm 13:
+# - While the create arm still commits on local main (no checkout -b of
+#   the dated branch and no --head on gh pr create), the runbook must
+#   carry the abort caveat naming the run, the abort line and the issue
+#   - a reader running recovery step 4 would otherwise wait for a
+#   results PR that can never open.
+# - The moment the workflow checks out the dated branch before the
+#   commit (or passes --head), the caveat must go - this arm is what
+#   forces the flip in the same PR.
+
+if [ ! -f "$NIGHTLY_WF" ]; then
+  fail "the results PR's create arm matches the runbook's abort caveat" \
+    ".github/workflows/nightly-test-suite.yml is missing; this arm cannot run"
+elif grep -q 'gh pr create' "$NIGHTLY_WF"; then
+  CREATE_CHECKS_OUT_BRANCH=false
+  grep -q 'git checkout -b "$BRANCH"' "$NIGHTLY_WF" && CREATE_CHECKS_OUT_BRANCH=true
+  CREATE_PASSES_HEAD=false
+  grep -q -- '--head "$BRANCH"' "$NIGHTLY_WF" && CREATE_PASSES_HEAD=true
+  if [ "$CREATE_CHECKS_OUT_BRANCH" = true ] || [ "$CREATE_PASSES_HEAD" = true ]; then
+    # The fixed state: the create arm resolves its head explicitly.
+    if grep -q 'you must first push the current branch' "$RESULTS_RUNBOOK" \
+      && grep -q '#26285' "$RESULTS_RUNBOOK"; then
+      fail "fixed state: the runbook no longer claims the results PR create aborts" \
+        "nightly-test-suite.yml checks out the dated branch (or passes --head) before gh pr create now, but docs/runbooks/nightly-results-tracking.md still carries the abort caveat - drop it and restate recovery step 4's criterion as the results PR opening (the same flip PR, issue #26285)"
+    else
+      pass "fixed state: the runbook no longer claims the results PR create aborts"
+    fi
+  else
+    # The broken state: gh pr create resolves the head from local main.
+    if grep -q 'you must first push the current branch' "$RESULTS_RUNBOOK" \
+      && grep -q '#26285' "$RESULTS_RUNBOOK"; then
+      pass "broken state: runbook says the results PR create aborts on local main"
+    else
+      fail "broken state: runbook says the results PR create aborts on local main" \
+        "nightly-test-suite.yml commits on local main and calls gh pr create with no --head, so gh resolves the head from the current branch 'main' (whose tip is the unpushed dated commit) and aborts with 'you must first push the current branch to a remote, or use the --head flag' - swallowed by the ::warning:: fallback, run 50739774898 concluded success with the branch pushed and no PR open (issue #26285). State the abort and cite the issue in docs/runbooks/nightly-results-tracking.md until the workflows lane lands the checkout -b/--head fix, then drop the caveat in the same PR"
+    fi
+  fi
+else
+  fail "the results PR's create arm matches the runbook's abort caveat" \
+    "nightly-test-suite.yml no longer contains gh pr create - the publish step's shape changed; update this arm with the new shape and the reason (issues #26208, #26285)"
+fi
+
+
 # ============================================================================
 # Summary
 # ============================================================================
