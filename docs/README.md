@@ -42,6 +42,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/EPPRouting.md](components/EPPRouting.md) | Component reference for the EPP Routing card. |
 | [components/EventsTimeline.md](components/EventsTimeline.md) | Component reference for the Events Timeline (Events suite) dashboard card, hybrid config-plus-bespoke with a ghost data hook. |
 | [components/EventSummary.md](components/EventSummary.md) | Component reference for the Event Summary (Alerts suite) dashboard card, hybrid config-plus-bespoke with a ghost `useEventSummary` hook. |
+| [components/EventStream.md](components/EventStream.md) | Component reference for the Event Stream (Events suite) lead dashboard card, hybrid config-plus-bespoke with dead `involvedObject.*` config fields. |
 | [components/FalcoAlerts.md](components/FalcoAlerts.md) | Component reference for the Falco Alerts (Alerts suite) dashboard card, install-mission surface with a phantom hook. |
 | [components/FluxStatus.md](components/FluxStatus.md) | Component reference for the Flux Status (Flux CD GitOps suite) dashboard card. |
 | [components/GITHUB_ACTIVITY_CARD.md](components/GITHUB_ACTIVITY_CARD.md) | Design and implementation notes for the GitHub Activity card. |
