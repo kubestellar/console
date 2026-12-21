@@ -1,0 +1,1 @@
+- Documented the Events Timeline dashboard card, the Events suite's last undocumented card: its ghost hook (the config names `useCachedEventsTimeline`, which has no real implementation), the bespoke component's own time-bucket aggregation on `useCachedEvents`, the stats and chart-type divergences from the config, the three demo sets, and its sole-member compact-failure exclusion.
