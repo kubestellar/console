@@ -360,6 +360,30 @@ jobs:
         run: |
           gh issue comment "$ISSUE_NUMBER" --body "${{ steps.summary.outputs.COMMENT_BODY }}"
 
+      - name: Clear runner-dark label on recovery
+        # The other half of #26294: the escalation arm adds runner-dark
+        # at 7 fully-dark runs, but nothing ever removed it - grep the
+        # workflow for remove-label and you got nothing before this
+        # step. Once the runner returns and at least one guide
+        # executes, the label has to be lifted or the tracker keeps
+        # reading as an outage after it ended - the exact #26088
+        # failure mode (a stale signal hiding the real state) in the
+        # other direction. Any run with PASSED or FAILED > 0 proves the
+        # runner executed guides (a fully-dark run has both at 0), so
+        # the condition is "not fully dark". Best-effort, same as the
+        # escalation arm: a label API hiccup must not fail the report
+        # job.
+        if: steps.issue.outputs.issue_number != '' && (steps.summary.outputs.passed != '0' || steps.summary.outputs.failed != '0')
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ steps.issue.outputs.issue_number }}
+        run: |
+          if gh issue view "$ISSUE_NUMBER" --json labels --jq '.labels[].name' | grep -qx runner-dark; then
+            gh issue edit "$ISSUE_NUMBER" --remove-label runner-dark
+            gh issue comment "$ISSUE_NUMBER" --body "Runner recovered: at least one guide executed on this run, so the runner-dark escalation label is removed (#26294)."
+          fi
+
       - name: Escalate fully-dark streak
         # The #26088 gap: a months-long runner outage produced zero
         # human-visible signal because every layer (run conclusion via
@@ -384,9 +408,20 @@ jobs:
           # TRAILING 7 comments and tac walks them newest-first, so the count
           # is the length of the current fully-dark streak, not a sample of
           # the tracker's oldest week.
+          # Only nightly-report comments count toward the streak (#26294):
+          # this step's own escalation comment (and any human reply) sits in
+          # the trailing-7 window too, and before this fix it broke the walk
+          # one comment short forever - the streak froze at 7 on 2026-12-18
+          # while the tracker's dark run stretched to 9+. A comment is a
+          # report only when its FIRST line is the nightly report header
+          # ("## <emoji> Nightly llm-d Guide E2E - <timestamp>"), so non-report
+          # comments are skipped rather than ending the streak.
           for C in $(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/comments?per_page=100" --jq '.[].id' | tail -7 | tac); do
-            if gh api "repos/${GITHUB_REPOSITORY}/issues/comments/${C}" --jq '.body' \
-               | grep -q "No guides ran\|0/${TOTAL} passed"; then
+            BODY="$(gh api "repos/${GITHUB_REPOSITORY}/issues/comments/${C}" --jq '.body' 2>/dev/null)" || break
+            if ! printf '%s\n' "$BODY" | head -1 | grep -q '^## .*Nightly llm-d Guide E2E'; then
+              continue
+            fi
+            if printf '%s\n' "$BODY" | grep -q "No guides ran\|0/${TOTAL} passed"; then
               DARK=$((DARK + 1))
             else
               break
