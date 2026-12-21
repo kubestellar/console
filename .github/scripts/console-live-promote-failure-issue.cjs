@@ -540,7 +540,7 @@ function artifactPathsFromText(logText) {
 // "[canary-setup] private canary setup failed" tracker instead of appending
 // to the existing deployment-rollout tracker (#21087), and splits the
 // escalation refusal's recurrence history across two issues (#26110).
-const DEPLOYER_RBAC_PREFLIGHT_PATTERN = /rbac escalation refusal will fail the live helm upgrade/i
+const DEPLOYER_RBAC_PREFLIGHT_PATTERN = /rbac escalation refusal will fail the live helm upgrade|rbac escalation guard will refuse the upgrade/i
 
 // The escalation refusal's other shape: when the pre-flight PASSES (the
 // deployer can patch the ClusterRole object) but the chart's new rules
@@ -553,7 +553,7 @@ const DEPLOYER_RBAC_PREFLIGHT_PATTERN = /rbac escalation refusal will fail the l
 // correctly (the "upgrade failed" symptom arm), but the log-excerpt
 // builder's patterns match neither line, so the tracker body carried
 // only the rollback tail and never the cause.
-const RBAC_ESCALATION_CAUSE_PATTERN = /attempting to grant RBAC permissions not currently held|Error: UPGRADE FAILED/i
+const RBAC_ESCALATION_CAUSE_PATTERN = /attempting to grant RBAC permissions not currently held|Error: UPGRADE FAILED|Grant the deployer SA every permission the chart/i
 
 function rolloutFailureType(text) {
   const hasRolloutSymptom = (
