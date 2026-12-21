@@ -224,7 +224,7 @@ function ServiceImportsInternal({ config: _config }: ServiceImportsProps) {
 
       {/* Imports list */}
       <div ref={containerRef} className="flex-1 overflow-y-auto space-y-2" style={containerStyle}>
-        {filteredImports.length === 0 && <NoMatchingItems />}
+        {filteredImports.length === 0 && hasData && <NoMatchingItems />}
         {filteredImports.map((imp, idx) => {
           const endpointStatus = getEndpointStatus(imp.endpoints)
           const EndpointIcon = endpointStatus.icon

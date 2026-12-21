@@ -240,7 +240,7 @@ function ServiceExportsInternal({ config: _config }: ServiceExportsProps) {
 
       {/* Exports list */}
       <div ref={containerRef} className="flex-1 overflow-y-auto space-y-2" style={containerStyle}>
-        {filteredExports.length === 0 && <NoMatchingItems />}
+        {filteredExports.length === 0 && hasData && <NoMatchingItems />}
         {filteredExports.map((exp, idx) => {
           const Icon = getStatusIcon(exp.status)
           const colors = getStatusColors(exp.status)
