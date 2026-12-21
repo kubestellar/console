@@ -1,1 +1,0 @@
-- Documented the Workload Deployment dashboard card, the Deployments suite's last card page: its bespoke interactive component (drag-and-drop deploy, kc-agent scale path, protected namespaces, import dialog), the inert config hook, the CR-vs-card distinction, the three-title divergence and the no-op isLive flag.

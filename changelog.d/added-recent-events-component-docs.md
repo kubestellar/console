@@ -1,1 +1,0 @@
-- Documented the Recent Events dashboard card, the Events suite's third card: a hybrid specimen (config exists but the registry renders the bespoke component), its honored `isLive` flag, the two one-hour cutoffs (component's non-ticking `useMemo` vs the config-named `useRecentEvents` wrapper's 60-second interval), the two disjoint demo sets and the double hook registration.

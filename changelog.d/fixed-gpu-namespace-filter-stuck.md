@@ -1,1 +1,0 @@
-- Fixed GPU Namespace Allocations when the cluster selected in the card has no GPU pods. The card replaced everything, including the cluster filter, with "No GPU workloads", so the selection could not be cleared, even after a reload.
