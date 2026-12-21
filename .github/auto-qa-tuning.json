@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "last_updated": "2026-12-20T03:04:26Z",
+  "last_updated": "2026-12-21T03:04:35Z",
   "rolling_window_days": 30,
   "categories": {
     "performance": {
@@ -11,11 +11,11 @@
       "last_evaluated": "2026-12-17T03:04:07Z"
     },
     "security": {
-      "merged": 146,
+      "merged": 147,
       "closed": 72,
       "acceptance_rate": 0.67,
       "status": "normal",
-      "last_evaluated": "2026-12-19T03:04:02Z"
+      "last_evaluated": "2026-12-21T03:04:35Z"
     },
     "a11y": {
       "merged": 134,
@@ -25,25 +25,25 @@
       "last_evaluated": "2026-12-19T03:04:02Z"
     },
     "operator": {
-      "merged": 1550,
-      "closed": 295,
+      "merged": 1595,
+      "closed": 310,
       "acceptance_rate": 0.84,
       "status": "boosted",
-      "last_evaluated": "2026-12-20T03:04:26Z"
+      "last_evaluated": "2026-12-21T03:04:35Z"
     },
     "sre": {
-      "merged": 750,
+      "merged": 753,
       "closed": 101,
       "acceptance_rate": 0.88,
       "status": "boosted",
-      "last_evaluated": "2026-12-20T03:04:26Z"
+      "last_evaluated": "2026-12-21T03:04:35Z"
     },
     "features": {
-      "merged": 100,
+      "merged": 101,
       "closed": 11,
       "acceptance_rate": 0.9,
       "status": "boosted",
-      "last_evaluated": "2026-12-18T03:04:13Z"
+      "last_evaluated": "2026-12-21T03:04:35Z"
     },
     "resilience": {
       "merged": 191,
@@ -104,16 +104,6 @@
     ]
   },
   "history": [
-    {
-      "date": "2026-11-01",
-      "total_merged": 2343,
-      "total_closed": 589,
-      "categories_blocked": [],
-      "categories_boosted": [
-        "sre",
-        "features"
-      ]
-    },
     {
       "date": "2026-11-02",
       "total_merged": 2348,
@@ -435,6 +425,18 @@
       "date": "2026-12-20",
       "total_merged": 2956,
       "total_closed": 614,
+      "categories_blocked": [],
+      "categories_boosted": [
+        "a11y",
+        "operator",
+        "sre",
+        "features"
+      ]
+    },
+    {
+      "date": "2026-12-21",
+      "total_merged": 3006,
+      "total_closed": 629,
       "categories_blocked": [],
       "categories_boosted": [
         "a11y",
