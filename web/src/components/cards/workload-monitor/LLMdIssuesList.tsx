@@ -1,5 +1,6 @@
 // Issues list for the llm-d stack monitor card.
 // Extracted from LLMdStackMonitor.tsx (issue #21614) — markup unchanged.
+import { useTranslation } from 'react-i18next'
 import { AlertTriangle } from 'lucide-react'
 import { cn } from '../../../lib/cn'
 import { StatusBadge } from '../../ui/StatusBadge'
@@ -20,6 +21,7 @@ interface LLMdIssuesListProps {
 }
 
 export function LLMdIssuesList({ issues, hasIssues, onDiagnoseItem }: LLMdIssuesListProps) {
+  const { t } = useTranslation('cards')
   return (
     <div className="flex-1 overflow-y-auto space-y-2">
       {issues.length > 0 ? (
@@ -71,8 +73,8 @@ export function LLMdIssuesList({ issues, hasIssues, onDiagnoseItem }: LLMdIssues
       ) : (
         <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
           <AlertTriangle className="w-8 h-8 opacity-30 mb-2" />
-          <p className="text-sm">{hasIssues ? 'No issues match the current filters' : 'No issues detected'}</p>
-          {!hasIssues && <p className="text-xs opacity-70 mt-1">All components are healthy</p>}
+          <p className="text-sm">{t(hasIssues ? 'llmd.noMatchingIssues' : 'llmd.noIssues')}</p>
+          {!hasIssues && <p className="text-xs opacity-70 mt-1">{t('llmd.allComponentsHealthy')}</p>}
         </div>
       )}
     </div>

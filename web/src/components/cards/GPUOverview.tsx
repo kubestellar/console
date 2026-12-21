@@ -136,8 +136,12 @@ export function GPUOverview({ config: _config }: GPUOverviewProps) {
 
   const totalGPUs = (nodes || []).reduce((sum, n) => sum + (n.gpuCount || 0), 0)
 
+  // The filters can hide every GPU. Keep the controls then, so they can be cleared.
+  const hasActiveFilter = !isAllClustersSelected || !!filters.search || filters.localClusterFilter.length > 0 || selectedGpuType !== 'all'
+  const isFilteredEmpty = totalGPUs === 0 && hasActiveFilter && hasData
+
   // Empty state when clusters are reachable but have no GPU resources
-  if (!isLoading && totalGPUs === 0) {
+  if (!isLoading && totalGPUs === 0 && !isFilteredEmpty) {
     return (
       <div className="h-full flex flex-col content-loaded">
         <div className="flex items-center justify-end mb-3">
@@ -256,6 +260,12 @@ export function GPUOverview({ config: _config }: GPUOverviewProps) {
         </select>
       )}
 
+      {isFilteredEmpty ? (
+        <div className="flex-1 flex items-center justify-center text-center text-sm text-muted-foreground">
+          {t('gpuOverview.noMatchingGPUs')}
+        </div>
+      ) : (
+      <>
       {/* Main gauge */}
       <div className="flex justify-center mb-4" title={t('gpuOverview.gaugeTooltip', { allocated: allocatedGPUs, total: totalGPUs, percent: gpuUtilization.toFixed(0) })}>
         <div className="relative w-32 h-32 cursor-default">
@@ -345,6 +355,8 @@ export function GPUOverview({ config: _config }: GPUOverviewProps) {
             ))}
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   )

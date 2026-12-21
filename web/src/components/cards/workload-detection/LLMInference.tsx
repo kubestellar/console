@@ -15,6 +15,7 @@ import { useCachedLLMdServers, useCachedGPUNodes } from '../../../hooks/useCache
 import type { LLMdServer, LLMdComponentType } from '../../../hooks/useLLMd'
 import { useLLMdClusters } from './shared'
 import { useClusters } from '../../../hooks/useMCP'
+import { useTranslation } from 'react-i18next'
 import { useCardLoadingState } from '../CardDataContext'
 
 interface LLMInferenceProps {
@@ -41,6 +42,7 @@ const COMPONENT_FILTERS: { value: LLMdComponentType | 'all' | 'autoscale', label
 ]
 
 export function LLMInference({ config: _config }: LLMInferenceProps) {
+  const { t } = useTranslation('cards')
   // Dynamically discover LLM-d clusters instead of using static list
   const { deduplicatedClusters } = useClusters()
   const { nodes: gpuNodes } = useCachedGPUNodes()
@@ -281,7 +283,11 @@ export function LLMInference({ config: _config }: LLMInferenceProps) {
 
       {/* Server list */}
       <div ref={containerRef} className="flex-1 overflow-y-auto space-y-2" style={containerStyle}>
-        {items.length === 0 ? (
+        {items.length === 0 && hasData ? (
+          <div className="flex items-center justify-center h-32 text-sm text-muted-foreground">
+            {t('llmInference.noMatchingServers')}
+          </div>
+        ) : items.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-32 text-muted-foreground">
             <Cpu className="w-8 h-8 mb-2 opacity-50" />
             <p className="text-sm">{error ? `Error: ${error}` : 'No inference servers found'}</p>

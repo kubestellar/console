@@ -4,6 +4,7 @@ import { useCachedEvents } from '../../hooks/useCachedData'
 import { useGlobalFilters } from '../../hooks/useGlobalFilters'
 import { ClusterBadge } from '../ui/ClusterBadge'
 import { RefreshButton } from '../ui/RefreshIndicator'
+import { useTranslation } from 'react-i18next'
 import { useCardLoadingState } from './CardDataContext'
 import { useDemoMode } from '../../hooks/useDemoMode'
 import { useCardData, commonComparators } from '../../lib/cards/cardHooks'
@@ -74,6 +75,7 @@ const EventRow = memo(function EventRow({ event }: EventRowProps) {
 })
 
 export function RecentEvents() {
+  const { t } = useTranslation('cards')
   const { isDemoMode } = useDemoMode()
   const {
     events,
@@ -197,7 +199,7 @@ export function RecentEvents() {
         <div className="flex items-center gap-2">
           <Clock className="w-3.5 h-3.5 text-blue-400" />
           <span className="text-xs text-muted-foreground">
-            {totalItems} event{totalItems !== 1 ? 's' : ''} in last hour
+            {recentEventsCandidates.length} event{recentEventsCandidates.length !== 1 ? 's' : ''} in last hour
             {warningCount > 0 && (
               <span className="text-yellow-400 ml-1">({warningCount} warning{warningCount !== 1 ? 's' : ''})</span>
             )}
@@ -244,7 +246,9 @@ export function RecentEvents() {
       {totalItems === 0 ? (
         <div className="text-center py-6">
           <Activity className="w-8 h-8 mx-auto mb-2 text-muted-foreground opacity-50" />
-          <p className="text-sm text-muted-foreground">No events in the last hour</p>
+          <p className="text-sm text-muted-foreground">
+            {recentEventsCandidates.length > 0 ? t('recentEvents.noMatchingEvents') : 'No events in the last hour'}
+          </p>
         </div>
       ) : (
         <div ref={containerRef} className="space-y-2" style={containerStyle}>
