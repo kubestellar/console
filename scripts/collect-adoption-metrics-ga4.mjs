@@ -25,10 +25,15 @@
  *      Helm OCI, self-hosted telemetry) must remain auditable.
  *   2. Only fields this run actually measured are written; a query that
  *      returns nothing leaves the placeholder rather than recording a
- *      fabricated zero. A query that ERRORS skips its field group with a
- *      warning instead of failing the run (a doc refresh must not be
- *      held hostage by one flaky report), but --check still fails on any
- *      unwritten GA4 field so the gap is visible.
+ *      fabricated zero — the UX-funnel stages are the one exception
+ *      (#26298): every stage event has a reachable emitter, so a query
+ *      that succeeds with no rows (GA4 omits rows when a dimension
+ *      filter matches nothing) is a measured zero and writes 0, the same
+ *      line sumMetric draws for the event-count rows. A query that
+ *      ERRORS skips its field group with a warning instead of failing
+ *      the run (a doc refresh must not be held hostage by one flaky
+ *      report), but --check still fails on any unwritten GA4 field so
+ *      the gap is visible.
  *   3. The `**Last updated:**` line gains the GA4 snapshot date.
  *
  * GA4 Data API notes that shaped the queries:
@@ -441,6 +446,29 @@ async function collectFirst(runReport, body, logger, label, sleepMs) {
   }
 }
 
+/** Run one report and read its first metric, mapping an empty response
+ *  (query succeeded, no rows) to 0 (#26298). For the UX-funnel stages —
+ *  events with reachable emitters — GA4 omitting rows means the dimension
+ *  filter matched no traffic, which is a measured zero, the same
+ *  distinction sumMetric already draws for the event-count rows ("Total
+ *  missions completed: 0" landed that way). A FAILED query still returns
+ *  null via the catch path (the `_TBD_` plus warning path), so this never
+ *  turns an error into a fabricated zero. Not for
+ *  uniqueVisitors/avgSessionDuration: those rows read an empty response
+ *  as "not measured" and keep their placeholders, which is why
+ *  collectFirst's null-on-no-rows contract stays untouched for them. */
+async function collectFirstOrZero(runReport, body, logger, label, sleepMs) {
+  try {
+    const response = await retryWithBackoff(() => runReport(body), logger, sleepMs)
+    const rows = response?.rows ?? []
+    if (rows.length === 0) return 0
+    return firstMetric(response)
+  } catch (err) {
+    logger?.warn?.(`GA4 query failed for "${label}": ${err.message} — field keeps its placeholder`)
+    return null
+  }
+}
+
 /** Run one report and rank its rows by the first metric. */
 async function collectRanked(runReport, body, logger, label, sleepMs) {
   try {
@@ -601,11 +629,15 @@ export async function collectGa4Snapshot(runReport, logger = console, sleepMs) {
     ),
   }
 
-  // UX funnel: distinct users per stage event.
-  const landingUsers = await collectFirst(runReport, usersReportBody('page_view'), logger, 'Funnel stage 1 (landing)', sleepMs)
-  const agentConnectUsers = await collectFirst(runReport, usersReportBody('ksc_agent_connected'), logger, 'Funnel stage 2 (agent connect)', sleepMs)
-  const missionStartedUsers = await collectFirst(runReport, usersReportBody('ksc_mission_started'), logger, 'Funnel stage 3 (mission started)', sleepMs)
-  const missionCompletedUsers = await collectFirst(runReport, usersReportBody('ksc_mission_completed'), logger, 'Funnel stage 4 (mission completed)', sleepMs)
+  // UX funnel: distinct users per stage event. Every stage event has a
+  // reachable emitter (useLocalAgent.manager.ts for ksc_agent_connected,
+  // useMissions.state.ts for ksc_mission_started/completed, the consent-
+  // gated page_view for stage 1), so an empty response is a measured zero,
+  // not an unmeasured field (#26298) — collectFirstOrZero, not collectFirst.
+  const landingUsers = await collectFirstOrZero(runReport, usersReportBody('page_view'), logger, 'Funnel stage 1 (landing)', sleepMs)
+  const agentConnectUsers = await collectFirstOrZero(runReport, usersReportBody('ksc_agent_connected'), logger, 'Funnel stage 2 (agent connect)', sleepMs)
+  const missionStartedUsers = await collectFirstOrZero(runReport, usersReportBody('ksc_mission_started'), logger, 'Funnel stage 3 (mission started)', sleepMs)
+  const missionCompletedUsers = await collectFirstOrZero(runReport, usersReportBody('ksc_mission_completed'), logger, 'Funnel stage 4 (mission completed)', sleepMs)
   snapshot.funnel = {
     landing: landingUsers,
     agentConnect: agentConnectUsers,
