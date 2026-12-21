@@ -1,0 +1,1 @@
+- Cards with pagination now return to page 1 when the global cluster, status, severity or custom text filter changes, instead of staying on a page that the new global filter may have emptied.

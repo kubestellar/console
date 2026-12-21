@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import type { CSSProperties, RefObject } from 'react'
 import { useStablePageHeight } from './useStablePageHeight'
+import { useGlobalFilters } from '../../hooks/useGlobalFilters'
 import {
   readPersistedItemsPerPage,
   useCardFilters,
@@ -167,9 +168,19 @@ export function useCardData<T, S extends string = string>(
   // Reset page when filter inputs change (but not on data updates or sort changes).
   // Previously included `filtered` in deps, which caused page resets on progressive
   // data loading (e.g., per-cluster OPA checks updating statuses) (#5664).
+  // Global filters are keyed on their string values, never on `filtered` or on array
+  // identity, so a global change returns the card to page 1 while re-created arrays
+  // with the same contents do not reset it.
+  const { selectedClusters: globalClusters, selectedStatuses: globalStatuses, selectedSeverities: globalSeverities, customFilter: globalCustomFilter } = useGlobalFilters()
+  const globalFilterKey = [
+    (globalClusters || []).join(','),
+    (globalStatuses || []).join(','),
+    (globalSeverities || []).join(','),
+    globalCustomFilter || '',
+  ].join('|')
   useEffect(() => {
     setCurrentPage(1)
-  }, [filterResult.search, filterResult.localClusterFilter])
+  }, [filterResult.search, filterResult.localClusterFilter, globalFilterKey])
 
   // Ensure current page is valid when total pages shrinks (e.g., data errors).
   // Uses functional setState to read the latest `currentPage` without including
