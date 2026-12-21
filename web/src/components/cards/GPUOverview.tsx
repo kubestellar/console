@@ -136,9 +136,9 @@ export function GPUOverview({ config: _config }: GPUOverviewProps) {
 
   const totalGPUs = (nodes || []).reduce((sum, n) => sum + (n.gpuCount || 0), 0)
 
-  // The card's own filters can hide every GPU. Keep the controls then, so they can be cleared.
-  const hasActiveFilter = !!filters.search || filters.localClusterFilter.length > 0 || selectedGpuType !== 'all'
-  const isFilteredEmpty = totalGPUs === 0 && hasActiveFilter && rawNodes.some(n => n.gpuCount > 0)
+  // The filters can hide every GPU. Keep the controls then, so they can be cleared.
+  const hasActiveFilter = !isAllClustersSelected || !!filters.search || filters.localClusterFilter.length > 0 || selectedGpuType !== 'all'
+  const isFilteredEmpty = totalGPUs === 0 && hasActiveFilter && hasData
 
   // Empty state when clusters are reachable but have no GPU resources
   if (!isLoading && totalGPUs === 0 && !isFilteredEmpty) {

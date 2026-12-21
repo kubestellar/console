@@ -17,7 +17,8 @@ const idle = {
   isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false,
   consecutiveFailures: 0, lastRefresh: null, error: null, refetch: vi.fn(),
 }
-const clusters = [{ name: 'c1', reachable: true, healthy: true, nodeCount: 1 }]
+const clusters = ['c1', 'c2'].map(name => ({ name, reachable: true, healthy: true, nodeCount: 1 }))
+const globalFilter = vi.hoisted(() => ({ selected: [] as string[] }))
 
 vi.mock('../../../hooks/useMCP', () => ({
   useClusters: () => ({ deduplicatedClusters: clusters, clusters, isLoading: false }),
@@ -27,8 +28,10 @@ vi.mock('../../../hooks/mcp/clusters', () => ({
 }))
 vi.mock('../../../hooks/useGlobalFilters', () => ({
   useGlobalFilters: () => ({
-    selectedClusters: [], isAllClustersSelected: true, customFilter: '',
-    filterByCluster: <T,>(items: T[]) => items, filterItems: <T,>(items: T[]) => items,
+    selectedClusters: globalFilter.selected, isAllClustersSelected: globalFilter.selected.length === 0, customFilter: '',
+    filterByCluster: <T extends { cluster?: string }>(items: T[]) =>
+      globalFilter.selected.length === 0 ? items : items.filter(i => globalFilter.selected.includes(i.cluster ?? '')),
+    filterItems: <T,>(items: T[]) => items,
   }),
 }))
 vi.mock('../../../hooks/useDrillDown', () => ({
@@ -80,5 +83,29 @@ describe('cards whose search matches nothing', () => {
     await waitFor(() => expect(screen.getByText(noMatch)).toBeInTheDocument())
     expect(screen.queryByText(emptyClaim)).not.toBeInTheDocument()
     expect(screen.getByRole('textbox')).toHaveValue('zzz')
+  })
+})
+
+describe('GPU Overview when the selected cluster has no GPUs', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    globalFilter.selected = []
+  })
+
+  it('keeps the controls for the cluster filter in the card', async () => {
+    render(<GPUOverview />)
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by cluster' }))
+    fireEvent.click(screen.getByRole('button', { name: /^c2/ }))
+
+    await waitFor(() => expect(screen.getByText('gpuOverview.noMatchingGPUs')).toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Filter by cluster' })).toBeInTheDocument()
+  })
+
+  it('does not claim that there is no GPU data for a global cluster selection', () => {
+    globalFilter.selected = ['c2']
+    render(<GPUOverview />)
+
+    expect(screen.getByText('gpuOverview.noMatchingGPUs')).toBeInTheDocument()
+    expect(screen.queryByText('gpuOverview.noGPUData')).not.toBeInTheDocument()
   })
 })
