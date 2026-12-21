@@ -1,1 +1,0 @@
-- Documented the Job Status dashboard card, the Workloads suite's fifth config-driven (UnifiedCard) card page: its hand-written useJobs hook (kc-agent-then-SSE fetch path, module-level cache), the unused useCachedJobs sibling, demo-badge history (#6689) and title divergence.

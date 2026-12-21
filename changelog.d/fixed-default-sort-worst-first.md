@@ -1,1 +1,0 @@
-- Top Pods, App Status, Security Issues, ISO 27001 Audit and Kagenti Build Pipeline cards: list the items that need attention first by default (most restarts, unhealthy, critical, still building) instead of last. Security Issues and Service Exports no longer rank critical issues and failed exports as unknown.

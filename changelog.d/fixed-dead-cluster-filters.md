@@ -1,1 +1,0 @@
-- Removed the cluster filter button from Helm History, Namespace RBAC and OpenCost Overview, where it had no effect. Helm History and Namespace RBAC already have their own cluster selector, and OpenCost Overview has no data per cluster.

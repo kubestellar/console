@@ -1,1 +1,0 @@
-- Fixed two dialogs that opened with old values. The embed dialog of the CI/CD pipeline cards now starts with the repository that is selected at that moment, and editing a custom QASM circuit shows the saved circuit instead of an empty box.
