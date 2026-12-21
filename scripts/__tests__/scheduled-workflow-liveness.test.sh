@@ -87,6 +87,14 @@
 #      must fail while the landed comment text is present, and the arm
 #      runs the same strip function the live guard runs (one site, no
 #      drift).
+#  21. INVERSION (pr-triage-report job-token PR scope): the report
+#      job's permissions: block must carry a pull-requests scope,
+#      because a job-level block replaces the workflow-level read-all
+#      and the search API silently filters is:pr queries to the PRs
+#      the token can see - both 2026-12 weekly runs posted "PRs merged
+#      in window: 0" while 290 merged (issue #26290). The guard
+#      engages only once the workflow half lands, same race tolerance
+#      as case 20.
 #
 # Usage:
 #   bash scripts/__tests__/scheduled-workflow-liveness.test.sh
@@ -989,6 +997,55 @@ if grep -q '25842' "$TRIAGE_PLAN" 2>/dev/null; then
   pass "SLA plan carries the #25842 crash record"
 else
   fail "SLA plan crash record" "docs/plans/PR-TRIAGE-SLA.md carries the workflow's landed-state note but not the #25842 first-run crash - record it there (the note must not describe a healthy weekly report the workflow did not deliver)"
+fi
+
+# --- 21. INVERSION (pr-triage-report job-token PR scope) --------------------
+#
+# The weekly report's 2026-12-14 and 2026-12-21 runs both posted
+# "PRs merged in window: 0" while 290 PRs merged in the Dec 21 week
+# (issue #26290). The report job's permissions: block named only
+# issues: write; a job-level permissions: block REPLACES the
+# workflow-level read-all, so the GITHUB_TOKEN carried no
+# pull-requests scope at all, and the search API silently filters an
+# is:pr query to the PRs the token can see: 0 items, no error, and a
+# green run posting a confident zero. The same-day MTTR Badge run
+# (workflow-level read-all, PullRequests: read on its token) found
+# 100 merged PRs on the same endpoint three minutes later, which
+# rules out index lag. The guard: the report job's permissions block
+# must name pull-requests: before any is:pr search call site can
+# redden a future report - the same one-file pin shape case 20 holds
+# for the octokit response depth. Engages only once the fix lands,
+# same two-half race tolerance as case 20.
+if grep -qE 'pull-requests: (read|write)' "$TRIAGE_REPORT_YML" 2>/dev/null; then
+  pass "pr-triage-report job token carries a pull-requests scope"
+  # The scope must sit in the report JOB's permissions block, not only
+  # at workflow level: a workflow-level read-all is exactly what the
+  # job-level block replaces. The job block is the lines from the
+  # 2-space "report:" key to the next 2-space key (or EOF), and a
+  # 6-space "pull-requests:" line inside it can only be a permissions
+  # entry (the script body indents 12+, the step list 6 with "-").
+  TRIAGE_JOB_PERMS="$(sed -n '/^  report:/,/^  [a-z][a-z-]*:$/p' "$TRIAGE_REPORT_YML" \
+    | grep -E '^      pull-requests: (read|write)')"
+  if [ -n "$TRIAGE_JOB_PERMS" ]; then
+    pass "pr-triage-report pull-requests scope is inside the report job's permissions block"
+  else
+    fail "pr-triage-report pull-requests scope is inside the report job's permissions block" \
+      "the workflow names a pull-requests scope but the report job's own permissions: block does not carry it - a job-level block replaces the workflow-level read-all, so the job token still filters is:pr searches to zero (#26290)"
+  fi
+  # And the script's is:pr searches must not silently post a zero the
+  # workflow cannot distinguish from "nothing merged": a sanity guard
+  # in the script itself would be the full fix; the pin here holds the
+  # permission half only, so the guard checks what this case can hold.
+  if grep -q 'is:pr' "$TRIAGE_REPORT_YML" 2>/dev/null; then
+    pass "pr-triage-report still queries is:pr (the scope exists for those call sites)"
+  else
+    fail "pr-triage-report queries is:pr" \
+      "the is:pr search call sites disappeared from the script - if the query shape changed, re-check the permission guard above against the new call sites (#26290)"
+  fi
+else
+  # Fix not landed yet (#26290 open): the guard stays quiet so the
+  # script-side half lands green ahead of the workflow half.
+  pass "pr-triage-report pull-requests scope not landed yet (#26290 open): guard waits, issue carries"
 fi
 
 # ============================================================================
