@@ -21,6 +21,7 @@ import { useCardData, commonComparators } from '../../lib/cards/cardHooks'
 import { useCardLoadingState } from './CardDataContext'
 import { useCachedDrasiPipelines } from '../../hooks/useCachedDrasiPipelines'
 import type { DrasiPipelineData } from '../../lib/demo/drasi'
+import { NoMatchingItems } from '../../lib/cards/NoMatchingItems'
 
 // ---------------------------------------------------------------------------
 // Sorting
@@ -260,6 +261,7 @@ export function DrasiPipelines({ config: _config }: DrasiPipelinesProps) {
 
       {/* Pipelines list */}
       <div ref={containerRef} className="flex-1 overflow-y-auto space-y-2" style={containerStyle}>
+        {paginatedPipelines.length === 0 && allPipelines.length > 0 && <NoMatchingItems />}
         {paginatedPipelines.map((pipeline) => {
           const cfg = STATUS_CONFIG[pipeline.status]
           const { Icon } = cfg

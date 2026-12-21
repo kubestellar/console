@@ -16,6 +16,7 @@ import { useCachedProwJobs } from '../../../hooks/useCachedData'
 import type { ProwJob } from '../../../hooks/useProw'
 import { useCardLoadingState, useCardDemoState } from '../CardDataContext'
 import { sanitizeUrl } from '../../../lib/utils/sanitizeUrl'
+import { NoMatchingItems } from '../../../lib/cards/NoMatchingItems'
 
 interface ProwJobsProps {
   config?: Record<string, unknown>
@@ -192,6 +193,7 @@ export function ProwJobs({ config: _config }: ProwJobsProps) {
 
       {/* Jobs list */}
       <div ref={containerRef} className="flex-1 overflow-y-auto space-y-2" style={containerStyle}>
+        {items.length === 0 && jobs.length > 0 && <NoMatchingItems />}
         {items.map((job) => (
           <div key={job.id} className="p-2 rounded-lg bg-secondary/30 hover:bg-secondary/50 transition-colors">
             <div className="flex flex-wrap items-center justify-between gap-y-2">

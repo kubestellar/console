@@ -28,6 +28,7 @@ import {
   type PricingMode,
   type SortByOption,
 } from './ClusterCosts.constants'
+import { NoMatchingItems } from '../../lib/cards/NoMatchingItems'
 
 
 export const ClusterCosts = memo(function ClusterCosts({ config }: ClusterCostsProps) {
@@ -336,6 +337,7 @@ export const ClusterCosts = memo(function ClusterCosts({ config }: ClusterCostsP
 
       {/* Per-cluster breakdown */}
       <div ref={containerRef} className="flex-1 space-y-2 overflow-y-auto" style={containerStyle}>
+        {clusterCosts.length === 0 && allClusterCosts.length > 0 && <NoMatchingItems />}
         {clusterCosts.map((cluster) => (
           <ClusterCostsRow
             key={cluster.name}

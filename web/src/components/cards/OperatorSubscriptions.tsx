@@ -13,6 +13,7 @@ import {
   CardControlsRow,
   CardPaginationFooter } from '../../lib/cards/CardComponents'
 import { useTranslation } from 'react-i18next'
+import { NoMatchingItems } from '../../lib/cards/NoMatchingItems'
 
 interface OperatorSubscriptionsProps {
   config?: {
@@ -232,6 +233,7 @@ export function OperatorSubscriptions({ config: _config }: OperatorSubscriptions
 
           {/* Subscriptions list */}
           <div ref={containerRef} className="flex-1 space-y-2 overflow-y-auto" style={containerStyle}>
+            {subscriptions.length === 0 && rawSubscriptionsArray.length > 0 && <NoMatchingItems />}
             {subscriptions.map((sub) => (
               <div
                 role="button"

@@ -17,6 +17,7 @@ import { Pagination } from '../ui/Pagination'
 import { RefreshIndicator } from '../ui/RefreshIndicator'
 import { wrapAbbreviations } from '../shared/TechnicalAcronym'
 import { useState } from 'react'
+import { NoMatchingItems } from '../../lib/cards/NoMatchingItems'
 
 // ── Demo Data ──────────────────────────────────────────────────────
 
@@ -282,6 +283,7 @@ export function ISO27001Audit({ config }: ISO27001AuditProps) {
         className="flex-1 space-y-1 overflow-y-auto min-h-card-content"
         style={containerStyle}
       >
+        {findings.length === 0 && <NoMatchingItems />}
         {findings.map((f, idx) => {
           const verifyCmd = VERIFY_COMMANDS[f.category]
           const isVerifyOpen = expandedVerify.has(`${f.checkId}-${f.cluster}-${idx}`)
