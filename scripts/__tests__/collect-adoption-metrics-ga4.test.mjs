@@ -634,6 +634,54 @@ test('collectGa4Snapshot builds the funnel from distinct-user queries and derive
   }
 })
 
+test('collectGa4Snapshot writes a measured 0 for funnel stages whose response has no rows (issue #26298)', async () => {
+  // GA4 omits rows when a dimension filter matches nothing, and every
+  // funnel stage queries an event with a reachable emitter, so an empty
+  // response is a measured zero — the same line the collector already
+  // draws via sumMetric (that is how "Total missions completed: 0" landed
+  // beside stage 4's `_TBD_` in the same run). Red on pristine main: the
+  // stages kept their placeholders because collectFirst returned null and
+  // write() skipped null fields.
+  const runReport = async (body) => {
+    const eventName = body.dimensionFilter?.andGroup?.expressions?.find(
+      (e) => e.filter?.fieldName === 'eventName',
+    )?.filter?.stringFilter?.value
+    // Stage 1 (landing) measures real traffic; stages 2/4 get an empty
+    // response — the exact shape of run 50760377643.
+    if (body.metrics?.[0]?.name === 'totalUsers' && eventName === 'page_view') {
+      return ga4Response([{ dimensionValues: [{ value: eventName }], metricValues: [{ value: '178' }] }])
+    }
+    if (body.metrics?.[0]?.name === 'totalUsers') {
+      return ga4Response([])
+    }
+    if (body.metrics?.[0]?.name === 'eventCount' && eventName === 'ksc_mission_completed') {
+      return ga4Response([{ dimensionValues: [{ value: eventName }], metricValues: [{ value: '0' }] }])
+    }
+    return ga4Response([])
+  }
+  const quiet = { warn: () => {} }
+  const snapshot = await collectGa4Snapshot(runReport, quiet, () => Promise.resolve())
+  assert.equal(snapshot.funnel.landing, 178)
+  assert.equal(snapshot.funnel.agentConnect, 0, 'stage 2: empty response is a measured zero, not _TBD_')
+  assert.equal(snapshot.funnel.missionCompleted, 0, 'stage 4: empty response is a measured zero, not _TBD_')
+  assert.equal(snapshot.missions.completed, 0)
+  // The measured zero must reach the doc, not just the snapshot: the row
+  // is written as 0 rather than keeping its placeholder.
+  const { text, changes } = applyGa4Snapshot(metricsDoc, snapshot)
+  assert.ok(changes.includes('2. Agent connect: users with ≥ 1 `ksc_agent_connected`'))
+  assert.ok(changes.includes('4. First mission completed'))
+  assert.ok(text.includes('| 2. Agent connect: users with ≥ 1 `ksc_agent_connected` | `ksc_agent_connected` | 0 |'))
+  assert.ok(text.includes('| 4. First mission completed | `ksc_mission_completed` | 0 |'))
+  // A failed query still keeps the placeholder (the collectFirstOrZero
+  // catch path must not fabricate a zero out of an error).
+  const failAll = async () => {
+    throw Object.assign(new Error('GA4 API unavailable'), { code: 503 })
+  }
+  const failed = await collectGa4Snapshot(failAll, quiet, () => Promise.resolve())
+  assert.equal(failed.funnel.agentConnect, null, 'a failed funnel query keeps its placeholder')
+  assert.equal(failed.funnel.missionCompleted, null, 'a failed funnel query keeps its placeholder')
+})
+
 test('collectGa4Snapshot keeps placeholders when a query errors', async () => {
   const runReport = async () => {
     throw Object.assign(new Error('GA4 API unavailable'), { code: 503 })
