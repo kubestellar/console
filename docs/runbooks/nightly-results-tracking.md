@@ -59,47 +59,45 @@ the pattern: they evaluate the tracked patterns with `git check-ignore`
 inside a scratch clone and assert the nightly paths stay trackable while
 the per-suite output stays ignored.
 
-### The create arm's abort (issue #26285, first live firing Dec 21 2026)
+### The create arm's head resolution (issue #26285, fixed Dec 21 2026)
 
 The PR-publish path that replaced the protected-main rejection landed
-Dec 20 (#26226) and aborted on its first live firing. The Dec 21 nightly
+Dec 20 (#26226) and aborted on its first live firing: the Dec 21 nightly
 (run 50739774898, conclusion `success`) minted the dated-JSON commit,
-pushed the branch `nightly-results/2026-12-21`, and then died at:
+pushed the branch `nightly-results/2026-12-21`, and then died at gh's
+head-resolution refusal (the branch-needs-pushing abort), with the
+step's `::warning::Failed to open results PR` fallback swallowing it -
+green run, branch pushed, no PR open. The abort's exact wording is
+quoted in issue #26285; this runbook deliberately does not repeat it,
+because test 14 of `scripts/__tests__/nightly-compare.test.sh` reads its
+presence here as "the create arm still aborts" and forces it out the
+moment the workflow checks out its dated branch or passes `--head`.
 
-```text
-aborted: you must first push the current branch to a remote, or use the --head flag
-##[warning]Failed to open results PR (may already exist)
-```
-
-The mechanism is structural, not intermittent: `actions/checkout` leaves
+The mechanism was structural, not intermittent: `actions/checkout` leaves
 the runner on local `main` (`git checkout --progress --force -B main
-refs/remotes/origin/main`), the `Commit results to repo` step commits ON
-`main` (the run log's own `[main e087a160f]` line), pushes
-`HEAD:nightly-results/DATE` so the ref exists on the remote while the
-local branch name stays `main` ahead of its upstream, and then calls
+refs/remotes/origin/main`), the step committed ON `main`, pushed
+`HEAD:nightly-results/DATE` so the ref existed on the remote while the
+local branch name stayed `main` ahead of its upstream, and then called
 `gh pr create` with no `--head`. gh resolves the head from the current
-branch when `--head` is absent, sees `main` whose tip is the unpushed
-dated commit, and refuses. The `|| echo "::warning::"` fallback swallows
-the abort, the step exits 0, and the run is green with the branch pushed
-and no PR open. The two PR-publish siblings the shape was copied from
-(`adoption-metrics-ga4.yml`, `changelog-fragment-fold.yml`) both
-`git checkout -b` their dated branch before committing, which is why
-they do not hit it.
+branch when `--head` is absent, so it saw `main` holding the unpushed
+dated commit and refused; the `|| echo "::warning::"` fallback swallowed
+the abort and the run was green with the branch pushed and no PR open.
 
-A second defect rides in the same commit message: the trailer `[skip
-ci]` skips workflow runs for `pull_request` events too, so even with the
-head resolution fixed, a results PR whose single commit carries the
-marker would skip the `pull_request`-triggered `pre-merge-gate.yml` -
-the `build-gate` check branch protection requires - and could never
-merge through Tide. The marker dates from the pre-protection era
-(#2000), when the results landed by direct push to `main` and skipping
-CI on that push was the point.
-
-Issue #26285 records the exact workflow replacement (check out the
-dated branch before the commit, push it by name, pass `--head`, drop the
-`[skip ci]` trailer, and let a failed create redden the run instead of
-the warning fallback). It needs a workflows-capable lane; this
-repository's operations lane cannot push `.github/workflows/**`.
+The fix (the workflows half of #26285) checks out the dated branch with
+`git checkout -b "$BRANCH"` before the commit, pushes it by name, and
+passes `--head "$BRANCH"` to `gh pr create` - the same shape the two
+PR-publish siblings (`adoption-metrics-ga4.yml`,
+`changelog-fragment-fold.yml`) already use. A second defect in the same
+step was fixed with it: the commit message's `[skip ci]` trailer was
+dropped, because the marker skips workflow runs for `pull_request`
+events too and a results PR carrying it would never get the
+`pull_request`-triggered `build-gate` that branch protection requires.
+The `|| echo "::warning::"` fallback around `gh pr create` was also
+removed: a results PR that cannot be opened must redden the run, since
+every other detector (the failure issue on `conclusion == 'failure'`,
+the liveness patrol on the trigger) is blind to the publish outcome.
+The both-directions pin that forced this flip is test 14 of
+`scripts/__tests__/nightly-compare.test.sh`.
 
 ## Detecting a Failure (manual check)
 
@@ -144,19 +142,22 @@ The tracker-level tell: the newest comment on #24312 opening with
    the next run reuses and force-pushes its branch, so data never gaps,
    but the merge not landing means the tracked directory (and
    `PREV_FILE`) stays behind — check the PR's checks, not the workflow
-   run, which exits green once the PR is open.
-5. **The PR-never-opens case (issue #26285)**: the run log's last lines
-   show the branch pushed and then `aborted: you must first push the
-   current branch to a remote, or use the --head flag` swallowed by a
-   `::warning::` - the run is green, the branch exists, no PR does.
-   Until the workflow fix lands (a workflows-capable lane; see the root
-   cause section above), open the results PR by hand from the branch the
-   run pushed (`nightly-results/DATE`, unprotected): with an open
-   results PR, the next run's reuse arm force-pushes onto it and the
-   pipeline resumes landing data. Note the stranded commit itself
-   carries `[skip ci]`, so a PR opened from it as-is may skip
-   build-gate; if so, merge it by maintainer action or push an empty
-   follow-up commit without the marker.
+   run, which exits green once the PR is open. Since the #26285 fix, a
+   run that cannot open its results PR fails loudly instead of exiting
+   green: the `gh pr create` call has no warning fallback, so the run
+   log's conclusion is itself the publish-outcome signal (the
+   PR-never-opens case the Dec 21 abort made possible now reddens the
+   run; the stranded-branch recovery below is for the pre-fix branches
+   only).
+5. **The pre-fix stranded branch (issue #26285's Dec 21 legacy)**: the
+   `nightly-results/2026-12-21` branch was pushed by the aborting run
+   and holds the Dec 21 results JSON. Open the results PR by hand from
+   it (`nightly-results/2026-12-21`, unprotected) if the data is still
+   wanted; note that branch's commit carries `[skip ci]`, so a PR opened
+   from it as-is may skip build-gate - if so, merge it by maintainer
+   action or push an empty follow-up commit without the marker. With an
+   open results PR, the next run's reuse arm force-pushes onto it and
+   the pipeline resumes landing data.
 
 ## Related
 
