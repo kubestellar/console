@@ -30,7 +30,7 @@ export const hpaStatusConfig: UnifiedCardConfig = {
       field: 'search',
       type: 'text',
       placeholder: 'Search HPAs...',
-      searchFields: ['name', 'namespace', 'cluster', 'targetRef'],
+      searchFields: ['name', 'namespace', 'cluster', 'reference'],
       storageKey: 'hpa-status',
     },
     {
@@ -65,7 +65,7 @@ export const hpaStatusConfig: UnifiedCardConfig = {
         render: 'truncate',
       },
       {
-        field: 'targetRef',
+        field: 'reference',
         header: 'Target',
         render: 'text',
         width: 100,

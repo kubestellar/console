@@ -1,0 +1,1 @@
+- HPA Status card: the Target column and search now read the HPA `reference` field, so live and demo rows show the scale target (e.g. `Deployment/web-frontend`) instead of a dash.
