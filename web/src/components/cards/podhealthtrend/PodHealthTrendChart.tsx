@@ -3,9 +3,9 @@ import { useMemo } from 'react'
 import { LazyEChart } from '../../charts/LazyEChart'
 import { CHART_HEIGHT_STANDARD, CHART_GRID_STROKE, CHART_AXIS_STROKE, CHART_TOOLTIP_CONTENT_STYLE, CHART_TICK_COLOR, CHART_AXIS_FONT_SIZE, CHART_BODY_FONT_SIZE } from '../../../lib/constants'
 import { ORANGE_500, YELLOW_500, GREEN_500_BRIGHT, hexToRgba } from '../../../lib/theme/chartColors'
+import type { TrendPoint } from '../trendHistory'
 
-export interface HealthPoint {
-  time: string
+export interface HealthPoint extends TrendPoint {
   healthy: number
   issues: number
   pending: number
