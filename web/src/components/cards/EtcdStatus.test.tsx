@@ -8,14 +8,14 @@ vi.mock('./CardDataContext', () => ({
 }))
 
 vi.mock('../../hooks/useCachedData', () => ({
-  useCachedPods: vi.fn(),
+  useCachedAllPods: vi.fn(),
 }))
 
 import { useCardLoadingState } from './CardDataContext'
-import { useCachedPods } from '../../hooks/useCachedData'
+import { useCachedAllPods } from '../../hooks/useCachedData'
 
 const mockLoadingState = vi.mocked(useCardLoadingState)
-const mockCachedPods = vi.mocked(useCachedPods)
+const mockCachedPods = vi.mocked(useCachedAllPods)
 
 const baseLoadingState = {
   showSkeleton: false,

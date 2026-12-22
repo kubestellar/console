@@ -63,7 +63,7 @@ const mockNodes = vi.fn()
 const mockPods = vi.fn()
 vi.mock('../../../hooks/useCachedData', () => ({
   useCachedNodes: () => mockNodes(),
-  useCachedPods: () => mockPods(),
+  useCachedAllPods: () => mockPods(),
 }))
 
 import { PredictiveHealth } from '../PredictiveHealth'

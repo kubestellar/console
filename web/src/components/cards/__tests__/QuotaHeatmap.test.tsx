@@ -52,7 +52,7 @@ vi.mock('../CardDataContext', () => ({
 
 const mockPods = vi.fn()
 vi.mock('../../../hooks/useCachedData', () => ({
-  useCachedPods: () => mockPods(),
+  useCachedAllPods: () => mockPods(),
 }))
 
 import { QuotaHeatmap } from '../QuotaHeatmap'

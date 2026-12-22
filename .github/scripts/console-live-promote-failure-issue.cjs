@@ -1004,6 +1004,23 @@ function selectExistingIssue(matchingIssues, marker, title) {
   }
 }
 
+// Union the tracker's required labels with whatever the existing issue
+// already carries. issues.update with `labels` REPLACES the full set, so
+// passing issueLabels alone strips every label a maintainer or a triage
+// bot added after filing (stage/045-needs-decision parks, help wanted,
+// hold labels) on every daily recurrence - the #21087 label flap
+// (2026-12-18..22: park -> stripped -> re-parked -> stripped).
+function mergePreservingLabels(existingIssue, labels) {
+  const existingLabels = (existingIssue && Array.isArray(existingIssue.labels))
+    ? existingIssue.labels.map((label) => (typeof label === 'string' ? label : label.name)).filter(Boolean)
+    : []
+  const merged = [...existingLabels]
+  for (const label of labels) {
+    if (!merged.includes(label)) merged.push(label)
+  }
+  return merged
+}
+
 module.exports = async ({ github, context, core }) => {
   const owner = context.repo.owner
   const repo = context.repo.repo
@@ -1160,7 +1177,7 @@ module.exports = async ({ github, context, core }) => {
     ].join('\n')
 
     if (existing.state === 'open') {
-      await github.rest.issues.update({ owner, repo, issue_number: existing.number, title, body, labels: issueLabels })
+      await github.rest.issues.update({ owner, repo, issue_number: existing.number, title, body, labels: mergePreservingLabels(existing, issueLabels) })
       const duplicates = openMatchingIssues.filter((issue) => issue.number !== existing.number)
       for (const duplicate of duplicates) {
         await github.rest.issues.createComment({
@@ -1200,7 +1217,7 @@ module.exports = async ({ github, context, core }) => {
       state_reason: 'reopened',
       title,
       body,
-      labels: issueLabels,
+      labels: mergePreservingLabels(existing, issueLabels),
     })
     await github.rest.issues.createComment({
       owner,
@@ -1237,6 +1254,7 @@ module.exports._test = {
   labelsForFailureType,
   liveFailuresFromRouteReports,
   logExcerpt,
+  mergePreservingLabels,
   parseImageState,
   selectExistingIssue,
 }

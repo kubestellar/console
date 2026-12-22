@@ -73,11 +73,13 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/ResourceUtilization.md](components/ResourceUtilization.md) | Component reference for the Resource Utilization (llm-d Benchmarks) dashboard card. |
 | [components/ResourceUsage.md](components/ResourceUsage.md) | Component reference for the Resource Usage (Resource Allocation) dashboard card. |
 | [components/ServiceExports.md](components/ServiceExports.md) | Component reference for the Service Exports (Services suite, MCS export card) dashboard card. |
+| [components/ServiceImports.md](components/ServiceImports.md) | Component reference for the Service Imports (Services suite, MCS import card) dashboard card. |
 | [components/ServiceStatus.md](components/ServiceStatus.md) | Component reference for the Service Status (Services suite, lead card) dashboard card, hybrid config-plus-bespoke with centralized derived health and hard-TTL freshness. |
 | [components/TEMPLATE.md](components/TEMPLATE.md) | Template for writing new component documentation pages. |
 | [components/ThroughputComparison.md](components/ThroughputComparison.md) | Component reference for the Throughput Comparison (llm-d Benchmarks) dashboard card. |
 | [components/TopPods.md](components/TopPods.md) | Component reference for the Top Pods (Nodes suite) dashboard card. |
 | [components/UpgradeStatus.md](components/UpgradeStatus.md) | Component reference for the Cluster Upgrade Status (Nodes suite) dashboard card. |
+| [components/WorkloadDeployment.md](components/WorkloadDeployment.md) | Component reference for importing, deploying and scaling workloads across clusters. |
 | [components/WarningEvents.md](components/WarningEvents.md) | Component reference for filtering, sorting and diagnosing Kubernetes warning events. |
 | [components/WorkloadDeployment.md](components/WorkloadDeployment.md) | Component reference for the Workload Deployment dashboard card (Deployments suite, bespoke interactive component). |
 | [components/component-criteria.md](components/component-criteria.md) | Defines the criteria and review checklist for dashboard components. |

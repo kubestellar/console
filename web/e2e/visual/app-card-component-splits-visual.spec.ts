@@ -31,8 +31,8 @@ for (const { type, content } of CARDS) {
       localStorage.setItem('pod-health-trend-history', JSON.stringify({
         timestamp: Date.now(),
         data: [
-          { time: '12:00', healthy: 30, issues: 2, pending: 1 },
-          { time: '12:05', healthy: 32, issues: 1, pending: 0 },
+          { time: '12:00', timestamp: Date.now() - 10 * 60_000, healthy: 30, issues: 2, pending: 1 },
+          { time: '12:05', timestamp: Date.now() - 5 * 60_000, healthy: 32, issues: 1, pending: 0 },
         ],
       }))
     }, { type })

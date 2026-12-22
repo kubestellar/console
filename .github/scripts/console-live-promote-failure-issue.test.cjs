@@ -636,3 +636,110 @@ test('reopens a closed matching issue instead of only commenting on recurrence',
   const recurrenceComment = calls.comments.find((comment) => comment.issue_number === closedIssue.number)
   assert.ok(recurrenceComment, 'expected a recurrence comment on the reopened issue')
 })
+
+test('merges tracker labels with labels an existing issue already carries', () => {
+  const merged = _test.mergePreservingLabels({
+    labels: [{ name: 'stage/045-needs-decision' }, 'help wanted', 'console-live'],
+  }, _test.labelsForFailureType('deployment-rollout'))
+
+  assert.deepEqual(merged.sort(), [
+    'console-live',
+    'help wanted',
+    'live-canary',
+    'needs-fix',
+    'stage/045-needs-decision',
+    'test-failure',
+  ])
+})
+
+test('returns the required labels when the existing issue carries none', () => {
+  const merged = _test.mergePreservingLabels({ labels: [] }, _test.labelsForFailureType('deployment-rollout'))
+
+  assert.deepEqual(merged, [
+    'console-live',
+    'live-canary',
+    'test-failure',
+    'needs-fix',
+  ])
+})
+
+test('tolerates a missing label list on the existing issue', () => {
+  const merged = _test.mergePreservingLabels({}, _test.labelsForFailureType('deployment-rollout'))
+
+  assert.deepEqual(merged, [
+    'console-live',
+    'live-canary',
+    'test-failure',
+    'needs-fix',
+  ])
+})
+
+test('a recurrence on an open issue preserves its park and triage labels', async () => {
+  process.env.SOURCE_RUN_ID = '123456'
+  process.env.ARTIFACT_ROOT = '/tmp/console-live-promote-test-artifacts-does-not-exist'
+  const openIssue = {
+    number: 21087,
+    state: 'open',
+    title: '[console-live][canary-blocked][canary-setup] private canary setup failed',
+    body: 'current tracker body',
+    labels: [{ name: 'stage/045-needs-decision' }, 'help wanted', 'console-live', 'live-canary', 'test-failure', 'needs-fix'],
+  }
+  const { github, calls } = buildMockGithub([openIssue])
+  const context = { repo: { owner: 'kubestellar', repo: 'console' }, serverUrl: 'https://github.com' }
+  const core = { warning: () => {}, info: () => {} }
+
+  await run({ github, context, core })
+
+  assert.equal(calls.created.length, 0, 'should reuse the existing issue instead of creating a new one')
+  const update = calls.updates.find((entry) => entry.issue_number === openIssue.number)
+  assert.ok(update, 'expected an issues.update call for the open matching issue')
+  assert.equal(update.state, undefined, 'an open issue needs no reopen state change')
+  assert.ok(update.labels.includes('stage/045-needs-decision'), 'the park label a recurrence strips today must survive the update')
+  assert.ok(update.labels.includes('help wanted'), 'the help wanted triage label must survive the update')
+  for (const label of ['console-live', 'live-canary', 'test-failure', 'needs-fix']) {
+    assert.ok(update.labels.includes(label), `the tracker's required label ${label} must stay applied`)
+  }
+})
+
+test('a reopen preserves labels the closed tracker carried', async () => {
+  process.env.SOURCE_RUN_ID = '123456'
+  process.env.ARTIFACT_ROOT = '/tmp/console-live-promote-test-artifacts-does-not-exist'
+  const closedIssue = {
+    number: 20594,
+    state: 'closed',
+    title: '[console-live][canary-blocked][canary-setup] private canary setup failed',
+    body: 'historical closed issue',
+    labels: [{ name: 'stage/045-needs-decision' }, 'help wanted'],
+  }
+  const { github, calls } = buildMockGithub([closedIssue])
+  const context = { repo: { owner: 'kubestellar', repo: 'console' }, serverUrl: 'https://github.com' }
+  const core = { warning: () => {}, info: () => {} }
+
+  await run({ github, context, core })
+
+  assert.equal(calls.created.length, 0, 'should reuse the existing issue instead of creating a new one')
+  const reopenUpdate = calls.updates.find((update) => update.issue_number === closedIssue.number)
+  assert.ok(reopenUpdate, 'expected an issues.update call for the closed matching issue')
+  assert.equal(reopenUpdate.state, 'open', 'a recurring failure must reopen the closed issue, not leave it closed')
+  assert.ok(reopenUpdate.labels.includes('stage/045-needs-decision'), 'a park label on the closed tracker must survive the reopen')
+  assert.ok(reopenUpdate.labels.includes('help wanted'), 'a triage label on the closed tracker must survive the reopen')
+})
+
+test('a newly created tracker still receives exactly the required labels', async () => {
+  process.env.SOURCE_RUN_ID = '123456'
+  process.env.ARTIFACT_ROOT = '/tmp/console-live-promote-test-artifacts-does-not-exist'
+  const { github, calls } = buildMockGithub([])
+  const context = { repo: { owner: 'kubestellar', repo: 'console' }, serverUrl: 'https://github.com' }
+  const core = { warning: () => {}, info: () => {} }
+
+  await run({ github, context, core })
+
+  assert.equal(calls.updates.length, 0, 'no existing issue means no update call')
+  assert.equal(calls.created.length, 1, 'a first failure must create the tracker')
+  assert.deepEqual(calls.created[0].labels, [
+    'console-live',
+    'live-canary',
+    'test-failure',
+    'needs-fix',
+  ])
+})
