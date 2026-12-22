@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { GPUUsageTrend } from '../GPUUsageTrend'
 import { GPUUtilization } from '../GPUUtilization'
 import { ResourceTrend } from '../ResourceTrend'
 import { appendTrendPoint, trendPointTime, trendPointsInRange } from '../trendHistory'
@@ -59,7 +60,7 @@ vi.mock('../CardDataContext', () => ({
   useCardDemoState: () => ({ shouldUseDemoData: false }),
 }))
 
-const cards: Record<string, ComponentType> = { GPUUtilization, ResourceTrend }
+const cards: Record<string, ComponentType> = { GPUUsageTrend, GPUUtilization, ResourceTrend }
 
 describe('time range selector', () => {
   beforeEach(() => {
@@ -87,5 +88,31 @@ describe('time range selector', () => {
 
     fireEvent.change(select, { target: { value: '6h' } })
     expect(screen.getByTestId('trend').textContent).toBe('1,2,3')
+  })
+
+  it('keeps the GPUUsageTrend history when a change arrives while a short range is selected', () => {
+    const { rerender } = render(<GPUUsageTrend />)
+    const at = (minutes: number, value: number) => act(() => {
+      vi.setSystemTime(NOW + minutes * MINUTE)
+      usage.value = value
+      rerender(<GPUUsageTrend {...{ tick: minutes }} />)
+    })
+    for (let i = 1; i <= 18; i++) at(i * 10, (i % 8) + 1)
+    const plotted = () => (screen.getByTestId('trend').textContent ?? '').split(',').length
+
+    const select = screen.getAllByRole('combobox').find(el => el.textContent?.includes('15 min')) as HTMLSelectElement
+    fireEvent.change(select, { target: { value: '15m' } })
+    at(190, 8)
+    fireEvent.change(select, { target: { value: '6h' } })
+    expect(plotted()).toBe(20)
+  })
+
+  it('drops saved GPUUsageTrend points that have no timestamp', () => {
+    localStorage.setItem('gpu-usage-trend-history', JSON.stringify({
+      data: [{ time: '11:50', available: 8, allocated: 5, free: 3 }],
+      timestamp: NOW,
+    }))
+    render(<GPUUsageTrend />)
+    expect(screen.getByTestId('trend').textContent).toBe('1')
   })
 })
