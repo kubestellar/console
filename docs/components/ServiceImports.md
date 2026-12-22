@@ -13,16 +13,17 @@ This is the fifth card on the Services dashboard and the import half of the MCS 
 - **Primary Hook**: `useServiceImportsCard()` from [useServiceImportsCard.ts](../../web/src/hooks/useServiceImportsCard.ts), imported directly by [ServiceImports.tsx](../../web/src/components/cards/ServiceImports.tsx) (line 12). It is **not** the `useServiceImports` hook that the config names; see [Two hooks, one endpoint](#two-hooks-one-endpoint).
 - **Support Hooks**:
   - `useClusters` (`hooks/useMCP`): delays the first fetch until the cluster list has loaded, and supplies cluster names for the demo data.
+  - `useDemoMode`: in demo mode the hook serves demo data without a request, and it reloads when the mode is switched.
   - `useCardData`: search, cluster filter, sort, and pagination.
   - `useCardLoadingState`: reports loading, refresh, demo, and failure state to `CardWrapper`.
 - **Provider Priority**: localStorage cache (first paint only) → Backend REST → Demo Data. There is no SSE stream and no local-agent path.
 
 How the hook behaves:
 
-1. **Request**: `GET /api/mcs/imports` (line 176) with a bearer token from `getStoredAuthTokenSync` and a 10-second timeout (`FETCH_DEFAULT_TIMEOUT_MS`).
+1. **Request**: `GET /api/mcs/imports` (line 204) with a bearer token from `getStoredAuthTokenSync` and a 10-second timeout (`FETCH_DEFAULT_TIMEOUT_MS`).
 2. **Fallback**: a 503, any other non-ok status, a timeout, or a network error serves `getDemoServiceImports(clusterNames)`, sets `isDemoData: true`, and adds one to `consecutiveFailures`. A successful response clears both.
 3. **Cache**: `kc-service-imports-cache` in localStorage, valid for 5 minutes (`CACHE_EXPIRY_MS`). It also records whether the cached rows were demo data.
-4. **Auto-refresh**: meant to run every 2 minutes (`DEFAULT_REFRESH_INTERVAL_MS`), but often does not. See [Auto-refresh often does not run](#auto-refresh-often-does-not-run).
+4. **Auto-refresh**: every 2 minutes (`DEFAULT_REFRESH_INTERVAL_MS`), once the cluster list has loaded. The hook reads the clusters through a ref, because `useClusters` returns a new array after each poll and would otherwise restart the timer.
 5. **Failure**: `isFailed` becomes true after 3 consecutive failures (`FAILURE_THRESHOLD`).
 
 **Backend**: `ListServiceImports` in [mcs.go](../../pkg/api/handlers/k8s/mcs.go) (line 85).
@@ -82,7 +83,7 @@ The config says `dataSource.hook: 'useServiceImports'`, but the card renders fro
 | Used by | the component | the unified hook table, [hookTables.ts](../../web/src/lib/unified/registerHooks/hookTables.ts) (line 112) |
 | Request | `fetch` with a bearer token, 10 s timeout | shared `api` client, 15 s timeout (`FETCH_EXTERNAL_TIMEOUT_MS`) |
 | Filters | none | `?cluster=` and `?namespace=` |
-| Demo data | after a failed request, built from cluster names | in demo mode (`useDemoMode`), two fixed rows |
+| Demo data | in demo mode or after a failed request, built from cluster names | in demo mode (`useDemoMode`), two fixed rows |
 | After a failure | demo rows, then the error state | returns an `error` message, no demo rows |
 | Cache | localStorage, 5 minutes | none |
 
@@ -93,13 +94,6 @@ Service Exports has the opposite problem: two hooks with the **same name** that 
 The icon, the "Healthy" tile, and the "No Endpoints" tile all depend on `endpoints`. `parseServiceImportsFromList` in [pkg/k8s/mcs.go](../../pkg/k8s/mcs.go) (line 237) builds each live import and never sets that field, so the API always returns `0`. With live data, every row therefore has a red icon and "0 endpoints", "Healthy" is 0, and "No Endpoints" equals the total, whatever the real state of the service. Only demo data shows green rows. Do not read a red row as an outage.
 
 The same function sets the source from the first entry of `status.clusters`. An import backed by several clusters shows only that one, and an import with none shows "unknown". The DNS name is built from the name and namespace, not read from the resource.
-
-### Auto-refresh often does not run
-
-Two things keep the 2-minute timer from firing:
-
-- **It may not start.** The timer effect returns early if the first load has not finished, and it runs again only when the cluster list updates. This affects every visit without a valid cache.
-- **It restarts on every cluster list update.** `useClusters` returns a new array after each poll, normally every minute, and each new array resets the timer. So while the cluster list keeps updating, the 2 minutes never pass.
 
 ### Counts and filters
 
@@ -126,7 +120,7 @@ The header count and all three tiles come from the unfiltered list; the paginati
 - **E2E mock**: [liveMocks.ts](../../web/e2e/mocks/liveMocks.ts) (line 421) answers `**/api/mcs/**` with `{ imports: [] }`. The hook reads `items`, so the card treats this as an empty live result.
 - **Tests**:
   - [ServiceImports.test.tsx](../../web/src/components/cards/__tests__/ServiceImports.test.tsx): 4 component cases. It has no skeleton or `isRefreshing` case, unlike the Service Exports suite.
-  - [useServiceImportsCard.test.ts](../../web/src/hooks/__tests__/useServiceImportsCard.test.ts): 22 cases for the rendering hook, including "handles empty items array legitimately".
+  - [useServiceImportsCard.test.ts](../../web/src/hooks/__tests__/useServiceImportsCard.test.ts): 29 cases for the rendering hook, including "handles empty items array legitimately".
   - [useMCS.imports.test.ts](../../web/src/hooks/__tests__/useMCS.imports.test.ts): 23 cases for the registry hook.
   - [service-imports.test.ts](../../web/src/config/cards/__tests__/service-imports.test.ts): the shared config test.
 - **Suite navigation**: [ServiceStatus.md](ServiceStatus.md), [IngressStatus.md](IngressStatus.md), [GatewayStatus.md](GatewayStatus.md), [ServiceExports.md](ServiceExports.md).

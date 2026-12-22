@@ -1,12 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { renderHook, waitFor, act } from '@testing-library/react'
 
 // ---------------------------------------------------------------------------
 // Hoisted mock factories
 // ---------------------------------------------------------------------------
 
-const { mockUseClusters } = vi.hoisted(() => ({
+const { mockUseClusters, mockUseDemoMode } = vi.hoisted(() => ({
   mockUseClusters: vi.fn(),
+  mockUseDemoMode: vi.fn(),
 }))
 
 vi.mock('../mcp/shared', () => ({
@@ -18,6 +19,10 @@ vi.mock('../mcp/shared', () => ({
 
 vi.mock('../useMCP', () => ({
   useClusters: () => mockUseClusters(),
+}))
+
+vi.mock('../useDemoMode', () => ({
+  useDemoMode: () => mockUseDemoMode(),
 }))
 
 vi.mock('../../lib/constants', async (importOriginal) => {
@@ -99,6 +104,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   mockUseClusters.mockReturnValue({ deduplicatedClusters: [], isLoading: false })
+  mockUseDemoMode.mockReturnValue({ isDemoMode: false })
 })
 
 afterEach(() => {
@@ -303,5 +309,114 @@ describe('useServiceImportsCard — auth headers', () => {
     await waitFor(() => expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(0))
     const [, options] = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0]
     expect(options?.headers?.['Authorization']).toBe('Bearer test-token')
+  })
+})
+
+describe('useServiceImportsCard — auto-refresh', () => {
+  const REFRESH_MS = 120_000
+  const CLUSTER_POLL_MS = 60_000
+
+  const importsCalls = () => (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length
+  const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    mockFetchOk([])
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('refreshes every 2 minutes after a first load without cache', async () => {
+    const clusters = [{ name: 'c1' }]
+    mockUseClusters.mockReturnValue({ deduplicatedClusters: clusters, isLoading: false })
+    renderHook(() => useServiceImportsCard())
+    await advance(0)
+    expect(importsCalls()).toBe(1)
+
+    await advance(REFRESH_MS)
+    expect(importsCalls()).toBe(2)
+    await advance(REFRESH_MS)
+    expect(importsCalls()).toBe(3)
+  })
+
+  it('keeps refreshing when the cluster list updates more often than the interval', async () => {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ data: [], timestamp: Date.now(), isDemoData: false }))
+    mockUseClusters.mockReturnValue({ deduplicatedClusters: [{ name: 'c1' }], isLoading: false })
+    const { rerender } = renderHook(() => useServiceImportsCard())
+    await advance(0)
+    expect(importsCalls()).toBe(1)
+
+    for (let poll = 0; poll < 4; poll++) {
+      await advance(CLUSTER_POLL_MS)
+      mockUseClusters.mockReturnValue({ deduplicatedClusters: [{ name: 'c1' }], isLoading: false })
+      rerender()
+    }
+    expect(importsCalls()).toBe(3)
+  })
+
+  it('uses the latest cluster names for demo data on a refresh', async () => {
+    mockFetch503()
+    mockUseClusters.mockReturnValue({ deduplicatedClusters: [{ name: 'old' }], isLoading: false })
+    const { result, rerender } = renderHook(() => useServiceImportsCard())
+    await advance(0)
+    expect(new Set(result.current.imports.map(i => i.cluster))).toEqual(new Set(['old']))
+
+    mockUseClusters.mockReturnValue({ deduplicatedClusters: [{ name: 'new' }], isLoading: false })
+    rerender()
+    await advance(REFRESH_MS)
+    expect(new Set(result.current.imports.map(i => i.cluster))).toEqual(new Set(['new']))
+  })
+
+  it('does not refresh while clusters are loading or after unmount', async () => {
+    mockUseClusters.mockReturnValue({ deduplicatedClusters: [], isLoading: true })
+    const { rerender, unmount } = renderHook(() => useServiceImportsCard())
+    await advance(REFRESH_MS)
+    expect(importsCalls()).toBe(0)
+
+    mockUseClusters.mockReturnValue({ deduplicatedClusters: [], isLoading: false })
+    rerender()
+    await advance(0)
+    expect(importsCalls()).toBe(1)
+
+    unmount()
+    await advance(REFRESH_MS)
+    expect(importsCalls()).toBe(1)
+  })
+
+  it('keeps showing demo data in demo mode instead of the error state', async () => {
+    mockFetch503()
+    mockUseDemoMode.mockReturnValue({ isDemoMode: true })
+    const { result } = renderHook(() => useServiceImportsCard())
+    await advance(REFRESH_MS * 5)
+    expect(importsCalls()).toBe(0)
+    expect(result.current.isDemoData).toBe(true)
+    expect(result.current.imports.length).toBeGreaterThan(0)
+    expect(result.current.isFailed).toBe(false)
+    expect(result.current.isLoading).toBe(false)
+  })
+
+  it('loads live data when demo mode is switched off', async () => {
+    mockUseDemoMode.mockReturnValue({ isDemoMode: true })
+    const { result, rerender } = renderHook(() => useServiceImportsCard())
+    await advance(0)
+    expect(result.current.isDemoData).toBe(true)
+
+    mockUseDemoMode.mockReturnValue({ isDemoMode: false })
+    rerender()
+    await advance(0)
+    expect(importsCalls()).toBe(1)
+    expect(result.current.isDemoData).toBe(false)
+    expect(result.current.imports).toEqual([])
+  })
+
+  it('reports a failure after 3 failed requests in live mode', async () => {
+    mockFetch503()
+    const { result } = renderHook(() => useServiceImportsCard())
+    await advance(REFRESH_MS)
+    expect(result.current.isFailed).toBe(false)
+    await advance(REFRESH_MS)
+    expect(result.current.isFailed).toBe(true)
   })
 })
