@@ -5,6 +5,9 @@ import { StatusBadge } from '../ui/StatusBadge'
 import { useNotifications, type Notification, type NotificationType } from '../../hooks/useFeatureRequests'
 import { formatTimeAgo } from '../../lib/formatters'
 
+/** Max notifications listed in the dropdown before the "View all" footer link shows. */
+const NOTIFICATION_PREVIEW_COUNT = 10
+
 // Get icon for notification type
 function getNotificationIcon(type: NotificationType) {
   switch (type) {
@@ -152,7 +155,7 @@ export function NotificationBadge() {
                   <p className="text-sm">No notifications yet</p>
                 </div>
               ) : (
-                notifications.slice(0, 10).map(notification => (
+                notifications.slice(0, NOTIFICATION_PREVIEW_COUNT).map(notification => (
                   <div
                     key={notification.id}
                     role="menuitem"
@@ -193,7 +196,7 @@ export function NotificationBadge() {
             </div>
 
             {/* Footer */}
-            {notifications.length > 10 && (
+            {notifications.length > NOTIFICATION_PREVIEW_COUNT && (
               <div className="p-2 border-t border-border text-center">
                 <button
                   onClick={() => {

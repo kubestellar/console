@@ -180,6 +180,7 @@ jobs:
           bash scripts/__tests__/deploy-checksum-drift.test.sh
           bash scripts/__tests__/issue-labels.test.sh
           bash scripts/__tests__/kb-query-gap-tracker.test.sh
+          bash scripts/__tests__/llmd-runner-dark-drift.test.sh
           bash scripts/__tests__/lib_md_escape.test.sh
           bash scripts/__tests__/lint-dashboards.test.sh
           bash scripts/__tests__/nightly-compare.test.sh
@@ -293,6 +294,35 @@ jobs:
             'src/components/cards/quantum/' \
             'src/components/cards/llmd/' \
             'src/components/compliance/'
+        env:
+          CI: true
+
+      - name: Related tests for changed modules (excluded-dirs drift compensator)
+        working-directory: web
+        # Third arm of the #26047/#26080 compensation: vitest related runs
+        # only the test files that import the PR's changed source files, so
+        # a hooks-tree behavior change reddens the sibling split-suite files
+        # that still assert the old contract, at review time, without
+        # running the slow vi.resetModules() suites the exclusion list
+        # exists to skip (#20362). The #26305 instance: PR #26302 changed
+        # useMarketplace/actions.ts persist semantics and its own split
+        # file passed green while the sibling useMarketplace.expanded.test.ts
+        # still asserted the old reject-on-POST-failure contract; the
+        # Coverage Suite caught it only post-merge. The import-check arm
+        # above cannot: the stale test's imports resolve fine; its
+        # assertions are wrong. The budget is bounded by the PR's own
+        # change size (only test files importing the changed sources run).
+        run: |
+          CHANGED=$(git diff --name-only origin/main...HEAD -- 'web/src/**/*.ts' 'web/src/**/*.tsx' \
+            | grep -v '\.test\.' | grep -v '\.spec\.' | sed 's|^web/||' || true)
+          if [ -z "$CHANGED" ]; then
+            echo "No changed source files — skipping related-test run"
+            exit 0
+          fi
+          echo "Changed source files:"
+          echo "$CHANGED"
+          # shellcheck disable=SC2086
+          npx vitest related --run $CHANGED
         env:
           CI: true
 

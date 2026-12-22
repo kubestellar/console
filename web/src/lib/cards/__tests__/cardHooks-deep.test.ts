@@ -24,6 +24,8 @@ const mockGlobalFilters = vi.hoisted(() => ({
   filterByStatus: vi.fn(<T,>(items: T[]) => items),
   customFilter: '',
   selectedClusters: [] as string[],
+  selectedStatuses: [] as string[],
+  selectedSeverities: [] as string[],
   isAllClustersSelected: true,
 }))
 
@@ -86,6 +88,8 @@ beforeEach(() => {
   vi.useFakeTimers()
   mockGlobalFilters.customFilter = ''
   mockGlobalFilters.selectedClusters = []
+  mockGlobalFilters.selectedStatuses = []
+  mockGlobalFilters.selectedSeverities = []
   mockGlobalFilters.isAllClustersSelected = true
   mockGlobalFilters.filterByCluster.mockImplementation(<T,>(items: T[]) => items)
   mockGlobalFilters.filterByStatus.mockImplementation(<T,>(items: T[]) => items)
@@ -311,6 +315,53 @@ describe('useCardData deep branches', () => {
     // Filter down so only 2 items remain (less than 1 page of 5)
     act(() => { result.current.filters.setSearch('item-00') })
     expect(result.current.currentPage).toBe(1)
+  })
+
+  it('resets currentPage to 1 when the global cluster filter changes', () => {
+    const { result, rerender } = renderHook(() => useCardData(items, config))
+    act(() => { result.current.goToPage(2) })
+    expect(result.current.currentPage).toBe(2)
+    // Global cluster filter changes; the card must not stay on page 2
+    mockGlobalFilters.selectedClusters = ['prod-east']
+    mockGlobalFilters.isAllClustersSelected = false
+    rerender()
+    expect(result.current.currentPage).toBe(1)
+  })
+
+  it('resets currentPage to 1 when the global status filter changes', () => {
+    const { result, rerender } = renderHook(() => useCardData(items, config))
+    act(() => { result.current.goToPage(2) })
+    mockGlobalFilters.selectedStatuses = ['unhealthy']
+    rerender()
+    expect(result.current.currentPage).toBe(1)
+  })
+
+  it('resets currentPage to 1 when the global severity filter changes', () => {
+    const { result, rerender } = renderHook(() => useCardData(items, config))
+    act(() => { result.current.goToPage(2) })
+    mockGlobalFilters.selectedSeverities = ['critical']
+    rerender()
+    expect(result.current.currentPage).toBe(1)
+  })
+
+  it('resets currentPage to 1 when the global custom text filter changes', () => {
+    const { result, rerender } = renderHook(() => useCardData(items, config))
+    act(() => { result.current.goToPage(2) })
+    mockGlobalFilters.customFilter = 'pod-a'
+    rerender()
+    expect(result.current.currentPage).toBe(1)
+  })
+
+  it('keeps currentPage when global filter arrays are re-created with equal contents', () => {
+    mockGlobalFilters.selectedClusters = ['prod-east']
+    mockGlobalFilters.isAllClustersSelected = false
+    const { result, rerender } = renderHook(() => useCardData(items, config))
+    act(() => { result.current.goToPage(2) })
+    expect(result.current.currentPage).toBe(2)
+    // New array identities, same contents: must not count as a filter change
+    mockGlobalFilters.selectedClusters = ['prod-east']
+    rerender()
+    expect(result.current.currentPage).toBe(2)
   })
 
   it('uses defaultLimit of unlimited when configured', () => {

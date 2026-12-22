@@ -9,6 +9,7 @@ import { useCardLoadingState } from './CardDataContext'
 import { CardSearchInput, CardControlsRow, CardPaginationFooter, CardSkeleton, CardAIActions, CardEmptyState } from '../../lib/cards/CardComponents'
 import { RefreshIndicator } from '../ui/RefreshIndicator'
 import { useCardData, commonComparators } from '../../lib/cards/cardHooks'
+import { useLocalClusterFilter } from '../../lib/cards/cardFilters'
 
 type SortByOption = 'status' | 'name' | 'clusters'
 
@@ -22,10 +23,10 @@ const APP_SORT_COMPARATORS = {
   status: (a: AppData, b: AppData) => {
     const aScore = a.status.warning * 10 + a.status.pending
     const bScore = b.status.warning * 10 + b.status.pending
-    return bScore - aScore
+    return aScore - bScore
   },
   name: commonComparators.string<AppData>('name'),
-  clusters: (a: AppData, b: AppData) => (b.clusters || []).length - (a.clusters || []).length,
+  clusters: (a: AppData, b: AppData) => (a.clusters || []).length - (b.clusters || []).length,
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -61,17 +62,25 @@ export function AppStatus(_props: AppStatusProps) {
     isFailed,
     consecutiveFailures })
 
+  const { filterByCluster, customFilter } = useGlobalFilters()
   const {
-    selectedClusters: globalSelectedClusters,
-    isAllClustersSelected,
-    customFilter } = useGlobalFilters()
+    localClusterFilter,
+    toggleClusterFilter,
+    clearClusterFilter,
+    showClusterFilter,
+    setShowClusterFilter,
+    clusterFilterRef } = useLocalClusterFilter({ storageKey: 'app-status' })
 
   // Transform deployments into app data grouped by name
   const rawApps = useMemo((): AppData[] => {
     const appMap = new Map<string, AppData>()
 
     // Guard against undefined hook return (malformed API response) per CLAUDE.md array safety rule (#9889).
-    safeDeployments.forEach(dep => {
+    // Apply the cluster selections before grouping, so that the status counts cover only those clusters.
+    const scopedDeployments = filterByCluster(safeDeployments).filter(dep =>
+      localClusterFilter.length === 0 || (!!dep.cluster && localClusterFilter.includes(dep.cluster))
+    )
+    scopedDeployments.forEach(dep => {
       const key = dep.name
       if (!appMap.has(key)) {
         appMap.set(key, {
@@ -98,21 +107,11 @@ export function AppStatus(_props: AppStatusProps) {
     })
 
     return Array.from(appMap.values())
-  }, [safeDeployments])
+  }, [safeDeployments, filterByCluster, localClusterFilter])
 
-  // Pre-filter by global cluster filter and custom text filter
-  // (useCardData's clusterField doesn't support array fields, so we handle it here)
+  // Pre-filter by the global custom text filter
   const preFilteredApps = useMemo(() => {
     let filtered = rawApps
-
-    // Filter by global selected clusters (clusters is an array field)
-    if (!isAllClustersSelected) {
-      filtered = filtered.map(app => ({
-        ...app,
-        clusters: app.clusters.filter(c =>
-          globalSelectedClusters.some(gc => gc.includes(c) || c.includes(gc.split('/').pop() || gc))
-        ) })).filter(app => app.clusters.length > 0)
-    }
 
     // Apply global custom text filter
     if (customFilter.trim()) {
@@ -124,7 +123,7 @@ export function AppStatus(_props: AppStatusProps) {
     }
 
     return filtered
-  }, [rawApps, isAllClustersSelected, globalSelectedClusters, customFilter])
+  }, [rawApps, customFilter])
 
   // Use shared card data hook for search, cluster filter, sorting, and pagination
   const {
@@ -139,13 +138,7 @@ export function AppStatus(_props: AppStatusProps) {
     filters: {
       search,
       setSearch,
-      localClusterFilter,
-      toggleClusterFilter,
-      clearClusterFilter,
-      availableClusters,
-      showClusterFilter,
-      setShowClusterFilter,
-      clusterFilterRef },
+      availableClusters },
     sorting: {
       sortBy,
       setSortBy,
@@ -155,7 +148,7 @@ export function AppStatus(_props: AppStatusProps) {
     containerStyle } = useCardData<AppData, SortByOption>(preFilteredApps, {
     filter: {
       searchFields: ['name', 'namespace'],
-      // No clusterField -- array cluster filtering is handled in preFilteredApps
+      // No clusterField: clusters is an array, so rawApps applies the cluster filters
       storageKey: 'app-status',
       customPredicate: (item, query) =>
         item.clusters.some(c => c.toLowerCase().includes(query)) },

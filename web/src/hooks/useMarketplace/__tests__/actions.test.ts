@@ -355,6 +355,32 @@ describe('useMarketplaceActions.installItem', () => {
     expect(dispatchSpy).toHaveBeenCalled()
   })
 
+  it('falls back to local persistence when the dashboard list is empty (hosted/demo)', async () => {
+    const { result } = renderHook(() => useMarketplaceActions({}))
+    const item = makeItem({
+      type: 'card-preset',
+      sha256: 'e'.repeat(64),
+    })
+
+    const presetJson = JSON.stringify({ card_type: 'pod_issues', config: { ns: 'default' }, title: 'Pods' })
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, text: () => Promise.resolve(presetJson) })
+    vi.mocked(api.get).mockResolvedValue({ data: [] })
+    vi.mocked(api.post).mockResolvedValue({ data: {} })
+
+    const dispatchSpy = vi.spyOn(window, 'dispatchEvent')
+
+    let installResult: unknown
+    await act(async () => {
+      installResult = await result.current.installItem(item)
+    })
+
+    expect(installResult).toEqual({ type: 'card-preset', data: JSON.parse(presetJson) })
+    expect(api.post).not.toHaveBeenCalledWith(expect.stringContaining('/cards'), expect.anything())
+    expect(emitMarketplaceInstall).toHaveBeenCalledWith('card-preset', 'Test Item')
+    expect(emitMarketplaceInstallFailed).not.toHaveBeenCalled()
+    expect(dispatchSpy).toHaveBeenCalledWith(expect.objectContaining({ type: 'kc-add-card-from-marketplace' }))
+  })
+
   it('rejects card-preset with missing card_type', async () => {
     const { result } = renderHook(() => useMarketplaceActions({}))
     const item = makeItem({ type: 'card-preset', sha256: 'f'.repeat(64) })

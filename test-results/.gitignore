@@ -1,2 +1,8 @@
 *
 !.gitignore
+!nightly/
+nightly/*
+!nightly/*.json
+!nightly/README.md
+!nightly/weekly-summaries
+!nightly/weekly-summaries/**

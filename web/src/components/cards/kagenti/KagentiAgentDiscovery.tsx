@@ -5,6 +5,7 @@ import { useCardLoadingState } from '../CardDataContext'
 import { CardSearchInput, CardControlsRow, CardPaginationFooter } from '../../../lib/cards/CardComponents'
 import { useCardData, commonComparators } from '../../../lib/cards/cardHooks'
 import { Skeleton } from '../../ui/Skeleton'
+import { NoMatchingItems } from '../../../lib/cards/NoMatchingItems'
 
 interface KagentiAgentDiscoveryProps {
   config?: { cluster?: string }
@@ -146,6 +147,7 @@ export function KagentiAgentDiscovery({ config }: KagentiAgentDiscoveryProps) {
       />
 
       <div ref={containerRef} className="space-y-1" style={containerStyle}>
+        {paginatedItems.length === 0 && cards.length > 0 && <NoMatchingItems />}
         {paginatedItems.map(card => (
           <div
             key={`${card.cluster}-${card.namespace}-${card.name}`}

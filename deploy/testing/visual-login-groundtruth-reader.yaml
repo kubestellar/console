@@ -40,6 +40,15 @@ rules:
   - apiGroups: [""]
     resources: ["persistentvolumeclaims"]
     verbs: ["get", "list", "watch"]
+  # /api/mcp/services (the live /services page and its "total services" stat)
+  # lists core services per cluster; without this rule every per-cluster
+  # GetServices fails RBAC, the all-clusters aggregation logs and drops the
+  # error, and /api/mcp/services reports services: 0 for every CI cluster
+  # even though each carries at least default/kubernetes (#26316, the same
+  # #24490/#24242 reader-gap class one rule later).
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

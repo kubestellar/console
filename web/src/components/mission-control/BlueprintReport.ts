@@ -21,20 +21,27 @@ function esc(s: string): string {
     .replace(/'/g, '&#39;')
 }
 
+/** Cluster-name length past which the report label shortens. */
+const CLUSTER_NAME_SHORTEN_THRESHOLD = 24
+/** Characters kept when a long unsegmented cluster name truncates. */
+const CLUSTER_NAME_TRUNCATE_KEEP = 22
+/** Segments kept when a long segmented cluster name shortens. */
+const CLUSTER_NAME_SEGMENTS_KEEP = 3
+
 /** Shorten cluster names like "default/api-fmaas-platform-eval-fmaas-res..." to a readable form */
 export function shortenClusterName(name: string): string {
   // Strip context prefix (e.g. "default/")
   const parts = name.split('/')
   const base = parts[parts.length - 1]
   // If still long, take first meaningful segment
-  if (base.length > 24) {
+  if (base.length > CLUSTER_NAME_SHORTEN_THRESHOLD) {
     // Try splitting by common separators and taking key parts
     const segments = base.split(/[-_.]/)
     if (segments.length > 2) {
       // Take first 2-3 segments that are informative
-      return segments.slice(0, 3).join('-')
+      return segments.slice(0, CLUSTER_NAME_SEGMENTS_KEEP).join('-')
     }
-    return base.slice(0, 22) + '…'
+    return base.slice(0, CLUSTER_NAME_TRUNCATE_KEEP) + '…'
   }
   return base
 }

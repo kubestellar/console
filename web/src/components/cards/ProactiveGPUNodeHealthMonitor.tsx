@@ -32,6 +32,7 @@ function ProactiveGPUNodeHealthMonitorInternal() {
   const [sortField, setSortField] = useState<SortField>('status')
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
   const [currentPage, setCurrentPage] = useState(1)
+  const [itemsPerPage, setItemsPerPage] = useState<number | 'unlimited'>(PAGE_SIZE)
   const [expandedNode, setExpandedNode] = useState<string | null>(null)
   const [showCronJobPanel, setShowCronJobPanel] = useState(false)
 
@@ -120,11 +121,12 @@ function ProactiveGPUNodeHealthMonitorInternal() {
 
   // Pagination
   const totalItems = filteredNodes.length
-  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE))
-  const paginatedNodes = filteredNodes.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+  const pageSize = itemsPerPage === 'unlimited' ? Math.max(1, totalItems) : itemsPerPage
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize))
+  const paginatedNodes = filteredNodes.slice((currentPage - 1) * pageSize, currentPage * pageSize)
 
   // Reset page on filter change
-  useEffect(() => { setCurrentPage(1) }, [search, localClusterFilter, sortField, sortDirection])
+  useEffect(() => { setCurrentPage(1) }, [search, localClusterFilter, sortField, sortDirection, itemsPerPage])
 
   if (nodes.length === 0 && !isLoading) {
     return (
@@ -180,8 +182,8 @@ function ProactiveGPUNodeHealthMonitorInternal() {
           setIsOpen: setShowClusterFilter,
           containerRef: clusterFilterRef }}
         cardControls={{
-          limit: PAGE_SIZE,
-          onLimitChange: () => {},
+          limit: itemsPerPage,
+          onLimitChange: setItemsPerPage,
           sortBy: sortField,
           sortOptions: SORT_OPTIONS,
           onSortChange: (v: string) => setSortField(v as SortField),
@@ -256,7 +258,7 @@ function ProactiveGPUNodeHealthMonitorInternal() {
         currentPage={currentPage}
         totalPages={totalPages}
         totalItems={totalItems}
-        itemsPerPage={PAGE_SIZE}
+        itemsPerPage={pageSize}
         onPageChange={setCurrentPage}
         needsPagination={totalPages > 1}
       />

@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { useServiceExports } from '../../hooks/useServiceExports'
 import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
 import { StatGrid } from '../ui/StatGrid'
+import { NoMatchingItems } from '../../lib/cards/NoMatchingItems'
 
 const getStatusIcon = (status: ServiceExportStatus) => {
   switch (status) {
@@ -50,7 +51,7 @@ const statusOrder: Record<string, number> = { Failed: 0, Pending: 1, Ready: 2 }
 
 const EXPORT_SORT_COMPARATORS = {
   name: commonComparators.string<ServiceExport>('name'),
-  status: (a: ServiceExport, b: ServiceExport) => (statusOrder[a.status] || 3) - (statusOrder[b.status] || 3),
+  status: (a: ServiceExport, b: ServiceExport) => (statusOrder[a.status] ?? 3) - (statusOrder[b.status] ?? 3),
   cluster: commonComparators.string<ServiceExport>('cluster') }
 
 interface ServiceExportsProps {
@@ -239,6 +240,7 @@ function ServiceExportsInternal({ config: _config }: ServiceExportsProps) {
 
       {/* Exports list */}
       <div ref={containerRef} className="flex-1 overflow-y-auto space-y-2" style={containerStyle}>
+        {filteredExports.length === 0 && hasData && <NoMatchingItems />}
         {filteredExports.map((exp, idx) => {
           const Icon = getStatusIcon(exp.status)
           const colors = getStatusColors(exp.status)

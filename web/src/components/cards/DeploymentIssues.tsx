@@ -66,6 +66,13 @@ const getIssueIcon = (status: string, t: TFunction<['cards', 'common']>): { icon
   return { icon: AlertTriangle, tooltip: t('deploymentIssues.tooltipGeneric') }
 }
 
+/** A rollout that is under way is not a failure, so its row is blue, like progressing apps in other cards. */
+const PROGRESSING_REASON = 'Progressing'
+const ROW_STYLES = {
+  issue: { badge: 'red', row: 'bg-red-500/10', border: 'border-red-500/20', chip: 'bg-red-500/20', icon: 'text-red-400' },
+  progressing: { badge: 'blue', row: 'bg-blue-500/10', border: 'border-blue-500/20', chip: 'bg-blue-500/20', icon: 'text-blue-400' },
+} as const
+
 function DeploymentIssuesInternal({ config }: DeploymentIssuesProps) {
   const { t } = useTranslation(['cards', 'common'])
   const SORT_OPTIONS = SORT_OPTIONS_KEYS.map(opt => ({ value: opt.value, label: String(t(opt.labelKey)) }))
@@ -244,18 +251,19 @@ function DeploymentIssuesInternal({ config }: DeploymentIssuesProps) {
         )}
         {safeIssues.map((issue, idx) => {
           const { icon: Icon, tooltip: iconTooltip } = getIssueIcon(issue.reason || '', t)
+          const style = issue.reason === PROGRESSING_REASON ? ROW_STYLES.progressing : ROW_STYLES.issue
 
           return (
             <CardListItem
               key={`${issue.name}-${idx}`}
               onClick={() => handleDeploymentClick(issue)}
-              bgClass="bg-red-500/10"
-              borderClass="border-red-500/20"
+              bgClass={style.row}
+              borderClass={style.border}
               title={t('deploymentIssues.clickToView', { name: issue.name })}
             >
               <div className="group flex items-center gap-3">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-500/20" title={iconTooltip}>
-                  <Icon className="h-4 w-4 text-red-400" />
+                <div className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', style.chip)} title={iconTooltip}>
+                  <Icon className={cn('h-4 w-4', style.icon)} />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex min-w-0 flex-wrap items-center gap-2.5">
@@ -274,7 +282,7 @@ function DeploymentIssuesInternal({ config }: DeploymentIssuesProps) {
                   <p className="truncate text-sm font-medium text-foreground" title={issue.name}>{issue.name}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-2.5 pr-2">
                     <StatusBadge
-                      color="red"
+                      color={style.badge}
                       size="md"
                       title={t('deploymentIssues.issueTitle', {
                         defaultValue: '{{label}}: {{issue}}',

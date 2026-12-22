@@ -3,7 +3,6 @@ package httputil
 import (
 	"context"
 	"math"
-	"math/bits"
 	"net/http"
 	"strconv"
 	"strings"
@@ -44,7 +43,7 @@ type RetryConfig struct {
 
 // maxBackoffShift caps the exponential-backoff shift amount so a huge
 // MaxAttempts cannot overflow the backoff computation (gosec G115): the
-// shift is clamped before the uint conversion. The bound leaves headroom
+// shift is clamped before any widening happens. The bound leaves headroom
 // under int64's 63 usable bits for any sane BaseDelay (a BaseDelay of up
 // to ~9.2s of nanoseconds occupies 34 bits, leaving 29 for the shift),
 // and DoWithRetry's MaxDelay cap still bounds every positive result; a
@@ -59,24 +58,28 @@ const maxBackoffShift = 29
 // saturation keeps the "huge MaxAttempts" configuration bounded: the
 // backoff grows to the largest representable duration and the cap (or
 // the context's cancellation, which time.After honors immediately on a
-// long wait) still applies. The shift is additionally clamped by
-// maxBackoffShift before the conversion, removing the int -> uint
-// conversion gosec's G115 flags (issue #26121).
+// long wait) still applies.
+//
+// The doubling loop deliberately avoids every integer type conversion
+// (no int -> uint shift count, no int64 -> uint64 reinterpretation):
+// gosec's G115 flagged those conversions in #26121's earlier attempts,
+// and plain Duration arithmetic needs none of them. It performs at most
+// maxBackoffShift iterations for any shift a caller can pass.
 func shiftBackoff(base time.Duration, shift int) time.Duration {
-	s := min(shift, maxBackoffShift)
-	if s <= 0 {
+	if shift <= 0 || base <= 0 {
 		return base
 	}
-	if base <= 0 {
-		return base
+	result := base
+	for i := 0; i < shift && i < maxBackoffShift; i++ {
+		next := result * 2
+		// A sign flip means the doubling carried a bit past int64's
+		// sign: saturate instead of wrapping negative.
+		if next < result {
+			return time.Duration(math.MaxInt64)
+		}
+		result = next
 	}
-	// bits.LeadingZeros64 counts the leading zero bits of base's
-	// uint64 representation: the largest shift that cannot carry a
-	// bit past bit 63.
-	if uint(s) >= uint(bits.LeadingZeros64(uint64(base))) {
-		return time.Duration(math.MaxInt64)
-	}
-	return base << uint(s)
+	return result
 }
 
 // DoWithRetry calls do up to cfg.MaxAttempts times. After each call,

@@ -42,6 +42,16 @@ jobs:
   report:
     permissions:
       issues: write # create/find the tracking issue and comment the report
+      # A job-level permissions: block REPLACES the workflow-level read-all,
+      # and the search API silently filters an is:pr query down to the PRs
+      # the token can see: with no pull-requests scope, every is:pr search
+      # returns 0 items and the report posts "PRs merged in window: 0"
+      # while hundreds merged (issue #26290, both 2026-12 runs did this;
+      # the same-day MTTR Badge run on a read-all token found 100). The
+      # searches are read-only, so read matches the need (the sibling
+      # shapes: pr-sla-monitor's pull-requests: write for timeline reads,
+      # scheduled-workflow-liveness's pull-requests: read for PR probes).
+      pull-requests: read # the merged/breach/needs-human PR searches
     if: github.repository == 'kubestellar/console'
     runs-on: ubuntu-latest
     timeout-minutes: 10

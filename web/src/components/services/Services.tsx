@@ -87,7 +87,18 @@ export function Services() {
       case 'healthy':
         return { value: reachableClusters.length, sublabel: 'with services', onClick: () => drillToAllClusters(), isClickable: reachableClusters.length > 0 }
       case 'services':
-        return { value: totalServices, sublabel: 'total services', onClick: () => drillToAllServices(), isClickable: totalServices > 0 }
+        return {
+          value: totalServices,
+          sublabel: 'total services',
+          onClick: () => drillToAllServices(),
+          isClickable: totalServices > 0,
+          // #26316: the live canary's services core route asserts this
+          // stat against the kubectl groundtruth (services-total), the
+          // same sr-only hook the nodes/deployments pages carry.
+          groundtruthFields: {
+            'services-total': totalServices,
+          },
+        }
       case 'loadbalancers':
         return { value: loadBalancers, sublabel: 'load balancers', onClick: () => drillToAllServices('loadbalancer'), isClickable: loadBalancers > 0 }
       case 'nodeport':

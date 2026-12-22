@@ -114,10 +114,10 @@ export function useGPUInventoryHistory() {
   const filterGPUNodes = useCallback((nodes: Array<{ name: string; cluster: string; gpuType?: string; gpuAllocated: number; gpuTotal: number }>) => {
     let filtered = nodes || []
     if (!isAllClustersSelected && selectedClusters.length > 0) {
-      filtered = filtered.filter(g => selectedClusters.some(sc => g.cluster.includes(sc) || sc.includes(g.cluster)))
+      filtered = filtered.filter(g => selectedClusters.includes(g.cluster))
     }
     if (localClusterFilter.length > 0) {
-      filtered = filtered.filter(g => localClusterFilter.some(lc => g.cluster.includes(lc) || lc.includes(g.cluster)))
+      filtered = filtered.filter(g => localClusterFilter.includes(g.cluster))
     }
     if (selectedGPUType !== 'all') {
       filtered = filtered.filter(g => resolveGPUType(g.gpuType) === selectedGPUType)
@@ -129,7 +129,7 @@ export function useGPUInventoryHistory() {
   }, [isAllClustersSelected, selectedClusters, localClusterFilter, selectedGPUType, selectedNode])
 
   const chartData = useMemo<GPUHistoryDataPoint[]>(() => {
-    if (showDemo || (history || []).length === 0) return generateDemoData()
+    if (showDemo) return generateDemoData()
     const points = (history || []).map(snapshot => {
       const filtered = filterGPUNodes(snapshot.gpuNodes || [])
       const allocated = filtered.reduce((sum, g) => sum + (g.gpuAllocated || 0), 0)
@@ -187,8 +187,19 @@ export function useGPUInventoryHistory() {
     })
   })()
 
+  // Before the first snapshot there is no history yet, but the current nodes are known
+  const currentNodes = (gpuNodes || []).map(n => ({
+    name: n.name, cluster: n.cluster, gpuType: n.gpuType, gpuAllocated: n.gpuAllocated, gpuTotal: n.gpuCount }))
+
+  const sumCurrentNodes = () => {
+    const nodes = filterGPUNodes(currentNodes)
+    const allocated = nodes.reduce((sum, g) => sum + (g.gpuAllocated || 0), 0)
+    const total = nodes.reduce((sum, g) => sum + (g.gpuTotal || 0), 0)
+    return { allocated, total, free: Math.max(total - allocated, 0) }
+  }
+
   const currentTotals = (chartData || []).length === 0
-    ? { allocated: 0, total: 0, free: 0 }
+    ? sumCurrentNodes()
     : { allocated: chartData[chartData.length - 1].allocated, total: chartData[chartData.length - 1].total, free: chartData[chartData.length - 1].free }
 
   const trend = useMemo<'up' | 'down' | 'stable'>(() => {
@@ -267,8 +278,7 @@ export function useGPUInventoryHistory() {
       if (total > 0) { latestSnapshot = s; break }
     }
     if (!latestSnapshot && hist.length > 0) latestSnapshot = hist[hist.length - 1]
-    if (!latestSnapshot) return []
-    return filterGPUNodes(latestSnapshot.gpuNodes || []).map(g => {
+    return filterGPUNodes(latestSnapshot ? latestSnapshot.gpuNodes || [] : currentNodes).map(g => {
       const total = g.gpuTotal || 0
       const allocated = g.gpuAllocated || 0
       return { name: g.name, cluster: g.cluster, gpuType: resolveGPUType(g.gpuType), allocated, total, free: Math.max(total - allocated, 0), utilizationPct: total > 0 ? Math.round((allocated / total) * PERCENT_MULTIPLIER) : 0 }

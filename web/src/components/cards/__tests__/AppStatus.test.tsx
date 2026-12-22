@@ -36,6 +36,7 @@ vi.mock('../../../hooks/useDrillDown', () => ({
 vi.mock('../../../hooks/useGlobalFilters', () => ({
   useGlobalFilters: () => ({
     selectedClusters: [],
+    filterByCluster: <T,>(items: T[]) => items,
     isAllClustersSelected: true,
     customFilter: '',
   }),

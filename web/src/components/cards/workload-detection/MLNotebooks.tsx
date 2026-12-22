@@ -6,6 +6,7 @@ import { CardPaginationFooter, CardControlsRow, CardSearchInput } from '../../..
 import { DEMO_NOTEBOOKS, useDemoData } from './shared'
 import { useCardLoadingState } from '../CardDataContext'
 import { useTranslation } from 'react-i18next'
+import { NoMatchingItems } from '../../../lib/cards/NoMatchingItems'
 
 type Notebook = typeof DEMO_NOTEBOOKS[number]
 type SortByOption = 'name' | 'user' | 'status'
@@ -144,6 +145,7 @@ export function MLNotebooks({ config: _config }: MLNotebooksProps) {
             ))}
           </tbody>
         </table>
+        {items.length === 0 && notebooks.length > 0 && <NoMatchingItems />}
       </div>
 
       {/* Pagination */}

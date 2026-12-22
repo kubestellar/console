@@ -9,4 +9,18 @@ permissions:
 
 jobs:
   label:
+    # Why this guard: the `triage-report` label marks read-only report threads
+    # appended weekly by pr-triage-report.yml (each report's own body says
+    # "Data is read-only; no triage state was changed"). Labeling such a thread
+    # `help wanted` sends GFI-queue contributors to a thread with nothing to
+    # build - on issue #26289 the labeler added `help wanted`/`good first issue`
+    # to the weekly PR Triage SLA Report thread twice on 2026-12-21, each
+    # recurrence costing an outreach cleanup pass. The infra reusable is shared
+    # (kubestellar/infra), so the exclusion lands here, in the console-side
+    # caller: skip when the labeled issue already carries `triage-report`, and
+    # also when the ADDED label itself is `triage-report` (so this workflow's
+    # own creation event never seeds a fresh report thread).
+    if: >-
+      !contains(join(github.event.issue.labels.*.name, ','), 'triage-report') &&
+      github.event.label.name != 'triage-report'
     uses: kubestellar/infra/.github/workflows/reusable-add-help-wanted.yml@220beeeb8dae67e2fd8e89338ada8144609fc6ef # pin to main 2026-08-24

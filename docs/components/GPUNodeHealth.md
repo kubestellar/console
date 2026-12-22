@@ -23,7 +23,7 @@ CronJob defaults (`ProactiveGPUNodeHealthMonitor.constants.ts`): schedule `*/5 *
 ## UI States
 - **No nodes**: "No GPU Nodes Found" / "Connect clusters with GPU nodes to enable health monitoring", plus a "CronJob Setup" button (see Notes).
 - **Summary row**: counts of unhealthy, degraded and healthy nodes, tinted red, yellow and green when non-zero.
-- **Node list**: five nodes per page (`PAGE_SIZE`) with a status badge. Expanding a row shows each health check (`CheckRow`, labels from `CHECK_LABELS`), the issue list, and a "View node details" button that drills down to the node with its first issue. Rows support keyboard navigation within the list.
+- **Node list**: five nodes per page by default (`PAGE_SIZE`, changed with the limit dropdown) with a status badge. Expanding a row shows each health check (`CheckRow`, labels from `CHECK_LABELS`), the issue list, and a "View node details" button that drills down to the node with its first issue. Rows support keyboard navigation within the list.
 - **CronJob panel** (gear button in the controls row): one row per cluster that has GPU nodes, showing installed or not installed, schedule, tier, last result, and latest results. Users with permission can install (namespace, cron schedule, tier 1–4), change the tier, or uninstall after a confirm step; users without it see "No permissions". Tier 4 shows a warning that it creates debug pods on GPU nodes.
 
 ## Logic & Patterns
@@ -35,5 +35,4 @@ CronJob defaults (`ProactiveGPUNodeHealthMonitor.constants.ts`): schedule `*/5 *
 ## Notes (Optional)
 - **"CronJob Setup" in the empty state does nothing visible**: the button toggles `showCronJobPanel`, but the CronJob panel is only rendered in the card's non-empty layout, and that branch returns early. The panel would also list no clusters there, because its clusters come from the (empty) node list.
 - **No global cluster filter**: the component does not read `useGlobalFilters`; only its own cluster filter narrows the list.
-- **Page-size dropdown has no effect**: `CardControlsRow` passes `limit` and `onLimitChange` to `CardControls`, which shows its limit dropdown by default (`showLimit = true`). This card passes `limit: PAGE_SIZE` with a no-op `onLimitChange`, so picking another value keeps five nodes per page.
 - **Tests to read for behavior**: `web/src/components/cards/__tests__/ProactiveGPUNodeHealthMonitor.test.tsx` (render, loading-state reporting, demo and failure modes, background refresh, the CronJob status skeleton).

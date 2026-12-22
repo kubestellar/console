@@ -6,6 +6,7 @@ import { useCardData, commonComparators } from '../../lib/cards/cardHooks'
 import { CardSearchInput, CardControlsRow, CardPaginationFooter } from '../../lib/cards/CardComponents'
 import { useReportCardDataState } from './CardDataContext'
 import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
+import { NoMatchingItems } from '../../lib/cards/NoMatchingItems'
 
 interface OpenCostOverviewProps {
   config?: {
@@ -147,13 +148,6 @@ function OpenCostOverviewInternal({ config: _config }: OpenCostOverviewProps) {
     filters: {
       search: localSearch,
       setSearch: setLocalSearch,
-      localClusterFilter,
-      toggleClusterFilter,
-      clearClusterFilter,
-      availableClusters,
-      showClusterFilter,
-      setShowClusterFilter,
-      clusterFilterRef,
     },
     sorting: {
       sortBy,
@@ -189,32 +183,6 @@ function OpenCostOverviewInternal({ config: _config }: OpenCostOverviewProps) {
       source: 'opencost',
     })
   }, [drillToCost])
-
-  const clusterIndicator = useMemo(() =>
-    localClusterFilter.length > 0
-      ? { selectedCount: localClusterFilter.length, totalCount: (availableClusters || []).length }
-      : undefined,
-    [localClusterFilter, availableClusters]
-  )
-
-  const clusterFilter = useMemo(() => ({
-    availableClusters,
-    selectedClusters: localClusterFilter,
-    onToggle: toggleClusterFilter,
-    onClear: clearClusterFilter,
-    isOpen: showClusterFilter,
-    setIsOpen: setShowClusterFilter,
-    containerRef: clusterFilterRef,
-    minClusters: 1,
-  }), [
-    availableClusters,
-    localClusterFilter,
-    toggleClusterFilter,
-    clearClusterFilter,
-    showClusterFilter,
-    setShowClusterFilter,
-    clusterFilterRef,
-  ])
 
   const onSortChange = useCallback((v: string) => setSortBy(v as SortByOption), [setSortBy])
 
@@ -255,8 +223,6 @@ function OpenCostOverviewInternal({ config: _config }: OpenCostOverviewProps) {
         </div>
         <div className="flex items-center gap-2">
           <CardControlsRow
-            clusterIndicator={clusterIndicator}
-            clusterFilter={clusterFilter}
             cardControls={cardControls}
             className="mb-0!"
           />
@@ -329,6 +295,7 @@ function OpenCostOverviewInternal({ config: _config }: OpenCostOverviewProps) {
       <div ref={containerRef} className="flex-1 overflow-y-auto space-y-2" style={containerStyle}>
         <p className="text-xs text-muted-foreground font-medium mb-2">Cost by Namespace</p>
         <div role="group" aria-label="Namespace costs" className="space-y-2">
+        {filteredCosts.length === 0 && <NoMatchingItems />}
         {filteredCosts.map((ns, idx) => (
           <NamespaceCostRow
             key={ns.namespace}

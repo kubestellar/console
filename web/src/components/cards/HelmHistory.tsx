@@ -163,14 +163,7 @@ export function HelmHistory({ config }: HelmHistoryProps) {
     setItemsPerPage,
     filters: {
       search: localSearch,
-      setSearch: setLocalSearch,
-      localClusterFilter,
-      toggleClusterFilter,
-      clearClusterFilter,
-      availableClusters,
-      showClusterFilter,
-      setShowClusterFilter,
-      clusterFilterRef },
+      setSearch: setLocalSearch },
     sorting: {
       sortBy,
       setSortBy,
@@ -229,18 +222,6 @@ export function HelmHistory({ config }: HelmHistoryProps) {
           )}
         </div>
         <CardControlsRow
-          clusterFilter={{
-            availableClusters,
-            selectedClusters: localClusterFilter,
-            onToggle: toggleClusterFilter,
-            onClear: clearClusterFilter,
-            isOpen: showClusterFilter,
-            setIsOpen: setShowClusterFilter,
-            containerRef: clusterFilterRef,
-            minClusters: 1 }}
-          clusterIndicator={localClusterFilter.length > 0 ? {
-            selectedCount: localClusterFilter.length,
-            totalCount: availableClusters.length } : undefined}
           cardControls={{
             limit: itemsPerPage,
             onLimitChange: setItemsPerPage,

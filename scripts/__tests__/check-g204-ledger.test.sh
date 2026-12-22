@@ -208,6 +208,22 @@ else
   fail "hostile directory name renders escaped" "rc=$RC summary=$SUMMARY"
 fi
 
+# --- sweep is computed once, not once per ledger entry (#26307) ------------
+# The stale check and the total count must reuse one captured site list:
+# piping find_exec_sites into grep -q per entry re-runs the whole find
+# sweep per ledger line (~64 sweeps on the real tree; the mcp sibling
+# fixed the same shape in kubestellar/kubestellar-mcp#1431). A source-shape
+# count of every non-comment invocation keeps the sweep pinned at exactly
+# two (the missing-site loop and the single capture) so the per-entry
+# re-sweep cannot be reintroduced silently, which is how the two sibling
+# copies diverged in the first place.
+SWEEP_CALLS="$(grep -v '^[[:space:]]*#' "$SUT" | grep -v '^find_exec_sites()' | grep -c 'find_exec_sites')"
+if [ "$SWEEP_CALLS" = "2" ]; then
+  pass "find_exec_sites sweep runs exactly twice (missing loop + capture), not per entry"
+else
+  fail "sweep count pinned at 2" "found $SWEEP_CALLS invocation(s) in $SUT"
+fi
+
 echo ""
 echo "check-g204-ledger: ${TESTS_PASSED}/${TESTS_RUN} passed, ${TESTS_FAILED} failed"
 if [ "$TESTS_FAILED" -gt 0 ]; then

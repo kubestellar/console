@@ -20,6 +20,9 @@ import {
 type TabType = 'issues' | 'events' | 'resources'
 type ResourceFilter = 'all' | 'pods' | 'deployments' | 'services' | 'pvcs'
 
+/** Max rows listed per resource section before the "+N more" note. */
+const RESOURCE_ROW_LIMIT = 20
+
 interface Props {
   data: Record<string, unknown>
 }
@@ -259,11 +262,11 @@ export function NamespaceDrillDown({ data }: Props) {
             <div>
               <h4 className="text-sm font-medium text-muted-foreground mb-2">Pods ({filteredPods.length})</h4>
               <div className="space-y-1">
-                {filteredPods.slice(0, 20).map((pod, i) => (
+                {filteredPods.slice(0, RESOURCE_ROW_LIMIT).map((pod, i) => (
                   <PodRow key={i} pod={pod} onClick={() => drillToPod(cluster, namespace, pod.name, { ...pod })} />
                 ))}
-                {filteredPods.length > 20 && (
-                  <div className="text-xs text-muted-foreground p-2">+{filteredPods.length - 20} more pods...</div>
+                {filteredPods.length > RESOURCE_ROW_LIMIT && (
+                  <div className="text-xs text-muted-foreground p-2">+{filteredPods.length - RESOURCE_ROW_LIMIT} more pods...</div>
                 )}
               </div>
             </div>
@@ -274,11 +277,11 @@ export function NamespaceDrillDown({ data }: Props) {
             <div>
               <h4 className="text-sm font-medium text-muted-foreground mb-2">Deployments ({filteredDeployments.length})</h4>
               <div className="space-y-1">
-                {filteredDeployments.slice(0, 20).map((dep, i) => (
+                {filteredDeployments.slice(0, RESOURCE_ROW_LIMIT).map((dep, i) => (
                   <DeploymentRow key={i} deployment={dep} onClick={() => drillToDeployment(cluster, namespace, dep.name, { ...dep })} />
                 ))}
-                {filteredDeployments.length > 20 && (
-                  <div className="text-xs text-muted-foreground p-2">+{filteredDeployments.length - 20} more deployments...</div>
+                {filteredDeployments.length > RESOURCE_ROW_LIMIT && (
+                  <div className="text-xs text-muted-foreground p-2">+{filteredDeployments.length - RESOURCE_ROW_LIMIT} more deployments...</div>
                 )}
               </div>
             </div>
@@ -289,11 +292,11 @@ export function NamespaceDrillDown({ data }: Props) {
             <div>
               <h4 className="text-sm font-medium text-muted-foreground mb-2">Services ({filteredServices.length})</h4>
               <div className="space-y-1">
-                {filteredServices.slice(0, 20).map((svc, i) => (
+                {filteredServices.slice(0, RESOURCE_ROW_LIMIT).map((svc, i) => (
                   <ServiceRow key={i} service={svc} />
                 ))}
-                {filteredServices.length > 20 && (
-                  <div className="text-xs text-muted-foreground p-2">+{filteredServices.length - 20} more services...</div>
+                {filteredServices.length > RESOURCE_ROW_LIMIT && (
+                  <div className="text-xs text-muted-foreground p-2">+{filteredServices.length - RESOURCE_ROW_LIMIT} more services...</div>
                 )}
               </div>
             </div>
@@ -304,11 +307,11 @@ export function NamespaceDrillDown({ data }: Props) {
             <div>
               <h4 className="text-sm font-medium text-muted-foreground mb-2">PVCs ({filteredPVCs.length})</h4>
               <div className="space-y-1">
-                {filteredPVCs.slice(0, 20).map((pvc, i) => (
+                {filteredPVCs.slice(0, RESOURCE_ROW_LIMIT).map((pvc, i) => (
                   <PVCRow key={i} pvc={pvc} />
                 ))}
-                {filteredPVCs.length > 20 && (
-                  <div className="text-xs text-muted-foreground p-2">+{filteredPVCs.length - 20} more PVCs...</div>
+                {filteredPVCs.length > RESOURCE_ROW_LIMIT && (
+                  <div className="text-xs text-muted-foreground p-2">+{filteredPVCs.length - RESOURCE_ROW_LIMIT} more PVCs...</div>
                 )}
               </div>
             </div>

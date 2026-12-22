@@ -27,6 +27,11 @@
  *   6. A malformed locale JSON fails the run naming the file.
  *   7. Usage errors (unknown argument) exit 2.
  *   8. The real repo runs and reports the eight-locale group.
+ *   9. #26145: --json emits one parseable object per locale with the
+ *      authenticity split (present, missing, extra, identical,
+ *      translated), stdout stays a single JSON document under
+ *      --check and --verbose, and --json is mutually exclusive with
+ *      --markdown.
  *
  * Runner: node:test, run from the repo root with
  *   node --test scripts/__tests__/check-locale-coverage.test.mjs
@@ -560,4 +565,104 @@ test('the real repo reports the eight-locale identical group', () => {
   // The ratchet verdict lands green on the real tree (the constants
   // are seeded at the measured counts).
   assert.match(out, /OK - every locale group is at or above the floor \(present >= \d+\) and at or below its value ratchet/)
+})
+
+// ── 9. --json (#26145) ───────────────────────────────────────────────────────
+
+test('#26145: --json emits a parseable object per locale with the authenticity split', () => {
+  const dir = sandbox()
+  try {
+    makeTree(dir)
+    // One real translation (logout), one English placeholder (save),
+    // one missing key (nav.home): present 2, identical 1, translated 1.
+    mkdirSync(join(dir, 'web/src/locales/de'), { recursive: true })
+    writeFileSync(
+      join(dir, 'web/src/locales/de/common.json'),
+      JSON.stringify({ actions: { logout: 'Abmelden', save: 'Save' } })
+    )
+    const r = run(dir, ['--json'])
+    assert.equal(r.code, 0)
+    const payload = JSON.parse(r.out)
+    assert.equal(payload.referenceLocale, 'en')
+    assert.equal(payload.referenceKeys, 3)
+    assert.ok(Array.isArray(payload.locales))
+    assert.equal(payload.locales.length, 1)
+    const de = payload.locales[0]
+    assert.equal(de.locale, 'de')
+    assert.equal(de.present, 2)
+    assert.equal(de.missing, 1)
+    assert.equal(de.identical, 1)
+    assert.equal(de.translated, 1)
+    // present = identical + translated (the authenticity split).
+    assert.equal(de.present, de.identical + de.translated)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('#26145: --json stdout stays a single JSON document under --check and --verbose', () => {
+  const dir = sandbox()
+  try {
+    makeTree(dir)
+    mkdirSync(join(dir, 'web/src/locales/de'), { recursive: true })
+    writeFileSync(
+      join(dir, 'web/src/locales/de/common.json'),
+      JSON.stringify({ actions: { logout: 'Abmelden', save: 'Save' }, nav: { home: 'Home' } })
+    )
+    // The real floor (5260) dwarfs the synthetic tree, so run --check
+    // with the floor re-pointed at the tree's scale (the runWithFloor
+    // pattern) — this arm tests stdout purity, not floor verdicts.
+    // The helper merges stderr into `out` like every helper here, so
+    // capture stdout directly: the OK verdict goes to stderr in
+    // --json mode, and the whole STDOUT must parse as one document.
+    mkdirSync(join(dir, 'scripts'), { recursive: true })
+    const patched = readFileSync(SCRIPT_PATH, 'utf8').replace(
+      /const LOCALE_COVERAGE_FLOOR = \d+/,
+      'const LOCALE_COVERAGE_FLOOR = 3'
+    )
+    writeFileSync(join(dir, 'scripts/check-locale-coverage.mjs'), patched)
+    const res = spawnSync('node', [join(dir, 'scripts/check-locale-coverage.mjs'), '--json', '--check', '--verbose'], {
+      encoding: 'utf8',
+      cwd: dir,
+    })
+    assert.equal(res.status, 0, `expected exit 0, got ${res.status}; output: ${res.stdout}${res.stderr}`)
+    // The whole stdout must parse: the OK verdict and the verbose
+    // missing-key listing belong to the human surface and must not
+    // leak into the machine surface.
+    const payload = JSON.parse(res.stdout)
+    assert.equal(payload.locales.length, 1)
+    assert.equal(payload.locales[0].missing, 0)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('#26145: --json with --markdown exits 2 (mutually exclusive output formats)', () => {
+  const dir = sandbox()
+  try {
+    makeTree(dir)
+    const r = run(dir, ['--json', '--markdown'])
+    assert.equal(r.code, 2)
+    assert.match(r.out, /mutually exclusive output formats/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('#26145: the real repo emits eight locale objects whose split adds up', () => {
+  const res = spawnSync('node', [SCRIPT_PATH, '--json'], { encoding: 'utf8', cwd: REPO_ROOT })
+  assert.equal(res.status, 0)
+  const payload = JSON.parse(res.stdout)
+  assert.equal(payload.referenceLocale, 'en')
+  assert.ok(payload.referenceKeys > 0)
+  assert.equal(payload.locales.length, 8)
+  for (const l of payload.locales) {
+    // The authenticity split holds on the real tree: every present
+    // key is either byte-identical to English (placeholder) or a
+    // real translation. The exact counts move as translations land;
+    // the invariant does not.
+    assert.equal(l.present, l.identical + l.translated, `locale ${l.locale}: present must equal identical + translated`)
+    assert.ok(l.present > 0)
+    assert.ok(l.translated >= 0)
+  }
 })

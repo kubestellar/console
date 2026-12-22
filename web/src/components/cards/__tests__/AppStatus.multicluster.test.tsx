@@ -63,6 +63,7 @@ describe('AppStatus - Multi-cluster guards (#16050)', () => {
 
     mockUseGlobalFilters.mockReturnValue({
       selectedClusters: [],
+      filterByCluster: <T,>(items: T[]) => items,
       isAllClustersSelected: true,
       customFilter: '',
     })

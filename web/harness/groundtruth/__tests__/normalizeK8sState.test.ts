@@ -21,6 +21,7 @@ describe('normalizeK8sState', () => {
       pods: { total: 0, running: 0, pending: 0, failed: 0, crashLoopBackOff: 0 },
       namespaces: { total: 0, createdByHarness: [] },
       deployments: { total: 0, available: 0, unavailable: 0 },
+      services: { total: 0 },
     })
   })
 
@@ -94,5 +95,23 @@ describe('normalizeK8sState', () => {
     const nodes = [{ status: undefined }, {}] as Array<Record<string, unknown>>
     const result = normalizeK8sState({ ...baseInput, nodes })
     expect(result.nodes).toEqual({ total: 2, ready: 0, notReady: 2 })
+  })
+
+  // #26316: the services core route's groundtruth. The collector lists
+  // core services across reachable contexts; the total is what the live
+  // canary's services-total stat must hydrate to.
+  it('counts services across the reachable contexts', () => {
+    const services = [
+      { metadata: { name: 'kubernetes', namespace: 'default' } },
+      { metadata: { name: 'kube-dns', namespace: 'kube-system' } },
+      { metadata: { name: 'a-second-service', namespace: 'default' } },
+    ]
+    const result = normalizeK8sState({ ...baseInput, services })
+    expect(result.services).toEqual({ total: 3 })
+  })
+
+  it('defaults services to zero when the listing is absent (#26316: the input stays optional)', () => {
+    const result = normalizeK8sState(baseInput)
+    expect(result.services).toEqual({ total: 0 })
   })
 })

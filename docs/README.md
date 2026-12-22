@@ -32,11 +32,14 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/BenchmarkHero.md](components/BenchmarkHero.md) | Component reference for the Latest Benchmark (llm-d Benchmarks) dashboard card. |
 | [components/ClusterHealth.md](components/ClusterHealth.md) | Component reference for the Cluster Health dashboard card. |
 | [components/ComplianceScore.md](components/ComplianceScore.md) | Component reference for the Compliance Score dashboard card (compliance surface). |
+| [components/CronJobStatus.md](components/CronJobStatus.md) | Component reference for the CronJob Status dashboard card (Workloads suite, config-driven via UnifiedCard). |
+| [components/DaemonSetStatus.md](components/DaemonSetStatus.md) | Component reference for the DaemonSet Status dashboard card (Workloads suite, config-driven via UnifiedCard). |
 | [components/DeploymentIssues.md](components/DeploymentIssues.md) | Component reference for the Deployment Issues dashboard card (Deployments suite). |
 | [components/DeploymentStatus.md](components/DeploymentStatus.md) | Component reference for the Deployment Status dashboard card (Deployments suite). |
 | [components/DeploymentProgress.md](components/DeploymentProgress.md) | Component reference for the Deployment Progress dashboard card (Deployments suite). |
 | [components/DrasiReactiveGraph.md](components/DrasiReactiveGraph.md) | Component reference for the Drasi Reactive Graph (Drasi suite) dashboard card. |
 | [components/EPPRouting.md](components/EPPRouting.md) | Component reference for the EPP Routing card. |
+| [components/EventsTimeline.md](components/EventsTimeline.md) | Component reference for the Events Timeline (Events suite) dashboard card, hybrid config-plus-bespoke with a ghost data hook. |
 | [components/FluxStatus.md](components/FluxStatus.md) | Component reference for the Flux Status (Flux CD GitOps suite) dashboard card. |
 | [components/GITHUB_ACTIVITY_CARD.md](components/GITHUB_ACTIVITY_CARD.md) | Design and implementation notes for the GitHub Activity card. |
 | [components/GPUInventory.md](components/GPUInventory.md) | Component reference for the GPU Inventory (GPU Reservations suite) dashboard card. |
@@ -48,8 +51,12 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/GPUUsageTrend.md](components/GPUUsageTrend.md) | Component reference for the GPU Usage Trend (GPU Reservations suite) dashboard card. |
 | [components/GPUUtilization.md](components/GPUUtilization.md) | Component reference for the GPU Utilization (GPU Reservations suite) dashboard card. |
 | [components/GPUWorkloads.md](components/GPUWorkloads.md) | Component reference for the GPU Workloads (GPU Reservations suite) dashboard card. |
+| [components/GatewayStatus.md](components/GatewayStatus.md) | Component reference for the Gateway Status (Services suite, demo-first bespoke card) dashboard card. |
+| [components/HPAStatus.md](components/HPAStatus.md) | Component reference for the HPA Status dashboard card (Deployments suite, config-driven via UnifiedCard). |
 | [components/HardwareHealth.md](components/HardwareHealth.md) | Component reference for the Hardware Health dashboard card. |
 | [components/HardwareLeaderboard.md](components/HardwareLeaderboard.md) | Component reference for the Hardware Leaderboard (llm-d Benchmarks) dashboard card. |
+| [components/IngressStatus.md](components/IngressStatus.md) | Component reference for the Ingress Status (Services suite, config-driven via UnifiedCard) dashboard card. |
+| [components/JobStatus.md](components/JobStatus.md) | Component reference for the Job Status (Workloads suite) dashboard card. |
 | [components/KVCacheMonitor.md](components/KVCacheMonitor.md) | Component reference for the KV Cache Monitor (llm-d) dashboard card. |
 | [components/LatencyBreakdown.md](components/LatencyBreakdown.md) | Component reference for the Latency Breakdown (llm-d Benchmarks) dashboard card. |
 | [components/NightlyE2EStatus.md](components/NightlyE2EStatus.md) | Component reference for the Nightly E2E Status (llm-d Benchmarks) dashboard card. |
@@ -59,16 +66,20 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/PerformanceTimeline.md](components/PerformanceTimeline.md) | Component reference for the Performance Timeline (llm-d Benchmarks) dashboard card. |
 | [components/PodHealthTrend.md](components/PodHealthTrend.md) | Component reference for the Pod Health Trend dashboard card (self-accumulating stacked area chart). |
 | [components/PodIssues.md](components/PodIssues.md) | Component reference for the Pod Issues dashboard card, including filters, status indicators and pod drill-down. |
+| [components/RecentEvents.md](components/RecentEvents.md) | Component reference for the Recent Events (Events suite) dashboard card, hybrid config-plus-bespoke with two one-hour cutoffs. |
 | [components/ReplicaSetStatus.md](components/ReplicaSetStatus.md) | Component reference for the ReplicaSet Status dashboard card (Deployments suite, config-driven via UnifiedCard). |
+| [components/StatefulSetStatus.md](components/StatefulSetStatus.md) | Component reference for the StatefulSet Status dashboard card (Workloads suite, config-driven via UnifiedCard). |
 | [components/ResourceCapacity.md](components/ResourceCapacity.md) | Component reference for the Resource Capacity (Nodes suite) dashboard card. |
 | [components/ResourceUtilization.md](components/ResourceUtilization.md) | Component reference for the Resource Utilization (llm-d Benchmarks) dashboard card. |
 | [components/ResourceUsage.md](components/ResourceUsage.md) | Component reference for the Resource Usage (Resource Allocation) dashboard card. |
+| [components/ServiceStatus.md](components/ServiceStatus.md) | Component reference for the Service Status (Services suite, lead card) dashboard card, hybrid config-plus-bespoke with centralized derived health and hard-TTL freshness. |
 | [components/TEMPLATE.md](components/TEMPLATE.md) | Template for writing new component documentation pages. |
 | [components/ThroughputComparison.md](components/ThroughputComparison.md) | Component reference for the Throughput Comparison (llm-d Benchmarks) dashboard card. |
 | [components/TopPods.md](components/TopPods.md) | Component reference for the Top Pods (Nodes suite) dashboard card. |
 | [components/UpgradeStatus.md](components/UpgradeStatus.md) | Component reference for the Cluster Upgrade Status (Nodes suite) dashboard card. |
 | [components/WorkloadDeployment.md](components/WorkloadDeployment.md) | Component reference for importing, deploying and scaling workloads across clusters. |
 | [components/WarningEvents.md](components/WarningEvents.md) | Component reference for filtering, sorting and diagnosing Kubernetes warning events. |
+| [components/WorkloadDeployment.md](components/WorkloadDeployment.md) | Component reference for the Workload Deployment dashboard card (Deployments suite, bespoke interactive component). |
 | [components/component-criteria.md](components/component-criteria.md) | Defines the criteria and review checklist for dashboard components. |
 | [change-classification.md](change-classification.md) | Defines risk tiers for console changes to guide autonomous agent operations and governance boundaries. |
 | [CENTRALIZATION_GUIDE.md](CENTRALIZATION_GUIDE.md) | Patterns for using centralized utilities instead of repeating common code patterns. |
@@ -81,7 +92,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [plans/CNCF-INCUBATION-READINESS.md](plans/CNCF-INCUBATION-READINESS.md) | Criterion-by-criterion checklist of CNCF Incubating requirements with current status and trackers. |
 | [plans/CNCF-GTR-DRAFT.md](plans/CNCF-GTR-DRAFT.md) | First-pass draft of the CNCF General Technical Review questionnaire (Day 0 + Day 1, incubation level), answered from citable project documents with gaps recorded honestly; the owner's review-then-request input. |
 | [plans/V04-MILESTONE-SCOPE.md](plans/V04-MILESTONE-SCOPE.md) | Closed-out v0.4 milestone scope and close-out notes; read before reusing its tier table. |
-| [plans/planjan21.md](plans/planjan21.md) | Plan for console filtering and data-consistency improvements from January 2026. |
+| [plans/planjan21.md](plans/planjan21.md) | Closed-out January 2026 filtering and data-consistency plan; five of seven items verified shipped, the two partial items re-scoped to their own tracker. |
 | [qa/AI-UX-ISSUE-AGENT-BRIEF.md](qa/AI-UX-ISSUE-AGENT-BRIEF.md) | Operating brief for the agent that turns Playwright UX findings into issues. |
 | [qa/CONSOLE_TESTING_REPORT.md](qa/CONSOLE_TESTING_REPORT.md) | UI testing and consistency audit report for the console. |
 | [qa/EFFICIENCY_IMPROVEMENTS.md](qa/EFFICIENCY_IMPROVEMENTS.md) | Summary of React efficiency changes made in response to Auto-QA findings. |
@@ -114,16 +125,19 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [runbooks/build-deploy-metadata-retry.md](runbooks/build-deploy-metadata-retry.md) | Runbook for the Build and Deploy KC `Extract metadata` step failing with a bare `Server Error` (GitHub API 5xx inside `docker/metadata-action`) on one matrix leg: why the retry ladder exists, and when a red metadata step is a real outage rather than a transient (#25659). |
 | [runbooks/bot-roundtrip-failures.md](runbooks/bot-roundtrip-failures.md) | Runbook for diagnosing `kubestellar-console-bot` roundtrip failures. |
 | [runbooks/changelog-fragment-fold.md](runbooks/changelog-fragment-fold.md) | Runbook for triaging the daily scheduled changelog fragment fold (`changelog-fragment-fold.yml`): the three failure classes (fold-step malformed fragment, publish-step PR failure, green run leaving fragments unconsumed), their discriminating reads, and the manual `--check` fallback. |
+| [runbooks/adoption-metrics-refresh.md](runbooks/adoption-metrics-refresh.md) | Runbook for triaging the weekly adoption-metrics refresh (`adoption-metrics-ga4.yml`, the CNCF incubation evidence in `docs/ADOPTION-METRICS.md`): the collector-step failure (measured-or-nothing contract; the #25980 GA4 dimension-registration gap that is not a failure), the publish-step PR failure, and the silent green-run-unmerged-PR class `scripts/adoption_refresh_staleness.sh check` detects (issue #26170). |
 | [runbooks/coverage-suite-failure-routing.md](runbooks/coverage-suite-failure-routing.md) | Runbook for the Coverage Suite failure-report routing (resolved): a red run reports onto the workflow's own open report naming the same failing test file, else files a fresh issue (#25641). |
 | [runbooks/codeql-scheduled-scan-alert-gap.md](runbooks/codeql-scheduled-scan-alert-gap.md) | Runbook for detecting a silently-failing nightly CodeQL Security Analysis scheduled scan — no alert on scheduled failure. |
 | [runbooks/console-live-promote-no-alert.md](runbooks/console-live-promote-no-alert.md) | Runbook for the Console Live Promote canary: red runs have a dedicated `workflow_run` failure issue and rollback on all four failure classes (#23336 fixed), while the live semantic gate is advisory since #24963 (green run, own deduplicated tracking issue, rollback still fires). |
 | [runbooks/dast-scan-pipeline-failure.md](runbooks/dast-scan-pipeline-failure.md) | Runbook for detecting/triaging a silently-failing nightly DAST (ZAP/Nuclei) scan. |
 | [runbooks/deploy-checksum-no-alert.md](runbooks/deploy-checksum-no-alert.md) | Runbook for the `deploy.sh.sha256` checksum update job (resolved): how the self-contained failure alert works and what to check if it regresses. |
 | [runbooks/ga4-regression-no-alert.md](runbooks/ga4-regression-no-alert.md) | Runbook for the GA4 Error Rate Regression / Mobile Traffic Monitor workflows (resolved): how the `workflow-failure-issue.yml` catch-all alert works and what to check if it regresses. |
+| [runbooks/implement-fix-quota-429.md](runbooks/implement-fix-quota-429.md) | Runbook for the label-triggered implement-fix workflow failing its agent job on Copilot `429 quota exceeded` (the 2026-12-19 five-run burst): the buried-signal shape, why no detector can see the class, and the between-runs manual check. |
 | [runbooks/incident-response-automation-missing.md](runbooks/incident-response-automation-missing.md) | Runbook for `docs/INCIDENT-RESPONSE.md`'s automated detection (`main-broken.yml`, on-call schedule, optional Slack): how to verify it fires and what to do when it does not. |
 | [runbooks/llmd-guide-e2e-silent-failure.md](runbooks/llmd-guide-e2e-silent-failure.md) | Runbook for detecting/triaging masked guide failures in the nightly llm-d Guide E2E workflow. |
 | [runbooks/mc-kind-e2e-download-retry.md](runbooks/mc-kind-e2e-download-retry.md) | Runbook for the Mission Control Kind E2E `kind`/`kubectl` download steps failing with curl exit 35 (dropped TLS connection): why the retry loops exist and when a red download is a real outage. |
 | [runbooks/mttr-badge-no-alert.md](runbooks/mttr-badge-no-alert.md) | Runbook for detecting a silently-failing (or silently-skipped) hourly MTTR Badge workflow — no alert on scheduled failure. |
+| [runbooks/nightly-results-tracking.md](runbooks/nightly-results-tracking.md) | Runbook for the nightly test suite's runs-but-drops-results class: `test-results/.gitignore` ignoring the dated JSONs the commit step adds (190 days on 2026-06-12 data, #26152), plus the publish half the fix exposed - the push rejected by protected main (GH006, #26208) and, one fix later, the PR-publish path's create-arm abort: `gh pr create` without `--head` on a runner sitting on local `main`, swallowed by the warning fallback (#26285, fixed the same day by the workflows lane: `checkout -b` the dated branch, push by name, pass `--head`, drop the `[skip ci]` trailer, and let a failed create redden the run). The frozen-baseline symptoms, the freshness probe, and why the missing days cannot be backfilled. |
 | [runbooks/nil-safety-pr-check-exit-128.md](runbooks/nil-safety-pr-check-exit-128.md) | Runbook for the Nil Safety `pr-check` job dying with exit 128 before nilaway runs on PRs over GitHub's 20,000-line diff cap (HTTP 406 swallowed, git fallback without `origin/main`): the log signature, the two reads, and the by-hand nilaway fallback (#25999). |
 | [runbooks/pr-target-startup-failure.md](runbooks/pr-target-startup-failure.md) | Runbook for the `pull_request_target` `startup_failure` incident class (runs created with zero jobs, 404 logs): why `workflow_run` cannot see it, the only viable detector, and the dark hold-label guard audit. |
 | [runbooks/scheduled-workflow-alert-gap-remaining.md](runbooks/scheduled-workflow-alert-gap-remaining.md) | Runbook for detecting silent failures in the 12 remaining scheduled workflows with no failure alert (perf gates, UX/e2e canaries, hygiene jobs). |

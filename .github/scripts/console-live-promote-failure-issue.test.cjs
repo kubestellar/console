@@ -384,6 +384,50 @@ test('classifies the deployer RBAC escalation pre-flight failure from log text a
   ].join('\n')), 'deployment-rollout')
 })
 
+// The pre-flight's per-rule sweep shape (#26172): PR #26150 replaced the
+// single can-i patch predicate with a sweep over every rendered ClusterRole
+// rule, so while #26085's owner grant is pending the sweep fails fast with
+// "holds the patch verb ... but NOT every rule the chart's ClusterRole
+// grants". That wording matches neither the original pre-flight phrase nor
+// the "upgrade failed" symptom arm, so without this arm it fell through to
+// the canary-setup fallback and filed a new tracker instead of appending
+// to the deployment-rollout history (the #26110 split-history class).
+test('classifies the per-rule sweep pre-flight failure from log text alone', () => {
+  assert.equal(classify({}, [
+    '2026-12-20T12:24:00.0000000Z ##[error]Deploy kubeconfig identity (system:serviceaccount:kubestellar-console-live:console-live-deployer) holds the patch verb on clusterrole.rbac.authorization.k8s.io/kc-live-kubestellar-console but NOT every rule the chart\'s ClusterRole grants; the RBAC escalation guard will refuse the upgrade (run 50486883293 shape, #26147). Missing permissions:',
+    '2026-12-20T12:24:00.0000000Z get limitranges.core',
+    '2026-12-20T12:24:00.0500000Z Grant the deployer SA every permission the chart ClusterRole grants on the live cluster (issue #26085 Option A).',
+    '2026-12-20T12:24:00.1000000Z ##[error]Process completed with exit code 1.',
+  ].join('\n')), 'deployment-rollout')
+})
+
+// The sweep's ::error:: line names "Deploy kubeconfig identity", which the
+// excerpt's sensitive-word filter (KUBECONFIG) drops, so the cause must be
+// pinned in through the guidance line the sweep prints after the missing
+// set ("Grant the deployer SA every permission ..."), which survives the
+// filter and carries the fix pointer. The browser-matrix line at the top
+// matters: without the pinned cause arm, the primary patterns match it and
+// the excerpt for this job shows only its window, losing the sweep lines
+// entirely (the fallback never runs once primary matched).
+test('log excerpt carries the per-rule sweep cause through the grant line', () => {
+  const lines = [
+    '2026-12-20T12:20:00.0000000Z browser matrix data {"first": "value"}',
+  ]
+  for (let index = 0; index < 30; index += 1) {
+    lines.push(`2026-12-20T12:23:00.0000000Z earlier step output line ${index}`)
+  }
+  lines.push('2026-12-20T12:24:00.0000000Z ##[error]Deploy kubeconfig identity (system:serviceaccount:kubestellar-console-live:console-live-deployer) holds the patch verb on clusterrole.rbac.authorization.k8s.io/kc-live-kubestellar-console but NOT every rule the chart\'s ClusterRole grants; the RBAC escalation guard will refuse the upgrade (run 50486883293 shape, #26147). Missing permissions:')
+  lines.push('2026-12-20T12:24:00.0000000Z get limitranges.core')
+  lines.push('2026-12-20T12:24:00.0500000Z Grant the deployer SA every permission the chart ClusterRole grants on the live cluster (issue #26085 Option A).')
+  lines.push('2026-12-20T12:24:00.1000000Z ##[error]Process completed with exit code 1.')
+  const excerpt = _test.logExcerpt([{ job: 'Deploy Console Live Then Test', text: lines.join('\n') }])
+  assert.ok(
+    excerpt.includes('Grant the deployer SA every permission the chart ClusterRole grants'),
+    'the excerpt must carry the sweep cause line (the guidance line), not only the browser-matrix window'
+  )
+  assert.ok(excerpt.includes('get limitranges.core'), 'the excerpt must carry the missing-permissions set')
+})
+
 test('does not let the escalation pre-flight arm fire for private-canary-only logs', () => {
   // A log that mentions the escalation phrase nowhere must keep classifying
   // by its own content: a private canary crash loop stays canary-setup even

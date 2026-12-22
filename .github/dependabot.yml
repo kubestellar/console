@@ -4,6 +4,8 @@ updates:
   cooldown:
     default-days: 7
   directory: /
+  ignore:
+  - dependency-name: "go.opentelemetry.io/otel/trace" # The go.mod replace block (issue #22339, extended by #23910) pins the otel family's other four members to 1.47.0, but trace has no replace entry, so the weekly update job proposes trace 1.48.0 - whose auto.go imports semconv/v1.45.0, a package only otel core 1.48.0 provides while the replace holds core at 1.47.0 (issue #26273: every go_modules update run since 2026-12-14 fails dependency_file_not_resolvable). A trace-only bump can never resolve. Drop this ignore when the replace block moves the whole family past 1.47.0 (all five requires plus the four replaces in one PR), then let dependabot propose the family bump.
   labels:
   - dependencies
   - go
@@ -90,6 +92,29 @@ updates:
   cooldown:
     default-days: 7
   directory: /.github
+  ignore:
+  - dependency-name: "wcmatch" # Transitive of semgrep; every release through 1.190.0 declares wcmatch~=8.3, so a bump above 8.x makes requirements-nightly.txt unresolvable under --require-hashes (issue #26175, guard from #26155). GHSA-53pm-wgxf-c6qf fixes only in 11.2. Drop this ignore when a semgrep release admits wcmatch 11.2+, then regenerate requirements-nightly.txt from that semgrep.
+  - dependency-name: "mcp" # Pinned exactly by semgrep 1.186.0 (mcp==1.29.0); a one-package bump makes requirements-nightly.txt unresolvable while passing the tool-pin suite green (issue #26205, the 2026-12-20 four-bump break). Drop when a semgrep regeneration moves this pin; regenerate together.
+  - dependency-name: "wrapt" # Constrained by opentelemetry-instrumentation 0.58b0 (wrapt<2.0.0,>=1.0.0) in the otel family semgrep 1.186.0 pins; a bump to 2.x makes the file unresolvable (issue #26205). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "opentelemetry-semantic-conventions" # Exact-pinned by the otel 1.37.0/0.58b0 family semgrep 1.186.0 requires (opentelemetry-sdk 1.37.0 declares ==0.58b0); a one-package bump breaks resolution (issue #26205). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "opentelemetry-instrumentation-requests" # Exact-pinned by the same otel family (its 0.58b0 siblings declare ==0.58b0); a one-package bump breaks resolution (issue #26205). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "exceptiongroup" # Range-constrained by semgrep (exceptiongroup~=1.2.0 through 1.190.0); a bump to 1.3.x can never resolve under --require-hashes (issue #26211, PR #26191 the guard caught). Drop when a semgrep regeneration admits 1.3.x; regenerate together.
+  - dependency-name: "opentelemetry-exporter-otlp-proto-http" # Family-pinned to 1.37.* by the otel set semgrep 1.186.0 requires (opentelemetry-sdk 1.37.0 / instrumentation 0.58b0 pin each other); a bump outside 1.37.x breaks resolution (issue #26211, PR #26212). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "opentelemetry-proto" # Family-pinned to 1.37.* by the same otel set; a bump outside 1.37.x breaks resolution (issue #26211, PR #26213). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "opentelemetry-instrumentation-threading" # Exact-pinned by the otel 0.58b0 instrumentation family (opentelemetry-instrumentation 0.58b0 and its siblings declare ==0.58b0); a bump to 0.67b1 breaks resolution under --require-hashes (issue #26240, PR #26231). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "opentelemetry-api" # Family-pinned to 1.37.* by the otel set semgrep 1.186.0 requires (opentelemetry-sdk 1.37.0 / instrumentation 0.58b0 pin each other); a bump to 1.46.1 breaks resolution (issue #26240, PR #26233). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "boltons" # Range-constrained by semgrep (boltons~=21.0 through 1.190.0); a bump to 26.2.0 can never resolve under --require-hashes (issue #26240, PR #26234). Drop when a semgrep regeneration admits 26.x; regenerate together.
+  - dependency-name: "click" # Range-constrained by semgrep (click~=8.4 through 1.190.0); a bump to 8.5.1 can never resolve under --require-hashes (issue #26240, PR #26235). Drop when a semgrep regeneration admits 8.5.x; regenerate together.
+  - dependency-name: "opentelemetry-exporter-otlp-proto-common" # Family-pinned to 1.37.* by the same otel set; a bump to 1.46.1 breaks resolution (issue #26240, PR #26236). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "peewee" # Range-constrained by semgrep (peewee~=3.19 through 1.190.0); a bump to 4.5.3 can never resolve under --require-hashes (issue #26240, PR #26258, the third wave: opened 16:59Z one minute after #26250's second-wave ignores merged). Drop when a semgrep regeneration admits 4.x; regenerate together.
+  - dependency-name: "tomli" # Range-constrained by semgrep (tomli~=2.4 through 1.190.0); a bump to 2.5.0 can never resolve under --require-hashes (issue #26240, PR #26259, the third wave). Drop when a semgrep regeneration admits 2.5.x; regenerate together.
+  - dependency-name: "opentelemetry-util-http" # Exact-pinned by the otel 0.58b0 instrumentation family (its siblings declare ==0.58b0); a bump to 0.67b1 breaks resolution under --require-hashes (issue #26240, PR #26260, the third wave). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "opentelemetry-instrumentation" # Exact-pinned by the otel 0.58b0 family (opentelemetry-instrumentation-requests==0.58b0 declares opentelemetry-instrumentation==0.58b0, and it pins wrapt<2.0.0); a bump to 0.67b1 breaks resolution (issue #26240, PR #26261, the third wave). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "opentelemetry-sdk" # Family-pinned to 1.37.* by the otel set (its 1.37.0 declares opentelemetry-semantic-conventions==0.58b0, pinning the instrumentation set); a bump to 1.46.1 breaks resolution (issue #26240, PR #26262, the third wave). Drop when a semgrep regeneration moves the family.
+  - dependency-name: "opentelemetry-exporter-otlp-common" # Exact-pinned by opentelemetry-exporter-otlp-proto-http 1.45.3 (declares ==0.66b3) in the semgrep 1.189.0 set; a one-package bump breaks resolution (the regeneration wave). Drop when a semgrep regeneration moves the family; regenerate together.
+  - dependency-name: "opentelemetry-exporter-http-transport" # Exact-pinned by opentelemetry-exporter-otlp-proto-http 1.45.3 (declares ==0.66b3) in the semgrep 1.189.0 set; a one-package bump breaks resolution (the regeneration wave). Drop when a semgrep regeneration moves the family; regenerate together.
+  - dependency-name: "opentelemetry-instrumentation-logging" # Exact-pinned by the otel 0.66b3 family at the semgrep 1.189.0 regeneration (semgrep requires ~=0.66b2, and the family siblings pin each other ==); a one-package bump breaks resolution (the regeneration wave). Drop when a semgrep regeneration moves the family; regenerate together.
+  - dependency-name: "jsonschema" # Range-constrained by semgrep (jsonschema~=4.25.1 in 1.189.0); a bump to 4.26.0 can never resolve under --require-hashes (the fourth wave, PR #26266, arrived 17:50Z 2026-12-20). Drop when a semgrep regeneration admits 4.26+; regenerate together.
   labels:
   - dependencies
   - python

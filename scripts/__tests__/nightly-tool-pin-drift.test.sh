@@ -75,6 +75,35 @@
 #      drift from the values recorded here, the suite fails - the
 #      fallback version is what actually scans the tree today, so an
 #      unrecorded bump is an unreviewed scanner change.
+#  11. requirements-nightly.txt pins every package semgrep's published
+#      metadata requires by name (frozen direct-deps list), so a
+#      regeneration that drops a dep - or a semgrep bump whose new deps
+#      are never pinned - fails here instead of in the nightly (issue
+#      #26155: eight semgrep deps were simply absent for months).
+#  12. The pins semgrep constrains by range sit inside semgrep's own
+#      declared ranges (frozen constraint table for the seven packages
+#      whose one-at-a-time dependabot bumps broke the set: boltons,
+#      click, exceptiongroup, jsonschema, peewee, tomli, wcmatch), so
+#      the next single-package bump outside the range fails its PR
+#      (issue #26155: all seven had drifted out of range).
+#  13. Every pin line is name==version with at least one 64-hex
+#      --hash sha256, and the pin count stays at or above the floor
+#      recorded here (issue #26155: the file silently lost coherence
+#      while keeping its shape).
+#  14. The dependabot config ignores wcmatch while semgrep's metadata
+#      pins it to ~=8.3 (issue #26175: the GHSA-driven bump can never
+#      resolve, so the PR re-arrives weekly and fails section 12).
+#  15. The exact-pinned and family-constrained pins sit inside their
+#      pinned set (issue #26205: semgrep 1.186.0 pins mcp==1.29.0
+#      exactly, the otel 1.37.0/0.58b0 family pins its own set, and
+#      opentelemetry-instrumentation requires wrapt<2.0.0 - four
+#      dependabot bumps outside these sets all passed sections 11-13
+#      green on 2026-12-20 and then made the file unresolvable).
+#  16. The dependabot config ignores the names whose one-package
+#      bumps can never resolve while those pins hold (issues #26205
+#      and #26240: the same wcmatch shape - each reopen merges green
+#      and reddens the nightly; twelve names now, five from the
+#      2026-12-20 second wave).
 #
 # Usage:
 #   bash scripts/__tests__/nightly-tool-pin-drift.test.sh
@@ -235,67 +264,79 @@ WF_PY="$(sed -n "s/^[[:space:]]*python-version:[[:space:]]*['\"]\?\([0-9][0-9.]*
 WF_PY_MINOR="$(echo "${WF_PY:-3.11}" | cut -d. -f2)"
 
 # Frozen requires_python floors for every version pinned in
-# requirements-nightly.txt, read from PyPI metadata on 2026-12-18
-# (issue #26105). "<none>" = no floor (any Python 3). Only floors that
-# exclude the workflow's Python matter; a new or bumped pin without a
-# row here fails test 5c so the floor gets read before the nightly
-# does.
+# requirements-nightly.txt, read from the downloaded wheels' METADATA
+# on 2026-12-20 at the semgrep==1.189.0 regeneration (issue #26105).
+# "<none>" = no floor (any Python 3). Only floors that exclude the
+# workflow's Python matter; a new or bumped pin without a row here
+# fails test 5c so the floor gets read before the nightly does.
 REQ_FLOORS='
-attrs=none
+annotated-types=10
+anyio=10
+attrs=9
 boltons=none
-bracex=none
-certifi=none
-charset-normalizer=none
-click=none
-setuptools=none
-click-option-group=none
+bracex=11
+certifi=7
+cffi=10
+charset-normalizer=7
+click=10
+click-option-group=7
 colorama=none
-defusedxml=none
-deprecated=none
-exceptiongroup=none
-face=none
+cryptography=9
+exceptiongroup=7
+face=10
 glom=none
-googleapis-common-protos=none
-idna=none
-importlib-metadata=none
-jeepney=none
-jsonschema=none
-jsonschema-specifications=none
-markdown-it-py=none
-mdurl=none
-mcp=none
-opentelemetry-api=none
-opentelemetry-exporter-otlp-proto-common=none
-opentelemetry-exporter-otlp-proto-http=none
-opentelemetry-instrumentation=none
-opentelemetry-instrumentation-requests=none
-opentelemetry-instrumentation-threading=none
-opentelemetry-proto=none
-opentelemetry-sdk=none
-opentelemetry-semantic-conventions=none
-opentelemetry-util-http=none
-packaging=none
+googleapis-common-protos=10
+h11=8
+httpcore=8
+httpx=10
+httpx-sse=9
+idna=10
+jsonschema=9
+jsonschema-specifications=9
+markdown-it-py=10
+mcp=10
+mdurl=7
+opentelemetry-api=10
+opentelemetry-exporter-http-transport=10
+opentelemetry-exporter-otlp-common=10
+opentelemetry-exporter-otlp-proto-common=10
+opentelemetry-exporter-otlp-proto-http=10
+opentelemetry-instrumentation=10
+opentelemetry-instrumentation-logging=10
+opentelemetry-instrumentation-requests=10
+opentelemetry-instrumentation-threading=10
+opentelemetry-proto=10
+opentelemetry-sdk=10
+opentelemetry-semantic-conventions=10
+opentelemetry-util-http=10
+packaging=10
 peewee=none
-protobuf=none
-pydantic=none
-pydantic-core=none
-pydantic-settings=none
-pygments=none
-pyjwt=none
-referencing=none
-requests=none
-rich=none
-rpds-py=none
-ruamel-yaml=none
+protobuf=10
+pycparser=11
+pydantic=10
+pydantic-core=10
+pydantic-settings=11
+pygments=9
+pyjwt=9
+python-dotenv=10
+python-multipart=11
+referencing=10
+requests=10
+rich=9
+rpds-py=11
+ruamel-yaml=9
 semantic-version=none
-semgrep=none
-tomli=none
-typing-extensions=none
-typing-inspection=none
-urllib3=none
-wcmatch=none
-wrapt=none
-zipp=none
+semgrep=10
+sse-starlette=11
+starlette=11
+structlog=10
+tomli=8
+typing-extensions=9
+typing-inspection=10
+urllib3=10
+uvicorn=11
+wcmatch=8
+wrapt=9
 '
 
 # 5a. The workflow still pins a python-version at all.
@@ -396,5 +437,282 @@ pin_script_version() {
 pin_script_version "$GOSEC_SH" 'go install github.com/securego/gosec/v2/cmd/gosec@v2.25.0' 'gosec-test.sh gosec v2.25.0'
 pin_script_version "$TS_SAST_SH" 'pip3 install semgrep==1.160.0' 'ts-sast-test.sh semgrep 1.160.0'
 pin_script_version "$SECRET_SCAN_SH" 'go install github.com/zricethezav/gitleaks/v8@v8.30.1' 'secret-scan-test.sh gitleaks v8.30.1'
+
+# --- 11. Every semgrep direct dep is pinned (issue #26155) -------------------------
+#
+# semgrep==1.186.0's published requires_dist (read from PyPI metadata,
+# 2026-12-19). The file exists to install semgrep and nothing else, so
+# every name semgrep requires must appear as a pin - the previous file
+# was missing eight of them (mcp, opentelemetry-instrumentation-
+# threading, pyjwt, ruamel.yaml.clib, semantic-version, structlog, and
+# the otel exporter pair), which is the first wall --require-hashes
+# hits. A semgrep version bump changes this list: update it in the same
+# PR as the pin regeneration (read the new version's requires_dist).
+SEMGREP_DIRECT_DEPS='
+attrs
+boltons
+certifi
+click-option-group
+click
+colorama
+exceptiongroup
+glom
+jsonschema
+mcp
+opentelemetry-api
+opentelemetry-sdk
+opentelemetry-exporter-otlp-proto-http
+opentelemetry-instrumentation-logging
+opentelemetry-instrumentation-requests
+opentelemetry-instrumentation-threading
+packaging
+peewee
+pyjwt
+requests
+rich
+ruamel-yaml
+semantic-version
+structlog
+tomli
+typing-extensions
+urllib3
+wcmatch
+'
+
+req_pin_names() {
+  sed -n 's/^\([a-zA-Z0-9_.-]\+\)==.*/\1/p' "$REQS" | tr '[:upper:]' '[:lower:]' | tr '_' '-'
+}
+
+missing_deps=""
+while IFS= read -r dep; do
+  [ -z "$dep" ] && continue
+  if ! req_pin_names | grep -qx "$dep"; then
+    missing_deps="${missing_deps} ${dep}"
+  fi
+done <<< "$SEMGREP_DIRECT_DEPS"
+if [ -z "$missing_deps" ]; then
+  pass "requirements-nightly.txt pins every semgrep direct dep by name"
+else
+  fail "requirements-nightly.txt pins every semgrep direct dep by name" \
+    "no pin for:${missing_deps}; semgrep's published metadata requires these, and --require-hashes rejects an unpinned transitive, so the nightly install fails and ts-sast scans on the unpinned fallback (issue #26155). Read semgrep's requires_dist from PyPI and regenerate the file"
+fi
+
+# --- 12. The semgrep-constrained pins sit inside semgrep's ranges (issue #26155) ---
+#
+# Frozen ranges from semgrep==1.189.0's published metadata (the seven
+# packages whose one-at-a-time dependabot bumps pushed the file out of
+# resolution; 1.186.0 carried the same seven, 1.189.0 narrowed click
+# to ~=8.4.2 and jsonschema to ~=4.25.1, both still inside these
+# patterns). Each row: name=allowed-version-set (bash case pattern).
+# A pin outside its range fails here; a semgrep bump that changes a
+# range must update this table in the same PR.
+SEMGREP_CONSTRAINTS='
+boltons:21.*
+click:8.4.*
+exceptiongroup:1.2.*
+jsonschema:4.25.*
+peewee:3.*
+tomli:2.4.*
+wcmatch:8.*
+'
+
+constraints_fail=""
+while IFS= read -r row; do
+  [ -z "$row" ] && continue
+  name="${row%%:*}"
+  pattern="${row#*:}"
+  pinned="$(sed -n "s/^${name}==\([^ \\]*\).*/\1/p" "$REQS" | head -1)"
+  if [ -z "$pinned" ]; then
+    constraints_fail="${constraints_fail} ${name}(unpinned)"
+  elif ! case "$pinned" in $pattern) true ;; *) false ;; esac; then
+    constraints_fail="${constraints_fail} ${name}==${pinned}(outside ${pattern})"
+  fi
+done <<< "$SEMGREP_CONSTRAINTS"
+if [ -z "$constraints_fail" ]; then
+  pass "semgrep-constrained pins sit inside semgrep's declared ranges"
+else
+  fail "semgrep-constrained pins sit inside semgrep's declared ranges" \
+    "drifted:${constraints_fail}; a single-package dependabot bump outside semgrep's own range makes the whole file unresolvable under --require-hashes, and the nightly swallows it with a warning while ts-sast scans on the unpinned fallback (issue #26155). Regenerate the file from semgrep==<version> instead of bumping one pin"
+fi
+
+# --- 13. Pin-line shape and count floor (issue #26155) -----------------------------
+
+PIN_COUNT="$(sed -n 's/^\([a-zA-Z0-9_.-]\+\)==.*/\1/p' "$REQS" | wc -l | tr -d ' ')"
+BAD_LINES="$(grep -nE '^[a-zA-Z0-9_.-]+==' "$REQS" | grep -vEc '^[0-9]+:[a-zA-Z0-9_.-]+==[^ \]+ \\')"
+HASHLESS=0
+while IFS= read -r pin_line_no; do
+  [ -z "$pin_line_no" ] && continue
+  next_line="$(sed -n "$((pin_line_no + 1))p" "$REQS")"
+  echo "$next_line" | grep -qE '^    --hash=sha256:[0-9a-f]{64}' || HASHLESS=1
+done < <(grep -nE '^[a-zA-Z0-9_.-]+==' "$REQS" | cut -d: -f1)
+
+# The floor from the 2026-12-19 regeneration (67 pins, issue #26155).
+PIN_FLOOR=67
+if [ "$PIN_COUNT" -ge "$PIN_FLOOR" ] && [ "$BAD_LINES" -eq 0 ] && [ "$HASHLESS" -eq 0 ]; then
+  pass "every pin line is name==version with a 64-hex hash (${PIN_COUNT} pins, floor ${PIN_FLOOR})"
+else
+  fail "every pin line is name==version with a 64-hex hash" \
+    "pin count ${PIN_COUNT} (floor ${PIN_FLOOR}), malformed pin lines: ${BAD_LINES}, pins without a following 64-hex --hash line: ${HASHLESS}; the file lost coherence once before while keeping its shape (issue #26155) - regenerate it from semgrep==<version> rather than hand-editing pins"
+fi
+
+# --- 14. The dependabot config ignores wcmatch while semgrep pins it (issue #26175) -
+#
+# GHSA-53pm-wgxf-c6qf (wcmatch ReDoS) fixes only in wcmatch 11.2, but every
+# semgrep release through 1.190.0 declares wcmatch~=8.3, so a dependabot
+# bump above 8.x can never pass section 12's guard: it makes
+# requirements-nightly.txt unresolvable under --require-hashes. The
+# /.github pip section of .github/dependabot.yml therefore carries an
+# ignore entry for wcmatch so the alert-driven PR stops re-arriving
+# weekly (PR #26159 was the first). This pin holds the ignore in place
+# until a semgrep release admits wcmatch 11.2+; at that point drop the
+# ignore, regenerate the file from that semgrep, and update this pin and
+# section 12's SEMGREP_CONSTRAINTS row in the same PR.
+DEPENDABOT_YML="${REPO_ROOT}/.github/dependabot.yml"
+PIP_SECTION="$(awk '/^  directory: \/\.github$/,0' "$DEPENDABOT_YML" 2>/dev/null)"
+if echo "$PIP_SECTION" | grep -q 'package-ecosystem: pip' && echo "$PIP_SECTION" | grep -q 'dependency-name: "wcmatch"'; then
+  pass "dependabot ignores wcmatch while semgrep holds it at ~=8.3"
+else
+  fail "dependabot ignores wcmatch while semgrep holds it at ~=8.3" \
+    "the /.github pip section no longer ignores wcmatch; dependabot will reopen the structurally unresolvable bump (GHSA-53pm-wgxf-c6qf fixes only in 11.2, semgrep through 1.190.0 declares ~=8.3) and it fails section 12's guard every Monday. Re-add the ignore, or if a semgrep release now admits wcmatch 11.2+, regenerate requirements-nightly.txt from it and update this pin and the SEMGREP_CONSTRAINTS row in the same PR (issue #26175)"
+fi
+
+# --- 15. The exact-pinned and family-constrained pins sit at their pinned-set versions (issue #26205) ---
+#
+# Sections 11-12 guard name-presence and the seven range-constrained
+# packages, but a pinned set is also held together by exact ==
+# constraints and family pins that those two shapes cannot see: on
+# 2026-12-20, four dependabot bumps merged in six hours (mcp 1.29.0 ->
+# 1.30.0, wrapt 1.17.3 -> 2.5.2, opentelemetry-semantic-conventions
+# 0.58b0 -> 0.67b1, opentelemetry-instrumentation-requests 0.58b0 ->
+# 0.67b1, PRs #26158/#26186/#26183/#26194) and every one of them passed
+# this suite green on its own PR - then made requirements-nightly.txt
+# unresolvable (pip: ResolutionImpossible) so the Dec 20 nightly's
+# semgrep install failed and ts-sast scanned on the 1.160.0 unpinned
+# fallback again. The constraints at the semgrep==1.189.0
+# regeneration (read from the resolved wheels' METADATA, 2026-12-20):
+#
+#   semgrep==1.189.0 declares mcp==1.29.0 (exact)
+#   opentelemetry-sdk==1.45.3 declares opentelemetry-api==1.45.3 and
+#     opentelemetry-semantic-conventions==0.66b3 (exact)
+#   opentelemetry-instrumentation-requests==0.66b3 declares
+#     opentelemetry-instrumentation==0.66b3,
+#     opentelemetry-semantic-conventions==0.66b3 and
+#     opentelemetry-util-http==0.66b3 (exact family)
+#   opentelemetry-exporter-otlp-proto-http==1.45.3 declares the
+#     exporter trio and proto at its own versions (exact family)
+#   opentelemetry-instrumentation==0.66b3 declares wrapt<3.0.0
+#     (family ceiling; 2.5.2 resolves, 3.x cannot)
+#
+# Each row: name=allowed-version-set (bash case pattern), read from the
+# same published metadata the regeneration used. A pin outside its set
+# fails here; a semgrep bump that moves any of these must update this
+# table in the same PR as the regeneration.
+PINNED_SET_CONSTRAINTS='
+mcp:1.29.0
+opentelemetry-semantic-conventions:0.66b3
+opentelemetry-instrumentation:0.66b3
+opentelemetry-instrumentation-requests:0.66b3
+opentelemetry-instrumentation-threading:0.66b3
+opentelemetry-instrumentation-logging:0.66b3
+opentelemetry-util-http:0.66b3
+opentelemetry-exporter-http-transport:0.66b3
+opentelemetry-exporter-otlp-common:0.66b3
+opentelemetry-api:1.45.3
+opentelemetry-sdk:1.45.3
+opentelemetry-exporter-otlp-proto-common:1.45.3
+opentelemetry-exporter-otlp-proto-http:1.45.3
+opentelemetry-proto:1.45.3
+wrapt:[12].*
+'
+
+set_fail=""
+while IFS= read -r row; do
+  [ -z "$row" ] && continue
+  name="${row%%:*}"
+  pattern="${row#*:}"
+  pinned="$(sed -n "s/^${name}==\([^ \\]*\).*/\1/p" "$REQS" | head -1)"
+  if [ -z "$pinned" ]; then
+    set_fail="${set_fail} ${name}(unpinned)"
+  elif ! case "$pinned" in $pattern) true ;; *) false ;; esac; then
+    set_fail="${set_fail} ${name}==${pinned}(outside ${pattern})"
+  fi
+done <<< "$PINNED_SET_CONSTRAINTS"
+if [ -z "$set_fail" ]; then
+  pass "exact-pinned and family-constrained pins sit inside their pinned set"
+else
+  fail "exact-pinned and family-constrained pins sit inside their pinned set" \
+    "drifted:${set_fail}; each of these is a package another pin holds to an exact version or family range (semgrep 1.189.0 pins mcp==1.29.0; the otel 1.45.3/0.66b3 family pins its semantic-conventions, instrumentation, exporter and proto set; opentelemetry-instrumentation 0.66b3 requires wrapt<3.0.0), so a single-package dependabot bump makes the whole file unresolvable under --require-hashes while this suite stays green (issue #26205: four such bumps merged on 2026-12-20 and every one passed). Regenerate the file from semgrep==<version> instead of bumping one pin"
+fi
+
+# --- 16. Dependabot ignores the packages whose bumps can never resolve (issue #26205) ---
+#
+# The names that broke the set on 2026-12-20 are structurally
+# unresolvable one-package bumps while semgrep==1.189.0 and the otel
+# 1.45.3/0.66b3 family hold their pins - the wcmatch shape of section
+# 14. The /.github pip section of .github/dependabot.yml therefore
+# carries an ignore entry for each, so the weekly dependabot run stops
+# reopening a PR that can only fail (each reopen merges green under
+# sections 11-13 and reddens the nightly, which is exactly how the
+# 2026-12-20 break landed). Issue #26240 added the second wave: the
+# otel trio opentelemetry-instrumentation-threading, opentelemetry-api
+# and opentelemetry-exporter-otlp-proto-common, plus the semgrep-range
+# pair boltons and click - same shape, five more red PRs occupying the
+# pip section's five-slot open-PR limit. Issue #26240's third wave
+# added the remaining five names the 1.186.0-era set held (PRs
+# #26258-#26262, opened 16:59Z one minute after the second wave's
+# ignores merged). The 2026-12-20 regeneration to semgrep==1.189.0
+# (PR #26268 merged the version bump without the file, leaving the
+# 1.186.0 wheel hash under a 1.189.0 pin) moved the family anchors but
+# kept every name pinned to an exact version or family range, and
+# added three new exact-pinned siblings (opentelemetry-instrumentation
+# -logging, opentelemetry-exporter-http-transport,
+# opentelemetry-exporter-otlp-common). The fourth wave is jsonschema
+# (PR #26266, 4.25.1 -> 4.26.0: semgrep 1.189.0 pins ~=4.25.1, so the
+# bump can never resolve and has no ignore entry until now). Drop an
+# entry only when regenerating from a semgrep whose metadata admits
+# the newer version, updating sections 12 and 15 in the same PR.
+PIP_SECTION="$(awk '/^  directory: \/\.github$/,0' "$DEPENDABOT_YML" 2>/dev/null)"
+missing_ignores=""
+for dep in mcp wrapt opentelemetry-semantic-conventions opentelemetry-instrumentation-requests exceptiongroup opentelemetry-exporter-otlp-proto-http opentelemetry-proto opentelemetry-instrumentation-threading opentelemetry-api boltons click opentelemetry-exporter-otlp-proto-common peewee tomli opentelemetry-util-http opentelemetry-instrumentation opentelemetry-sdk jsonschema opentelemetry-instrumentation-logging opentelemetry-exporter-http-transport opentelemetry-exporter-otlp-common; do
+  if echo "$PIP_SECTION" | grep -q "dependency-name: \"${dep}\""; then
+    continue
+  fi
+  missing_ignores="${missing_ignores} ${dep}"
+done
+if [ -z "$missing_ignores" ]; then
+  pass "dependabot ignores the pins another pin holds to an exact version or family"
+else
+  fail "dependabot ignores the pins another pin holds to an exact version or family" \
+    "no ignore entry for:${missing_ignores}; while semgrep==1.189.0 pins mcp==1.29.0, exceptiongroup~=1.2.0, boltons~=21.0, click~=8.4.2 and jsonschema~=4.25.1, and the otel 1.45.3/0.66b3 family pins its set (wrapt<3.0.0, the exporter/proto 1.45.3 pair, opentelemetry-api and the instrumentation 0.66b3 set included), a dependabot bump of any of these makes requirements-nightly.txt unresolvable, passes sections 11-13 green on its own PR, and reddens the nightly's semgrep install (issues #26205/#26211/#26240: five bumps merged and eight more arrived red on 2026-12-20, #26191/#26212/#26213/#26231/#26233/#26234/#26235/#26236; the fourth wave jsonschema PR #26266 arrived 17:50Z the same day). Add the ignore entries, or regenerate from a semgrep whose metadata admits the newer versions and update sections 12 and 15 in the same PR"
+fi
+
+# --- 17. Dependabot ignores go.opentelemetry.io/otel/trace while go.mod's replace block holds the family (issue #26273) ---
+#
+# The go.mod replace block (the CVE-remediation pins from issue #22339,
+# extended by #23910) pins four of the five direct otel requires to
+# v1.47.0 - core, sdk, otlptrace and otlptracehttp - but otel/trace has
+# no replace entry. Dependabot's weekly go_modules update job therefore
+# keeps proposing trace v1.48.0, and its resolution dies with
+# dependency_file_not_resolvable: trace v1.48.0's auto.go imports
+# go.opentelemetry.io/otel/semconv/v1.45.0, which only the otel core
+# v1.48.0 tree provides, while the replace holds core at v1.47.0 (its
+# tree stops at semconv v1.43.0). Every go_modules update run since
+# 2026-12-14 has failed on this one dependency (seven runs: 49308519223
+# plus the six on 2026-12-20). The Go-side twin of the pip sections'
+# wcmatch shape: a single-package bump another pin makes
+# unresolvable. The gomod section of .github/dependabot.yml carries an
+# ignore entry so the update job stops dying on it. Drop the ignore
+# only when the replace block moves the whole otel family past 1.47.0
+# (all five requires plus the four replaces in one PR) - then a trace
+# proposal resolves again and the weekly bump is wanted.
+GOMOD_SECTION="$(awk 'BEGIN{RS="- commit-message:"} /package-ecosystem: gomod/' "$DEPENDABOT_YML" 2>/dev/null)"
+GO_MOD="${REPO_ROOT}/go.mod"
+if echo "$GOMOD_SECTION" | grep -q 'dependency-name: "go.opentelemetry.io/otel/trace"' \
+  && grep -Eq '^[[:space:]]*go\.opentelemetry\.io/otel/trace v1\.47\.0$' "$GO_MOD" 2>/dev/null; then
+  pass "dependabot ignores otel/trace while the go.mod replace block holds the otel family at 1.47.0"
+else
+  fail "dependabot ignores otel/trace while the go.mod replace block holds the otel family at 1.47.0" \
+    "the gomod section no longer ignores go.opentelemetry.io/otel/trace (or go.mod's require for it is no longer v1.47.0); while the replace block pins otel core, sdk, otlptrace and otlptracehttp to 1.47.0, a trace-only bump can never resolve (trace v1.48.0 imports semconv/v1.45.0, which only core v1.48.0 provides), and the weekly go_modules update job fails dependency_file_not_resolvable on it - every run since 2026-12-14 (issue #26273). Re-add the ignore, or move the whole otel family past 1.47.0 in one PR (all five requires plus the four replaces) and drop the ignore in the same PR"
+fi
 
 summary

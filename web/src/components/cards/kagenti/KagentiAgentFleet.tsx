@@ -4,6 +4,7 @@ import { useCardLoadingState } from '../CardDataContext'
 import { CardSearchInput, CardControlsRow, CardPaginationFooter } from '../../../lib/cards/CardComponents'
 import { useCardData, commonComparators } from '../../../lib/cards/cardHooks'
 import { Skeleton } from '../../ui/Skeleton'
+import { NoMatchingItems } from '../../../lib/cards/NoMatchingItems'
 
 interface KagentiAgentFleetProps {
   config?: { cluster?: string }
@@ -138,6 +139,7 @@ export function KagentiAgentFleet({ config }: KagentiAgentFleetProps) {
       />
 
       <div ref={containerRef} className="space-y-1" style={containerStyle}>
+        {paginatedItems.length === 0 && agents.length > 0 && <NoMatchingItems />}
         {paginatedItems.map(agent => (
           <div
             key={`${agent.cluster}-${agent.namespace}-${agent.name}`}

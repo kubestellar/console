@@ -12,6 +12,7 @@ import { useDemoMode } from '../../hooks/useDemoMode'
 import { MS_PER_DAY } from '../../lib/constants/time'
 import { DEFAULT_PAGE_SIZE } from '../../lib/constants/ui'
 import { StatGrid } from '../ui/StatGrid'
+import { NoMatchingItems } from '../../lib/cards/NoMatchingItems'
 
 type VClusterStatusType = 'Running' | 'Paused' | 'Failed' | 'Unknown'
 
@@ -172,6 +173,7 @@ export function VClusterStatus({ config: _config }: VClusterStatusProps) {
         </div>
       )}
       <div ref={containerRef} className="flex-1 overflow-y-auto space-y-2" style={containerStyle}>
+        {paginatedVClusters.length === 0 && vclusters.length > 0 && <NoMatchingItems />}
         {paginatedVClusters.map((vc, idx) => {
           const Icon = getStatusIcon(vc.status)
           const colors = getStatusColors(vc.status)

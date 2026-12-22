@@ -139,6 +139,17 @@ EXEMPTIONS = {
         "newest-run liveness probe: per_page=1, the newest run is the "
         "whole signal (console#25435); a second page cannot change it",
     ),
+    # adoption_refresh_staleness.sh reads the same newest-run shape as
+    # the liveness probe above, as informational context for the stall
+    # bullet (is the workflow still running while the PR sits open?),
+    # never as the stall signal itself - that is the PR age alone.
+    (
+        "scripts/adoption_refresh_staleness.sh",
+        "actions/workflows",
+        "newest-run context probe: per_page=1, the newest run is the "
+        "whole context and the stall signal is the PR age, not this "
+        "read (console#26170); a second page cannot change it",
+    ),
     # bonus-points.mts lists the bonus-label issues created by the one
     # authorized issuer; the label is curator-controlled and currently
     # holds 2 issues, so the 100-per-page read is bounded by policy.

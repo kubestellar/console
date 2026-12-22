@@ -210,10 +210,17 @@ Docs updates are always welcome — README improvements, setup fixes, walkthroug
 
 We manage UI translations through [Crowdin](https://crowdin.com/). The repo's [`crowdin.yml`](crowdin.yml) syncs source strings from `web/src/locales/en/*.json` into the per-language locale files under `web/src/locales/`.
 
-**Current state, measured:** every non-English locale (de, es, fr, hi, it, ja, pt, zh) carries 56% of the English key set - 4109 of 9375 keys are untranslated, the same set in every locale, including core UI strings. Run `node scripts/check-locale-coverage.mjs --verbose` to see the per-locale table and the missing keys; the coverage floor is enforced by `--check` (issue #25400) — the floor is a per-locale present-key count, so adding a new English source string without translations does not trip it (#25406); only a locale losing keys it had does. The Crowdin sync path has been paused since March 2026, so before starting translation work, check the tracker for the current channel.
+**Current state, measured (issue #26145):** every non-English locale (de, es, fr, hi, it, ja, pt, zh) carries 55.2% of the English key set (5260 of 9535 keys present), the same set in every locale. Of those present keys, 5059-5179 per locale are byte-identical to the English source value (untranslated placeholders the February 2026 Crowdin sync seeded), leaving 81-201 keys per locale carrying a real translation. Read "55.2% present" as key-presence, not translated coverage: the authentic-translation count is the `translated` field, and the two numbers differ by an order of magnitude. Run `node scripts/check-locale-coverage.mjs --verbose` for the per-locale table and missing keys, or `--json` for the machine-readable split (`present`, `missing`, `identical`, `translated` per locale). The coverage floor is enforced by `--check` (issue #25400) — the floor is a per-locale present-key count, so adding a new English source string without translations does not trip it (#25406); only a locale losing keys it had does — and the value-identity ratchet (#26044) fails any PR that raises a locale's identical-to-English count (translations regressing to placeholders).
+
+**The translation channel is unchosen (issue #26145).** The Crowdin sync path has been paused since March 2026, and whether it is revived or replaced is an open maintainer decision with two options:
+
+1. **Revive Crowdin** — the `crowdin.yml` config and project still exist; requires owner access to the Crowdin project, a tier decision, and pointing contributors back there. The February 2026 syncs (#1154, #1598) seeded placeholder strings, so a revived sync needs a translation pass before it delivers visible localization.
+2. **Direct PR translations** — contributors translate `web/src/locales/<locale>/*.json` by PR against the English source, reviewed with the value-identity ratchet as the guard. Requires only documentation and a review rubric; no external service.
+
+Until the decision lands, do not assume either path: an English-source fix (option 3 below) is safe under both. Track the decision and its follow-up work in issue #26145.
 
 - If you want to translate existing strings, start with the English source files in `web/src/locales/en/common.json`, `web/src/locales/en/cards.json`, `web/src/locales/en/errors.json`, and `web/src/locales/en/status.json`.
-- Use Crowdin to translate strings for your language rather than editing generated locale files by hand.
+- Use Crowdin to translate strings for your language rather than editing generated locale files by hand, unless the channel decision above has landed on direct PRs.
 - If you find missing, unclear, or outdated English source text, open an issue or PR against the relevant `locales/en/*.json` file so translators have a clean source string to work from.
 
 ### Design and UX Contributions

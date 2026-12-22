@@ -11,6 +11,7 @@ import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
 import { useTranslation } from 'react-i18next'
 import { useServiceImportsCard } from '../../hooks/useServiceImportsCard'
 import { StatGrid } from '../ui/StatGrid'
+import { NoMatchingItems } from '../../lib/cards/NoMatchingItems'
 
 const getEndpointStatus = (endpoints: number) => {
   if (endpoints > 0) {
@@ -223,6 +224,7 @@ function ServiceImportsInternal({ config: _config }: ServiceImportsProps) {
 
       {/* Imports list */}
       <div ref={containerRef} className="flex-1 overflow-y-auto space-y-2" style={containerStyle}>
+        {filteredImports.length === 0 && hasData && <NoMatchingItems />}
         {filteredImports.map((imp, idx) => {
           const endpointStatus = getEndpointStatus(imp.endpoints)
           const EndpointIcon = endpointStatus.icon

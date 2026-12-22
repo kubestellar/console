@@ -209,7 +209,11 @@ export function AlertRulesCard() {
 
       {/* Rules List */}
       <div ref={containerRef} className="flex-1 overflow-y-auto space-y-2 min-h-card-content" style={containerStyle}>
-        {displayedRules.length === 0 ? (
+        {displayedRules.length === 0 && rules.length > 0 ? (
+          <div className="flex items-center justify-center py-6 text-center text-sm text-muted-foreground">
+            {t('alertRules.noMatchingRules')}
+          </div>
+        ) : displayedRules.length === 0 ? (
           <div className="rounded-lg border border-border/50 bg-secondary/10 p-3 text-sm text-muted-foreground">
             <FlexRow gap={3} align="start">
               <Bell className="mt-0.5 h-5 w-5 shrink-0" />

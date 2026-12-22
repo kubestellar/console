@@ -54,6 +54,9 @@ const STATUS_COLORS: Record<NodeStatus, string> = {
   failed: RED_500,
 }
 
+/** Project-name length under which the hover/completed label shows it verbatim. */
+const PROJECT_NAME_DIRECT_LABEL_MAX = 16
+
 export interface ProjectNodeProps {
   id: string
   name: string
@@ -341,7 +344,7 @@ export function ProjectNode({
 
       {/* Name label — shown on hover (glow) or when completed so project names are always visible */}
       {(glow || status === 'completed') && (() => {
-        const shortName = name.length <= 16 ? name : name.replace(/-/g, ' ')
+        const shortName = name.length <= PROJECT_NAME_DIRECT_LABEL_MAX ? name : name.replace(/-/g, ' ')
         const labelW = shortName.length * 3 + 6
         const labelY = cy - radius - 8
         return (

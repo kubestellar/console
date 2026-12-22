@@ -8,7 +8,7 @@ CNCF incubation requires demonstrable evidence of adoption, production usage, an
 
 > **Note:** Placeholder values are marked with `_TBD_`. Replace with actual data when available. Snapshot date should be recorded with each update.
 
-**Last updated:** 2026-12-08 (automatable subset via `scripts/collect-adoption-metrics.mjs`)
+**Last updated:** 2026-12-21 (automatable subset via `scripts/collect-adoption-metrics.mjs`; GA4 fields via `scripts/collect-adoption-metrics-ga4.mjs`)
 
 > **Automatable vs owner-only split (#25217, #25288):** the fields reachable
 > from public APIs with no maintainer credentials are collected and dated by
@@ -60,29 +60,29 @@ The hosted console at [console.kubestellar.io](https://console.kubestellar.io) u
 
 | Metric | Period | Value |
 |--------|--------|-------|
-| Page views | Last 30 days | _TBD_ |
-| Unique visitors | Last 30 days | _TBD_ |
-| Average session duration | Last 30 days | _TBD_ |
+| Page views | Last 30 days | 1,371 |
+| Unique visitors | Last 30 days | 190 |
+| Average session duration | Last 30 days | 6m 22s |
 | Returning visitors (%) | Last 30 days | _TBD_ |
-| Top pages by views | Last 30 days | _TBD_ |
+| Top pages by views | Last 30 days | / (252), /clusters (143), /deploy (75), /cluster-admin (71), /arcade (68) |
 
 ### Geographic Distribution
 
 | Region | Visitors (%) |
 |--------|-------------|
-| North America | _TBD_ |
-| Europe | _TBD_ |
-| Asia-Pacific | _TBD_ |
-| Other | _TBD_ |
+| North America | 0% |
+| Europe | 0% |
+| Asia-Pacific | 0% |
+| Other | 100% |
 
 ### Traffic Sources
 
 | Source | Sessions (%) |
 |--------|-------------|
-| Direct | _TBD_ |
-| Organic search | _TBD_ |
-| Referral (GitHub, CNCF) | _TBD_ |
-| Social | _TBD_ |
+| Direct | 39% |
+| Organic search | 24.7% |
+| Referral (GitHub, CNCF) | 8.5% |
+| Social | 27.8% |
 
 ---
 
@@ -111,11 +111,11 @@ Installs of the [kubestellar/homebrew-tap](https://github.com/kubestellar/homebr
 
 | Formula | 30d installs | 90d installs | 365d installs |
 |---------|--------------|--------------|---------------|
-| `kubestellar/tap/kc-agent` | 128 | 279 | 452 |
-| `kubestellar/tap/kubestellar-ops` | 9 | 10 | 48 |
-| `kubestellar/tap/kubestellar-deploy` | 9 | 10 | 43 |
+| `kubestellar/tap/kc-agent` | 75 | 290 | 463 |
+| `kubestellar/tap/kubestellar-ops` | 5 | 10 | 48 |
+| `kubestellar/tap/kubestellar-deploy` | 4 | 10 | 43 |
 
-> Pre-rename formula names the 365d window still records install attempts against (`kubestellar/tap/kkc-agent` 11, `kubestellar/tap/kubectl-claude` 4, `kubestellar/tap/klaude-deploy` 2, `kubestellar/tap/klaude-ops` 1, `kubestellar/tap/klaude` 1): failed `brew install`s from users following stale docs, not live formulas. The renames landed 2026-01-28 ([homebrew-tap#2](https://github.com/kubestellar/homebrew-tap/pull/2)); the migration guide is [kubestellar-mcp's HOMEBREW.md](https://github.com/kubestellar/kubestellar-mcp/blob/main/docs/HOMEBREW.md).
+> Pre-rename formula names the 365d window still records install attempts against (`kubestellar/tap/kkc-agent` 11, `kubestellar/tap/kubectl-claude` 4, `kubestellar/tap/klaude-deploy` 2, `kubestellar/tap/klaude` 1, `kubestellar/tap/klaude-ops` 1): failed `brew install`s from users following stale docs, not live formulas. The renames landed 2026-01-28 ([homebrew-tap#2](https://github.com/kubestellar/homebrew-tap/pull/2)); the migration guide is [kubestellar-mcp's HOMEBREW.md](https://github.com/kubestellar/kubestellar-mcp/blob/main/docs/HOMEBREW.md).
 
 ### Installation Methods
 
@@ -146,10 +146,10 @@ These metrics reflect live usage of the console across self-hosted and hosted de
 
 | Metric | Period | Value |
 |--------|--------|-------|
-| Dashboard loads | Last 30 days | _TBD_ |
-| Card interactions (expand, drill-down) | Last 30 days | _TBD_ |
+| Dashboard loads | Last 30 days | 108 |
+| Card interactions (expand, drill-down) | Last 30 days | 188 |
 | Average cards per dashboard | Last 30 days | _TBD_ |
-| AI chat sessions initiated | Last 30 days | _TBD_ |
+| AI chat sessions initiated | Last 30 days | 0 |
 
 > **GA4 event mapping.** Fields in the next two tables that carry a GA4 event column are queryable directly from the GA4 property for console.kubestellar.io; the event emitters live in `web/src/lib/analytics-events/` (`agent.ts` for agent connect and AI chat sessions, `missions.ts` for missions and the knowledge base, `marketplace.ts` for marketplace installs and reviews, `engagement.ts` for the adopter nudge and post-connect actions). Of the Dashboard Engagement fields above, `scripts/collect-adoption-metrics-ga4.mjs` fills Card interactions from `ksc_card_expanded` + `ksc_drill_down_opened`, Dashboard loads from `ksc_dashboard_loaded` (one event per dashboard render, carrying `card_count`), Average cards per dashboard from the event-count-weighted mean of that same `card_count`, and AI chat sessions initiated from `ksc_chat_session_started` (one event per conversation, fired on its first user message). These rows keep `_TBD_` until a collection run actually measures them — the collector writes only what a query actually measured. The first scheduled run (2026-12-14) failed at module resolution (#25838, fixed in #25839); the 2026-12-15 run measured 33 GA4 fields plus the public-API arm's 4 and was blocked only at the publish push (GH006, #25879), whose PR-publish fix landed the same day (#25880). See the Cadence status note below the Update Cadence section and #25288 for the cadence history. The UX Funnel table above is the same mechanism applied to per-user event sequences.
 
@@ -173,12 +173,28 @@ also passes through the interaction gate. Raw (un-interacted) landing traffic is
 only in the hosting layer (Netlify request logs), not in GA4, so any comparison between the
 two will diverge by design.
 
+A second caveat splits the table into two populations, not one denominator. Stages 1, 3
+and 4 filter `hostname = console.kubestellar.io`, so they measure hosted traffic (plus any
+self-hosted deployment that reports that hostname — none is known). Stage 2 (agent connect)
+is structurally impossible on the hosted console: the hosted deployment suppresses local
+agent connections entirely (`isNetlifyDeployment` in `demoMode.ts` →
+`useLocalAgent.manager.ts` skips `checkAgent` via `isLocalAgentSuppressed()`, and
+`network.ts` disables the agent URLs), so `ksc_agent_connected` can only ever arrive from
+self-hosted traffic. Since issue #26315 the stage-2 query drops the hostname filter (the
+same deliberate omission the Adopter Nudge Engagement rows make for their self-hosted-only
+events), so the stage now measures `ksc_agent_connected` across all hostnames and its row
+is the funnel's self-hosted half. A stage-2 zero after that widening is a real measurement
+of "no self-hosted deployment connected an agent in the window", not an artifact of the
+filter. The split remains: stages 1/3/4 are hosted-only, stage 2 is all-hostnames, and the
+two halves must not be combined into a hosted-only conversion rate — each stage's
+population is named in its row below.
+
 | Funnel stage | Query basis (GA4 event + parameter) | Value |
 |--------------|-------------------------------------|-------|
-| 1. Landing: users reaching the console | `page_view` on `/` (distinct users; first emitted on interaction, see caveat above) | _TBD_ |
-| 2. Agent connect: users with ≥ 1 `ksc_agent_connected` | `ksc_agent_connected` (distinct users; params `agent_version`, `cluster_count`) | _TBD_ |
-| 3. First mission started | `ksc_mission_started` (distinct users; params `mission_type`, `agent_provider`) | _TBD_ |
-| 4. First mission completed | `ksc_mission_completed` (distinct users; params `mission_type`, `duration_sec`) | _TBD_ |
+| 1. Landing: users reaching the console | `page_view` on `/` (distinct users; hosted hostname only; first emitted on interaction, see caveat above) | 178 |
+| 2. Agent connect: users with ≥ 1 `ksc_agent_connected` | `ksc_agent_connected` (distinct users; all hostnames — self-hosted half, see caveat above; params `agent_version`, `cluster_count`) | _TBD_ |
+| 3. First mission started | `ksc_mission_started` (distinct users; hosted hostname only; params `mission_type`, `agent_provider`) | 4 |
+| 4. First mission completed | `ksc_mission_completed` (distinct users; hosted hostname only; params `mission_type`, `duration_sec`) | _TBD_ |
 
 Derived conversion rates (fill alongside the table):
 
@@ -203,19 +219,19 @@ The in-product adoption ask: after 3 days with kc-agent connected, self-hosted u
 
 | Metric | Period | Value | GA4 event |
 |--------|--------|-------|-----------|
-| Adopter nudge shown | Last 30 days | _TBD_ | `ksc_adopter_nudge_shown` |
-| Adopter nudge actioned (add org) | Last 30 days | _TBD_ | `ksc_adopter_nudge_actioned` (param `action: add_org`) |
-| Nudge conversion rate (%) | Last 30 days | _TBD_ | derived: actioned / shown |
+| Adopter nudge shown | Last 30 days | 3 | `ksc_adopter_nudge_shown` |
+| Adopter nudge actioned (add org) | Last 30 days | 0 | `ksc_adopter_nudge_actioned` (param `action: add_org`) |
+| Nudge conversion rate (%) | Last 30 days | 0% | derived: actioned / shown |
 
 ### Mission Completions
 
 | Metric | Period | Value | GA4 event |
 |--------|--------|-------|-----------|
-| Total missions started | Last 30 days | _TBD_ | `ksc_mission_started` |
-| Total missions completed | Last 30 days | _TBD_ | `ksc_mission_completed` |
-| Completion rate (%) | Last 30 days | _TBD_ | derived: completed / started |
-| Most popular missions (top 5) | Last 30 days | _TBD_ | `ksc_mission_started` by `mission_type` |
-| Mission errors | Last 30 days | _TBD_ | `ksc_mission_error` (by `error_code`) |
+| Total missions started | Last 30 days | 4 | `ksc_mission_started` |
+| Total missions completed | Last 30 days | 0 | `ksc_mission_completed` |
+| Completion rate (%) | Last 30 days | 0% | derived: completed / started |
+| Most popular missions (top 5) | Last 30 days | custom (2), deploy (1), troubleshoot (1) | `ksc_mission_started` by `mission_type` |
+| Mission errors | Last 30 days | 2 | `ksc_mission_error` (by `error_code`) |
 
 ### GitOps Guided Missions
 
@@ -223,7 +239,7 @@ GitOps RFC Track 3's guided-mission launchers (#25992): every degraded Flux or A
 
 | Metric | Period | Value | GA4 event |
 |--------|--------|-------|-----------|
-| GitOps missions launched | Last 30 days | _TBD_ | `ksc_gitops_mission_launched` |
+| GitOps missions launched | Last 30 days | 0 | `ksc_gitops_mission_launched` |
 | By failure family | Last 30 days | _TBD_ | `ksc_gitops_mission_launched` by `failure_family` |
 | By controller kind | Last 30 days | _TBD_ | `ksc_gitops_mission_launched` by `controller_kind` |
 
@@ -233,12 +249,12 @@ Fixers imported from [console-kb](https://github.com/kubestellar/console-kb) and
 
 | Metric | Period | Value | GA4 event |
 |--------|--------|-------|-----------|
-| Fixers viewed | Last 30 days | _TBD_ | `ksc_fixer_viewed` |
-| Fixers imported | Last 30 days | _TBD_ | `ksc_fixer_imported` |
-| Fixer import errors | Last 30 days | _TBD_ | `ksc_fixer_import_error` |
-| Fixer links copied | Last 30 days | _TBD_ | `ksc_fixer_link_copied` |
+| Fixers viewed | Last 30 days | 2 | `ksc_fixer_viewed` |
+| Fixers imported | Last 30 days | 0 | `ksc_fixer_imported` |
+| Fixer import errors | Last 30 days | 0 | `ksc_fixer_import_error` |
+| Fixer links copied | Last 30 days | 0 | `ksc_fixer_link_copied` |
 | Top imported fixers (top 5) | Last 30 days | _TBD_ | `ksc_fixer_imported` by `title` |
-| Fixer searches run | Last 30 days | _TBD_ | `ksc_fixer_search` |
+| Fixer searches run | Last 30 days | 0 | `ksc_fixer_search` |
 
 ---
 
@@ -252,7 +268,7 @@ Fixers imported from [console-kb](https://github.com/kubestellar/console-kb) and
 | Forks | 138 |
 | Watchers | 0 |
 | Total contributors | 92 |
-| New contributors (last 90 days) | _TBD_ |
+| New contributors (last 90 days) | 17 |
 
 ### Issue Velocity
 
@@ -261,7 +277,7 @@ Fixers imported from [console-kb](https://github.com/kubestellar/console-kb) and
 | Issues opened | Last 30 days | 185 |
 | Issues closed | Last 30 days | 196 |
 | Median time to first response | Last 30 days | _TBD_ |
-| Median time to close | Last 30 days | _TBD_ |
+| Median time to close | Last 30 days | 0.9h |
 
 ### Pull Request Activity
 
@@ -270,7 +286,7 @@ Fixers imported from [console-kb](https://github.com/kubestellar/console-kb) and
 | PRs opened | Last 30 days | 269 |
 | PRs merged | Last 30 days | 256 |
 | Median time to merge | Last 30 days | _TBD_ |
-| External contributor PRs (%) | Last 30 days | _TBD_ |
+| External contributor PRs (%) | Last 30 days | 100% |
 
 ### Community Channels
 
@@ -299,8 +315,8 @@ The KubeStellar Marketplace provides guided install missions for CNCF and open-s
 
 | Metric | Period | Value | GA4 event |
 |--------|--------|-------|-----------|
-| Marketplace installs | Last 30 days | _TBD_ | `ksc_marketplace_install` |
-| Marketplace install failures | Last 30 days | _TBD_ | `ksc_marketplace_install_failed` |
+| Marketplace installs | Last 30 days | 0 | `ksc_marketplace_install` |
+| Marketplace install failures | Last 30 days | 14 | `ksc_marketplace_install_failed` |
 | Marketplace items viewed | Last 30 days | n/a (no emitter: the marketplace grid has no item-detail view, so no "viewed" moment exists to count; `emitMarketplaceItemViewed` is exported but unwired) | `ksc_marketplace_item_viewed` |
 | Marketplace reviews submitted | Last 30 days | n/a (no reachable emitter: `emitMarketplaceReviewSubmitted`'s only call sites live in the marketplace v2 community-review panel (#19988), which no route renders, so the event cannot fire; queries against it return nothing and must not be read as zero engagement) | `ksc_marketplace_review_submitted` |
 

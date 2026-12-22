@@ -1,0 +1,1 @@
+- Fixed the nightly llm-d guide E2E escalation (`runner-dark`): the fully-dark streak count now skips non-report comments (its own escalation comment froze the streak at 7 forever), and the label is removed automatically once guides execute again instead of outliving the outage it signalled.
