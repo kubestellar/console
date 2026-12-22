@@ -2,59 +2,62 @@
 
 ## Purpose
 
-Use **Workload Deployment** to see every workload across the fleet, scale any of its rows to a new replica count, import workloads from YAML/Helm/GitHub/Kustomize, and drag a row onto a cluster target to deploy it there. For example, open the Deployments dashboard (or the Deploy dashboard, where the same card is titled **Workloads**), search for a workload by name, image or target cluster, and read the per-row replica stepper to rescale it. The card is the Deployments suite's sixth and last card, and it is the suite's - and the workloads family's - only **bespoke interactive component**: every other card in the suite renders from a declarative config through the shared [UnifiedCard](../../web/src/lib/unified/card/UnifiedCard.tsx) adapter, while this one maps straight to the [WorkloadDeployment](../../web/src/components/cards/WorkloadDeployment.tsx) component with drag-and-drop, scaling and import machinery no config-driven card has.
+The Workload Deployment card (`workload_deployment`) lists workloads across clusters. Drag a row onto a cluster group to deploy the workload, or change the replica count in the row to scale it on its current targets ([WorkloadDeployment.tsx:286-311](../../web/src/components/cards/WorkloadDeployment.tsx#L286-L311), [WorkloadDeploymentItem.tsx:89-94](../../web/src/components/cards/WorkloadDeploymentItem.tsx#L89-L94)).
 
-| Dashboard | Card ID | Width × height | Title override |
-| :--- | :--- | :--- | :--- |
-| [Deployments](../../web/src/config/dashboards/deployments.ts) (sixth card) | `workload-deployment-1` | 6 × 3 | (none) |
-| [Deploy](../../web/src/config/dashboards/deploy.ts) (first card) | `workload-deployment-1` | 4 × 4 | `Workloads` |
+| Dashboard | Card ID | Width × height |
+| :--- | :--- | :--- |
+| [Deployments](../../web/src/config/dashboards/deployments.ts#L18) (sixth, after HPA Status) | `workload-deployment-1` | 6 × 3 |
+| [Deploy](../../web/src/config/dashboards/deploy.ts#L16) (first) | `workload-deployment-1` | 4 × 4 |
 
-The card is also in the discover catalog ([cardCatalog.ts](../../web/src/components/dashboard/shared/cardCatalog.ts) line 105, title "Workloads", visualization `table`).
-
-## Registration
-
-The [gitops domain registry](../../web/src/components/cards/cardRegistry.gitops.ts) maps `workload_deployment` **directly to the component** (line 69) - not via `makeUnifiedEntry` like the suite's config-driven cards. The component is lazy-loaded through the `deploy-bundle` chunk (line 28: `safeLazy(() => _deployBundle, 'WorkloadDeployment')`, with its chunk preloader at line 106 and default width 6 at line 130). The checked-in [manifest](../../web/src/components/cards/card-registry-manifest.json) lists the type at zero-based `cardTypes` index 358 of 361. The type key sits at [cardTypeKeys.ts](../../web/src/config/cards/cardTypeKeys.ts) line 82.
-
-The config itself ([workload-deployment.ts](../../web/src/config/cards/workload-deployment.ts)) declares `type: 'workload_deployment'`, `title: 'Workload Deployment'`, `category: 'workloads'`, `projects: ['kubestellar']`, `dataSource: { type: 'hook', hook: 'useWorkloadDeployment' }`, `content: { type: 'custom', component: 'WorkloadDeploymentUI' }`, an inline `emptyState` (`title: 'Deploy'`, `message: 'Select workload to deploy'`), `loadingState: { type: 'custom' }`, `isDemoData: false` and `isLive: true`.
+The [GitOps registry](../../web/src/components/cards/cardRegistry.gitops.ts#L28-L69) loads `WorkloadDeployment` from `deploy-bundle` and maps the type directly to that component. Although the [catalog](../../web/src/components/dashboard/shared/cardCatalog.ts#L105) lists it as a table, the card bypasses `UnifiedCard`. The [type key](../../web/src/config/cards/cardTypeKeys.ts#L82) appears at index 358 of 361 in the [manifest](../../web/src/components/cards/card-registry-manifest.json) `cardTypes` array.
 
 ## Data Sources
 
-The card is the suite's data-path opposite end as well: it does **not** go through the config's `dataSource.hook` - the component fetches its own data.
+The [config](../../web/src/config/cards/workload-deployment.ts#L6-L21) names `useWorkloadDeployment` and `WorkloadDeploymentUI`. The [hook table](../../web/src/lib/unified/registerHooks/hookTables.ts) has no entry for that hook. [WorkloadDeployment.tsx:58-71](../../web/src/components/cards/WorkloadDeployment.tsx#L58-L71) calls `useCachedWorkloads()` for workload data, `useClusters()` for the deduplicated cluster list and `useDemoMode()` to choose which rows to display.
 
-- **Config's hook is inert at render time**: `dataSource.hook: 'useWorkloadDeployment'` names a hook that does not exist - `hookTables.ts` ([registerHooks](../../web/src/lib/unified/registerHooks/hookTables.ts)) has no `useWorkloadDeployment` registration, and no hook of that name is exported anywhere in `web/src/`. The config field survives because `content.type: 'custom'` bypasses the unified data-source machinery entirely; the component never resolves it. (Compare [HPAStatus.md](HPAStatus.md) and [JobStatus.md](JobStatus.md), whose truth rules pin the same class of divergence.)
-- **What actually runs**: the component calls [`useCachedWorkloads()`](../../web/src/hooks/useCachedData/coreResourceHooks.ts) (line 278; cache key `workloads:all:all`, refresh category `deployments`, agent-first fetcher, demo data `getDemoWorkloads`) and `useClusters()` itself (line 57, [WorkloadDeployment.tsx](../../web/src/components/cards/WorkloadDeployment.tsx)), plus `useDemoMode()` (line 59) for the demo/live switch. In live mode rows come from `mapApiWorkloads(realWorkloads, importedWorkloads)`; in demo mode from `[...DEMO_WORKLOADS, ...importedWorkloads]` (line 110) - imported workloads merge with the demo set in component state only.
-- **Scaling runs through the local kc-agent, not the backend**: each row scales via `useScaleWorkload` ([useWorkloads.ts](../../web/src/hooks/useWorkloads.ts) line 456) - a POST to the local agent's `/scale` endpoint with the user's kubeconfig (`agentFetch` on `requireLocalAgentHttp`, the #7993 Phase 1 shape; the comment at line 478 cites it). Scale-to-zero asks for confirmation (`ScaleToZeroConfirmDialog`, [WorkloadDeploymentItem.tsx](../../web/src/components/cards/WorkloadDeploymentItem.tsx) line 344), success feedback resets after `SCALE_SUCCESS_RESET_MS` (2s, line 63), and the card refetches `REFETCH_AFTER_SCALE_MS` (1.5s) after a scale ([WorkloadDeployment.tsx](../../web/src/components/cards/WorkloadDeployment.tsx) line 80).
-- **Protected namespaces**: scaling is refused in 12 namespaces (`PROTECTED_NAMESPACES`, [WorkloadDeployment.utils.ts](../../web/src/components/cards/WorkloadDeployment.utils.ts) line 55 - `argocd`, `calico-system`, `cert-manager`, `flux-system`, `gatekeeper-system`, `ingress-nginx`, `kube-node-lease`, `kube-public`, `kube-system`, `kubescape`, `metallb-system`, `tigera-operator`); the row shows a `workloads.protectedNamespace` warning in place of the scale control (WorkloadDeploymentItem.tsx lines 76 and 278).
+In demo mode, [DEMO_WORKLOADS](../../web/src/components/cards/WorkloadDeployment.utils.ts#L70-L120) includes `nginx-ingress` (Running, 3 of 3 replicas ready across three clusters), `api-gateway` (Degraded, 3 of 5 ready across two clusters) and the `postgres-primary` StatefulSet. The card adds imports to the demo list or passes them to `mapApiWorkloads` with the live data. `getWorkloadStats` computes the header counts before the card filters the rows ([WorkloadDeployment.tsx:104-122](../../web/src/components/cards/WorkloadDeployment.tsx#L104-L122)).
 
 ## Props / Configuration
 
-The component reads its placement through the card config (width/height, title override per dashboard). Sorting, filtering and pagination come from `useCardData<Workload, SortByOption>` ([WorkloadDeployment.tsx](../../web/src/components/cards/WorkloadDeployment.tsx) line 136), not from a config `filters` block:
+The `workloads` category [config](../../web/src/config/cards/workload-deployment.ts#L7-L19) defaults to 6 × 3. The component applies type, status and cluster filters before calling [useCardData](../../web/src/components/cards/WorkloadDeployment.tsx#L119-L153) with the storage key `workload-deployment`.
 
 | Setting | Default | Behavior |
 | :--- | :--- | :--- |
-| Search | (empty) | Matches `name`, `namespace`, `image`, plus a custom predicate over `targetClusters` (a query matches a workload when any target cluster name contains it), `storageKey: 'workload-deployment'`. |
-| Cluster filter | (unset) | Persisted in `localStorage` under `kubestellar-card-filter:workload-deployment-clusters` (`CLUSTER_FILTER_STORAGE_KEY`, utils line 53) via [usePersistedClusterFilter](../../web/src/components/cards/WorkloadDeployment.hooks.ts) - unlike the suite's config-driven cards, this filter **survives remount**. |
-| Sort | `status` asc | Fields `name`, `status`, `type`; `status` orders Failed > Degraded > Pending > Running > Unknown (`workloadStatusOrder`, [WorkloadDeployment.utils.ts](../../web/src/components/cards/WorkloadDeployment.utils.ts) line 192). |
-| Page size | 5 | `defaultLimit: 5` - the suite's config-driven cards default to 10. |
-| Import | (closed) | The `+` button opens [WorkloadImportDialog](../../web/src/components/cards/workload-import/WorkloadImportDialog.tsx) with four tabs - YAML paste, Helm chart, GitHub repo path, Kustomize directory - each with Preview + Import. Imported workloads live in component state only. |
-| Drag | (always on) | Rows render as `DraggableWorkloadItem` (line 301) and can be dropped on cluster targets to deploy. |
+| Search | Empty | Matches name, namespace, image or any target cluster name. |
+| Type and status | All | [Separate dropdowns](../../web/src/components/cards/WorkloadDeployment.tsx#L262-L285) narrow the list by workload type and status. |
+| Clusters | All | [usePersistedClusterFilter](../../web/src/components/cards/WorkloadDeployment.hooks.ts#L12) saves selections in local storage under [`kubestellar-card-filter:workload-deployment-clusters`](../../web/src/components/cards/WorkloadDeployment.utils.ts#L53). A workload matches if [any target cluster is selected](../../web/src/components/cards/WorkloadDeployment.utils.ts#L387-L393). |
+| Sort | Status, ascending | [Status order](../../web/src/components/cards/WorkloadDeployment.utils.ts#L192-L198) puts Failed first, then Degraded, Pending, Running and Unknown. You can also sort by name or type. |
+| Page size | 5 | Limits the number of rows per page. |
 
 ## UI States
 
-- **Loading** - `loadingState: { type: 'custom' }`: the component renders its own skeleton driven by `workloadsLoading`/`clustersLoading`, not the shared `LoadingState`.
-- **Error** - `isFailed` after three consecutive fetch failures (the hook's failure gate), with `consecutiveFailures` surfaced by the component.
-- **Empty** - the inline `emptyState` (`Deploy` / `Select workload to deploy`, `info` variant) - note it names the deploy action, not a "no workloads" fact, matching the card's purpose as an input surface.
-- **Loaded** - one row per workload: type icon, status icon, name/namespace/image, per-cluster deployment chips, target clusters, and the replica stepper (or the protected-namespace warning). The header carries per-status counts computed by `getWorkloadStats` (utils line 349).
+- [Loading](../../web/src/components/cards/WorkloadDeployment.tsx#L83-L93): the card requests a skeleton while clusters or workloads load and no data is available. Demo mode and cached demo fallback both set `isDemoData`.
+- [Empty](../../web/src/components/cards/WorkloadDeployment.tsx#L291-L301): the list says "No workloads found" when nothing matches. The [configured empty state](../../web/src/config/cards/workload-deployment.ts#L18) ("Deploy" / "Select workload to deploy") doesn't render here.
+- [Loaded](../../web/src/components/cards/WorkloadDeployment.tsx#L299-L326): each `DraggableWorkloadItem` has its own [scale feedback](../../web/src/components/cards/WorkloadDeploymentItem.tsx#L325-L347). A check mark indicates success. Errors appear beside the affected workload.
 
 ## Logic & Patterns
 
-1. **The component is the card.** Drag-and-drop deploy, per-row scaling, import and the persisted cluster filter are all component code - a behavior change here is a component edit, not a config edit (the inverse of every other card in the Deployments suite).
-2. **Demo merge.** In demo mode the row set is `[...DEMO_WORKLOADS, ...importedWorkloads]` - three seed workloads (`nginx-ingress` Running 3/3 across 3 clusters, `api-gateway` Degraded 5/3 across 2, `postgres-primary` a 1/1 StatefulSet; utils line 70) plus anything imported in the session. `getAvailableClusters` derives the cluster targets from the same set in demo mode.
-3. **The config's `content.component: 'WorkloadDeploymentUI'` is a label, not a lookup.** The registry maps the type directly to the `WorkloadDeployment` component; no `WorkloadDeploymentUI` export exists. The config field documents intent for readers of the config file.
+### Scaling replicas
+
+[The row](../../web/src/components/cards/WorkloadDeploymentItem.tsx#L139-L157) asks for confirmation through `ScaleToZeroConfirmDialog` before scaling to zero. [useScaleWorkload](../../web/src/hooks/useWorkloads.ts#L456-L488) sends `POST /scale` to the local `kc-agent`, which uses the user's kubeconfig, not the backend pod's service account. If the request throws, [the row retries each target](../../web/src/components/cards/WorkloadDeploymentItem.tsx#L88-L114) with `scaleViaAgent` and lists failures by cluster.
+
+After success, the card [refetches workloads](../../web/src/components/cards/WorkloadDeployment.tsx#L73-L81) after 1.5 seconds. The [row clears the check mark](../../web/src/components/cards/WorkloadDeploymentItem.tsx#L56-L65) after 2 seconds. [REFETCH_AFTER_SCALE_MS and SCALE_SUCCESS_RESET_MS](../../web/src/components/cards/WorkloadDeployment.utils.ts#L50-L51) set these delays.
+
+In [12 protected namespaces](../../web/src/components/cards/WorkloadDeployment.utils.ts#L55-L68), including `kube-system`, `cert-manager` and `argocd`, the row [replaces the scale controls](../../web/src/components/cards/WorkloadDeploymentItem.tsx#L275-L281) with the `workloads.protectedNamespace` warning. [The scale handler](../../web/src/components/cards/WorkloadDeploymentItem.tsx#L74-L82) also refuses the request.
+
+### Importing workloads
+
+Click [+](../../web/src/components/cards/WorkloadDeployment.tsx#L221-L231) to open [WorkloadImportDialog](../../web/src/components/cards/workload-import/WorkloadImportDialog.tsx#L4-L13). Paste YAML, specify a Helm chart, point to manifests in a GitHub repository or select a Kustomize directory. Each tab lets you preview resources before importing them. Imports stay in [component state](../../web/src/components/cards/WorkloadDeployment.tsx#L42-L43), so reloading the page clears them. To deploy an imported workload, drag its row onto Cluster Groups.
 
 ## Notes
 
-- **Three titles for one card**: the config says `Workload Deployment`, the i18n title is **Workloads** ([cards.json](../../web/src/locales/en/cards.json) titles line 255, descriptions line 437: "Deploy workloads to clusters using drag-and-drop."), and the Deploy dashboard's placement overrides the title to `Workloads` explicitly ([deploy.ts](../../web/src/config/dashboards/deploy.ts) line 16). The rendered title is the placement/i18n one; on the Deployments dashboard the card reads "Workload Deployment" only where the placement does not override.
-- **The CR with the same name is a different thing**: `useWorkloadDeployments()` in [useConsoleCRs.ts](../../web/src/hooks/useConsoleCRs.ts) (line 378) manages `WorkloadDeployment` **Custom Resources** (CRD `console.kubestellar.io/workloaddeployments`) - that is the `/deploy` page's Deploy.tsx persistence path, not this card's data path. The card never reads or writes those CRs; conflating the two is easy because both sit in the workloads family.
-- **`isLive: true` in the config is a no-op**: the live badge is computed from `LIVE_DATA_CARDS.has(card_type)` ([DashboardCards.tsx](../../web/src/components/dashboard/DashboardCards.tsx) line 63), and `workload_deployment` is not in that set (the gitops domain's `liveDataCards` lists 7 other types; registry line 75). The same no-op shape the HPA Status and Job Status pages document.
-- **Tests**: [workload-deployment.test.ts](../../web/src/config/cards/__tests__/workload-deployment.test.ts) registers the config with the shared `card-config-test-helpers.ts` suite; [deployment-workload-cards.test.ts](../../web/src/config/cards/__tests__/deployment-workload-cards.test.ts) pins the config invariants at lines 355-364 (type, projects, `hook: 'useWorkloadDeployment'`, `component: 'WorkloadDeploymentUI'`) and includes the card in the `ALL_WORKLOAD_CARDS` table (line 406); [WorkloadDeployment.utils.test.ts](../../web/src/components/cards/__tests__/WorkloadDeployment.utils.test.ts) covers the constants and demo-data shape (`PROTECTED_NAMESPACES`, `WORKLOAD_TYPES`, `DEMO_WORKLOADS`); [useConsoleCRs.test.ts](../../web/src/hooks/__tests__/useConsoleCRs.test.ts) covers the CR-side hook (line 372), the one this page's CR-vs-card distinction is about.
+- The [config title](../../web/src/config/cards/workload-deployment.ts#L8) is "Workload Deployment". The [dashboard title map](../../web/src/components/cards/cardTitles.ts#L20) and [English translation](../../web/src/locales/en/cards.json#L255) both say "Workloads". [Deployments](../../web/src/config/dashboards/deployments.ts#L18) uses the default title, while [Deploy](../../web/src/config/dashboards/deploy.ts#L16) explicitly sets "Workloads".
+- The [Deploy page](../../web/src/components/deploy/Deploy.tsx#L37) uses [useWorkloadDeployments()](../../web/src/hooks/useConsoleCRs.ts#L378) to persist [WorkloadDeployment custom resources](../../deploy/crds/console.kubestellar.io_workloaddeployments.yaml). Those resources don't supply the card's rows.
+- The [config's `isLive: true`](../../web/src/config/cards/workload-deployment.ts#L21) doesn't turn on the Live badge. [DashboardCards.tsx:63](../../web/src/components/dashboard/DashboardCards.tsx#L63) checks `LIVE_DATA_CARDS`, and the [GitOps live set](../../web/src/components/cards/cardRegistry.gitops.ts#L75-L84) omits `workload_deployment`.
+
+## Tests
+
+- [workload-deployment.test.ts](../../web/src/config/cards/__tests__/workload-deployment.test.ts) checks the config shape with `registerCardConfigTest`.
+- [deployment-workload-cards.test.ts](../../web/src/config/cards/__tests__/deployment-workload-cards.test.ts#L355-L406) checks the type, project, hook and component names and includes the card in `ALL_WORKLOAD_CARDS`.
+- [WorkloadDeployment.utils.test.ts](../../web/src/components/cards/__tests__/WorkloadDeployment.utils.test.ts) covers protected namespaces, workload types and demo data.
+- [useConsoleCRs.test.ts](../../web/src/hooks/__tests__/useConsoleCRs.test.ts#L374) covers the separate custom resource hook.

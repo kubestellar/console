@@ -1,0 +1,1 @@
+- Documented how to import workloads, deploy them to cluster groups and scale replicas from the Workload Deployment card.
