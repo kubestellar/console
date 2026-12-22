@@ -218,7 +218,7 @@ export function StatBlockFactoryBuilderTab({
                                     iconTriggerRefs.current.get(idx)?.focus()
                                   }}
                                   className={cn(
-                                    'p-1.5 rounded hover:bg-secondary transition-colors',
+                                    'p-1.5 min-h-11 min-w-11 rounded hover:bg-secondary transition-colors',
                                     block.icon === iconName && 'bg-purple-500/20',
                                   )}
                                   title={iconName}

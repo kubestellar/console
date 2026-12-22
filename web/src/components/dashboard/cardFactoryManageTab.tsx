@@ -66,7 +66,7 @@ export function ManageCardsTab({ existingCards, onDeleteRequest }: ManageCardsTa
           </div>
           <button
             onClick={() => onDeleteRequest(card.id)}
-            className="p-1.5 rounded hover:bg-red-500/20 text-muted-foreground hover:text-red-400 transition-colors shrink-0"
+            className="p-1.5 min-h-11 min-w-11 rounded hover:bg-red-500/20 text-muted-foreground hover:text-red-400 transition-colors shrink-0"
             title={t('dashboard.cardFactory.deleteCard')}
           >
             <Trash2 className="w-4 h-4" />

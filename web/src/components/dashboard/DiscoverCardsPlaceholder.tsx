@@ -114,7 +114,7 @@ export function DiscoverCardsPlaceholder({
               {available.length > 1 ? (
                 <button
                   onClick={handlePrev}
-                  className="rounded p-1 text-muted-foreground opacity-0 transition-colors hover:bg-secondary hover:text-foreground group-hover:opacity-100"
+                  className="rounded p-1 min-h-11 min-w-11 text-muted-foreground opacity-0 transition-colors hover:bg-secondary hover:text-foreground group-hover:opacity-100"
                   aria-label={t('dashboard.discover.previousCard', 'Previous card')}
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -134,7 +134,7 @@ export function DiscoverCardsPlaceholder({
               {available.length > 1 ? (
                 <button
                   onClick={handleNext}
-                  className="rounded p-1 text-muted-foreground opacity-0 transition-colors hover:bg-secondary hover:text-foreground group-hover:opacity-100"
+                  className="rounded p-1 min-h-11 min-w-11 text-muted-foreground opacity-0 transition-colors hover:bg-secondary hover:text-foreground group-hover:opacity-100"
                   aria-label={t('dashboard.discover.nextCard', 'Next card')}
                 >
                   <ChevronRight className="h-4 w-4" />

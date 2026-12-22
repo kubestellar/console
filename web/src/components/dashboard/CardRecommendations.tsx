@@ -377,11 +377,13 @@ export function CardRecommendations({ currentCardTypes, onAddCard }: Props) {
                         icon={<Clock className="w-3 h-3" />}
                         onClick={(e) => handleSnooze(e, rec)}
                         title={t('dashboard.recommendations.snooze')}
+                        className="min-h-11 min-w-11"
                       />
                       <Button
                         variant="secondary"
                         size="sm"
                         icon={<X className="w-3 h-3" />}
+                        className="min-h-11 min-w-11"
                         onClick={(e) => handleDismiss(e, rec)}
                         title={t('dashboard.recommendations.dismiss')}
                       />

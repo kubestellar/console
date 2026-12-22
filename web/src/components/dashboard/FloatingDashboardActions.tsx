@@ -193,7 +193,7 @@ export function FloatingDashboardActions({
             <button
               onClick={onUndo}
               disabled={!canUndo}
-              className="p-1.5 rounded text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              className="p-1.5 min-h-11 min-w-11 rounded text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
               title={`${t('dashboard.actions.undo', 'Undo')} (${navigator.platform.includes('Mac') ? '\u2318' : 'Ctrl'}+Z)`}
             >
               <Undo2 className="w-3.5 h-3.5" />
@@ -201,7 +201,7 @@ export function FloatingDashboardActions({
             <button
               onClick={onRedo}
               disabled={!canRedo}
-              className="p-1.5 rounded text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              className="p-1.5 min-h-11 min-w-11 rounded text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
               title={`${t('dashboard.actions.redo', 'Redo')} (${navigator.platform.includes('Mac') ? '\u2318' : 'Ctrl'}+Shift+Z)`}
             >
               <Redo2 className="w-3.5 h-3.5" />
@@ -209,7 +209,7 @@ export function FloatingDashboardActions({
             {showResetOption && (
               <button
                 onClick={() => { if (onReset) onReset('replace'); else if (onResetToDefaults) onResetToDefaults() }}
-                className="p-1.5 rounded text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                className="p-1.5 min-h-11 min-w-11 rounded text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors"
                 title={t('dashboard.actions.reset', 'Reset dashboard to defaults')}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -220,7 +220,7 @@ export function FloatingDashboardActions({
         <button
           data-tour="fab-button"
           onClick={() => { onOpenCustomizer!(); fabHint.action() }}
-          className={`flex items-center justify-center rounded-full shadow-lg transition-all duration-200 ${
+          className={`flex items-center justify-center rounded-full shadow-lg transition-all duration-200 min-h-11 min-w-11 ${
             isMobile ? FAB_SIZE_MOBILE : FAB_SIZE_DESKTOP
           } bg-gradient-ks hover:scale-110 hover:shadow-xl ${
             fabHint.isVisible ? 'animate-fab-shimmer' : ''
@@ -299,7 +299,7 @@ export function FloatingDashboardActions({
         <button
           data-tour="fab-button"
           onClick={() => { menu.toggle(); fabHint.action() }}
-          className={`flex items-center justify-center rounded-full shadow-lg transition-all duration-200 ${
+          className={`flex items-center justify-center rounded-full shadow-lg transition-all duration-200 min-h-11 min-w-11 ${
             isMobile ? FAB_SIZE_MOBILE : FAB_SIZE_DESKTOP
           } ${
             menu.isOpen

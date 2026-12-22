@@ -279,7 +279,7 @@ export function CardFactoryTemplates({ onCardCreated, onSaveMessage }: CardFacto
                   type="button"
                   onClick={() => removeColumn(idx)}
                   aria-label={t('dashboard.cardFactory.removeColumn', { label: col.label || col.field || idx + 1 })}
-                  className="p-1 text-muted-foreground hover:text-red-400 transition-colors"
+                  className="p-1 min-h-11 min-w-11 text-muted-foreground hover:text-red-400 transition-colors"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </Button>
