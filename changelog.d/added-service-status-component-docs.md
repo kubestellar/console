@@ -1,1 +1,0 @@
-- Documented the Service Status dashboard card, the Services suite's lead card: its hybrid config-plus-bespoke wiring, two hooks sharing one cache key (`useServices` vs `useCachedServices`), honored `isLive` flag, centralized derived health (`deriveServiceHealth`), hard-TTL cache freshness clock and `#6184` idle-commit perf budget story, and config-vs-rendered divergences.
