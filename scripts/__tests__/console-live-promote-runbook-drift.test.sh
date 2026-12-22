@@ -740,4 +740,52 @@ else
   fi
 fi
 
+# --- 16. The recurrence update must preserve the tracker's labels -----------
+#
+# Why: issues.update with a `labels` array REPLACES the issue's full label
+# set, and the recurrence/reopen paths passed labelsForFailureType() alone.
+# Every daily promote failure therefore stripped whatever a maintainer or a
+# triage bot had added after filing: the stage/045-needs-decision park (the
+# owner-answer this very tracker waits on), help wanted, and any hold label
+# (#21087's event history 2026-12-18..22 shows the flap: park -> stripped
+# -> re-parked -> stripped, once per scheduled run). The fix merges the
+# required tracker labels with the labels the existing issue already
+# carries; these pins fail the PR that reverts the merge or drops it from
+# either update path.
+
+# Both recurrence paths must route their labels through the merge helper.
+recurrence_label_updates=$(grep -c "labels: mergePreservingLabels(existing, issueLabels)" "$CLASSIFIER_CJS" || true)
+if [ "$recurrence_label_updates" -ge 2 ]; then
+  pass "both recurrence paths merge labels instead of replacing them"
+else
+  fail "both recurrence paths merge labels instead of replacing them" \
+    "the open-recurrence and reopen issues.update calls must pass labels: mergePreservingLabels(existing, issueLabels), see #21087 (a bare labels: issueLabels replaces the set and strips the park label daily)"
+fi
+
+# The label-replacing shape must be gone from the update paths: the create
+# path (a new issue has nothing to preserve) is the only place a bare
+# labels: issueLabels may remain.
+if grep -q "issue_number: existing.number, title, body, labels: issueLabels" "$CLASSIFIER_CJS" \
+  || grep -A 6 "state_reason: 'reopened'" "$CLASSIFIER_CJS" | grep -q "labels: issueLabels"; then
+  fail "no recurrence update path may pass a bare labels array" \
+    "an issues.update on the existing tracker with labels: issueLabels replaces the label set and strips park/hold/triage labels, see #21087"
+else
+  pass "no recurrence update path passes a bare labels array"
+fi
+
+# The classifier's own unit tests must pin the merge both ways, so the
+# .cjs pins never guard a code path nothing exercises: one test for the
+# merge helper itself, one for the open-recurrence update preserving the
+# park label, one for the reopen path, and one holding the create path to
+# exactly the required labels (a new tracker must not inherit anything).
+if grep -q "merges tracker labels with labels an existing issue already carries" "$CLASSIFIER_TEST_CJS" \
+  && grep -q "a recurrence on an open issue preserves its park and triage labels" "$CLASSIFIER_TEST_CJS" \
+  && grep -q "a reopen preserves labels the closed tracker carried" "$CLASSIFIER_TEST_CJS" \
+  && grep -q "a newly created tracker still receives exactly the required labels" "$CLASSIFIER_TEST_CJS"; then
+  pass "classifier unit tests cover label preservation on every path"
+else
+  fail "classifier unit tests cover label preservation on every path" \
+    "console-live-promote-failure-issue.test.cjs must keep tests for the merge helper, the open-recurrence preservation, the reopen preservation, and the create path's exact label set, see #21087"
+fi
+
 summary
