@@ -11,22 +11,13 @@ import { useTranslation } from 'react-i18next'
 import { MS_PER_MINUTE } from '../../lib/constants/time'
 import { safeGet, safeSet } from '../../lib/safeLocalStorage'
 import { StatGrid } from '../ui/StatGrid'
+import { appendTrendPoint, trendPointTime, useTrendPointsInRange, type TrendTimeRange } from './trendHistory'
 
-type TimeRange = '15m' | '1h' | '6h' | '24h'
-
-/** Maximum data points to display per time range selection */
-const TIME_RANGE_MAX_POINTS: Record<TimeRange, number> = {
-  '15m': 15,
-  '1h': 20,
-  '6h': 24,
-  '24h': 24,
-}
-
-const TIME_RANGE_OPTIONS: { value: TimeRange; label: string; points: number }[] = [
-  { value: '15m', label: '15 min', points: TIME_RANGE_MAX_POINTS['15m'] },
-  { value: '1h', label: '1 hour', points: TIME_RANGE_MAX_POINTS['1h'] },
-  { value: '6h', label: '6 hours', points: TIME_RANGE_MAX_POINTS['6h'] },
-  { value: '24h', label: '24 hours', points: TIME_RANGE_MAX_POINTS['24h'] },
+const TIME_RANGE_OPTIONS: { value: TrendTimeRange; label: string }[] = [
+  { value: '15m', label: '15 min' },
+  { value: '1h', label: '1 hour' },
+  { value: '6h', label: '6 hours' },
+  { value: '24h', label: '24 hours' },
 ]
 const PodHealthTrend = memo(function PodHealthTrend() {
   const { t } = useTranslation(['common', 'cards'])
@@ -46,7 +37,7 @@ const PodHealthTrend = memo(function PodHealthTrend() {
     isDemoData: showDemoBadge || isDemoFallback,
     isFailed: clustersFailed || issuesFailed,
     consecutiveFailures: Math.max(clustersFailures, issuesFailures) })
-  const [timeRange, setTimeRange] = useState<TimeRange>('1h')
+  const [timeRange, setTimeRange] = useState<TrendTimeRange>('1h')
   const {
     localClusterFilter,
     toggleClusterFilter,
@@ -67,7 +58,8 @@ const PodHealthTrend = memo(function PodHealthTrend() {
       const parsed = JSON.parse(saved) as { data: HealthPoint[]; timestamp: number }
       // Check if data is not too old
       if (Date.now() - parsed.timestamp < MAX_AGE_MS) {
-        return parsed.data
+        // Points saved by older versions have no timestamp
+        return parsed.data.filter(p => Number.isFinite(p.timestamp))
       }
     } catch {
       // Ignore parse errors
@@ -149,14 +141,13 @@ const PodHealthTrend = memo(function PodHealthTrend() {
 
     let cancelled = false
 
-    const now = new Date()
     const newPoint: HealthPoint = {
-      time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      ...trendPointTime(Date.now()),
       healthy: currentStats.healthy,
       issues: currentStats.issues,
       pending: currentStats.pending }
 
-    // Only add if data changed or 30 seconds passed
+    // Only add if data changed
     const lastPoint = historyRef.current[historyRef.current.length - 1]
     const shouldAdd = !lastPoint ||
       lastPoint.healthy !== newPoint.healthy ||
@@ -164,8 +155,7 @@ const PodHealthTrend = memo(function PodHealthTrend() {
       lastPoint.pending !== newPoint.pending
 
     if (shouldAdd && !cancelled) {
-      const MAX_HISTORY_POINTS = 20
-      const newHistory = [...historyRef.current, newPoint].slice(-MAX_HISTORY_POINTS)
+      const newHistory = appendTrendPoint(historyRef.current, newPoint)
       historyRef.current = newHistory
       setHistory(newHistory)
     }
@@ -177,7 +167,7 @@ const PodHealthTrend = memo(function PodHealthTrend() {
   useEffect(() => {
     if (history.length === 0 && currentStats.total > 0) {
       let cancelled = false
-      const now = new Date()
+      const now = Date.now()
       if (shouldUseDemoData) {
         // Seed 8 historical points so the time-series chart renders immediately
         const DEMO_SEED_POINTS = 8
@@ -185,10 +175,9 @@ const PodHealthTrend = memo(function PodHealthTrend() {
         const MAX_JITTER = 3
         const points: HealthPoint[] = []
         for (let i = DEMO_SEED_POINTS - 1; i >= 0; i--) {
-          const t = new Date(now.getTime() - i * DEMO_INTERVAL_MS)
           const jitter = Math.floor(Math.random() * MAX_JITTER)
           points.push({
-            time: t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            ...trendPointTime(now - i * DEMO_INTERVAL_MS),
             healthy: currentStats.healthy + jitter,
             issues: Math.max(0, currentStats.issues - jitter + Math.floor(Math.random() * 2)),
             pending: Math.max(0, currentStats.pending + (i % 3 === 0 ? 1 : 0)) })
@@ -199,7 +188,7 @@ const PodHealthTrend = memo(function PodHealthTrend() {
         }
       } else {
         const initialPoint: HealthPoint = {
-          time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          ...trendPointTime(now),
           healthy: currentStats.healthy,
           issues: currentStats.issues,
           pending: currentStats.pending }
@@ -212,11 +201,7 @@ const PodHealthTrend = memo(function PodHealthTrend() {
     }
   }, [currentStats, history.length, shouldUseDemoData])
 
-  // Slice history to the number of points allowed by the selected time range
-  const visibleHistory = useMemo(() => {
-    const maxPoints = TIME_RANGE_MAX_POINTS[timeRange]
-    return history.slice(-maxPoints)
-  }, [history, timeRange])
+  const visibleHistory = useTrendPointsInRange(history, timeRange)
 
   if (showSkeleton && history.length === 0) {
     return (
@@ -254,7 +239,7 @@ const PodHealthTrend = memo(function PodHealthTrend() {
             <Clock className="w-3 h-3 text-muted-foreground" />
             <select
               value={timeRange}
-              onChange={(e) => setTimeRange(e.target.value as TimeRange)}
+              onChange={(e) => setTimeRange(e.target.value as TrendTimeRange)}
               className="px-2 py-1 text-xs rounded-lg bg-secondary border border-border text-foreground cursor-pointer"
               title={t('cards:podHealthTrend.selectTimeRange')}
             >

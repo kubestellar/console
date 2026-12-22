@@ -1,6 +1,6 @@
 import React from 'react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 
 // Standard mocks
 vi.mock('../../../lib/demoMode', () => ({
@@ -66,6 +66,12 @@ vi.mock('../../../hooks/useMCP', () => ({
 
 vi.mock('../../../hooks/useGlobalFilters', () => ({
   useGlobalFilters: () => ({ selectedClusters: [], isAllClustersSelected: true, selectedSeverities: [], isAllSeveritiesSelected: true, customFilter: '' }),
+}))
+
+// series[2] is Healthy
+vi.mock('../../charts/LazyEChart', () => ({
+  LazyEChart: ({ option }: { option: { series: Array<{ data: number[] }> } }) =>
+    <div data-testid="trend">{option.series[2].data.join(',')}</div>,
 }))
 
 import { PodHealthTrend } from '../PodHealthTrend'
@@ -144,4 +150,61 @@ describe('PodHealthTrend', () => {
     expect(mockUseCardLoadingState).toHaveBeenCalled()
   })
 
+  describe('time range selector', () => {
+    const MINUTE = 60_000
+    const NOW = new Date('2026-01-15T12:00:00Z').getTime()
+    const setPods = (podCount: number) => {
+      const clusters = [{ name: 'c1', healthy: true, reachable: true, nodeCount: 1, podCount }]
+      mockUseClusters.mockReturnValue({ clusters, deduplicatedClusters: clusters, isLoading: false, isRefreshing: false, isFailed: false, consecutiveFailures: 0 })
+    }
+    const plotted = () => screen.getByTestId('trend').textContent
+    const selectRange = (value: string) => {
+      const select = screen.getAllByRole('combobox').find(el => el.textContent?.includes('15 min')) as HTMLSelectElement
+      fireEvent.change(select, { target: { value } })
+    }
+    const renderCard = () => {
+      // The changing prop makes the memoized card render again with the new pod count
+      const { rerender } = render(<PodHealthTrend />)
+      return (minutes: number, podCount: number) => act(() => {
+        vi.setSystemTime(NOW + minutes * MINUTE)
+        setPods(podCount)
+        rerender(<PodHealthTrend {...{ tick: minutes }} />)
+      })
+    }
+
+    beforeEach(() => {
+      localStorage.clear()
+      mockUseDemoMode.mockReturnValue({ isDemoMode: false, toggleDemoMode: vi.fn(), setDemoMode: vi.fn() })
+      setPods(1)
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(NOW)
+    })
+    afterEach(() => { vi.useRealTimers() })
+
+    it('changes the data that the chart plots', () => {
+      const at = renderCard()
+      at(100, 2)
+      at(200, 3)
+
+      selectRange('15m')
+      expect(plotted()).toBe('2,3')
+      selectRange('6h')
+      expect(plotted()).toBe('1,2,3')
+    })
+
+    it('shows more than 20 changes', () => {
+      const at = renderCard()
+      for (let i = 1; i <= 30; i++) at(i, i + 1)
+      expect(plotted()?.split(',')).toHaveLength(31)
+    })
+
+    it('drops saved points that have no timestamp', () => {
+      localStorage.setItem('pod-health-trend-history', JSON.stringify({
+        data: [{ time: '11:50', healthy: 9, issues: 0, pending: 0 }],
+        timestamp: NOW,
+      }))
+      render(<PodHealthTrend />)
+      expect(plotted()).toBe('1')
+    })
+  })
 })
