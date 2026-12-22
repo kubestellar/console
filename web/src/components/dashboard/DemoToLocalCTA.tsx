@@ -114,7 +114,7 @@ export function DemoToLocalCTA() {
           </div>
           <button
             onClick={handleDismiss}
-            className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors shrink-0"
+            className="p-1 min-h-11 min-w-11 rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors shrink-0"
             aria-label="Dismiss"
           >
             <X className="w-3.5 h-3.5" />
@@ -154,7 +154,7 @@ export function DemoToLocalCTA() {
         </div>
         <button
           onClick={handleDismiss}
-          className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors shrink-0"
+          className="p-1 min-h-11 min-w-11 rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors shrink-0"
           aria-label="Dismiss"
         >
           <X className="w-3.5 h-3.5" />

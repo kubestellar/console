@@ -218,7 +218,7 @@ export const SortableCard = memo(function SortableCard({ card, index, isDragging
               ref={setActivatorNodeRef}
               {...attributes}
               {...listeners}
-              className="p-1 rounded hover:bg-secondary cursor-grab active:cursor-grabbing outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className="p-1 min-h-11 min-w-11 rounded hover:bg-secondary cursor-grab active:cursor-grabbing outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               title="Drag to reorder"
               aria-label={`Drag to reorder ${card.title || formatCardTitle(card.card_type)}`}
             >

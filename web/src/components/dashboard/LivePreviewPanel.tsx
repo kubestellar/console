@@ -46,6 +46,7 @@ export function LivePreviewPanel({ tier, t1Config, t2Source, title, width = 6 }:
           onClick={() => setCollapsed(false)}
           title={t('dashboard.preview.showPreview')}
           icon={<Eye className="w-4 h-4" />}
+          className="min-h-11 min-w-11"
         />
       </div>
     )
@@ -70,6 +71,7 @@ export function LivePreviewPanel({ tier, t1Config, t2Source, title, width = 6 }:
           <Button
             variant="ghost"
             size="sm"
+            className="min-h-11 min-w-11"
             onClick={() => setSizeMode(sizeMode === 'card' ? 'full' : 'card')}
             title={sizeMode === 'card' ? t('dashboard.preview.fullWidth') : t('dashboard.preview.cardWidth')}
             icon={sizeMode === 'card' ? <Maximize2 className="w-3 h-3" /> : <Minimize2 className="w-3 h-3" />}
@@ -77,6 +79,7 @@ export function LivePreviewPanel({ tier, t1Config, t2Source, title, width = 6 }:
           <Button
             variant="ghost"
             size="sm"
+            className="min-h-11 min-w-11"
             onClick={() => setCollapsed(true)}
             title={t('dashboard.preview.hidePreview')}
             icon={<EyeOff className="w-3 h-3" />}

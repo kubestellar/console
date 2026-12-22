@@ -134,7 +134,7 @@ export function CustomDashboard() {
         rightExtra={
           <button
             onClick={() => openDeleteConfirm()}
-            className="p-2 rounded-lg hover:bg-red-500/20 text-muted-foreground hover:text-red-400 transition-colors"
+            className="p-2 min-h-11 min-w-11 rounded-lg hover:bg-red-500/20 text-muted-foreground hover:text-red-400 transition-colors"
             title={t('dashboard.delete.title')}
           >
             <Trash2 className="w-4 h-4" />

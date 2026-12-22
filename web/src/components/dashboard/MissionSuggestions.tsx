@@ -331,7 +331,7 @@ export function MissionSuggestions() {
             variant="ghost"
             size="sm"
             onClick={() => { setMinimized(true); safeSetItem(STORAGE_KEY_MISSIONS_COLLAPSED, 'true') }}
-            className="p-1 rounded"
+            className="p-1 min-h-11 min-w-11 rounded"
             title="Minimize"
             aria-label={t('dashboard.missions.minimize')}
           >

@@ -44,7 +44,7 @@ export function MissionCTA() {
       </button>
       <button
         onClick={handleDismiss}
-        className="shrink-0 p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+        className="shrink-0 p-1 min-h-11 min-w-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
         aria-label="Dismiss"
       >
         <X className="w-4 h-4" />

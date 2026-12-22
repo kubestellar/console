@@ -20,7 +20,7 @@ export function BuilderPreviewPane({ title, blocks }: BuilderPreviewPaneProps) {
       <div className="flex items-center justify-center border-l border-border/50 bg-secondary/10 w-10 shrink-0">
         <button
           onClick={() => setPreviewCollapsed(false)}
-          className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+          className="p-1.5 min-h-11 min-w-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
           title={t('dashboard.preview.showPreview')}
           aria-label={t('dashboard.preview.showPreview')}
         >
