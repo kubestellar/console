@@ -258,7 +258,7 @@ describe('useMarketplace', () => {
     window.removeEventListener('kc-add-card-from-marketplace', eventSpy)
   })
 
-  it('does not mark card-preset installed when the backend POST fails (#6620)', async () => {
+  it('falls back to local persistence when the backend card POST fails (#6620, #26302)', async () => {
     const presetJson = { card_type: 'custom_card', config: {} }
     const sha256 = await computeSha256(JSON.stringify(presetJson))
     seedCache([makeItem({ id: 'preset-fail', type: 'card-preset', downloadUrl: TRUSTED_DOWNLOAD_URL, sha256 })])
@@ -278,13 +278,18 @@ describe('useMarketplace', () => {
     const { result } = renderHook(() => useMarketplace())
     await waitFor(() => expect(result.current.isLoading).toBe(false))
 
-    await expect(
-      act(() => result.current.installItem(result.current.allItems[0]))
-    ).rejects.toThrow('backend exploded')
+    // #26302 made a persist-stage POST failure non-fatal: the install resolves
+    // via the local persistence path instead of rejecting the whole install.
+    let installResult: unknown
+    await act(async () => {
+      installResult = await result.current.installItem(result.current.allItems[0])
+    })
 
-    expect(mockEmitInstallFailed).toHaveBeenCalledWith('card-preset', expect.any(String), 'backend exploded', 'persist')
-    expect(eventSpy).not.toHaveBeenCalled()
-    expect(result.current.isInstalled('preset-fail')).toBe(false)
+    expect(installResult).toEqual({ type: 'card-preset', data: presetJson })
+    expect(mockEmitInstallFailed).not.toHaveBeenCalled()
+    expect(mockEmitInstall).toHaveBeenCalledWith('card-preset', expect.any(String))
+    expect(eventSpy).toHaveBeenCalled()
+    expect(result.current.isInstalled('preset-fail')).toBe(true)
 
     window.removeEventListener('kc-add-card-from-marketplace', eventSpy)
   })
