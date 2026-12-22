@@ -146,13 +146,20 @@ export function simpleReportBody({ dimension, metric, dimensionFilter, limit = R
 }
 
 /** A report body counting distinct users for one event name (funnel
- *  stages) or for all events on the hostname (unique visitors). */
-export function usersReportBody(eventName) {
+ *  stages) or for all events on the hostname (unique visitors).
+ *  `options.productionOnly: false` drops the hostname filter for the
+ *  funnel stage whose event is structurally impossible on the hosted
+ *  console — stage 2 (`ksc_agent_connected`, issue #26315): the hosted
+ *  deployment suppresses local agent connections, so the event can only
+ *  arrive from self-hosted traffic, and a hostname filter would measure
+ *  a permanent fabricated zero. Same deliberate omission the Adopter
+ *  Nudge Engagement queries make for their self-hosted-only events. */
+export function usersReportBody(eventName, { productionOnly = true } = {}) {
   const body = {
     dateRanges: [{ startDate: isoDaysAgo(WINDOW_DAYS), endDate: 'today' }],
     dimensions: [{ name: 'eventName' }],
     metrics: [{ name: 'totalUsers' }],
-    dimensionFilter: eventFilter(eventName),
+    dimensionFilter: eventFilter(eventName, { productionOnly }),
     limit: REPORT_ROW_LIMIT,
   }
   return body
@@ -634,8 +641,14 @@ export async function collectGa4Snapshot(runReport, logger = console, sleepMs) {
   // useMissions.state.ts for ksc_mission_started/completed, the consent-
   // gated page_view for stage 1), so an empty response is a measured zero,
   // not an unmeasured field (#26298) — collectFirstOrZero, not collectFirst.
+  // Stage 2 alone drops the hostname filter (issue #26315): the hosted
+  // console suppresses local agent connections entirely, so the event can
+  // only arrive from self-hosted traffic and stages 1/3/4's hosted filter
+  // would hide it behind a permanent zero. Stages 1/3/4 keep the filter —
+  // it is what keeps deploy-preview and localhost traffic out of adoption
+  // evidence. The doc's population caveat names the split per stage.
   const landingUsers = await collectFirstOrZero(runReport, usersReportBody('page_view'), logger, 'Funnel stage 1 (landing)', sleepMs)
-  const agentConnectUsers = await collectFirstOrZero(runReport, usersReportBody('ksc_agent_connected'), logger, 'Funnel stage 2 (agent connect)', sleepMs)
+  const agentConnectUsers = await collectFirstOrZero(runReport, usersReportBody('ksc_agent_connected', { productionOnly: false }), logger, 'Funnel stage 2 (agent connect)', sleepMs)
   const missionStartedUsers = await collectFirstOrZero(runReport, usersReportBody('ksc_mission_started'), logger, 'Funnel stage 3 (mission started)', sleepMs)
   const missionCompletedUsers = await collectFirstOrZero(runReport, usersReportBody('ksc_mission_completed'), logger, 'Funnel stage 4 (mission completed)', sleepMs)
   snapshot.funnel = {

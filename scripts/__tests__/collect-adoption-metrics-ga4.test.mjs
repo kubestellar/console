@@ -82,6 +82,29 @@ test('usersReportBody counts totalUsers for one event in the 30-day window', () 
   assert.match(body.dateRanges[0].startDate, /^\d{4}-\d{2}-\d{2}$/)
 })
 
+test('usersReportBody keeps the hostname filter by default', () => {
+  const body = usersReportBody('page_view')
+  const fieldNames = body.dimensionFilter.andGroup.expressions.map((e) => e.filter?.fieldName)
+  assert.deepEqual(fieldNames.sort(), ['eventName', 'hostname'])
+  assert.equal(body.dimensionFilter.andGroup.expressions.find((e) => e.filter?.fieldName === 'hostname').filter.stringFilter.value, 'console.kubestellar.io')
+})
+
+test('usersReportBody drops the hostname filter for the self-hosted-only funnel stage (issue #26315)', () => {
+  // ksc_agent_connected can only ever arrive from self-hosted traffic (the
+  // hosted console suppresses local agent connections), so stage 2's query
+  // must not filter by hostname: with the filter it measures a permanent
+  // fabricated zero the doc would read as "nobody connects an agent". Red
+  // on pristine main: usersReportBody took no options and always passed
+  // eventFilter's productionOnly default.
+  const body = usersReportBody('ksc_agent_connected', { productionOnly: false })
+  const expressions = body.dimensionFilter.andGroup.expressions
+  assert.equal(expressions.length, 1)
+  assert.deepEqual(expressions[0], {
+    filter: { fieldName: 'eventName', stringFilter: { value: 'ksc_agent_connected' } },
+  })
+  assert.ok(!JSON.stringify(expressions).includes('"hostname"'))
+})
+
 test('eventCountBody uses the eventCount metric with the hostname filter', () => {
   const body = eventCountBody('ksc_fixer_imported')
   assert.equal(body.metrics[0].name, 'eventCount')
@@ -627,11 +650,80 @@ test('collectGa4Snapshot builds the funnel from distinct-user queries and derive
   assert.equal(snapshot.missions.completed, 220)
   assert.equal(snapshot.missions.completionRatePct, 55)
   assert.deepEqual(snapshot.missions.topMissions, [{ key: 'install-cncf', count: 120 }])
-  // Every request body the stub saw filtered to the production hostname.
+  // Every request body the stub saw filtered to the production hostname,
+  // except stage 2: ksc_agent_connected is self-hosted-only (the hosted
+  // console suppresses local agent connections), so its query drops the
+  // hostname filter by design (issue #26315).
   for (const body of bodies) {
+    const eventName = body.dimensionFilter?.andGroup?.expressions?.find(
+      (e) => e.filter?.fieldName === 'eventName',
+    )?.filter?.stringFilter?.value
     const hostFilter = body.dimensionFilter?.andGroup?.expressions?.find((e) => e.filter?.fieldName === 'hostname')
     if (hostFilter) assert.equal(hostFilter.filter.stringFilter.value, 'console.kubestellar.io')
+    if (eventName === 'ksc_agent_connected') {
+      assert.ok(!hostFilter, 'stage 2 (agent connect) must not filter by hostname (self-hosted-only by design)')
+    }
   }
+})
+
+test('collectGa4Snapshot measures the agent-connect stage across all hostnames (issue #26315)', async () => {
+  // The hosted console suppresses local agent connections, so stage 2's
+  // signal lives entirely on non-hosted hostnames. This stub returns
+  // ksc_agent_connected rows ONLY for a query without the hostname filter
+  // — the shape of a property whose self-hosted deployments are the only
+  // agent-connect source. Red on pristine main: the stage-2 query carried
+  // the hostname filter, the stub saw it and returned no rows, and the
+  // funnel recorded a structural zero as a measured one.
+  const bodies = []
+  const runReport = async (body) => {
+    bodies.push(body)
+    const eventName = body.dimensionFilter?.andGroup?.expressions?.find(
+      (e) => e.filter?.fieldName === 'eventName',
+    )?.filter?.stringFilter?.value
+    const hasHostnameFilter = (body.dimensionFilter?.andGroup?.expressions ?? []).some(
+      (e) => e.filter?.fieldName === 'hostname',
+    )
+    if (body.metrics?.[0]?.name === 'totalUsers' && eventName === 'ksc_agent_connected') {
+      // The self-hosted signal is only visible to the unfiltered query.
+      if (hasHostnameFilter) return ga4Response([])
+      return ga4Response([{ dimensionValues: [{ value: eventName }], metricValues: [{ value: '12' }] }])
+    }
+    if (body.metrics?.[0]?.name === 'totalUsers' && eventName === 'page_view') {
+      return ga4Response([{ dimensionValues: [{ value: eventName }], metricValues: [{ value: '178' }] }])
+    }
+    return ga4Response([])
+  }
+  const quiet = { warn: () => {} }
+  const snapshot = await collectGa4Snapshot(runReport, quiet, () => Promise.resolve())
+  assert.equal(snapshot.funnel.landing, 178)
+  assert.equal(snapshot.funnel.agentConnect, 12, 'stage 2 must see the self-hosted rows the hostname filter would drop')
+  // The stage-2 query itself carried no hostname filter, and every other
+  // funnel stage kept its hosted filter.
+  const stageBodies = bodies.filter((b) => b.metrics?.[0]?.name === 'totalUsers')
+  const agentConnectBody = stageBodies.find((b) =>
+    (b.dimensionFilter?.andGroup?.expressions ?? []).some(
+      (e) => e.filter?.fieldName === 'eventName' && e.filter?.stringFilter?.value === 'ksc_agent_connected',
+    ),
+  )
+  const pageViewBody = stageBodies.find((b) =>
+    (b.dimensionFilter?.andGroup?.expressions ?? []).some(
+      (e) => e.filter?.fieldName === 'eventName' && e.filter?.stringFilter?.value === 'page_view',
+    ),
+  )
+  assert.ok(agentConnectBody, 'the stage-2 query ran')
+  assert.ok(
+    !(agentConnectBody.dimensionFilter?.andGroup?.expressions ?? []).some((e) => e.filter?.fieldName === 'hostname'),
+    'the stage-2 query drops the hostname filter',
+  )
+  assert.ok(
+    (pageViewBody?.dimensionFilter?.andGroup?.expressions ?? []).some((e) => e.filter?.fieldName === 'hostname'),
+    'stage 1 keeps the hostname filter (deploy-preview and localhost traffic stay out of adoption evidence)',
+  )
+  // The measured value must reach the doc row, not just the snapshot.
+  const doc = '| 2. Agent connect: users with ≥ 1 `ksc_agent_connected` | `ksc_agent_connected` | _TBD_ |\n'
+  const { text, changes } = applyGa4Snapshot(doc, snapshot)
+  assert.ok(changes.includes('2. Agent connect: users with ≥ 1 `ksc_agent_connected`'))
+  assert.ok(text.includes('| 2. Agent connect: users with ≥ 1 `ksc_agent_connected` | `ksc_agent_connected` | 12 |'))
 })
 
 test('collectGa4Snapshot writes a measured 0 for funnel stages whose response has no rows (issue #26298)', async () => {
