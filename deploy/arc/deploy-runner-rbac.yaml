@@ -127,6 +127,10 @@ rules:
     resources: ["serviceexports", "serviceimports"]
     verbs: ["get", "list", "watch"]
 
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["get", "list", "watch"]
+
   # user.openshift.io — opt-in in the chart; mirrored here for parity.
   - apiGroups: ["user.openshift.io"]
     resources: ["users"]

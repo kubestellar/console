@@ -6,8 +6,6 @@ Use **Service Imports** to see the Multi-Cluster Services (MCS) `ServiceImport` 
 
 This is the fifth card on the Services dashboard and the import half of the MCS pair; [ServiceExports.md](ServiceExports.md) covers the export half. It has the same wiring as that card and [GatewayStatus.md](GatewayStatus.md): a config exists, but a **bespoke component renders the card and does not read the config**.
 
-> **Live data caveat:** the backend never fills in `endpoints`, so every live import currently shows a red icon and "0 endpoints". See [Endpoint counts are always 0 on live data](#endpoint-counts-are-always-0-on-live-data).
-
 ## Data Sources
 
 - **Primary Hook**: `useServiceImportsCard()` from [useServiceImportsCard.ts](../../web/src/hooks/useServiceImportsCard.ts), imported directly by [ServiceImports.tsx](../../web/src/components/cards/ServiceImports.tsx) (line 12). It is **not** the `useServiceImports` hook that the config names; see [Two hooks, one endpoint](#two-hooks-one-endpoint).
@@ -88,11 +86,16 @@ The config says `dataSource.hook: 'useServiceImports'`, but the card renders fro
 
 Service Exports has the opposite problem: two hooks with the **same name** that read **different endpoints**. In both cards, following the config's hook name through the registry leads to code the card does not run. To change what this card shows, edit `useServiceImportsCard`.
 
-### Endpoint counts are always 0 on live data
+### Endpoint counts
 
-The icon, the "Healthy" tile, and the "No Endpoints" tile all depend on `endpoints`. `parseServiceImportsFromList` in [pkg/k8s/mcs.go](../../pkg/k8s/mcs.go) (line 237) builds each live import and never sets that field, so the API always returns `0`. With live data, every row therefore has a red icon and "0 endpoints", "Healthy" is 0, and "No Endpoints" equals the total, whatever the real state of the service. Only demo data shows green rows. Do not read a red row as an outage.
+The icon, the "Healthy" tile, and the "No Endpoints" tile all depend on `endpoints`. For live data, `importedEndpointCounts` in [pkg/k8s/mcs.go](../../pkg/k8s/mcs.go) (line 269) counts the ready endpoints in the imported `EndpointSlice`s, which carry the `multicluster.kubernetes.io/service-name` label. An address that appears in several slices is counted once, and dual-stack endpoints are not counted twice.
 
-The same function sets the source from the first entry of `status.clusters`. An import backed by several clusters shows only that one, and an import with none shows "unknown". The DNS name is built from the name and namespace, not read from the resource.
+A count of 0 does not always mean an outage:
+
+- MCS implementations do not have to create `EndpointSlice`s. Imports from one that does not always show 0.
+- If the console is not allowed to list `endpointslices`, or the request fails, the count is 0 and the backend logs the error.
+
+`parseServiceImportsFromList` sets the source from the first entry of `status.clusters`. An import backed by several clusters shows only that one, and an import with none shows "unknown". The DNS name is built from the name and namespace, not read from the resource.
 
 ### Auto-refresh often does not run
 
