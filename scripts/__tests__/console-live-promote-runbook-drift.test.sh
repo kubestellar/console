@@ -788,4 +788,44 @@ else
     "console-live-promote-failure-issue.test.cjs must keep tests for the merge helper, the open-recurrence preservation, the reopen preservation, and the create path's exact label set, see #21087"
 fi
 
+# --- 17. A 5xx on an authenticated canary poll is availability, not auth ----
+#
+# Why: the Dec 22 12:48 UTC macOS canary run (51061487593) polled /api/me
+# with a correctly minted signed cookie, expected 200, and the live site
+# answered 503. The classifier's status-blind fallback arms matched the
+# assert's own message text, so the outage reopened the auth-boundary
+# tracker (#20594) and seeded #26330 for a UI bug that does not exist
+# (#26343). The 5xx arm must stay BEFORE the auth-boundary arm, its own
+# failure type must exist so a recurrence gets its own tracker, and the
+# 401 shapes must keep classifying as auth-boundary.
+
+if grep -q "'live-site-unavailable'" "$CLASSIFIER_CJS"; then
+  pass "classifier has a live-site-unavailable failure type"
+else
+  fail "classifier has a live-site-unavailable failure type" \
+    "FAILURE_TYPE_METADATA and classifyFailure must keep the live-site-unavailable type so 5xx outages do not land in the auth-boundary tracker, see #26343"
+fi
+if grep -q "hasLiveSiteUnavailableFailure(authEvidenceText)) return 'live-site-unavailable'" "$CLASSIFIER_CJS" \
+  && grep -n "hasLiveSiteUnavailableFailure(authEvidenceText)) return 'live-site-unavailable'" "$CLASSIFIER_CJS" \
+    | head -1 | cut -d: -f1 | { read -r unavail_line; grep -n "hasAuthBoundaryFailure(authEvidenceText)) return 'auth-boundary'" "$CLASSIFIER_CJS" | head -1 | cut -d: -f1 | { read -r auth_line; if [ -n "$unavail_line" ] && [ -n "$auth_line" ] && [ "$unavail_line" -lt "$auth_line" ]; then exit 0; else exit 1; fi; } }; then
+  pass "5xx arm classifies before the auth-boundary arm"
+else
+  fail "5xx arm classifies before the auth-boundary arm" \
+    "classifyFailure must test hasLiveSiteUnavailableFailure before hasAuthBoundaryFailure: the auth arm's fallbacks match the assert's own message text, so an outage would be reabsorbed into #20594 if the order flips, see #26343"
+fi
+if grep -q "classifies signed-session /api/me 5xx as live-site-unavailable, not auth boundary" "$CLASSIFIER_TEST_CJS" \
+  && grep -q "still classifies /api/me 401 shapes as auth-boundary when 5xx arm exists" "$CLASSIFIER_TEST_CJS"; then
+  pass "classifier unit tests cover the 5xx/401 boundary both ways"
+else
+  fail "classifier unit tests cover the 5xx/401 boundary both ways" \
+    "console-live-promote-failure-issue.test.cjs must keep a test classifying the Dec-22 Expected: 200 / Received: 503 poll shape as live-site-unavailable AND a test holding the 401 shapes to auth-boundary, see #26343"
+fi
+if grep -q "live-site-unavailable" "$RUNBOOK" \
+  && grep -q "inspect the ingress/controller and pod events around the" "$RUNBOOK"; then
+  pass "runbook teaches the availability-vs-auth boundary and the owner diagnosis step"
+else
+  fail "runbook teaches the availability-vs-auth boundary and the owner diagnosis step" \
+    "docs/runbooks/console-live-promote-no-alert.md must keep the section explaining a 5xx on an authenticated canary poll is availability (its own tracker, not #20594) and that diagnosing the outage window needs console-live cluster access, see #26343"
+fi
+
 summary

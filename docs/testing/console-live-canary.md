@@ -83,6 +83,8 @@ Issues are intended to be AI-agent actionable. They should include:
 - reproduction command,
 - explicit instruction to fix code rather than update baselines unless the failure is an approved visual change.
 
+One classification is deliberately NOT code-actionable: `live-site-unavailable` means the canary polled an authenticated endpoint with a correctly minted session and the live site answered 5xx (an availability blip on the deployment). Such a tracker points at owner-only diagnosis on the console-live cluster (ingress/controller and pod events around the run window); the next scheduled run re-verifies on its own. A 401 on the same poll is still `auth-boundary` and remains a code-actionable class.
+
 ## Manual Run
 
 Use `workflow_dispatch` on `Console Live Promote`.
