@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useCachedPods } from '../../hooks/useCachedData'
+import { useCachedAllPods } from '../../hooks/useCachedData'
 import { useCardLoadingState } from './CardDataContext'
 import { RefreshIndicator } from '../ui/RefreshIndicator'
 
@@ -13,7 +13,7 @@ const DNS_POD_PATTERNS = ['coredns', 'kube-dns', 'dns-default']
 export function DNSHealth() {
   const { t } = useTranslation('cards')
   // Fetch from all namespaces so we catch DNS pods in both kube-system and openshift-dns
-  const { pods, isLoading, isRefreshing, isDemoFallback, isFailed, consecutiveFailures, lastRefresh: podsLastRefresh } = useCachedPods()
+  const { pods, isLoading, isRefreshing, isDemoFallback, isFailed, consecutiveFailures, lastRefresh: podsLastRefresh } = useCachedAllPods()
   const hasData = pods.length > 0
   const { showSkeleton } = useCardLoadingState({
     isLoading: isLoading && !hasData,

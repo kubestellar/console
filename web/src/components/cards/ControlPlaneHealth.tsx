@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useCachedPods } from '../../hooks/useCachedData'
+import { useCachedAllPods } from '../../hooks/useCachedData'
 import { useClusters } from '../../hooks/useMCP'
 import { Skeleton } from '../ui/Skeleton'
 import { useCardLoadingState } from './CardDataContext'
@@ -25,7 +25,7 @@ export function ControlPlaneHealth() {
   const { t } = useTranslation('cards')
   // Fetch from all namespaces so we catch control-plane pods in both
   // kube-system (vanilla K8s) and openshift-* namespaces (OpenShift)
-  const { pods: allPods, isLoading, isRefreshing, isDemoFallback, isFailed, consecutiveFailures, lastRefresh } = useCachedPods()
+  const { pods: allPods, isLoading, isRefreshing, isDemoFallback, isFailed, consecutiveFailures, lastRefresh } = useCachedAllPods()
   const { deduplicatedClusters: allClusters } = useClusters()
   // (#11145) Exclude clusters confirmed unreachable — unreachable primary
   // contexts should not influence health determination. Clusters with
