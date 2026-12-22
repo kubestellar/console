@@ -146,6 +146,45 @@ points split. Full triage, including the per-day tracking-issue append
 behavior and the two-consecutive-greens close contract, lives in
 [`runbooks/bot-roundtrip-failures.md`](runbooks/bot-roundtrip-failures.md).
 
+### SLO 7 — Console Live Promote Success
+
+**SLI:** Proportion of scheduled `console-live-promote.yml` ("Console Live
+Promote") runs that complete green, i.e. the daily promote of the `main`
+candidate to the public `console-live` environment succeeds end-to-end
+(pre-flight, deploy, smoke, session smoke) so production actually advances.
+
+**Measurement:** `gh run list --repo kubestellar/console
+--workflow=console-live-promote.yml`. A failure means the release channel
+for the flagship live deployment is dark: production keeps serving the
+previous image (atomic rollback, no outage), so nothing user-visible breaks
+while every daily candidate is discarded. That silence is the reason this
+row exists — SLOs 3, 4 and 6 catch contract breaks on user-visible paths,
+but nothing else measures whether the public site is advancing at all.
+
+**Objective (proposed):** 100% of scheduled runs pass, with a failure
+streak of 3 or more consecutive days escalated to the owner as a
+release-channel outage.
+
+**Current state (known-red, recorded 2026-12-22):** the promote has failed
+5 consecutive scheduled runs (Dec 18–22: runs 50294768415, 50486883293,
+50624650811, 50800329902, 51057017190), every one at the
+`Pre-flight deployer RBAC escalation check` step: the
+`console-live-deployer` ServiceAccount holds the patch verb on the chart's
+ClusterRole but not every rule the chart grants, so the RBAC escalation
+guard refuses the upgrade and the run stops before the deploy. The cause is
+known and owner-only: grant the deployer SA every chart-ClusterRole
+permission on the live cluster (#26085 Option A, approved 2026-12-18); the
+tracker for the grant is
+[#26342](https://github.com/kubestellar/console/issues/26342), which also
+carries the exact `kubectl` commands and took over the carrier role after
+#26336 closed #21087 on its own repo-side deliverable (label preservation
+on recurrence updates). Production keeps serving the last green promote
+(`main-d324a2b1`, the Dec-22 nightly-results commit) throughout, so this is
+promote-availability, not an availability outage; every repo-side detection
+half is landed and behaving (the #26147 per-rule sweep fails fast with the
+missing list, the #26173 classification appends the recurrence to the
+tracker, the #26336 label merge keeps park state stable across failures).
+
 ## Alerting Guidance
 
 None of the SLOs above are currently wired to an alerting backend; `/metrics`
@@ -170,6 +209,18 @@ operator adopting these targets should alert on:
   is on the `scheduled_workflow_liveness.sh` watch table, so a roundtrip
   that stops triggering entirely pages the liveness patrol rather than
   reading as a green SLO.
+- A `schedule`-triggered failure of `console-live-promote.yml` (SLO 7): a
+  red promote is never silent either — the alert workflow
+  (`console-live-promote-failure-issue.yml`) files or appends one
+  `[console-live][canary-blocked]` tracker per failure signature, with the
+  pre-flight RBAC class classified as `deployment-rollout` (#26173) and the
+  tracker's labels surviving recurrence updates (#26336). The never-started
+  half is covered by the same liveness patrol watch table. What no
+  automation currently does is read the **streak**: a failure that recurs
+  daily while its tracker waits on an owner grant reads as one open issue,
+  not as "the release channel has been dark for N days", which is why SLO
+  7's objective names a 3-day streak escalation rather than relying on the
+  per-run tracker.
 
 **Known alert-coverage gap (deliberate, 2026-12-04):** every
 `pull_request_target` workflow failing `startup_failure` with zero jobs is
