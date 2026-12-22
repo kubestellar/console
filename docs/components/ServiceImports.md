@@ -22,7 +22,7 @@ How the hook behaves:
 1. **Request**: `GET /api/mcs/imports` (line 176) with a bearer token from `getStoredAuthTokenSync` and a 10-second timeout (`FETCH_DEFAULT_TIMEOUT_MS`).
 2. **Fallback**: a 503, any other non-ok status, a timeout, or a network error serves `getDemoServiceImports(clusterNames)`, sets `isDemoData: true`, and adds one to `consecutiveFailures`. A successful response clears both.
 3. **Cache**: `kc-service-imports-cache` in localStorage, valid for 5 minutes (`CACHE_EXPIRY_MS`). It also records whether the cached rows were demo data.
-4. **Auto-refresh**: every 2 minutes (`DEFAULT_REFRESH_INTERVAL_MS`), once the timer has started. See [Auto-refresh can fail to start](#auto-refresh-can-fail-to-start).
+4. **Auto-refresh**: meant to run every 2 minutes (`DEFAULT_REFRESH_INTERVAL_MS`), but often does not. See [Auto-refresh often does not run](#auto-refresh-often-does-not-run).
 5. **Failure**: `isFailed` becomes true after 3 consecutive failures (`FAILURE_THRESHOLD`).
 
 **Backend**: `ListServiceImports` in [mcs.go](../../pkg/api/handlers/k8s/mcs.go) (line 85).
@@ -94,9 +94,12 @@ The icon, the "Healthy" tile, and the "No Endpoints" tile all depend on `endpoin
 
 The same function sets the source from the first entry of `status.clusters`. An import backed by several clusters shows only that one, and an import with none shows "unknown". The DNS name is built from the name and namespace, not read from the resource.
 
-### Auto-refresh can fail to start
+### Auto-refresh often does not run
 
-The timer effect returns early if the first load has not finished, and it runs again only when the cluster list changes. On a visit without a valid cache, the card can therefore fetch once and not refresh until the cluster list next changes. With a valid cache the timer starts at once.
+Two things keep the 2-minute timer from firing:
+
+- **It may not start.** The timer effect returns early if the first load has not finished, and it runs again only when the cluster list updates. This affects every visit without a valid cache.
+- **It restarts on every cluster list update.** `useClusters` returns a new array after each poll, normally every minute, and each new array resets the timer. So while the cluster list keeps updating, the 2 minutes never pass.
 
 ### Counts and filters
 
