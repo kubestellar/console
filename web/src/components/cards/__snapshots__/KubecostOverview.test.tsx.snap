@@ -9,7 +9,7 @@ exports[`KubecostOverview > matches snapshot 1`] = `
       class="flex items-center justify-end gap-1 mb-3"
     >
       <a
-        class="p-1 hover:bg-secondary rounded transition-colors text-muted-foreground hover:text-purple-400"
+        class="p-1 hover:bg-secondary rounded transition-colors text-muted-foreground hover:text-purple-400 min-h-11 min-w-11"
         href="https://www.kubecost.com/"
         rel="noopener noreferrer"
         target="_blank"

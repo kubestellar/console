@@ -169,7 +169,7 @@ exports[`KubeBert > matches snapshot of start screen 1`] = `
         class="grid grid-cols-2 gap-1"
       >
         <button
-          class="p-1.5 rounded bg-black/10 hover:bg-black/20 active:bg-black/30 dark:bg-white/10 dark:hover:bg-white/20 dark:active:bg-white/30 transition-colors"
+          class="p-1.5 rounded bg-black/10 hover:bg-black/20 active:bg-black/30 dark:bg-white/10 dark:hover:bg-white/20 dark:active:bg-white/30 transition-colors min-h-11 min-w-11"
           title="Up-Left (↑)"
         >
           <svg
@@ -194,7 +194,7 @@ exports[`KubeBert > matches snapshot of start screen 1`] = `
           </svg>
         </button>
         <button
-          class="p-1.5 rounded bg-black/10 hover:bg-black/20 active:bg-black/30 dark:bg-white/10 dark:hover:bg-white/20 dark:active:bg-white/30 transition-colors"
+          class="p-1.5 rounded bg-black/10 hover:bg-black/20 active:bg-black/30 dark:bg-white/10 dark:hover:bg-white/20 dark:active:bg-white/30 transition-colors min-h-11 min-w-11"
           title="Up-Right (→)"
         >
           <svg
@@ -219,7 +219,7 @@ exports[`KubeBert > matches snapshot of start screen 1`] = `
           </svg>
         </button>
         <button
-          class="p-1.5 rounded bg-black/10 hover:bg-black/20 active:bg-black/30 dark:bg-white/10 dark:hover:bg-white/20 dark:active:bg-white/30 transition-colors"
+          class="p-1.5 rounded bg-black/10 hover:bg-black/20 active:bg-black/30 dark:bg-white/10 dark:hover:bg-white/20 dark:active:bg-white/30 transition-colors min-h-11 min-w-11"
           title="Down-Left (←)"
         >
           <svg
@@ -244,7 +244,7 @@ exports[`KubeBert > matches snapshot of start screen 1`] = `
           </svg>
         </button>
         <button
-          class="p-1.5 rounded bg-black/10 hover:bg-black/20 active:bg-black/30 dark:bg-white/10 dark:hover:bg-white/20 dark:active:bg-white/30 transition-colors"
+          class="p-1.5 rounded bg-black/10 hover:bg-black/20 active:bg-black/30 dark:bg-white/10 dark:hover:bg-white/20 dark:active:bg-white/30 transition-colors min-h-11 min-w-11"
           title="Down-Right (↓)"
         >
           <svg

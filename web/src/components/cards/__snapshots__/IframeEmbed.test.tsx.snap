@@ -51,7 +51,7 @@ exports[`IframeEmbed > matches snapshot with no config 1`] = `
           <button
             aria-expanded="true"
             aria-label="settings"
-            class="p-1 rounded transition-colors bg-primary/20 text-primary"
+            class="p-1 rounded transition-colors min-h-11 min-w-11 bg-primary/20 text-primary"
             title="settings"
           >
             <svg
