@@ -173,26 +173,28 @@ also passes through the interaction gate. Raw (un-interacted) landing traffic is
 only in the hosting layer (Netlify request logs), not in GA4, so any comparison between the
 two will diverge by design.
 
-A second caveat splits the table into two populations, not one denominator. Every funnel
-query filters `hostname = console.kubestellar.io`, so stages 1, 3 and 4 measure hosted
-traffic (plus any self-hosted deployment that reports that hostname — none is known). Stage
-2 (agent connect) is structurally impossible on the hosted console: the hosted deployment
-suppresses local agent connections entirely (`isNetlifyDeployment` in `demoMode.ts` →
+A second caveat splits the table into two populations, not one denominator. Stages 1, 3
+and 4 filter `hostname = console.kubestellar.io`, so they measure hosted traffic (plus any
+self-hosted deployment that reports that hostname — none is known). Stage 2 (agent connect)
+is structurally impossible on the hosted console: the hosted deployment suppresses local
+agent connections entirely (`isNetlifyDeployment` in `demoMode.ts` →
 `useLocalAgent.manager.ts` skips `checkAgent` via `isLocalAgentSuppressed()`, and
 `network.ts` disables the agent URLs), so `ksc_agent_connected` can only ever arrive from
-self-hosted traffic — which the hostname filter then excludes. Stage 2 reading 0 in this
-table is therefore expected and must not be read as "nobody connects an agent"; the stage's
-self-hosted signal is invisible here by construction. The two halves of the funnel measure
-different populations and cannot be combined into a hosted-only conversion rate until the
-stage-2 query drops the hostname filter (the same deliberate omission the Adopter Nudge
-Engagement rows make for their self-hosted-only events).
+self-hosted traffic. Since issue #26315 the stage-2 query drops the hostname filter (the
+same deliberate omission the Adopter Nudge Engagement rows make for their self-hosted-only
+events), so the stage now measures `ksc_agent_connected` across all hostnames and its row
+is the funnel's self-hosted half. A stage-2 zero after that widening is a real measurement
+of "no self-hosted deployment connected an agent in the window", not an artifact of the
+filter. The split remains: stages 1/3/4 are hosted-only, stage 2 is all-hostnames, and the
+two halves must not be combined into a hosted-only conversion rate — each stage's
+population is named in its row below.
 
 | Funnel stage | Query basis (GA4 event + parameter) | Value |
 |--------------|-------------------------------------|-------|
-| 1. Landing: users reaching the console | `page_view` on `/` (distinct users; first emitted on interaction, see caveat above) | 178 |
-| 2. Agent connect: users with ≥ 1 `ksc_agent_connected` | `ksc_agent_connected` (distinct users; params `agent_version`, `cluster_count`) | _TBD_ |
-| 3. First mission started | `ksc_mission_started` (distinct users; params `mission_type`, `agent_provider`) | 4 |
-| 4. First mission completed | `ksc_mission_completed` (distinct users; params `mission_type`, `duration_sec`) | _TBD_ |
+| 1. Landing: users reaching the console | `page_view` on `/` (distinct users; hosted hostname only; first emitted on interaction, see caveat above) | 178 |
+| 2. Agent connect: users with ≥ 1 `ksc_agent_connected` | `ksc_agent_connected` (distinct users; all hostnames — self-hosted half, see caveat above; params `agent_version`, `cluster_count`) | _TBD_ |
+| 3. First mission started | `ksc_mission_started` (distinct users; hosted hostname only; params `mission_type`, `agent_provider`) | 4 |
+| 4. First mission completed | `ksc_mission_completed` (distinct users; hosted hostname only; params `mission_type`, `duration_sec`) | _TBD_ |
 
 Derived conversion rates (fill alongside the table):
 
