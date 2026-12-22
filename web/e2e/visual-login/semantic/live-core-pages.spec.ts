@@ -123,6 +123,24 @@ const coreRoutes: CoreRoute[] = [
     }),
   },
   {
+    // #26316: the services data path. /api/mcp/services reports
+    // services: 0 for every CI cluster when the groundtruth reader's
+    // ClusterRole lacks a services rule (the aggregation logs and drops
+    // per-cluster RBAC errors), so this route asserts the "total
+    // services" stat against the kubectl groundtruth: a missing rule
+    // reads as a services-total mismatch here instead of a silently
+    // empty live page.
+    route: '/services',
+    label: 'services',
+    apiScope: 'services',
+    expectedFields: groundTruth => ({
+      'services-total': groundTruth.services.total,
+    }),
+    apiFields: apiFacts => ({
+      'services-total': apiFacts.services.total,
+    }),
+  },
+  {
     route: '/alerts',
     label: 'alerts',
     apiScope: 'alerts',

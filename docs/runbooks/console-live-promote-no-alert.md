@@ -294,8 +294,10 @@ groundtruth kubeconfig the workflow mounts into the live backend as
 `kc-live-kubeconfig`, so `kubectl auth can-i list <resource>` issues a
 SelfSubjectAccessReview as the backend's own identity — no impersonation, no
 owner credential. It probes `list` on
-`{deployments,replicasets,statefulsets,daemonsets}.apps` and
-`horizontalpodautoscalers.autoscaling` for every context in
+`{deployments,replicasets,statefulsets,daemonsets}.apps`,
+`horizontalpodautoscalers.autoscaling` and `services.core` (#26316: a denied
+services read surfaces as a zero count on `/api/mcp/services`, not a 503, so
+this pre-flight is the promote-time signal for it) for every context in
 `LIVE_CLUSTER_CONTEXTS` and writes the full table to
 `_temp/console-live/diagnostics/groundtruth-rbac-preflight.log` in the evidence
 artifact, plus a `GROUNDTRUTH_RBAC_PREFLIGHT` one-line verdict the tracking issue
@@ -304,7 +306,10 @@ quotes:
 - **`rbac-gaps`** — the identity itself lacks `list` on the named resource kinds.
   Combined with a route-selective 503 shape this confirms the RBAC signature:
   re-apply `deploy/testing/visual-login-groundtruth-reader.yaml` to the named
-  clusters (the manifest has granted all five kinds since #24529; nothing applies
+  clusters (the manifest has granted all five kinds since #24529, and core
+  services since #26316 — whose denial instead reads as a zero count on
+  `/api/mcp/services`, not a 503, because the aggregation logs and drops
+  per-cluster errors; nothing applies
   it to the CI clusters automatically, which is how the run-326/327/328 drift
   persisted). The step also emits a per-denial `::warning::` in the run log.
   Verified instances of the verdict: runs 329 (47820521250, 2026-12-07) and 330
