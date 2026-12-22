@@ -989,12 +989,17 @@ jobs:
           # via /api/mcp/{replicasets,hpas}); apps/deployments is the control
           # that has passed on every run since #24529, so a pass/fail split
           # between it and the two kinds above is the RBAC signature.
+          # core/services joins the probe set for the /services page's
+          # zero-count aggregation failure mode (#26316): a denied services
+          # read is NOT a 503 (the aggregation logs and drops per-cluster
+          # errors), so the pre-flight is the only promote-time signal.
           rbac_probes=(
             'apps/deployments'
             'apps/replicasets'
             'apps/statefulsets'
             'apps/daemonsets'
             'autoscaling/horizontalpodautoscalers'
+            'core/services'
           )
 
           denied_count=0
@@ -1134,10 +1139,11 @@ jobs:
             '' \
             'Groundtruth RBAC pre-flight: the workflow runs `kubectl auth can-i list` for the /deployments-page' \
             'resource kinds (apps deployments/replicasets/statefulsets/daemonsets, autoscaling horizontalpodautoscalers)' \
+            'plus core services (#26316, whose denial reads as a zero count, not a 503)' \
             'on every CI cluster with the same kubeconfig the live backend mounts, BEFORE the rollback replaces the' \
             'serving pod. `rbac-gaps` + a route-selective 503 confirms the RBAC signature: re-apply' \
             '`deploy/testing/visual-login-groundtruth-reader.yaml` to the named clusters (the manifest grants all' \
-            'five kinds on main since kubestellar/console#24529; nothing applies it to the CI clusters automatically).' \
+            'five kinds on main since kubestellar/console#24529 and services since #26316; nothing applies it to the CI clusters automatically).' \
             '`clean` rules RBAC out for the identity itself and leaves the backend capacity/limiter path (#24937) as' \
             'the standing cause. Full probe table: `diagnostics/groundtruth-rbac-preflight.log` in this run’s evidence' \
             'artifact; the serving pod’s pre-rollback tail is `diagnostics/live-pod-logs-pre-rollback.log`.' \

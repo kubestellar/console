@@ -34,6 +34,9 @@ export type LiveApiFacts = {
     total: number | null
     available: number | null
   }
+  services: {
+    total: number | null
+  }
   namespaces: {
     total: number | null
     partial: boolean
@@ -41,7 +44,7 @@ export type LiveApiFacts = {
   }
 }
 
-export type LiveApiFactScope = 'all' | 'dashboard' | 'clusters' | 'nodes' | 'pods' | 'namespaces' | 'deployments' | 'alerts'
+export type LiveApiFactScope = 'all' | 'dashboard' | 'clusters' | 'nodes' | 'pods' | 'namespaces' | 'deployments' | 'services' | 'alerts'
 
 const optionalLiveNetworkPatterns = [
   /\/api\/github\/repos\//i,
@@ -273,9 +276,11 @@ export async function collectLiveApiFacts(page: Page, scope: LiveApiFactScope = 
                 ? (data as { pods: unknown[] }).pods.length
                 : Array.isArray((data as { deployments?: unknown[] } | null)?.deployments)
                   ? (data as { deployments: unknown[] }).deployments.length
-                  : Array.isArray((data as { namespaces?: unknown[] } | null)?.namespaces)
-                    ? (data as { namespaces: unknown[] }).namespaces.length
-                    : null
+                  : Array.isArray((data as { services?: unknown[] } | null)?.services)
+                    ? (data as { services: unknown[] }).services.length
+                    : Array.isArray((data as { namespaces?: unknown[] } | null)?.namespaces)
+                      ? (data as { namespaces: unknown[] }).namespaces.length
+                      : null
         endpoints[endpoint] = { status: response.status, count, attempts: response.attempts }
         if (response.status >= 200 && response.status < 300) {
           await rememberSuccessfulEndpoint(endpoint)
@@ -342,6 +347,18 @@ export async function collectLiveApiFacts(page: Page, scope: LiveApiFactScope = 
       || (Number(deployment.readyReplicas || 0) === Number(deployment.replicas || 0) && Number(deployment.replicas || 0) > 0)
     ).length
 
+    // #26316: the services data path. The all-clusters aggregation answers
+    // { services: [...], clusterCounts: [...] }; a zero count here against a
+    // nonzero groundtruth total is the reader-RBAC gap the services core
+    // route exists to catch (the aggregation logs and drops per-cluster
+    // RBAC errors, reporting a healthy-looking zero).
+    const servicesResponse = shouldFetch('services')
+      ? await getJson('/api/mcp/services')
+      : { status: null, data: null, count: null }
+    const services = Array.isArray((servicesResponse.data as { services?: unknown[] } | null)?.services)
+      ? (servicesResponse.data as { services: Array<Record<string, unknown>> }).services
+      : []
+
     let namespacesTotal = 0
     let namespacesSucceeded = 0
     const namespaceFailedClusters: string[] = []
@@ -380,6 +397,9 @@ export async function collectLiveApiFacts(page: Page, scope: LiveApiFactScope = 
       deployments: {
         total: deploymentsResponse.status && deploymentsResponse.status < 400 ? deployments.length : null,
         available: deploymentsResponse.status && deploymentsResponse.status < 400 ? availableDeployments : null,
+      },
+      services: {
+        total: servicesResponse.status && servicesResponse.status < 400 ? services.length : null,
       },
       namespaces: {
         total: namespaceFailedClusters.length > 0 || (clusterNames.length > 0 && namespacesSucceeded === 0)
