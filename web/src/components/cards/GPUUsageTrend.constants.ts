@@ -1,4 +1,5 @@
-import { MS_PER_MINUTE, MS_PER_HOUR } from '../../lib/constants/time'
+import { MS_PER_MINUTE } from '../../lib/constants/time'
+import type { TrendPoint, TrendTimeRange } from './trendHistory'
 
 /**
  * Maximum age of a metrics-history snapshot we're willing to use as a
@@ -20,8 +21,7 @@ export const GPU_SNAPSHOT_STALENESS_MS = 30 * MS_PER_MINUTE // 30 min
  */
 export const STALENESS_TICK_MS = 60_000
 
-export interface GPUDataPoint {
-  time: string
+export interface GPUDataPoint extends TrendPoint {
   available: number
   allocated: number
   free: number
@@ -40,11 +40,11 @@ export interface EffectiveGPUNode {
   gpuAllocated: number
 }
 
-export type TimeRange = '15m' | '1h' | '6h' | '24h'
+export type TimeRange = TrendTimeRange
 
-export const TIME_RANGE_OPTIONS: { value: TimeRange; label: string; points: number; intervalMs: number }[] = [
-  { value: '15m', label: '15 min', points: 15, intervalMs: MS_PER_MINUTE },
-  { value: '1h', label: '1 hour', points: 20, intervalMs: 3 * MS_PER_MINUTE },
-  { value: '6h', label: '6 hours', points: 24, intervalMs: 15 * MS_PER_MINUTE },
-  { value: '24h', label: '24 hours', points: 24, intervalMs: MS_PER_HOUR },
+export const TIME_RANGE_OPTIONS: { value: TimeRange; label: string }[] = [
+  { value: '15m', label: '15 min' },
+  { value: '1h', label: '1 hour' },
+  { value: '6h', label: '6 hours' },
+  { value: '24h', label: '24 hours' },
 ]

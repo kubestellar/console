@@ -18,6 +18,7 @@ import {
   type TimeRange } from './GPUUsageTrend.constants'
 import { useEffectiveGPUNodes } from './useEffectiveGPUNodes'
 import { useGPUUsageTrendChartOption } from './useGPUUsageTrendChartOption'
+import { appendTrendPoint, trendPointTime, useTrendPointsInRange } from './trendHistory'
 
 const GPU_CHART_CONTAINER_STYLE = { width: '100%', minHeight: CHART_HEIGHT_STANDARD, height: CHART_HEIGHT_STANDARD } as const
 const GPU_CHART_STYLE = { height: CHART_HEIGHT_STANDARD, width: '100%' } as const
@@ -65,7 +66,8 @@ const GPUUsageTrend = memo(function GPUUsageTrend() {
       if (saved) {
         const parsed = JSON.parse(saved) as { data: GPUDataPoint[]; timestamp: number }
         if (Date.now() - parsed.timestamp < MAX_AGE_MS) {
-          return parsed.data
+          // Points saved by older versions have no timestamp
+          return parsed.data.filter(p => Number.isFinite(p.timestamp))
         }
       }
     } catch {
@@ -142,26 +144,22 @@ const GPUUsageTrend = memo(function GPUUsageTrend() {
     return { available, allocated, free: available - allocated }
   }, [filteredNodes])
 
-  const timeRangeConfig = TIME_RANGE_OPTIONS.find(t => t.value === timeRange) || TIME_RANGE_OPTIONS[1]
-
   useEffect(() => {
     if (isLoading) return
     if (currentTotals.available === 0) return
-    const now = new Date()
     const newPoint: GPUDataPoint = {
-      time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      ...trendPointTime(Date.now()),
       ...currentTotals }
     const lastPoint = historyRef.current[historyRef.current.length - 1]
     const shouldAdd = !lastPoint ||
       lastPoint.available !== newPoint.available ||
       lastPoint.allocated !== newPoint.allocated
     if (shouldAdd) {
-      const maxPoints = timeRangeConfig.points
-      const newHistory = [...historyRef.current, newPoint].slice(-maxPoints)
+      const newHistory = appendTrendPoint(historyRef.current, newPoint)
       historyRef.current = newHistory
       setHistory(newHistory)
     }
-  }, [currentTotals, isLoading, timeRangeConfig.points])
+  }, [currentTotals, isLoading])
 
   const usagePercent = currentTotals.available > 0
     ? Math.round((currentTotals.allocated / currentTotals.available) * 100)
@@ -174,7 +172,8 @@ const GPUUsageTrend = memo(function GPUUsageTrend() {
     return 'text-green-400'
   }
 
-  const chartOption = useGPUUsageTrendChartOption(history)
+  const visibleHistory = useTrendPointsInRange(history, timeRange)
+  const chartOption = useGPUUsageTrendChartOption(visibleHistory)
 
   if (isLoading && history.length === 0) {
     return (
