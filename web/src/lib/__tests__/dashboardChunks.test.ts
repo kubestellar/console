@@ -24,23 +24,36 @@ describe('DASHBOARD_CHUNKS', () => {
     }
   })
 
-  it('every loader returns a Promise when invoked', async () => {
+  it('every loader returns a Promise when invoked', () => {
+    // #26309: only the synchronous "returns a Promise" half is asserted
+    // here. Resolving the imports is measured separately below, because
+    // the 32 parallel dynamic imports take ~20s on a cold transform cache
+    // (vs ~4s warm in CI), and the old combined case's 15s timeout had no
+    // headroom — it timed out on every cold local run while staying green
+    // in CI only via cache warmth.
+    for (const [, loader] of Object.entries(DASHBOARD_CHUNKS)) {
+      expect(loader()).toBeInstanceOf(Promise)
+    }
+  })
+
+  it('every loader import settles (resolved or rejected, never hanging)', async () => {
     const entries = Object.entries(DASHBOARD_CHUNKS)
-    // Resolve all chunk imports in parallel to avoid serial timeout accumulation
-    await Promise.all(
-      entries.map(async ([key, loader]) => {
+    // Resolve all chunk imports in parallel to avoid serial timeout
+    // accumulation. allSettled, not all: a chunk whose module graph fails
+    // to load in the test environment is a settled rejection, which is
+    // fine here — the point is that no loader hangs.
+    await Promise.allSettled(
+      entries.map(([key, loader]) => {
         const result = loader()
         expect(result).toBeInstanceOf(Promise)
-        try {
-          await result
-        } catch {
-          // Dynamic import may fail in test env — that's fine,
-          // we just need the loader function itself to be exercised
-        }
         expect(key).toBeTruthy()
+        return result
       }),
     )
-  }, 15_000)
+    // 32 parallel dynamic imports settle in ~45s cold / ~4s warm (measured,
+    // #26309); 60s leaves headroom for a slow runner without scaling with
+    // the chunk map's size the way the old 15s budget did.
+  }, 60_000)
 
   it('does not have unknown keys', () => {
     expect(DASHBOARD_CHUNKS['nonexistent']).toBeUndefined()
