@@ -215,7 +215,7 @@ export function FleetComplianceHeatmap({ config: _config }: CardConfig) {
               {!installed && !isLoading && !isRefreshing && (
                 <button
                   onClick={() => handleInstall(key)}
-                  className="ml-1 inline-flex items-center gap-0.5 text-cyan-400 hover:text-cyan-300 transition-colors"
+                  className="ml-1 inline-flex items-center gap-0.5 text-cyan-400 hover:text-cyan-300 transition-colors min-h-11 min-w-11"
                   title={`${tool} not detected — click to install with an AI Mission`}
                 >
                   <Info className="w-3 h-3" />

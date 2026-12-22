@@ -27,7 +27,7 @@ export function KubectlToolbar({
       <button
         onClick={onToggleAI}
         className={cn(
-          'p-1.5 rounded-lg transition-colors',
+          'p-1.5 rounded-lg transition-colors min-h-11 min-w-11',
           showAI ? 'bg-purple-500/20 text-purple-400' : 'text-muted-foreground hover:bg-secondary/50 hover:text-foreground'
         )}
         title={t('cards:kubectl.aiAssist')}
@@ -37,7 +37,7 @@ export function KubectlToolbar({
       <button
         onClick={onToggleYAMLEditor}
         className={cn(
-          'p-1.5 rounded-lg transition-colors',
+          'p-1.5 rounded-lg transition-colors min-h-11 min-w-11',
           showYAMLEditor ? 'bg-blue-500/20 text-blue-400' : 'text-muted-foreground hover:bg-secondary/50 hover:text-foreground'
         )}
         title={t('cards:kubectl.yamlEditor')}
@@ -47,7 +47,7 @@ export function KubectlToolbar({
       <button
         onClick={onToggleHistory}
         className={cn(
-          'p-1.5 rounded-lg transition-colors',
+          'p-1.5 rounded-lg transition-colors min-h-11 min-w-11',
           showHistory ? 'bg-orange-500/20 text-orange-400' : 'text-muted-foreground hover:bg-secondary/50 hover:text-foreground'
         )}
         title={t('cards:kubectl.history')}
@@ -56,7 +56,7 @@ export function KubectlToolbar({
       </button>
       <button
         onClick={onClearOutput}
-        className="p-1.5 rounded-lg hover:bg-secondary/50 text-muted-foreground hover:text-foreground transition-colors"
+        className="p-1.5 rounded-lg hover:bg-secondary/50 text-muted-foreground hover:text-foreground transition-colors min-h-11 min-w-11"
         title={t('cards:kubectl.clearOutput')}
       >
         <Trash2 className="w-4 h-4" />

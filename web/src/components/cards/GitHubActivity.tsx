@@ -133,7 +133,7 @@ export function GitHubActivity({ config, ref }: { config?: GitHubActivityConfig;
           <button
             onClick={() => setIsEditingRepos(!isEditingRepos)}
             className={cn(
-              "text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1",
+              "text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1 min-h-11 min-w-11",
               isEditingRepos && "text-purple-400"
             )}
             title={t('cards:github.configureRepo')}
@@ -194,7 +194,7 @@ export function GitHubActivity({ config, ref }: { config?: GitHubActivityConfig;
           <button
             onClick={() => setIsEditingRepos(!isEditingRepos)}
             className={cn(
-              "text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1",
+              "text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1 min-h-11 min-w-11",
               isEditingRepos && "text-purple-400"
             )}
             title={t('cards:github.configureRepo')}

@@ -229,7 +229,7 @@ export function GPUInventoryHistoryChart(props: GPUInventoryHistoryChartProps) {
 
       {/* Retry button shown when refreshing fails */}
       {isRefreshing === false && (
-        <Button variant="ghost" size="sm" onClick={() => refetch()} className="hidden">
+        <Button variant="ghost" size="sm" onClick={() => refetch()} className="hidden min-h-11 min-w-11">
           <RefreshCw className="w-3 h-3" />
         </Button>
       )}

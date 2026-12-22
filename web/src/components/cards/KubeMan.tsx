@@ -46,7 +46,7 @@ export function KubeMan(_props: CardComponentProps) {
 
         <button
           onClick={startGame}
-          className="p-1.5 rounded hover:bg-secondary"
+          className="p-1.5 rounded hover:bg-secondary min-h-11 min-w-11"
           title="New Game"
         >
           <RotateCcw className="w-4 h-4" />

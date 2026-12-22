@@ -142,7 +142,7 @@ export const HardwareHealthCardContent = memo(function HardwareHealthCardContent
                             e.stopPropagation()
                             setSnoozeMenuOpen(snoozeMenuOpen === alert.id ? null : alert.id)
                           }}
-                          className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+                          className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors min-h-11 min-w-11"
                           title={CARD_UI_STRINGS.hardwareHealth.snoozeAlert}
                           aria-label={t('cards:hardwareHealth.snoozeAlertAria')}
                         >
@@ -173,7 +173,7 @@ export const HardwareHealthCardContent = memo(function HardwareHealthCardContent
                         e.stopPropagation()
                         clearAlert(alert.id)
                       }}
-                      className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+                      className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors min-h-11 min-w-11"
                       title={CARD_UI_STRINGS.hardwareHealth.clearAlertAfterPowerCycle}
                       aria-label={t('cards:hardwareHealth.clearAlertAria')}
                     >

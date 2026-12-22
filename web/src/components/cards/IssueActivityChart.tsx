@@ -188,7 +188,7 @@ const IssueActivityChart = memo(function IssueActivityChart(props: { config?: Is
           <Button
             variant="ghost"
             size="sm"
-            className="h-6 w-6 p-0"
+            className="h-6 w-6 p-0 min-h-11 min-w-11"
             onClick={() => {
               refetch()
             }}

@@ -40,7 +40,7 @@ export function KubectlFormatControls({
             if (formatMenuBlurTimeoutRef.current !== null) clearTimeout(formatMenuBlurTimeoutRef.current)
             formatMenuBlurTimeoutRef.current = setTimeout(() => setShowFormatMenu(false), TRANSITION_DELAY_MS)
           }}
-          className="p-1 rounded text-muted-foreground hover:text-foreground"
+          className="p-1 rounded text-muted-foreground hover:text-foreground min-h-11 min-w-11"
           title={`Output format: ${outputFormat}`}
         >
           <ChevronDown className="w-3.5 h-3.5" />
