@@ -285,6 +285,19 @@ it from the linked run). If a pre-flight failure ever appears as a new
 step's error wording — `scripts/__tests__/console-live-promote-runbook-drift.test.sh`
 section 14 pins the pair.
 
+**What a recurrence does to the tracker's labels (#21087).** The
+failure-issue workflow updates the matching tracker on every failed run,
+and its update merges the tracker's required labels (`console-live`,
+`live-canary`, `test-failure`, `needs-fix`) with whatever the issue
+already carries — a park (`stage/045-needs-decision`), a hold, or a triage
+label survives the recurrence. Before this merge landed (2026-12-22), the
+update replaced the whole label set, so each daily failure stripped the
+park label the owner-answer flow was waiting on and the tracker re-entered
+the work queue once per run; if a park or hold label vanishes from the
+tracker again after a recurrence, the merge in
+`console-live-promote-failure-issue.cjs` has been reverted — drift suite
+section 16 pins it.
+
 ### Groundtruth RBAC pre-flight (the workflow's own authorization verdict)
 
 The `Pre-flight groundtruth RBAC check on CI clusters` step runs on every promote
