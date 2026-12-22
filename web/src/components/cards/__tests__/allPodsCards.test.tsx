@@ -56,7 +56,6 @@ vi.mock('react-i18next', async (importOriginal) => ({
 }))
 
 import { ControlPlaneHealth } from '../ControlPlaneHealth'
-import { DNSHealth } from '../DNSHealth'
 import { EtcdStatus } from '../EtcdStatus'
 import { NetworkPolicyCoverage } from '../NetworkPolicyCoverage'
 import { PredictiveHealth } from '../PredictiveHealth'
@@ -65,7 +64,6 @@ import { QuotaHeatmap } from '../QuotaHeatmap'
 describe('cards that need every pod in a large fleet', () => {
   it.each<[string, ComponentType, RegExp, number?]>([
     ['ControlPlaneHealth finds healthy control-plane pods', ControlPlaneHealth, /^1\/1$/, 5],
-    ['DNSHealth finds healthy DNS pods', DNSHealth, /dnsHealth\.podsSummary\{"pods":1,"clusters":1\}/],
     ['EtcdStatus finds healthy etcd members', EtcdStatus, /etcdStatus\.membersSummary\{"members":1,"clusters":1\}/],
     ['NetworkPolicyCoverage lists namespaces without restarts', NetworkPolicyCoverage, /^kube-system$/],
     ['PredictiveHealth measures the real pod density', PredictiveHealth, /Pod density is 100 pods\/node/],

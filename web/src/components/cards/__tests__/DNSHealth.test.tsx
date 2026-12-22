@@ -52,7 +52,7 @@ vi.mock('../CardDataContext', () => ({
 
 const mockPods = vi.fn()
 vi.mock('../../../hooks/useCachedData', () => ({
-  useCachedAllPods: () => mockPods(),
+  useCachedPods: () => mockPods(),
 }))
 
 import { DNSHealth } from '../DNSHealth'

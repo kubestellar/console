@@ -98,6 +98,20 @@ const MOCK_WEBHOOKS = [
 // ---------------------------------------------------------------------------
 
 /**
+ * Builds the body of a `/pods/stream` response the way the servers send it:
+ * one `cluster_data` event per cluster, then `done`.
+ */
+function buildPodStream(pods: typeof MOCK_PODS): string {
+  const clusters = [...new Set(pods.map(pod => pod.cluster))]
+  const events = clusters.map(cluster => {
+    const clusterPods = pods.filter(pod => pod.cluster === cluster)
+    return `event: cluster_data\ndata: ${JSON.stringify({ cluster, pods: clusterPods })}\n\n`
+  })
+  const summary = JSON.stringify({ total: pods.length, clusters: clusters.length })
+  return `${events.join('')}event: done\ndata: ${summary}\n\n`
+}
+
+/**
  * Standard auth + MCP mock setup that injects the three cards under test
  * into localStorage so they render on the /cluster-admin dashboard.
  */
@@ -128,6 +142,12 @@ async function setupClusterAdminTest(page: Page) {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ clusters: MOCK_CLUSTERS }),
+      })
+    } else if (url.includes('/pods/stream')) {
+      route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream',
+        body: buildPodStream(MOCK_PODS),
       })
     } else if (url.includes('/pods')) {
       route.fulfill({
@@ -161,6 +181,12 @@ async function setupClusterAdminTest(page: Page) {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ clusters: MOCK_CLUSTERS }),
+      })
+    } else if (url.includes('/pods/stream')) {
+      route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream',
+        body: buildPodStream(MOCK_PODS),
       })
     } else if (url.includes('/pods') || url.includes('pods')) {
       route.fulfill({
