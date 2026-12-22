@@ -1,1 +1,0 @@
-- Documented the HPA Status dashboard card, the Deployments suite's fifth config-driven (UnifiedCard) card: its cached data hook, filters and columns, #6654 demo-pin history, title divergence, and `reference` / `targetRef` field mismatch.

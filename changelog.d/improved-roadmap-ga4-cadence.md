@@ -1,2 +1,0 @@
-- ROADMAP.md adoption-metrics lines record the first green-through-publish GA4 refresh (2026-12-21, PR #26284): cadence proven, 37 fields measured, 36 `_TBD_` rows remain with each remainder's blocker named (GA4 custom-dimension registration, collector zero-vs-placeholder fix, owner-access sources).
-- The GA4 UX funnel line now states what the first refresh measured (stages 1 and 3) and the two measurement gaps holding stages 2 and 4.
