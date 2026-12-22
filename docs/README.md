@@ -72,6 +72,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/ResourceCapacity.md](components/ResourceCapacity.md) | Component reference for the Resource Capacity (Nodes suite) dashboard card. |
 | [components/ResourceUtilization.md](components/ResourceUtilization.md) | Component reference for the Resource Utilization (llm-d Benchmarks) dashboard card. |
 | [components/ResourceUsage.md](components/ResourceUsage.md) | Component reference for the Resource Usage (Resource Allocation) dashboard card. |
+| [components/ServiceExports.md](components/ServiceExports.md) | Component reference for the Service Exports (Services suite, MCS export card) dashboard card. |
 | [components/ServiceStatus.md](components/ServiceStatus.md) | Component reference for the Service Status (Services suite, lead card) dashboard card, hybrid config-plus-bespoke with centralized derived health and hard-TTL freshness. |
 | [components/TEMPLATE.md](components/TEMPLATE.md) | Template for writing new component documentation pages. |
 | [components/ThroughputComparison.md](components/ThroughputComparison.md) | Component reference for the Throughput Comparison (llm-d Benchmarks) dashboard card. |
