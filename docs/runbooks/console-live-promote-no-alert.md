@@ -298,6 +298,27 @@ tracker again after a recurrence, the merge in
 `console-live-promote-failure-issue.cjs` has been reverted — drift suite
 section 16 pins it.
 
+**A 5xx on an authenticated canary poll is availability, not auth
+(#26343, #26330).** The macOS canary's signed-cookie validation polls
+`/api/me` with a correctly minted session and expects 200; when the live
+site answers 503 the cookie was NOT rejected — the deployment was
+unavailable. Before 2026-12-22 the classifier's status-blind fallback arms
+matched the assert's own message text ("signed live canary cookie must
+validate against /api/me") and any bare `/api/me` mention, so the Dec 22
+12:48 UTC run (51061487593) reopened the auth-boundary tracker (#20594)
+and seeded #26330 for a UI bug that does not exist. The classifier now
+has a `live-site-unavailable` arm that fires on
+`Expected: 200 / Received: 5xx` poll shapes BEFORE the auth-boundary arm,
+so a recurrence files or appends to its own availability tracker instead
+of #20594, and the tracker body says the diagnosis needs console-live
+cluster access (inspect the ingress/controller and pod events around the
+run window) — nothing in this repository can fix it by a diff. The
+boundary between the two classes is the status: 401 on the same poll is
+still `auth-boundary` (a real rejection), and a 5xx that is NOT an
+authenticated poll expectation (route-selective 503s in the promote
+evidence) keeps its existing `live-rate-limit-data-loss` /
+`live-network-error` buckets.
+
 ### Groundtruth RBAC pre-flight (the workflow's own authorization verdict)
 
 The `Pre-flight groundtruth RBAC check on CI clusters` step runs on every promote

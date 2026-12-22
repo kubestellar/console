@@ -133,6 +133,31 @@ test('only browser failures receive the browser-matrix label', () => {
     'test-failure',
     'needs-fix',
   ])
+  // Availability recurrences get their own tracker (not #20594), so the
+  // label set must stay identical to the default set: no auth-boundary
+  // association and no browser-matrix association.
+  assert.deepEqual(_test.labelsForFailureType('live-site-unavailable'), [
+    'console-live',
+    'live-canary',
+    'test-failure',
+    'needs-fix',
+  ])
+})
+
+test('hasLiveSiteUnavailableFailure matches 5xx poll shapes only', () => {
+  assert.equal(_test.hasLiveSiteUnavailableFailure([
+    'Error: signed live canary cookie must validate against /api/me before dashboard navigation',
+    'Expected: 200',
+    'Received: 503',
+  ].join('\n')), true)
+  assert.equal(_test.hasLiveSiteUnavailableFailure([
+    'Error: signed live canary cookie must validate against /api/me before dashboard navigation',
+    'Expected: 200',
+    'Received: 401',
+  ].join('\n')), false)
+  // A 5xx that is not an authenticated poll expectation (e.g. an optional
+  // integration probe) is left to the existing buckets.
+  assert.equal(_test.hasLiveSiteUnavailableFailure('GET /api/agent/auto-update/status 502'), false)
 })
 
 test('classifies rate limits as live data loss', () => {
@@ -500,6 +525,54 @@ test('classifies signed-session /api/me 401 as auth boundary before browser layo
     'signed live canary cookie must validate against /api/me',
     'Expected: 200',
     'Received: 401',
+  ].join('\n')), 'auth-boundary')
+})
+
+// The Dec 22 12:48 UTC macOS canary run (51061487593) shape: the
+// signed-cookie validation poll expected 200 and the live site answered
+// 503. That is an availability blip on the deployment, not an auth
+// regression, so it must NOT land in the auth-boundary tracker (#20594).
+test('classifies signed-session /api/me 5xx as live-site-unavailable, not auth boundary', () => {
+  const dec22Run503Log = [
+    '1) [webkit] › e2e/visual-login/macos-popup/live-popup-canary.spec.ts:24:7 › live popups stay top-layer on macOS WebKit @live-site @macos-popup @invariant:macos-popup-top-layer-stable',
+    '',
+    '    Error: signed live canary cookie must validate against /api/me before dashboard navigation',
+    '',
+    '    Call Log:',
+    '      - Expected: 200',
+    '      - Received: 503',
+    '',
+    '      at helpers/liveSession.ts:249',
+  ].join('\n')
+  assert.equal(classify({}, dec22Run503Log), 'live-site-unavailable')
+  // Retry attempt with the status order flipped, the other way Playwright
+  // renders expect.poll failures.
+  assert.equal(classify({}, [
+    'Error: live canary dev session must validate against /api/me before dashboard navigation',
+    'Received: 503',
+    'Expected: 200',
+  ].join('\n')), 'live-site-unavailable')
+})
+
+// The dev-session poll shape (unauthenticated /api/me boundary check)
+// returning 5xx must also be availability, not auth.
+test('classifies a bare /api/me 503 mention as live-site-unavailable', () => {
+  assert.equal(classify({}, [
+    'Error: Unauthenticated /api/me returned HTTP 503, expected 200',
+    'signed live canary cookie must validate against /api/me',
+  ].join('\n')), 'live-site-unavailable')
+})
+
+// 401 shapes must keep classifying as auth-boundary after the 5xx arm is
+// added: the boundary test's own failure line stays an auth regression.
+test('still classifies /api/me 401 shapes as auth-boundary when 5xx arm exists', () => {
+  assert.equal(classify({}, [
+    'Error: signed live canary cookie must validate against /api/me before dashboard navigation',
+    'Expected: 200',
+    'Received: 401',
+  ].join('\n')), 'auth-boundary')
+  assert.equal(classify({}, [
+    'Error: Unauthenticated /api/me returned HTTP 200, expected 401',
   ].join('\n')), 'auth-boundary')
 })
 

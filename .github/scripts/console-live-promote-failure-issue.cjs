@@ -58,6 +58,17 @@ const FAILURE_TYPE_METADATA = {
   'fixture-state-mismatch': { short: 'controlled fixture state is missing or mislabeled', areas: ['web/harness/groundtruth/liveFixtureManager.ts', 'web/e2e/visual-login/semantic/live-fixtures.spec.ts', 'web/src/components/**', 'web/src/hooks/**'] },
   'groundtruth-mismatch': { short: 'live UI does not match cluster groundtruth', areas: ['web/src/components/**', 'web/harness/groundtruth/**', 'web/e2e/visual-login/semantic/live-canary-ui.spec.ts'] },
   'auth-boundary': { short: 'production auth boundary failed', areas: ['web/src/lib/auth.tsx', 'cmd/console/**', 'deploy/helm/kubestellar-console/**', '.github/workflows/console-live-promote.yml'] },
+  // A 5xx on a canary-authenticated /api/me poll is the live deployment
+  // being unavailable (ingress or upstream), not an auth regression: the
+  // cookie was minted correctly and the site answered - with the wrong
+  // status class. The Dec 22 12:48 UTC run (51061487593) answered 503 on
+  // the signed-cookie validation poll and was still filed as auth-boundary
+  // by the status-blind fallback arms, reopening #20594 and seeding
+  // #26330 for a UI bug that does not exist. Keep this type OUTSIDE the
+  // auth-boundary tracker: a recurrence files or appends to its own
+  // availability tracker instead, and its areas point at the deployment
+  // surface an owner with live-cluster access inspects.
+  'live-site-unavailable': { short: 'live site returned 5xx during canary', areas: ['.github/workflows/console-live-promote.yml', 'deploy/helm/kubestellar-console/**', '.github/scripts/console-live-promote-failure-issue.cjs'] },
 }
 
 function walk(dir) {
@@ -598,6 +609,23 @@ function hasAuthBoundaryFailure(text) {
   )
 }
 
+// Availability, not authentication: a canary session minted with the shared
+// JWT secret polled a live endpoint, expected 2xx, and the site answered
+// 5xx (Service Unavailable etc). Playwright's expect.poll prints that as
+// "Expected: 200 / Received: 503" right under the assert's own message text
+// (e.g. "signed live canary cookie must validate against /api/me"), which is
+// exactly the shape the Dec 22 12:48 UTC macOS canary run produced. The
+// poll's fetch() rejections map to 0 and the eval-teardown sentinel is
+// negative, so only a real HTTP 5xx answer matches here.
+function hasLiveSiteUnavailableFailure(text) {
+  return (
+    /(?:expected:\s*200[\s\S]{0,120}received:\s*5\d\d|received:\s*5\d\d[\s\S]{0,120}expected:\s*200)/i.test(text)
+    || /\/api\/me[\s\S]{0,300}received:\s*5\d\d/i.test(text)
+    || /\/api\/me[^\r\n]{0,160}\b(?:5\d\d|http\s+5\d\d)\b/i.test(text)
+    || /signed live canary (?:cookie|session)[\s\S]{0,500}\/api\/me[\s\S]{0,500}received:\s*5\d\d/i.test(text)
+  )
+}
+
 function classifyFailure({ failures, evidenceItems, liveUiFailures, logText }) {
   const text = sanitizeText(JSON.stringify({ failures, evidenceItems, liveUiFailures }) + '\n' + logText).toLowerCase()
   // Auth keywords appear in echoed workflow scripts and passing smoke-test titles on every run.
@@ -629,6 +657,11 @@ function classifyFailure({ failures, evidenceItems, liveUiFailures, logText }) {
     || /live-network-error|startup-error|infrastructure connection error|unexpected app-origin|4xx|5xx|bad request/.test(text)
   const rolloutFailure = rolloutFailureType(text)
   if (rolloutFailure) return rolloutFailure
+  // 5xx on a canary-authenticated /api/me poll is availability, not auth:
+  // check it BEFORE auth-boundary so the status-blind fallback arms of
+  // hasAuthBoundaryFailure (which match the assert's own message text and
+  // any bare /api/me mention) cannot absorb an outage into #20594.
+  if (hasLiveSiteUnavailableFailure(authEvidenceText)) return 'live-site-unavailable'
   if (hasAuthBoundaryFailure(authEvidenceText)) return 'auth-boundary'
   if ((hasCandidateImageFailure || hasCanaryInfraFailure) && !hasProductEvidence) return 'canary-setup'
   if (hasStructuredCoreRateLimit || networkClassifications.some(item =>
@@ -925,6 +958,10 @@ function buildBody({
     '# Console Live Canary Failure',
     '',
     'A console-live canary workflow failed. This issue is structured for an AI agent to fix the underlying UI/test failure without first digging through raw Actions logs.',
+    ...(failureType === 'live-site-unavailable' ? [
+      '',
+      '> **Availability, not a repo bug.** The canary session was minted correctly and the live site answered with a 5xx on an authenticated endpoint poll. Nothing in this repository can fix it by a diff. Diagnosing the outage window needs console-live cluster access (inspect the ingress/controller and pod events around the run window); the next scheduled run re-verifies on its own.',
+    ] : []),
     '',
     '## Summary',
     '',
@@ -1250,6 +1287,7 @@ module.exports = async ({ github, context, core }) => {
 
 module.exports._test = {
   classifyFailure,
+  hasLiveSiteUnavailableFailure,
   inferLiveUiFailuresFromText,
   labelsForFailureType,
   liveFailuresFromRouteReports,
