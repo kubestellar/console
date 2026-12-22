@@ -1,4 +1,4 @@
-import type { K8sDeployment, K8sGroundTruth, K8sNode, K8sPod } from './k8sTypes'
+import type { K8sDeployment, K8sGroundTruth, K8sNode, K8sPod, K8sService } from './k8sTypes'
 
 export function normalizeK8sState(input: {
   runId: string
@@ -8,6 +8,7 @@ export function normalizeK8sState(input: {
   pods: K8sPod[]
   namespaces: unknown[]
   deployments: K8sDeployment[]
+  services?: K8sService[]
   createdNamespaces?: string[]
 }): K8sGroundTruth {
   const readyNodes = input.nodes.filter(node =>
@@ -47,6 +48,9 @@ export function normalizeK8sState(input: {
       total: input.deployments.length,
       available: availableDeployments,
       unavailable: Math.max(0, input.deployments.length - availableDeployments),
+    },
+    services: {
+      total: (input.services || []).length,
     },
   }
 }

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import type { K8sDeployment, K8sGroundTruth, K8sNode, K8sPod, KubectlJsonList } from './k8sTypes'
+import type { K8sDeployment, K8sGroundTruth, K8sNode, K8sPod, K8sService, KubectlJsonList } from './k8sTypes'
 import { normalizeK8sState } from './normalizeK8sState'
 import { redactK8sGroundTruth } from './redactK8sGroundTruth'
 import { safeJsonStringify } from '../evidence/sanitizeEvidence'
@@ -147,6 +147,7 @@ export function collectK8sGroundTruth(runId = process.env.GITHUB_RUN_ID || Strin
       pods: { total: 0, running: 0, pending: 0, failed: 0, crashLoopBackOff: 0 },
       namespaces: { total: 0, createdByHarness: [] },
       deployments: { total: 0, available: 0, unavailable: 0 },
+      services: { total: 0 },
     }
   }
 
@@ -164,6 +165,7 @@ export function collectK8sGroundTruth(runId = process.env.GITHUB_RUN_ID || Strin
       pods: { total: 0, running: 0, pending: 0, failed: 0, crashLoopBackOff: 0 },
       namespaces: { total: 0, createdByHarness: [] },
       deployments: { total: 0, available: 0, unavailable: 0 },
+      services: { total: 0 },
     }
   }
 
@@ -189,6 +191,7 @@ export function collectK8sGroundTruth(runId = process.env.GITHUB_RUN_ID || Strin
         pods: jsonListAcrossContexts<K8sPod>(reachable, ['get', 'pods', '-A'], kubeconfigPath, listingFailures, 'pods', 'pods'),
         namespaces: jsonListAcrossContexts<unknown>(reachable, ['get', 'namespaces'], kubeconfigPath, listingFailures, 'namespaces'),
         deployments: jsonListAcrossContexts<K8sDeployment>(reachable, ['get', 'deployments', '-A'], kubeconfigPath, listingFailures, 'deployments', 'deployments'),
+        services: jsonListAcrossContexts<K8sService>(reachable, ['get', 'services', '-A'], kubeconfigPath, listingFailures, 'services'),
         createdNamespaces: [],
       }),
       listingFailures,

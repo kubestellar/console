@@ -37,6 +37,9 @@ export interface K8sGroundTruth {
     available: number
     unavailable: number
   }
+  services: {
+    total: number
+  }
 }
 
 export interface KubectlJsonList<T> {
@@ -60,5 +63,13 @@ export interface K8sDeployment {
   status?: {
     replicas?: number
     availableReplicas?: number
+  }
+}
+
+export interface K8sService {
+  /** Services are counted, not inspected; the shape keeps the listing typed. */
+  metadata?: {
+    name?: string
+    namespace?: string
   }
 }

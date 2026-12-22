@@ -201,6 +201,16 @@ describe('collectK8sGroundTruth', () => {
         if (Array.isArray(args) && args.includes('namespaces')) {
           return JSON.stringify({ items: [{}, {}, {}] })
         }
+        if (Array.isArray(args) && args.includes('services')) {
+          // #26316: the groundtruth reader must list core services; every
+          // CI cluster carries at least default/kubernetes.
+          return JSON.stringify({
+            items: [
+              { metadata: { name: 'kubernetes', namespace: 'default' } },
+              { metadata: { name: 'a-second-service', namespace: 'default' } },
+            ],
+          })
+        }
         return JSON.stringify({ items: [] })
       })
       const { collectK8sGroundTruth } = await loadModule()
@@ -217,6 +227,34 @@ describe('collectK8sGroundTruth', () => {
       expect(result.deployments.available).toBe(1)
       expect(result.deployments.unavailable).toBe(1)
       expect(result.namespaces.total).toBe(3)
+      expect(result.services.total).toBe(2)
+    })
+
+    it('lists core services across reachable contexts (#26316: the services groundtruth the live canary asserts)', async () => {
+      process.env.LIVE_CLUSTER_TESTS = 'true'
+      process.env.KUBECONFIG_PATH = '/mock/kc'
+      process.env.LIVE_CLUSTER_CONTEXTS = 'ctx-1'
+      let sawServicesListing = false
+      mockExecFileSync.mockImplementation((_cmd: unknown, args: unknown) => {
+        if (Array.isArray(args) && args.includes('--client=true')) return ''
+        if (Array.isArray(args) && args.includes('get-contexts')) return 'ctx-1'
+        if (Array.isArray(args) && args.includes('--request-timeout=10s')) return ''
+        if (Array.isArray(args) && args.includes('services') && args.includes('-A')) {
+          sawServicesListing = true
+          return JSON.stringify({
+            items: [
+              { metadata: { name: 'kubernetes', namespace: 'default' } },
+              { metadata: { name: 'kube-dns', namespace: 'kube-system' } },
+              { metadata: { name: 'another', namespace: 'default' } },
+            ],
+          })
+        }
+        return JSON.stringify({ items: [] })
+      })
+      const { collectK8sGroundTruth } = await loadModule()
+      const result = collectK8sGroundTruth('test')
+      expect(sawServicesListing).toBe(true)
+      expect(result.services.total).toBe(3)
     })
   })
 

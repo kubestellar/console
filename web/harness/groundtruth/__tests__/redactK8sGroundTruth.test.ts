@@ -22,6 +22,7 @@ describe('redactK8sGroundTruth', () => {
     pods: { total: 20, running: 15, pending: 3, failed: 2, crashLoopBackOff: 1 },
     namespaces: { total: 10, createdByHarness: ['ns-fixture-1'] },
     deployments: { total: 5, available: 4, unavailable: 1 },
+    services: { total: 7 },
   }
 
   it('anonymizes context names with index-based prefix', () => {
@@ -52,6 +53,7 @@ describe('redactK8sGroundTruth', () => {
     expect(result.nodes).toEqual(baseGroundTruth.nodes)
     expect(result.pods).toEqual(baseGroundTruth.pods)
     expect(result.deployments).toEqual(baseGroundTruth.deployments)
+    expect(result.services).toEqual(baseGroundTruth.services)
     expect(result.contexts.configured).toBe(2)
     expect(result.contexts.reachable).toBe(1)
   })
