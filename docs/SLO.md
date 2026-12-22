@@ -220,7 +220,18 @@ operator adopting these targets should alert on:
   daily while its tracker waits on an owner grant reads as one open issue,
   not as "the release channel has been dark for N days", which is why SLO
   7's objective names a 3-day streak escalation rather than relying on the
-  per-run tracker.
+  per-run tracker. The Dec 18–22 outage proved the shape end to end: 5
+  consecutive failed promotes (runs 50294768415 through 51057017190) read
+  as one tracker waiting on the owner grant
+  ([#26342](https://github.com/kubestellar/console/issues/26342)),
+  with no signal crossing the 3-day threshold the objective names. The
+  streak-reading check — a consecutive-conclusion counter over the Actions
+  run history that escalates into its own deduplicated issue at the
+  threshold — is scoped and tracked in
+  [#26350](https://github.com/kubestellar/console/issues/26350); until it
+  lands, the 3-day rule in this objective is prose, and a reader must
+  count the run list by hand (or read the tracker's recurrence comments)
+  to know the channel is dark.
 
 **Known alert-coverage gap (deliberate, 2026-12-04):** every
 `pull_request_target` workflow failing `startup_failure` with zero jobs is
