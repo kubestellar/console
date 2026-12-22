@@ -47,7 +47,7 @@ export function Kubedle(_props: CardComponentProps) {
         <div className="flex items-center gap-1">
           <button
             onClick={() => setShowHelp(true)}
-            className="p-1.5 rounded hover:bg-secondary"
+            className="p-1.5 rounded hover:bg-secondary min-h-11 min-w-11"
             title={tCards('kubedle.howToPlay')}
             aria-label={tCards('kubedle.howToPlay')}
           >
@@ -55,7 +55,7 @@ export function Kubedle(_props: CardComponentProps) {
           </button>
           <button
             onClick={() => setShowStats(true)}
-            className="p-1.5 rounded hover:bg-secondary"
+            className="p-1.5 rounded hover:bg-secondary min-h-11 min-w-11"
             title={tCards('kubedle.statistics')}
             aria-label={tCards('kubedle.statistics')}
           >
@@ -63,7 +63,7 @@ export function Kubedle(_props: CardComponentProps) {
           </button>
           <button
             onClick={() => newGame(true)}
-            className="p-1.5 rounded hover:bg-secondary"
+            className="p-1.5 rounded hover:bg-secondary min-h-11 min-w-11"
             title={tCards('kubedle.practiceMode')}
             aria-label={tCards('kubedle.practiceMode')}
           >
@@ -156,7 +156,7 @@ export function Kubedle(_props: CardComponentProps) {
           <div className="bg-card border border-border rounded-lg p-4 max-w-sm">
             <div className="flex flex-wrap items-center justify-between gap-y-2 mb-3">
               <h3 className="font-bold text-foreground">{tCards('kubedle.howToPlay')}</h3>
-              <button onClick={() => setShowHelp(false)} aria-label={tCards('kubedle.closeHelp')}>
+              <button onClick={() => setShowHelp(false)} className="inline-flex items-center justify-center min-h-11 min-w-11" aria-label={tCards('kubedle.closeHelp')}>
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -190,7 +190,7 @@ export function Kubedle(_props: CardComponentProps) {
           <div className="bg-card border border-border rounded-lg p-4 w-full min-w-[260px] max-w-[420px] max-h-full overflow-x-auto overflow-y-auto">
             <div className="flex flex-wrap items-center justify-between gap-y-2 mb-3">
               <h3 className="font-bold text-foreground">{tCards('kubedle.statistics')}</h3>
-              <button onClick={() => setShowStats(false)} aria-label={tCards('kubedle.closeStatistics')}>
+              <button onClick={() => setShowStats(false)} className="inline-flex items-center justify-center min-h-11 min-w-11" aria-label={tCards('kubedle.closeStatistics')}>
                 <X className="w-4 h-4" />
               </button>
             </div>

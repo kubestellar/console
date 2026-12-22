@@ -205,7 +205,7 @@ export const HardwareHealthCardHeader = memo(function HardwareHealthCardHeader({
               <div className="relative" ref={snoozeAllMenuRef}>
                 <button
                   onClick={onToggleSnoozeAllMenu}
-                  className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-md transition-colors"
+                  className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-md transition-colors min-h-11 min-w-11"
                   title={t('cards:hardwareHealth.snoozeAllVisible')}
                   aria-label={t('cards:hardwareHealth.snoozeAllVisible')}
                   aria-haspopup="menu"

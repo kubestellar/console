@@ -31,7 +31,7 @@ exports[`Kubectl > matches snapshot with clusters 1`] = `
         class="flex items-center gap-1"
       >
         <button
-          class="p-1.5 rounded-lg transition-colors text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
+          class="p-1.5 rounded-lg transition-colors min-h-11 min-w-11 text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
           title="aiAssist"
         >
           <svg
@@ -64,7 +64,7 @@ exports[`Kubectl > matches snapshot with clusters 1`] = `
           </svg>
         </button>
         <button
-          class="p-1.5 rounded-lg transition-colors text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
+          class="p-1.5 rounded-lg transition-colors min-h-11 min-w-11 text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
           title="yamlEditor"
         >
           <svg
@@ -95,7 +95,7 @@ exports[`Kubectl > matches snapshot with clusters 1`] = `
           </svg>
         </button>
         <button
-          class="p-1.5 rounded-lg transition-colors text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
+          class="p-1.5 rounded-lg transition-colors min-h-11 min-w-11 text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
           title="history"
         >
           <svg
@@ -123,7 +123,7 @@ exports[`Kubectl > matches snapshot with clusters 1`] = `
           </svg>
         </button>
         <button
-          class="p-1.5 rounded-lg hover:bg-secondary/50 text-muted-foreground hover:text-foreground transition-colors"
+          class="p-1.5 rounded-lg hover:bg-secondary/50 text-muted-foreground hover:text-foreground transition-colors min-h-11 min-w-11"
           title="clearOutput"
         >
           <svg
@@ -218,7 +218,7 @@ exports[`Kubectl > matches snapshot with clusters 1`] = `
             class="relative"
           >
             <button
-              class="p-1 rounded text-muted-foreground hover:text-foreground"
+              class="p-1 rounded text-muted-foreground hover:text-foreground min-h-11 min-w-11"
               title="Output format: table"
             >
               <svg

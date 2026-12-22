@@ -58,7 +58,7 @@ export function IframeEmbed({ config }: { config?: IframeEmbedConfig }) {
               <>
                 <button
                   onClick={openInNewTab}
-                  className="p-1 hover:bg-secondary rounded text-muted-foreground hover:text-foreground"
+                  className="p-1 hover:bg-secondary rounded text-muted-foreground hover:text-foreground min-h-11 min-w-11"
                   title={t('cards:iframeEmbed.openInNewTab')}
                   aria-label={t('cards:iframeEmbed.openInNewTab')}
                 >
@@ -68,7 +68,7 @@ export function IframeEmbed({ config }: { config?: IframeEmbedConfig }) {
             )}
             <button
               onClick={() => setShowSettings(!showSettings)}
-              className={`p-1 rounded transition-colors ${
+              className={`p-1 rounded transition-colors min-h-11 min-w-11 ${
                 showSettings
                   ? 'bg-primary/20 text-primary'
                   : 'hover:bg-secondary text-muted-foreground hover:text-foreground'
@@ -90,7 +90,7 @@ export function IframeEmbed({ config }: { config?: IframeEmbedConfig }) {
               {url && (
                 <button
                   onClick={() => setShowSettings(false)}
-                  className="p-1 rounded hover:bg-secondary text-muted-foreground"
+                  className="p-1 rounded hover:bg-secondary text-muted-foreground min-h-11 min-w-11"
                   aria-label={t('cards:iframeEmbed.closeSettingsAria')}
                 >
                   <X className="w-4 h-4" />
