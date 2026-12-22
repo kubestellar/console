@@ -52,7 +52,7 @@ vi.mock('../CardDataContext', () => ({
 
 const mockPods = vi.fn()
 vi.mock('../../../hooks/useCachedData', () => ({
-  useCachedPods: () => mockPods(),
+  useCachedAllPods: () => mockPods(),
 }))
 
 vi.mock('../../../hooks/mcp/networking', () => ({ useNetworkPolicies: () => ({ networkpolicies: [], isLoading: false, isFailed: false }) }))

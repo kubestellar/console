@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useCachedPods } from '../../hooks/useCachedData'
+import { useCachedAllPods } from '../../hooks/useCachedData'
 import { useCardLoadingState } from './CardDataContext'
 import { RefreshIndicator } from '../ui/RefreshIndicator'
 
@@ -16,7 +16,7 @@ interface NamespaceUsage {
 
 export function QuotaHeatmap() {
   const { t } = useTranslation('cards')
-  const { pods, isLoading, isRefreshing, isDemoFallback, isFailed, consecutiveFailures, lastRefresh: podsLastRefresh } = useCachedPods(undefined, undefined, { limit: 500 })
+  const { pods, isLoading, isRefreshing, isDemoFallback, isFailed, consecutiveFailures, lastRefresh: podsLastRefresh } = useCachedAllPods()
   const [selectedNs, setSelectedNs] = useState<string | null>(null)
 
   const hasData = pods.length > 0

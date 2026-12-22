@@ -19,7 +19,7 @@ const makeEtcdPod = (overrides = {}) => ({
 // ── Mocks ────────────────────────────────────────────────────────────────────
 
 vi.mock('../../../hooks/useCachedData', () => ({
-  useCachedPods: vi.fn(() => ({
+  useCachedAllPods: vi.fn(() => ({
     pods: [],
     isLoading: false,
     isRefreshing: false,
@@ -71,8 +71,8 @@ describe('EtcdStatus', () => {
     })
 
     it('shows not-detected UI when pods exist but no etcd', async () => {
-      const { useCachedPods } = await import('../../../hooks/useCachedData')
-      vi.mocked(useCachedPods).mockReturnValue({
+      const { useCachedAllPods } = await import('../../../hooks/useCachedData')
+      vi.mocked(useCachedAllPods).mockReturnValue({
         pods: [{ name: 'coredns-abc', namespace: 'kube-system', cluster: 'c1', status: 'Running', labels: {}, containers: [] }],
         isLoading: false,
         isRefreshing: false,
@@ -89,8 +89,8 @@ describe('EtcdStatus', () => {
 
   describe('Members summary', () => {
     it('renders member summary text with count and clusters', async () => {
-      const { useCachedPods } = await import('../../../hooks/useCachedData')
-      vi.mocked(useCachedPods).mockReturnValue({
+      const { useCachedAllPods } = await import('../../../hooks/useCachedData')
+      vi.mocked(useCachedAllPods).mockReturnValue({
         pods: [makeEtcdPod()],
         isLoading: false,
         isRefreshing: false,
@@ -107,8 +107,8 @@ describe('EtcdStatus', () => {
 
   describe('Cluster rows', () => {
     it('renders a row per cluster with ready/total count', async () => {
-      const { useCachedPods } = await import('../../../hooks/useCachedData')
-      vi.mocked(useCachedPods).mockReturnValue({
+      const { useCachedAllPods } = await import('../../../hooks/useCachedData')
+      vi.mocked(useCachedAllPods).mockReturnValue({
         pods: [makeEtcdPod(), makeEtcdPod({ name: 'etcd-node2' })],
         isLoading: false,
         isRefreshing: false,
@@ -124,8 +124,8 @@ describe('EtcdStatus', () => {
     })
 
     it('shows restart badge when restarts > 0', async () => {
-      const { useCachedPods } = await import('../../../hooks/useCachedData')
-      vi.mocked(useCachedPods).mockReturnValue({
+      const { useCachedAllPods } = await import('../../../hooks/useCachedData')
+      vi.mocked(useCachedAllPods).mockReturnValue({
         pods: [makeEtcdPod({ restarts: 5 })],
         isLoading: false,
         isRefreshing: false,
@@ -142,8 +142,8 @@ describe('EtcdStatus', () => {
 
   describe('Version parsing', () => {
     it('displays etcd version tag from container image', async () => {
-      const { useCachedPods } = await import('../../../hooks/useCachedData')
-      vi.mocked(useCachedPods).mockReturnValue({
+      const { useCachedAllPods } = await import('../../../hooks/useCachedData')
+      vi.mocked(useCachedAllPods).mockReturnValue({
         pods: [makeEtcdPod({ containers: [{ name: 'etcd', image: 'registry.k8s.io/etcd:3.5.9-0' }] })],
         isLoading: false,
         isRefreshing: false,
@@ -158,8 +158,8 @@ describe('EtcdStatus', () => {
     })
 
     it('shows checkmark for Running pods and X for non-running', async () => {
-      const { useCachedPods } = await import('../../../hooks/useCachedData')
-      vi.mocked(useCachedPods).mockReturnValue({
+      const { useCachedAllPods } = await import('../../../hooks/useCachedData')
+      vi.mocked(useCachedAllPods).mockReturnValue({
         pods: [
           makeEtcdPod({ status: 'Running' }),
           makeEtcdPod({ name: 'etcd-node2', status: 'CrashLoopBackOff' }),
@@ -180,8 +180,8 @@ describe('EtcdStatus', () => {
 
   describe('Operator/backup exclusion', () => {
     it('excludes operator pods from etcd detection', async () => {
-      const { useCachedPods } = await import('../../../hooks/useCachedData')
-      vi.mocked(useCachedPods).mockReturnValue({
+      const { useCachedAllPods } = await import('../../../hooks/useCachedData')
+      vi.mocked(useCachedAllPods).mockReturnValue({
         pods: [{ name: 'etcd-operator-abc', namespace: 'kube-system', cluster: 'c1', status: 'Running', labels: {}, containers: [] }],
         isLoading: false,
         isRefreshing: false,

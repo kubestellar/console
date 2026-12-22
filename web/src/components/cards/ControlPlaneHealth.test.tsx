@@ -8,7 +8,7 @@ vi.mock('./CardDataContext', () => ({
 }))
 
 vi.mock('../../hooks/useCachedData', () => ({
-  useCachedPods: vi.fn(),
+  useCachedAllPods: vi.fn(),
 }))
 
 vi.mock('../../hooks/useMCP', () => ({
@@ -16,11 +16,11 @@ vi.mock('../../hooks/useMCP', () => ({
 }))
 
 import { useCardLoadingState } from './CardDataContext'
-import { useCachedPods } from '../../hooks/useCachedData'
+import { useCachedAllPods } from '../../hooks/useCachedData'
 import { useClusters } from '../../hooks/useMCP'
 
 const mockLoadingState = vi.mocked(useCardLoadingState)
-const mockCachedPods = vi.mocked(useCachedPods)
+const mockCachedPods = vi.mocked(useCachedAllPods)
 const mockClusters = vi.mocked(useClusters)
 
 const baseLoadingState = {
@@ -54,7 +54,7 @@ const baseClusters = {
 describe('ControlPlaneHealth', () => {
   beforeEach(() => {
     mockLoadingState.mockReturnValue(baseLoadingState)
-    mockCachedPods.mockReturnValue(basePods as unknown as ReturnType<typeof useCachedPods>)
+    mockCachedPods.mockReturnValue(basePods as unknown as ReturnType<typeof useCachedAllPods>)
     mockClusters.mockReturnValue(baseClusters as unknown as ReturnType<typeof useClusters>)
   })
 
@@ -71,7 +71,7 @@ describe('ControlPlaneHealth', () => {
   })
 
   it('renders error state on consecutive failures', () => {
-    mockCachedPods.mockReturnValue({ ...basePods, isFailed: true, consecutiveFailures: 3 } as unknown as ReturnType<typeof useCachedPods>)
+    mockCachedPods.mockReturnValue({ ...basePods, isFailed: true, consecutiveFailures: 3 } as unknown as ReturnType<typeof useCachedAllPods>)
     mockClusters.mockReturnValue({ ...baseClusters, deduplicatedClusters: [{ name: 'prod', reachable: true }] } as unknown as ReturnType<typeof useClusters>)
     const { container } = render(<ControlPlaneHealth />)
     expect(container.firstChild).toBeTruthy()
@@ -83,7 +83,7 @@ describe('ControlPlaneHealth', () => {
       { name: 'kube-scheduler-node1', namespace: 'kube-system', status: 'Running', cluster: 'prod', labels: { component: 'kube-scheduler' }, restarts: 0 },
       { name: 'etcd-node1', namespace: 'kube-system', status: 'Running', cluster: 'prod', labels: { component: 'etcd' }, restarts: 0 },
     ]
-    mockCachedPods.mockReturnValue({ ...basePods, pods } as unknown as ReturnType<typeof useCachedPods>)
+    mockCachedPods.mockReturnValue({ ...basePods, pods } as unknown as ReturnType<typeof useCachedAllPods>)
     render(<ControlPlaneHealth />)
     expect(screen.getByText('API Server')).toBeInTheDocument()
     expect(screen.getByText('etcd')).toBeInTheDocument()
@@ -93,14 +93,14 @@ describe('ControlPlaneHealth', () => {
     const pods = [
       { name: 'kube-apiserver-node1', namespace: 'kube-system', status: 'Running', cluster: 'prod', labels: { component: 'kube-apiserver' }, restarts: 0 },
     ]
-    mockCachedPods.mockReturnValue({ ...basePods, pods } as unknown as ReturnType<typeof useCachedPods>)
+    mockCachedPods.mockReturnValue({ ...basePods, pods } as unknown as ReturnType<typeof useCachedAllPods>)
     const { container } = render(<ControlPlaneHealth />)
     expect(container).toMatchSnapshot()
   })
 
-  it('passes useCachedPods().lastRefresh through to useCardLoadingState (#24787)', () => {
+  it('passes useCachedAllPods().lastRefresh through to useCardLoadingState (#24787)', () => {
     const lastRefresh = Date.now()
-    mockCachedPods.mockReturnValue({ ...basePods, lastRefresh } as unknown as ReturnType<typeof useCachedPods>)
+    mockCachedPods.mockReturnValue({ ...basePods, lastRefresh } as unknown as ReturnType<typeof useCachedAllPods>)
     render(<ControlPlaneHealth />)
     expect(mockLoadingState).toHaveBeenCalledWith(
       expect.objectContaining({ lastRefresh })

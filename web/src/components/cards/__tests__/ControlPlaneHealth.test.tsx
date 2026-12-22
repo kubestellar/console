@@ -18,7 +18,7 @@ const makePod = (overrides = {}) => ({
 // ── Mocks ────────────────────────────────────────────────────────────────────
 
 vi.mock('../../../hooks/useCachedData', () => ({
-  useCachedPods: vi.fn(() => ({
+  useCachedAllPods: vi.fn(() => ({
     pods: [],
     isLoading: false,
     isRefreshing: false,
@@ -84,8 +84,8 @@ describe('ControlPlaneHealth', () => {
 
   describe('Component status rows', () => {
     it('renders all 5 component rows when control-plane pods are found', async () => {
-      const { useCachedPods } = await import('../../../hooks/useCachedData')
-      vi.mocked(useCachedPods).mockReturnValue({
+      const { useCachedAllPods } = await import('../../../hooks/useCachedData')
+      vi.mocked(useCachedAllPods).mockReturnValue({
         pods: [
           makePod({ labels: { component: 'kube-apiserver' } }),
           makePod({ name: 'kube-scheduler-node1', labels: { component: 'kube-scheduler' } }),
@@ -112,8 +112,8 @@ describe('ControlPlaneHealth', () => {
     })
 
     it('shows restart count for components with restarts', async () => {
-      const { useCachedPods } = await import('../../../hooks/useCachedData')
-      vi.mocked(useCachedPods).mockReturnValue({
+      const { useCachedAllPods } = await import('../../../hooks/useCachedData')
+      vi.mocked(useCachedAllPods).mockReturnValue({
         pods: [makePod({ restarts: 3 })],
         isLoading: false,
         isRefreshing: false,
@@ -132,8 +132,8 @@ describe('ControlPlaneHealth', () => {
 
   describe('Cluster filter buttons', () => {
     it('renders All button and per-cluster buttons when multiple clusters', async () => {
-      const { useCachedPods } = await import('../../../hooks/useCachedData')
-      vi.mocked(useCachedPods).mockReturnValue({
+      const { useCachedAllPods } = await import('../../../hooks/useCachedData')
+      vi.mocked(useCachedAllPods).mockReturnValue({
         pods: [
           makePod({ cluster: 'cluster-1' }),
           makePod({ cluster: 'cluster-2', name: 'kube-apiserver-node2' }),
@@ -155,8 +155,8 @@ describe('ControlPlaneHealth', () => {
     })
 
     it('filters to selected cluster when cluster button is clicked', async () => {
-      const { useCachedPods } = await import('../../../hooks/useCachedData')
-      vi.mocked(useCachedPods).mockReturnValue({
+      const { useCachedAllPods } = await import('../../../hooks/useCachedData')
+      vi.mocked(useCachedAllPods).mockReturnValue({
         pods: [
           makePod({ cluster: 'cluster-1' }),
           makePod({ cluster: 'cluster-2', name: 'kube-apiserver-node2' }),
@@ -180,8 +180,8 @@ describe('ControlPlaneHealth', () => {
 
   describe('Ready/total display', () => {
     it('shows 1/1 for running pod', async () => {
-      const { useCachedPods } = await import('../../../hooks/useCachedData')
-      vi.mocked(useCachedPods).mockReturnValue({
+      const { useCachedAllPods } = await import('../../../hooks/useCachedData')
+      vi.mocked(useCachedAllPods).mockReturnValue({
         pods: [makePod()],
         isLoading: false,
         isRefreshing: false,
@@ -199,10 +199,10 @@ describe('ControlPlaneHealth', () => {
   })
 
   describe('lastRefresh propagation (#24787)', () => {
-    it('passes useCachedPods().lastRefresh through to useCardLoadingState', async () => {
+    it('passes useCachedAllPods().lastRefresh through to useCardLoadingState', async () => {
       const lastRefresh = Date.now()
-      const { useCachedPods } = await import('../../../hooks/useCachedData')
-      vi.mocked(useCachedPods).mockReturnValue({
+      const { useCachedAllPods } = await import('../../../hooks/useCachedData')
+      vi.mocked(useCachedAllPods).mockReturnValue({
         pods: [],
         isLoading: false,
         isRefreshing: false,
