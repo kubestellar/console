@@ -319,6 +319,32 @@ authenticated poll expectation (route-selective 503s in the promote
 evidence) keeps its existing `live-rate-limit-data-loss` /
 `live-network-error` buckets.
 
+**A tracker already carrying a misfiled recurrence (the #20594 shape).**
+The classifier fix is forward-looking: it changes where the NEXT 5xx
+outage files, but a tracker that the pre-fix classifier already reopened
+with a misfiled 503 recurrence stays open with the wrong class in its
+body, its `needs-fix` label reading as a UI bug that does not exist, and
+the recurrence machinery (#26336 label preservation) keeping its park
+labels alive. That is the state #20594 was left in on 2026-12-22: reopened
+at 12:50 UTC by the pre-fix code on run 51061487593, the fix (#26345)
+merging at 17:32 UTC the same day, nothing in between to undo the reopen.
+Triage it by hand, the same triage this runbook's other classes carry:
+verify the class no longer routes there (replay the run's log shape
+through `_test.classifyFailure` on current main - the Dec-22 shape returns
+`live-site-unavailable`, not `auth-boundary`), check the surrounding
+scheduled slots for the window's true extent (the Dec-21 12:48, Dec-22
+00:51 and Dec-23 00:52 macOS canary runs all passed green around the
+single failed slot), and then either close the tracker as resolved (the
+auth-boundary substance it carried had its own fix history: the last
+genuine recurrence, the 2026-12-15 CSRF-guard class, was fixed by #25909)
+or retitle it to carry only the substance that is still live - the
+original invariant, not the misfiled outage. A future genuine 401 on the
+same poll reopens or comments on the tracker either way: closing it does
+not disarm the recurrence path, it only stops the misfiled body from
+reading as an open auth regression. Do not edit the misfiled comment or
+body out of the history - the tracker's comment trail is the outage
+evidence, and #26343's cost analysis is the reason it must stay readable.
+
 ### Groundtruth RBAC pre-flight (the workflow's own authorization verdict)
 
 The `Pre-flight groundtruth RBAC check on CI clusters` step runs on every promote
