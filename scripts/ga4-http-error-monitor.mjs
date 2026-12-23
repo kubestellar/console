@@ -40,12 +40,16 @@
  *   - existingTitles: titles of the open plus recently-closed
  *     ga4-http-error issues the workflow lists (dedup base)
  *   - options: threshold, lookbackHours, maxIssues, now (ISO), runUrl,
- *     details (optional per-key top error_detail strings)
+ *     details (optional per-page top error_detail strings, as a plain
+ *     object keyed by error_page — the input travels through
+ *     JSON.stringify/JSON.parse, so a Map would arrive as {})
  * and prints one JSON object:
  *   - spikes: entries already aggregated, threshold-filtered,
  *     density-heuristic-checked, dedup-filtered and maxIssues-capped, each
  *     carrying the rendered issue title and body
- *   - created / skippedDuplicates counts for the run log
+ *   - created / skippedDuplicates / skippedByCap counts for the run log
+ *     (dedup hits and flood-guard cap-skips are counted separately so an
+ *     incident postmortem can tell a repeat spike from a suppressed one)
  * Exit 0 on a clean or spike-free window; exit 2 on malformed input, so a
  * broken delegation reds the run instead of reporting a false all-clear.
  */
@@ -210,14 +214,21 @@ export function densityOf(entry) {
 // inline normalizeTitle/create block holds, extracted so it is testable.
 // ---------------------------------------------------------------------------
 
-/** Strip the prefixes and every number from an issue title, lowercase and
- * trim: two spikes of 21 and 47 errors on the same page are the same
- * tracker, so the second run comments nothing and files nothing. The
- * ksc_error prefixes are stripped too so the two monitors never match
-// each other trackers as duplicates of the other surface. */
+/** Strip the prefixes, every number and the trailing density suffix from
+ * an issue title, lowercase and trim: two spikes of 21 and 47 errors on
+ * the same page are the same tracker, so the second run comments nothing
+ * and files nothing. The suffix must be stripped too, not just its
+ * number folded: a page filed at high density (`[33/user]`) and the same
+ * page re-observed below the density line (no suffix) are the same
+ * tracker within the dedup window, and a literal-suffix match would file
+ * a second one (the density arm is an OR, so a spike can cross the line
+ * in either direction between runs). The ksc_error prefixes are stripped
+ * as well so the two monitors never match each other's trackers as
+ * duplicates of the other surface. */
 export function normalizeTitle(title) {
   return String(title)
     .replace(/\[GA4-(?:Error|Daily|HttpError)\]\s*/g, '')
+    .replace(/\s*\[\d+\/user\]\s*$/, '')
     .replace(/\d+/g, 'N')
     .toLowerCase()
     .trim()
@@ -267,11 +278,15 @@ export function isDuplicate(title, existingTitles) {
 }
 
 /** Top error_detail strings per page, rendered as issue-body bullets.
- * details is the optional map the caller builds from a second GA4
- * query keyed like the aggregation; a missing or empty map renders the
+ * details is the optional per-page map the caller builds from a second
+ * GA4 query. It arrives from the workflow's delegation input, which
+ * travels through JSON.stringify/JSON.parse (execFileSync stdin), so it
+ * must be a plain object keyed by error_page — a Map would serialize to
+ * `{}` and silently lose every entry (the Map path is still accepted
+ * for direct library callers). A missing or empty map renders the
  * not-captured line, the same fallback the ksc_error body uses. */
 export function renderDetailLines(details, page) {
-  const entries = (details && details.get && details.get(page)) || []
+  const entries = lookupDetails(details, page)
   const top = entries
     .slice()
     .sort((a, b) => b.count - a.count)
@@ -280,6 +295,20 @@ export function renderDetailLines(details, page) {
     return [DETAIL_NOT_CAPTURED_LINE]
   }
   return top.map(detailBullet)
+}
+
+/** Look up one page's detail rows in either details shape: the plain
+ * object the CLI input carries (details[page]) or the Map a direct
+ * library caller may pass (details.get(page)). Returns an array either
+ * way; an absent page or non-array value renders as empty. */
+function lookupDetails(details, page) {
+  if (!details) return []
+  if (typeof details.get === 'function') return details.get(page) || []
+  if (Object.prototype.hasOwnProperty.call(details, page)) {
+    const value = details[page]
+    return Array.isArray(value) ? value : []
+  }
+  return []
 }
 
 /** The fallback bullet rendered when no error_detail rows exist for a
@@ -334,7 +363,7 @@ export function renderSpikeBody(entry, options) {
   lines.push("")
   lines.push('### How to Fix')
   lines.push('- Check the failing endpoint server-side: console_http_requests_total on /metrics for a self-hosted deployment, or the Netlify function logs for the hosted console')
-  lines.push('- Correlate with error_detail above - it carries the response body snippet or the network error message the client saw')
+  lines.push('- Correlate with error_detail above (the response body snippet or network error the client recorded) or, when it shows the not-captured line, with the GA4 dashboard')
   lines.push('- A single page with many users at low density points at one endpoint; high density per user points at a client retry/polling loop')
   lines.push("")
   lines.push('### Investigation Steps')
@@ -359,11 +388,16 @@ function bq() {
 // ---------------------------------------------------------------------------
 
 /** Run the full monitor decision over one GA4 response. Returns
- * { spikes, created, skippedDuplicates } where spikes is sorted by
- * count descending, dedup-filtered and maxIssues-capped, each entry
- * carrying the rendered title and body the workflow files verbatim.
- * `details` is the optional per-page top error_detail map.
- * `existingTitles` are the open plus recently-closed tracker titles.
+ * { spikes, created, skippedDuplicates, skippedByCap } where spikes is
+ * sorted by count descending, dedup-filtered and maxIssues-capped, each
+ * entry carrying the rendered title and body the workflow files
+ * verbatim. skippedDuplicates counts dedup hits (an existing tracker
+ * already covers the page); skippedByCap counts candidates suppressed by
+ * the maxIssues flood guard — kept separate so the run log never
+ * conflates a repeat spike with a suppressed one during an incident.
+ * `details` is the optional per-page top error_detail map (plain object
+ * or Map). `existingTitles` are the open plus recently-closed tracker
+ * titles.
  */
 export function evaluateHttpErrors(response, options) {
   const opts = options ?? {}
@@ -380,14 +414,20 @@ export function evaluateHttpErrors(response, options) {
 
   const spikes = []
   let skippedDuplicates = 0
+  let skippedByCap = 0
+  // Dedup is checked before the cap so every candidate lands in exactly
+  // one bucket — duplicate, cap-suppressed or filed — and the run log's
+  // two counts never overlap (a candidate suppressed past the cap that
+  // also matches an existing tracker counts as a duplicate, because the
+  // tracker already covers it and nothing was lost to the flood guard).
   for (const entry of candidates) {
-    if (spikes.length >= maxIssues) {
-      skippedDuplicates += candidates.length - spikes.length
-      break
-    }
     const title = renderSpikeTitle(entry, opts)
     if (isDuplicate(title, opts.existingTitles)) {
       skippedDuplicates += 1
+      continue
+    }
+    if (spikes.length >= maxIssues) {
+      skippedByCap += 1
       continue
     }
     spikes.push({
@@ -401,7 +441,7 @@ export function evaluateHttpErrors(response, options) {
       body: renderSpikeBody(entry, opts),
     })
   }
-  return { spikes, created: spikes.length, skippedDuplicates }
+  return { spikes, created: spikes.length, skippedDuplicates, skippedByCap }
 }
 
 // ---------------------------------------------------------------------------
@@ -416,7 +456,7 @@ export async function main(argv = process.argv.slice(2)) {
   if (mode === undefined || mode === "--help" || mode === "-h") {
     process.stdout.write('Usage: node scripts/ga4-http-error-monitor.mjs aggregate < input.json\n')
     process.stdout.write(
-      'Reads { response, existingTitles, options } and prints { spikes, created, skippedDuplicates }.\n')
+      'Reads { response, existingTitles, options } and prints { spikes, created, skippedDuplicates, skippedByCap }.\n')
     return mode === undefined ? 2 : 0
   }
   if (mode !== 'aggregate') {

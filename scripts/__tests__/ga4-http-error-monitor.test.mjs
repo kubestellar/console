@@ -17,6 +17,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import {
   HTTP_ERROR_EVENT,
   PRODUCTION_HOSTNAME,
@@ -148,6 +149,21 @@ test('normalizeTitle folds counts and both monitor prefixes', () => {
   )
 })
 
+test('normalizeTitle folds the density suffix in either direction', () => {
+  // A page filed at high density and the same page re-observed below the
+  // density line are one tracker within the dedup window: the suffix's
+  // PRESENCE must be stripped, not just its number folded (the density
+  // arm is an OR, so a spike can cross the line between runs).
+  assert.equal(
+    normalizeTitle('[GA4-HttpError] 100 HTTP errors on /a (last 2h) [33/user]'),
+    normalizeTitle('[GA4-HttpError] 25 HTTP errors on /a (last 2h)'),
+  )
+  assert.equal(
+    normalizeTitle('[GA4-HttpError] 25 HTTP errors on /a (last 2h)'),
+    normalizeTitle('[GA4-HttpError] 100 HTTP errors on /a (last 2h) [33/user]'),
+  )
+})
+
 test('sanitize drops control characters, collapses whitespace and caps length', () => {
   // Control characters are dropped (including inside runs), then the
   // remaining whitespace collapses to single spaces.
@@ -188,6 +204,34 @@ test('renderDetailLines falls back when no details were captured', () => {
   assert.match(lines[0], /error_detail not captured/)
 })
 
+test('renderDetailLines reads the plain-object shape the CLI input carries', () => {
+  // The delegation input travels through JSON.stringify/JSON.parse, so
+  // details arrive as a plain object keyed by error_page — the renderer
+  // must read that shape, not only a Map (a Map-only reader shows every
+  // page the not-captured fallback forever).
+  const details = { '/compute': [{ detail: 'HTTP 500 Internal Server Error', count: 40 }, { detail: 'Failed to fetch', count: 5 }] }
+  const lines = renderDetailLines(details, '/compute')
+  assert.equal(lines.length, 2)
+  assert.match(lines[0], /HTTP 500 Internal Server Error/)
+  assert.match(lines[0], /\(x40\)/)
+  assert.match(lines[1], /Failed to fetch/)
+  // An unknown page still falls back; a non-array value falls back too.
+  assert.equal(renderDetailLines(details, '/other').length, 1)
+  assert.match(renderDetailLines(details, '/other')[0], /error_detail not captured/)
+  assert.equal(renderDetailLines({ '/compute': 'garbage' }, '/compute').length, 1)
+})
+
+test('renderDetailLines caps at the top 5 details by count', () => {
+  const rows = Array.from({ length: 7 }, (_, i) => ({ detail: `detail-${i}`, count: i + 1 }))
+  const lines = renderDetailLines({ '/compute': rows }, '/compute')
+  assert.equal(lines.length, 5)
+  // Counts 7..3 survive (detail-6 down to detail-2), newest-first.
+  assert.match(lines[0], /detail-6/)
+  assert.match(lines[4], /detail-2/)
+  // The two lowest-count rows are cut.
+  assert.ok(!lines.some((l) => l.includes('detail-0') || l.includes('detail-1 ')))
+})
+
 test('evaluateHttpErrors returns a full decision over a synthetic response', () => {
   const valid = validHoursSet(2, NOW)
   const response = { rows: [row('2026122311', '/compute', 25, 3)] }
@@ -222,25 +266,46 @@ test('evaluateHttpErrors skips duplicates and caps at maxIssues', () => {
     now: NOW,
     existingTitles: [],
   })
-  // Sorted by count desc, capped at 1: only /c is filed.
+  // Sorted by count desc, capped at 1: only /c is filed; the two cap-skips
+  // are counted separately from dedup hits so the run log never conflates
+  // a repeat spike with a suppressed one.
   assert.equal(result.created, 1)
   assert.equal(result.spikes[0].page, '/c')
-  assert.equal(result.skippedDuplicates, 2)
+  assert.equal(result.skippedDuplicates, 0)
+  assert.equal(result.skippedByCap, 2)
 
   // The same page in an existing tracker is a duplicate, not a new issue.
-  // The existing title must render the same density-suffix shape as the
-  // candidate (normalizeTitle folds counts but not the suffix's presence):
-  // both spikes here sit below the density line, so neither title carries
-  // the [N/user] suffix.
+  // The existing title carries the density suffix and the candidate does
+  // not: normalizeTitle folds the suffix's presence too, so they still
+  // match (a spike can cross the density line between runs).
   const dup = evaluateHttpErrors(response, {
     threshold: 20,
     lookbackHours: 2,
     maxIssues: 3,
     now: NOW,
-    existingTitles: [renderSpikeTitle({ page: '/c', count: 99, users: 6 }, { lookbackHours: 2 })],
+    existingTitles: [renderSpikeTitle({ page: '/c', count: 300, users: 6 }, { lookbackHours: 2 })],
   })
   assert.equal(dup.created, 2) // /a and /b file; /c is deduped
   assert.equal(dup.skippedDuplicates, 1)
+  assert.equal(dup.skippedByCap, 0)
+})
+
+test('evaluateHttpErrors renders top error_detail rows into the issue body', () => {
+  // The details option in the plain-object shape the workflow's
+  // delegation input carries: the "Top Error Messages" section of every
+  // filed issue must hold real strings, not the permanent
+  // not-captured fallback.
+  const response = { rows: [row('2026122311', '/compute', 25, 3)] }
+  const result = evaluateHttpErrors(response, {
+    threshold: 20,
+    lookbackHours: 2,
+    now: NOW,
+    existingTitles: [],
+    details: { '/compute': [{ detail: 'HTTP 503 Service Unavailable', count: 25 }] },
+  })
+  assert.equal(result.created, 1)
+  assert.match(result.spikes[0].body, /HTTP 503 Service Unavailable/)
+  assert.ok(!result.spikes[0].body.includes('error_detail not captured'))
 })
 
 test('evaluateHttpErrors returns no spikes on a quiet window', () => {
@@ -248,4 +313,88 @@ test('evaluateHttpErrors returns no spikes on a quiet window', () => {
   const result = evaluateHttpErrors(response, { threshold: 20, lookbackHours: 2, now: NOW })
   assert.equal(result.created, 0)
   assert.deepEqual(result.spikes, [])
+})
+
+// ---------------------------------------------------------------------------
+// CLI contract: the workflow's execFileSync calls exactly this — stdin JSON
+// {response, existingTitles, options} in, the decision JSON on stdout, exit
+// 2 on malformed input. Spawning the real child process pins the shape a
+// refactor of main() would otherwise break silently (the pure-function
+// tests above cannot see stdin/stdout or exit codes).
+// ---------------------------------------------------------------------------
+
+function runCli(stdin, args = ['aggregate']) {
+  const scriptPath = new URL('../ga4-http-error-monitor.mjs', import.meta.url)
+  const result = spawnSync(process.execPath, [scriptPath.pathname, ...args], {
+    input: stdin ?? '',
+    encoding: 'utf8',
+  })
+  return {
+    status: result.status,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  }
+}
+
+test('CLI aggregate mode decides one spike from stdin and prints the decision JSON', () => {
+  const input = JSON.stringify({
+    response: { rows: [row('2026122311', '/compute', 25, 3)] },
+    existingTitles: [],
+    options: {
+      threshold: 20,
+      lookbackHours: 2,
+      maxIssues: 3,
+      now: NOW.toISOString(),
+      runUrl: 'https://example.com/run/1',
+      details: { '/compute': [{ detail: 'HTTP 500 boom', count: 25 }] },
+    },
+  })
+  const { status, stdout } = runCli(input)
+  assert.equal(status, 0)
+  const decision = JSON.parse(stdout)
+  assert.equal(decision.created, 1)
+  assert.equal(decision.spikes[0].page, '/compute')
+  assert.ok(decision.spikes[0].title.startsWith(ISSUE_PREFIX))
+  // The details object survives the JSON round-trip into the body.
+  assert.match(decision.spikes[0].body, /HTTP 500 boom/)
+  assert.equal(decision.skippedDuplicates, 0)
+  assert.equal(decision.skippedByCap, 0)
+})
+
+test('CLI aggregate mode dedupes and reports counts across the JSON boundary', () => {
+  const input = JSON.stringify({
+    response: {
+      rows: [
+        row('2026122311', '/a', 25, 3),
+        row('2026122311', '/b', 30, 3),
+        row('2026122311', '/c', 40, 3),
+      ],
+    },
+    existingTitles: [renderSpikeTitle({ page: '/c', count: 300, users: 6 }, { lookbackHours: 2 })],
+    options: { threshold: 20, lookbackHours: 2, maxIssues: 1, now: NOW.toISOString() },
+  })
+  const { status, stdout } = runCli(input)
+  assert.equal(status, 0)
+  const decision = JSON.parse(stdout)
+  // Dedup is checked before the cap: /c matches the existing tracker
+  // (duplicate), /b files (cap not yet reached), /a is cap-suppressed.
+  assert.equal(decision.created, 1)
+  assert.equal(decision.spikes[0].page, '/b')
+  assert.equal(decision.skippedDuplicates, 1)
+  assert.equal(decision.skippedByCap, 1)
+})
+
+test('CLI exits 2 on malformed input, garbage and unknown modes', () => {
+  // No stdin at all: malformed JSON.
+  assert.equal(runCli('').status, 2)
+  // Garbage that parses as a non-document.
+  assert.equal(runCli('garbage').status, 2)
+  // Valid JSON without a response object.
+  assert.equal(runCli('{}').status, 2)
+  // Unknown mode.
+  assert.equal(runCli('x', ['bogus-mode']).status, 2)
+  // --help prints usage and exits 0.
+  const help = runCli('', ['--help'])
+  assert.equal(help.status, 0)
+  assert.match(help.stdout, /aggregate/)
 })

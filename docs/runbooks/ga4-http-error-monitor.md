@@ -41,18 +41,28 @@ and the re-adding of this monitor.
   absolute threshold.
 - **Hostname filter**: `console.kubestellar.io` only — dev/preview traffic
   never pages anyone, matching both surviving `ksc_error` monitors.
-- **Dimensions**: `dateHour` + `customEvent:error_page`. `error_page` is
-  provably a registered custom dimension (both `ksc_error` monitors query it);
-  `http_status` is **not** provably registered, so this monitor never queries
-  it — the HTTP status reaches the issue body through `error_detail` strings
-  the client recorded, not as a query dimension.
-- **Dedup**: `[GA4-HttpError]`-prefixed issues labelled `ga4-http-error`;
-  repeat spikes of the same page within the open-plus-recently-closed window
-  (3 days) are folded onto the existing tracker, never re-filed.
+- **Dimensions**: `dateHour` + `customEvent:error_page` for detection; a
+  second query adds `customEvent:error_detail` per page to fill the issue
+  body's "Top Error Messages" section (the same second query the `ksc_error`
+  job runs). `error_page` is provably a registered custom dimension (both
+  `ksc_error` monitors query it); `http_status` is **not** provably
+  registered, so this monitor never queries it — the HTTP status reaches
+  the issue body through `error_detail` strings the client recorded, not
+  as a query dimension.
+- **Dedup**: `[GA4-HttpError]`-prefixed issues labelled `ga4-http-error`
+  (the job creates the label with color `b45309` if it does not exist, the
+  same getLabel/createLabel fallback `ga4-mobile-monitor.yml` uses — the
+  label must exist before it is used as both a query filter and an issue
+  label, or the label-filtered dedup base stays empty); repeat spikes of the
+  same page within the open-plus-recently-closed window (3 days) are folded
+  onto the existing tracker, never re-filed, whether or not the per-user
+  density suffix (`[N/user]`) appears on either title.
 - **Delegation**: aggregation, threshold, density, dedup matching and issue
   rendering live in `scripts/ga4-http-error-monitor.mjs` as pure functions
   (the `aggregate` CLI mode reads one JSON document from stdin and prints the
-  decision). The workflow job runs only the GA4 query (which needs
+  decision — created, duplicate-skipped and cap-suppressed counts are
+  separate fields so a postmortem can tell a repeat spike from a suppressed
+  one). The workflow job runs only the GA4 queries (which need
   credentials) and the issue-filing loop. The suite
   `scripts/__tests__/ga4-http-error-monitor.test.mjs` (run in
   `pre-merge-gate.yml`'s repo-script suites step) is the review-time runner
@@ -60,12 +70,26 @@ and the re-adding of this monitor.
 
 ## Detection commands (manual fallback)
 
-The monitor files issues automatically; to inspect the same data by hand:
+The monitor files issues automatically; to check whether it missed a real
+burst, reproduce its decision offline, then probe GA4 directly:
 
 ```bash
-# From the GA4 Data API: event count and users by error_page for the window.
-# Replace <PROPERTY_ID> with secrets.GA4_PROPERTY_ID's value.
-# The query body is scripts/ga4-http-error-monitor.mjs's httpErrorReportBody().
+# 1. Render the exact GA4 query body the monitor sends (no credentials
+#    needed — the query-body builder is a pure export of the tested script):
+node -e "import('./scripts/ga4-http-error-monitor.mjs').then(m => console.log(JSON.stringify(m.httpErrorReportBody(), null, 2)))"
+
+# 2. Run that body against the GA4 Data API (needs a service account with
+#    analytics.readonly; PROPERTY_ID is secrets.GA4_PROPERTY_ID's value):
+curl -s -X POST \
+  -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+  -H "Content-Type: application/json" \
+  -d @query-body.json \
+  "https://analyticsdata.googleapis.com/v1beta/properties/PROPERTY_ID:runReport"
+
+# 3. Feed the response through the monitor's own decision logic
+#    (aggregation, threshold, density heuristic) and read the verdict:
+echo '{"response": <paste the runReport data object>, "existingTitles": [], "options": {"threshold": 20, "lookbackHours": 2, "maxIssues": 3}}' \
+  | node scripts/ga4-http-error-monitor.mjs aggregate
 ```
 
 ## Triage guide

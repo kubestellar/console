@@ -596,6 +596,97 @@ jobs:
               return;
             }
 
+            // Ensure the ga4-http-error label exists before it is used as
+            // both a query filter and an issue label — the same
+            // getLabel/catch-createLabel fallback ga4-mobile-monitor.yml
+            // runs before its create loop. Without it, issues.create
+            // rejects the unknown label name (killing the run on the
+            // first detected spike) or the label is dropped and the
+            // label-filtered dedup base stays empty forever, re-filing
+            // the same page every hour. Issue #26412 specifies color
+            // b45309 beside the existing ga4-error label.
+            try {
+              await github.rest.issues.getLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: 'ga4-http-error',
+              });
+            } catch {
+              await github.rest.issues.createLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: 'ga4-http-error',
+                color: 'b45309',
+              });
+              core.info('Created label ga4-http-error (color b45309)');
+            }
+
+            // Per-page top error_detail strings for the issue bodies — the
+            // same second query the ksc_error job runs, over the same
+            // window and hostname filter, keyed by error_page so the
+            // delegation input stays a plain JSON object (a Map would
+            // serialize to {} through execFileSync's stdin). Carries the
+            // HTTP status/response snippet the client recorded; failures
+            // only degrade the issue body, never the detection.
+            const httpErrorDetails = {};
+            try {
+              const { data: detailData } = await retryWithBackoff(() =>
+                analyticsData.properties.runReport({
+                  property: `properties/${propertyId}`,
+                  requestBody: {
+                    dateRanges: [{ startDate: '2daysAgo', endDate: 'today' }],
+                    dimensions: [
+                      { name: 'dateHour' },
+                      { name: 'customEvent:error_page' },
+                      { name: 'customEvent:error_detail' },
+                    ],
+                    metrics: [{ name: 'eventCount' }],
+                    dimensionFilter: {
+                      andGroup: {
+                        expressions: [
+                          {
+                            filter: {
+                              fieldName: 'eventName',
+                              stringFilter: { value: 'ksc_http_error' },
+                            },
+                          },
+                          {
+                            filter: {
+                              fieldName: 'hostname',
+                              stringFilter: { value: 'console.kubestellar.io' },
+                            },
+                          },
+                        ],
+                      },
+                    },
+                    orderBys: [{ metric: { metricName: 'eventCount' }, desc: true }],
+                    limit: 200,
+                  },
+                })
+              );
+              const detailValidHours = queryModule.validHoursSet(lookbackHours);
+              if (detailData.rows) {
+                for (const row of detailData.rows) {
+                  const dateHour = row.dimensionValues[0].value || '';
+                  if (!detailValidHours.has(dateHour)) continue;
+                  const page = queryModule.normalizePage(row.dimensionValues[1].value);
+                  const detail = row.dimensionValues[2].value || '(no detail)';
+                  const count = parseInt(row.metricValues[0].value);
+                  if (!httpErrorDetails[page]) httpErrorDetails[page] = [];
+                  httpErrorDetails[page].push({ detail, count });
+                }
+                // Keep the top 5 per page by count, the same cap the
+                // renderer applies; trimming here bounds the input file.
+                for (const page of Object.keys(httpErrorDetails)) {
+                  httpErrorDetails[page] = httpErrorDetails[page]
+                    .sort((a, b) => b.count - a.count)
+                    .slice(0, 5);
+                }
+              }
+            } catch (err) {
+              core.warning(`Could not fetch ksc_http_error details: ${err.message} — issue bodies fall back to the not-captured line`);
+            }
+
             // Existing trackers for dedup: open plus recently-closed
             // ga4-http-error issues (the same base the ksc_error job uses).
             const [{ data: openIssues }, { data: closedIssues }] = await Promise.all([
@@ -633,6 +724,7 @@ jobs:
                 maxIssues,
                 runUrl,
                 timestamp: new Date().toISOString().replace('T', ' ').split('.')[0] + ' UTC',
+                details: httpErrorDetails,
               },
             }));
             let decision;
@@ -646,7 +738,7 @@ jobs:
               core.setFailed(`ga4-http-error-monitor delegation failed: ${err.message}`);
               return;
             }
-            core.info(`ksc_http_error monitor: ${decision.created} spike(s), ${decision.skippedDuplicates} duplicate(s) skipped`);
+            core.info(`ksc_http_error monitor: ${decision.created} spike(s), ${decision.skippedDuplicates} duplicate(s) skipped, ${decision.skippedByCap} suppressed by the ${maxIssues}-issue/run cap`);
 
             // File the issues the script decided on, verbatim titles/bodies.
             // Copilot auto-assignment stays off for the same reason the
