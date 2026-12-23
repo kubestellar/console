@@ -11,6 +11,7 @@ import { getSettingsWithHash } from '../../../config/routes'
 import { emitError } from '../../../lib/analytics'
 import { LOCAL_AGENT_HTTP_URL } from '../../../lib/constants/network'
 import { FETCH_DEFAULT_TIMEOUT_MS } from '../../../lib/constants/network'
+import { safeGetSessionItem } from '../../../lib/utils/localStorage'
 
 export const ANTHROPIC_KEY_STORAGE = 'kubestellar-anthropic-key'
 
@@ -53,7 +54,7 @@ export function useApiKeyCheck() {
       return true
     }
     // Fallback: check for local API key
-    const key = sessionStorage.getItem(ANTHROPIC_KEY_STORAGE)
+    const key = safeGetSessionItem(ANTHROPIC_KEY_STORAGE)
     return !!key && key.trim().length > 0
   }
 
@@ -62,7 +63,7 @@ export function useApiKeyCheck() {
       return { available: true }
     }
 
-    const key = sessionStorage.getItem(ANTHROPIC_KEY_STORAGE)
+    const key = safeGetSessionItem(ANTHROPIC_KEY_STORAGE)
     if (key && key.trim().length > 0) {
       return { available: true }
     }

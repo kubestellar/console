@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
-import { safeGetItem, safeSetItem, safeRemoveItem, safeGetJSON, safeSetJSON } from '../localStorage'
+import {
+  safeGetItem, safeSetItem, safeRemoveItem, safeGetJSON, safeSetJSON,
+  safeGetSessionItem, safeSetSessionItem, safeRemoveSessionItem,
+} from '../localStorage'
 
 describe('dispatchStorageError (via public API)', () => {
   beforeEach(() => { localStorage.clear() })
@@ -152,5 +155,52 @@ describe('safeSetJSON', () => {
     // Issue 9372: spy directly on the localStorage instance — see note in safeSetItem.
     vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => { throw new DOMException('QuotaExceededError') })
     expect(safeSetJSON('key', { x: 1 })).toBe(false)
+  })
+})
+
+
+describe('sessionStorage arms (#26358)', () => {
+  beforeEach(() => { localStorage.clear(); sessionStorage.clear() })
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('safeGetSessionItem returns the stored session value and null for a missing key', () => {
+    expect(safeGetSessionItem('missing')).toBeNull()
+    sessionStorage.setItem('kc-session-id', 'abc')
+    expect(safeGetSessionItem('kc-session-id')).toBe('abc')
+  })
+
+  it('safeSetSessionItem stores into sessionStorage (not localStorage) and returns true', () => {
+    expect(safeSetSessionItem('kc-session-id', 'abc')).toBe(true)
+    expect(sessionStorage.getItem('kc-session-id')).toBe('abc')
+    expect(localStorage.getItem('kc-session-id')).toBeNull()
+  })
+
+  it('safeRemoveSessionItem removes the session key and returns true', () => {
+    sessionStorage.setItem('kc-session-id', 'abc')
+    expect(safeRemoveSessionItem('kc-session-id')).toBe(true)
+    expect(sessionStorage.getItem('kc-session-id')).toBeNull()
+  })
+
+  it('returns null/false without throwing when sessionStorage access is denied', () => {
+    // Same throwing conditions as localStorage (private mode, quota, disabled).
+    const getter = vi.spyOn(window.sessionStorage, 'getItem').mockImplementation(() => { throw new DOMException('SecurityError') })
+    expect(safeGetSessionItem('kc-session-id')).toBeNull()
+    getter.mockRestore()
+    const setter = vi.spyOn(window.sessionStorage, 'setItem').mockImplementation(() => { throw new DOMException('QuotaExceededError') })
+    expect(safeSetSessionItem('kc-session-id', 'abc')).toBe(false)
+    setter.mockRestore()
+    const remover = vi.spyOn(window.sessionStorage, 'removeItem').mockImplementation(() => { throw new Error('storage error') })
+    expect(safeRemoveSessionItem('kc-session-id')).toBe(false)
+  })
+
+  it('dispatches the storage-error CustomEvent when a session write fails', () => {
+    const handler = vi.fn()
+    window.addEventListener('storage-error', handler)
+    vi.spyOn(window.sessionStorage, 'setItem').mockImplementation(() => { throw new DOMException('QuotaExceededError') })
+    safeSetSessionItem('k', 'v')
+    expect(handler).toHaveBeenCalledTimes(1)
+    const event = handler.mock.calls[0][0] as CustomEvent
+    expect(event.detail.operation).toBe('setItem')
+    window.removeEventListener('storage-error', handler)
   })
 })

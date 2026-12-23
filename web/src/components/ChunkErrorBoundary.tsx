@@ -4,6 +4,7 @@ import i18next from 'i18next'
 import { Button } from './ui/Button'
 import { emitError, emitChunkReloadRecoveryFailed, markErrorReported } from '../lib/analytics'
 import { isChunkLoadError, CHUNK_RELOAD_TS_KEY } from '../lib/chunkErrors'
+import { safeGetSessionItem, safeSetSessionItem, safeRemoveSessionItem } from '../lib/utils/localStorage'
 
 /** Reload throttle interval in milliseconds to prevent infinite reload loops */
 const RELOAD_THROTTLE_MS = 5_000 // 5 seconds — fast enough for back-to-back deploys
@@ -57,15 +58,15 @@ export class ChunkErrorBoundary extends Component<Props, State> {
     })
 
     // Auto-reload once. Use sessionStorage to prevent infinite loops.
-    const lastReload = sessionStorage.getItem(CHUNK_RELOAD_TS_KEY)
+    const lastReload = safeGetSessionItem(CHUNK_RELOAD_TS_KEY)
     const now = Date.now()
     if (!lastReload || now - parseInt(lastReload) > RELOAD_THROTTLE_MS) {
-      sessionStorage.setItem(CHUNK_RELOAD_TS_KEY, String(now))
+      safeSetSessionItem(CHUNK_RELOAD_TS_KEY, String(now))
       window.location.reload()
     } else {
       // Auto-reload already happened within the throttle window but chunks
       // are still stale — recovery failed, user sees manual reload UI
-      sessionStorage.removeItem(CHUNK_RELOAD_TS_KEY)
+      safeRemoveSessionItem(CHUNK_RELOAD_TS_KEY)
       emitChunkReloadRecoveryFailed(error.message)
     }
   }

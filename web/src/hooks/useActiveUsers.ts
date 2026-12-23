@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { getDemoMode, isDemoModeForced } from './useDemoMode'
 import { getStoredAuthToken, getStoredAuthTokenSync } from '../lib/authToken'
 import { createWsStaleDetection, type WsStaleDetectionController } from '../lib/ws/useWsStaleDetection'
+import { safeGetSessionItem, safeSetSessionItem } from '../lib/utils/localStorage'
 
 /**
  * Disconnect the presence WebSocket and stop the heartbeat.
@@ -139,7 +140,7 @@ export function __resetForTest(): void {
 
 // Generate a unique session ID per browser tab (survives page navigation, not tab close)
 function getSessionId(): string {
-  let id = sessionStorage.getItem('kc-session-id')
+  let id = safeGetSessionItem('kc-session-id')
   if (!id) {
     // crypto.randomUUID() requires a secure context (HTTPS / localhost).
     // Fall back to crypto.getRandomValues() for HTTP contexts where randomUUID is unavailable.
@@ -150,7 +151,7 @@ function getSessionId(): string {
       crypto.getRandomValues(arr)
       id = `${Date.now().toString(36)}-${Array.from(arr).map(b => b.toString(36).padStart(2, '0')).join('')}`
     }
-    sessionStorage.setItem('kc-session-id', id)
+    safeSetSessionItem('kc-session-id', id)
   }
   return id
 }

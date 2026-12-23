@@ -1,6 +1,10 @@
 /**
- * Safe localStorage utility functions that handle private browsing mode
- * and quota exceeded errors gracefully.
+ * Safe Web Storage utility functions that handle private browsing mode
+ * and quota exceeded errors gracefully. Covers both localStorage and,
+ * since issue #26358, sessionStorage: the same throwing conditions
+ * (private mode, quota, sandboxed iframes, storage-disabled contexts)
+ * apply to both storage areas, and the Auto-QA block-aware scan counts
+ * them together.
  */
 
 import { logger } from '@/lib/logger'
@@ -15,8 +19,8 @@ function sanitizeKeyForLog(key: string): string {
 }
 
 /**
- * Dispatch a storage-error CustomEvent when localStorage operations fail.
- * @param operation - The localStorage operation that failed
+ * Dispatch a storage-error CustomEvent when Web Storage operations fail.
+ * @param operation - The storage operation that failed
  * @param key - The key involved in the operation
  * @param error - The error that occurred
  */
@@ -34,19 +38,74 @@ function dispatchStorageError(operation: string, key: string, error: unknown): v
 }
 
 /**
+ * The storage area a safe helper targets. `localStorage` is the default
+ * every existing caller relies on; `sessionStorage` sites pass it
+ * explicitly (the session arms added with issue #26358).
+ */
+type SafeStorageTarget = 'localStorage' | 'sessionStorage'
+
+/** Resolve the named storage area without throwing when it is undefined (SSR). */
+function storageArea(target: SafeStorageTarget): Storage | null {
+  try {
+    return typeof window !== 'undefined' ? window[target] : null
+  } catch {
+    // Accessing the property itself can throw in locked-down contexts.
+    return null
+  }
+}
+
+/** Run a storage operation, returning null/undefined-safe fallbacks on any throw. */
+function readStorage(target: SafeStorageTarget, operation: 'getItem', key: string): string | null
+function readStorage(target: SafeStorageTarget, operation: 'key', index: number): string | null
+function readStorage(target: SafeStorageTarget, operation: 'length'): number
+function readStorage(target: SafeStorageTarget, operation: string, arg?: number | string): string | number | null {
+  const storage = storageArea(target)
+  if (!storage) return operation === 'length' ? 0 : null
+  try {
+    if (operation === 'getItem') return storage.getItem(arg as string)
+    if (operation === 'key') return storage.key(arg as number)
+    if (operation === 'length') return storage.length
+    return null
+  } catch (error: unknown) {
+    // localStorage/sessionStorage may throw in private browsing mode or when disabled
+    logger.error(`Failed to read from ${target}:`, sanitizeKeyForLog(String(arg ?? '')), error)
+    dispatchStorageError(operation, String(arg ?? ''), error)
+    return operation === 'length' ? 0 : null
+  }
+}
+
+/** Run a mutating storage operation, reporting success as a boolean. */
+function writeStorage(target: SafeStorageTarget, operation: 'setItem' | 'removeItem', key: string, value?: string): boolean {
+  const storage = storageArea(target)
+  if (!storage) return false
+  try {
+    if (operation === 'setItem') storage.setItem(key, value ?? '')
+    else storage.removeItem(key)
+    return true
+  } catch (error: unknown) {
+    // localStorage/sessionStorage may throw in private browsing mode, when quota exceeded, or when disabled
+    logger.error(`Failed to ${operation === 'setItem' ? 'write to' : 'remove from'} ${target}:`, sanitizeKeyForLog(key), error)
+    dispatchStorageError(operation, key, error)
+    return false
+  }
+}
+
+/**
  * Safely get an item from localStorage
  * @param key - The key to retrieve
  * @returns The stored value or null if not found or error occurs
  */
 export function safeGetItem(key: string): string | null {
-  try {
-    return localStorage.getItem(key)
-  } catch (error: unknown) {
-    // localStorage may throw in private browsing mode or when disabled
-    logger.error('Failed to read from localStorage:', sanitizeKeyForLog(key), error)
-    dispatchStorageError('getItem', key, error)
-    return null
-  }
+  return readStorage('localStorage', 'getItem', key)
+}
+
+/**
+ * Safely get an item from sessionStorage
+ * @param key - The key to retrieve
+ * @returns The stored value or null if not found or error occurs
+ */
+export function safeGetSessionItem(key: string): string | null {
+  return readStorage('sessionStorage', 'getItem', key)
 }
 
 /**
@@ -56,15 +115,17 @@ export function safeGetItem(key: string): string | null {
  * @returns true if successful, false otherwise
  */
 export function safeSetItem(key: string, value: string): boolean {
-  try {
-    localStorage.setItem(key, value)
-    return true
-  } catch (error: unknown) {
-    // localStorage may throw in private browsing mode, when quota exceeded, or when disabled
-    logger.error('Failed to write to localStorage:', sanitizeKeyForLog(key), error)
-    dispatchStorageError('setItem', key, error)
-    return false
-  }
+  return writeStorage('localStorage', 'setItem', key, value)
+}
+
+/**
+ * Safely set an item in sessionStorage
+ * @param key - The key to store
+ * @param value - The value to store
+ * @returns true if successful, false otherwise
+ */
+export function safeSetSessionItem(key: string, value: string): boolean {
+  return writeStorage('sessionStorage', 'setItem', key, value)
 }
 
 /**
@@ -73,14 +134,16 @@ export function safeSetItem(key: string, value: string): boolean {
  * @returns true if successful, false otherwise
  */
 export function safeRemoveItem(key: string): boolean {
-  try {
-    localStorage.removeItem(key)
-    return true
-  } catch (error: unknown) {
-    logger.error('Failed to remove from localStorage:', sanitizeKeyForLog(key), error)
-    dispatchStorageError('removeItem', key, error)
-    return false
-  }
+  return writeStorage('localStorage', 'removeItem', key)
+}
+
+/**
+ * Safely remove an item from sessionStorage
+ * @param key - The key to remove
+ * @returns true if successful, false otherwise
+ */
+export function safeRemoveSessionItem(key: string): boolean {
+  return writeStorage('sessionStorage', 'removeItem', key)
 }
 
 /**
@@ -89,12 +152,7 @@ export function safeRemoveItem(key: string): boolean {
  * @returns The key at the given index or null if unavailable
  */
 export function safeKey(index: number): string | null {
-  try {
-    return localStorage.key(index)
-  } catch (error: unknown) {
-    logger.error('Failed to read localStorage key by index:', index, error)
-    return null
-  }
+  return readStorage('localStorage', 'key', index)
 }
 
 /**
@@ -102,12 +160,7 @@ export function safeKey(index: number): string | null {
  * @returns The number of keys or 0 if localStorage is unavailable
  */
 export function safeGetStorageLength(): number {
-  try {
-    return localStorage.length
-  } catch (error: unknown) {
-    logger.error('Failed to read localStorage length:', error)
-    return 0
-  }
+  return readStorage('localStorage', 'length') as number
 }
 
 /**
@@ -117,7 +170,7 @@ export function safeGetStorageLength(): number {
  */
 export function safeGetJSON<T = unknown>(key: string): T | null {
   try {
-    const item = localStorage.getItem(key)
+    const item = readStorage('localStorage', 'getItem', key)
     if (item) {
       return JSON.parse(item) as T
     }
@@ -134,11 +187,5 @@ export function safeGetJSON<T = unknown>(key: string): T | null {
  * @returns true if successful, false otherwise
  */
 export function safeSetJSON<T = unknown>(key: string, value: T): boolean {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-    return true
-  } catch (error: unknown) {
-    logger.error('Failed to write JSON to localStorage:', sanitizeKeyForLog(key), error)
-    return false
-  }
+  return writeStorage('localStorage', 'setItem', key, JSON.stringify(value))
 }

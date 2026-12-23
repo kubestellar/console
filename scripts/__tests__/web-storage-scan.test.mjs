@@ -162,6 +162,19 @@ test('scanSource does not report safeGet/safeRemove wrapper calls', () => {
   assert.deepEqual(findings, []);
 });
 
+test('scanSource does not report the utils/localStorage wrapper family, including the #26358 session arms', () => {
+  const findings = scanSource([
+    'const v = safeGetItem("k");',
+    'safeSetItem("k", "v");',
+    'safeRemoveItem("k");',
+    'const s = safeGetSessionItem("kc-session-id");',
+    'safeSetSessionItem("kc-session-id", s ?? "x");',
+    'safeRemoveSessionItem("kc-session-id");',
+  ].join('\n'), 'Example.ts');
+
+  assert.deepEqual(findings, []);
+});
+
 test('scanSource does not report safeLocalStorage.ts internals — the wrapper own try/catch is the guard', () => {
   const wrapper = [
     'export function safeGet(key: string): string | null {',

@@ -11,6 +11,7 @@ import './lib/i18n'
 import { registerAllDemoGenerators } from './lib/unified/demo'
 registerAllDemoGenerators()
 import { initializeCache } from './lib/cache/initializeCache'
+import { safeGetSessionItem, safeSetSessionItem } from './lib/utils/localStorage'
 // Import dynamic card/stats persistence loaders
 import { loadDynamicCards, getAllDynamicCards, loadDynamicStats } from './lib/dynamic-cards'
 import { initAnalytics } from './lib/analytics'
@@ -36,10 +37,10 @@ const CHUNK_RELOAD_KEY = 'chunk-reload-ts'
 /** Cooldown between auto-reloads to prevent infinite reload loops on persistent errors */
 const CHUNK_RELOAD_COOLDOWN_MS = 5_000
 window.addEventListener('vite:preloadError', (event) => {
-  const lastReload = sessionStorage.getItem(CHUNK_RELOAD_KEY)
+  const lastReload = safeGetSessionItem(CHUNK_RELOAD_KEY)
   const now = Date.now()
   if (!lastReload || now - parseInt(lastReload) > CHUNK_RELOAD_COOLDOWN_MS) {
-    sessionStorage.setItem(CHUNK_RELOAD_KEY, String(now))
+    safeSetSessionItem(CHUNK_RELOAD_KEY, String(now))
     // Prevent the error from propagating to error boundaries
     event.preventDefault()
     window.location.reload()
@@ -62,10 +63,10 @@ function getLocalBuildId(): string | null {
 
 async function checkForStaleHtml(): Promise<void> {
   // Throttle: at most once per interval
-  const lastCheck = sessionStorage.getItem(STALE_CHECK_KEY)
+  const lastCheck = safeGetSessionItem(STALE_CHECK_KEY)
   const now = Date.now()
   if (lastCheck && now - parseInt(lastCheck) < STALE_CHECK_INTERVAL_MS) return
-  sessionStorage.setItem(STALE_CHECK_KEY, String(now))
+  safeSetSessionItem(STALE_CHECK_KEY, String(now))
 
   const localId = getLocalBuildId()
   if (!localId) return // dev mode or missing meta — skip

@@ -10,7 +10,7 @@ import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
 import { LOCAL_AGENT_HTTP_URL, STORAGE_KEY_OPA_CACHE, STORAGE_KEY_OPA_CACHE_TIME } from '../../lib/constants'
 import { agentFetch } from '../../hooks/mcp/shared'
 import { FETCH_DEFAULT_TIMEOUT_MS } from '../../lib/constants/network'
-import { safeGetItem, safeGetJSON, safeSetItem, safeSetJSON } from '../../lib/utils/localStorage'
+import { safeGetItem, safeGetJSON, safeSetItem, safeSetJSON, safeGetSessionItem, safeSetSessionItem } from '../../lib/utils/localStorage'
 import type { Policy, GatekeeperStatus, OPAClusterItem } from './opa'
 import { useDemoMode } from '../../hooks/useDemoMode'
 import { useModalState } from '../../lib/modals'
@@ -241,7 +241,7 @@ function OPAPoliciesInternal({ config: _config }: OPAPoliciesProps) {
 
     // Check sessionStorage to see if we've already done initial check this session
     const sessionKey = 'opa-initial-check-done'
-    const alreadyCheckedThisSession = sessionStorage.getItem(sessionKey) === 'true'
+    const alreadyCheckedThisSession = safeGetSessionItem(sessionKey) === 'true'
 
     setHasTriggeredInitialCheck(true)
 
@@ -259,7 +259,7 @@ function OPAPoliciesInternal({ config: _config }: OPAPoliciesProps) {
     if (alreadyCheckedThisSession && needsCheck.length < reachableClusters.length) {
       checkClusters(needsCheck)
     } else {
-      sessionStorage.setItem(sessionKey, 'true')
+      safeSetSessionItem(sessionKey, 'true')
       checkClusters(reachableClusters)
     }
   }, [hasTriggeredInitialCheck, reachableClusters, statuses, checkClusters])
