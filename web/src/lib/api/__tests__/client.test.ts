@@ -402,4 +402,74 @@ describe('authFetch', () => {
     const init = fetchMock.mock.calls[0][1] as RequestInit
     expect(init.signal).toBe(ctrl.signal)
   })
+
+  // ── ksc_http_error emission (the authFetch half of #26412) ──────────────
+  // authFetch never reads the Response body (callers stream it themselves),
+  // so the emitted detail carries the normalized request path instead.
+
+  it('emits an http error metric for a non-ok response', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 500 }))
+    await authFetch('/api/x')
+    expect(mockEmitHttpError).toHaveBeenCalledWith('500', 'authFetch /api/x')
+  })
+
+  it('emits the extractRequestPath result, not the raw URL, for a full-URL request', async () => {
+    // authFetch consumers hit the local agent with absolute URLs
+    // (`${LOCAL_AGENT_HTTP_URL}/daemonsets`); the detail must carry the
+    // normalized path extractRequestPath returns, never the raw input.
+    // The wrapper calls the extractor more than once (handle401 check +
+    // emission), so the mock applies for every call in this test.
+    mockExtractRequestPath.mockImplementation(() => '/daemonsets')
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 502 }))
+    await authFetch('http://127.0.0.1:8585/daemonsets?label=x')
+    expect(mockEmitHttpError).toHaveBeenCalledWith('502', 'authFetch /daemonsets')
+  })
+
+  it('does not emit for an ok response', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 200 }))
+    await authFetch('/api/x')
+    expect(mockEmitHttpError).not.toHaveBeenCalled()
+  })
+
+  it('still emits for a 401 (emitHttpError drops auth statuses itself)', async () => {
+    // The wrapper must not pre-filter: the 401/403/auth classification is
+    // emitHttpError's job, so the call passes through and the sink decides.
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 401 }))
+    await authFetch('/api/other')
+    expect(mockEmitHttpError).toHaveBeenCalledWith('401', 'authFetch /api/other')
+  })
+
+  it('emits a network metric when fetch throws a network TypeError', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('failed to fetch xyz'))
+    await expect(authFetch('/api/x')).rejects.toThrow('failed to fetch xyz')
+    expect(mockEmitHttpError).toHaveBeenCalledWith('network', 'authFetch /api/x')
+  })
+
+  it('emits a timeout metric when fetch rejects with an AbortError', async () => {
+    const abort = new Error('abort') as Error & { name: string }
+    abort.name = 'AbortError'
+    fetchMock.mockRejectedValueOnce(abort)
+    await expect(authFetch('/api/x')).rejects.toBe(abort)
+    expect(mockEmitHttpError).toHaveBeenCalledWith('timeout', 'authFetch /api/x')
+  })
+
+  it('emits a timeout metric when AbortSignal.timeout rejects with TimeoutError', async () => {
+    // The wrapper's own default timeout rejects with a TimeoutError
+    // DOMException, not an AbortError — isAbortError alone misses it.
+    const timeout = new DOMException('signal timed out', 'TimeoutError')
+    fetchMock.mockRejectedValueOnce(timeout)
+    await expect(authFetch('/api/x')).rejects.toBe(timeout)
+    expect(mockEmitHttpError).toHaveBeenCalledWith('timeout', 'authFetch /api/x')
+  })
+
+  it('does not consume the response body when emitting (stream callers keep it)', async () => {
+    const response = new Response('stream-body', { status: 500 })
+    fetchMock.mockResolvedValueOnce(response)
+    const returned = await authFetch('/api/x')
+    expect(mockEmitHttpError).toHaveBeenCalledWith('500', 'authFetch /api/x')
+    // The returned Response is the same object and its body is still readable:
+    // authFetch must never call response.text()/json() on behalf of callers.
+    expect(returned).toBe(response)
+    await expect(returned.text()).resolves.toBe('stream-body')
+  })
 })
