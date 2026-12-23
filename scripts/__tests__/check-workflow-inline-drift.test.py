@@ -762,7 +762,12 @@ jobs:
         # third member of the extraction-eligible family the
         # select-tracker dedup (#25598) will eventually take.
         # The count may shrink as pairs are extracted, never silently
-        # grow). The self-pair guard compares the full job-qualified
+        # grow), and 42 to 43 when implement-fix-quota-patrol.yml's
+        # "Open new tracker" step (#26406) joined the same family:
+        # converting its --body to --body-file for the YAML
+        # parseability fix made the step textually a fourth member
+        # of the extraction-eligible gh-issue-create family. The
+        # self-pair guard compares the full job-qualified
         # labels, NOT the run-block identity the skip compares - the
         # review of the first landing found the audit could not see
         # the cross-job suppression because it checked the same labels
@@ -777,7 +782,7 @@ jobs:
             if "drifted inline copy:" in line
         ]
         self.assertGreater(len(warnings), 0)
-        self.assertLessEqual(len(warnings), 42)
+        self.assertLessEqual(len(warnings), 43)
         for line in warnings:
             self.assertNotIn(".lock.yml:", line)
             prefix = "drifted inline copy: "
