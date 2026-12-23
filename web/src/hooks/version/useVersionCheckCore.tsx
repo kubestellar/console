@@ -20,6 +20,7 @@ import {
 } from '../versionUtils'
 import { useVersionCheckPreferences } from './useVersionCheckPreferences'
 import { readBuildCommitHash, readBuildVersion } from './buildInfo'
+import { safeGet } from '../../lib/safeLocalStorage'
 import { useBackendInstallMethod } from './useBackendInstallMethod'
 import { VERSION_CHECK_CACHE_MAX_AGE_MS } from './versionCheckSerializers'
 import {
@@ -328,7 +329,7 @@ export function useVersionCheckCore() {
 
   useEffect(() => {
     if (channel === 'developer' && !agentSupportsAutoUpdate) {
-      const cached = localStorage.getItem(DEV_SHA_CACHE_KEY)
+      const cached = safeGet(DEV_SHA_CACHE_KEY)
       if (cached) {
         setLatestMainSHA(cached)
       }

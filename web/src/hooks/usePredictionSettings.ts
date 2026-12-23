@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { DEFAULT_PREDICTION_SETTINGS, type PredictionSettings } from '../types/predictions'
+import { safeGet, safeSetJSON } from '../lib/safeLocalStorage'
 
 const STORAGE_KEY = 'kubestellar-prediction-settings'
 const SETTINGS_CHANGED_EVENT = 'kubestellar-prediction-settings-changed'
@@ -19,7 +20,7 @@ const subscribers = new Set<(settings: PredictionSettings) => void>()
 
 // Initialize from localStorage
 if (typeof window !== 'undefined') {
-  const stored = localStorage.getItem(STORAGE_KEY)
+  const stored = safeGet(STORAGE_KEY)
   if (stored) {
     try {
       const parsed = safeJsonParse<Partial<PredictionSettings>>(stored, {}, 'prediction settings')
@@ -43,7 +44,7 @@ function updateSharedSettings(updates: Partial<PredictionSettings>) {
 
 // Persist to localStorage
 function persistSettings() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(sharedSettings))
+  safeSetJSON(STORAGE_KEY, sharedSettings)
   window.dispatchEvent(new Event(SETTINGS_CHANGED_EVENT))
   window.dispatchEvent(new CustomEvent('kubestellar-settings-changed'))
 }
@@ -71,7 +72,7 @@ export function usePredictionSettings() {
   // Listen for settings changes from other components/tabs
   useEffect(() => {
     const handleSettingsChange = () => {
-      const stored = localStorage.getItem(STORAGE_KEY)
+      const stored = safeGet(STORAGE_KEY)
       if (stored) {
         try {
           const parsed = safeJsonParse<Partial<PredictionSettings>>(stored, {}, 'prediction settings')

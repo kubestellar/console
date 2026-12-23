@@ -13,20 +13,21 @@ import { FETCH_DEFAULT_TIMEOUT_MS, FETCH_EXTERNAL_TIMEOUT_MS, isLocalAgentSuppre
 import { isNetlifyDeployment } from '../lib/demoMode'
 import { safeRevokeObjectURL } from '../lib/download'
 import { STORAGE_KEY_PENDING_SETTINGS_SYNC } from '../lib/constants/storage'
+import { safeGet, safeRemove, safeSet } from '../lib/safeLocalStorage'
 
 const DEBOUNCE_MS = 1000
 const RETRY_DELAY_MS = 3000
 
 function hasPendingSettingsSync(): boolean {
-  return localStorage.getItem(STORAGE_KEY_PENDING_SETTINGS_SYNC) === 'true'
+  return safeGet(STORAGE_KEY_PENDING_SETTINGS_SYNC) === 'true'
 }
 
 function markPendingSettingsSync(): void {
-  localStorage.setItem(STORAGE_KEY_PENDING_SETTINGS_SYNC, 'true')
+  safeSet(STORAGE_KEY_PENDING_SETTINGS_SYNC, 'true')
 }
 
 function clearPendingSettingsSync(): void {
-  localStorage.removeItem(STORAGE_KEY_PENDING_SETTINGS_SYNC)
+  safeRemove(STORAGE_KEY_PENDING_SETTINGS_SYNC)
 }
 
 export type SyncStatus = 'idle' | 'saving' | 'saved' | 'error' | 'offline'

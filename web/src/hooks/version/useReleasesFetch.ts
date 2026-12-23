@@ -12,6 +12,7 @@ import {
   safeJsonParse,
   saveCache,
 } from '../versionUtils'
+import { safeGet, safeRemove, safeSet } from '../../lib/safeLocalStorage'
 
 export type CheckAttemptResult = {
   success: boolean
@@ -39,15 +40,15 @@ export const GITHUB_MAIN_SHA_TIMEOUT_MS = 5_000
 export const RECENT_COMMITS_LIMIT = 20
 
 function getCachedDevSHA(): string | null {
-  return localStorage.getItem(DEV_SHA_CACHE_KEY)
+  return safeGet(DEV_SHA_CACHE_KEY)
 }
 
 function setGithubRateLimitBackoff(until: number): void {
-  localStorage.setItem(GITHUB_RATE_LIMIT_UNTIL_KEY, String(until))
+  safeSet(GITHUB_RATE_LIMIT_UNTIL_KEY, String(until))
 }
 
 function getGithubRateLimitBackoff(): number | null {
-  const raw = localStorage.getItem(GITHUB_RATE_LIMIT_UNTIL_KEY)
+  const raw = safeGet(GITHUB_RATE_LIMIT_UNTIL_KEY)
   if (!raw) return null
 
   const parsed = parseInt(raw, 10)
@@ -55,7 +56,7 @@ function getGithubRateLimitBackoff(): number | null {
 }
 
 export function clearGithubRateLimitBackoff(): void {
-  localStorage.removeItem(GITHUB_RATE_LIMIT_UNTIL_KEY)
+  safeRemove(GITHUB_RATE_LIMIT_UNTIL_KEY)
 }
 
 export async function fetchReleases(force = false): Promise<ReleasesFetchResult> {

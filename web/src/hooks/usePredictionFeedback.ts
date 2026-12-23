@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import type { PredictionFeedback, StoredFeedback, PredictionType, PredictionStats } from '../types/predictions'
 import { LOCAL_AGENT_HTTP_URL } from '../lib/constants'
 import { agentFetch } from './mcp/shared'
+import { safeGet, safeSetJSON } from '../lib/safeLocalStorage'
 import { FETCH_DEFAULT_TIMEOUT_MS } from '../lib/constants/network'
 import { emitPredictionFeedbackSubmitted } from '../lib/analytics'
 
@@ -26,7 +27,7 @@ const subscribers = new Set<(map: Map<string, StoredFeedback>) => void>()
 
 // Initialize from localStorage
 if (typeof window !== 'undefined') {
-  const stored = localStorage.getItem(STORAGE_KEY)
+  const stored = safeGet(STORAGE_KEY)
   if (stored) {
     try {
       const parsed = safeJsonParse<StoredFeedback[]>(stored, [], 'prediction feedback')
@@ -55,7 +56,7 @@ function persistFeedback() {
     feedbackMap = new Map(entries.map(f => [f.predictionId, f]))
   }
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(entries))
+  safeSetJSON(STORAGE_KEY, entries)
   window.dispatchEvent(new Event(FEEDBACK_CHANGED_EVENT))
 }
 
@@ -81,7 +82,7 @@ export function usePredictionFeedback() {
   // Listen for changes from other components/tabs
   useEffect(() => {
     const handleFeedbackChange = () => {
-      const stored = localStorage.getItem(STORAGE_KEY)
+      const stored = safeGet(STORAGE_KEY)
       if (stored) {
         try {
           const parsed = safeJsonParse<StoredFeedback[]>(stored, [], 'prediction feedback')

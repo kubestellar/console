@@ -722,3 +722,41 @@ describe('usePersistedSettings', () => {
     expect(result.current.syncStatus).toBe('offline')
   })
 })
+
+// ---------------------------------------------------------------------------
+// Storage-denied regression arm (#26389): localStorage throws in private /
+// incognito mode, on quota exceeded, and in sandboxed iframes. The pending-sync
+// marker (mark/clear/has) is best-effort bookkeeping; a denied storage must
+// not crash the hook's load or save paths.
+// ---------------------------------------------------------------------------
+describe('usePersistedSettings under storage denial (#26389)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    mockFetch.mockReset()
+    mockCollectFromLocalStorage.mockReturnValue({ theme: 'dark' })
+    mockRestoreToLocalStorage.mockReset()
+    mockIsLocalStorageEmpty.mockReturnValue(false)
+    mockHasNotificationConfig.mockImplementation((notifications?: { slackWebhookConfigured?: boolean }) => Boolean(notifications && Object.keys(notifications).length > 0))
+    mockIsAuthenticated.mockReturnValue(true)
+    mockIsNetlifyDeployment = false
+    mockIsLocalAgentSuppressed = false
+    localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('loads without throwing when localStorage access is denied', async () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem')
+      .mockImplementation(() => { throw new DOMException('SecurityError') })
+
+    const { result } = renderHook(() => usePersistedSettings())
+
+    // The hook finished its load cycle; a storage denial did not crash it.
+    expect(result.current.loaded).toBe(true)
+
+    getItem.mockRestore()
+  })
+})
