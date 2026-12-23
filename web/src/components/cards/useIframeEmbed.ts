@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { safeSetJSON } from '../../lib/safeLocalStorage'
 
 export interface IframeEmbedConfig {
   url?: string
@@ -161,7 +162,7 @@ export function useIframeEmbed(config: IframeEmbedConfig | undefined, shouldUseD
     setSavedEmbeds(prev => {
       const filtered = (prev || []).filter(e => e.id !== instanceId)
       const updated = [...filtered, newSaved]
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
+      safeSetJSON(STORAGE_KEY, updated)
       return updated
     })
   }
@@ -176,7 +177,7 @@ export function useIframeEmbed(config: IframeEmbedConfig | undefined, shouldUseD
 
     setSavedEmbeds(prev => {
       const filtered = (prev || []).filter(e => e.id !== instanceId)
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered))
+      safeSetJSON(STORAGE_KEY, filtered)
       return filtered
     })
   }

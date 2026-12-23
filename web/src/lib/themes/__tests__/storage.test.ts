@@ -4,7 +4,7 @@
  * Covers getCustomThemes, addCustomTheme, and removeCustomTheme using
  * jsdom localStorage (auto-cleared between tests via beforeEach).
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { getCustomThemes, addCustomTheme, removeCustomTheme } from '../storage'
 import type { Theme } from '../types'
 
@@ -144,5 +144,37 @@ describe('removeCustomTheme', () => {
   it('handles removal when storage is empty', () => {
     expect(() => removeCustomTheme('ghost')).not.toThrow()
     expect(getCustomThemes()).toEqual([])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Storage-denied regression arms (#26390): localStorage throws in private /
+// incognito mode, on quota exceeded, and in sandboxed iframes. Saving a custom
+// theme must not crash on quota — the theme keeps working in-memory for the
+// session (best-effort persistence).
+// ---------------------------------------------------------------------------
+describe('storage.ts under storage denial (#26390)', () => {
+  beforeEach(() => localStorage.clear())
+
+  afterEach(() => vi.restoreAllMocks())
+
+  it('addCustomTheme does not throw when setItem throws', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => { throw new DOMException('QuotaExceededError') })
+
+    expect(() => addCustomTheme(makeTheme('quota-theme'))).not.toThrow()
+
+    setItem.mockRestore()
+  })
+
+  it('removeCustomTheme does not throw when setItem throws', () => {
+    addCustomTheme(makeTheme('existing'))
+
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => { throw new DOMException('QuotaExceededError') })
+
+    expect(() => removeCustomTheme('existing')).not.toThrow()
+
+    setItem.mockRestore()
   })
 })

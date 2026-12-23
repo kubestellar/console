@@ -9,6 +9,7 @@
 import { useState, useEffect } from 'react'
 import { Lightbulb } from 'lucide-react'
 import { emitTipShown } from '../../lib/analytics'
+import { safeSessionGet, safeSessionSet } from '../../lib/safeLocalStorage'
 
 const TIPS: Record<string, string[]> = {
   home: [
@@ -261,13 +262,13 @@ function pickTip(page: string): string {
   const tips = TIPS[page] ?? []
   if (tips.length === 0) return ''
   const key = `ksc_tip_idx_${page}`
-  const stored = sessionStorage.getItem(key)
+  const stored = safeSessionGet(key)
   if (stored !== null) {
     const parsed = parseInt(stored, 10)
     if (!isNaN(parsed)) return tips[parsed % tips.length]
   }
   const idx = Math.floor(Math.random() * tips.length)
-  sessionStorage.setItem(key, String(idx))
+  safeSessionSet(key, String(idx))
   return tips[idx]
 }
 
