@@ -10,6 +10,7 @@ import { DEMO_MISSIONS } from '../mocks/demoMissions'
 import type { Mission } from './useMissionTypes'
 import { INACTIVE_MISSION_STATUSES } from './useMissionTypes'
 import { logger } from '@/lib/logger'
+import { safeRemove } from '../lib/safeLocalStorage'
 
 export const MISSIONS_STORAGE_KEY = 'kc_missions'
 /**
@@ -50,12 +51,12 @@ export function loadMissions(): Mission[] {
         parsed = JSON.parse(stored)
       } catch (parseErr: unknown) {
         logger.error('[Missions] Corrupted localStorage JSON — clearing:', parseErr)
-        localStorage.removeItem(MISSIONS_STORAGE_KEY)
+        safeRemove(MISSIONS_STORAGE_KEY)
         return getDemoMode() ? DEMO_MISSIONS_AS_MISSIONS : []
       }
       if (!Array.isArray(parsed)) {
         logger.warn('[Missions] localStorage value is not an array — clearing')
-        localStorage.removeItem(MISSIONS_STORAGE_KEY)
+        safeRemove(MISSIONS_STORAGE_KEY)
         return getDemoMode() ? DEMO_MISSIONS_AS_MISSIONS : []
       }
       // In demo mode, replace stale demo data with fresh demo missions
@@ -192,7 +193,7 @@ export function saveMissions(missions: Mission[]) {
         } catch {
           // Absolute last resort — clear missions storage
           logger.error('[Missions] localStorage still full after stripping messages, clearing missions')
-          localStorage.removeItem(MISSIONS_STORAGE_KEY)
+          safeRemove(MISSIONS_STORAGE_KEY)
         }
       }
     } else {

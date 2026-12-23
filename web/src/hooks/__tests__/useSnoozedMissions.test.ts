@@ -132,3 +132,39 @@ describe('useSnoozedMissions', () => {
     expect(result.current.isDismissed('nonexistent')).toBe(false)
   })
 })
+
+// ---------------------------------------------------------------------------
+// Storage-denied regression arm (#26388): localStorage throws in private /
+// incognito mode, on quota exceeded, and in sandboxed iframes. Snoozing a
+// mission persists state through saveState(); a denied write must leave the
+// in-session snooze working instead of crashing the hook.
+// ---------------------------------------------------------------------------
+describe('useSnoozedMissions under storage denial (#26388)', () => {
+  beforeEach(() => {
+    vi.useRealTimers()
+    localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('snoozes in memory when localStorage.setItem throws', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => { throw new DOMException('QuotaExceededError') })
+
+    const { result } = await renderSnoozedMissionsHook()
+
+    act(() => {
+      result.current.snoozeMission(MOCK_SUGGESTION)
+    })
+
+    expect(result.current.isSnoozed('mission-1')).toBe(true)
+
+    setItem.mockRestore()
+    // A fresh module load (the "next visit") sees nothing persisted — the
+    // degradation is "snooze does not survive reload", not a crash.
+    const reloaded = await loadHookModule()
+    expect(reloaded.useSnoozedMissions).toBeDefined()
+  })
+})

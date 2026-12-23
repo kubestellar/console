@@ -5,6 +5,7 @@ import { useClusterGroups as useCRClusterGroups, ClusterGroup as CRClusterGroup 
 import { getStoredAuthTokenSync } from '../lib/authToken'
 import { FETCH_DEFAULT_TIMEOUT_MS } from '../lib/constants/network'
 import { useToast } from '../components/ui/Toast'
+import { safeSetJSON } from '../lib/safeLocalStorage'
 
 // ============================================================================
 // Types
@@ -78,7 +79,7 @@ function loadGroups(): ClusterGroup[] {
 }
 
 function saveGroups(groups: ClusterGroup[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(groups))
+  safeSetJSON(STORAGE_KEY, groups)
 }
 
 function authHeaders(): Record<string, string> {

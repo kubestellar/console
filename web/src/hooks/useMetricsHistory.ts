@@ -3,6 +3,7 @@ import type { MetricsSnapshot, TrendDirection } from '../types/predictions'
 import { useClusters, usePodIssues, useGPUNodes } from './useMCP'
 import { getPredictionSettings } from './usePredictionSettings'
 import { MS_PER_DAY, MS_PER_MINUTE } from '../lib/constants/time'
+import { safeGet, safeRemove } from '../lib/safeLocalStorage'
 
 const STORAGE_KEY = 'kubestellar-metrics-history'
 const HISTORY_CHANGED_EVENT = 'kubestellar-metrics-history-changed'
@@ -47,7 +48,7 @@ let consecutiveEmptyGPUCaptures = 0
 
 // Initialize from localStorage
 if (typeof window !== 'undefined') {
-  const stored = localStorage.getItem(STORAGE_KEY)
+  const stored = safeGet(STORAGE_KEY)
   if (stored) {
     try {
       const parsed = JSON.parse(stored)
@@ -101,7 +102,7 @@ function persistSnapshots() {
           for (let i = 0; i < localStorage.length; i++) {
             const key = localStorage.key(i)
             if (key?.startsWith(prefix)) {
-              localStorage.removeItem(key)
+              safeRemove(key)
             }
           }
         })
@@ -243,7 +244,7 @@ function useSnapshotSubscription(): MetricsSnapshot[] {
   // Listen for changes from other components/tabs
   useEffect(() => {
     const handleHistoryChange = () => {
-      const stored = localStorage.getItem(STORAGE_KEY)
+      const stored = safeGet(STORAGE_KEY)
       if (stored) {
         try {
           snapshots = JSON.parse(stored)

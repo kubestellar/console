@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { ROUTES } from '../config/routes'
 import { FOCUS_DELAY_MS } from '../lib/constants/network'
 import { recordDashboardVisit } from '../lib/dashboardVisits'
+import { safeSetJSON } from '../lib/safeLocalStorage'
 
 const LAST_ROUTE_KEY = 'kubestellar-last-route'
 const SCROLL_POSITIONS_KEY = 'kubestellar-scroll-positions'
@@ -105,7 +106,7 @@ export function useLastRoute() {
       // This ensures scrolling to top is "sticky" when Pin is on.
       if (scrollTop <= 0) {
         delete positions[path]
-        localStorage.setItem(SCROLL_POSITIONS_KEY, JSON.stringify(positions))
+        safeSetJSON(SCROLL_POSITIONS_KEY, positions)
         return
       }
 
@@ -166,7 +167,7 @@ export function useLastRoute() {
       }
 
       positions[path] = { position: snapped, cardTitle }
-      localStorage.setItem(SCROLL_POSITIONS_KEY, JSON.stringify(positions))
+      safeSetJSON(SCROLL_POSITIONS_KEY, positions)
     } catch {
       // Ignore localStorage errors
     }

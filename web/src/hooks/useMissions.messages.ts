@@ -22,6 +22,7 @@ import {
   generateMessageId,
 } from './useMissions.helpers'
 import { SELECTED_AGENT_KEY } from './useMissions.state'
+import { safeGet, safeSet } from '../lib/safeLocalStorage'
 import type { MissionProviderState, MissionStateUtils } from './useMissions.state'
 import { stripInteractiveArtifacts } from './useMissionPromptBuilder'
 import type { MissionStatus } from './useMissionTypes'
@@ -46,7 +47,7 @@ export function createMissionMessageHandler(
       state.setAgents(sanitizedAgents)
       state.setDefaultAgent(payload.defaultAgent)
 
-      const persisted = localStorage.getItem(SELECTED_AGENT_KEY)
+      const persisted = safeGet(SELECTED_AGENT_KEY)
       const agents = payload.agents ?? []
       const hasAvailableAgent = agents.some(agent => agent.available)
       const persistedAvailable = !!persisted && persisted !== 'none' && agents.some(agent => agent.name === persisted && agent.available)
@@ -66,10 +67,10 @@ export function createMissionMessageHandler(
 
       state.setSelectedAgent(resolved)
       if (resolved) {
-        localStorage.setItem(SELECTED_AGENT_KEY, resolved)
+        safeSet(SELECTED_AGENT_KEY, resolved)
       }
       if (persistedAvailable && persisted !== payload.selected && state.wsRef.current?.readyState === WebSocket.OPEN) {
-        localStorage.setItem(SELECTED_AGENT_KEY, persisted)
+        safeSet(SELECTED_AGENT_KEY, persisted)
         state.wsRef.current.send(JSON.stringify({
           id: `select-agent-${Date.now()}`,
           type: 'select_agent',
@@ -83,7 +84,7 @@ export function createMissionMessageHandler(
     if (message.type === 'agent_selected') {
       const payload = message.payload as AgentSelectedPayload
       state.setSelectedAgent(payload.agent)
-      localStorage.setItem(SELECTED_AGENT_KEY, payload.agent)
+      safeSet(SELECTED_AGENT_KEY, payload.agent)
       return
     }
 

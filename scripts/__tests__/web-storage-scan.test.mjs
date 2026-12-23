@@ -236,6 +236,21 @@ test('formatFindings caps at max and reports the remainder — the default is 50
   assert.ok(out5.includes('... and 55 more'));
 });
 
+// ── safeStorage: the local callback-style guard in useTour.tsx (#26388) ─────
+// useTour.tsx wraps every storage call in safeStorage(() => ...), its own
+// try/catch-carrying helper. The wrapper pattern did not know that name, so
+// the four guarded tour sites were re-reported as unguarded on every run.
+// Registering the name here is option (b) of #26388's note; the test pins it.
+test('scanSource does not report calls wrapped in the safeStorage callback guard', () => {
+  const findings = scanSource([
+    "const completed = safeStorage(() => localStorage.getItem(STORAGE_KEY_TOUR_COMPLETED))",
+    "safeStorage(() => localStorage.setItem(STORAGE_KEY_TOUR_COMPLETED, 'true'))",
+    "safeStorage(() => localStorage.removeItem(STORAGE_KEY_TOUR_COMPLETED))",
+  ].join('\n'), 'useTour.tsx');
+
+  assert.deepEqual(findings, []);
+});
+
 // ── collectTryBlocks: prose apostrophes in comments ──────────────────────────
 // Regression: an apostrophe inside a line comment ("user's.") used to open a
 // phantom quote state that swallowed the try block's closing brace, so a

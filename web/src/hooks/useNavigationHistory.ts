@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ROUTES } from '../config/routes'
+import { safeSetJSON } from '../lib/safeLocalStorage'
 
 const STORAGE_KEY = 'kubestellar-nav-history'
 const MAX_HISTORY = 100
@@ -28,7 +29,7 @@ export function useNavigationHistory() {
     const newHistory = [location.pathname, ...existingHistory].slice(0, MAX_HISTORY)
 
     // Save back to localStorage
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(newHistory))
+    safeSetJSON(STORAGE_KEY, newHistory)
   }, [location.pathname])
 }
 
