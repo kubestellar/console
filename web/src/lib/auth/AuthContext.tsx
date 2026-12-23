@@ -275,8 +275,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // 401/403 (definitive proof the server session is gone).
       console.error('Failed to fetch user (cache stale or missing), dropping to login:', error)
       clearStoredAuthToken()
-      localStorage.removeItem(AUTH_USER_CACHE_KEY)
-      localStorage.removeItem(AUTH_USER_CACHE_VALIDATED_KEY)
+      safeRemove(AUTH_USER_CACHE_KEY)
+      safeRemove(AUTH_USER_CACHE_VALIDATED_KEY)
       setTokenState(null)
       setUser(null)
     }

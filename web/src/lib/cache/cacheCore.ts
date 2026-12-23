@@ -24,6 +24,7 @@ import {
   workerRpc,
 } from './cacheStorage'
 import { logger } from '../logger'
+import { safeRemove } from '../safeLocalStorage'
 import {
   isDemoMode,
   isEquivalentToInitial,
@@ -407,7 +408,7 @@ export class CacheStore<T> {
     if (workerRpc) {
       workerRpc.setMeta(this.key, { consecutiveFailures: 0 })
     } else {
-      localStorage.removeItem(META_PREFIX + this.key)
+      safeRemove(META_PREFIX + this.key)
     }
     this.initialDataLoaded = false
     this.setState({

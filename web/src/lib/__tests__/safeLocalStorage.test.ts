@@ -15,6 +15,9 @@ import {
   safeRemove,
   safeGetJSON,
   safeSetJSON,
+  safeSessionGet,
+  safeSessionSet,
+  safeSessionRemove,
 } from '../safeLocalStorage'
 
 // ---------------------------------------------------------------------------
@@ -287,5 +290,79 @@ describe('safeSetJSON', () => {
     const original = { clusters: ['us-east', 'eu-west'], count: 2, active: true }
     safeSetJSON('round-trip', original)
     expect(safeGetJSON('round-trip', null)).toEqual(original)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// safeSession* siblings (#26387): the sessionStorage mirror of the localStorage
+// wrappers. sessionStorage throws in the same real-world scenarios (private /
+// incognito mode, sandboxed iframes, strict site-data settings), and these
+// guards keep the session/bootstrap chain (chunk-reload cooldown, presence
+// session id, logout cleanup) from crashing when it is denied.
+// ---------------------------------------------------------------------------
+
+describe('safeSessionGet', () => {
+  beforeEach(() => sessionStorage.clear())
+
+  it('reads a value written to sessionStorage', () => {
+    sessionStorage.setItem('session-key', 'value')
+    expect(safeSessionGet('session-key')).toBe('value')
+  })
+
+  it('returns null for a missing key', () => {
+    expect(safeSessionGet('nope')).toBeNull()
+  })
+
+  it('returns null when sessionStorage.getItem throws', () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem')
+      .mockImplementation(function (this: Storage) {
+        if (this === sessionStorage) throw new DOMException('SecurityError')
+        return null
+      })
+
+    expect(safeSessionGet('session-key')).toBeNull()
+
+    getItem.mockRestore()
+  })
+})
+
+describe('safeSessionSet', () => {
+  beforeEach(() => sessionStorage.clear())
+
+  it('writes a value to sessionStorage', () => {
+    safeSessionSet('session-key', 'value')
+    expect(sessionStorage.getItem('session-key')).toBe('value')
+  })
+
+  it('does not throw when sessionStorage.setItem throws', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (this: Storage) {
+        if (this === sessionStorage) throw new DOMException('QuotaExceededError')
+      })
+
+    expect(() => safeSessionSet('session-key', 'value')).not.toThrow()
+
+    setItem.mockRestore()
+  })
+})
+
+describe('safeSessionRemove', () => {
+  beforeEach(() => sessionStorage.clear())
+
+  it('removes a key from sessionStorage', () => {
+    sessionStorage.setItem('session-key', 'value')
+    safeSessionRemove('session-key')
+    expect(sessionStorage.getItem('session-key')).toBeNull()
+  })
+
+  it('does not throw when sessionStorage.removeItem throws', () => {
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem')
+      .mockImplementation(function (this: Storage) {
+        if (this === sessionStorage) throw new DOMException('SecurityError')
+      })
+
+    expect(() => safeSessionRemove('session-key')).not.toThrow()
+
+    removeItem.mockRestore()
   })
 })

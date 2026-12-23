@@ -9,6 +9,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { MS_PER_MINUTE } from '../constants/time'
+import { safeGet, safeRemove } from '../safeLocalStorage'
 
 // ============================================================================
 // localStorage Hook for Preferences
@@ -304,7 +305,7 @@ function cleanupOldPreferences(): void {
   // Remove oldest half
   const removeCount = Math.ceil(keysToRemove.length / 2)
   for (let i = 0; i < removeCount; i++) {
-    localStorage.removeItem(keysToRemove[i])
+    safeRemove(keysToRemove[i])
   }
 }
 
@@ -330,7 +331,7 @@ export async function getStorageStats(): Promise<{
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i)
     if (key) {
-      const value = localStorage.getItem(key)
+      const value = safeGet(key)
       if (value) {
         localStorageUsed += key.length + value.length
         localStorageCount++
@@ -371,7 +372,7 @@ export async function clearAllStorage(): Promise<void> {
       keysToRemove.push(key)
     }
   }
-  keysToRemove.forEach(key => localStorage.removeItem(key))
+  keysToRemove.forEach(key => safeRemove(key))
 }
 
 // ============================================================================

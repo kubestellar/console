@@ -15,6 +15,7 @@ import type {
 } from '../types/updates'
 import { UPDATE_STORAGE_KEYS } from '../types/updates'
 import { MS_PER_MINUTE } from '../lib/constants/time'
+import { safeGet, safeSetJSON } from '../lib/safeLocalStorage'
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -263,7 +264,7 @@ export function saveCache(data: GitHubRelease[], etag: string | null): void {
     data,
     timestamp: Date.now(),
     etag }
-  localStorage.setItem(UPDATE_STORAGE_KEYS.RELEASES_CACHE, JSON.stringify(cache))
+  safeSetJSON(UPDATE_STORAGE_KEYS.RELEASES_CACHE, cache)
 }
 
 /**
@@ -278,7 +279,7 @@ export function isCacheValid(cache: ReleasesCache): boolean {
  * Defaults to 'developer' for localhost (dev installs), 'stable' otherwise.
  */
 export function loadChannel(): UpdateChannel {
-  const stored = localStorage.getItem(UPDATE_STORAGE_KEYS.CHANNEL)
+  const stored = safeGet(UPDATE_STORAGE_KEYS.CHANNEL)
   if (stored === 'stable' || stored === 'unstable' || stored === 'developer') {
     return stored
   }
@@ -293,7 +294,7 @@ export function loadChannel(): UpdateChannel {
  * Load auto-update enabled preference from localStorage.
  */
 export function loadAutoUpdateEnabled(): boolean {
-  return localStorage.getItem(UPDATE_STORAGE_KEYS.AUTO_UPDATE_ENABLED) === 'true'
+  return safeGet(UPDATE_STORAGE_KEYS.AUTO_UPDATE_ENABLED) === 'true'
 }
 
 /**

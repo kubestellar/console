@@ -3,7 +3,7 @@ import { isAgentUnavailable, reportAgentDataSuccess, reportAgentDataError } from
 import { getDemoMode } from './useDemoMode'
 import { LOCAL_AGENT_HTTP_URL } from '../lib/constants'
 import { QUICK_ABORT_TIMEOUT_MS } from '../lib/constants/network'
-import { safeGet } from '../lib/safeLocalStorage'
+import { safeGet, safeRemove, safeSet, safeSetJSON } from '../lib/safeLocalStorage'
 import type { TokenCategory, TokenUsage, TokenAlertLevel } from './useTokenUsage.types'
 import {
   DEFAULT_SETTINGS,
@@ -301,7 +301,7 @@ export function useTokenUsage() {
   // Listen for settings changes from other components
   useEffect(() => {
     const handleSettingsChange = () => {
-      const settings = localStorage.getItem(SETTINGS_KEY)
+      const settings = safeGet(SETTINGS_KEY)
       if (!settings) {
         return
       }
@@ -344,7 +344,7 @@ export function useTokenUsage() {
         criticalThreshold: settings.criticalThreshold || tokenUsageState.sharedUsage.criticalThreshold || DEFAULT_SETTINGS.criticalThreshold,
         stopThreshold: DEFAULT_SETTINGS.stopThreshold }
       updateSharedUsage(newSettings)
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(newSettings))
+      safeSetJSON(SETTINGS_KEY, newSettings)
       window.dispatchEvent(new Event(SETTINGS_CHANGED_EVENT))
       window.dispatchEvent(new CustomEvent('kubestellar-settings-changed'))
     }
@@ -357,8 +357,8 @@ export function useTokenUsage() {
       byCategory: { ...DEFAULT_BY_CATEGORY } }, true) // Force notify
     // Clear persisted category data
     if (typeof window !== 'undefined') {
-      localStorage.removeItem(CATEGORY_KEY)
-      localStorage.setItem(PERIOD_KEY, tokenUsageState.currentUsagePeriod)
+      safeRemove(CATEGORY_KEY)
+      safeSet(PERIOD_KEY, tokenUsageState.currentUsagePeriod)
     }
   }
 

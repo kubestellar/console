@@ -1,4 +1,5 @@
 import { getDemoMode } from './useDemoMode'
+import { safeRemove, safeSet, safeSetJSON } from '../lib/safeLocalStorage'
 import {
   getUserTokenUsage,
   postTokenDelta,
@@ -133,9 +134,9 @@ export function resetUsagePeriodState(nextPeriod: string, forceNotify = false): 
   }
   tokenUsageState.lastKnownUsage = null
   if (typeof window !== 'undefined') {
-    localStorage.removeItem(CATEGORY_KEY)
-    localStorage.removeItem(LAST_KNOWN_USAGE_KEY)
-    localStorage.setItem(PERIOD_KEY, tokenUsageState.currentUsagePeriod)
+    safeRemove(CATEGORY_KEY)
+    safeRemove(LAST_KNOWN_USAGE_KEY)
+    safeSet(PERIOD_KEY, tokenUsageState.currentUsagePeriod)
   }
   if (flushTimerId !== null) {
     clearTimeout(flushTimerId)
@@ -364,8 +365,8 @@ export function updateSharedUsage(updates: Partial<TokenUsage>, forceNotify = fa
   if (hasChanged) {
     // Persist category data to localStorage
     if (byCategoryChanged && typeof window !== 'undefined' && !getDemoMode()) {
-      localStorage.setItem(CATEGORY_KEY, JSON.stringify(tokenUsageState.sharedUsage.byCategory))
-      localStorage.setItem(PERIOD_KEY, tokenUsageState.currentUsagePeriod)
+      safeSetJSON(CATEGORY_KEY, tokenUsageState.sharedUsage.byCategory)
+      safeSet(PERIOD_KEY, tokenUsageState.currentUsagePeriod)
     }
     notifySubscribers()
   }

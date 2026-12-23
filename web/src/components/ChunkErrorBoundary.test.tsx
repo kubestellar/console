@@ -150,3 +150,56 @@ describe('ChunkErrorBoundary Component', () => {
     expect(screen.getByText('Loading...')).toBeTruthy()
   })
 })
+
+// ---------------------------------------------------------------------------
+// Storage-denied regression arm (#26387): sessionStorage throws in private /
+// incognito mode, on quota exceeded, and in sandboxed iframes. The boundary's
+// cooldown logic must degrade to "no cooldown recorded" instead of throwing
+// inside the React error path — a throw there would replace the reload UI
+// with a blank crash.
+// ---------------------------------------------------------------------------
+describe('ChunkErrorBoundary under storage denial (#26387)', () => {
+  let reloadSpy: ReturnType<typeof vi.fn>
+
+  beforeEach(() => {
+    sessionStorage.clear()
+    reloadSpy = vi.fn()
+    Object.defineProperty(window, 'location', {
+      value: { reload: reloadSpy },
+      writable: true,
+    })
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('still renders the reload UI when sessionStorage access throws', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('SecurityError')
+    })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('QuotaExceededError')
+    })
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new DOMException('SecurityError')
+    })
+
+    const ThrowError = () => {
+      throw new Error('Failed to fetch dynamically imported module')
+    }
+
+    render(
+      <ChunkErrorBoundary>
+        <ThrowError />
+      </ChunkErrorBoundary>
+    )
+
+    expect(screen.getByText('App Updated')).toBeTruthy()
+    expect(screen.getByText('Reload Page')).toBeTruthy()
+    // No cooldown could be recorded, so the auto-reload branch ran.
+    expect(reloadSpy).toHaveBeenCalled()
+  })
+})

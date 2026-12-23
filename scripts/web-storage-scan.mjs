@@ -91,6 +91,22 @@ function collectTryBlocks(source) {
         else if (ch === quote) quote = null;
         continue;
       }
+      // Line comments: an apostrophe in prose ("user's.") must not open a
+      // quote state that swallows the block's closing brace (the walker
+      // mis-read logoutCleanup.ts:56 as unguarded this way). Skip to the
+      // next line instead.
+      if (ch === '/' && source[i + 1] === '/') {
+        const nl = source.indexOf('\n', i);
+        if (nl === -1) break; // comment runs to EOF; block cannot close
+        i = nl; // the loop's i++ moves past the newline
+        continue;
+      }
+      if (ch === '/' && source[i + 1] === '*') {
+        const close = source.indexOf('*/', i);
+        if (close === -1) break; // unterminated block comment
+        i = close + 1; // past the '*/'
+        continue;
+      }
       if (ch === '"' || ch === "'" || ch === '`') {
         quote = ch;
         continue;

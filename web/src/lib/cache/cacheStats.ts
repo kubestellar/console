@@ -1,5 +1,6 @@
 import { META_PREFIX, cacheStorage, clearSessionSnapshots, preloadedMetaMap } from './cacheStorage'
 import { CacheStore, cacheRegistry, getOrCreateCache } from './cacheCore'
+import { safeRemove } from '../safeLocalStorage'
 
 export async function clearAllCaches(): Promise<void> {
   await cacheStorage.clear()
@@ -13,7 +14,7 @@ export async function clearAllCaches(): Promise<void> {
       keysToRemove.push(key)
     }
   }
-  keysToRemove.forEach(key => localStorage.removeItem(key))
+  keysToRemove.forEach(key => safeRemove(key))
   cacheRegistry.clear()
 }
 
