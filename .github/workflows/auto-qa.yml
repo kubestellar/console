@@ -1722,7 +1722,12 @@ jobs:
           fi
 
           # Check that page component files referenced exist
-          PAGES=$(grep -oE '[A-Z][A-Za-z]+\.tsx' ../INVENTORY.md 2>/dev/null | sort -u || true)
+          # #26422: component names carry digits (NightlyE2EStatus.tsx,
+          # Game2048.tsx, ISO27001Audit.tsx); a letter-only class cannot
+          # match them, so grep fell back to the longest letter-only
+          # suffix of the name (EStatus.tsx) and filed phantom
+          # "not found" findings for files that never existed.
+          PAGES=$(grep -oE '[A-Z][A-Za-z0-9]+\.tsx' ../INVENTORY.md 2>/dev/null | sort -u || true)
           PAGE_MISSING=""
           for page in $PAGES; do
             MATCH=$(find src -name "$page" 2>/dev/null | head -1)
