@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { migrateStorageKey, ensureCardInDashboard } from '../migrateStorageKey'
 
 describe('migrateStorageKey', () => {
@@ -128,57 +128,162 @@ describe('ensureCardInDashboard', () => {
 // incognito mode, on quota exceeded, and in sandboxed iframes. Both migration
 // entry points must treat a denied read as "nothing to migrate" (the same
 // no-op as key-absent) instead of crashing the module that calls them.
+//
+// NOTE on the technique: these arms must deny the localStorage the suite
+// actually uses. src/test/setup.ts REPLACES window.localStorage with a
+// plain-object mock whose getItem/setItem/removeItem are own properties, so
+// spying on Storage.prototype never intercepts it (the mock does not inherit
+// from Storage.prototype — unlike the real jsdom sessionStorage). The arms
+// below therefore swap window.localStorage itself for a throwing stand-in
+// (the same approach other suites in this repo use to fake localStorage) and
+// restore the setup.ts mock afterwards.
 // ---------------------------------------------------------------------------
+
+/**
+ * Install `standIn` as window.localStorage. A full (configurable) descriptor
+ * is preferred; if the current own property happens to be non-configurable,
+ * a plain value swap on a writable property is still permitted.
+ */
+function installLocalStorage(standIn: unknown): void {
+  try {
+    Object.defineProperty(window, 'localStorage', { value: standIn, configurable: true })
+  } catch {
+    Object.defineProperty(window, 'localStorage', { value: standIn })
+  }
+}
+
+/**
+ * Replace window.localStorage for the duration of the callback, restoring the
+ * setup.ts mock afterwards. `standIn` is installed on the window, so every
+ * bare `localStorage.x` access in the module under test hits it.
+ */
+function withLocalStorage<T>(standIn: unknown, fn: () => T): T {
+  const real = window.localStorage
+  installLocalStorage(standIn)
+  try {
+    return fn()
+  } finally {
+    installLocalStorage(real)
+  }
+}
+
+/**
+ * A Storage stand-in where EVERY operation throws (fully denied storage).
+ * `readAttempts` counts getItem calls so the arms can prove the read side
+ * really ran against the denied storage.
+ */
+function deniedStorage(): {
+  storage: Record<string, unknown>
+  readAttempts: () => number
+} {
+  let readsDenied = 0
+  const denyRead = (): never => {
+    readsDenied++
+    throw new DOMException('SecurityError')
+  }
+  const denyWrite = (): never => {
+    throw new DOMException('QuotaExceededError')
+  }
+  return {
+    storage: {
+      getItem: denyRead,
+      setItem: denyWrite,
+      removeItem: denyWrite,
+      clear: () => {},
+      key: () => null,
+      get length() { return 0 },
+    },
+    readAttempts: () => readsDenied,
+  }
+}
+
+/**
+ * A Storage stand-in that allows reads (backed by `store`) but denies every
+ * write — the "quota exceeded" / read-only-storage shape. Records how many
+ * write attempts were denied so the arm can prove the write path really ran.
+ */
+function readAllowedWriteDeniedStorage(store: Record<string, string>): {
+  storage: Record<string, unknown>
+  writeAttempts: () => number
+} {
+  let writesDenied = 0
+  const deny = (): never => {
+    writesDenied++
+    throw new DOMException('QuotaExceededError')
+  }
+  return {
+    storage: {
+      getItem: (key: string) => store[key] ?? null,
+      setItem: deny,
+      removeItem: deny,
+      clear: () => {},
+      key: (index: number) => Object.keys(store)[index] ?? null,
+      get length() { return Object.keys(store).length },
+    },
+    writeAttempts: () => writesDenied,
+  }
+}
+
 describe('storage-denied behaviour (#26386)', () => {
   beforeEach(() => { localStorage.clear() })
 
   it('migrateStorageKey does not throw when reads are denied', () => {
-    const getItem = vi.spyOn(Storage.prototype, 'getItem')
-      .mockImplementation(() => { throw new DOMException('SecurityError') })
+    const denial = deniedStorage()
 
-    expect(() => migrateStorageKey('old-key', 'new-key')).not.toThrow()
-    expect(getItem).toHaveBeenCalled()
+    // A denied read must look exactly like "key absent": no crash, no-op.
+    withLocalStorage(denial.storage, () => {
+      expect(() => migrateStorageKey('old-key', 'new-key')).not.toThrow()
+    })
 
-    getItem.mockRestore()
+    // The read side really did run against the denied storage — safeGet
+    // swallowed the SecurityError instead of letting it escape.
+    expect(denial.readAttempts()).toBeGreaterThan(0)
   })
 
   it('ensureCardInDashboard does not throw when reads are denied', () => {
-    const getItem = vi.spyOn(Storage.prototype, 'getItem')
-      .mockImplementation(() => { throw new DOMException('SecurityError') })
+    const denial = deniedStorage()
 
-    expect(() =>
-      ensureCardInDashboard('dash-key', 'new_card', {
-        id: 'test-card-id',
-        card_type: 'new_card',
-        position: { w: 4, h: 2, x: 0, y: 0 },
-      }),
-    ).not.toThrow()
+    withLocalStorage(denial.storage, () => {
+      expect(() =>
+        ensureCardInDashboard('dash-key', 'new_card', {
+          id: 'test-card-id',
+          card_type: 'new_card',
+          position: { w: 4, h: 2, x: 0, y: 0 },
+        }),
+      ).not.toThrow()
+    })
 
-    getItem.mockRestore()
+    expect(denial.readAttempts()).toBeGreaterThan(0)
   })
 
   it('ensureCardInDashboard completes the migration when only writes are denied', () => {
     const layout = [
       { id: '1', card_type: 'existing', position: { w: 4, h: 2, x: 0, y: 0 } },
     ]
-    localStorage.setItem('dash-key', JSON.stringify(layout))
+    // Seed a private backing store: the test's localStorage (the setup.ts
+    // mock) stays out of the picture entirely for this arm.
+    const store: Record<string, string> = {
+      'dash-key': JSON.stringify(layout),
+    }
 
     // Deny every write; the migration decision logic must still run to
     // completion without throwing (best-effort persistence).
-    const setItem = vi.spyOn(Storage.prototype, 'setItem')
-      .mockImplementation(() => { throw new DOMException('QuotaExceededError') })
+    const { storage: deniedWrites, writeAttempts } = readAllowedWriteDeniedStorage(store)
 
-    expect(() =>
-      ensureCardInDashboard('dash-key', 'new_card', {
-        id: 'test-card-id',
-        card_type: 'new_card',
-        position: { w: 4, h: 2, x: 0, y: 0 },
-      }),
-    ).not.toThrow()
+    withLocalStorage(deniedWrites, () => {
+      expect(() =>
+        ensureCardInDashboard('dash-key', 'new_card', {
+          id: 'test-card-id',
+          card_type: 'new_card',
+          position: { w: 4, h: 2, x: 0, y: 0 },
+        }),
+      ).not.toThrow()
+    })
 
-    setItem.mockRestore()
+    // Writes were attempted and denied — the migration really ran.
+    expect(writeAttempts()).toBeGreaterThan(0)
     // The stored layout is unchanged (write was denied), but the read side
     // still ran — the invariant is "no crash", not "no persistence".
-    expect(localStorage.getItem('dash-key')).toBe(JSON.stringify(layout))
+    expect(store['dash-key']).toBe(JSON.stringify(layout))
   })
 })

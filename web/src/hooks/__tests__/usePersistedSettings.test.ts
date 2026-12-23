@@ -728,7 +728,37 @@ describe('usePersistedSettings', () => {
 // incognito mode, on quota exceeded, and in sandboxed iframes. The pending-sync
 // marker (mark/clear/has) is best-effort bookkeeping; a denied storage must
 // not crash the hook's load or save paths.
+//
+// NOTE on the technique: src/test/setup.ts REPLACES window.localStorage with
+// a plain-object mock (own-property methods, no Storage.prototype in its
+// chain), so a Storage.prototype.getItem spy never intercepts it. This arm
+// swaps window.localStorage itself for a throwing stand-in for the duration
+// of the hook's load cycle, restoring the setup.ts mock afterwards.
 // ---------------------------------------------------------------------------
+
+/** A Storage stand-in where EVERY operation throws (fully denied storage). */
+function deniedLocalStorage(): {
+  storage: Record<string, unknown>
+  accessAttempts: () => number
+} {
+  let attempts = 0
+  const deny = (): never => {
+    attempts++
+    throw new DOMException('SecurityError')
+  }
+  return {
+    storage: {
+      getItem: deny,
+      setItem: deny,
+      removeItem: deny,
+      clear: () => {},
+      key: () => null,
+      get length() { return 0 },
+    },
+    accessAttempts: () => attempts,
+  }
+}
+
 describe('usePersistedSettings under storage denial (#26389)', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -749,14 +779,43 @@ describe('usePersistedSettings under storage denial (#26389)', () => {
   })
 
   it('loads without throwing when localStorage access is denied', async () => {
-    const getItem = vi.spyOn(Storage.prototype, 'getItem')
-      .mockImplementation(() => { throw new DOMException('SecurityError') })
+    const denial = deniedLocalStorage()
+    const real = window.localStorage
+    try {
+      Object.defineProperty(window, 'localStorage', {
+        value: denial.storage,
+        configurable: true,
+      })
+    } catch {
+      Object.defineProperty(window, 'localStorage', { value: denial.storage })
+    }
 
-    const { result } = renderHook(() => usePersistedSettings())
+    // A successful agent response drives the load path past the fetch into
+    // the pending-sync bookkeeping, where the denied localStorage is read
+    // (hasPendingSettingsSync) and written (markPendingSettingsSync) — both
+    // through the safe wrappers, so both denials must be swallowed.
+    mockFetch.mockReturnValue(jsonResponse({}))
 
-    // The hook finished its load cycle; a storage denial did not crash it.
-    expect(result.current.loaded).toBe(true)
+    try {
+      // renderHook mounts the hook; its effect fires synchronously inside
+      // act, so an unguarded localStorage access would throw here.
+      const { result } = renderHook(() => usePersistedSettings())
 
-    getItem.mockRestore()
+      // The load is async (agentFetch microtasks) — flush it like every
+      // other load-path test in this file does, so `loaded` is asserted
+      // after the load cycle settles rather than before it starts.
+      await flushMicrotasks()
+      // Assert inside the try, while the denial window is still open, so
+      // the read cannot race the storage restore in finally.
+      expect(result.current.loaded).toBe(true)
+      // The denied storage really was consulted by the load path.
+      expect(denial.accessAttempts()).toBeGreaterThan(0)
+    } finally {
+      Object.defineProperty(window, 'localStorage', {
+        value: real,
+        configurable: true,
+        writable: true,
+      })
+    }
   })
 })

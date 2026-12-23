@@ -18,32 +18,58 @@ vi.mock('../../lib/api', () => ({
 // through fetchResidencyJson) end to end. The OIDCDashboard.test.tsx mock
 // returns canned data; this one delegates, keeping the fetch-mock below as
 // the single source of test data.
-vi.mock('../../lib/cache', () => ({
-  useCache: vi.fn((opts: {
-    key: string
-    initialData: unknown
-    fetcher: () => Promise<unknown>
-  }) => {
-    const state = { data: opts.initialData, error: null as string | null, isLoading: true, isRefreshing: false }
-    const pending = opts.fetcher().then(
-      (data) => { state.data = data; state.isLoading = false },
-      (err: unknown) => { state.error = err instanceof Error ? err.message : 'Failed to load data'; state.isLoading = false },
-    )
-    return {
-      data: state.data,
-      error: state.error,
-      isLoading: state.isLoading,
-      isRefreshing: state.isRefreshing,
-      isFailed: state.error !== null,
-      consecutiveFailures: 0,
-      lastRefresh: null,
-      refetch: () => pending,
-      retryFetch: () => pending,
-      clearAndRefetch: () => pending,
-      isDemoFallback: false,
-    }
-  }),
-}))
+//
+// The stand-in must be a real hook: it holds its state in React useState and
+// settles it from the fetcher promise, so the component re-renders when the
+// data lands (the snapshot-object variant could never trigger a re-render,
+// leaving the card on the loading spinner forever). Same shape as the
+// useMarketplace tests' '@/lib/cache' mock.
+vi.mock('../../lib/cache', async () => {
+  const React = await import('react')
+  return {
+    useCache: vi.fn(<T,>(opts: {
+      key: string
+      initialData: T
+      fetcher: () => Promise<T>
+    }) => {
+      const [state, setState] = React.useState<{
+        data: T
+        isLoading: boolean
+        error: string | null
+      }>({ data: opts.initialData, isLoading: true, error: null })
+
+      const run = React.useCallback(async () => {
+        try {
+          const data = await opts.fetcher()
+          setState({ data, isLoading: false, error: null })
+        } catch (err: unknown) {
+          setState({
+            data: opts.initialData,
+            isLoading: false,
+            error: err instanceof Error ? err.message : 'Failed to load data',
+          })
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [])
+
+      React.useEffect(() => { void run() }, [run])
+
+      return {
+        data: state.data,
+        isLoading: state.isLoading,
+        isRefreshing: false,
+        error: state.error,
+        isFailed: state.error !== null,
+        consecutiveFailures: 0,
+        lastRefresh: null,
+        refetch: run,
+        retryFetch: run,
+        clearAndRefetch: run,
+        isDemoFallback: false,
+      }
+    }),
+  }
+})
 
 /* ─── Mock data ─── */
 
@@ -174,10 +200,15 @@ describe('DataResidency useCache wiring (#26391)', () => {
 
   it('creates one useCache entry per endpoint with distinct keys and the rbac category', async () => {
     mockFetchSuccess()
-    render(<DataResidency />)
-
+    // Import BEFORE render and read the call log synchronously right after
+    // it: awaiting between render and the assertion would let the stand-in's
+    // fetch settlement re-render the card (re-invoking useCache with the same
+    // keys) before the initial wiring is captured.
     const { useCache } = await import('../../lib/cache')
     const calls = vi.mocked(useCache).mock.calls
+
+    render(<DataResidency />)
+
     const keys = calls.map(([opts]) => opts.key)
     expect(keys).toEqual([
       'compliance-residency-summary',
