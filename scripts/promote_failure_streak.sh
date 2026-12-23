@@ -102,11 +102,17 @@ print_header() {
   printf 'The promote-failure streak check found scheduled canary workflows whose trailing run history is a consecutive-failure streak at or past the SLO 7 escalation threshold (a release-channel outage: production keeps serving the last green promote, so nothing user-visible breaks while every daily candidate is discarded). The per-run alert layers each filed or appended to their own tracker per failure; this check reads the streak so the channel being dark for N consecutive days is said out loud instead of reading as one ordinary recurring issue.\n\n'
   printf '| Detail | Value |\n'
   printf '|--------|-------|\n'
-  printf '| **Repository** | `%s` |\n' "$REPOSITORY"
-  printf '| **Detected** | %s |\n' "$now_display"
+  # Every interpolated table cell goes through md_escape_field (the
+  # renderer boundary rule, console#25337): a value carrying a pipe
+  # splits the row into a forged extra column and one carrying link
+  # or HTML syntax plants it on the page a maintainer reads while
+  # triaging. The threshold needs no escaping: the case guard above
+  # has already restricted it to digits.
+  printf '| **Repository** | `%s` |\n' "$(md_escape_field "$REPOSITORY")"
+  printf '| **Detected** | %s |\n' "$(md_escape_field "$now_display")"
   printf '| **SLO 7 threshold** | %s consecutive scheduled runs |\n' "$threshold"
   if [ -n "${PATROL_RUN_URL:-}" ]; then
-    printf '| **Patrol run** | %s |\n' "$PATROL_RUN_URL"
+    printf '| **Patrol run** | %s |\n' "$(md_escape_field "$PATROL_RUN_URL")"
   fi
   printf '\n'
 }

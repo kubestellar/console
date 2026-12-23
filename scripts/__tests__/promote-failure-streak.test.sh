@@ -48,7 +48,10 @@
 #      repository and the SLO 7 threshold, one bullet per escalating
 #      workflow, run list in the bullet.
 #  15. A display name carrying markdown metacharacters is escaped in
-#      the output (the renderer boundary rule, console#25337).
+#      the output, as are the header table cells (REPOSITORY, the
+#      detected timestamp fallback and PATROL_RUN_URL) a pipe- or
+#      markup-carrying value cannot split or forge (the renderer
+#      boundary rule, console#25337).
 #  16. INVERSION (watch-table completeness): every watch-table line
 #      names a real workflow file, and the promote workflow the SLO 7
 #      row measures is on the table.
@@ -438,6 +441,40 @@ else
   fail "hostile name escaping" "line: $(echo "$OUT" | grep 'release channel' | head -1)"
 fi
 rm -rf "$HOSTILE"
+refresh_fixture
+
+# --- 15b. Markdown escaping of the header table cells -----------------------------------
+
+# The header interpolates REPOSITORY, the detected timestamp and
+# PATROL_RUN_URL into a markdown table. A value carrying a pipe must
+# not split the row into a forged extra column, and one carrying
+# link/HTML syntax must not render live (the same renderer boundary
+# rule as the display-name arm above, console#25337 - the review of
+# this PR flagged the raw header interpolations).
+refresh_fixture
+set_runs console-live-promote.yml \
+  '[["failure","schedule",1003],["failure","schedule",1002],["failure","schedule",1001]]'
+OUT="$( cd "$REPO_ROOT" && REPOSITORY='ev|il`[n](evil.example)<b>' GH="$FAKE_GH" FIXTURE="$FIXTURE" NOW="$NOW" \
+  PATROL_RUN_URL='https://x/runs/1|2' bash scripts/promote_failure_streak.sh check 2>&1 )"
+if echo "$OUT" | grep -qF '| **Repository** | `ev\|il&#96;&#91;n&#93;(evil.example)&lt;b&gt;` |' \
+  && echo "$OUT" | grep -qF '| **Patrol run** | https://x/runs/1\|2 |' \
+  && ! echo "$OUT" | grep -qF '`[n]' \
+  && ! echo "$OUT" | grep -qF '| 2 |'; then
+  pass "hostile REPOSITORY and PATROL_RUN_URL header cells render escaped (row cannot split, no live link syntax)"
+else
+  fail "header cell escaping" "line: $(echo "$OUT" | grep -E 'Repository|Patrol run' | head -2 | tr '\n' ' ')"
+fi
+# A timestamp the date command cannot parse (a hostile NOW shape the
+# fallback carries raw) must not plant markup either: the fallback
+# interpolates the unparseable value verbatim.
+OUT="$( cd "$REPO_ROOT" && REPOSITORY="kubestellar/console" GH="$FAKE_GH" FIXTURE="$FIXTURE" \
+  NOW='2026-12-22|<b>`x`' bash scripts/promote_failure_streak.sh check 2>&1 )"
+if echo "$OUT" | grep -qF '| **Detected** | 2026-12-22\|&lt;b&gt;&#96;x&#96; |' \
+  && ! echo "$OUT" | grep -qF '| <b>`x` |'; then
+  pass "an unparseable NOW fallback value renders escaped in the Detected cell"
+else
+  fail "Detected cell escaping" "line: $(echo "$OUT" | grep 'Detected' | head -1)"
+fi
 refresh_fixture
 
 # --- 16. INVERSION: watch-table lines name real workflows --------------------------------
