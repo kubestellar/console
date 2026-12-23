@@ -58,7 +58,18 @@ export function useMissionSidebarState() {
   const [isDirectImporting, setIsDirectImporting] = useState(false)
   const [showSaveResolutionDialog, setShowSaveResolutionDialog] = useState(false)
   const [resolutionPanelView, setResolutionPanelView] = useState<'related' | 'history'>('related')
+  // The id of the resolution the user last applied to the active mission
+  // (#26382). Mission feedback reads it to call recordUsage(); cleared when
+  // the active mission changes so it never leaks across missions.
+  const [appliedResolutionId, setAppliedResolutionId] = useState<string | null>(null)
   const [missionSearchQuery, setMissionSearchQuery] = useState('')
+  // Clear the applied-resolution marker whenever the active mission changes:
+  // a resolution applied to mission A must never credit feedback given on
+  // mission B (#26382).
+  const activeMissionId = activeMission?.id
+  useEffect(() => {
+    setAppliedResolutionId(null)
+  }, [activeMissionId])
   const [showHistoryPanel, setShowHistoryPanel] = useState(() => {
     try {
       return localStorage.getItem(HISTORY_PANEL_KEY) === 'true'
@@ -234,6 +245,8 @@ export function useMissionSidebarState() {
     setShowSaveResolutionDialog,
     resolutionPanelView,
     setResolutionPanelView,
+    appliedResolutionId,
+    setAppliedResolutionId,
     missionSearchQuery,
     setMissionSearchQuery,
     showHistoryPanel,
