@@ -1,1 +1,0 @@
-- Service Imports now refreshes every two minutes. Before, the timer did not start on a visit without cached data, and each cluster list update restarted it. In demo mode the card now shows demo data without calling the backend.

@@ -1,1 +1,0 @@
-- Ensured 30 icon-only controls across the fleet compliance, GPU history, game, GitHub, hardware health, iframe, issue chart, KubeBert, KubeChess, Kubecost, kubectl, Kubedle and KubeMan cards meet the 44x44px minimum touch target (WCAG 2.5.5) by adding `min-h-11 min-w-11` to their own class list.
