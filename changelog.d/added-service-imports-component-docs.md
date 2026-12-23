@@ -1,1 +1,0 @@
-- Documented the Service Imports dashboard card: the config-named `useServiceImports` hook versus the `useServiceImportsCard` hook that renders the card, both on `/api/mcs/imports`, the demo fallback and error state, the controls the config does not drive, and two known limits (live endpoint counts are always 0, and auto-refresh often does not run).

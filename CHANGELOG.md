@@ -39,6 +39,18 @@
 - Documented the HPA Status dashboard card, the Deployments suite's fifth config-driven (UnifiedCard) card: its cached data hook, filters and columns, #6654 demo-pin history, title divergence, and `reference` / `targetRef` field mismatch.
 - Documented the Ingress Status dashboard card, the Services suite's second card and its clean fully config-driven specimen: one `useIngresses` path end-to-end, the #9357 false-positive Demo-badge fix chain (config omission, hook-reported `isDemoFallback`, hook-table `extra` mapping, UnifiedCard's hook-wins rule), the inert `isLive` flag, no height override, the 4 x 3 narrowest Services placement plus the Network co-mount, and the Go-side `Ingress` name collision.
 - Documented the Service Status dashboard card, the Services suite's lead card: its hybrid config-plus-bespoke wiring, two hooks sharing one cache key (`useServices` vs `useCachedServices`), honored `isLive` flag, centralized derived health (`deriveServiceHealth`), hard-TTL cache freshness clock and `#6184` idle-commit perf budget story, and config-vs-rendered divergences.
+- Documented the Alert Rules dashboard card, the Alerts suite's configuration surface: the two-implementations `useAlertRules` hook trap (contexts hook vs the no-provider fallback vs the unified demo stub), the config-plus-bespoke wiring class with its dead `state`/`alertsCount` columns, the preset seeding and backfill quirk that resurrects deleted presets, the 6-vs-11-vs-13 condition-type divergence across editor/engine/display, the two-click delete pattern, the orphaned security-registry fragment, and the `noMatchingRules` locale gap.
+- Documented the Event Summary dashboard card (the Alerts suite's first documented card and the event family's last undocumented one): the ghost `useEventSummary` hook the config names versus the `useCachedEvents` hook that renders the card, the dead stats-grid config and its orphaned demo entry, the count-weighted summary math with top-5 reasons and clusters, the localStorage-persisted card-local cluster filter, the prefetch key mismatch (`events:all:all:20` warmed, `events:all:all:100` read), and the i18n block's untranslated state across all nine locales.
+- Added the SLO 7 streak-escalation reader (`scripts/promote_failure_streak.sh`): a consecutive-conclusion counter over the console-live canaries' Actions run history, run daily by the scheduled-workflow liveness patrol, that escalates into its own deduplicated issue ("Console live promote failure streak (SLO 7)") when the trailing streak of non-success scheduled runs crosses the 3-day threshold the SLO 7 objective names. Manual (workflow_dispatch) retries never count in either direction, so a hand retry mid-streak neither resets it nor manufactures one. Closes the gap the Dec 18-22 outage proved: 5 consecutive failed promotes read as one ordinary recurring tracker while the release channel was dark 5 days (#26350).
+- Documented the Service Exports dashboard card, the Services suite's fourth card and its MCS specimen: the dual same-named-hook trap (the rendering `useServiceExports` on `/api/service-exports` vs the registry's `useMCS` hook on `/api/mcs/exports`), the config-plus-bespoke wiring class (no `makeUnifiedEntry`, with the superseded cluster-registry split as the citation trap), the two-tier REST-to-demo provider chain, the static-demo-set + dynamic-flag Demo-badge interplay, the stats-tile divergence (filtered total vs unfiltered Ready/Pending), the worst-first status sort default, the pageSize 10 vs defaultLimit 5 divergence, the dead `emptyState` on the live-empty path, and the cluster-hash-derived demo set.
+- Documented the Service Imports dashboard card: the config-named `useServiceImports` hook versus the `useServiceImportsCard` hook that renders the card, both on `/api/mcs/imports`, the demo fallback and error state, the controls the config does not drive, and two known limits (live endpoint counts are always 0, and auto-refresh often does not run).
+- Documented the Service Topology dashboard card (the Services suite's sixth card): the phantom `useServiceTopology` hook the config names versus the `useTopology` hook that renders the card, the deliberate unified-migration exclusion, the badge-set gap that hides the Live badge despite `isLive: true`, the hand-laid SVG graph with zoom controls and keyboard navigation, the four-source partial-failure backend contract, and the demo-data stats discrepancy.
+- Added SLO 7 (Console Live Promote success) to `docs/SLO.md`: the daily
+  promote of the `main` candidate to the public console-live environment,
+  its current known-red state (5 consecutive scheduled failures since
+  2026-12-18 on the owner-only deployer RBAC grant, tracked on #26342),
+  and alerting guidance for the per-run tracker plus the streak-escalation
+  reading no automation performs today.
 
 ### Changed
 - Recorded Stellar as GA (2026-12-16 owner decision): the ROADMAP's Stellar GA decision line now carries the recorded outcome with all four gate criteria met, including the green criterion-1 deployed-environment evidence run.
@@ -50,6 +62,12 @@
 - The startup-failure patrol's event-caller watch table now counts seven workflows instead of five: `greetings.yml` and `ai-fix.yml` joined the class because their `issues`-event startup failures were invisible to every detector (the burst projection covers their `pull_request_target` runs only). A dual-trigger workflow is excluded only when `pull_request_target` is its sole event trigger.
 - Record the locale gate's authenticity split beside its coverage figure (issue #26145): ROADMAP.md's i18n line and exit-checklist box and CONTRIBUTING.md's Translations section now state that 5059-5179 of each non-English locale's 5260 present keys are byte-identical to English (placeholders the February 2026 Crowdin sync seeded), leaving 81-201 real translations per locale, so "55.2% present" cannot be read as translated coverage. `scripts/check-locale-coverage.mjs` gained a `--json` mode emitting the per-locale split (present, missing, extra, identical, translated) for doc refreshes and collectors, and CONTRIBUTING now names the open channel decision (revive Crowdin vs direct-PR translations) with what each option requires instead of pointing at a tracker that did not exist.
 - Closed out the January 2026 filtering and data-consistency plan (docs/plans/planjan21.md): five of its seven items verified shipped in the close-out section (status/severity filters, live-mode time-series, card search, acknowledged-alerts separation, demo-mode gating), and the two partial remainders (the ClusterMetrics simulated-data indicator, local cluster filter memory, and pagination reset on global filter change) re-scoped to their own tracker instead of staying open lines in a plan whose 57-card inventory now describes a 361-card registry.
+- Sharpened SLO 7's alerting guidance in `docs/SLO.md`: the streak-reading
+  gap now cites the Dec 18-22 outage as its proof (5 consecutive failed
+  promotes read as one recurring tracker, never crossing the 3-day
+  escalation threshold the objective names) and points at the scoped
+  streak-check tracker (#26350) so the rule's unimplemented state is
+  recorded where an operator reads it.
 
 ### Fixed
 - Fixed the card-type-keys drift-guard test reading `cardTypeKeys.ts` one directory too high (deterministic ENOENT in the Coverage Suite).
@@ -156,6 +174,58 @@
 - Fixed the weekly PR Triage SLA Report posting "PRs merged in window: 0" while 290 PRs merged that week (issue #26290): the report job's `permissions:` block named only `issues: write`, and a job-level permissions block replaces the workflow-level `read-all`, so the job's `GITHUB_TOKEN` had no pull-requests scope — the search API silently filters `is:pr` queries to the PRs the token can see, returning zero items with no error. Both 2026-12 weekly reports carried the wrong merged count on a green run. The job now carries `pull-requests: read`, and a new regression case in the scheduled-workflow-liveness suite pins the scope.
 - ROADMAP.md adoption-metrics lines record the first green-through-publish GA4 refresh (2026-12-21, PR #26284): cadence proven, 37 fields measured, 36 `_TBD_` rows remain with each remainder's blocker named (GA4 custom-dimension registration, collector zero-vs-placeholder fix, owner-access sources).
 - The GA4 UX funnel line now states what the first refresh measured (stages 1 and 3) and the two measurement gaps holding stages 2 and 4.
+- The live canary failure classifier no longer mis-files a live-site 5xx
+  outage as an auth regression: when an authenticated canary poll (the
+  signed-cookie `/api/me` validation) expects 200 and the live site answers
+  503, the failure-issue workflow now classifies it as `live-site-unavailable`
+  with its own tracker instead of reopening the auth-boundary tracker, and the
+  tracker says the diagnosis needs console-live cluster access (issues #26330,
+  #26343). A 401 on the same poll still classifies as auth-boundary, and
+  route-selective 503 evidence from the promote workflow keeps its existing
+  rate-limit/network buckets.
+- Control Plane Health, Etcd Status, Network Policy Coverage, Predictive Health
+  and Quota Heatmap now read every pod. They used only the 100 pods (500 for the
+  heatmap) with the most restarts across all clusters, so on larger fleets healthy
+  system pods were missing and counts were too low.
+- The time-range selector on the GPU Usage Trend card now changes the period the
+  chart shows, and choosing a short range no longer deletes older history.
+- The live canary now asserts the services data path end to end: the
+  `/services` page's "total services" stat carries the `services-total`
+  groundtruth hook, the canary's core-routes list gained a `/services` entry
+  (groundtruth + API-facts halves), and the groundtruth collector lists core
+  services across reachable contexts (issue #26316). The groundtruth reader's
+  ClusterRole (`deploy/testing/visual-login-groundtruth-reader.yaml`) gains the
+  matching read-only `services` rule - without it `/api/mcp/services` reported
+  `services: 0` for every CI cluster (each carries at least `default/kubernetes`)
+  because the all-clusters aggregation logs and drops per-cluster RBAC errors,
+  and the live promote pre-flight now probes `core/services` too, since that
+  denial shape reads as a zero count rather than a 503.
+- The console-live promote runbook now teaches the triage for a canary
+  failure tracker the pre-fix classifier already reopened with a misfiled
+  503 recurrence (the #20594 shape): verify the class no longer routes
+  there by replaying the run's log shape through the merged classifier,
+  check the surrounding scheduled slots for the outage window's true
+  extent, then close the tracker as resolved or retitle it to its live
+  substance - closing does not disarm the recurrence path, and the misfiled
+  comment trail stays as the outage evidence. The drift suite's section 17
+  pins the teaching (follows issues #26343, #26345).
+- The time-range selector on the Pod Health Trend card now selects a period of
+  time instead of a number of points, and the card keeps up to 24 hours of
+  changes instead of the last 20.
+- Service Imports now refreshes every two minutes. Before, the timer did not start on a visit without cached data, and each cluster list update restarted it. In demo mode the card now shows demo data without calling the backend.
+- Ensured 30 icon-only controls across the fleet compliance, GPU history, game, GitHub, hardware health, iframe, issue chart, KubeBert, KubeChess, Kubecost, kubectl, Kubedle and KubeMan cards meet the 44x44px minimum touch target (WCAG 2.5.5) by adding `min-h-11 min-w-11` to their own class list.
+- Icon-only controls across the dashboard components (dismiss, undo/redo, reset,
+  card preview navigation, drag handles, card-factory icon picker, floating
+  action buttons) now meet the 44px minimum touch target for mobile
+  accessibility (WCAG 2.5.5).
+- Added the standard manual-refresh control (RefreshButton) to the Weather card header, wired to the card's useCache refetch with its failure state, so the weather suite carries the same refresh affordance the other data-fetching cards have.
+- Guarded the remaining unguarded Web Storage calls in the cache and dashboard persistence layer (cache stats/clear sweeps, dashboard card visibility and sync writes, dashboard key migrations, card cluster-filter persistence): a denied localStorage (private/incognito mode, quota exceeded, sandboxed iframe) no longer crashes cache clearing, dashboard layout sync, or the dashboard-key migration path (#26386).
+- Guarded the remaining unguarded Web Storage calls on the session/bootstrap chain (chunk-reload cooldown in the error boundary and preload handler, stale-HTML check throttle, presence session id, logout cleanup, session-expiry and session-restore cache removes, demo-mode persistence): a denied storage (private/incognito mode, quota exceeded, sandboxed iframe) no longer crashes app start, logout, or the chunk-error recovery path. Adds a safeSession* wrapper family to safeLocalStorage for the sessionStorage sites.
+- Guarded the remaining unguarded Web Storage calls in the token-usage, prediction and version hooks (usage period/category persistence and reset, settings-change reads, prediction feedback and settings persistence, pending-settings-sync marker, releases cache, channel and auto-update preference loaders, dev-SHA cache and GitHub rate-limit backoff): a denied localStorage (private/incognito mode, quota exceeded, sandboxed iframe) no longer crashes those paths, and the version loaders keep returning their documented defaults.
+- ROADMAP.md blocker lines refreshed to the 2026-12-22 state: the two funnel measurement gaps named by the first green refresh are recorded as fixed in code (collector zero-vs-placeholder #26304, stage-2 hostname-filter widening #26317), with the Monday 2026-12-28 refresh named as the first run that can fill stages 2 and 4; the i18n line and the v0.4 exit-checklist Locale box now cite the live translation-channel tracker #26314 instead of the closed #26145.
+
+### Security
+- Corrected the wcmatch dependabot ignore's drop condition and the matching drift-suite pin: dependabot alert #97 (`GHSA-5fhc-4v76-7q52`, the GLOBSTAR remaining case of the first advisory) fixes only in wcmatch 13.0.0, so the ignore, the failure message, and the revisit procedure now record 13.0.0+ instead of the first advisory's 11.2 - preventing a future ignore drop that would clear alert #96 while reopening the weekly unresolvable-PR cycle under alert #97 (issue #26356).
 
 ## [v0.4.3] - 2026-12-20
 
