@@ -3,6 +3,7 @@ import type { RefObject } from 'react'
 import { useGlobalFilters } from '../../hooks/useGlobalFilters'
 import { useClusters } from '../../hooks/mcp/clusters'
 import { LOCAL_FILTER_STORAGE_PREFIX, SINGLE_SELECT_STORAGE_PREFIX } from './cardFilters'
+import { safeRemove, safeSetJSON } from '../safeLocalStorage'
 import type { ClusterWithHealth } from './cardFilters'
 
 // ============================================================================
@@ -248,9 +249,9 @@ export function useChartFilters(
     setLocalClusterFilterState(clusters)
     if (storageKey) {
       if (clusters.length === 0) {
-        localStorage.removeItem(`${LOCAL_FILTER_STORAGE_PREFIX}${storageKey}`)
+        safeRemove(`${LOCAL_FILTER_STORAGE_PREFIX}${storageKey}`)
       } else {
-        localStorage.setItem(`${LOCAL_FILTER_STORAGE_PREFIX}${storageKey}`, JSON.stringify(clusters))
+        safeSetJSON(`${LOCAL_FILTER_STORAGE_PREFIX}${storageKey}`, clusters)
       }
     }
   }, [storageKey])

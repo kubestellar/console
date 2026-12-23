@@ -1,6 +1,7 @@
 import { STORAGE_KEY_KUBECTL_HISTORY } from '../constants'
 import { CacheWorkerRpc, type WorkerCacheEntry, type WorkerCacheMeta } from './cacheWorkerRpc'
 import { logOpfsFallback } from './opfsFallback'
+import { safeRemove } from '../safeLocalStorage'
 
 /** Cache version - increment when cache structure changes to invalidate old caches */
 export const CACHE_VERSION = 4
@@ -431,11 +432,11 @@ export async function migrateFromLocalStorage(): Promise<void> {
       }
       localStorage.removeItem(fullKey)
     } catch {
-      localStorage.removeItem(fullKey)
+      safeRemove(fullKey)
     }
   }
 
-  localStorage.removeItem(STORAGE_KEY_KUBECTL_HISTORY)
+  safeRemove(STORAGE_KEY_KUBECTL_HISTORY)
 }
 
 export async function migrateIDBToSQLite(): Promise<void> {
@@ -516,6 +517,6 @@ async function migrateLocalStorageMetaToSQLite(): Promise<void> {
 
   if (metaEntries.length > 0) {
     await workerRpc.migrate({ cacheEntries: [], metaEntries })
-    keysToRemove.forEach(key => localStorage.removeItem(key))
+    keysToRemove.forEach(key => safeRemove(key))
   }
 }

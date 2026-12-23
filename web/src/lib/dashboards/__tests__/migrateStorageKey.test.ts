@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { migrateStorageKey, ensureCardInDashboard } from '../migrateStorageKey'
 
 describe('migrateStorageKey', () => {
@@ -120,5 +120,65 @@ describe('ensureCardInDashboard', () => {
 
     const result = JSON.parse(localStorage.getItem('dash-key')!)
     expect(result[0].card_type).toBe('new_card')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Storage-denied regression arms (#26386): localStorage throws in private /
+// incognito mode, on quota exceeded, and in sandboxed iframes. Both migration
+// entry points must treat a denied read as "nothing to migrate" (the same
+// no-op as key-absent) instead of crashing the module that calls them.
+// ---------------------------------------------------------------------------
+describe('storage-denied behaviour (#26386)', () => {
+  beforeEach(() => { localStorage.clear() })
+
+  it('migrateStorageKey does not throw when reads are denied', () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem')
+      .mockImplementation(() => { throw new DOMException('SecurityError') })
+
+    expect(() => migrateStorageKey('old-key', 'new-key')).not.toThrow()
+    expect(getItem).toHaveBeenCalled()
+
+    getItem.mockRestore()
+  })
+
+  it('ensureCardInDashboard does not throw when reads are denied', () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem')
+      .mockImplementation(() => { throw new DOMException('SecurityError') })
+
+    expect(() =>
+      ensureCardInDashboard('dash-key', 'new_card', {
+        id: 'test-card-id',
+        card_type: 'new_card',
+        position: { w: 4, h: 2, x: 0, y: 0 },
+      }),
+    ).not.toThrow()
+
+    getItem.mockRestore()
+  })
+
+  it('ensureCardInDashboard completes the migration when only writes are denied', () => {
+    const layout = [
+      { id: '1', card_type: 'existing', position: { w: 4, h: 2, x: 0, y: 0 } },
+    ]
+    localStorage.setItem('dash-key', JSON.stringify(layout))
+
+    // Deny every write; the migration decision logic must still run to
+    // completion without throwing (best-effort persistence).
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => { throw new DOMException('QuotaExceededError') })
+
+    expect(() =>
+      ensureCardInDashboard('dash-key', 'new_card', {
+        id: 'test-card-id',
+        card_type: 'new_card',
+        position: { w: 4, h: 2, x: 0, y: 0 },
+      }),
+    ).not.toThrow()
+
+    setItem.mockRestore()
+    // The stored layout is unchanged (write was denied), but the read side
+    // still ran — the invariant is "no crash", not "no persistence".
+    expect(localStorage.getItem('dash-key')).toBe(JSON.stringify(layout))
   })
 })
