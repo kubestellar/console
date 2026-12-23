@@ -174,17 +174,34 @@ jobs:
           gh label create "workflow-failure" --repo "$REPOSITORY" \
             --description "Automated: a workflow-failure class the alert gates cannot see" \
             --color "d93f0b" 2>/dev/null || true
+          # The tracker body is written to a file first: the YAML literal
+          # block this step runs in ends at the first line indented less
+          # than the block's own indentation, so a multi-line --body
+          # argument written "flat" (its continuation lines at column 0)
+          # terminates the run: block mid-argument and makes the whole
+          # workflow file unparseable - every patrol run since the file
+          # landed died at "This run likely failed because of a workflow
+          # file issue" with zero jobs started (the failure that
+          # motivated issue #26402's Coverage Suite report). --body-file
+          # keeps the text inside a shell heredoc where indentation only
+          # needs to be consistent, and keeps the YAML a single valid
+          # document.
+          BODY_FILE="$RUNNER_TEMP/quota-429-burst-tracker.md"
+          sed 's/^          //' > "$BODY_FILE" <<PATROL_BODY
+          ## implement-fix Copilot quota-429 burst
+
+          The scheduled quota-429 patrol found **${RUN_COUNT} failed implement-fix run(s)** in the last 2 hours whose agent job log carries the literal \`429 quota exceeded\` signature (runs: ${MATCHED}; signature-unverified: ${UNVERIFIED}).
+
+          This is the buried-signal class [docs/runbooks/implement-fix-quota-429.md](../../docs/runbooks/implement-fix-quota-429.md) documents: the workflow triggers on \`issues: [labeled]\`, so a maintainer's one-pass triage queues one run per label event, and an engine-quota 429 kills every run's agent job after four ~2s attempts - invisible to the catch-all (its gate admits only schedule/dispatch events), to the harness's own classifiers (the 429 surfaces on stderr, not through the API-error shape they key on), and to the AIC guardrail (a rejected request bills nothing). The only other automated record is the generic \`detector_execution_failure\` comments on the [aw] Detection Runs tracker (#24835).
+
+          **Triage:** follow the runbook's Triage section - confirm whether the window is still live, re-run the assignment for any issue whose fix was silently dropped (an issue still carrying \`ai-fix-requested\` + \`triage/accepted\` with no \`ai-processing\` marker), and do not widen the workflow's AIC threshold (it measures a different quota).
+
+          Patrol run: ${PATROL_RUN_URL}.
+          PATROL_BODY
+
           gh issue create \
             --repo "$REPOSITORY" \
             --title "implement-fix Copilot quota-429 burst" \
             --label "workflow-failure,ci,kind/bug" \
-            --body "## implement-fix Copilot quota-429 burst
-
-The scheduled quota-429 patrol found **${RUN_COUNT} failed implement-fix run(s)** in the last 2 hours whose agent job log carries the literal \`429 quota exceeded\` signature (runs: ${MATCHED}; signature-unverified: ${UNVERIFIED}).
-
-This is the buried-signal class [docs/runbooks/implement-fix-quota-429.md](../../docs/runbooks/implement-fix-quota-429.md) documents: the workflow triggers on \`issues: [labeled]\`, so a maintainer's one-pass triage queues one run per label event, and an engine-quota 429 kills every run's agent job after four ~2s attempts - invisible to the catch-all (its gate admits only schedule/dispatch events), to the harness's own classifiers (the 429 surfaces on stderr, not through the API-error shape they key on), and to the AIC guardrail (a rejected request bills nothing). The only other automated record is the generic \`detector_execution_failure\` comments on the [aw] Detection Runs tracker (#24835).
-
-**Triage:** follow the runbook's Triage section - confirm whether the window is still live, re-run the assignment for any issue whose fix was silently dropped (an issue still carrying \`ai-fix-requested\` + \`triage/accepted\` with no \`ai-processing\` marker), and do not widen the workflow's AIC threshold (it measures a different quota).
-
-Patrol run: ${PATROL_RUN_URL}."
+            --body-file "$BODY_FILE"
           exit 1
