@@ -79,6 +79,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/ServiceImports.md](components/ServiceImports.md) | Component reference for the Service Imports (Services suite, MCS import card) dashboard card. |
 | [components/ServiceStatus.md](components/ServiceStatus.md) | Component reference for the Service Status (Services suite, lead card) dashboard card, hybrid config-plus-bespoke with centralized derived health and hard-TTL freshness. |
 | [components/ServiceTopology.md](components/ServiceTopology.md) | Component reference for the Service Topology (Services suite, SVG graph card) dashboard card. |
+| [components/StorageOverview.md](components/StorageOverview.md) | Component reference for the Storage Overview (Storage suite, lead card) dashboard card, hybrid config-plus-bespoke with a phantom `useStorageOverview` hook and a data-gated capacity tile. |
 | [components/TEMPLATE.md](components/TEMPLATE.md) | Template for writing new component documentation pages. |
 | [components/ThroughputComparison.md](components/ThroughputComparison.md) | Component reference for the Throughput Comparison (llm-d Benchmarks) dashboard card. |
 | [components/TopPods.md](components/TopPods.md) | Component reference for the Top Pods (Nodes suite) dashboard card. |
