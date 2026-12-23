@@ -150,6 +150,19 @@ EXEMPTIONS = {
         "whole context and the stall signal is the PR age, not this "
         "read (console#26170); a second page cannot change it",
     ),
+    # promote_failure_streak.sh walks the newest-first run history
+    # counting consecutive scheduled failures; per_page is the
+    # threshold (3) plus 20 headroom for interleaved manual runs the
+    # walk skips without ending the streak, so a second page cannot
+    # change the verdict (the streak stops at the first success).
+    (
+        "scripts/promote_failure_streak.sh",
+        "actions/workflows",
+        "streak-window probe: per_page is the SLO 7 threshold plus 20 "
+        "headroom for skipped manual runs, and the walk stops at the "
+        "first success (console#26350); a second page cannot change "
+        "the verdict",
+    ),
     # bonus-points.mts lists the bonus-label issues created by the one
     # authorized issuer; the label is curator-controlled and currently
     # holds 2 issues, so the 100-per-page read is bounded by policy.
