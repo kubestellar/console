@@ -12,6 +12,7 @@ import { AuthRefreshResponseSchema, UserSchema } from '../schemas'
 import { validateResponse } from '../schemas/validate'
 import type { User } from './types'
 import { AUTH_USER_CACHE_VALIDATED_KEY, cacheUser } from './tokenHelpers'
+import { safeRemove } from '../safeLocalStorage'
 
 /**
  * Attempt to restore a session from the HttpOnly kc_auth cookie.
@@ -99,7 +100,7 @@ export async function restoreCookieSession(
     // the server session has expired. Clear the session hint so future
     // page loads don't keep hitting /auth/refresh in a loop.
     if (refreshResponse.status === HTTP_UNAUTHORIZED || refreshResponse.status === HTTP_FORBIDDEN) {
-      localStorage.removeItem(STORAGE_KEY_HAS_SESSION)
+      safeRemove(STORAGE_KEY_HAS_SESSION)
     }
   } catch {
     // Refresh failed (network error / timeout) — fall through to show

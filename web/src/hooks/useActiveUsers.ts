@@ -29,6 +29,7 @@ const STALE_PRESENCE_TIMEOUT_MS = 45_000
 
 import { MAX_WS_RECONNECT_ATTEMPTS, getWsBackoffDelay, areOptionalPollersSuppressed } from '../lib/constants/network'
 import { getWsAuthParams } from '../lib/utils/wsAuth'
+import { safeSessionGet, safeSessionSet } from '../lib/safeLocalStorage'
 
 const RECOVERY_DELAY = 30_000 // Retry after circuit breaker trips
 /** Timeout for fetch() call to the active-users endpoint */
@@ -139,7 +140,7 @@ export function __resetForTest(): void {
 
 // Generate a unique session ID per browser tab (survives page navigation, not tab close)
 function getSessionId(): string {
-  let id = sessionStorage.getItem('kc-session-id')
+  let id = safeSessionGet('kc-session-id')
   if (!id) {
     // crypto.randomUUID() requires a secure context (HTTPS / localhost).
     // Fall back to crypto.getRandomValues() for HTTP contexts where randomUUID is unavailable.
@@ -150,7 +151,8 @@ function getSessionId(): string {
       crypto.getRandomValues(arr)
       id = `${Date.now().toString(36)}-${Array.from(arr).map(b => b.toString(36).padStart(2, '0')).join('')}`
     }
-    sessionStorage.setItem('kc-session-id', id)
+    // A denied write leaves the id in memory only (best-effort persistence).
+    safeSessionSet('kc-session-id', id)
   }
   return id
 }

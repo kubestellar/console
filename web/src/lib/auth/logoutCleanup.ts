@@ -8,7 +8,7 @@ import { clearSSECache } from '../sseClient'
 import { clearClusterCacheOnLogout } from '../../hooks/mcp/shared'
 import { clearAgentToken } from '../../hooks/mcp/agentFetch'
 import { DEMO_TOKEN_VALUE, FETCH_DEFAULT_TIMEOUT_MS, STORAGE_KEY_DEMO_MODE, STORAGE_KEY_HAS_SESSION } from '../constants'
-import { safeRemove, safeSet } from '../safeLocalStorage'
+import { safeRemove, safeSessionRemove, safeSet } from '../safeLocalStorage'
 import { clearStoredAuthToken, getStoredAuthToken } from '../authToken'
 import { setDemoMode as setGlobalDemoMode } from '../demoMode'
 import { AUTH_USER_CACHE_KEY, cacheUser } from './tokenHelpers'
@@ -49,14 +49,12 @@ export async function clearLocalAuthStorage(): Promise<void> {
   setGlobalDemoMode(false, true)
   safeRemove(AUTH_USER_CACHE_KEY)
   safeRemove(STORAGE_KEY_HAS_SESSION)
-  try {
-    sessionStorage.removeItem(AUTH_USER_CACHE_KEY)
-    // Rotate the presence session ID so the next login is tracked as a
-    // brand-new session instead of inheriting the logged-out user's.
-    sessionStorage.removeItem('kc-session-id')
-  } catch {
-    // sessionStorage may be unavailable in some embedded contexts — ignore.
-  }
+  // Rotate the presence session ID so the next login is tracked as a
+  // brand-new session instead of inheriting the logged-out user's.
+  // safeSessionRemove swallows a denied sessionStorage (some embedded
+  // contexts) the hand-rolled try/catch here used to.
+  safeSessionRemove(AUTH_USER_CACHE_KEY)
+  safeSessionRemove('kc-session-id')
   cacheUser(null)
 }
 

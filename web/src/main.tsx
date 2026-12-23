@@ -15,6 +15,7 @@ import { initializeCache } from './lib/cache/initializeCache'
 import { loadDynamicCards, getAllDynamicCards, loadDynamicStats } from './lib/dynamic-cards'
 import { initAnalytics } from './lib/analytics'
 import { prefetchTopDashboards } from './lib/dashboardPrefetch'
+import { safeSessionGet, safeSessionSet } from './lib/safeLocalStorage'
 
 function BootstrapLoadingScreen() {
   return (
@@ -36,10 +37,12 @@ const CHUNK_RELOAD_KEY = 'chunk-reload-ts'
 /** Cooldown between auto-reloads to prevent infinite reload loops on persistent errors */
 const CHUNK_RELOAD_COOLDOWN_MS = 5_000
 window.addEventListener('vite:preloadError', (event) => {
-  const lastReload = sessionStorage.getItem(CHUNK_RELOAD_KEY)
+  // A denied storage read degrades to "no cooldown recorded" (the cooldown
+  // branch then never triggers) instead of throwing inside the listener.
+  const lastReload = safeSessionGet(CHUNK_RELOAD_KEY)
   const now = Date.now()
   if (!lastReload || now - parseInt(lastReload) > CHUNK_RELOAD_COOLDOWN_MS) {
-    sessionStorage.setItem(CHUNK_RELOAD_KEY, String(now))
+    safeSessionSet(CHUNK_RELOAD_KEY, String(now))
     // Prevent the error from propagating to error boundaries
     event.preventDefault()
     window.location.reload()
@@ -61,11 +64,12 @@ function getLocalBuildId(): string | null {
 }
 
 async function checkForStaleHtml(): Promise<void> {
-  // Throttle: at most once per interval
-  const lastCheck = sessionStorage.getItem(STALE_CHECK_KEY)
+  // Throttle: at most once per interval. A denied storage read skips the
+  // throttle (checks run) rather than throwing inside the interval handler.
+  const lastCheck = safeSessionGet(STALE_CHECK_KEY)
   const now = Date.now()
   if (lastCheck && now - parseInt(lastCheck) < STALE_CHECK_INTERVAL_MS) return
-  sessionStorage.setItem(STALE_CHECK_KEY, String(now))
+  safeSessionSet(STALE_CHECK_KEY, String(now))
 
   const localId = getLocalBuildId()
   if (!localId) return // dev mode or missing meta — skip

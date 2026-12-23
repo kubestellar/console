@@ -419,3 +419,43 @@ describe('setQuantumWorkloadAvailable', () => {
     expect(isQuantumForcedToDemo()).toBe(false)
   })
 })
+
+// ---------------------------------------------------------------------------
+// Storage-denied regression arms (#26387): localStorage throws in private /
+// incognito mode, on quota exceeded, and in sandboxed iframes. setDemoMode and
+// activatePublicDemoMode sit on the session/bootstrap chain and must degrade
+// (skip the manual-toggle check, drop the write, keep the in-memory state)
+// instead of crashing the caller.
+// ---------------------------------------------------------------------------
+describe('storage-denied behaviour (#26387)', () => {
+  beforeEach(() => { localStorage.clear() })
+
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('setDemoMode does not throw when localStorage is denied', () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem')
+      .mockImplementation(() => { throw new DOMException('SecurityError') })
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => { throw new DOMException('QuotaExceededError') })
+
+    expect(() => setDemoMode(true, true)).not.toThrow()
+    expect(getDemoMode()).toBe(true)
+
+    getItem.mockRestore()
+    setItem.mockRestore()
+  })
+
+  it('activatePublicDemoMode does not throw when localStorage is denied', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => { throw new DOMException('QuotaExceededError') })
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem')
+      .mockImplementation(() => { throw new DOMException('SecurityError') })
+
+    expect(() => activatePublicDemoMode()).not.toThrow()
+    // The in-memory demo mode still flipped on for this session.
+    expect(getDemoMode()).toBe(true)
+
+    setItem.mockRestore()
+    removeItem.mockRestore()
+  })
+})

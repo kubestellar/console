@@ -235,3 +235,36 @@ test('formatFindings caps at max and reports the remainder — the default is 50
   const out5 = formatFindings(findings, 5);
   assert.ok(out5.includes('... and 55 more'));
 });
+
+// ── collectTryBlocks: prose apostrophes in comments ──────────────────────────
+// Regression: an apostrophe inside a line comment ("user's.") used to open a
+// phantom quote state that swallowed the try block's closing brace, so a
+// guarded call was reported as unguarded (the real-world false positive on
+// web/src/lib/auth/logoutCleanup.ts:56, found while fixing #26387).
+test('scanSource does not report a guarded call when a comment inside the try block contains an apostrophe', () => {
+  const findings = scanSource(`
+    try {
+      sessionStorage.removeItem(AUTH_USER_CACHE_KEY);
+      // Rotate the presence session ID so the next login is tracked as a
+      // brand-new session instead of inheriting the logged-out user's.
+      sessionStorage.removeItem('kc-session-id');
+    } catch {
+      // sessionStorage may be unavailable in some embedded contexts — ignore.
+    }
+  `, 'Example.ts');
+
+  assert.deepEqual(findings, []);
+});
+
+test('scanSource does not report a guarded call when a block comment inside the try contains braces', () => {
+  const findings = scanSource(`
+    try {
+      /* the "old" shape { localStorage.setItem(k, v) } was removed */
+      localStorage.setItem("k", "v");
+    } catch {
+      /* ignore */
+    }
+  `, 'Example.ts');
+
+  assert.deepEqual(findings, []);
+});
