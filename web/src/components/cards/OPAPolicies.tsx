@@ -11,6 +11,7 @@ import { LOCAL_AGENT_HTTP_URL, STORAGE_KEY_OPA_CACHE, STORAGE_KEY_OPA_CACHE_TIME
 import { agentFetch } from '../../hooks/mcp/shared'
 import { FETCH_DEFAULT_TIMEOUT_MS } from '../../lib/constants/network'
 import { safeGetItem, safeGetJSON, safeSetItem, safeSetJSON } from '../../lib/utils/localStorage'
+import { safeSessionGet, safeSessionSet } from '../../lib/safeLocalStorage'
 import type { Policy, GatekeeperStatus, OPAClusterItem } from './opa'
 import { useDemoMode } from '../../hooks/useDemoMode'
 import { useModalState } from '../../lib/modals'
@@ -241,7 +242,7 @@ function OPAPoliciesInternal({ config: _config }: OPAPoliciesProps) {
 
     // Check sessionStorage to see if we've already done initial check this session
     const sessionKey = 'opa-initial-check-done'
-    const alreadyCheckedThisSession = sessionStorage.getItem(sessionKey) === 'true'
+    const alreadyCheckedThisSession = safeSessionGet(sessionKey) === 'true'
 
     setHasTriggeredInitialCheck(true)
 
@@ -259,7 +260,7 @@ function OPAPoliciesInternal({ config: _config }: OPAPoliciesProps) {
     if (alreadyCheckedThisSession && needsCheck.length < reachableClusters.length) {
       checkClusters(needsCheck)
     } else {
-      sessionStorage.setItem(sessionKey, 'true')
+      safeSessionSet(sessionKey, 'true')
       checkClusters(reachableClusters)
     }
   }, [hasTriggeredInitialCheck, reachableClusters, statuses, checkClusters])

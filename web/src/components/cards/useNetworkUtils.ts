@@ -15,6 +15,7 @@ import type {
   NavigatorWithConnection,
   NetworkUtilsTab,
 } from './NetworkUtils.types'
+import { safeSetJSON } from '../../lib/safeLocalStorage'
 
 export function useNetworkUtils() {
   const { shouldUseDemoData } = useCardDemoState({ requires: 'backend' })
@@ -209,7 +210,7 @@ export function useNetworkUtils() {
     if (!exists) {
       const updated = [...savedHosts, newHost]
       setSavedHosts(updated)
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
+      safeSetJSON(STORAGE_KEY, updated)
     }
 
     setHostInput('')
@@ -221,7 +222,7 @@ export function useNetworkUtils() {
       !(h.host === host && h.type === type && h.port === port)
     )
     setSavedHosts(updated)
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
+    safeSetJSON(STORAGE_KEY, updated)
 
     // Remove results
     setPingResults(prev => {

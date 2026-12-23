@@ -40,3 +40,29 @@ describe('RotatingTip', () => {
     expect(container).toBeTruthy()
   })
 })
+
+// ---------------------------------------------------------------------------
+// Storage-denied regression arm (#26390): sessionStorage throws in private /
+// incognito mode, on quota exceeded, and in sandboxed iframes. pickTip runs in
+// useState initialization — a throw there crashes the whole component tree,
+// so the tip rotation must degrade to a random pick instead.
+// ---------------------------------------------------------------------------
+describe('RotatingTip under storage denial (#26390)', () => {
+  it('renders without crashing when sessionStorage access throws', () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem')
+      .mockImplementation(function (this: Storage) {
+        if (this === sessionStorage) throw new DOMException('SecurityError')
+        return null
+      })
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (this: Storage) {
+        if (this === sessionStorage) throw new DOMException('QuotaExceededError')
+      })
+
+    const { container } = render(<RotatingTip page="clusters" />)
+    expect(container).toBeTruthy()
+
+    getItem.mockRestore()
+    setItem.mockRestore()
+  })
+})
