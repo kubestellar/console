@@ -29,6 +29,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/ActiveAlerts.md](components/ActiveAlerts.md) | Component reference for the Active Alerts dashboard card. |
 | [components/ArgoCDApplications.md](components/ArgoCDApplications.md) | Component reference for the ArgoCD Applications (GitOps) dashboard card. |
 | [components/ArgoCDApplicationSets.md](components/ArgoCDApplicationSets.md) | Component reference for the ArgoCD ApplicationSets (GitOps) dashboard card and its grouped-rollout view. |
+| [components/AlertRules.md](components/AlertRules.md) | Component reference for the Alert Rules dashboard card (Alerts suite configuration surface). |
 | [components/BenchmarkHero.md](components/BenchmarkHero.md) | Component reference for the Latest Benchmark (llm-d Benchmarks) dashboard card. |
 | [components/ClusterHealth.md](components/ClusterHealth.md) | Component reference for the Cluster Health dashboard card. |
 | [components/ComplianceScore.md](components/ComplianceScore.md) | Component reference for the Compliance Score dashboard card (compliance surface). |
