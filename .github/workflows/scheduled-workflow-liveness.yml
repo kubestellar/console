@@ -9,6 +9,13 @@
 # in_progress runs, main-broken.yml on pull_request gates) is blind to
 # the class. This patrol is the only detector for it.
 #
+# The patrol also carries two more checks beside the liveness walk:
+# the adoption-refresh staleness check (issue #26170) and the
+# console-live promote failure-streak check (issue #26350, SLO 7's
+# 3-day escalation rule): the streak check is the runs-and-keeps-failing
+# complement the liveness walk cannot see, reading consecutive
+# conclusions in the canaries' run history instead of newest-run age.
+#
 # This is the workflow half of the two-half split PR #25436 established:
 # the query and output rendering landed first as the tested script half
 # (scripts/scheduled_workflow_liveness.sh, pinned by
@@ -223,3 +230,86 @@ jobs:
             --title "$TITLE" \
             --label "workflow-failure,bug" \
             --body-file "$GITHUB_WORKSPACE/adoption-stale-body.md"
+
+      - name: Check console-live promote failure streak
+        id: promote-streak
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          PATROL_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        # The streak reader for SLO 7's escalation rule (issue #26350):
+        # SLO 7's objective names "a failure streak of 3 or more
+        # consecutive days escalated to the owner as a release-channel
+        # outage" (docs/SLO.md), and no alert layer read it - the Dec
+        # 18-22 outage read as one ordinary recurring tracker while the
+        # channel was dark 5 days (runs 50294768415 through 51057017190).
+        # Delegated to the tested check mode of
+        # scripts/promote_failure_streak.sh (pinned by
+        # scripts/__tests__/promote-failure-streak.test.sh), which
+        # counts consecutive non-success SCHEDULED conclusions in the
+        # canaries' run history and prints markdown when the count
+        # crosses the threshold, nothing below it. Exits 0 on both
+        # below-threshold and escalating output and 1 only on a failed
+        # query, so a dead check fails this job instead of reporting a
+        # false all-clear - the same contract the liveness and
+        # adoption-staleness checks above carry.
+        run: |
+          DARK="$(bash scripts/promote_failure_streak.sh check)"
+          if [ -n "$DARK" ]; then
+            {
+              printf '%s\n\n' "$DARK"
+              printf 'Follow the [Console Live Promote runbook](https://github.com/%s/blob/main/docs/runbooks/console-live-promote-no-alert.md) and SLO 7 in [docs/SLO.md](https://github.com/%s/blob/main/docs/SLO.md): this is the SLO 7 release-channel-outage escalation the objective names. Read the per-run tracker the failure-issue workflow maintains for the cause class, and read the streak as a channel-level signal the per-run comments cannot give.\n\n' "$REPOSITORY" "$REPOSITORY"
+              printf -- '---\n'
+              printf '*This issue was automatically created by the scheduled-workflow liveness workflow.*\n'
+            } > promote-streak-body.md
+            echo "streak=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "streak=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check for existing promote-streak issue
+        if: steps.promote-streak.outputs.streak == 'true'
+        id: streak-check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          SEARCH_TITLE: Console live promote failure streak (SLO 7)
+        # The same tested select-tracker dedup the late-workflow and
+        # adoption-stale arms above use, against the streak tracker's
+        # own stable title, so a channel dark across multiple daily
+        # patrols comments on one issue instead of filing one per day.
+        run: |
+          EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
+
+          if [ -n "$EXISTING" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "issue_number=$EXISTING" >> "$GITHUB_OUTPUT"
+            echo "Found existing promote-streak issue #${EXISTING}"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Comment on existing promote-streak issue
+        if: steps.promote-streak.outputs.streak == 'true' && steps.streak-check.outputs.exists == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ steps.streak-check.outputs.issue_number }}
+        run: |
+          gh issue comment "$ISSUE_NUMBER" \
+            --repo "$REPOSITORY" \
+            --body-file "$GITHUB_WORKSPACE/promote-streak-body.md"
+
+      - name: Open new promote-streak issue
+        if: steps.promote-streak.outputs.streak == 'true' && steps.streak-check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          TITLE="Console live promote failure streak (SLO 7)"
+
+          gh issue create \
+            --repo "$REPOSITORY" \
+            --title "$TITLE" \
+            --label "workflow-failure,bug" \
+            --body-file "$GITHUB_WORKSPACE/promote-streak-body.md"

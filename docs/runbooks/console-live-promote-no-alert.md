@@ -130,6 +130,39 @@ read that file, not `live-pod-logs.log`, for the pod-side view of the 503s. The
 recovery-probe record remains the primary backend-side evidence, with the RBAC
 pre-flight table (below) as the authorization verdict.
 
+### The failure streak (SLO 7 escalation)
+
+Per-run detection cannot say how LONG the channel has been dark: the alert
+workflow files or appends per failure, so a release channel dark for N
+consecutive days reads as one ordinary recurring issue (the Dec 18-22
+outage: 5 consecutive failed promotes, runs 50294768415 through
+51057017190, read as one tracker waiting on the owner grant #26342). SLO
+7's objective names "a failure streak of 3 or more consecutive days
+escalated to the owner as a release-channel outage", and
+[docs/SLO.md](../SLO.md)'s alerting guidance now points at the check that
+enforces it: the daily `scheduled-workflow-liveness.yml` patrol runs
+
+```bash
+scripts/promote_failure_streak.sh check
+```
+
+which counts consecutive non-success SCHEDULED conclusions in the
+console-live canaries' run history (`console-live-promote.yml` and
+`console-live-macos-canary.yml`) and, at or past the 3-run threshold,
+escalates into its own deduplicated issue titled "Console live promote
+failure streak (SLO 7)" - reading "release channel dark for N consecutive
+scheduled runs" with the run list, instead of a per-run comment. Manual
+(`workflow_dispatch`) retries never count in either direction: an owner
+retrying a promote by hand mid-streak neither resets the streak nor
+manufactures one, because a hand retry says nothing about the scheduled
+channel. The check's contract is pinned by
+`scripts/__tests__/promote-failure-streak.test.sh` (23 arms: streak
+counting, manual-run exclusion, the inclusive boundary, the no-false
+all-clear exit rules and the output's markdown shape). Recovery: when a
+scheduled promote succeeds again, the trailing streak drops to zero and
+the streak issue goes quiet on its own - close it once the channel has
+advanced, citing the green run.
+
 ## Recurring semantic 429/503 failures (#24736)
 
 Do not infer MCP pod exhaustion from the HTTP status alone. The authenticated API

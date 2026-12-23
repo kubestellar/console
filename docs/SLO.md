@@ -215,23 +215,24 @@ operator adopting these targets should alert on:
   `[console-live][canary-blocked]` tracker per failure signature, with the
   pre-flight RBAC class classified as `deployment-rollout` (#26173) and the
   tracker's labels surviving recurrence updates (#26336). The never-started
-  half is covered by the same liveness patrol watch table. What no
-  automation currently does is read the **streak**: a failure that recurs
-  daily while its tracker waits on an owner grant reads as one open issue,
-  not as "the release channel has been dark for N days", which is why SLO
-  7's objective names a 3-day streak escalation rather than relying on the
-  per-run tracker. The Dec 18–22 outage proved the shape end to end: 5
-  consecutive failed promotes (runs 50294768415 through 51057017190) read
-  as one tracker waiting on the owner grant
-  ([#26342](https://github.com/kubestellar/console/issues/26342)),
-  with no signal crossing the 3-day threshold the objective names. The
-  streak-reading check — a consecutive-conclusion counter over the Actions
-  run history that escalates into its own deduplicated issue at the
-  threshold — is scoped and tracked in
-  [#26350](https://github.com/kubestellar/console/issues/26350); until it
-  lands, the 3-day rule in this objective is prose, and a reader must
-  count the run list by hand (or read the tracker's recurrence comments)
-  to know the channel is dark.
+  half is covered by the same liveness patrol watch table, and the
+  **streak** is read too: the daily `scheduled-workflow-liveness.yml`
+  patrol runs `scripts/promote_failure_streak.sh check`
+  ([#26350](https://github.com/kubestellar/console/issues/26350)), a
+  consecutive-conclusion counter over the Actions run history that
+  escalates into its own deduplicated issue ("Console live promote
+  failure streak (SLO 7)") when the trailing streak of non-success
+  scheduled conclusions crosses this objective's 3-day threshold -
+  reading "release channel dark for N days" instead of a per-run
+  comment. Manual (`workflow_dispatch`) retries never count in either
+  direction, so an owner retrying a promote by hand mid-streak neither
+  resets the streak nor manufactures one. The Dec 18-22 outage is the
+  shape this closed: 5 consecutive failed promotes (runs 50294768415
+  through 51057017190) read as one tracker waiting on the owner grant
+  ([#26342](https://github.com/kubestellar/console/issues/26342))
+  with no signal crossing the 3-day threshold, which is why the
+  objective names a streak escalation the per-run tracker cannot
+  give.
 
 **Known alert-coverage gap (deliberate, 2026-12-04):** every
 `pull_request_target` workflow failing `startup_failure` with zero jobs is

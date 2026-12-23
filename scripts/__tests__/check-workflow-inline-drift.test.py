@@ -741,7 +741,7 @@ jobs:
         # The audited real-tree contract (docs #7892's port): every
         # warning's two sites are different step names, no warning
         # names a compiled lock file, and the count is at or below the
-        # audited 41 pairs (the landing-day 60 included 23 same-block
+        # audited 42 pairs (the landing-day 60 included 23 same-block
         # sibling pairs and misattributed names; the label-based skip
         # of the first landing additionally suppressed the two
         # cross-job auto-qa-tuner.yml "Commit tuning config" pairs,
@@ -756,7 +756,11 @@ jobs:
         # "Clear runner-dark label on recovery" step (#26294) joined
         # the gh-issue-comment family the nightly-test-suite
         # "Create issues for failing suites" and version-check
-        # members already pair with.
+        # members already pair with, and 41 to 42 when the same
+        # liveness workflow's "Open new promote-streak issue" step
+        # (#26350) joined that same gh-issue-create family - a
+        # third member of the extraction-eligible family the
+        # select-tracker dedup (#25598) will eventually take.
         # The count may shrink as pairs are extracted, never silently
         # grow). The self-pair guard compares the full job-qualified
         # labels, NOT the run-block identity the skip compares - the
@@ -773,7 +777,7 @@ jobs:
             if "drifted inline copy:" in line
         ]
         self.assertGreater(len(warnings), 0)
-        self.assertLessEqual(len(warnings), 41)
+        self.assertLessEqual(len(warnings), 42)
         for line in warnings:
             self.assertNotIn(".lock.yml:", line)
             prefix = "drifted inline copy: "
