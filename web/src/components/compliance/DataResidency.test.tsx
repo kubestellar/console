@@ -10,6 +10,39 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('../../lib/api', () => ({
   authFetch: vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(url, init)),
+  safeJson: async <T,>(response: Response): Promise<T> => (await response.json()) as T,
+}))
+
+// A stateful useCache stand-in that runs the component's real fetcher, so
+// the tests exercise the converted data path (per-endpoint useCache calls
+// through fetchResidencyJson) end to end. The OIDCDashboard.test.tsx mock
+// returns canned data; this one delegates, keeping the fetch-mock below as
+// the single source of test data.
+vi.mock('../../lib/cache', () => ({
+  useCache: vi.fn((opts: {
+    key: string
+    initialData: unknown
+    fetcher: () => Promise<unknown>
+  }) => {
+    const state = { data: opts.initialData, error: null as string | null, isLoading: true, isRefreshing: false }
+    const pending = opts.fetcher().then(
+      (data) => { state.data = data; state.isLoading = false },
+      (err: unknown) => { state.error = err instanceof Error ? err.message : 'Failed to load data'; state.isLoading = false },
+    )
+    return {
+      data: state.data,
+      error: state.error,
+      isLoading: state.isLoading,
+      isRefreshing: state.isRefreshing,
+      isFailed: state.error !== null,
+      consecutiveFailures: 0,
+      lastRefresh: null,
+      refetch: () => pending,
+      retryFetch: () => pending,
+      clearAndRefetch: () => pending,
+      isDemoFallback: false,
+    }
+  }),
 }))
 
 /* ─── Mock data ─── */
@@ -127,5 +160,46 @@ describe('DataResidency', () => {
       expect(screen.getByText('Network error')).toBeInTheDocument()
       expect(screen.getByText('Retry')).toBeInTheDocument()
     })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Cache-layer regression arms (#26391): the card now routes its four endpoints
+// through the shared useCache layer. These pin the wiring: distinct per-endpoint
+// cache keys, the 'rbac' refresh category, and fetchers that call the right
+// endpoints through authFetch.
+// ---------------------------------------------------------------------------
+describe('DataResidency useCache wiring (#26391)', () => {
+  beforeEach(() => { vi.restoreAllMocks() })
+
+  it('creates one useCache entry per endpoint with distinct keys and the rbac category', async () => {
+    mockFetchSuccess()
+    render(<DataResidency />)
+
+    const { useCache } = await import('../../lib/cache')
+    const calls = vi.mocked(useCache).mock.calls
+    const keys = calls.map(([opts]) => opts.key)
+    expect(keys).toEqual([
+      'compliance-residency-summary',
+      'compliance-residency-rules',
+      'compliance-residency-clusters',
+      'compliance-residency-violations',
+    ])
+    expect(calls.every(([opts]) => opts.category === 'rbac')).toBe(true)
+  })
+
+  it('fetchers hit the residency endpoints through authFetch', async () => {
+    mockFetchSuccess()
+    render(<DataResidency />)
+
+    const { authFetch } = await import('../../lib/api')
+    await waitFor(() => expect(vi.mocked(authFetch)).toHaveBeenCalledTimes(4))
+    const urls = vi.mocked(authFetch).mock.calls.map(([url]) => String(url))
+    expect(urls).toEqual(expect.arrayContaining([
+      '/api/compliance/residency/summary',
+      '/api/compliance/residency/rules',
+      '/api/compliance/residency/clusters',
+      '/api/compliance/residency/violations',
+    ]))
   })
 })

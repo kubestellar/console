@@ -10,6 +10,38 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('../../lib/api', () => ({
   authFetch: vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(url, init)),
+  safeJson: async <T,>(response: Response): Promise<T> => (await response.json()) as T,
+}))
+
+// A stateful useCache stand-in that runs the component's real fetcher, so
+// the tests exercise the converted data path (per-endpoint useCache calls
+// through fetchSoDJson) end to end — the fetch-mock below stays the single
+// source of test data.
+vi.mock('../../lib/cache', () => ({
+  useCache: vi.fn((opts: {
+    key: string
+    initialData: unknown
+    fetcher: () => Promise<unknown>
+  }) => {
+    const state = { data: opts.initialData, error: null as string | null, isLoading: true, isRefreshing: false }
+    const pending = opts.fetcher().then(
+      (data) => { state.data = data; state.isLoading = false },
+      (err: unknown) => { state.error = err instanceof Error ? err.message : 'Failed to load data'; state.isLoading = false },
+    )
+    return {
+      data: state.data,
+      error: state.error,
+      isLoading: state.isLoading,
+      isRefreshing: state.isRefreshing,
+      isFailed: state.error !== null,
+      consecutiveFailures: 0,
+      lastRefresh: null,
+      refetch: () => pending,
+      retryFetch: () => pending,
+      clearAndRefetch: () => pending,
+      isDemoFallback: false,
+    }
+  }),
 }))
 
 const mockSummary = {
@@ -83,5 +115,54 @@ describe('SegregationOfDuties', () => {
     await waitFor(() => {
       expect(screen.getByText('Network error')).toBeInTheDocument()
     })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Cache-layer regression arms (#26391): the card now routes its four endpoints
+// through the shared useCache layer. These pin the wiring: distinct
+// per-endpoint cache keys, the 'rbac' refresh category, and fetchers that
+// call the right endpoints through authFetch.
+// ---------------------------------------------------------------------------
+describe('SegregationOfDuties useCache wiring (#26391)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.restoreAllMocks()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('creates one useCache entry per endpoint with distinct keys and the rbac category', async () => {
+    mockFetchSuccess()
+    render(<SegregationOfDuties />)
+
+    const { useCache } = await import('../../lib/cache')
+    const calls = vi.mocked(useCache).mock.calls
+    const keys = calls.map(([opts]) => opts.key)
+    expect(keys).toEqual([
+      'compliance-sod-summary',
+      'compliance-sod-rules',
+      'compliance-sod-principals',
+      'compliance-sod-violations',
+    ])
+    expect(calls.every(([opts]) => opts.category === 'rbac')).toBe(true)
+  })
+
+  it('fetchers hit the SoD endpoints through authFetch', async () => {
+    mockFetchSuccess()
+    render(<SegregationOfDuties />)
+
+    const { authFetch } = await import('../../lib/api')
+    await waitFor(() => expect(vi.mocked(authFetch)).toHaveBeenCalledTimes(4))
+    const urls = vi.mocked(authFetch).mock.calls.map(([url]) => String(url))
+    expect(urls).toEqual(expect.arrayContaining([
+      '/api/compliance/sod/summary',
+      '/api/compliance/sod/rules',
+      '/api/compliance/sod/principals',
+      '/api/compliance/sod/violations',
+    ]))
   })
 })
