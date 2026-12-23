@@ -12,7 +12,7 @@ import { WeatherForecast } from './WeatherForecast'
 import { WeatherHourly } from './WeatherHourly'
 import { useWeatherData } from './useWeatherData'
 import { useCardLoadingState } from '../CardDataContext'
-import { RefreshIndicator } from '../../ui/RefreshIndicator'
+import { RefreshButton, RefreshIndicator } from '../../ui/RefreshIndicator'
 import type { WeatherConfig } from './types'
 import { DEFAULT_FORECAST_LENGTH } from './Weather.constants'
 
@@ -31,6 +31,7 @@ export function Weather({ config }: { config?: WeatherConfig }) {
     isLoading,
     isRefreshing,
     isFailed,
+    consecutiveFailures,
     isDemoFallback,
     lastRefresh,
     refetch,
@@ -99,6 +100,13 @@ export function Weather({ config }: { config?: WeatherConfig }) {
           <SearchIcon className="w-4 h-4" />
           <span className="text-xs font-medium">Change Location</span>
         </button>
+        <RefreshButton
+          isRefreshing={isRefreshing}
+          onRefresh={refetch}
+          lastRefresh={lastRefresh}
+          isFailed={isFailed}
+          consecutiveFailures={consecutiveFailures}
+        />
       </div>
 
       {/* Settings Panel */}
