@@ -1,0 +1,1 @@
+- Added the standard manual-refresh control (RefreshButton) to the Weather card header, wired to the card's useCache refetch with its failure state, so the weather suite carries the same refresh affordance the other data-fetching cards have.

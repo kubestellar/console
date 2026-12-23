@@ -3,6 +3,9 @@
  * search, current-location save/remove, saved-location list, and the
  * units/forecast-length settings row.
  */
+// demoData-exempt: search and settings UI for the parent Weather card; the
+// card-level fetch refresh control is the Weather header's RefreshButton and
+// the search's own busy state is the input's spinning Loader2 trailing icon.
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { MapPin, Search as SearchIcon, Star, X, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'

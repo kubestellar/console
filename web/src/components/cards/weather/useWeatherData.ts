@@ -100,7 +100,7 @@ export function useWeatherData(units: 'F' | 'C', forecastLength: 2 | 7 | 14) {
   })()
 
   const weatherCacheKey = `weather:${currentLocation.latitude}:${currentLocation.longitude}:${units}:${forecastLength}`
-  const { data: weatherData, isLoading, isRefreshing, isFailed, isDemoFallback, lastRefresh, refetch } = useCache<WeatherData>({
+  const { data: weatherData, isLoading, isRefreshing, isFailed, consecutiveFailures, isDemoFallback, lastRefresh, refetch } = useCache<WeatherData>({
     key: weatherCacheKey,
     category: 'default',
     initialData: INITIAL_WEATHER,
@@ -221,6 +221,7 @@ export function useWeatherData(units: 'F' | 'C', forecastLength: 2 | 7 | 14) {
     isLoading,
     isRefreshing,
     isFailed,
+    consecutiveFailures,
     isDemoFallback,
     lastRefresh,
     refetch,
