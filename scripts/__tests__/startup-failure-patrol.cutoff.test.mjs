@@ -1833,3 +1833,418 @@ test('CLI patrol-summary: unset event-caller legs default to unknown, never clea
     /"event_caller_status":"unknown","event_caller_run_count":"unknown","event_caller_action":"unknown"/,
   )
 })
+
+// ── 19. quota-429-count (issue #26374, the implement-fix Copilot
+// quota-429 buried-signal class - docs/runbooks/
+// implement-fix-quota-429.md) ─────────────────────────────────────
+//
+// The implement-fix workflow (issues: [labeled], gh-aw compiled lock)
+// fails its agent job on Copilot `429 quota exceeded` with every
+// harness classifier false and the AIC guardrail under_budget, so no
+// event-driven detector can see the class (runbook, "Why no detector
+// can see it"); five bursts since 2026-12-19 (the 2026-12-23 ten-run
+// burst silently dropped the fix assignments for #26358/#26359)
+// left no tracker until a human filed one. These cases pin the
+// mode's contract: the query shape (the implement-fix workflow's OWN
+// runs endpoint, event=issues and status=failure server-side, both
+// window bounds server-side, ids projected to one per line), the
+// per-run class filter (the agent job's id projected from the jobs
+// page, then its log grepped for the literal signature), the exit
+// polarity (a non-zero count is the DETECTED state and still exits 0
+// - the alarm branch is the caller's; a failed or unparsable query
+// exits 1 with no count line, so a dead query can never read as a
+// clean window), the page-cap-exhaustion contract (a truncated
+// window is fatal, never a clean one - the #25472 class), the window
+// guard (malformed QUOTA_WINDOW_HOURS fails loudly), and the status
+// vocabulary.
+
+// The section-19 symbols are imported dynamically (the same red-first
+// discipline loadEventCallerExports established in section 17).
+async function loadQuota429Exports() {
+  const mod = await import('../lib/startup-failure-patrol.mjs')
+  return {
+    buildQuota429RunsUrl: mod.buildQuota429RunsUrl,
+    buildQuotaAgentJobsUrl: mod.buildQuotaAgentJobsUrl,
+    quota429Status: mod.quota429Status,
+    QUOTA_AGENT_JQ: mod.QUOTA_AGENT_JQ,
+    QUOTA_429_SIGNATURE: mod.QUOTA_429_SIGNATURE,
+    QUOTA_AGENT_JOB_NAME: mod.QUOTA_AGENT_JOB_NAME,
+    DEFAULT_QUOTA_WINDOW_HOURS: mod.DEFAULT_QUOTA_WINDOW_HOURS,
+    QUOTA_MAX_PAGES: mod.QUOTA_MAX_PAGES,
+  }
+}
+
+// A fake gh that answers ONLY the quota-429 mode's three query
+// shapes, in call order: the runs page (argv carries
+// actions/workflows/implement-fix.lock.yml/runs), the jobs page
+// (argv carries /actions/runs/<id>/jobs) and the agent job's log
+// (argv carries /actions/jobs/<job-id>/logs). Each scripted response
+// is matched by an argv substring, so a mode regression that
+// switches endpoints is caught as an unserved request. Responses
+// with the same argv shape serve in scripted order per shape.
+function makeFakeQuotaGh(dir, { runsPages, jobsPages, logs }) {
+  const gh = join(dir, 'gh')
+  // One arm per query shape, ordinal files per shape, serving the
+  // scripted page at that shape's own ordinal (each execFileSync
+  // call is a fresh process, so the ordinal persists through the
+  // counter file - the same fresh-process constraint the helpers'
+  // range-keyed fake gh solves with URL keys). A shape with NO
+  // scripted pages fails the call (exit 1), so a dead-query case is
+  // scripted by passing an empty array for that shape; a request
+  // beyond an exhausted shape re-serves its last page (the
+  // per-run jobs/log queries repeat for every run on a page).
+  // argv is recorded to <dir>/gh.argv per call (last call wins) so
+  // URL-shape assertions have a handle.
+  const maxOr = (n) => Math.max(1, n)
+  writeFileSync(
+    gh,
+    [
+      '#!/bin/bash',
+      'set -u',
+      `printf '%s\\n' "$*" > "${join(dir, 'gh.argv')}"`,
+      `next() { local kind="$1" max="$2"; local f="${join(dir, 'gh.ord-')}$kind"; local n=1; if [ -f "$f" ]; then n=$(( $(cat "$f") + 1 )); fi; if [ "$n" -gt "$max" ]; then n="$max"; fi; printf '%s' "$n" > "$f"; printf '%s' "$n"; }`,
+      `case "$*" in`,
+      `  *actions/workflows/implement-fix.lock.yml/runs*)`,
+      `    if [ ${runsPages.length} -eq 0 ]; then echo "fake gh: runs query not scripted" >&2; exit 1; fi`,
+      `    n="$(next runs ${maxOr(runsPages.length)})"; cat "${join(dir, 'runs-')}$n"; exit 0 ;;`,
+      `  *actions/runs/*/jobs*)`,
+      `    if [ ${jobsPages.length} -eq 0 ]; then echo "fake gh: jobs query not scripted" >&2; exit 1; fi`,
+      `    n="$(next jobs ${maxOr(jobsPages.length)})"; cat "${join(dir, 'jobs-')}$n"; exit 0 ;;`,
+      `  *actions/jobs/*/logs*)`,
+      `    if [ ${logs.length} -eq 0 ]; then echo "fake gh: log fetch not scripted" >&2; exit 1; fi`,
+      `    n="$(next logs ${maxOr(logs.length)})"; cat "${join(dir, 'log-')}$n"; exit 0 ;;`,
+      `esac`,
+      'echo "fake gh: unexpected invocation: $*" >&2',
+      'exit 1',
+      '',
+    ].join('\n'),
+  )
+  for (let i = 0; i < runsPages.length; i++) {
+    writeFileSync(join(dir, 'runs-' + (i + 1)), runsPages[i])
+  }
+  for (let i = 0; i < jobsPages.length; i++) {
+    writeFileSync(join(dir, 'jobs-' + (i + 1)), jobsPages[i])
+  }
+  for (let i = 0; i < logs.length; i++) {
+    writeFileSync(join(dir, 'log-' + (i + 1)), logs[i])
+  }
+  chmodSync(gh, 0o755)
+  return gh
+}
+
+// The quota-429 spawn shape: separated stdout/stderr (not runCli,
+// which merges them) so the no-count-line-on-a-dead-query contract is
+// under assertion - the same shape runEventCallerCli established.
+function runQuotaCli(gh, env) {
+  return spawnSync('node', [CLI, 'quota-429-count'], {
+    encoding: 'utf8',
+    env: { ...process.env, GH: gh, ...env },
+  })
+}
+
+test('buildQuota429RunsUrl targets the implement-fix workflow runs, event=issues, status=failure, bounded window, per_page=100', async () => {
+  const { buildQuota429RunsUrl } = await loadQuota429Exports()
+  // The window is bounded BOTH ends server-side: an open-ended page
+  // serves the workflow's NEWEST matching runs (2447+ failed
+  // issues-event runs on record), so the walk always states its
+  // upper bound (the burst walk's fetchWholeWindowPage bound).
+  assert.equal(
+    buildQuota429RunsUrl('kubestellar/console', '2026-12-23T01:00:00Z', 1, '2026-12-23T03:00:00Z'),
+    'repos/kubestellar/console/actions/workflows/implement-fix.lock.yml/runs?event=issues&status=failure&created=2026-12-23T01:00:00Z..2026-12-23T03:00:00Z&per_page=100',
+  )
+  assert.equal(
+    buildQuota429RunsUrl('kubestellar/console', '2026-12-23T01:00:00Z', 2, '2026-12-23T03:00:00Z'),
+    'repos/kubestellar/console/actions/workflows/implement-fix.lock.yml/runs?event=issues&status=failure&created=2026-12-23T01:00:00Z..2026-12-23T03:00:00Z&per_page=100&page=2',
+  )
+  // the open-ended default stays available for a caller with no clock
+  assert.equal(
+    buildQuota429RunsUrl('kubestellar/console', '2026-12-23T01:00:00Z'),
+    'repos/kubestellar/console/actions/workflows/implement-fix.lock.yml/runs?event=issues&status=failure&created=2026-12-23T01:00:00Z..*&per_page=100',
+  )
+})
+
+test('the runs URL scopes to the one workflow the class lives in: no repository-wide runs path', async () => {
+  const { buildQuota429RunsUrl } = await loadQuota429Exports()
+  const url = buildQuota429RunsUrl('kubestellar/console', '2026-12-23T01:00:00Z', 1, '2026-12-23T03:00:00Z')
+  assert.ok(url.startsWith('repos/kubestellar/console/actions/workflows/implement-fix.lock.yml/runs?'))
+  // The class filter is server-side, not a --jq afterthought: the
+  // URL must carry both the event and the conclusion.
+  assert.match(url, /event=issues/)
+  assert.match(url, /status=failure/)
+})
+
+test('buildQuotaAgentJobsUrl targets the run jobs endpoint; QUOTA_AGENT_JQ projects the agent job id', async () => {
+  const { buildQuotaAgentJobsUrl, QUOTA_AGENT_JQ, QUOTA_AGENT_JOB_NAME } = await loadQuota429Exports()
+  assert.equal(
+    buildQuotaAgentJobsUrl('kubestellar/console', '51217572511'),
+    'repos/kubestellar/console/actions/runs/51217572511/jobs?per_page=100',
+  )
+  // the projection selects the agent job by name and emits its id
+  assert.ok(QUOTA_AGENT_JQ.includes(`select(.name == "${QUOTA_AGENT_JOB_NAME}")`))
+  assert.ok(QUOTA_AGENT_JQ.includes('.id | tostring'))
+  // the jq program is valid against a real jobs page shape
+  const { spawnSync: sp } = await import('node:child_process')
+  const doc = JSON.stringify({
+    jobs: [
+      { id: 158203608244, name: 'activation' },
+      { id: 158203875398, name: 'agent' },
+    ],
+  })
+  const res = sp('jq', ['--exit-status', '--raw-output', QUOTA_AGENT_JQ], {
+    input: doc,
+    encoding: 'utf8',
+  })
+  assert.equal(res.status, 0, `QUOTA_AGENT_JQ must be a valid jq program: ${res.stderr}`)
+  assert.equal(res.stdout.trim(), '158203875398')
+  // a page with no agent job projects to nothing (the mode reads
+  // that as not-this-class, never as a failed grep)
+  const none = sp('jq', ['--raw-output', QUOTA_AGENT_JQ], {
+    input: JSON.stringify({ jobs: [{ id: 1, name: 'conclusion' }] }),
+    encoding: 'utf8',
+  })
+  assert.equal(none.stdout.trim(), '')
+})
+
+test('quota429Status: only a well-formed 0 reads as clean; unknown never reads as a window', async () => {
+  const { quota429Status } = await loadQuota429Exports()
+  assert.equal(quota429Status(0), 'clean')
+  assert.equal(quota429Status('0'), 'clean')
+  assert.equal(quota429Status(1), 'detected')
+  assert.equal(quota429Status('10'), 'detected')
+  assert.equal(quota429Status('unknown'), 'query_error')
+  assert.equal(quota429Status(''), 'query_error')
+  assert.equal(quota429Status(undefined), 'query_error')
+  assert.equal(quota429Status('NaN'), 'query_error')
+  assert.equal(quota429Status(-1), 'query_error')
+})
+
+test('the default window is 2h (the class refills), separate from every other window constant', async () => {
+  const { DEFAULT_QUOTA_WINDOW_HOURS } = await loadQuota429Exports()
+  assert.equal(DEFAULT_QUOTA_WINDOW_HOURS, 2)
+})
+
+test('the signature constant is the runbook discriminator verbatim', async () => {
+  const { QUOTA_429_SIGNATURE } = await loadQuota429Exports()
+  assert.equal(QUOTA_429_SIGNATURE, '429 quota exceeded')
+})
+
+test('CLI quota-429-count: a detected window prints run lines, run_count, status, and exits 0 (the alarm branch is the caller\'s)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-quota-detected-'))
+  try {
+    // The 2026-12-23 shape: two failed runs in the window, both
+    // carrying the signature in their agent job logs.
+    const runsPage = ['51217610287', '51217574954'].join('\n') + '\n'
+    const jobsPage = '158213978115\n'
+    const logWithSignature = '2026-12-23T01:50:14Z 429 quota exceeded\n'
+    const gh = makeFakeQuotaGh(dir, {
+      runsPages: [runsPage],
+      jobsPages: [jobsPage],
+      logs: [logWithSignature],
+    })
+    const res = runQuotaCli(gh, { REPOSITORY: 'kubestellar/console', NOW: NOW.toISOString() })
+    assert.equal(res.status, 0)
+    assert.deepEqual((res.stdout || '').trim().split('\n'), [
+      'run=51217610287',
+      'run=51217574954',
+      'run_count=2',
+      'status=detected',
+    ])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI quota-429-count: a failed run WITHOUT the signature does not count (the class filter is the log grep, not the failure)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-quota-nosig-'))
+  try {
+    // A failed run whose agent log carries a different failure
+    // (model routing, a missing secret) is not this class: the mode
+    // must count it out, not in - the false-positive arm.
+    const runsPage = '51211111111\n'
+    const jobsPage = '158200000001\n'
+    const logOtherFailure = 'InfrastructureReadinessError: Model routing failed (provider_unavailable)\n'
+    const gh = makeFakeQuotaGh(dir, {
+      runsPages: [runsPage],
+      jobsPages: [jobsPage],
+      logs: [logOtherFailure],
+    })
+    const res = runQuotaCli(gh, { REPOSITORY: 'kubestellar/console', NOW: NOW.toISOString() })
+    assert.equal(res.status, 0)
+    assert.deepEqual((res.stdout || '').trim().split('\n'), [
+      'unverified=1',
+      'run_count=0',
+      'status=clean',
+    ])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI quota-429-count: a clean window (zero failed runs) prints run_count=0, status=clean, exits 0', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-quota-clean-'))
+  try {
+    const gh = makeFakeQuotaGh(dir, { runsPages: ['\n'], jobsPages: [], logs: [] })
+    const res = runQuotaCli(gh, { REPOSITORY: 'kubestellar/console', NOW: NOW.toISOString() })
+    assert.equal(res.status, 0)
+    assert.deepEqual((res.stdout || '').trim().split('\n'), [
+      'run_count=0',
+      'status=clean',
+    ])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI quota-429-count: a failed runs query exits 1 with NO count line on stdout', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-quota-dead-'))
+  try {
+    const gh = makeFakeQuotaGh(dir, { runsPages: [], jobsPages: [], logs: [] })
+    const res = runQuotaCli(gh, { REPOSITORY: 'kubestellar/console', NOW: NOW.toISOString() })
+    assert.equal(res.status, 1)
+    // no count line: a caller parsing run_count must break on a dead
+    // query, never read a partial or stale value as a window
+    assert.doesNotMatch(res.stdout || '', /run_count=/)
+    assert.match(res.stderr || '', /quota-429-count: gh api failed/)
+    assert.match(res.stderr || '', /repo=kubestellar\/console/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI quota-429-count: missing REPOSITORY exits 1', () => {
+  const res = runQuotaCli('gh', {})
+  assert.equal(res.status, 1)
+  assert.match(res.stderr || '', /missing required env var REPOSITORY/)
+  assert.doesNotMatch(res.stderr || '', /window=/)
+})
+
+test('CLI quota-429-count: invalid QUOTA_WINDOW_HOURS exits 1 rather than widening or narrowing the window', () => {
+  const res = runQuotaCli('gh', {
+    REPOSITORY: 'kubestellar/console',
+    QUOTA_WINDOW_HOURS: 'NaN',
+  })
+  assert.equal(res.status, 1)
+  assert.match(res.stderr || '', /invalid QUOTA_WINDOW_HOURS 'NaN'/)
+})
+
+test('CLI quota-429-count: NOW pins the server-side window bounds (2h before the clock)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-quota-now-'))
+  try {
+    const gh = makeFakeQuotaGh(dir, { runsPages: ['\n'], jobsPages: [], logs: [] })
+    const res = runQuotaCli(gh, {
+      REPOSITORY: 'kubestellar/console',
+      NOW: '2026-12-23T03:00:00Z',
+    })
+    assert.equal(res.status, 0)
+    // The window bounds ride the fake gh's recorded argv: 2h before
+    // the pinned clock (03:00) is 01:00, and the upper bound is the
+    // clock itself floored to the second - the same env-clock
+    // derivation every other mode reads.
+    const argv = readFileSync(join(dir, 'gh.argv'), 'utf8')
+    assert.ok(
+      argv.includes('created=2026-12-23T01:00:00Z..2026-12-23T03:00:00Z'),
+      `window bounds not NOW-2h..NOW: ${argv}`,
+    )
+    assert.ok(argv.includes('repos/kubestellar/console/actions/workflows/implement-fix.lock.yml/runs'))
+    assert.ok(argv.includes('event=issues'))
+    assert.ok(argv.includes('status=failure'))
+    assert.ok(argv.includes('per_page=100'))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI quota-429-count: a custom QUOTA_WINDOW_HOURS moves the window boundary', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-quota-custom-'))
+  try {
+    const gh = makeFakeQuotaGh(dir, { runsPages: ['\n'], jobsPages: [], logs: [] })
+    const res = runQuotaCli(gh, {
+      REPOSITORY: 'kubestellar/console',
+      NOW: '2026-12-23T03:00:00Z',
+      QUOTA_WINDOW_HOURS: '4',
+    })
+    assert.equal(res.status, 0)
+    // 4h before the pinned clock (03:00) is 23:00 the prior day.
+    const argv = readFileSync(join(dir, 'gh.argv'), 'utf8')
+    assert.ok(
+      argv.includes('created=2026-12-22T23:00:00Z..2026-12-23T03:00:00Z'),
+      `window bounds not NOW-4h..NOW: ${argv}`,
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI quota-429-count: a page-cap-exhausted walk exits 1 naming the cap rather than printing a truncated count', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-quota-cap-'))
+  try {
+    // The #25472 class's contract, the count-mode arm: a window whose
+    // walk hits QUOTA_MAX_PAGES full pages without a partial page is
+    // a TRUNCATED measurement, and the mode must fail loudly with
+    // the cap and the numbers named - never print the walked-so-far
+    // count, which would read as a measured window.
+    const { QUOTA_MAX_PAGES } = await loadQuota429Exports()
+    const fullPage = Array.from({ length: 100 }, (_, i) => String(51217000000 + i)).join('\n') + '\n'
+    const gh = makeFakeQuotaGh(dir, {
+      runsPages: Array.from({ length: QUOTA_MAX_PAGES }, () => fullPage),
+      jobsPages: ['1\n'],
+      logs: ['\n'],
+    })
+    const res = runQuotaCli(gh, { REPOSITORY: 'kubestellar/console', NOW: NOW.toISOString() })
+    assert.equal(res.status, 1)
+    assert.doesNotMatch(res.stdout || '', /run_count=/)
+    assert.match(res.stderr || '', /page cap exhausted/)
+    assert.match(res.stderr || '', new RegExp(`raise QUOTA_MAX_PAGES \\(currently ${QUOTA_MAX_PAGES} pages`))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI quota-429-count: an unparsable run id exits 1 rather than printing an undercount', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-quota-bad-'))
+  try {
+    const gh = makeFakeQuotaGh(dir, { runsPages: ['not-an-id\n'], jobsPages: [], logs: [] })
+    const res = runQuotaCli(gh, { REPOSITORY: 'kubestellar/console', NOW: NOW.toISOString() })
+    assert.equal(res.status, 1)
+    assert.doesNotMatch(res.stdout || '', /run_count=/)
+    assert.match(res.stderr || '', /unparsable run id 'not-an-id'/)
+    assert.match(res.stderr || '', /page=1/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('CLI quota-429-count: pagination continues past a full runs page', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'patrol-quota-pages-'))
+  try {
+    // A full first page (100 ids) plus a partial second page: the
+    // walk must page on the full page and stop on the partial one,
+    // and the per-run signature checks cover both pages' runs.
+    const fullIds = Array.from({ length: 100 }, (_, i) => String(51217000000 + i)).join('\n') + '\n'
+    const partialIds = '51218000001\n51218000002\n'
+    const gh = makeFakeQuotaGh(dir, {
+      runsPages: [fullIds, partialIds],
+      jobsPages: ['158210000001\n'],
+      logs: ['429 quota exceeded\n'],
+    })
+    const res = runQuotaCli(gh, { REPOSITORY: 'kubestellar/console', NOW: NOW.toISOString() })
+    assert.equal(res.status, 0)
+    assert.match(res.stdout || '', /run_count=102/)
+    assert.match(res.stdout || '', /status=detected/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the quota mode registers in the dispatch table and the unknown-mode diagnostic (issue #26374)', () => {
+  const r = runCli(['nonsense'], { REPOSITORY: 'kubestellar/console' })
+  assert.equal(r.code, 1)
+  assert.match(r.out, /quota-429-count/)
+})
+
+test('CLI: the quota mode is invocable through the dispatch (a missing export would be a module-level failure)', async () => {
+  const mod = await import('../../scripts/startup-failure-patrol.mjs'.replace('../../scripts/', '../'))
+  assert.equal(typeof mod.main, 'function')
+  const modes = await import('../lib/startup-failure-patrol-modes/modes.mjs')
+  assert.ok(modes.PATROL_MODES.includes('quota-429-count'))
+})

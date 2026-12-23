@@ -236,6 +236,37 @@ else
     "docs/README.md covers the docs/ tree (enforced by docs-index-drift); add the row"
 fi
 
+# 7h. the landed prevention half (issue #26374): the runbook's
+# Prevention section presents the scheduled patrol as LANDED, and the
+# patrol exists and greps the signature this runbook names. A revert
+# that removes the patrol while the runbook keeps its landed wording
+# (or vice versa) fails here so the two cannot drift apart.
+QUOTA_PATROL="$REPO_ROOT/.github/workflows/implement-fix-quota-patrol.yml"
+if [ -f "$QUOTA_PATROL" ]; then
+  pass "the quota-429 patrol workflow exists"
+  if grep -q "quota-429-count" "$QUOTA_PATROL"; then
+    pass "the patrol invokes the tested quota-429-count mode (not an inline re-implementation)"
+  else
+    fail "the patrol invokes the tested mode" \
+      "the patrol must run scripts/startup-failure-patrol.mjs quota-429-count; an inline copy of the query cannot be regression-tested"
+  fi
+  if grep -q "implement-fix Copilot quota-429 burst" "$QUOTA_PATROL"; then
+    pass "the patrol dedupes against the stable tracker title"
+  else
+    fail "the patrol carries the stable tracker title" \
+      "the dedup title must stay stable or every 30-minute sighting files a fresh issue"
+  fi
+  if grep -q "landed" "$QUOTA_RUNBOOK" && grep -q "implement-fix-quota-patrol.yml" "$QUOTA_RUNBOOK"; then
+    pass "the runbook's Prevention section names the landed patrol"
+  else
+    fail "the runbook's Prevention section names the landed patrol" \
+      "docs/runbooks/implement-fix-quota-429.md must present the landed patrol (.github/workflows/implement-fix-quota-patrol.yml) or a reader will keep checking manually"
+  fi
+else
+  fail "the quota-429 patrol workflow exists" \
+    ".github/workflows/implement-fix-quota-patrol.yml is missing; the runbook's landed Prevention wording names it (issue #26374)"
+fi
+
 echo ""
 echo "  tests: $TESTS_RUN  passed: $TESTS_PASSED  failed: $TESTS_FAILED"
 if [ "$TESTS_FAILED" -gt 0 ]; then

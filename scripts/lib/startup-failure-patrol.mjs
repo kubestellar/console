@@ -275,6 +275,153 @@ export const DEFAULT_EVENT_CALLER_WINDOW_HOURS = 26
 export const EVENT_CALLER_MAX_PAGES = 30
 
 /**
+ * The default window for `quota-429-count`, in hours (issue #26374,
+ * the script half of the implement-fix Copilot quota-429 patrol).
+ *
+ * 2h, not the 26h the other windows carry: this class's runs fail
+ * within seconds of creation and the quota window refills on its own
+ * (the 2026-12-19 burst recovered the same morning), so the evidence
+ * is fresh by construction and a 26h window would re-alarm on every
+ * patrol slot for a day after one burst - the exact opposite of the
+ * one-deduplicated-tracker-per-burst contract. The patrol runs every
+ * 30 minutes, so a 2h window sees any burst at least three times,
+ * and the dedup leg (the stable tracker title) is what keeps those
+ * repeat sightings on one issue. Overridable via QUOTA_WINDOW_HOURS
+ * (validated by the same malformed-value-fails-loudly contract the
+ * other windows carry).
+ */
+export const DEFAULT_QUOTA_WINDOW_HOURS = 2
+
+/**
+ * The page-walk bound for `quota-429-count`: how many pages of
+ * PER_PAGE failed issues-event runs the walk may fetch before the cap
+ * exhaustion is fatal. A 2h window holds at most a few hundred
+ * failed implement-fix runs on the worst burst day recorded (the
+ * 2026-12-23 ten-run burst; the repository's whole issues-event
+ * failure history is ~2400 runs over months), so 10 pages x 100 runs
+ * covers any real window; beyond it the mode fails loudly (never
+ * reports a truncated window as a clean one - the #25472 contract).
+ * A separate constant from MAX_PAGES so the burst walk's bound and
+ * this walk's bound can move independently.
+ */
+export const QUOTA_MAX_PAGES = 10
+
+/**
+ * The literal agent-output signature the `quota-429-count` mode
+ * greps each failed run's agent job log for (docs/runbooks/
+ * implement-fix-quota-429.md, "Detecting it"): the runbook's class
+ * discriminator. The Copilot driver surfaces this quota rejection
+ * on stderr, so the harness's own API-error classifiers all read
+ * false through it (isCAPIQuotaExceededError=false, tokenCount=0,
+ * source=stderr, category=unclassified) while the AIC guardrail
+ * reads under_budget - the three-layer blindness that left the
+ * 2026-12-19/20/21/22/23 bursts with no tracker until a human or a
+ * chance audit filed one.
+ */
+export const QUOTA_429_SIGNATURE = '429 quota exceeded'
+
+/**
+ * The agent job's name in `.github/workflows/implement-fix.lock.yml`
+ * (issue #26374): the job whose log carries the signature. The lock
+ * names every gh-aw job after its own job key (`activation`, `agent`,
+ * `conclusion`, `detection`, `safe_outputs`), and the `agent` job is
+ * where the Copilot driver's attempt output tails land. Kept as a
+ * named constant so a future recompile that renames the job fails
+ * the mode's jobs query loudly instead of grepping the wrong log.
+ */
+export const QUOTA_AGENT_JOB_NAME = 'agent'
+
+/**
+ * Builds the Actions API runs endpoint one page of the
+ * `quota-429-count` mode queries (issue #26374's script half): the
+ * implement-fix workflow's OWN runs (the workflow-file endpoint, not
+ * the repository-wide one - this class is scoped to one workflow by
+ * design), `event=issues` and `status=failure` server-side (the
+ * runbook's own manual-check query, bounded the same way), the
+ * window bounded server-side in `created=<since>..<until>`,
+ * per_page=PER_PAGE.
+ *
+ * Why BOTH window bounds server-side (the burst walk's
+ * fetchWholeWindowPage bound, verbatim): the runbook's manual query
+ * is open-ended, and an open-ended page serves the workflow's NEWEST
+ * matching runs - with 2447+ failed issues-event runs on record, a
+ * by-hand historical query would page through months of runs before
+ * reaching its own window. The upper bound is the walk's own NOW
+ * floored to the second, so a historical by-hand run (NOW set)
+ * counts exactly its window, and a patrol run counts nothing created
+ * after its own clock.
+ *
+ * @param {string} repository - e.g. "kubestellar/console"
+ * @param {string} sinceIso - the window's lower bound (now minus
+ *        QUOTA_WINDOW_HOURS), an ISO-8601 instant at second
+ *        precision (lookbackCutoff's output)
+ * @param {number} [page] - 1-based page number
+ * @param {string} [untilIso] - the window's upper bound (the walk's
+ *        NOW floored to the second); defaults to open-ended `*`,
+ *        which only a caller with no clock may use (tests that pin
+ *        the lower bound alone)
+ * @returns {string} the `gh api` path+query
+ */
+export function buildQuota429RunsUrl(repository, sinceIso, page = 1, untilIso = null) {
+  const pagePart = page > 1 ? `&page=${page}` : ''
+  const createdRange = untilIso === null ? `${sinceIso}..*` : `${sinceIso}..${untilIso}`
+  return `repos/${repository}/actions/workflows/implement-fix.lock.yml/runs?event=issues&status=failure&created=${createdRange}&per_page=${PER_PAGE}${pagePart}`
+}
+
+/**
+ * Builds the jobs-list endpoint whose projection finds the agent
+ * job's id for one failed run (issue #26374's script half): the
+ * `quota-429-count` mode greps the AGENT job's log, not the run's
+ * aggregate, because the signature lives in the Copilot driver's
+ * attempt output tails that only the agent job captures.
+ * @param {string} repository - e.g. "kubestellar/console"
+ * @param {string|number} runId - the failed run's id
+ * @returns {string} the `gh api` path+query (consumed with the
+ *   QUOTA_AGENT_JQ projection)
+ */
+export function buildQuotaAgentJobsUrl(repository, runId) {
+  return `repos/${repository}/actions/runs/${runId}/jobs?per_page=100`
+}
+
+/**
+ * The server-side `gh api --jq` projection for one failed run's jobs
+ * page: the agent job's log-fetch id, or the empty string when the
+ * page carries no agent job (a run whose agent job never started -
+ * its failure is a different class, not this runbook's).
+ */
+export const QUOTA_AGENT_JQ = '.jobs[] | select(.name == "agent") | .id | tostring'
+
+/**
+ * The quota-429 verdict from a measured matched-run count (the
+ * `quota-429-count` mode's classification, issue #26374).
+ *
+ * `detected` is the detected state - one or more failed runs whose
+ * agent job log carries the `429 quota exceeded` signature in the
+ * window, the alarm a caller exists to file - not a mode failure, so
+ * a well-formed non-zero count is a valid output the mode prints
+ * (`run_count=N`, `status=detected`, exit 0); the alarm branch
+ * (filing the issue, exiting 1 to red the caller) belongs to the
+ * caller, the same polarity `eventCallerStatus` gives a detected
+ * window. `clean` is the healthy window. `query_error` is a failure
+ * of the mode's own query and must never read as either: an empty or
+ * non-numeric count is a broken query result, not a zero - a dead
+ * query must never report a false all-clear, and never a false alarm
+ * either (both cost an operator trust in the one detector the class
+ * has).
+ *
+ * @param {number|string} runCount - the measured count, or the literal
+ *        string "unknown" when the query failed
+ * @returns {'clean'|'detected'|'query_error'} the status vocabulary
+ */
+export function quota429Status(runCount) {
+  if (runCount === 'unknown') return 'query_error'
+  const n = Number(runCount)
+  if (runCount === '' || runCount === undefined || runCount === null) return 'query_error'
+  if (!Number.isFinite(n) || n < 0) return 'query_error'
+  return n > 0 ? 'detected' : 'clean'
+}
+
+/**
  * Builds the Actions API runs endpoint one page of the
  * `event-caller-failure-count` mode queries (issue #26039's script
  * half): repository-wide, `status=startup_failure`, the window

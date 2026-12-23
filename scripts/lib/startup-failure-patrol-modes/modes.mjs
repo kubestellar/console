@@ -38,6 +38,10 @@ export const PATROL_MODES = Object.freeze([
   // #26039's script half; queries status=startup_failure, the burst
   // family's own status, one name filter over)
   'event-caller-failure-count',
+  // burst family: the implement-fix Copilot quota-429 count (issue
+  // #26374's script half; the buried-signal class the runbook
+  // implement-fix-quota-429.md documents, per-run agent-log grep)
+  'quota-429-count',
 ])
 
 /**
