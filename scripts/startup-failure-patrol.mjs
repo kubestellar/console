@@ -360,6 +360,7 @@ import {
   runCleanWindowBody,
   runPatrolSummary,
   runEventCallerFailureCount,
+  runQuota429Count,
 } from './lib/startup-failure-patrol-modes/burst.mjs'
 import { runSelectTracker } from './lib/startup-failure-patrol-modes/dedup.mjs'
 import {
@@ -386,6 +387,7 @@ const MODE_HANDLERS = {
   'stuck-queued-cancel': runStuckQueuedCancel,
   'stuck-queued-residue-count': runStuckQueuedResidueCount,
   'event-caller-failure-count': runEventCallerFailureCount,
+  'quota-429-count': runQuota429Count,
 }
 
 export function main(mode, env = process.env, stdout = process.stdout) {

@@ -1459,15 +1459,17 @@ test('the mode list exists exactly once: PATROL_MODES backs the dispatch table a
   const { PATROL_MODES, patrolModesList } = await import(
     '../lib/startup-failure-patrol-modes/modes.mjs'
   )
-  assert.ok(Array.isArray(PATROL_MODES) && PATROL_MODES.length === 9)
+  assert.ok(Array.isArray(PATROL_MODES) && PATROL_MODES.length === 10)
   assert.equal(
     patrolModesList(),
-    'list-runs|patrol-body|clean-window-body|patrol-summary|select-tracker|stuck-queued-count|stuck-queued-cancel|stuck-queued-residue-count|event-caller-failure-count',
+    'list-runs|patrol-body|clean-window-body|patrol-summary|select-tracker|stuck-queued-count|stuck-queued-cancel|stuck-queued-residue-count|event-caller-failure-count|quota-429-count',
     'the render order is the historical diagnostic order',
   )
   // The entry is a dispatch table over exactly that set.
   const entry = readFileSync(join(REPO_ROOT, 'scripts', 'startup-failure-patrol.mjs'), 'utf8')
-  const handlerKeys = [...entry.matchAll(/^  '([a-z-]+)': run[A-Z]\w+/gm)].map((m) => m[1])
+  // Mode names may carry digits (quota-429-count, issue #26374), so
+  // the key pattern is [a-z0-9-]+, not [a-z-]+.
+  const handlerKeys = [...entry.matchAll(/^  '([a-z0-9-]+)': run[A-Z]\w+/gm)].map((m) => m[1])
   assert.deepEqual(
     [...handlerKeys].sort(),
     [...PATROL_MODES].sort(),
@@ -1510,7 +1512,7 @@ test('the entry is a dispatch table over mode-family modules, not a switch (issu
   assert.ok(!/switch \(mode\)/.test(entry), 'the entry must stay a dispatch table; a switch is the hotspot shape regrowing')
   const modesDir = join(REPO_ROOT, 'scripts', 'lib', 'startup-failure-patrol-modes')
   const families = {
-    'burst.mjs': ['runListRuns', 'runPatrolBody', 'runCleanWindowBody', 'runPatrolSummary', 'runEventCallerFailureCount'],
+    'burst.mjs': ['runListRuns', 'runPatrolBody', 'runCleanWindowBody', 'runPatrolSummary', 'runEventCallerFailureCount', 'runQuota429Count'],
     'dedup.mjs': ['runSelectTracker'],
     'stuck.mjs': ['runStuckQueuedCount', 'runStuckQueuedCancel', 'runStuckQueuedResidueCount'],
   }

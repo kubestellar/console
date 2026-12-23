@@ -132,14 +132,27 @@ class and not this runbook's subject.
    that guardrail measures a different quota and cannot see this class at
    all (see "Why no detector can see it" #3).
 
-## Prevention (owner decision, not landed)
+## Prevention (landed 2026-12-23, issues #26168/#26374)
 
-A detector for this class needs a scheduled Actions-API patrol shape (the
-`startup-failure-patrol.yml` model: query failed `issues`-event runs of
-the workflow over a lookback window, grep the agent job logs for the
-`429 quota exceeded` signature, file one deduplicated tracker). The
-`workflow_run` shapes this repository already runs cannot see it for the
-reasons above. Filing that patrol is a workflow-file change.
+The scheduled Actions-API patrol this class needed has landed as
+`.github/workflows/implement-fix-quota-patrol.yml` (issue #26374's
+workflows half, prepared by the ci-maintainer lane's spec): every 30
+minutes it runs the regression-tested `quota-429-count` mode of
+`scripts/startup-failure-patrol.mjs`, which queries the workflow's own
+failed `issues`-event runs over a 2-hour window (both bounds
+server-side), projects each run's `agent` job id from its jobs page,
+greps that job's log for the literal `429 quota exceeded` signature, and
+prints the matched run list. A detected window files one deduplicated
+tracker titled `implement-fix Copilot quota-429 burst` (label
+`workflow-failure`) or comments on the open one, then reds the patrol
+run; a dead query reds the job with no count line, so a broken patrol
+never reads as a clean window. The mode's contract is pinned by section
+19 of `scripts/__tests__/startup-failure-patrol.cutoff.test.mjs` and
+the workflow is watched by the liveness table and the
+`workflow-failure-issue.yml` catch-all like every other scheduled
+patrol. The `workflow_run` shapes this repository already runs still
+cannot see the class for the reasons above; the patrol is the only
+detector.
 
 ## Drift guard
 
@@ -151,4 +164,5 @@ markers, the guardrail-blindness premise, both index rows, and an
 inversion arm keyed on the md's `issues: [labeled]` trigger and the lock's
 AIC-guardrail plumbing - if a future gh-aw recompile changes either, the
 suite fails so this runbook's detection analysis gets re-verified rather
-than rotting.
+than rotting. The landed Prevention state has its own pin: section 7h
+below holds the runbook to the patrol's presence and shape.

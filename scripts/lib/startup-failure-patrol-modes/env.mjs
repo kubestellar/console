@@ -41,6 +41,7 @@ import {
   DEFAULT_LOOKBACK_HOURS,
   DEFAULT_STUCK_CANCEL_MAX_PAGES,
   DEFAULT_EVENT_CALLER_WINDOW_HOURS,
+  DEFAULT_QUOTA_WINDOW_HOURS,
 } from '../startup-failure-patrol.mjs'
 
 /**
@@ -125,6 +126,31 @@ export function eventCallerWindowHours(env) {
   if (!Number.isFinite(parsed) || parsed <= 0) {
     process.stderr.write(
       `startup-failure-patrol.mjs: invalid EVENT_CALLER_WINDOW_HOURS '${raw}' (expected a positive number)\n`,
+    )
+    process.exit(1)
+  }
+  return parsed
+}
+
+/**
+ * The window for `quota-429-count`, from QUOTA_WINDOW_HOURS (default
+ * 2, a separate constant from every other window - see
+ * DEFAULT_QUOTA_WINDOW_HOURS). Malformed input fails loudly rather
+ * than silently widening or narrowing the window, the same contract
+ * lookbackHours and eventCallerWindowHours carry: a NaN window read
+ * as "everything" would re-alarm on months of settled history every
+ * 30 minutes, and read as "nothing" would blind the mode to any real
+ * burst.
+ * @param {object} env
+ * @returns {number}
+ */
+export function quotaWindowHours(env) {
+  const raw = env.QUOTA_WINDOW_HOURS
+  if (raw === undefined || raw === '') return DEFAULT_QUOTA_WINDOW_HOURS
+  const parsed = Number(raw)
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    process.stderr.write(
+      `startup-failure-patrol.mjs: invalid QUOTA_WINDOW_HOURS '${raw}' (expected a positive number)\n`,
     )
     process.exit(1)
   }

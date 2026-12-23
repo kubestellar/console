@@ -139,6 +139,7 @@ case "$mode" in
 console-app-smoke.yml:Console App Smoke:1:1
 route-smoke.yml:Route & Modal Smoke Test:1:1
 stuck-detection.yml:Stuck Detection Workflow:1:1
+implement-fix-quota-patrol.yml:Implement-Fix Quota 429 Patrol:1:1
 auth-login-smoke.yml:Auth Login Smoke Test:1:1
 mttr-badge.yml:MTTR Badge:1:1
 ga4-error-monitor.yml:GA4 Error Monitor:1:1

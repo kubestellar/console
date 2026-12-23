@@ -53,6 +53,7 @@ on:
       # only sees a workflow that stops triggering, so a workflow that
       # RUNS and FAILS needs this catch-all)
       - "Startup Failure Patrol"
+      - "Implement-Fix Quota 429 Patrol"
       - "PR Triage SLA Monitor"
       - "PR Triage Report"
       - "Adoption Metrics GA4 Refresh"

@@ -36,6 +36,13 @@ import {
   buildEventCallerJq,
   EVENT_CALLER_WATCH_NAMES,
   EVENT_CALLER_MAX_PAGES,
+  quota429Status,
+  buildQuota429RunsUrl,
+  buildQuotaAgentJobsUrl,
+  QUOTA_AGENT_JQ,
+  QUOTA_MAX_PAGES,
+  QUOTA_429_SIGNATURE,
+  QUOTA_AGENT_JOB_NAME,
   hasMorePages,
   pageRunCount,
   pageWindowTotal,
@@ -59,6 +66,7 @@ import {
   requireEnv,
   lookbackHours,
   eventCallerWindowHours,
+  quotaWindowHours,
   envNow,
   policyCutoffMs,
 } from './env.mjs'
@@ -760,3 +768,223 @@ export function runEventCallerFailureCount(mode, env, stdout) {
   stdout.write(`run_count=${runCount}\n`)
   stdout.write(`status=${eventCallerStatus(runCount)}\n`)
   return 0}
+
+/**
+ * Fetches one page of the `quota-429-count` walk: the implement-fix
+ * workflow's failed issues-event runs page with the run id projected
+ * server-side (the same execFileSync shape fetchEventCallerPage
+ * uses). The page output is one run id per line (the projection
+ * drops every other field; a failed run that is not the quota class
+ * still appears here - the signature grep below is the class
+ * filter, not this walk).
+ * @param {string} ghBin
+ * @param {string} repository
+ * @param {string} sinceIso - the window's lower bound
+ * @param {string} untilIso - the window's upper bound (the walk's
+ *   own NOW floored to the second)
+ * @param {number} page - 1-based page number
+ * @returns {string} the projected page (run ids, one per line)
+ */
+function fetchQuota429Page(ghBin, repository, sinceIso, untilIso, page) {
+  const url = buildQuota429RunsUrl(repository, sinceIso, page, untilIso)
+  return execFileSync(
+    ghBin,
+    ['api', url, '--jq', '.workflow_runs[] | (.id | tostring)'],
+    {
+      encoding: 'utf8',
+      maxBuffer: MAX_BUFFER_BYTES,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    },
+  )
+}
+
+/**
+ * The `quota-429-count` mode handler (issue #26374's script half):
+ * counts the implement-fix workflow's failed `issues`-event runs in
+ * the QUOTA_WINDOW_HOURS window (default 2) whose AGENT job log
+ * carries the literal `429 quota exceeded` signature.
+ *
+ * The class (docs/runbooks/implement-fix-quota-429.md, the #26168
+ * buried-signal finding): a maintainer's one-pass triage fires
+ * several label events, each queueing an issues-triggered run of the
+ * gh-aw implement-fix workflow, and an engine-quota 429 kills every
+ * run's agent job after four ~2s attempts - invisible to every
+ * detector (the catch-all's gate admits only schedule/dispatch
+ * events, the harness's API-error classifiers read false through a
+ * stderr-surfaced 429, and the AIC guardrail meters a different
+ * quota). Five bursts since 2026-12-19 left no tracker until a
+ * human filed one; the dropped fix assignments for #26358/#26359
+ * (the 2026-12-23 ten-run burst) are this mode's first would-have-
+ * been-caught instance.
+ *
+ * The walk: pages of PER_PAGE failed runs, continuing while a page
+ * is full on its id-line count, stopping on the first partial page,
+ * and failing LOUDLY on a page-cap-exhausted walk (the #25472
+ * contract, the same rule event-caller-failure-count carries). For
+ * each failed run the mode lists the run's jobs, projects the
+ * `agent` job's id (QUOTA_AGENT_JQ), fetches that job's log, and
+ * greps it for the signature. A run whose jobs page carries no
+ * agent job, or whose agent-job log fetch or grep fails, is counted
+ * as UNVERIFIED (never as clean): the signature check is the class
+ * filter, and a run the mode could not verify must not silently
+ * drop out of the count - the same dead-query-never-reads-clean
+ * polarity every window carries. Unverified runs print on stderr so
+ * an operator reading a detected window knows which count to trust.
+ *
+ * Output and exit contract mirror event-caller-failure-count:
+ * prints `run_count=<N>` (the matched runs) and
+ * `status=<clean|detected|query_error>` back to back, plus one
+ * `run=<id>` line per matched run on stdout (the alarm branch needs
+ * the run list for the tracker body); exits 0 on a successful walk
+ * whether N is zero or non-zero (the alarm branch belongs to the
+ * caller), and exits 1 on a failed or unparsable query or a
+ * malformed QUOTA_WINDOW_HOURS with NO count line, so a dead query
+ * can never read as a clean window.
+ * @param {string} mode
+ * @param {object} env
+ * @param {object} stdout
+ * @returns {number}
+ */
+export function runQuota429Count(mode, env, stdout) {
+  const repository = requireEnv('REPOSITORY', env)
+  const ghBin = env.GH || 'gh'
+  const windowHours = quotaWindowHours(env)
+  const now = envNow(env)
+  const sinceIso = lookbackCutoff(windowHours, now)
+  // The upper bound is the walk's own clock, floored to the second
+  // (the burst walk's fetchWholeWindowPage bound, verbatim): an
+  // open-ended `..*` page serves the workflow's NEWEST matching
+  // runs - with 2447+ failed issues-event runs on record, a
+  // historical by-hand run would page through months of runs before
+  // reaching its own window.
+  const untilIso = new Date(Math.floor(now.getTime() / 1000) * 1000)
+    .toISOString()
+    .replace(/\.\d{3}Z$/, 'Z')
+  const matched = []
+  let unverified = 0
+  for (let page = 1; page <= QUOTA_MAX_PAGES; page++) {
+    let pageOutput
+    try {
+      pageOutput = fetchQuota429Page(ghBin, repository, sinceIso, untilIso, page)
+    } catch (err) {
+      process.stderr.write(
+        `startup-failure-patrol.mjs: quota-429-count: gh api failed for repo=${repository} page=${page} window=${sinceIso}..${untilIso}: ${err.message}\n`,
+      )
+      process.exit(1)
+    }
+    const ids = pageOutput.split('\n').filter((line) => line !== '')
+    for (const id of ids) {
+      if (!/^\d+$/.test(id)) {
+        process.stderr.write(
+          `startup-failure-patrol.mjs: quota-429-count: unparsable run id '${id}' for repo=${repository} page=${page}\n`,
+        )
+        process.exit(1)
+      }
+      if (quotaAgentLogHasSignature(ghBin, repository, id)) {
+        matched.push(id)
+      } else {
+        // Counted unverified, not clean: a log the mode could not
+        // read (or an agent job the page did not list) never drops a
+        // failed run from the count silently. The caller's alarm
+        // branch reports the unverified leg beside the matched
+        // count, and a clean window with unverified runs still reads
+        // as clean only because zero runs matched the signature the
+        // mode COULD read - the stderr line keeps the gap visible.
+        unverified++
+        process.stderr.write(
+          `startup-failure-patrol.mjs: quota-429-count: run ${id} signature unverified (no agent job on the page, or the log fetch failed)\n`,
+        )
+      }
+    }
+    if (ids.length < PER_PAGE) break
+    if (page === QUOTA_MAX_PAGES) {
+      // Cap-exhausted walk: fatal, with the numbers the contract
+      // names. The matched count so far is deliberately NOT printed
+      // as run_count (the alarm contract reads run_count as a
+      // measured window; a capped one is a truncated measurement).
+      process.stderr.write(
+        `startup-failure-patrol.mjs: quota-429-count: page cap exhausted for repo=${repository} window=${sinceIso}..${untilIso}: fetched ${page} full pages (${page * PER_PAGE} failed runs) without a partial page; raise QUOTA_MAX_PAGES (currently ${QUOTA_MAX_PAGES} pages x ${PER_PAGE} runs) so the mode reports the whole window - a truncated window must never read as a clean one (#25472's contract)\n`,
+      )
+      process.exit(1)
+    }
+  }
+  // A non-zero count is the DETECTED state and still exits 0: the
+  // alarm branch (filing the quota-429 tracker, exiting 1 to red the
+  // caller) belongs to the caller, the same polarity
+  // event-caller-failure-count carries for its window.
+  for (const id of matched) {
+    stdout.write(`run=${id}\n`)
+  }
+  if (unverified > 0) {
+    stdout.write(`unverified=${unverified}\n`)
+  }
+  stdout.write(`run_count=${matched.length}\n`)
+  stdout.write(`status=${quota429Status(matched.length)}\n`)
+  return 0
+}
+
+/**
+ * Whether one failed run's agent job log carries the `429 quota
+ * exceeded` signature (the `quota-429-count` mode's class filter).
+ *
+ * Two queries per run: the run's jobs page projected to the agent
+ * job's id (QUOTA_AGENT_JQ; a page with no agent job means the run's
+ * failure is a different class - an unstarted agent job never wrote
+ * the signature), then the job's log grepped for the literal
+ * signature. Both queries are best-effort BY DESIGN here (the caller
+ * counts the failure as an unverified run, never a clean one): a
+ * per-run query failure that killed the whole walk would let one
+ * private or archived run blind the mode to every other run in the
+ * window, while the unverified leg keeps the gap visible without
+ * costing the window.
+ * @param {string} ghBin
+ * @param {string} repository
+ * @param {string} runId
+ * @returns {boolean} true when the agent job log carries the
+ *   signature; false when it does not, when the page carries no
+ *   agent job, or when either query failed (the caller's unverified
+ *   leg distinguishes the last case)
+ */
+function quotaAgentLogHasSignature(ghBin, repository, runId) {
+  let jobId
+  try {
+    jobId = execFileSync(
+      ghBin,
+      ['api', buildQuotaAgentJobsUrl(repository, runId), '--jq', QUOTA_AGENT_JQ],
+      {
+        encoding: 'utf8',
+        maxBuffer: MAX_BUFFER_BYTES,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      },
+    ).trim()
+  } catch (err) {
+    process.stderr.write(
+      `startup-failure-patrol.mjs: quota-429-count: jobs query failed for run ${runId}: ${err.message}\n`,
+    )
+    return false
+  }
+  if (jobId === '') {
+    // No agent job on the page: the run's failure predates or
+    // bypassed the agent job (a startup failure inside the run, not
+    // the driver's quota rejection). Not the class.
+    return false
+  }
+  let log
+  try {
+    log = execFileSync(
+      ghBin,
+      ['api', `repos/${repository}/actions/jobs/${jobId}/logs`, '--allow-escape-sequences'],
+      {
+        encoding: 'utf8',
+        maxBuffer: MAX_BUFFER_BYTES,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      },
+    )
+  } catch (err) {
+    process.stderr.write(
+      `startup-failure-patrol.mjs: quota-429-count: agent log fetch failed for run ${runId} job ${jobId}: ${err.message}\n`,
+    )
+    return false
+  }
+  return log.includes(QUOTA_429_SIGNATURE)
+}

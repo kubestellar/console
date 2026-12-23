@@ -1,0 +1,190 @@
+# The scheduled Actions-API patrol for the implement-fix Copilot
+# quota-429 buried-signal class (docs/runbooks/
+# implement-fix-quota-429.md, issues #26168 and #26374): the
+# label-triggered implement-fix workflow (issues: [labeled], the
+# gh-aw compiled lock "⚠️ MANDATORY: BUILD AND LINT BEFORE EVERY
+# COMMIT ⚠️") fails its agent job on Copilot `429 quota exceeded`
+# with every harness error classifier false and the AIC guardrail
+# reading under_budget, so no event-driven detector can see the
+# class (runbook, "Why no detector can see it"): the catch-all's
+# gate admits only schedule/dispatch events, the harness's
+# API-error classifiers key on API-error payloads this stderr
+# surface never produces, and the metered-quota guardrail cannot
+# see a rejection that bills nothing. Five bursts since 2026-12-19
+# (Dec-19 five runs, Dec-20 five, Dec-21 one, Dec-22 five, Dec-23
+# ten - the last silently dropping the fix assignments for #26358
+# and #26359) left no tracker until a human or a chance audit
+# filed one. This patrol is the detection half the runbook's
+# Prevention section specifies (issue #26374's replacement shape,
+# prepared by the ci-maintainer lane and landed here because this
+# lane holds the Workflows permission).
+#
+# The two-half split the repo's other patrols use (#25436
+# established it for scheduled-workflow-liveness.yml, #25210 for
+# startup-failure-patrol.yml): the query, window filter, per-run
+# signature grep and output rendering live in the regression-tested
+# `quota-429-count` mode of scripts/startup-failure-patrol.mjs
+# (pinned by scripts/__tests__/startup-failure-patrol.*.test.mjs,
+# run in build-gate); only the orchestration - dedup by title
+# search against the stable title below through the same tested
+# select-tracker mode every other alerting site uses - is inline
+# here.
+#
+# Cadence: every 30 minutes (the issue #26374 spec: bursts last
+# minutes to hours and the quota window refills on its own), with
+# a 2-hour lookback (the mode's QUOTA_WINDOW_HOURS default) so one
+# burst is seen at least three times while the dedup leg keeps
+# those repeat sightings on one tracker. A detected window files
+# one issue or comments on the open one, then exits 1 so the patrol
+# run reds - the same alarm polarity the startup-failure patrol's
+# arms carry. A failed query reds the job through the mode's own
+# exit 1 (a dead patrol must never report a false all-clear).
+#
+# Do not "fix" the implement-fix workflow by widening its internal
+# AIC threshold in response to a detected window: that guardrail
+# measures a different quota and cannot see this class at all
+# (runbook, "Why no detector can see it" #3). The triage path,
+# including re-running the dropped fix assignments, is the
+# runbook's Triage section.
+name: Implement-Fix Quota 429 Patrol
+
+on:
+  schedule:
+    # Every 30 minutes, offset 7 minutes past the half hour so the
+    # patrol does not contend with the top-of-hour monitor batch
+    # (ga4-error-monitor hourly, pr-sla-monitor hourly).
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions: read-all  # default read; writes scoped to job below
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  patrol:
+    permissions:
+      actions: read   # needed: query this repository's workflow runs and job logs
+      issues: write   # needed: comment on / open the burst-tracking issue
+      contents: read  # needed: checkout for the patrol script
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Count quota-429 runs in the lookback window
+        id: count
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        # Delegated to the tested quota-429-count mode of
+        # scripts/startup-failure-patrol.mjs (pinned by
+        # scripts/__tests__/startup-failure-patrol.cutoff.test.mjs
+        # section 19): queries the implement-fix workflow's own runs
+        # endpoint (event=issues, status=failure, both window bounds
+        # server-side in created=<since>..<until>, the 2-hour
+        # QUOTA_WINDOW_HOURS default), then for each failed run
+        # projects the agent job's id from the run's jobs page and
+        # greps that job's log for the literal `429 quota exceeded`
+        # signature (the runbook's class discriminator). Prints one
+        # `run=<id>` line per matched run, an `unverified=<n>` line
+        # when runs could not be signature-checked, and the
+        # `run_count=<N>` / `status=<clean|detected|query_error>`
+        # pair. Exits 0 on a successful walk whether N is zero or
+        # non-zero (the alarm branch belongs to this workflow's
+        # steps below); exits 1 on a failed or unparsable query or a
+        # malformed window with NO count line, so a dead query can
+        # never read as a clean window.
+        run: |
+          set -euo pipefail
+          COUNT_OUT="$(node scripts/startup-failure-patrol.mjs quota-429-count)"
+          # One pass, the whole output: a second invocation would
+          # re-query the Actions API and re-fetch every log. Written
+          # to $GITHUB_OUTPUT before any alarm branch so the run
+          # list and counts survive the exit 1 below.
+          RUN_COUNT="$(printf '%s\n' "$COUNT_OUT" | sed -n 's/^run_count=//p')"
+          STATUS="$(printf '%s\n' "$COUNT_OUT" | sed -n 's/^status=//p')"
+          MATCHED="$(printf '%s\n' "$COUNT_OUT" | sed -n 's/^run=//p' | tr '\n' ' ')"
+          UNVERIFIED="$(printf '%s\n' "$COUNT_OUT" | sed -n 's/^unverified=//p')"
+          {
+            echo "count=$RUN_COUNT"
+            echo "status=$STATUS"
+            echo "matched=${MATCHED% }"
+            echo "unverified=${UNVERIFIED:-0}"
+          } >> "$GITHUB_OUTPUT"
+          echo "implement-fix quota-429 matched runs in the window: $RUN_COUNT (unverified: ${UNVERIFIED:-0})"
+
+      - name: Check for existing open tracker
+        if: steps.count.outputs.count != '0'
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          # select-tracker reads SEARCH_TITLE via requireEnv (the
+          # #25697 class): the value must sit in this step's env:
+          # map, never only in an inline export the run block could
+          # drop.
+          SEARCH_TITLE: "implement-fix Copilot quota-429 burst"
+        # Dedup against the stable title below through the patrol's
+        # own tested select-tracker mode (issue #25598) - the same
+        # extraction every alerting site uses - so repeat sightings
+        # of one burst (the 30-minute cadence over a 2-hour window
+        # sees each burst at least three times) comment one issue
+        # instead of filing one per slot.
+        run: |
+          EXISTING="$(node scripts/startup-failure-patrol.mjs select-tracker)"
+
+          if [ -n "$EXISTING" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "issue_number=$EXISTING" >> "$GITHUB_OUTPUT"
+            echo "Found existing tracker #${EXISTING}"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Comment on existing tracker
+        if: steps.count.outputs.count != '0' && steps.check.outputs.exists == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ steps.check.outputs.issue_number }}
+          RUN_COUNT: ${{ steps.count.outputs.count }}
+          MATCHED: ${{ steps.count.outputs.matched }}
+          UNVERIFIED: ${{ steps.count.outputs.unverified }}
+          PATROL_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue comment "$ISSUE_NUMBER" \
+            --repo "$REPOSITORY" \
+            --body "The implement-fix quota-429 patrol still sees the burst live: **${RUN_COUNT} matched run(s)** in the last 2 hours (runs: ${MATCHED}; signature-unverified: ${UNVERIFIED}). The quota window refills on its own; the runbook's triage step 2 (re-run the dropped fix assignments) applies once it does. Patrol run: ${PATROL_RUN_URL}."
+          exit 1
+
+      - name: Open new tracker
+        if: steps.count.outputs.count != '0' && steps.check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_COUNT: ${{ steps.count.outputs.count }}
+          MATCHED: ${{ steps.count.outputs.matched }}
+          UNVERIFIED: ${{ steps.count.outputs.unverified }}
+          PATROL_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create "workflow-failure" --repo "$REPOSITORY" \
+            --description "Automated: a workflow-failure class the alert gates cannot see" \
+            --color "d93f0b" 2>/dev/null || true
+          gh issue create \
+            --repo "$REPOSITORY" \
+            --title "implement-fix Copilot quota-429 burst" \
+            --label "workflow-failure,ci,kind/bug" \
+            --body "## implement-fix Copilot quota-429 burst
+
+The scheduled quota-429 patrol found **${RUN_COUNT} failed implement-fix run(s)** in the last 2 hours whose agent job log carries the literal \`429 quota exceeded\` signature (runs: ${MATCHED}; signature-unverified: ${UNVERIFIED}).
+
+This is the buried-signal class [docs/runbooks/implement-fix-quota-429.md](../../docs/runbooks/implement-fix-quota-429.md) documents: the workflow triggers on \`issues: [labeled]\`, so a maintainer's one-pass triage queues one run per label event, and an engine-quota 429 kills every run's agent job after four ~2s attempts - invisible to the catch-all (its gate admits only schedule/dispatch events), to the harness's own classifiers (the 429 surfaces on stderr, not through the API-error shape they key on), and to the AIC guardrail (a rejected request bills nothing). The only other automated record is the generic \`detector_execution_failure\` comments on the [aw] Detection Runs tracker (#24835).
+
+**Triage:** follow the runbook's Triage section - confirm whether the window is still live, re-run the assignment for any issue whose fix was silently dropped (an issue still carrying \`ai-fix-requested\` + \`triage/accepted\` with no \`ai-processing\` marker), and do not widen the workflow's AIC threshold (it measures a different quota).
+
+Patrol run: ${PATROL_RUN_URL}."
+          exit 1
