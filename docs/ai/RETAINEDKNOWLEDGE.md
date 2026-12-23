@@ -1,8 +1,8 @@
 # Resolution Memory System
 
-> **Status**: Phase 1 (frontend MVP) shipped; Phases 2-3 planned
+> **Status**: Phase 1 (frontend MVP) shipped, feedback loop included; Phases 2-3 planned
 > **Created**: 2026-01-28
-> **Last Updated**: 2026-12-23 (feedback-loop tracker added)
+> **Last Updated**: 2026-12-23 (feedback loop shipped — Phase 1 complete)
 
 ## Overview
 Save successful resolutions from AI missions and automatically surface them in future missions, showing users that their past knowledge is being leveraged.
@@ -34,15 +34,18 @@ The user must always see that their past missions are informing the current one:
 > private/shared save flow), `web/src/hooks/useMissionPromptBuilder.ts`
 > (prompt injection of matched resolutions) and
 > `web/src/components/layout/mission-sidebar/MissionResolution.tsx`
-> (sidebar integration). The one Phase 1 step not yet shipped is the
-> effectiveness-feedback loop: `useMissionChatFeedback` wires
-> `recordUsage` behind an `appliedResolutionId` that is never set, so
-> `timesSuccessful` is only displayed, never updated by real feedback.
-> The one-PR wiring fix that connects the Apply path to the feedback
-> handlers (threading the applied resolution's id so mission ratings
-> call `recordUsage` for real, with a red-first UI test) is scoped and
-> tracked in
-> [#26382](https://github.com/kubestellar/console/issues/26382).
+> (sidebar integration). The effectiveness-feedback loop — the one
+> Phase 1 step that shipped late — is now complete: the Apply path in
+> `useMissionSidebarActions.ts` threads the applied resolution's id
+> into `useMissionSidebarState.ts` (cleared on mission switch so
+> feedback never credits the wrong mission), and
+> `useMissionChatFeedback.ts` now calls `recordUsage` for real when
+> the user rates the mission, so `timesUsed`/`timesSuccessful` accrue
+> from live feedback. Shipped in
+> [#26401](https://github.com/kubestellar/console/pull/26401)
+> (closes the wiring tracker
+> [#26382](https://github.com/kubestellar/console/issues/26382));
+> Phase 1 has no unshipped steps remaining.
 
 ### Data Structure
 ```typescript
