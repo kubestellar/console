@@ -327,7 +327,35 @@ describe('preloadCacheFromStorage', () => {
 // Storage-denied regression arm (#26386): the meta-key sweep in
 // clearAllCaches must survive a throwing localStorage (private mode, quota,
 // sandboxed iframe) instead of rejecting the whole clear operation.
+//
+// NOTE on the technique: src/test/setup.ts REPLACES window.localStorage with
+// a plain-object mock (own-property methods, no Storage.prototype in its
+// chain), so a Storage.prototype.removeItem spy never intercepts it. The arm
+// swaps window.localStorage itself for a stand-in that allows the read side
+// (length/key used by the sweep) but throws on every removeItem, restoring
+// the setup.ts mock afterwards. safeRemove swallows the denial, so the whole
+// clear operation must still resolve.
 // ---------------------------------------------------------------------------
+
+/** Install `standIn` as window.localStorage for the duration of the callback. */
+async function withLocalStorage<T>(standIn: unknown, fn: () => Promise<T>): Promise<T> {
+  const real = window.localStorage
+  try {
+    Object.defineProperty(window, 'localStorage', { value: standIn, configurable: true })
+  } catch {
+    Object.defineProperty(window, 'localStorage', { value: standIn })
+  }
+  try {
+    return await fn()
+  } finally {
+    Object.defineProperty(window, 'localStorage', {
+      value: real,
+      configurable: true,
+      writable: true,
+    })
+  }
+}
+
 describe('clearAllCaches under storage denial (#26386)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -335,15 +363,32 @@ describe('clearAllCaches under storage denial (#26386)', () => {
   })
 
   it('still resolves when removeItem throws on every meta key', async () => {
-    localStorage.setItem('kc_meta:cluster-a', '{"consecutiveFailures":2}')
-
-    const removeItem = vi.spyOn(Storage.prototype, 'removeItem')
-      .mockImplementation(() => { throw new DOMException('SecurityError') })
+    // Private backing store seeded with one meta key; reads work, removals
+    // throw — the "storage denies writes" shape.
+    const store: Record<string, string> = {
+      'kc_meta:cluster-a': '{"consecutiveFailures":2}',
+    }
+    let removalsDenied = 0
+    const readOnly = {
+      getItem: (key: string) => store[key] ?? null,
+      setItem: (key: string, value: string) => { store[key] = value },
+      removeItem: () => {
+        removalsDenied++
+        throw new DOMException('SecurityError')
+      },
+      clear: () => {},
+      key: (index: number) => Object.keys(store)[index] ?? null,
+      get length() { return Object.keys(store).length },
+    }
 
     const { clearAllCaches } = await freshImport()
-    await expect(clearAllCaches()).resolves.toBeUndefined()
+    await withLocalStorage(readOnly, async () => {
+      await expect(clearAllCaches()).resolves.toBeUndefined()
+    })
 
-    removeItem.mockRestore()
-    expect(localStorage.getItem('kc_meta:cluster-a')).toBe('{"consecutiveFailures":2}')
+    // The sweep really attempted the removal and had it denied...
+    expect(removalsDenied).toBeGreaterThan(0)
+    // ...and the denied write left the stored meta entry intact.
+    expect(store['kc_meta:cluster-a']).toBe('{"consecutiveFailures":2}')
   })
 })
