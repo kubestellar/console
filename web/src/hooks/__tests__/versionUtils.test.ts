@@ -399,3 +399,44 @@ describe('loadSkippedVersions', () => {
     expect(loadSkippedVersions()).toEqual([])
   })
 })
+
+// ---------------------------------------------------------------------------
+// Storage-denied regression arms (#26389): localStorage throws in private /
+// incognito mode, on quota exceeded, and in sandboxed iframes. The documented
+// loaders must fall back to their documented defaults ('developer' on
+// localhost / 'stable' elsewhere, auto-update false) instead of throwing,
+// and the releases-cache save must not crash the fetch path.
+// ---------------------------------------------------------------------------
+describe('versionUtils under storage denial (#26389)', () => {
+  beforeEach(() => { localStorage.clear() })
+
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('loadChannel falls back to the documented default when getItem throws', () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem')
+      .mockImplementation(() => { throw new DOMException('SecurityError') })
+
+    // jsdom runs on localhost, whose documented default is 'developer'.
+    expect(loadChannel()).toBe('developer')
+
+    getItem.mockRestore()
+  })
+
+  it('loadAutoUpdateEnabled falls back to false when getItem throws', () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem')
+      .mockImplementation(() => { throw new DOMException('SecurityError') })
+
+    expect(loadAutoUpdateEnabled()).toBe(false)
+
+    getItem.mockRestore()
+  })
+
+  it('saveCache does not throw when setItem throws', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => { throw new DOMException('QuotaExceededError') })
+
+    expect(() => saveCache([{ tag_name: 'v1.0.0' } as GitHubRelease], null)).not.toThrow()
+
+    setItem.mockRestore()
+  })
+})
