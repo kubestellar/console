@@ -19,7 +19,7 @@
 # Hashes cover all manylinux x86_64 wheels (cp310 through cp315, including
 # the free-threaded -t builds) for the ubuntu-latest GitHub Actions runner,
 # pip picks the wheel matching the runner's interpreter.
-pyyaml==6.0.4 \
+pyyaml==6.0.5 \
     --hash=sha256:88a089e6424a8a256321270620d5a4328ad5227fb2061b07d33f596894336914 \
     --hash=sha256:622aa875fa6533f25fedcffe23079357d65a690d462200afed5d8e9d0e01ebee \
     --hash=sha256:93bfb2459195406a518e2f487a9bbf01df240175f31e06f5a252ac6734c7bbf0 \
