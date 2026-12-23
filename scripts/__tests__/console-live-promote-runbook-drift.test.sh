@@ -827,5 +827,13 @@ else
   fail "runbook teaches the availability-vs-auth boundary and the owner diagnosis step" \
     "docs/runbooks/console-live-promote-no-alert.md must keep the section explaining a 5xx on an authenticated canary poll is availability (its own tracker, not #20594) and that diagnosing the outage window needs console-live cluster access, see #26343"
 fi
+if grep -q "misfiled recurrence" "$RUNBOOK" \
+  && grep -q "replay the run's log shape" "$RUNBOOK" \
+  && grep -q "not disarm the recurrence path" "$RUNBOOK"; then
+  pass "runbook teaches the misfiled-recurrence triage for an already-reopened tracker"
+else
+  fail "runbook teaches the misfiled-recurrence triage for an already-reopened tracker" \
+    "docs/runbooks/console-live-promote-no-alert.md must keep the section teaching what to do with a tracker the pre-fix classifier already reopened with a misfiled 503 recurrence (the #20594 shape): verify the class no longer routes there by replaying the log shape, check the surrounding slots, then close-as-resolved or retitle - closing does not disarm the recurrence path, see #26343 and #26345"
+fi
 
 summary
