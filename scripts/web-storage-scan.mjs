@@ -51,7 +51,7 @@ import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative } from 'path';
 
 const STORAGE_CALL_PATTERN = /\b(?:localStorage|sessionStorage)\.(?:getItem|setItem|removeItem)\b/g;
-const SAFE_WRAPPER_PATTERN = /\b(?:safeGet|safeSet|safeRemove|safeGetJSON|safeSetJSON)\s*\(/;
+const SAFE_WRAPPER_PATTERN = /\b(?:safeGet|safeSet|safeRemove|safeGetJSON|safeSetJSON|safeSessionGet|safeSessionSet|safeSessionRemove)\s*\(/;
 const SAFE_WRAPPER_FILE_PATTERN = /(^|\/)safeLocalStorage\.(ts|tsx|js|jsx)$/;
 const TRY_BLOCK_START_PATTERN = /\btry\s*\{/g;
 const CATCH_OR_FINALLY_PATTERN = /\b(?:catch|finally)\s*[\({]/;
@@ -89,6 +89,22 @@ function collectTryBlocks(source) {
       if (quote) {
         if (ch === '\\') i++;
         else if (ch === quote) quote = null;
+        continue;
+      }
+      // Line comments: an apostrophe in prose ("user's.") must not open a
+      // quote state that swallows the block's closing brace (the walker
+      // mis-read logoutCleanup.ts:56 as unguarded this way). Skip to the
+      // next line instead.
+      if (ch === '/' && source[i + 1] === '/') {
+        const nl = source.indexOf('\n', i);
+        if (nl === -1) break; // comment runs to EOF; block cannot close
+        i = nl; // the loop's i++ moves past the newline
+        continue;
+      }
+      if (ch === '/' && source[i + 1] === '*') {
+        const close = source.indexOf('*/', i);
+        if (close === -1) break; // unterminated block comment
+        i = close + 1; // past the '*/'
         continue;
       }
       if (ch === '"' || ch === "'" || ch === '`') {

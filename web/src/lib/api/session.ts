@@ -10,6 +10,7 @@ import { reportAppError } from '../errors/handleError'
 import { ROUTES } from '../../config/routes'
 import { RateLimitError } from './types'
 import { AUTH_LOGOUT_ENDPOINT, AUTH_VERIFY_ENDPOINT } from './endpoints'
+import { safeRemove } from '../safeLocalStorage'
 
 const API_BASE = ''
 /** Delay before redirecting to login after session expiry (lets user see the banner) */
@@ -154,8 +155,8 @@ export function performSessionExpiry(): void {
 
   // Clear auth state
   clearStoredAuthToken()
-  localStorage.removeItem(STORAGE_KEY_USER_CACHE)
-  localStorage.removeItem(STORAGE_KEY_HAS_SESSION)
+  safeRemove(STORAGE_KEY_USER_CACHE)
+  safeRemove(STORAGE_KEY_HAS_SESSION)
 
   // Redirect to login after a delay so the user sees the banner
   setTimeout(() => {
