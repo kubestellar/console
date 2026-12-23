@@ -2,7 +2,7 @@
 
 > **Status**: Phase 1 (frontend MVP) shipped; Phases 2-3 planned
 > **Created**: 2026-01-28
-> **Last Updated**: 2026-12-23
+> **Last Updated**: 2026-12-23 (feedback-loop tracker added)
 
 ## Overview
 Save successful resolutions from AI missions and automatically surface them in future missions, showing users that their past knowledge is being leveraged.
@@ -38,6 +38,11 @@ The user must always see that their past missions are informing the current one:
 > effectiveness-feedback loop: `useMissionChatFeedback` wires
 > `recordUsage` behind an `appliedResolutionId` that is never set, so
 > `timesSuccessful` is only displayed, never updated by real feedback.
+> The one-PR wiring fix that connects the Apply path to the feedback
+> handlers (threading the applied resolution's id so mission ratings
+> call `recordUsage` for real, with a red-first UI test) is scoped and
+> tracked in
+> [#26382](https://github.com/kubestellar/console/issues/26382).
 
 ### Data Structure
 ```typescript
