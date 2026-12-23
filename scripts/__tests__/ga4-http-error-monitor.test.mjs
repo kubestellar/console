@@ -21,7 +21,6 @@ import { spawnSync } from 'node:child_process'
 import {
   HTTP_ERROR_EVENT,
   PRODUCTION_HOSTNAME,
-  DEFAULT_HTTP_ERROR_THRESHOLD,
   ISSUE_PREFIX,
   validHoursSet,
   httpErrorReportBody,
@@ -233,7 +232,6 @@ test('renderDetailLines caps at the top 5 details by count', () => {
 })
 
 test('evaluateHttpErrors returns a full decision over a synthetic response', () => {
-  const valid = validHoursSet(2, NOW)
   const response = { rows: [row('2026122311', '/compute', 25, 3)] }
   // Inject the fixed window by passing rows already inside it and the
   // now option so validHoursSet is built from the same instant.
