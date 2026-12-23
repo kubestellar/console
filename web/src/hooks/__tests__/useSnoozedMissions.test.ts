@@ -153,7 +153,7 @@ describe('useSnoozedMissions under storage denial (#26388)', () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem')
       .mockImplementation(() => { throw new DOMException('QuotaExceededError') })
 
-    const { result, module } = await renderSnoozedMissionsHook()
+    const { result } = await renderSnoozedMissionsHook()
 
     act(() => {
       result.current.snoozeMission(MOCK_SUGGESTION)
