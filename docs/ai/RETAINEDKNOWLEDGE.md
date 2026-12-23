@@ -1,8 +1,8 @@
 # Resolution Memory System
 
-> **Status**: Planned - Ready for implementation
+> **Status**: Phase 1 (frontend MVP) shipped; Phases 2-3 planned
 > **Created**: 2026-01-28
-> **Last Updated**: 2026-01-28
+> **Last Updated**: 2026-12-23
 
 ## Overview
 Save successful resolutions from AI missions and automatically surface them in future missions, showing users that their past knowledge is being leveraged.
@@ -24,6 +24,17 @@ The user must always see that their past missions are informing the current one:
 ---
 
 ## Phase 1: MVP - Frontend-Only (localStorage)
+
+> **Shipped** (frontend only): `web/src/hooks/useResolutions.ts` (store,
+> signature detection, similarity search, effectiveness sorting, localStorage
+> persistence), `web/src/components/missions/ResolutionKnowledgePanel.tsx`
+> (left panel, with `ResolutionCard` implemented inside it),
+> `web/src/components/missions/SaveResolutionDialog.tsx` (save flow with the
+> private/shared visibility choice), and prompt injection plus user-visible
+> matches in `web/src/hooks/useMissionPromptBuilder.ts`. The feedback-loop
+> step below ("Did this fix work?", `timesSuccessful` updates) is the
+> not-yet-shipped remainder of this phase: nothing writes `timesSuccessful`
+> after save, so the success-rate display stays at its initial value.
 
 ### Data Structure
 ```typescript
@@ -149,6 +160,10 @@ interface Resolution {
 
 ## Phase 2: Backend Persistence + Sharing
 
+> **Not started**: `pkg/api/handlers/resolutions.go` and
+> `pkg/models/resolution.go` do not exist and `pkg/store/sqlite.go` has no
+> resolutions table; resolutions live only in per-browser localStorage.
+
 ### Database Schema (pkg/store/sqlite.go)
 
 ```sql
@@ -250,12 +265,12 @@ POST   /api/resolutions/:id/usage    - Record usage + success/failure
 
 | File | Changes |
 |------|---------|
-| `web/src/hooks/useResolutions.ts` | NEW - Resolution storage and search |
+| `web/src/hooks/useResolutions.ts` | Resolution storage and search (shipped) |
 | `web/src/hooks/useMissions.tsx` | Add resolution lookup on start, save on complete |
-| `web/src/components/layout/MissionSidebar.tsx` | Integrate left panel in fullscreen mode |
-| `web/src/components/missions/ResolutionKnowledgePanel.tsx` | NEW - Left panel showing related resolutions |
-| `web/src/components/missions/SaveResolutionDialog.tsx` | NEW - Save flow with visibility choice |
-| `web/src/components/missions/ResolutionCard.tsx` | NEW - Individual resolution display |
+| `web/src/components/layout/mission-sidebar/MissionSidebar.tsx` | Integrate left panel in fullscreen mode (shipped via `mission-sidebar/MissionResolution.tsx`) |
+| `web/src/components/missions/ResolutionKnowledgePanel.tsx` | Left panel showing related resolutions (shipped; `ResolutionCard` lives inside this file) |
+| `web/src/components/missions/SaveResolutionDialog.tsx` | Save flow with visibility choice (shipped) |
+| `web/src/components/missions/ResolutionKnowledgePanel.tsx` (`ResolutionCard`) | Individual resolution display (shipped inside the panel file) |
 | `pkg/store/sqlite.go` | Add resolutions table and queries |
 | `pkg/api/handlers/resolutions.go` | NEW - Resolution API endpoints |
 | `pkg/models/resolution.go` | NEW - Resolution model |
