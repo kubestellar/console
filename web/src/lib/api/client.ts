@@ -420,6 +420,44 @@ class ApiClient {
 
 export const api = new ApiClient()
 
+/** Max length of the request path embedded in authFetch's ksc_http_error detail. */
+const AUTHFETCH_ERROR_DETAIL_PATH_MAX_LEN = 120
+/** Prefix for authFetch's ksc_http_error detail; the request path follows. */
+const AUTHFETCH_ERROR_DETAIL_PREFIX = 'authFetch'
+/** DOMException name AbortSignal.timeout() rejects fetch with. */
+const TIMEOUT_ERROR_NAME = 'TimeoutError'
+
+/**
+ * Report an authFetch failure to the client-side HTTP-error surface
+ * (`ksc_http_error`, via emitHttpError) without consuming the Response body.
+ *
+ * authFetch returns a raw Response whose body callers read themselves
+ * (including stream readers — kagentBackend.ts / kagentiProviderBackend.ts
+ * call `resp.body.getReader()` after it resolves), so unlike the ApiClient
+ * methods this cannot read the error body; the normalized request path is
+ * the detail instead. emitHttpError already drops auth statuses (401/403),
+ * timeouts and demo mode, so the emission here only fires for the failure
+ * classes GA4 monitoring can act on. Tracked by #26412's emitter half.
+ */
+function emitAuthFetchHttpError(httpStatus: string, input: RequestInfo | URL): void {
+  const path = extractRequestPath(input)
+  emitHttpError(httpStatus, `${AUTHFETCH_ERROR_DETAIL_PREFIX} ${path.slice(0, AUTHFETCH_ERROR_DETAIL_PATH_MAX_LEN)}`)
+}
+
+/**
+ * Whether a fetch rejection from authFetch is a timeout of either kind:
+ * the wrapper's own `AbortSignal.timeout()` rejects with a TimeoutError
+ * DOMException, while a caller-aborted controller produces an AbortError.
+ * (The ApiClient methods use manual AbortControllers, so isAbortError alone
+ * covers them; authFetch needs both names.)
+ */
+function isTimeoutRejection(err: unknown): boolean {
+  return (
+    isAbortError(err) ||
+    (!!err && typeof err === 'object' && (err as { name?: unknown }).name === TIMEOUT_ERROR_NAME)
+  )
+}
+
 /**
  * Drop-in replacement for `fetch()` that auto-injects the JWT Authorization
  * header from localStorage.  Use this for MCP endpoint calls that need auth
@@ -455,9 +493,21 @@ export async function authFetch(input: RequestInfo | URL, init?: RequestInit): P
     if (response.status === 401 && !path.startsWith('/api/github/')) {
       handle401()
     }
+    if (!response.ok) {
+      emitAuthFetchHttpError(String(response.status), input)
+    }
     return response
   } catch (error) {
     markBackendFailure()
+    if (isTimeoutRejection(error)) {
+      // Caller-cancelled streams (AbortError) and the wrapper's own
+      // AbortSignal.timeout (TimeoutError) both land here; emitHttpError's
+      // timeout arm drops cancelled/aborted details, so emit unconditionally
+      // and let the sink classify.
+      emitAuthFetchHttpError('timeout', input)
+    } else if (error instanceof TypeError && error.message.includes('fetch')) {
+      emitAuthFetchHttpError('network', input)
+    }
     throw error
   }
 }
