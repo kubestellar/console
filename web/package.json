@@ -113,7 +113,7 @@
     "@playwright/test": "1.61.1",
     "@storybook/addon-a11y": "^11.0.6",
     "@storybook/react": "^11.0.6",
-    "@storybook/react-vite": "^11.0.5",
+    "@storybook/react-vite": "^11.0.6",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
