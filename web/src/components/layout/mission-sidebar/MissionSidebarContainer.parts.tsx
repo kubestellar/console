@@ -127,6 +127,7 @@ export function MissionSidebarSurface({
       missionChatKey={activeMission?.id}
       missionChatProps={{
         mission: activeMission!,
+        appliedResolutionId: state.appliedResolutionId,
         isFullScreen,
         onToggleFullScreen: () => setFullScreen(true),
         onOpenOrbitDialog: (prefill) => {

@@ -82,6 +82,7 @@ export function useMissionSidebarActions({
     setNewMissionPrompt,
     setShowSavedToast,
     setToastCountdown,
+    setAppliedResolutionId,
     setViewingMission,
     setViewingMissionRaw,
     setPendingDismissMissionId,
@@ -178,7 +179,11 @@ export function useMissionSidebarActions({
 
   const applyResolution = useCallback((resolution: Parameters<typeof handleApplyResolution>[1]) => {
     handleApplyResolution(activeMission, resolution, sendMessage)
-  }, [activeMission, sendMessage])
+    // Record which resolution was applied so mission feedback can credit it
+    // (#26382): the learning loop's timesUsed/timesSuccessful writer is only
+    // reachable when this id is set.
+    setAppliedResolutionId(resolution.id)
+  }, [activeMission, sendMessage, setAppliedResolutionId])
 
   const rollbackMission = useCallback((mission: Mission) => {
     handleRollback(mission, startMission, openSidebar)

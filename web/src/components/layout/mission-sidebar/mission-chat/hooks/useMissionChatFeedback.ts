@@ -3,6 +3,8 @@ import type { Mission, MissionActionBundle } from '../../../../../hooks/useMissi
 
 interface UseMissionChatFeedbackParams {
   mission: Mission
+  /** Id of the resolution the user applied to this mission (#26382). */
+  appliedResolutionId?: string | null
   rateMission: MissionActionBundle['rateMission']
   recordUsage: (id: string, successful: boolean) => void
 }
@@ -11,10 +13,15 @@ interface UseMissionChatFeedbackParams {
  * Owns per-mission feedback state: which missions have had their feedback prompt
  * dismissed, and the positive/negative rating handlers. Also derives the two prompt
  * visibility flags that depend on the dismissed set.
+ *
+ * When the user applied a saved resolution to this mission and then rates it,
+ * the rating also records the resolution's usage outcome (the RETAINEDKNOWLEDGE
+ * learning loop: timesUsed/timesSuccessful/lastUsed). The applied id comes from
+ * the sidebar's applyResolution action; a mission with no applied resolution
+ * rates without touching resolution effectiveness.
  */
-export function useMissionChatFeedback({ mission, rateMission, recordUsage }: UseMissionChatFeedbackParams) {
+export function useMissionChatFeedback({ mission, appliedResolutionId = null, rateMission, recordUsage }: UseMissionChatFeedbackParams) {
   const [feedbackDismissed, setFeedbackDismissed] = useState<Set<string>>(new Set())
-  const [appliedResolutionId] = useState<string | null>(null)
 
   const dismissMissionFeedback = useCallback(() => {
     setFeedbackDismissed((previous) => new Set(previous).add(mission.id))

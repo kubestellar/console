@@ -31,6 +31,8 @@ import { cn } from '../../../../lib/cn'
 
 export interface MissionChatProps {
   mission: Mission
+  /** Id of the resolution the user last applied to this mission (#26382). */
+  appliedResolutionId?: string | null
   isFullScreen?: boolean
   fontSize?: FontSize
   onToggleFullScreen?: () => void
@@ -39,6 +41,7 @@ export interface MissionChatProps {
 
 export function MissionChat({
   mission,
+  appliedResolutionId = null,
   isFullScreen = false,
   fontSize = 'base',
   onToggleFullScreen,
@@ -128,7 +131,7 @@ export function MissionChat({
     handleNegativeFeedback,
     showCompletedFeedback,
     showSaveResolutionPrompt,
-  } = useMissionChatFeedback({ mission, rateMission, recordUsage })
+  } = useMissionChatFeedback({ mission, appliedResolutionId, rateMission, recordUsage })
 
   const {
     showSaveDialog,
