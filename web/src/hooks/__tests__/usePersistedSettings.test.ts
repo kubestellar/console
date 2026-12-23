@@ -796,20 +796,18 @@ describe('usePersistedSettings under storage denial (#26389)', () => {
     // through the safe wrappers, so both denials must be swallowed.
     mockFetch.mockReturnValue(jsonResponse({}))
 
-    let result: { current: { loaded: boolean } } | null = null
     try {
       // renderHook mounts the hook; its effect fires synchronously inside
       // act, so an unguarded localStorage access would throw here.
-      result = renderHook(() => usePersistedSettings()).result
+      const { result } = renderHook(() => usePersistedSettings())
 
       // The load is async (agentFetch microtasks) — flush it like every
       // other load-path test in this file does, so `loaded` is asserted
       // after the load cycle settles rather than before it starts.
       await flushMicrotasks()
       // Assert inside the try, while the denial window is still open, so
-      // the assignment above is used on every path and the read cannot
-      // race the storage restore in finally.
-      expect(result?.current.loaded).toBe(true)
+      // the read cannot race the storage restore in finally.
+      expect(result.current.loaded).toBe(true)
       // The denied storage really was consulted by the load path.
       expect(denial.accessAttempts()).toBeGreaterThan(0)
     } finally {
