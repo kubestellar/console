@@ -13,6 +13,7 @@ import type { MissionActionBundle } from './useMissions.types'
 import { createMissionStartActions } from './useMissions.start'
 import { createMissionMessagingActions } from './useMissions.messaging'
 import { areOptionalPollersSuppressed, isLocalAgentSuppressed } from '../lib/constants/network'
+import { safeSet } from '../lib/safeLocalStorage'
 
 function isExpectedAgentUnavailable(error: unknown): boolean {
   if (!(isLocalAgentSuppressed() || areOptionalPollersSuppressed())) return false
@@ -113,7 +114,7 @@ export function createMissionActions(
   }
 
   const selectAgent = (agentName: string) => {
-    localStorage.setItem(SELECTED_AGENT_KEY, agentName)
+    safeSet(SELECTED_AGENT_KEY, agentName)
     state.setSelectedAgent(agentName)
     if (agentName === NONE_AGENT) return
     if (state.selectAgentPending.current !== null) {

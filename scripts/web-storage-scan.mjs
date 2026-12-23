@@ -51,7 +51,7 @@ import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative } from 'path';
 
 const STORAGE_CALL_PATTERN = /\b(?:localStorage|sessionStorage)\.(?:getItem|setItem|removeItem)\b/g;
-const SAFE_WRAPPER_PATTERN = /\b(?:safeGet|safeSet|safeRemove|safeGetJSON|safeSetJSON)\s*\(/;
+const SAFE_WRAPPER_PATTERN = /\b(?:safeGet|safeSet|safeRemove|safeGetJSON|safeSetJSON|safeSessionGet|safeSessionSet|safeSessionRemove|safeStorage)\s*\(/;
 const SAFE_WRAPPER_FILE_PATTERN = /(^|\/)safeLocalStorage\.(ts|tsx|js|jsx)$/;
 const TRY_BLOCK_START_PATTERN = /\btry\s*\{/g;
 const CATCH_OR_FINALLY_PATTERN = /\b(?:catch|finally)\s*[\({]/;

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import type { MissionSuggestion } from '../types/missions'
 import { emitSnoozed, emitUnsnoozed } from '../lib/analytics'
 import { MS_PER_DAY, MS_PER_HOUR, MS_PER_MINUTE } from '../lib/constants/time'
+import { safeSetJSON } from '../lib/safeLocalStorage'
 
 const STORAGE_KEY = 'kubestellar-snoozed-missions'
 const SNOOZE_DURATION_MS = MS_PER_DAY // 24 hours
@@ -74,7 +75,7 @@ function loadState(): StoredState {
 }
 
 function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+  safeSetJSON(STORAGE_KEY, state)
 }
 
 // Initialize on module load

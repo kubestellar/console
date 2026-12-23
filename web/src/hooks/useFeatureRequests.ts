@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { api, RateLimitError } from '../lib/api'
 import { STORAGE_KEY_TOKEN, STORAGE_KEY_HAS_SESSION, DEMO_TOKEN_VALUE } from '../lib/constants'
 import { getStoredAuthToken } from '../lib/authToken'
+import { safeGet } from '../lib/safeLocalStorage'
 import { MIN_PERCEIVED_DELAY_MS } from '../lib/constants/network'
 import { MS_PER_DAY, MS_PER_HOUR } from '../lib/constants/time'
 
@@ -17,8 +18,13 @@ const FEEDBACK_ATTACHMENT_LIMIT_ERROR = 'Attachments are too large to submit. Ke
 // once the backend confirms a cookie-backed session, so it's the authoritative
 // signal that a real user is logged in even with an empty localStorage token.
 async function isDemoUser(): Promise<boolean> {
-  if (localStorage.getItem(STORAGE_KEY_HAS_SESSION) === 'true') return false
-  const token = await getStoredAuthToken() || localStorage.getItem(STORAGE_KEY_TOKEN)
+  // Both reads are best-effort: getStoredAuthToken() owns its own guarded
+  // store (authToken.ts falls back to the in-memory token on denial); the
+  // raw localStorage token here is only a legacy fallback for demo tokens,
+  // so a denied read falls through to the demo-token comparison as "no
+  // token" (the same handling getStoredAuthToken's catch arm applies).
+  if (safeGet(STORAGE_KEY_HAS_SESSION) === 'true') return false
+  const token = await getStoredAuthToken() || safeGet(STORAGE_KEY_TOKEN)
   return !token || token === DEMO_TOKEN_VALUE
 }
 

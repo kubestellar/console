@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 // Mock getDemoMode so storage functions are testable without demo mode side effects
 const { mockGetDemoMode } = vi.hoisted(() => ({
@@ -221,5 +221,40 @@ describe('getSelectedKagentiAgentFromStorage', () => {
   it('returns null for empty stored value', () => {
     localStorage.setItem(KAGENTI_SELECTED_AGENT_KEY, '')
     expect(getSelectedKagentiAgentFromStorage()).toBeNull()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Storage-denied regression arms (#26388): localStorage throws in private /
+// incognito mode, on quota exceeded, and in sandboxed iframes. The corrupted /
+// non-array clear paths must not replace the parse fallback with a throw —
+// previously the removeItem inside those error arms was unguarded, so a
+// storage denial escaped loadMissions' catch and crashed the missions card.
+// ---------------------------------------------------------------------------
+describe('loadMissions under storage denial (#26388)', () => {
+  beforeEach(() => { localStorage.clear() })
+
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('still returns the fallback when removeItem throws on the corrupted-JSON path', () => {
+    localStorage.setItem(MISSIONS_STORAGE_KEY, 'not-valid-json{{{')
+
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem')
+      .mockImplementation(() => { throw new DOMException('SecurityError') })
+
+    expect(loadMissions()).toEqual([])
+
+    removeItem.mockRestore()
+  })
+
+  it('still returns the fallback when removeItem throws on the non-array path', () => {
+    localStorage.setItem(MISSIONS_STORAGE_KEY, '{"not":"an array"}')
+
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem')
+      .mockImplementation(() => { throw new DOMException('SecurityError') })
+
+    expect(loadMissions()).toEqual([])
+
+    removeItem.mockRestore()
   })
 })
