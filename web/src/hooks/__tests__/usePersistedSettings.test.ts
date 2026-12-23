@@ -799,8 +799,10 @@ describe('usePersistedSettings under storage denial (#26389)', () => {
     let result: { current: { loaded: boolean } } | null = null
     try {
       // renderHook mounts the hook; its effect fires synchronously inside
-      // act, so an unguarded localStorage access would throw here.
-      result = renderHook(() => usePersistedSettings()).result
+      // act, so an unguarded localStorage access would throw here. The
+      // assignment inside try is read after the finally block restores the
+      // real storage, so the render itself stays inside the denial window.
+      result = renderHook(() => usePersistedSettings()).result // eslint-disable-line no-useless-assignment -- read after finally
 
       // The load is async (agentFetch microtasks) — flush it like every
       // other load-path test in this file does, so `loaded` is asserted
