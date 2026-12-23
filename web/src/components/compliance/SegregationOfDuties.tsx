@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, memo } from 'react'
+import { useState, useMemo, useCallback, memo } from 'react'
 import i18next from 'i18next'
 import { UnifiedDashboard } from '../../lib/unified/dashboard/UnifiedDashboard'
 import { sodDashboardConfig } from '../../config/dashboards/segregation-of-duties'
@@ -7,12 +7,13 @@ import {
   Loader2, RefreshCw, Filter, UserCheck, UserX,
 } from 'lucide-react'
 import { cn } from '../../lib/cn'
-import { authFetch } from '../../lib/api'
+import { authFetch, safeJson } from '../../lib/api'
+import { useCache } from '../../lib/cache'
 import { DashboardHeader } from '../shared/DashboardHeader'
 import { RotatingTip } from '../ui/RotatingTip'
 import { Select } from '../ui/Select'
 import { TechnicalAcronym } from '../shared/TechnicalAcronym'
-import { useAutoRefresh, useFirstLoad } from './useAutoRefresh'
+import { useAutoRefresh } from './useAutoRefresh'
 
 interface SoDRule {
   id: string; name: string; description: string; role_a: string; role_b: string
@@ -52,40 +53,79 @@ function scoreColor(score: number): string {
   return 'text-red-400'
 }
 
+const SOD_SUMMARY_CACHE_KEY = 'compliance-sod-summary'
+const SOD_RULES_CACHE_KEY = 'compliance-sod-rules'
+const SOD_PRINCIPALS_CACHE_KEY = 'compliance-sod-principals'
+const SOD_VIOLATIONS_CACHE_KEY = 'compliance-sod-violations'
+
+async function fetchSoDJson<T>(endpoint: string): Promise<T> {
+  const response = await authFetch(endpoint)
+  if (!response.ok) throw new Error('Failed to load SoD data')
+  return safeJson<T>(response)
+}
+
 export const SegregationOfDutiesContent = memo(function SegregationOfDutiesContent() {
-  const [summary, setSummary] = useState<SoDSummary | null>(null)
-  const [rules, setRules] = useState<SoDRule[]>([])
-  const [principals, setPrincipals] = useState<Principal[]>([])
-  const [violations, setViolations] = useState<SoDViolation[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const [filterSeverity, setFilterSeverity] = useState('all')
   const [activeTab, setActiveTab] = useState<'violations' | 'principals' | 'rules'>('violations')
   const [autoRefresh, setAutoRefresh] = useState(false)
 
-  const fetchData = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const [sRes, rRes, pRes, vRes] = await Promise.all([
-        authFetch('/api/compliance/sod/summary'),
-        authFetch('/api/compliance/sod/rules'),
-        authFetch('/api/compliance/sod/principals'),
-        authFetch('/api/compliance/sod/violations'),
-      ])
-      if (!sRes.ok || !rRes.ok || !pRes.ok || !vRes.ok) throw new Error('Failed to load SoD data')
-      setSummary(await sRes.json())
-      setRules(await rRes.json())
-      setPrincipals(await pRes.json())
-      setViolations(await vRes.json())
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load data')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const {
+    data: summary,
+    error: summaryError,
+    isLoading: summaryLoading,
+    isRefreshing: summaryRefreshing,
+    refetch: refetchSummary,
+  } = useCache<SoDSummary | null>({
+    key: SOD_SUMMARY_CACHE_KEY,
+    category: 'rbac',
+    initialData: null,
+    fetcher: () => fetchSoDJson<SoDSummary>('/api/compliance/sod/summary'),
+  })
+  const {
+    data: rules,
+    error: rulesError,
+    isLoading: rulesLoading,
+    isRefreshing: rulesRefreshing,
+    refetch: refetchRules,
+  } = useCache<SoDRule[]>({
+    key: SOD_RULES_CACHE_KEY,
+    category: 'rbac',
+    initialData: [],
+    fetcher: () => fetchSoDJson<SoDRule[]>('/api/compliance/sod/rules'),
+  })
+  const {
+    data: principals,
+    error: principalsError,
+    isLoading: principalsLoading,
+    isRefreshing: principalsRefreshing,
+    refetch: refetchPrincipals,
+  } = useCache<Principal[]>({
+    key: SOD_PRINCIPALS_CACHE_KEY,
+    category: 'rbac',
+    initialData: [],
+    fetcher: () => fetchSoDJson<Principal[]>('/api/compliance/sod/principals'),
+  })
+  const {
+    data: violations,
+    error: violationsError,
+    isLoading: violationsLoading,
+    isRefreshing: violationsRefreshing,
+    refetch: refetchViolations,
+  } = useCache<SoDViolation[]>({
+    key: SOD_VIOLATIONS_CACHE_KEY,
+    category: 'rbac',
+    initialData: [],
+    fetcher: () => fetchSoDJson<SoDViolation[]>('/api/compliance/sod/violations'),
+  })
 
-  useEffect(() => { fetchData() }, [fetchData])
+  const hasCachedData = summary !== null || rules.length > 0 || principals.length > 0 || violations.length > 0
+  const loading = (summaryLoading || rulesLoading || principalsLoading || violationsLoading) && !hasCachedData
+  const isFetching = loading || summaryRefreshing || rulesRefreshing || principalsRefreshing || violationsRefreshing
+  const error = hasCachedData ? null : summaryError ?? rulesError ?? principalsError ?? violationsError
+
+  const fetchData = useCallback(async () => {
+    await Promise.all([refetchSummary(), refetchRules(), refetchPrincipals(), refetchViolations()])
+  }, [refetchPrincipals, refetchRules, refetchSummary, refetchViolations])
 
   const filteredViolations = useMemo(() =>
     filterSeverity === 'all' ? violations : violations.filter(v => v.severity === filterSeverity),
@@ -93,7 +133,7 @@ export const SegregationOfDutiesContent = memo(function SegregationOfDutiesConte
   )
 
   useAutoRefresh(autoRefresh, fetchData)
-  const isFirstLoad = useFirstLoad(loading, error)
+  const isFirstLoad = loading && !hasCachedData
 
   if (isFirstLoad) return <div className="flex items-center justify-center h-64"><Loader2 className="w-8 h-8 animate-spin text-muted-foreground" /></div>
 
@@ -109,7 +149,7 @@ export const SegregationOfDutiesContent = memo(function SegregationOfDutiesConte
       <DashboardHeader
         title="Segregation of Duties"
         subtitle={<>Detect conflicting privilege assignments across <TechnicalAcronym term="RBAC" /> roles</>}
-        isFetching={loading}
+        isFetching={isFetching}
         onRefresh={fetchData}
         autoRefresh={autoRefresh}
         onAutoRefreshChange={setAutoRefresh}

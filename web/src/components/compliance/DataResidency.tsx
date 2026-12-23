@@ -4,16 +4,17 @@
  * Shows a world-map-style view of cluster regions, data classification rules,
  * and violations where workloads are running outside their allowed jurisdictions.
  */
-import { useState, useEffect, useMemo, useCallback, memo } from 'react'
+import { useState, useMemo, useCallback, memo } from 'react'
 import { UnifiedDashboard } from '../../lib/unified/dashboard/UnifiedDashboard'
 import { dataResidencyDashboardConfig } from '../../config/dashboards/data-residency'
 import { ShieldAlert, MapPin, CheckCircle2, XCircle, AlertTriangle, Loader2, RefreshCw } from 'lucide-react'
-import { authFetch } from '../../lib/api'
+import { authFetch, safeJson } from '../../lib/api'
+import { useCache } from '../../lib/cache'
 import { DashboardHeader } from '../shared/DashboardHeader'
 import { RotatingTip } from '../ui/RotatingTip'
 import { Select } from '../ui/Select'
 import { cn } from '../../lib/cn'
-import { useAutoRefresh, useFirstLoad } from './useAutoRefresh'
+import { useAutoRefresh } from './useAutoRefresh'
 
 /* ─── Types ─── */
 
@@ -84,57 +85,84 @@ const REGION_LABELS: Record<string, string> = {
 
 /* ─── Main Component ─── */
 
+const RESIDENCY_SUMMARY_CACHE_KEY = 'compliance-residency-summary'
+const RESIDENCY_RULES_CACHE_KEY = 'compliance-residency-rules'
+const RESIDENCY_CLUSTERS_CACHE_KEY = 'compliance-residency-clusters'
+const RESIDENCY_VIOLATIONS_CACHE_KEY = 'compliance-residency-violations'
+
+async function fetchResidencyJson<T>(endpoint: string): Promise<T> {
+  const response = await authFetch(endpoint)
+  if (!response.ok) throw new Error('Failed to load residency data')
+  return safeJson<T>(response)
+}
+
 export const DataResidencyContent = memo(function DataResidencyContent() {
-  const [summary, setSummary] = useState<ResidencySummary | null>(null)
-  const [rules, setRules] = useState<ResidencyRule[]>([])
-  const [clusters, setClusters] = useState<ClusterRegion[]>([])
-  const [violations, setViolations] = useState<Violation[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const [filterSeverity, setFilterSeverity] = useState<string>('all')
   const [autoRefresh, setAutoRefresh] = useState(false)
   const [isRetrying, setIsRetrying] = useState(false)
 
+  const {
+    data: summary,
+    error: summaryError,
+    isLoading: summaryLoading,
+    isRefreshing: summaryRefreshing,
+    refetch: refetchSummary,
+  } = useCache<ResidencySummary | null>({
+    key: RESIDENCY_SUMMARY_CACHE_KEY,
+    category: 'rbac',
+    initialData: null,
+    fetcher: () => fetchResidencyJson<ResidencySummary>('/api/compliance/residency/summary'),
+  })
+  const {
+    data: rules,
+    error: rulesError,
+    isLoading: rulesLoading,
+    isRefreshing: rulesRefreshing,
+    refetch: refetchRules,
+  } = useCache<ResidencyRule[]>({
+    key: RESIDENCY_RULES_CACHE_KEY,
+    category: 'rbac',
+    initialData: [],
+    fetcher: () => fetchResidencyJson<ResidencyRule[]>('/api/compliance/residency/rules'),
+  })
+  const {
+    data: clusters,
+    error: clustersError,
+    isLoading: clustersLoading,
+    isRefreshing: clustersRefreshing,
+    refetch: refetchClusters,
+  } = useCache<ClusterRegion[]>({
+    key: RESIDENCY_CLUSTERS_CACHE_KEY,
+    category: 'rbac',
+    initialData: [],
+    fetcher: () => fetchResidencyJson<ClusterRegion[]>('/api/compliance/residency/clusters'),
+  })
+  const {
+    data: violations,
+    error: violationsError,
+    isLoading: violationsLoading,
+    isRefreshing: violationsRefreshing,
+    refetch: refetchViolations,
+  } = useCache<Violation[]>({
+    key: RESIDENCY_VIOLATIONS_CACHE_KEY,
+    category: 'rbac',
+    initialData: [],
+    fetcher: () => fetchResidencyJson<Violation[]>('/api/compliance/residency/violations'),
+  })
+
+  const hasCachedData = summary !== null || rules.length > 0 || clusters.length > 0 || violations.length > 0
+  const loading = (summaryLoading || rulesLoading || clustersLoading || violationsLoading) && !hasCachedData
+  const isFetching = loading || summaryRefreshing || rulesRefreshing || clustersRefreshing || violationsRefreshing
+  const error = hasCachedData ? null : summaryError ?? rulesError ?? clustersError ?? violationsError
+
   const fetchData = useCallback(async () => {
-    setLoading(true)
-    setIsRetrying(false)
-    setError(null)
-    try {
-      const [summaryRes, rulesRes, clustersRes, violationsRes] = await Promise.all([
-        authFetch('/api/compliance/residency/summary'),
-        authFetch('/api/compliance/residency/rules'),
-        authFetch('/api/compliance/residency/clusters'),
-        authFetch('/api/compliance/residency/violations'),
-      ])
-
-      if (!summaryRes.ok || !rulesRes.ok || !clustersRes.ok || !violationsRes.ok) {
-        throw new Error('Failed to load residency data')
-      }
-
-      const [summaryData, rulesData, clustersData, violationsData] = await Promise.all([
-        summaryRes.json(),
-        rulesRes.json(),
-        clustersRes.json(),
-        violationsRes.json(),
-      ])
-
-      setSummary(summaryData ?? null)
-      setRules(Array.isArray(rulesData) ? rulesData : [])
-      setClusters(Array.isArray(clustersData) ? clustersData : [])
-      setViolations(Array.isArray(violationsData) ? violationsData : [])
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load data')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+    await Promise.all([refetchSummary(), refetchRules(), refetchClusters(), refetchViolations()])
+  }, [refetchClusters, refetchRules, refetchSummary, refetchViolations])
 
   const handleRetry = useCallback(async () => {
     setIsRetrying(true)
     await fetchData()
   }, [fetchData])
-
-  useEffect(() => { fetchData() }, [fetchData])
 
   const filteredViolations = useMemo(() =>
     filterSeverity === 'all'
@@ -144,7 +172,7 @@ export const DataResidencyContent = memo(function DataResidencyContent() {
   )
 
   useAutoRefresh(autoRefresh, fetchData)
-  const isFirstLoad = useFirstLoad(loading, error)
+  const isFirstLoad = loading && !hasCachedData
 
   if (isFirstLoad) {
     return (
@@ -170,7 +198,7 @@ export const DataResidencyContent = memo(function DataResidencyContent() {
       <DashboardHeader
         title="Data Residency Enforcement"
         subtitle="Ensure workloads with sensitive data only run in approved geographic regions"
-        isFetching={loading}
+        isFetching={isFetching}
         onRefresh={fetchData}
         autoRefresh={autoRefresh}
         onAutoRefreshChange={setAutoRefresh}
