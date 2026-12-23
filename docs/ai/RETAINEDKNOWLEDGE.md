@@ -1,8 +1,8 @@
 # Resolution Memory System
 
-> **Status**: Planned - Ready for implementation
+> **Status**: Phase 1 (frontend MVP) shipped; Phases 2-3 planned
 > **Created**: 2026-01-28
-> **Last Updated**: 2026-01-28
+> **Last Updated**: 2026-12-23
 
 ## Overview
 Save successful resolutions from AI missions and automatically surface them in future missions, showing users that their past knowledge is being leveraged.
@@ -24,6 +24,20 @@ The user must always see that their past missions are informing the current one:
 ---
 
 ## Phase 1: MVP - Frontend-Only (localStorage)
+
+> **Status**: Implemented and shipped (late January 2026) as
+> `web/src/hooks/useResolutions.ts` (the Resolution store, signature
+> detection, similarity search and `kc_resolutions` localStorage
+> persistence), `web/src/components/missions/ResolutionKnowledgePanel.tsx`
+> (the left panel, with `ResolutionCard` inside it rather than a separate
+> file), `web/src/components/missions/SaveResolutionDialog.tsx` (the
+> private/shared save flow), `web/src/hooks/useMissionPromptBuilder.ts`
+> (prompt injection of matched resolutions) and
+> `web/src/components/layout/mission-sidebar/MissionResolution.tsx`
+> (sidebar integration). The one Phase 1 step not yet shipped is the
+> effectiveness-feedback loop: `useMissionChatFeedback` wires
+> `recordUsage` behind an `appliedResolutionId` that is never set, so
+> `timesSuccessful` is only displayed, never updated by real feedback.
 
 ### Data Structure
 ```typescript
@@ -149,6 +163,10 @@ interface Resolution {
 
 ## Phase 2: Backend Persistence + Sharing
 
+> **Status**: Not built - `pkg/api/handlers/resolutions.go` and
+> `pkg/models/resolution.go` do not exist and `pkg/store/sqlite.go`
+> carries no resolutions table.
+
 ### Database Schema (pkg/store/sqlite.go)
 
 ```sql
@@ -252,10 +270,10 @@ POST   /api/resolutions/:id/usage    - Record usage + success/failure
 |------|---------|
 | `web/src/hooks/useResolutions.ts` | NEW - Resolution storage and search |
 | `web/src/hooks/useMissions.tsx` | Add resolution lookup on start, save on complete |
-| `web/src/components/layout/MissionSidebar.tsx` | Integrate left panel in fullscreen mode |
+| `web/src/components/layout/mission-sidebar/MissionSidebar.tsx` | Integrate left panel in fullscreen mode (moved into the mission-sidebar directory) |
 | `web/src/components/missions/ResolutionKnowledgePanel.tsx` | NEW - Left panel showing related resolutions |
 | `web/src/components/missions/SaveResolutionDialog.tsx` | NEW - Save flow with visibility choice |
-| `web/src/components/missions/ResolutionCard.tsx` | NEW - Individual resolution display |
+| `web/src/components/missions/ResolutionKnowledgePanel.tsx` | `ResolutionCard` is implemented inside this file, not as a separate `ResolutionCard.tsx` |
 | `pkg/store/sqlite.go` | Add resolutions table and queries |
 | `pkg/api/handlers/resolutions.go` | NEW - Resolution API endpoints |
 | `pkg/models/resolution.go` | NEW - Resolution model |
