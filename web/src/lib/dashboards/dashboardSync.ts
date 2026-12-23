@@ -1,5 +1,6 @@
 import { api } from '../api'
 import { getStoredAuthTokenSync } from '../authToken'
+import { safeSetJSON } from '../safeLocalStorage'
 import { DashboardCard } from './types'
 
 // ============================================================================
@@ -229,7 +230,7 @@ class DashboardSyncService {
     // Update localStorage with backend data, even when empty (#7254).
     // An empty array means the backend dashboard has zero cards — clear local cache
     // so stale cards do not reappear.
-    localStorage.setItem(storageKey, JSON.stringify(cards))
+    safeSetJSON(storageKey, cards)
     return cards
   }
 

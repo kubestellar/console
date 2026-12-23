@@ -322,3 +322,28 @@ describe('preloadCacheFromStorage', () => {
     expect(mockCacheRegistry.has('good-key')).toBe(true)
   })
 })
+
+// ---------------------------------------------------------------------------
+// Storage-denied regression arm (#26386): the meta-key sweep in
+// clearAllCaches must survive a throwing localStorage (private mode, quota,
+// sandboxed iframe) instead of rejecting the whole clear operation.
+// ---------------------------------------------------------------------------
+describe('clearAllCaches under storage denial (#26386)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+
+  it('still resolves when removeItem throws on every meta key', async () => {
+    localStorage.setItem('kc_meta:cluster-a', '{"consecutiveFailures":2}')
+
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem')
+      .mockImplementation(() => { throw new DOMException('SecurityError') })
+
+    const { clearAllCaches } = await freshImport()
+    await expect(clearAllCaches()).resolves.toBeUndefined()
+
+    removeItem.mockRestore()
+    expect(localStorage.getItem('kc_meta:cluster-a')).toBe('{"consecutiveFailures":2}')
+  })
+})

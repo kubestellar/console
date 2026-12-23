@@ -15,6 +15,7 @@ import { DashboardCard, DashboardCardPlacement, NewCardInput } from './types'
 import { useDashboardUndoRedo } from '../../hooks/useUndoRedo'
 import { setAutoRefreshPaused } from '../cache'
 import { POLL_INTERVAL_MS } from '../constants/network'
+import { safeSet } from '../safeLocalStorage'
 
 const DASHBOARD_DEFAULT_REFRESH_MS = 30_000
 
@@ -456,7 +457,7 @@ export function useDashboardShowCards(storageKey: string): UseDashboardShowCards
   })
 
   useEffect(() => {
-    localStorage.setItem(`${storageKey}-cards-visible`, String(showCards))
+    safeSet(`${storageKey}-cards-visible`, String(showCards))
   }, [showCards, storageKey])
 
   const expandCards = () => setShowCards(true)
