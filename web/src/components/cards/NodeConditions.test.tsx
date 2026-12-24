@@ -390,3 +390,285 @@ describe('NodeConditions', () => {
     expect(screen.getByText(/5 more/)).toBeInTheDocument()
   })
 })
+
+// ---------------------------------------------------------------------------
+// Ported from the retired __tests__ dual-location copy (issue #26435):
+// these describes were unique to the losing side of the pair and run
+// under this file's existing mock scaffold.
+// ---------------------------------------------------------------------------
+const makeNode = (overrides = {}) => ({
+  name: 'node-1',
+  cluster: 'cluster-1',
+  unschedulable: false,
+  conditions: [{ type: 'Ready', status: 'True' }],
+  ...overrides,
+})
+describe('Cordon/Uncordon action', () => {
+    it('shows cordon button for schedulable nodes', async () => {
+
+      mockCachedNodes.mockReturnValue({
+        nodes: [makeNode()],
+        isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
+      } as never)
+      render(<NodeConditions />)
+      expect(screen.getByText('nodeConditions.cordon')).toBeTruthy()
+    })
+
+    it('shows uncordon button for cordoned nodes', async () => {
+
+      mockCachedNodes.mockReturnValue({
+        nodes: [makeNode({ unschedulable: true })],
+        isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
+      } as never)
+      render(<NodeConditions />)
+      expect(screen.getByText('nodeConditions.uncordon')).toBeTruthy()
+    })
+
+    it('shows confirmation dialog when cordon button clicked', async () => {
+
+      mockCachedNodes.mockReturnValue({
+        nodes: [makeNode()],
+        isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
+      } as never)
+      render(<NodeConditions />)
+      fireEvent.click(screen.getByText('nodeConditions.cordon'))
+      expect(screen.getByText('nodeConditions.cancel')).toBeTruthy()
+    })
+
+    it('cancels action when cancel button clicked', async () => {
+
+      mockCachedNodes.mockReturnValue({
+        nodes: [makeNode()],
+        isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
+      } as never)
+      render(<NodeConditions />)
+      fireEvent.click(screen.getByText('nodeConditions.cordon'))
+      fireEvent.click(screen.getByText('nodeConditions.cancel'))
+      expect(screen.queryByText('nodeConditions.cancel')).toBeNull()
+    })
+
+    it('calls execute with cordon command on confirm', async () => {
+
+      mockCachedNodes.mockReturnValue({
+        nodes: [makeNode()],
+        isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
+      } as never)
+      mockExecute.mockResolvedValue(undefined)
+      render(<NodeConditions />)
+      // Click the row cordon button to open the confirmation dialog
+      await act(async () => fireEvent.click(screen.getByText('nodeConditions.cordon')))
+      // The confirm button in the dialog renders first in DOM, row button second
+      const buttons = screen.getAllByText('nodeConditions.cordon')
+      await act(async () => fireEvent.click(buttons[0]))
+      await waitFor(() => expect(mockExecute).toHaveBeenCalledWith('cluster-1', ['cordon', 'node-1']))
+    })
+
+    it('shows error message when execute fails', async () => {
+
+      mockCachedNodes.mockReturnValue({
+        nodes: [makeNode()],
+        isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
+      } as never)
+      mockExecute.mockRejectedValue(new Error('kubectl failed'))
+      render(<NodeConditions />)
+      // Click the row cordon button to open the confirmation dialog
+      await act(async () => fireEvent.click(screen.getByText('nodeConditions.cordon')))
+      // The confirm button in the dialog renders first in DOM, row button second
+      const buttons = screen.getAllByText('nodeConditions.cordon')
+      await act(async () => fireEvent.click(buttons[0]))
+      await waitFor(() => expect(screen.getByText(/kubectl failed/)).toBeTruthy())
+    })
+  })
+describe('Filter pills', () => {
+    it('renders all 4 filter pills', async () => {
+
+      mockCachedNodes.mockReturnValue({
+        nodes: [makeNode()], isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
+      } as never)
+      render(<NodeConditions />)
+      expect(screen.getByText(/nodeConditions.filterAll/)).toBeTruthy()
+      expect(screen.getByText(/nodeConditions.filterHealthy/)).toBeTruthy()
+      expect(screen.getByText(/nodeConditions.filterCordoned/)).toBeTruthy()
+      expect(screen.getByText(/nodeConditions.filterPressure/)).toBeTruthy()
+    })
+
+    it('shows correct count in all pill', async () => {
+
+      mockCachedNodes.mockReturnValue({
+        nodes: [makeNode(), makeNode({ name: 'node-2' })],
+        isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
+      } as never)
+      render(<NodeConditions />)
+      expect(screen.getByText(/nodeConditions.filterAll: 2/)).toBeTruthy()
+    })
+
+    it('classifies NotReady nodes as pressure so pills always sum to total (#8297)', async () => {
+
+      mockCachedNodes.mockReturnValue({
+        nodes: [
+          makeNode({ name: 'a' }),
+          makeNode({ name: 'b' }),
+          makeNode({ name: 'c' }),
+          makeNode({ name: 'notready', conditions: [{ type: 'Ready', status: 'Unknown' }] }),
+        ],
+        isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
+      } as never)
+      render(<NodeConditions />)
+      expect(screen.getByText(/nodeConditions.filterAll: 4/)).toBeTruthy()
+      expect(screen.getByText(/nodeConditions.filterHealthy: 3/)).toBeTruthy()
+      expect(screen.getByText(/nodeConditions.filterCordoned: 0/)).toBeTruthy()
+      expect(screen.getByText(/nodeConditions.filterPressure: 1/)).toBeTruthy()
+    })
+
+    it('does not double-count a cordoned node that also has pressure (#8297)', async () => {
+
+      mockCachedNodes.mockReturnValue({
+        nodes: [makeNode({
+          name: 'both',
+          unschedulable: true,
+          conditions: [{ type: 'Ready', status: 'True' }, { type: 'MemoryPressure', status: 'True' }],
+        })],
+        isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
+      } as never)
+      render(<NodeConditions />)
+      expect(screen.getByText(/nodeConditions.filterAll: 1/)).toBeTruthy()
+      expect(screen.getByText(/nodeConditions.filterCordoned: 1/)).toBeTruthy()
+      expect(screen.getByText(/nodeConditions.filterPressure: 0/)).toBeTruthy()
+    })
+
+    it('filters to cordoned nodes on cordoned pill click', async () => {
+
+      mockCachedNodes.mockReturnValue({
+        nodes: [
+          makeNode({ name: 'node-1', unschedulable: false }),
+          makeNode({ name: 'node-2', unschedulable: true }),
+        ],
+        isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
+      } as never)
+      render(<NodeConditions />)
+      fireEvent.click(screen.getByText(/nodeConditions.filterCordoned/))
+      // After filter, only cordoned node should be visible
+      expect(screen.getByText('node-2')).toBeTruthy()
+      expect(screen.queryByText('node-1')).toBeNull()
+    })
+
+    it('filters to healthy nodes', async () => {
+
+      mockCachedNodes.mockReturnValue({
+        nodes: [
+          makeNode({ name: 'healthy-node' }),
+          makeNode({ name: 'bad-node', conditions: [{ type: 'Ready', status: 'False' }] }),
+        ],
+        isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
+      } as never)
+      render(<NodeConditions />)
+      fireEvent.click(screen.getByText(/nodeConditions.filterHealthy/))
+      expect(screen.getByText('healthy-node')).toBeTruthy()
+      expect(screen.queryByText('bad-node')).toBeNull()
+    })
+  })
+describe('Loading state', () => {
+    it('renders pulse skeletons when isLoading and no nodes', async () => {
+
+      mockCachedNodes.mockReturnValue({
+        nodes: [], isLoading: true, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0, lastRefresh: null,
+      } as never)
+      render(<NodeConditions />)
+      const pulses = document.querySelectorAll('.animate-pulse')
+      expect(pulses.length).toBeGreaterThan(0)
+    })
+
+    it('reports demo data instead of a failure state when fallback nodes are shown', async () => {
+
+      mockCachedNodes.mockReturnValue({
+        nodes: [makeNode()],
+        isLoading: false,
+        isRefreshing: false,
+        isDemoFallback: true,
+        isFailed: true,
+        consecutiveFailures: 4,
+        lastRefresh: 1234,
+      } as never)
+
+      render(<NodeConditions />)
+
+      expect(mockUseCardLoadingState).toHaveBeenCalledWith(expect.objectContaining({
+        hasAnyData: true,
+        isDemoData: true,
+        isFailed: false,
+        lastRefresh: 1234,
+      }))
+      expect(screen.queryByText('nodeConditions.staleData')).toBeNull()
+    })
+
+    it('shows a stale cached-data warning instead of reporting a hard failure when nodes exist', async () => {
+
+      mockCachedNodes.mockReturnValue({
+        nodes: [makeNode()],
+        isLoading: false,
+        isRefreshing: false,
+        isDemoFallback: false,
+        isFailed: true,
+        consecutiveFailures: 7,
+        lastRefresh: 4567,
+      } as never)
+
+      render(<NodeConditions />)
+
+      expect(mockUseCardLoadingState).toHaveBeenCalledWith(expect.objectContaining({
+        hasAnyData: true,
+        isDemoData: false,
+        isFailed: false,
+        lastRefresh: 4567,
+      }))
+      expect(screen.getByText('nodeConditions.staleData')).toBeTruthy()
+    })
+  })
+describe('Node rows', () => {
+    it('renders node name and cluster', async () => {
+
+      mockCachedNodes.mockReturnValue({
+        nodes: [makeNode()],
+        isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
+      } as never)
+      render(<NodeConditions />)
+      expect(screen.getByText('node-1')).toBeTruthy()
+      expect(screen.getByText('cluster-1')).toBeTruthy()
+    })
+
+    it('shows Cordoned badge for unschedulable nodes', async () => {
+
+      mockCachedNodes.mockReturnValue({
+        nodes: [makeNode({ unschedulable: true })],
+        isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
+      } as never)
+      render(<NodeConditions />)
+      expect(screen.getByTestId('status-badge')).toBeTruthy()
+    })
+
+    it('shows pressure labels for nodes under disk/mem/pid pressure', async () => {
+
+      mockCachedNodes.mockReturnValue({
+        nodes: [makeNode({
+          conditions: [
+            { type: 'Ready', status: 'True' },
+            { type: 'MemoryPressure', status: 'True' },
+          ],
+        })],
+        isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
+      } as never)
+      render(<NodeConditions />)
+      expect(screen.getByText('Memory')).toBeTruthy()
+    })
+  })
+describe('Overflow truncation', () => {
+    it('shows "more nodes" message when over 20 nodes', async () => {
+
+      const nodes = Array.from({ length: 25 }, (_, i) => makeNode({ name: `node-${i}` }))
+      mockCachedNodes.mockReturnValue({
+        nodes, isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
+      } as never)
+      render(<NodeConditions />)
+      expect(screen.getByText(/nodeConditions.moreNodes/)).toBeTruthy()
+    })
+  })

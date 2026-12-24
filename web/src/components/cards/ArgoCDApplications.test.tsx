@@ -773,3 +773,16 @@ describe('ArgoCDApplications', () => {
     })
   })
 })
+
+// ---------------------------------------------------------------------------
+// Ported from the retired __tests__ dual-location copy (issue #26435):
+// these describes were unique to the losing side of the pair and run
+// under this file's existing mock scaffold.
+// ---------------------------------------------------------------------------
+
+describe('ArgoCDApplications module', () => {
+  it('exports ArgoCDApplications as a function component', () => {
+    expect(Mod.ArgoCDApplications).toBeDefined()
+    expect(typeof Mod.ArgoCDApplications).toBe('function')
+  })
+})

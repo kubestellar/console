@@ -9,7 +9,7 @@ import React from 'react'
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { GitOpsDrift as GitOpsDriftType } from '../../hooks/useMCP'
 import { BTN } from '../../test-utils/buttonLabels'
@@ -293,3 +293,123 @@ describe('GitOpsDrift', () => {
     })
   })
 })
+
+// ---------------------------------------------------------------------------
+// Ported from the retired __tests__ dual-location copy (issue #26435):
+// these describes were unique to the losing side of the pair and run
+// under this file's existing mock scaffold.
+// ---------------------------------------------------------------------------
+const makeDriftPorted = (overrides = {}) => ({
+  resource: 'my-deployment',
+  kind: 'Deployment',
+  cluster: 'cluster-1',
+  namespace: 'default',
+  driftType: 'modified',
+  severity: 'high' as const,
+  details: 'replicas changed',
+  gitVersion: 'main@abc123',
+  ...overrides,
+})
+describe('Drift list', () => {
+    it('renders drift resource name and kind', async () => {
+
+      mockUseCachedGitOpsDrifts.mockReturnValue({
+        drifts: [makeDriftPorted()],
+        isLoading: false, isRefreshing: false, error: false, isFailed: false, consecutiveFailures: 0, isDemoFallback: false,
+      } as never)
+      render(<GitOpsDrift />)
+      expect(screen.getByText('my-deployment')).toBeTruthy()
+      expect(screen.getByText('Deployment')).toBeTruthy()
+    })
+
+    it('renders cluster badge', async () => {
+
+      mockUseCachedGitOpsDrifts.mockReturnValue({
+        drifts: [makeDriftPorted()],
+        isLoading: false, isRefreshing: false, error: false, isFailed: false, consecutiveFailures: 0, isDemoFallback: false,
+      } as never)
+      render(<GitOpsDrift />)
+      expect(screen.getByText('cluster-1')).toBeTruthy()
+    })
+
+    it('renders drift type badge', async () => {
+
+      mockUseCachedGitOpsDrifts.mockReturnValue({
+        drifts: [makeDriftPorted({ driftType: 'modified' })],
+        isLoading: false, isRefreshing: false, error: false, isFailed: false, consecutiveFailures: 0, isDemoFallback: false,
+      } as never)
+      render(<GitOpsDrift />)
+      expect(screen.getByText('cards:gitOpsDrift.modified')).toBeTruthy()
+    })
+
+    it('shows high severity count badge when high drifts exist', async () => {
+
+      mockUseCachedGitOpsDrifts.mockReturnValue({
+        drifts: [makeDriftPorted({ severity: 'high' })],
+        isLoading: false, isRefreshing: false, error: false, isFailed: false, consecutiveFailures: 0, isDemoFallback: false,
+      } as never)
+      render(<GitOpsDrift />)
+      expect(screen.getByText(/gitOpsDrift.nCritical/)).toBeTruthy()
+    })
+
+    it('opens modal when drift item clicked', async () => {
+
+      mockUseCachedGitOpsDrifts.mockReturnValue({
+        drifts: [makeDriftPorted()],
+        isLoading: false, isRefreshing: false, error: false, isFailed: false, consecutiveFailures: 0, isDemoFallback: false,
+      } as never)
+      render(<GitOpsDrift />)
+      fireEvent.click(screen.getByText('my-deployment'))
+      expect(screen.getByTestId('drift-modal')).toBeTruthy()
+    })
+
+    it('renders git version code', async () => {
+
+      mockUseCachedGitOpsDrifts.mockReturnValue({
+        drifts: [makeDriftPorted({ gitVersion: 'main@abc123' })],
+        isLoading: false, isRefreshing: false, error: false, isFailed: false, consecutiveFailures: 0, isDemoFallback: false,
+      } as never)
+      render(<GitOpsDrift />)
+      expect(screen.getByText('main@abc123')).toBeTruthy()
+    })
+  })
+describe('Empty state', () => {
+    it('shows no drift message when showEmptyState', async () => {
+
+      mockUseCardLoadingState.mockReturnValue({ showSkeleton: false, showEmptyState: true } as never)
+      render(<GitOpsDrift />)
+      expect(screen.getByText('gitOpsDrift.noDrift')).toBeTruthy()
+    })
+
+    it('shows in sync message when drift list is empty', () => {
+      render(<GitOpsDrift />)
+      expect(screen.getByText('gitOpsDrift.noDriftDetected')).toBeTruthy()
+    })
+  })
+describe('Severity filter', () => {
+    it('filters out low severity drifts when only critical selected', async () => {
+
+      mockUseGlobalFilters.mockReturnValue({
+        selectedSeverities: ['critical'],
+        isAllSeveritiesSelected: false,
+        customFilter: '',
+      } as never)
+
+      mockUseCachedGitOpsDrifts.mockReturnValue({
+        drifts: [makeDriftPorted({ severity: 'low', resource: 'low-resource' })],
+        isLoading: false, isRefreshing: false, error: false, isFailed: false, consecutiveFailures: 0, isDemoFallback: false,
+      } as never)
+      render(<GitOpsDrift />)
+      expect(screen.queryByText('low-resource')).toBeNull()
+    })
+  })
+describe('Skeleton', () => {
+    it('renders loader spinner when showSkeleton', async () => {
+
+      mockUseCardLoadingState.mockReturnValue({ showSkeleton: true, showEmptyState: false } as never)
+      render(<GitOpsDrift />)
+      // Loader2 renders as svg with animate-spin
+      const spinner = document.querySelector('.animate-spin')
+      expect(spinner).toBeTruthy()
+    })
+  })

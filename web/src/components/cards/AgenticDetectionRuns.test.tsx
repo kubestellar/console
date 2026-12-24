@@ -7,9 +7,9 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { AgenticDetectionRuns } from './AgenticDetectionRuns'
-import type { DetectionRun } from '../../hooks/useAgenticDetectionRuns'
+import type { DetectionRun, DetectionRunsData } from '../../hooks/useAgenticDetectionRuns'
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -198,3 +198,202 @@ describe('AgenticDetectionRuns', () => {
     expect(screen.getByText(/Tests Pass/i)).toBeInTheDocument()
   })
 })
+
+// ---------------------------------------------------------------------------
+// Ported from the retired __tests__ dual-location copy (issue #26435):
+// these describes were unique to the losing side of the pair and run
+// under this file's existing mock scaffold.
+// ---------------------------------------------------------------------------
+const GITHUB_ISSUE_URL = 'https://github.com/kubestellar/console/issues/16283'
+const GITHUB_WORKFLOW_URL = 'https://github.com/kubestellar/console/actions/runs/12345'
+function makeRunPorted(overrides: Partial<DetectionRun> = {}): DetectionRun {
+  return {
+    conclusion: 'success',
+    reason: 'ok',
+    workflowUrl: GITHUB_WORKFLOW_URL,
+    runId: 'run-1',
+    commentedAt: new Date().toISOString(),
+    commentUrl: 'https://github.com/kubestellar/console/issues/16283#issuecomment-1',
+    ...overrides,
+  }
+}
+function makeDetectionData(
+  overrides: Partial<DetectionRunsData> = {},
+): DetectionRunsData {
+  return {
+    runs: [],
+    issueUrl: '',
+    totalCount: 0,
+    source: 'test',
+    cachedAt: new Date().toISOString(),
+    isDemoData: false,
+    ...overrides,
+  }
+}
+function setupHook(overrides: {
+  data?: Partial<DetectionRunsData>
+  isLoading?: boolean
+  isRefreshing?: boolean
+  isDemoFallback?: boolean
+  isFailed?: boolean
+  consecutiveFailures?: number
+  lastRefresh?: number | null
+} = {}) {
+  const data = makeDetectionData(overrides.data)
+  mockUseAgenticDetectionRuns.mockReturnValue({
+    data,
+    isLoading: overrides.isLoading ?? false,
+    isRefreshing: overrides.isRefreshing ?? false,
+    isDemoFallback: overrides.isDemoFallback ?? false,
+    isFailed: overrides.isFailed ?? false,
+    consecutiveFailures: overrides.consecutiveFailures ?? 0,
+    lastRefresh: overrides.lastRefresh ?? null,
+  })
+}
+function getRunRowByFormattedReason(formattedReason: string): HTMLElement {
+  const reasonEl = screen.getByText(formattedReason)
+  const row = reasonEl.closest('.border-border')
+  if (!(row instanceof HTMLElement)) {
+    throw new Error(`Run row container not found for reason: ${formattedReason}`)
+  }
+  return row
+}
+describe('conclusion icons and labels', () => {
+    it('renders success, failure, warning, and default icons for each conclusion', () => {
+      setupHook({
+        data: {
+          runs: [
+            makeRunPorted({ conclusion: 'success', reason: 'success_run' }),
+            makeRunPorted({ conclusion: 'failure', reason: 'failure_run' }),
+            makeRunPorted({ conclusion: 'warning', reason: 'warning_run' }),
+            makeRunPorted({ conclusion: 'running', reason: 'running_run' }),
+          ],
+          totalCount: 4,
+        },
+      })
+      render(<AgenticDetectionRuns />)
+
+      const successRow = getRunRowByFormattedReason('Success Run')
+      const failureRow = getRunRowByFormattedReason('Failure Run')
+      const warningRow = getRunRowByFormattedReason('Warning Run')
+      const runningRow = getRunRowByFormattedReason('Running Run')
+
+      expect(within(successRow).getByText('SUCCESS')).toHaveClass('text-green-400')
+      expect(within(failureRow).getByText('FAILURE')).toHaveClass('text-red-400')
+      expect(within(warningRow).getByText('WARNING')).toHaveClass('text-yellow-400')
+      expect(within(runningRow).getByText('RUNNING')).toHaveClass('text-muted-foreground')
+    })
+  })
+describe('empty state', () => {
+    it('shows no-detections message when there are no runs and not loading', () => {
+      setupHook({ data: { runs: [], totalCount: 0 } })
+      render(<AgenticDetectionRuns />)
+
+      expect(
+        screen.getByText('cards:agenticDetectionRuns.noDetections'),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByText('cards:agenticDetectionRuns.noDetectionsDesc'),
+      ).toBeInTheDocument()
+    })
+
+    it('renders issue link in empty state when issueUrl is valid https', () => {
+      setupHook({
+        data: { runs: [], totalCount: 0, issueUrl: GITHUB_ISSUE_URL },
+      })
+      render(<AgenticDetectionRuns />)
+
+      const link = screen.getByRole('link', {
+        name: /cards:agenticDetectionRuns\.viewIssue/i,
+      })
+      expect(link).toHaveAttribute('href', GITHUB_ISSUE_URL)
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    })
+  })
+describe('external URL links', () => {
+    it('renders workflow and issue links with validated href and target blank', () => {
+      setupHook({
+        data: {
+          runs: [makeRunPorted({ reason: 'linked_run', workflowUrl: GITHUB_WORKFLOW_URL })],
+          issueUrl: GITHUB_ISSUE_URL,
+          totalCount: 1,
+        },
+      })
+      render(<AgenticDetectionRuns />)
+
+      const workflowLink = screen.getByRole('link', {
+        name: /cards:agenticDetectionRuns\.viewRun/i,
+      })
+      expect(workflowLink).toHaveAttribute('href', GITHUB_WORKFLOW_URL)
+      expect(workflowLink).toHaveAttribute('target', '_blank')
+      expect(workflowLink).toHaveAttribute('rel', 'noopener noreferrer')
+
+      const issueLinks = screen.getAllByRole('link', {
+        name: /cards:agenticDetectionRuns\.viewAllIssue/i,
+      })
+      expect(issueLinks.length).toBeGreaterThan(0)
+      issueLinks.forEach((link) => {
+        expect(link).toHaveAttribute('href', GITHUB_ISSUE_URL)
+        expect(link).toHaveAttribute('target', '_blank')
+        expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+      })
+    })
+
+    it('does not render workflow link for unsafe javascript URLs', () => {
+      setupHook({
+        data: {
+          runs: [
+            makeRunPorted({
+              reason: 'unsafe_run',
+              workflowUrl: 'javascript:alert(1)',
+            }),
+          ],
+          totalCount: 1,
+        },
+      })
+      render(<AgenticDetectionRuns />)
+
+      expect(
+        screen.queryByRole('link', { name: /cards:agenticDetectionRuns\.viewRun/i }),
+      ).not.toBeInTheDocument()
+    })
+  })
+describe('isDemoData reporting', () => {
+    it('reports isDemoData true to CardDataReportContext when hook uses demo fallback', async () => {
+      const report = vi.fn()
+      setupHook({ isDemoFallback: true, data: { isDemoData: true, totalCount: 1, runs: [makeRunPorted()] } })
+
+      render(
+        <CardDataReportContext.Provider value={{ report }}>
+          <AgenticDetectionRuns />
+        </CardDataReportContext.Provider>,
+      )
+
+      await waitFor(() => {
+        expect(report).toHaveBeenCalledWith(
+          expect.objectContaining({ isDemoData: true }),
+        )
+      })
+    })
+
+    it('reports isDemoData false for live detection run data', async () => {
+      const report = vi.fn()
+      setupHook({
+        isDemoFallback: false,
+        data: { isDemoData: false, totalCount: 1, runs: [makeRunPorted()] },
+      })
+
+      render(
+        <CardDataReportContext.Provider value={{ report }}>
+          <AgenticDetectionRuns />
+        </CardDataReportContext.Provider>,
+      )
+
+      await waitFor(() => {
+        expect(report).toHaveBeenCalledWith(
+          expect.objectContaining({ isDemoData: false }),
+        )
+      })
+    })
+  })
