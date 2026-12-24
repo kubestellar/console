@@ -9,6 +9,11 @@ import {
   matchesSolve,
   severityColor,
   statusLabel,
+  RELATED_EVENT_LIMIT,
+  TIMELINE_ENTRY_LIMIT,
+  INVESTIGATION_ACTIVITY_LIMIT,
+  INVESTIGATION_TEXTAREA_ROWS,
+  CONFIRMATION_TEXTAREA_ROWS,
 } from './EventModal.utils'
 
 function makeNotification(overrides: Partial<StellarNotification> = {}): StellarNotification {
@@ -41,6 +46,18 @@ function makeSolve(overrides: Partial<StellarSolve> = {}): StellarSolve {
 }
 
 describe('EventModal.utils', () => {
+  // Ported from the retired __tests__/ twin (issue #26436): the
+  // module's exported UI limits had no coverage in this suite.
+  describe('constants', () => {
+    it('exposes expected numeric limits', () => {
+      expect(RELATED_EVENT_LIMIT).toBe(6)
+      expect(TIMELINE_ENTRY_LIMIT).toBe(8)
+      expect(INVESTIGATION_ACTIVITY_LIMIT).toBe(6)
+      expect(INVESTIGATION_TEXTAREA_ROWS).toBe(3)
+      expect(CONFIRMATION_TEXTAREA_ROWS).toBe(4)
+    })
+  })
+
   describe('severityColor', () => {
     it('returns critical color for critical severity', () => {
       expect(severityColor('critical')).toBe('var(--s-critical)')
