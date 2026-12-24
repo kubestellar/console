@@ -26,7 +26,7 @@ export function MissionSidebarMinimized({
     )}>
       <button
         onClick={onExpand}
-        className="p-2 rounded transition-colors hover:bg-black/5 dark:hover:bg-white/10 mb-4"
+        className="p-2 rounded transition-colors hover:bg-black/5 dark:hover:bg-white/10 mb-4 min-h-11 min-w-11"
         title={t('missionSidebar.expandSidebar')}
       >
         <PanelRightOpen className="w-5 h-5 text-muted-foreground" />

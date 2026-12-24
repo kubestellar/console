@@ -34,7 +34,7 @@ export function useSavedMissionItems(
       <div className="flex items-center gap-1.5 shrink-0">
         <button
           onClick={(e) => { e.stopPropagation(); onViewMission(m) }}
-          className="p-1.5 text-muted-foreground hover:text-foreground rounded hover:bg-secondary transition-colors"
+          className="p-1.5 text-muted-foreground hover:text-foreground rounded hover:bg-secondary transition-colors min-h-11 min-w-11"
           title={t('layout.missionSidebar.viewMissionDetails')}
         >
           <Eye className="w-3.5 h-3.5" />
@@ -48,7 +48,7 @@ export function useSavedMissionItems(
         </button>
         <button
           onClick={(e) => { e.stopPropagation(); onRemoveMission(m.id) }}
-          className="p-1.5 text-muted-foreground hover:text-red-400 rounded hover:bg-red-500/10 transition-colors"
+          className="p-1.5 text-muted-foreground hover:text-red-400 rounded hover:bg-red-500/10 transition-colors min-h-11 min-w-11"
           title={t('layout.missionSidebar.removeFromLibrary')}
         >
           <Trash2 className="w-3.5 h-3.5" />

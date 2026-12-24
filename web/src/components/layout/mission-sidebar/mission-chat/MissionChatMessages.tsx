@@ -177,7 +177,7 @@ export function MissionChatMessages({
                   </button>
                   <button
                     onClick={onDismissFeedback}
-                    className="ml-auto p-0.5 text-muted-foreground/50 hover:text-muted-foreground rounded transition-colors"
+                    className="ml-auto p-0.5 text-muted-foreground/50 hover:text-muted-foreground rounded transition-colors min-h-11 min-w-11"
                     aria-label="Dismiss"
                   >
                     <X className="w-3 h-3" />
@@ -197,7 +197,7 @@ export function MissionChatMessages({
                   </button>
                   <button
                     onClick={onDismissFeedback}
-                    className="ml-auto p-0.5 text-muted-foreground/50 hover:text-muted-foreground rounded transition-colors"
+                    className="ml-auto p-0.5 text-muted-foreground/50 hover:text-muted-foreground rounded transition-colors min-h-11 min-w-11"
                     aria-label="Dismiss"
                   >
                     <X className="w-3 h-3" />
@@ -237,6 +237,7 @@ export function MissionChatMessages({
           shouldAutoScroll
             ? 'opacity-0 pointer-events-none scale-90'
             : 'opacity-100 scale-100',
+          'min-h-11 min-w-11',
         )}
         style={{ transitionDuration: `${SCROLL_BTN_FADE_MS}ms` }}
         aria-label={t('missionChat.scrollToBottom', { defaultValue: 'Scroll to latest message' })}

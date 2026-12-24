@@ -37,7 +37,7 @@ export function NamespaceFilterRow({
         {hasCustomFilter && (
           <button
             onClick={clearCustomFilter}
-            className="p-1.5 text-muted-foreground hover:text-foreground transition-colors"
+            className="p-1.5 text-muted-foreground hover:text-foreground transition-colors min-h-11 min-w-11"
             aria-label={t('common:filters.clearCustomFilter', 'Clear custom filter')}
           >
             <X className="w-4 h-4" />

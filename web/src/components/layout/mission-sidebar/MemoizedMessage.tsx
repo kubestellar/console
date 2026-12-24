@@ -137,7 +137,7 @@ export const MemoizedMessage = memo(function MemoizedMessage({ msg, missionAgent
           {msg.role === 'user' && onEdit && (
             <button
               onClick={() => onEdit(msg.id)}
-              className="opacity-0 group-hover/msg:opacity-100 transition-opacity p-0.5 rounded hover:bg-primary/20"
+              className="opacity-0 group-hover/msg:opacity-100 transition-opacity p-0.5 rounded hover:bg-primary/20 min-h-11 min-w-11"
               title="Edit and resend"
               data-testid="edit-message-btn"
             >

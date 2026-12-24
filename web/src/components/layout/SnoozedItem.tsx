@@ -30,7 +30,7 @@ export function SnoozedItem({ swap, onApply, onDismiss }: SnoozedItemProps) {
       <button
         onClick={onDismiss}
         aria-label={t('common:common.dismiss')}
-        className="absolute top-1 right-1 p-0.5 rounded hover:bg-secondary text-muted-foreground hover:text-white transition-colors"
+        className="absolute top-1 right-1 p-0.5 rounded hover:bg-secondary text-muted-foreground hover:text-white transition-colors min-h-11 min-w-11"
       >
         <X className="w-3 h-3" />
       </button>

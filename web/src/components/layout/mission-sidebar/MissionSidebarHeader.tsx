@@ -88,7 +88,8 @@ export function MissionSidebarHeader({
               "p-1.5 rounded transition-colors ring-1",
               showAddMenu
                 ? "bg-primary text-primary-foreground ring-primary"
-                : "bg-purple-500/10 text-purple-400 ring-purple-500/30 hover:bg-purple-500/20 hover:text-purple-300"
+                : "bg-purple-500/10 text-purple-400 ring-purple-500/30 hover:bg-purple-500/20 hover:text-purple-300",
+              "min-h-11 min-w-11",
             )}
             aria-label="Add"
             title="Add"
@@ -193,7 +194,7 @@ export function MissionSidebarHeader({
           {!isMobile && (isFullScreen ? (
             <button
               onClick={onToggleFullScreen}
-              className="p-1 rounded transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+              className="p-1 rounded transition-colors hover:bg-black/5 dark:hover:bg-white/10 min-h-11 min-w-11"
               aria-label={t('missionSidebar.exitFullScreen')}
               title={t('missionSidebar.exitFullScreen')}
             >
@@ -203,7 +204,7 @@ export function MissionSidebarHeader({
             <>
               <button
                 onClick={onToggleFullScreen}
-                className="p-1 rounded transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                className="p-1 rounded transition-colors hover:bg-black/5 dark:hover:bg-white/10 min-h-11 min-w-11"
                 aria-label={t('missionSidebar.fullScreen')}
                 title={t('missionSidebar.fullScreen')}
               >
@@ -211,7 +212,7 @@ export function MissionSidebarHeader({
               </button>
               <button
                 onClick={onMinimize}
-                className="p-1 rounded transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                className="p-1 rounded transition-colors hover:bg-black/5 dark:hover:bg-white/10 min-h-11 min-w-11"
                 aria-label={t('missionSidebar.minimizeSidebar')}
                 title={t('missionSidebar.minimizeSidebar')}
               >

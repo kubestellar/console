@@ -144,7 +144,7 @@ export function Navbar({ topOffset = 0 }: NavbarProps) {
             href={branding.docsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden lg:flex items-center p-1.5 hover:bg-secondary rounded-md transition-colors cursor-pointer"
+            className="hidden lg:flex items-center p-1.5 hover:bg-secondary rounded-md transition-colors cursor-pointer min-h-11 min-w-11"
             aria-label={t('navbar.viewDocs')}
           >
             <ExternalLink className="w-3.5 h-3.5 text-muted-foreground" />
@@ -201,7 +201,7 @@ export function Navbar({ topOffset = 0 }: NavbarProps) {
               setShowMobileMore(false)
               setShowMobileSearch(true)
             }}
-            className="flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-secondary sm:hidden"
+            className="flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-secondary sm:hidden min-h-11 min-w-11"
             aria-label={t('layout.navbar.searchPlaceholder')}
           >
             <Search className="h-5 w-5 text-muted-foreground" />
