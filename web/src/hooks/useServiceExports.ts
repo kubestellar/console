@@ -3,7 +3,7 @@
  *
  * Fetches live MCS ServiceExport data from GET /api/service-exports.
  * Falls back to demo data when the API returns 503 (no k8s client)
- * or on network error.
+ * or on network error. In demo mode it serves demo data without a request.
  *
  * Provides:
  * - localStorage cache load/save with 5 minute expiry
@@ -13,6 +13,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useClusters } from './useMCP'
+import { useDemoMode } from './useDemoMode'
 import { getStoredAuthTokenSync } from '../lib/authToken'
 import { FETCH_DEFAULT_TIMEOUT_MS } from '../lib/constants/network'
 import type { ServiceExport } from '../types/mcs'
@@ -149,6 +150,7 @@ export interface UseServiceExportsResult {
 
 export function useServiceExports(): UseServiceExportsResult {
   const { deduplicatedClusters: clusters, isLoading: clustersLoading } = useClusters()
+  const { isDemoMode } = useDemoMode()
 
   // Initialize from cache — snapshot ref value to avoid reading ref during render
   const cachedData = useRef(loadFromCache())
@@ -163,7 +165,33 @@ export function useServiceExports(): UseServiceExportsResult {
   )
   const initialLoadDone = useRef(!!cachedSnapshot)
 
+  // useClusters returns a new array on every cluster update. Reading it through
+  // a ref keeps refetch stable, so those updates do not restart the timer below.
+  const clustersRef = useRef(clusters)
+  useEffect(() => {
+    clustersRef.current = clusters
+  }, [clusters])
+
   const refetch = useCallback(async (silent = false) => {
+    const showDemoExports = () => {
+      const clusterNames = (clustersRef.current || []).filter(c => c.reachable !== false).map(c => c.name)
+      const demoExports = getDemoServiceExports(clusterNames)
+      setExports(demoExports)
+      setIsDemoData(true)
+      setLastRefresh(Date.now())
+      initialLoadDone.current = true
+      return demoExports
+    }
+
+    // The demo site has no backend, so a request here would only count as a
+    // failure and end in the error state.
+    if (isDemoMode) {
+      showDemoExports()
+      setConsecutiveFailures(0)
+      setIsLoading(false)
+      return
+    }
+
     if (!silent && !initialLoadDone.current) {
       setIsLoading(true)
     }
@@ -202,37 +230,31 @@ export function useServiceExports(): UseServiceExportsResult {
       saveToCache(data.exports || [], false)
     } catch {
       // API failed or returned demo indicator — fall back to demo data
-      const clusterNames = (clusters || []).filter(c => c.reachable !== false).map(c => c.name)
-      const demoExports = getDemoServiceExports(clusterNames)
-      setExports(demoExports)
-      setIsDemoData(true)
       setConsecutiveFailures(prev => prev + 1)
-      setLastRefresh(Date.now())
-      initialLoadDone.current = true
-      saveToCache(demoExports, true)
+      saveToCache(showDemoExports(), true)
     } finally {
       setIsLoading(false)
       setIsRefreshing(false)
     }
-  }, [clusters])
+  }, [isDemoMode])
 
-  // Initial load
+  // Initial load, and reload when demo mode is switched
   useEffect(() => {
     if (!clustersLoading) {
       refetch()
     }
-  }, [clustersLoading]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clustersLoading, refetch])
 
   // Auto-refresh
   useEffect(() => {
-    if (!initialLoadDone.current) return
+    if (clustersLoading) return
 
     const interval = setInterval(() => {
       refetch(true)
     }, REFRESH_INTERVAL_MS)
 
     return () => clearInterval(interval)
-  }, [refetch])
+  }, [clustersLoading, refetch])
 
   return {
     exports,

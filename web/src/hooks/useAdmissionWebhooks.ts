@@ -3,11 +3,12 @@
  *
  * Fetches live webhook data from GET /api/admission-webhooks.
  * Falls back to demo data when the API returns 503 (no k8s client)
- * or on network error.
+ * or on network error. In demo mode it serves demo data without a request.
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useClusters } from './useMCP'
+import { useDemoMode } from './useDemoMode'
 import { getStoredAuthTokenSync } from '../lib/authToken'
 import { FETCH_DEFAULT_TIMEOUT_MS } from '../lib/constants/network'
 import { DEFAULT_REFRESH_INTERVAL_MS as REFRESH_INTERVAL_MS } from '../lib/constants'
@@ -138,6 +139,7 @@ export interface UseAdmissionWebhooksResult {
 
 export function useAdmissionWebhooks(): UseAdmissionWebhooksResult {
   const { deduplicatedClusters: clusters, isLoading: clustersLoading } = useClusters()
+  const { isDemoMode } = useDemoMode()
 
   // Snapshot ref value to avoid reading ref during render
   const cachedData = useRef(loadFromCache())
@@ -163,6 +165,26 @@ export function useAdmissionWebhooks(): UseAdmissionWebhooksResult {
   isDemoDataRef.current = isDemoData
 
   const refetch = useCallback(async (silent = false, signal?: AbortSignal) => {
+    const showDemoWebhooks = () => {
+      const clusterNames = (clustersRef.current || []).filter(c => c.reachable !== false).map(c => c.name)
+      const demoWebhooks = getDemoWebhooks(clusterNames)
+      setWebhooks(demoWebhooks)
+      setIsDemoData(true)
+      isDemoDataRef.current = true
+      setLastRefresh(Date.now())
+      initialLoadDone.current = true
+      return demoWebhooks
+    }
+
+    // The demo site has no backend, so a request here would only count as a
+    // failure and end in the error state.
+    if (isDemoMode) {
+      showDemoWebhooks()
+      setConsecutiveFailures(0)
+      setIsLoading(false)
+      return
+    }
+
     if (!silent && !initialLoadDone.current) {
       setIsLoading(true)
     }
@@ -209,41 +231,34 @@ export function useAdmissionWebhooks(): UseAdmissionWebhooksResult {
       // replaced with fake demo webhooks.
       setConsecutiveFailures(prev => prev + 1)
       if (isDemoDataRef.current || !initialLoadDone.current) {
-        const currentClusters = clustersRef.current
-        const clusterNames = (currentClusters || []).filter(c => c.reachable !== false).map(c => c.name)
-        const demoWebhooks = getDemoWebhooks(clusterNames)
-        setWebhooks(demoWebhooks)
-        setIsDemoData(true)
-        isDemoDataRef.current = true
-        setLastRefresh(Date.now())
-        saveToCache(demoWebhooks, true)
+        saveToCache(showDemoWebhooks(), true)
       }
       initialLoadDone.current = true
     } finally {
       setIsLoading(false)
       setIsRefreshing(false)
     }
-  }, []) // No dependency on clusters — uses refs instead
+  }, [isDemoMode]) // No dependency on clusters — uses refs instead
 
-  // Initial load — abort in-flight request on unmount
+  // Initial load, and reload when demo mode is switched — abort in-flight request on cleanup
   useEffect(() => {
     if (!clustersLoading) {
       const controller = new AbortController()
       refetch(false, controller.signal)
       return () => controller.abort()
     }
-  }, [clustersLoading]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clustersLoading, refetch])
 
   // Auto-refresh
   useEffect(() => {
-    if (!initialLoadDone.current) return
+    if (clustersLoading) return
 
     const interval = setInterval(() => {
       refetch(true)
     }, REFRESH_INTERVAL_MS)
 
     return () => clearInterval(interval)
-  }, [refetch])
+  }, [clustersLoading, refetch])
 
   return {
     webhooks,
