@@ -482,3 +482,179 @@ describe('ArgoCDApplicationSets', () => {
     })
   })
 })
+
+// ---------------------------------------------------------------------------
+// Ported from the retired __tests__ dual-location copy (issue #26435):
+// these describes were unique to the losing side of the pair and run
+// under this file's existing mock scaffold.
+// ---------------------------------------------------------------------------
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  // vi.clearAllMocks() wipes the survivor setupMocks() returns, and the mock
+  // factories have no module-scope default (unlike the loser's), so tests that
+  // don't configure the hooks themselves must see an empty set list - not
+  // undefined, which crashes the component's applicationSets destructure.
+  mockUseArgoApplicationSets.mockReturnValue({
+    applicationSets: [],
+    isLoading: false,
+    isRefreshing: false,
+    isFailed: false,
+    consecutiveFailures: 0,
+    isDemoData: false,
+  })
+  mockUseArgoCDApplications.mockReturnValue({
+    applications: [],
+    isLoading: false,
+    isRefreshing: false,
+    isFailed: false,
+    consecutiveFailures: 0,
+    isDemoData: false,
+  })
+  // The component renders rows from useCardData's items, not the raw hook list:
+  // default the mock to a passthrough of its first argument so every ported
+  // test's hook-level data reaches the rendered list.
+  mockUseCardData.mockImplementation((...args: unknown[]) => {
+    const items = (args[0] as unknown[]) ?? []
+    return {
+      items,
+      totalItems: items.length,
+      currentPage: 1,
+      totalPages: 1,
+      itemsPerPage: 10,
+      goToPage: vi.fn(),
+      needsPagination: false,
+      setItemsPerPage: vi.fn(),
+      filters: { search: '', setSearch: vi.fn(), localClusterFilter: [], toggleClusterFilter: vi.fn(), clearClusterFilter: vi.fn(), availableClusters: [], showClusterFilter: false, setShowClusterFilter: vi.fn(), clusterFilterRef: { current: null } },
+      sorting: { sortBy: 'name', setSortBy: vi.fn(), sortDirection: 'asc', setSortDirection: vi.fn() },
+      containerRef: { current: null },
+      containerStyle: {},
+    }
+  })
+  mockUseCardLoadingState.mockReturnValue({ showSkeleton: false, showEmptyState: false })
+})
+const makeAppSetPorted = (overrides = {}) => ({
+  name: 'my-appset',
+  namespace: 'argocd',
+  cluster: 'cluster-1',
+  status: 'Healthy',
+  appCount: 3,
+  syncPolicy: 'Automated',
+  generators: ['List'],
+  template: 'my-template',
+  ...overrides,
+})
+describe('AppSet list', () => {
+    it('renders appset name', async () => {
+
+      mockUseArgoApplicationSets.mockReturnValue({
+        applicationSets: [makeAppSetPorted()],
+        isLoading: false, isRefreshing: false, isFailed: false, consecutiveFailures: 0, isDemoData: false,
+      } as never)
+      const { ArgoCDApplicationSets } = await import('./ArgoCDApplicationSets')
+      render(<ArgoCDApplicationSets />)
+      expect(screen.getByText('my-appset')).toBeTruthy()
+    })
+
+    it('renders app count badge', async () => {
+
+      mockUseArgoApplicationSets.mockReturnValue({
+        applicationSets: [makeAppSetPorted({ appCount: 5 })],
+        isLoading: false, isRefreshing: false, isFailed: false, consecutiveFailures: 0, isDemoData: false,
+      } as never)
+      const { ArgoCDApplicationSets } = await import('./ArgoCDApplicationSets')
+      render(<ArgoCDApplicationSets />)
+      expect(screen.getByText('5 apps')).toBeTruthy()
+    })
+
+    it('renders sync policy badge', async () => {
+
+      mockUseArgoApplicationSets.mockReturnValue({
+        applicationSets: [makeAppSetPorted({ syncPolicy: 'Automated' })],
+        isLoading: false, isRefreshing: false, isFailed: false, consecutiveFailures: 0, isDemoData: false,
+      } as never)
+      const { ArgoCDApplicationSets } = await import('./ArgoCDApplicationSets')
+      render(<ArgoCDApplicationSets />)
+      expect(screen.getByText('Automated')).toBeTruthy()
+    })
+
+    it('renders template line when template exists', async () => {
+
+      mockUseArgoApplicationSets.mockReturnValue({
+        applicationSets: [makeAppSetPorted({ template: 'my-template' })],
+        isLoading: false, isRefreshing: false, isFailed: false, consecutiveFailures: 0, isDemoData: false,
+      } as never)
+      const { ArgoCDApplicationSets } = await import('./ArgoCDApplicationSets')
+      render(<ArgoCDApplicationSets />)
+      expect(screen.getByText('my-template')).toBeTruthy()
+    })
+
+    it('hides demo notice when demo data is rendered', async () => {
+
+      mockUseArgoApplicationSets.mockReturnValue({
+        applicationSets: [makeAppSetPorted()],
+        isLoading: false, isRefreshing: false, isFailed: false, consecutiveFailures: 0, isDemoData: true,
+      } as never)
+      const { ArgoCDApplicationSets } = await import('./ArgoCDApplicationSets')
+      render(<ArgoCDApplicationSets />)
+      expect(screen.queryByText('ArgoCD ApplicationSet Integration')).toBeNull()
+    })
+  })
+describe('Config filtering', () => {
+    it('filters by config.cluster when provided', async () => {
+
+      mockUseArgoApplicationSets.mockReturnValue({
+        applicationSets: [
+          makeAppSetPorted({ cluster: 'cluster-1' }),
+          makeAppSetPorted({ name: 'other', cluster: 'cluster-2' }),
+        ],
+        isLoading: false, isRefreshing: false, isFailed: false, consecutiveFailures: 0, isDemoData: false,
+      } as never)
+      const { ArgoCDApplicationSets } = await import('./ArgoCDApplicationSets')
+      render(<ArgoCDApplicationSets config={{ cluster: 'cluster-1' }} />)
+      expect(screen.getByText('my-appset')).toBeTruthy()
+      expect(screen.queryByText('other')).toBeNull()
+    })
+  })
+describe('Empty state', () => {
+    it('shows no ApplicationSets message', async () => {
+
+      mockUseCardLoadingState.mockReturnValue({ showSkeleton: false, showEmptyState: true } as never)
+      const { ArgoCDApplicationSets } = await import('./ArgoCDApplicationSets')
+      render(<ArgoCDApplicationSets />)
+      // The survivor's t() mock ignores the plain-string fallback and returns
+      // the stripped key, unlike the loser's fallback-echoing mock.
+      expect(screen.getByText('noApplicationSets')).toBeTruthy()
+    })
+  })
+describe('Skeleton', () => {
+    it('renders skeletons during loading', async () => {
+
+      mockUseCardLoadingState.mockReturnValue({ showSkeleton: true, showEmptyState: false } as never)
+      const { ArgoCDApplicationSets } = await import('./ArgoCDApplicationSets')
+      render(<ArgoCDApplicationSets />)
+      expect(screen.getAllByTestId('skeleton').length).toBeGreaterThan(0)
+    })
+  })
+describe('Stats row', () => {
+    it('renders healthy, progressing, error counts', async () => {
+
+      mockUseArgoApplicationSets.mockReturnValue({
+        applicationSets: [
+          makeAppSetPorted({ status: 'Healthy' }),
+          makeAppSetPorted({ name: 'prog', status: 'Progressing' }),
+          makeAppSetPorted({ name: 'err', status: 'Error' }),
+        ],
+        isLoading: false,
+        isRefreshing: false,
+        isFailed: false,
+        consecutiveFailures: 0,
+        isDemoData: false,
+      } as never)
+      const { ArgoCDApplicationSets } = await import('./ArgoCDApplicationSets')
+      render(<ArgoCDApplicationSets />)
+      expect(screen.getAllByText('Healthy').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('Progressing').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('Error').length).toBeGreaterThan(0)
+    })
+  })

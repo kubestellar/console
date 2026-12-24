@@ -14,6 +14,7 @@ import {
   getDemoGitHubData,
   DEFAULT_REPO,
   SAVED_REPOS_STORAGE_KEY,
+  CURRENT_REPO_STORAGE_KEY,
   githubFetchError,
 } from './GitHubActivity.utils'
 
@@ -166,5 +167,17 @@ describe('githubFetchError', () => {
 
     const err = await githubFetchError(response, 'fetchContributors')
     expect(err.message).toContain('Service Unavailable')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Ported from the retired __tests__ dual-location copy (issue #26435):
+// these describes were unique to the losing side of the pair and run
+// under this file's existing mock scaffold.
+// ---------------------------------------------------------------------------
+
+describe('CURRENT_REPO_STORAGE_KEY', () => {
+  it('exports the expected localStorage key for current repo selection', () => {
+    expect(CURRENT_REPO_STORAGE_KEY).toBe('github_activity_repo')
   })
 })

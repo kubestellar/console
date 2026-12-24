@@ -773,3 +773,21 @@ describe('ArgoCDApplications', () => {
     })
   })
 })
+
+// ---------------------------------------------------------------------------
+// Ported from the retired __tests__ dual-location copy (issue #26435):
+// these describes were unique to the losing side of the pair and run
+// under this file's existing mock scaffold.
+// ---------------------------------------------------------------------------
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mockUseCardLoadingState.mockReturnValue({ showSkeleton: false, showEmptyState: false })
+})
+
+describe('ArgoCDApplications module', () => {
+  it('exports ArgoCDApplications as a function component', () => {
+    expect(ArgoCDApplications).toBeDefined()
+    expect(typeof ArgoCDApplications).toBe('function')
+  })
+})

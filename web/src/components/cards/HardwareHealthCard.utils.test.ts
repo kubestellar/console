@@ -241,3 +241,41 @@ describe('getTotalDevices', () => {
     expect(getTotalDevices(counts)).toBe(1)
   })
 })
+
+// ---------------------------------------------------------------------------
+// Ported from the retired __tests__ dual-location copy (issue #26435):
+// these describes were unique to the losing side of the pair and run
+// under this file's existing mock scaffold.
+// ---------------------------------------------------------------------------
+
+describe('HardwareHealthCard.utils constants', () => {
+  it('ALERTS_SORT_OPTIONS has 4 options', () => {
+    expect(ALERTS_SORT_OPTIONS).toHaveLength(4)
+    expect(ALERTS_SORT_OPTIONS.map(o => o.value)).toEqual(['severity', 'nodeName', 'cluster', 'deviceType'])
+  })
+
+  it('INVENTORY_SORT_OPTIONS has 3 options', () => {
+    expect(INVENTORY_SORT_OPTIONS).toHaveLength(3)
+    expect(INVENTORY_SORT_OPTIONS.map(o => o.value)).toContain('totalDevices')
+  })
+
+  it('DEFAULT_ALERTS_SORT is severity', () => {
+    expect(DEFAULT_ALERTS_SORT).toBe('severity')
+  })
+
+  it('DEFAULT_INVENTORY_SORT is totalDevices', () => {
+    expect(DEFAULT_INVENTORY_SORT).toBe('totalDevices')
+  })
+
+  it('GPU_SORT_WEIGHT is 100', () => {
+    expect(GPU_SORT_WEIGHT).toBe(100)
+  })
+
+  it('CLEAR_ERROR_DISMISS_MS is 5000', () => {
+    expect(CLEAR_ERROR_DISMISS_MS).toBe(5000)
+  })
+
+  it('UNKNOWN_SEVERITY_SORT_ORDER is 999', () => {
+    expect(UNKNOWN_SEVERITY_SORT_ORDER).toBe(999)
+  })
+})

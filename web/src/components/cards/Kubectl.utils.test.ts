@@ -150,3 +150,15 @@ describe('YAML_PREVIEW_LINES', () => {
     expect(YAML_PREVIEW_LINES).toBeGreaterThan(0)
   })
 })
+
+// ---------------------------------------------------------------------------
+// Ported from the retired __tests__ dual-location copy (issue #26435):
+// these describes were unique to the losing side of the pair and run
+// under this file's existing mock scaffold.
+// ---------------------------------------------------------------------------
+
+describe('Kubectl.utils constants', () => {
+  it('YAML_PREVIEW_LINES is 5', () => {
+    expect(YAML_PREVIEW_LINES).toBe(5)
+  })
+})

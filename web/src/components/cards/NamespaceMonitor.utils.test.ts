@@ -437,3 +437,43 @@ describe('getChangeCountsByType', () => {
     })
   })
 })
+
+// ---------------------------------------------------------------------------
+// Ported from the retired __tests__ dual-location copy (issue #26435):
+// these describes were unique to the losing side of the pair and run
+// under this file's existing mock scaffold.
+// ---------------------------------------------------------------------------
+
+describe('NamespaceMonitor constants', () => {
+  it('ResourceIcons has all 7 resource types', () => {
+    expect(Object.keys(ResourceIcons)).toEqual(
+      expect.arrayContaining(['pods', 'deployments', 'services', 'configmaps', 'secrets', 'pvcs', 'jobs']),
+    )
+    expect(Object.keys(ResourceIcons)).toHaveLength(7)
+  })
+
+  it('ResourceColors has all 7 resource types', () => {
+    expect(Object.keys(ResourceColors)).toHaveLength(7)
+    expect(ResourceColors.pods).toContain('cyan')
+    expect(ResourceColors.secrets).toContain('red')
+  })
+
+  it('ChangeAnimations covers added, modified, deleted, error', () => {
+    expect(ChangeAnimations.added).toContain('green')
+    expect(ChangeAnimations.modified).toContain('yellow')
+    expect(ChangeAnimations.deleted).toContain('red')
+    expect(ChangeAnimations.error).toContain('red')
+  })
+
+  it('MAX_NAMESPACES_RENDERED_PER_CLUSTER is 30', () => {
+    expect(MAX_NAMESPACES_RENDERED_PER_CLUSTER).toBe(30)
+  })
+
+  it('RECENT_CHANGE_WINDOW_MS is 5000', () => {
+    expect(RECENT_CHANGE_WINDOW_MS).toBe(5000)
+  })
+
+  it('EMPTY_NAMESPACE_DATA is an empty Map', () => {
+    expect(EMPTY_NAMESPACE_DATA.size).toBe(0)
+  })
+})
