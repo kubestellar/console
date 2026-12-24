@@ -780,9 +780,14 @@ describe('ArgoCDApplications', () => {
 // under this file's existing mock scaffold.
 // ---------------------------------------------------------------------------
 
+beforeEach(() => {
+  vi.clearAllMocks()
+  mockUseCardLoadingState.mockReturnValue({ showSkeleton: false, showEmptyState: false })
+})
+
 describe('ArgoCDApplications module', () => {
   it('exports ArgoCDApplications as a function component', () => {
-    expect(Mod.ArgoCDApplications).toBeDefined()
-    expect(typeof Mod.ArgoCDApplications).toBe('function')
+    expect(ArgoCDApplications).toBeDefined()
+    expect(typeof ArgoCDApplications).toBe('function')
   })
 })

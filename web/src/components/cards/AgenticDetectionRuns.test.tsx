@@ -9,6 +9,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { AgenticDetectionRuns } from './AgenticDetectionRuns'
+import { CardDataReportContext } from './CardDataContext'
 import type { DetectionRun, DetectionRunsData } from '../../hooks/useAgenticDetectionRuns'
 
 // ---------------------------------------------------------------------------
@@ -55,7 +56,10 @@ vi.mock('../ui/Pagination', () => ({
 }))
 
 const mockUseCardLoadingState = vi.fn()
-vi.mock('./CardDataContext', () => ({
+vi.mock('./CardDataContext', async (importOriginal) => ({
+  // Keep the real CardDataReportContext available: the ported #26435 arms render
+  // its Provider to observe the card's isDemoData reporting.
+  ...(await importOriginal<typeof import('./CardDataContext')>()),
   useCardLoadingState: (opts: Record<string, unknown>) => mockUseCardLoadingState(opts),
 }))
 
@@ -204,6 +208,31 @@ describe('AgenticDetectionRuns', () => {
 // these describes were unique to the losing side of the pair and run
 // under this file's existing mock scaffold.
 // ---------------------------------------------------------------------------
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  // The component renders rows from useCardData's items, not the raw hook list:
+  // default the mock to a passthrough of its first argument so every ported
+  // test's hook-level data reaches the rendered list.
+  mockUseCardData.mockImplementation((...args: unknown[]) => {
+    const items = (args[0] as unknown[]) ?? []
+    return {
+      items,
+      totalItems: items.length,
+      currentPage: 1,
+      totalPages: 1,
+      itemsPerPage: 10,
+      goToPage: vi.fn(),
+      needsPagination: false,
+      setItemsPerPage: vi.fn(),
+      filters: { search: '', setSearch: vi.fn(), localClusterFilter: [], toggleClusterFilter: vi.fn(), clearClusterFilter: vi.fn(), availableClusters: [], showClusterFilter: false, setShowClusterFilter: vi.fn(), clusterFilterRef: { current: null } },
+      sorting: { sortBy: 'name', setSortBy: vi.fn(), sortDirection: 'asc', setSortDirection: vi.fn() },
+      containerRef: { current: null },
+      containerStyle: {},
+    }
+  })
+  mockUseCardLoadingState.mockReturnValue({ showSkeleton: false, showEmptyState: false })
+})
 const GITHUB_ISSUE_URL = 'https://github.com/kubestellar/console/issues/16283'
 const GITHUB_WORKFLOW_URL = 'https://github.com/kubestellar/console/actions/runs/12345'
 function makeRunPorted(overrides: Partial<DetectionRun> = {}): DetectionRun {
@@ -249,6 +278,9 @@ function setupHook(overrides: {
     consecutiveFailures: overrides.consecutiveFailures ?? 0,
     lastRefresh: overrides.lastRefresh ?? null,
   })
+  // The component renders rows from useCardData's items, not the hook's raw runs,
+  // so the ported tests must drive that mock too (the survivor's own tests do).
+  mockUseCardData.mockReturnValue(makeCardDataReturn(data.runs))
 }
 function getRunRowByFormattedReason(formattedReason: string): HTMLElement {
   const reasonEl = screen.getByText(formattedReason)

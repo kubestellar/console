@@ -396,6 +396,11 @@ describe('NodeConditions', () => {
 // these describes were unique to the losing side of the pair and run
 // under this file's existing mock scaffold.
 // ---------------------------------------------------------------------------
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mockUseCardLoadingState.mockReturnValue({ showSkeleton: false, showEmptyState: false })
+})
 const makeNode = (overrides = {}) => ({
   name: 'node-1',
   cluster: 'cluster-1',

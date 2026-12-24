@@ -299,6 +299,31 @@ describe('GitOpsDrift', () => {
 // these describes were unique to the losing side of the pair and run
 // under this file's existing mock scaffold.
 // ---------------------------------------------------------------------------
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  // The component renders rows from useCardData's items, not the raw hook list:
+  // default the mock to a passthrough of its first argument so every ported
+  // test's hook-level data reaches the rendered list.
+  mockUseCardData.mockImplementation((...args: unknown[]) => {
+    const items = (args[0] as unknown[]) ?? []
+    return {
+      items,
+      totalItems: items.length,
+      currentPage: 1,
+      totalPages: 1,
+      itemsPerPage: 10,
+      goToPage: vi.fn(),
+      needsPagination: false,
+      setItemsPerPage: vi.fn(),
+      filters: { search: '', setSearch: vi.fn(), localClusterFilter: [], toggleClusterFilter: vi.fn(), clearClusterFilter: vi.fn(), availableClusters: [], showClusterFilter: false, setShowClusterFilter: vi.fn(), clusterFilterRef: { current: null } },
+      sorting: { sortBy: 'name', setSortBy: vi.fn(), sortDirection: 'asc', setSortDirection: vi.fn() },
+      containerRef: { current: null },
+      containerStyle: {},
+    }
+  })
+  mockUseCardLoadingState.mockReturnValue({ showSkeleton: false, showEmptyState: false })
+})
 const makeDriftPorted = (overrides = {}) => ({
   resource: 'my-deployment',
   kind: 'Deployment',

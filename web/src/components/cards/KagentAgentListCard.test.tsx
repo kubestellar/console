@@ -193,6 +193,14 @@ describe('KagentAgentListCard', () => {
 // these describes were unique to the losing side of the pair and run
 // under this file's existing mock scaffold.
 // ---------------------------------------------------------------------------
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mockUseCardLoadingState.mockReturnValue({ showSkeleton: false, showEmptyState: false })
+  // Seed the hook with the ported fixture: the loser's outer beforeEach did this,
+  // and several ported tests render without configuring the hook themselves.
+  mockUseCachedKagentStatus.mockReturnValue({ data: makeKagentStatusData(), isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0, lastRefresh: null })
+})
 const makeKagentStatusData = (overrides?: Partial<KagentStatusData>): KagentStatusData => ({
   clusters: [
     {
