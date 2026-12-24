@@ -1,1 +1,0 @@
-- Routed the Data Residency and Segregation of Duties compliance cards through the shared useCache layer (one cache entry per endpoint, 'rbac' refresh category) instead of hand-rolled useEffect fetches, so both cards now keep their data across tab switches and benefit from the console's cache-backed refresh and auto-refresh behaviour like the OIDC dashboard already did.

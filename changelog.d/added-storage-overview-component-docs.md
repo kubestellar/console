@@ -1,1 +1,0 @@
-- Documented the Storage Overview dashboard card (Storage suite lead card): its phantom `useStorageOverview` hook, direct `useCachedPVCs` wiring, the `hasRealData` capacity gate, the storage-class grouping, the dashboard-stats divergence, and the 35-vs-16 en/zh i18n key gap.
