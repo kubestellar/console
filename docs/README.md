@@ -74,6 +74,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/RecentEvents.md](components/RecentEvents.md) | Component reference for the Recent Events (Events suite) dashboard card, hybrid config-plus-bespoke with two one-hour cutoffs. |
 | [components/ReplicaSetStatus.md](components/ReplicaSetStatus.md) | Component reference for the ReplicaSet Status dashboard card (Deployments suite, config-driven via UnifiedCard). |
 | [components/StatefulSetStatus.md](components/StatefulSetStatus.md) | Component reference for the StatefulSet Status dashboard card (Workloads suite, config-driven via UnifiedCard). |
+| [components/ResourceQuotaStatus.md](components/ResourceQuotaStatus.md) | Component reference for the Resource Quotas (Storage suite) dashboard card. |
 | [components/ResourceCapacity.md](components/ResourceCapacity.md) | Component reference for the Resource Capacity (Nodes suite) dashboard card. |
 | [components/ResourceUtilization.md](components/ResourceUtilization.md) | Component reference for the Resource Utilization (llm-d Benchmarks) dashboard card. |
 | [components/ResourceUsage.md](components/ResourceUsage.md) | Component reference for the Resource Usage (Resource Allocation) dashboard card. |
