@@ -50,8 +50,12 @@ vi.mock('../CardDataContext', () => ({
   useCardLoadingState: (opts: unknown) => mockUseCardLoadingState(opts),
 }))
 
+let capturedKagentiAgentsOpts: Record<string, unknown> | undefined
 vi.mock('../../../hooks/useMCP', () => ({
-  useKagentiAgents: () => ({ data: [], isLoading: false, isDemoFallback: false, consecutiveFailures: 0 }),
+  useKagentiAgents: (opts?: Record<string, unknown>) => {
+    capturedKagentiAgentsOpts = opts
+    return { data: [], isLoading: false, isDemoFallback: false, consecutiveFailures: 0 }
+  },
   useKagentiBuilds: () => ({ data: [], isLoading: false, isDemoFallback: false, consecutiveFailures: 0 }),
   useKagentiTools: () => ({ data: [], isLoading: false, isDemoFallback: false, consecutiveFailures: 0 }),
 }))
@@ -114,5 +118,14 @@ describe('KagentiStatusCard', () => {
       expect(tokens[index]).toMatch(/^bg-status-(success|warning|error|neutral)$/)
       unmount()
     })
+  })
+
+  // Ported from the retired co-located KagentiStatusCard.test.tsx
+  // (dual-location migration #26430, batch 3 #26437): the config cluster
+  // pass-through to the kagenti hooks, which this suite did not cover.
+
+  it('passes cluster prop to hooks', () => {
+    render(<KagentiStatusCard config={{ cluster: 'staging' }} />)
+    expect(capturedKagentiAgentsOpts).toEqual({ cluster: 'staging' })
   })
 })

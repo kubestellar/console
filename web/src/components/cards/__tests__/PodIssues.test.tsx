@@ -100,11 +100,13 @@ vi.mock('../../../lib/cards/CardComponents', () => ({
   CardListItem: ({
     children,
     onClick,
+    dataTour,
   }: {
     children: React.ReactNode
     onClick: () => void
+    dataTour?: string
   }) => (
-    <div role="button" tabIndex={0} data-testid="card-list-item" onClick={onClick}>
+    <div role="button" tabIndex={0} data-testid="card-list-item" data-tour={dataTour} onClick={onClick}>
       {children}
     </div>
   ),
@@ -461,4 +463,16 @@ describe('PodIssues', () => {
       )
     })
   })
+
+    // Ported from the retired co-located PodIssues.test.tsx (dual-location
+    // migration #26430, batch 3 #26437): the product-tour anchor contract,
+    // which this suite did not cover.
+
+    it('marks only the first row with data-tour="drilldown"', () => {
+      setupDefaults({ issues: [makePodIssue({ name: 'pod-a' }), makePodIssue({ name: 'pod-b' })] })
+      render(<PodIssues />)
+      const rows = screen.getAllByTestId('card-list-item')
+      expect(rows[0].getAttribute('data-tour')).toBe('drilldown')
+      expect(rows[1].getAttribute('data-tour')).toBeFalsy()
+    })
 })

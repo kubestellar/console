@@ -150,4 +150,15 @@ describe('DeploymentIssues', () => {
     expect(mockUseCardLoadingState).toHaveBeenCalled()
   })
 
+
+  // Ported from the retired co-located DeploymentIssues.test.tsx
+  // (dual-location migration #26430, batch 3 #26437): the config
+  // cluster/namespace pass-through, which this suite did not cover.
+
+  it('renders with cluster and namespace config', () => {
+    const { container } = render(
+      <DeploymentIssues config={{ cluster: 'test-cluster', namespace: 'default' }} />,
+    )
+    expect(container.firstChild).toBeTruthy()
+  })
 })

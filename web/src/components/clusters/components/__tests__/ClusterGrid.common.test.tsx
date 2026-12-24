@@ -67,6 +67,19 @@ describe('ClusterGrid.common utilities', () => {
       expect(button).toHaveAttribute('title', 'cluster.removeCluster')
       expect(button).toHaveAttribute('aria-label', 'cluster.removeCluster')
     })
+
+    // Ported from the retired co-located ClusterGrid.common.test.tsx
+    // (dual-location migration #26430, batch 3 #26437): the sm size
+    // variant, which this suite did not cover.
+
+    it('renders with correct size variants', () => {
+      const { rerender, getByTestId } = render(<RemoveClusterButton onRemove={() => {}} size="sm" />)
+      expect(getByTestId('remove-cluster-button')).toBeTruthy()
+
+      rerender(<RemoveClusterButton onRemove={() => {}} size="xs" />)
+      expect(getByTestId('remove-cluster-button')).toBeTruthy()
+    })
+
   })
 
   describe('ActionTooltipWrapper', () => {

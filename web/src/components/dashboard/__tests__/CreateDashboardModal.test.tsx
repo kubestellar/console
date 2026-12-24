@@ -391,4 +391,70 @@ describe('CreateDashboardModal', () => {
       expect(onCreate).toHaveBeenCalledWith('My Board', undefined, 'A test description')
     })
   })
+
+  // ── Ported from the retired co-located CreateDashboardModal.test.tsx ────
+  // (dual-location migration #26430, batch 3 #26437): the health-alert
+  // suppression contract and the in-flight double-submit guards, which this
+  // suite did not cover.
+
+  it('hides health alert when system is healthy', () => {
+    render(<CreateDashboardModal {...defaultProps} />)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('does not show health alert banner (health removed from create form)', () => {
+    render(<CreateDashboardModal {...defaultProps} />)
+    // Health alert was removed from the Create Dashboard form — it should never render
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('disables Cancel button while async onCreate is in progress', async () => {
+    const user = userEvent.setup()
+    let resolveCreate: () => void = () => {}
+    const onCreate = vi.fn().mockImplementation(() => new Promise<void>((r) => { resolveCreate = r }))
+    const onClose = vi.fn()
+    render(<CreateDashboardModal {...defaultProps} onCreate={onCreate} onClose={onClose} />)
+
+    const nameInput = screen.getByPlaceholderText('Dashboard 1')
+    await user.type(nameInput, 'Test Dashboard')
+
+    const createBtn = screen.getByText('Create Dashboard', { selector: 'button' })
+    const cancelBtn = screen.getByText('Cancel')
+    await user.click(createBtn)
+
+    await waitFor(() => {
+      expect(cancelBtn).toBeDisabled()
+    })
+
+    resolveCreate()
+
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('prevents double-submission when Create is clicked rapidly', async () => {
+    const user = userEvent.setup()
+    let resolveCreate: () => void = () => {}
+    const onCreate = vi.fn().mockImplementation(() => new Promise<void>((r) => { resolveCreate = r }))
+    render(<CreateDashboardModal {...defaultProps} onCreate={onCreate} />)
+
+    const nameInput = screen.getByPlaceholderText('Dashboard 1')
+    await user.type(nameInput, 'Test Dashboard')
+
+    const createBtn = screen.getByText('Create Dashboard', { selector: 'button' })
+    await user.click(createBtn)
+    await user.click(createBtn)
+    await user.click(createBtn)
+
+    await waitFor(() => {
+      expect(onCreate).toHaveBeenCalledTimes(1)
+    })
+
+    resolveCreate()
+
+    await waitFor(() => {
+      expect(createBtn).not.toBeDisabled()
+    })
+  })
 })

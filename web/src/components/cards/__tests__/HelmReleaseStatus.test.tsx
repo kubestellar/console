@@ -45,8 +45,11 @@ vi.mock('../CardDataContext', () => ({
 }))
 
 let mockFiltersHideEverything = false
+let capturedCardDataOpts: { sort: { defaultField: string; comparators: Record<string, unknown> } } | undefined
 vi.mock('../../../lib/cards/cardHooks', () => ({
-  useCardData: (items: unknown[], _opts: unknown) => ({
+  useCardData: (items: unknown[], opts: unknown) => {
+    capturedCardDataOpts = opts as { sort: { defaultField: string; comparators: Record<string, unknown> } }
+    return ({
     items: mockFiltersHideEverything ? [] : items,
     allFilteredItems: items,
     totalItems: (items as unknown[]).length,
@@ -75,7 +78,8 @@ vi.mock('../../../lib/cards/cardHooks', () => ({
     },
     containerRef: { current: null },
     containerStyle: {},
-  }),
+    })
+  },
 }))
 
 vi.mock('react-i18next', () => ({
@@ -276,6 +280,42 @@ describe('HelmReleaseStatus', () => {
       } as never)
       render(<HelmReleaseStatus />)
       expect(screen.getByText(/\d+h ago/)).toBeTruthy()
+    })
+  })
+
+  // ── Ported from the retired co-located HelmReleaseStatus.test.tsx ────────
+  // (dual-location migration #26430, batch 3 #26437): the flat copy's unique
+  // coverage this suite did not already carry - cluster badges on release
+  // rows, the useCardData sort-config contract, and a render snapshot.
+
+  describe('Cluster badges', () => {
+    it('renders cluster badges for each release', async () => {
+      const { useCachedHelmReleases } = await import('../../../hooks/useCachedData')
+      vi.mocked(useCachedHelmReleases).mockReturnValue({
+        releases: [makeRelease({ name: 'nginx', cluster: 'prod' }), makeRelease({ name: 'redis', cluster: 'staging' })],
+        isLoading: false, isRefreshing: false, isFailed: false, consecutiveFailures: 0, isDemoFallback: false,
+      } as never)
+      render(<HelmReleaseStatus />)
+      const badges = screen.getAllByTestId('cluster-badge')
+      expect(badges.map(b => b.textContent)).toContain('prod')
+      expect(badges.map(b => b.textContent)).toContain('staging')
+    })
+  })
+
+  describe('CardData integration', () => {
+    it('passes correct sort config to useCardData', () => {
+      render(<HelmReleaseStatus />)
+      const config = capturedCardDataOpts
+      expect(config?.sort.defaultField).toBe('status')
+      expect(config?.sort.comparators).toHaveProperty('status')
+      expect(config?.sort.comparators).toHaveProperty('name')
+    })
+  })
+
+  describe('Snapshot', () => {
+    it('renders without crashing', () => {
+      const { container } = render(<HelmReleaseStatus />)
+      expect(container.firstChild).toBeTruthy()
     })
   })
 })
