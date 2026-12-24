@@ -4,22 +4,19 @@
 
 import type { Theme } from './types'
 import { STORAGE_KEY_CUSTOM_THEMES } from '../constants/storage'
+import { safeGetJSON, safeSetJSON } from '../safeLocalStorage'
 
 export function getCustomThemes(): Theme[] {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY_CUSTOM_THEMES) || '[]')
-  } catch {
-    return []
-  }
+  return safeGetJSON<Theme[]>(STORAGE_KEY_CUSTOM_THEMES, [])
 }
 
 export function addCustomTheme(theme: Theme): void {
   const customs = getCustomThemes().filter(t => t.id !== theme.id)
   customs.push(theme)
-  localStorage.setItem(STORAGE_KEY_CUSTOM_THEMES, JSON.stringify(customs))
+  safeSetJSON(STORAGE_KEY_CUSTOM_THEMES, customs)
 }
 
 export function removeCustomTheme(themeId: string): void {
   const customs = getCustomThemes().filter(t => t.id !== themeId)
-  localStorage.setItem(STORAGE_KEY_CUSTOM_THEMES, JSON.stringify(customs))
+  safeSetJSON(STORAGE_KEY_CUSTOM_THEMES, customs)
 }

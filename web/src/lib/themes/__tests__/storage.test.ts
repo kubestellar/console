@@ -4,7 +4,7 @@
  * Covers getCustomThemes, addCustomTheme, and removeCustomTheme using
  * jsdom localStorage (auto-cleared between tests via beforeEach).
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { getCustomThemes, addCustomTheme, removeCustomTheme } from '../storage'
 import type { Theme } from '../types'
 
@@ -152,29 +152,96 @@ describe('removeCustomTheme', () => {
 // incognito mode, on quota exceeded, and in sandboxed iframes. Saving a custom
 // theme must not crash on quota — the theme keeps working in-memory for the
 // session (best-effort persistence).
+//
+// NOTE on the technique (see #26443): these arms must deny the localStorage
+// the suite actually uses. src/test/setup.ts REPLACES window.localStorage
+// with a plain-object mock whose getItem/setItem are own properties, so
+// spying on Storage.prototype never intercepts it (the mock does not inherit
+// from Storage.prototype) — the previous Storage.prototype-spy shape passed
+// vacuously: the spy never fired, nothing threw, the assertion was green
+// without the denial ever happening. The arms below swap window.localStorage
+// itself for a throwing stand-in (the #26419 shape landed in
+// migrateStorageKey.test.ts) and restore the setup.ts mock afterwards.
 // ---------------------------------------------------------------------------
+/**
+ * Install `standIn` as window.localStorage. A full (configurable) descriptor
+ * is preferred; if the current own property happens to be non-configurable,
+ * a plain value swap on a writable property is still permitted.
+ */
+function installLocalStorage(standIn: unknown): void {
+  try {
+    Object.defineProperty(window, 'localStorage', { value: standIn, configurable: true })
+  } catch {
+    Object.defineProperty(window, 'localStorage', { value: standIn })
+  }
+}
+
+/**
+ * Replace window.localStorage for the duration of the callback, restoring the
+ * setup.ts mock afterwards. `standIn` is installed on the window, so every
+ * bare `localStorage.x` access in the module under test hits it.
+ */
+function withLocalStorage<T>(standIn: unknown, fn: () => T): T {
+  const real = window.localStorage
+  installLocalStorage(standIn)
+  try {
+    return fn()
+  } finally {
+    installLocalStorage(real)
+  }
+}
+
+/**
+ * A Storage stand-in where every operation throws (fully denied storage).
+ * `writeAttempts` counts setItem calls so the arms can prove the write side
+ * really ran against the denied storage.
+ */
+function deniedStorage(): {
+  storage: Record<string, unknown>
+  writeAttempts: () => number
+} {
+  let writesDenied = 0
+  const denyWrite = (): never => {
+    writesDenied++
+    throw new DOMException('QuotaExceededError')
+  }
+  return {
+    storage: {
+      getItem: (): null => null,
+      setItem: denyWrite,
+      removeItem: denyWrite,
+      clear: () => {},
+      key: () => null,
+      get length() { return 0 },
+    },
+    writeAttempts: () => writesDenied,
+  }
+}
+
 describe('storage.ts under storage denial (#26390)', () => {
   beforeEach(() => localStorage.clear())
 
-  afterEach(() => vi.restoreAllMocks())
+  it('addCustomTheme does not throw when the write is denied', () => {
+    const denial = deniedStorage()
 
-  it('addCustomTheme does not throw when setItem throws', () => {
-    const setItem = vi.spyOn(Storage.prototype, 'setItem')
-      .mockImplementation(() => { throw new DOMException('QuotaExceededError') })
+    withLocalStorage(denial.storage, () => {
+      expect(() => addCustomTheme(makeTheme('quota-theme'))).not.toThrow()
+    })
 
-    expect(() => addCustomTheme(makeTheme('quota-theme'))).not.toThrow()
-
-    setItem.mockRestore()
+    // The write really was attempted and denied — safeSetJSON swallowed the
+    // QuotaExceededError instead of letting it escape.
+    expect(denial.writeAttempts()).toBeGreaterThan(0)
   })
 
-  it('removeCustomTheme does not throw when setItem throws', () => {
+  it('removeCustomTheme does not throw when the write is denied', () => {
     addCustomTheme(makeTheme('existing'))
 
-    const setItem = vi.spyOn(Storage.prototype, 'setItem')
-      .mockImplementation(() => { throw new DOMException('QuotaExceededError') })
+    const denial = deniedStorage()
 
-    expect(() => removeCustomTheme('existing')).not.toThrow()
+    withLocalStorage(denial.storage, () => {
+      expect(() => removeCustomTheme('existing')).not.toThrow()
+    })
 
-    setItem.mockRestore()
+    expect(denial.writeAttempts()).toBeGreaterThan(0)
   })
 })
