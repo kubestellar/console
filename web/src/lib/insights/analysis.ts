@@ -392,7 +392,10 @@ export function trackRolloutProgress(deployments: Deployment[]): MultiClusterIns
 
     const newestImage = (() => {
       const parseVersion = (image: string): number[] | null => {
-        const match = image.match(/:v?(\d+(?:\.\d+)*)/)
+        // Only the tag holds the version: drop the digest, then the registry,
+        // whose port (localhost:5000/api:v1.2) also follows a colon.
+        const nameAndTag = image.split('@')[0].split('/').pop() ?? ''
+        const match = nameAndTag.match(/:v?(\d+(?:\.\d+)*)/)
         return match ? match[1].split('.').map(Number) : null
       }
       const compareVersions = (left: number[], right: number[]): number => {
