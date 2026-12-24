@@ -467,3 +467,85 @@ describe('Empty state', () => {
       expect(screen.getByText('noAgentsDescription')).toBeTruthy()
     })
   })
+describe('Skeleton state', () => {
+    it('renders skeleton when showSkeleton is true', () => {
+      mockUseCardLoadingState.mockReturnValue({
+        showSkeleton: true,
+        showEmptyState: false,
+      })
+
+      // The survivor's Skeleton mock renders data-testid="skeleton" (not the
+      // real module's .animate-pulse class the loser asserted on), so assert
+      // through it — same skeleton branch, same behavior.
+      render(<KagentAgentListCard />)
+      expect(screen.getAllByTestId('skeleton').length).toBeGreaterThan(0)
+    })
+
+    it('renders skeleton when isLoading and no cached data', () => {
+      mockUseCachedKagentStatus.mockReturnValue({
+        data: { clusters: [], totalAgents: 0, totalReady: 0, overallHealth: 0 },
+        isLoading: true,
+        isRefreshing: false,
+        isDemoFallback: false,
+        consecutiveFailures: 0,
+        lastRefresh: null,
+      })
+      mockUseCardLoadingState.mockReturnValue({
+        showSkeleton: true,
+        showEmptyState: false,
+      })
+
+      render(<KagentAgentListCard />)
+      expect(screen.getAllByTestId('skeleton').length).toBeGreaterThan(0)
+    })
+  })
+describe('Freshness indicator', () => {
+    it('forwards lastRefresh to useCardLoadingState', () => {
+      const lastRefresh = Date.now() - 60000 // 1 minute ago
+
+      mockUseCachedKagentStatus.mockReturnValue({
+        data: makeKagentStatusData(),
+        isLoading: false,
+        isRefreshing: false,
+        isDemoFallback: false,
+        consecutiveFailures: 0,
+        lastRefresh,
+      })
+
+      render(<KagentAgentListCard />)
+
+      // Verify useCardLoadingState was called with the expected shape
+      expect(mockUseCardLoadingState).toHaveBeenCalledWith(
+        expect.objectContaining({
+          isLoading: false,
+          isRefreshing: false,
+          hasAnyData: true,
+          isFailed: false,
+          consecutiveFailures: 0,
+          isDemoData: false,
+          lastRefresh,
+        })
+      )
+    })
+  })
+describe('Failure state', () => {
+    it('passes isFailed when consecutive failures exceed threshold', () => {
+      mockUseCachedKagentStatus.mockReturnValue({
+        data: makeKagentStatusData(),
+        isLoading: false,
+        isRefreshing: false,
+        isDemoFallback: false,
+        consecutiveFailures: 3,
+        lastRefresh: null,
+      })
+
+      render(<KagentAgentListCard />)
+
+      expect(mockUseCardLoadingState).toHaveBeenCalledWith(
+        expect.objectContaining({
+          isFailed: true,
+          consecutiveFailures: 3,
+        })
+      )
+    })
+  })

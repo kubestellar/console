@@ -160,6 +160,10 @@ describe('EPPHealth', () => {
 beforeEach(() => {
   vi.clearAllMocks()
   mockUseCardLoadingState.mockReturnValue({ showSkeleton: false, showEmptyState: false })
+  // Seed the hook like the loser's outer beforeEach did: the skeleton-branch
+  // port below renders without configuring the hook itself, and the component
+  // destructures useCachedEPPStatus()'s return directly.
+  setupHook()
 })
 function defaultSummaryPorted(overrides: Record<string, unknown> = {}) {
   return {
@@ -304,5 +308,87 @@ describe('happy path (live data)', () => {
       setupHook({ isDemoData: false })
       render(<EPPHealth />)
       expect(screen.queryByText('Demo data')).not.toBeInTheDocument()
+    })
+  })
+describe('useCardLoadingState wiring', () => {
+    it('passes hasAnyData=true when epps are present', () => {
+      setupHook({ epps: [{ id: 'a' }], isDemoData: false })
+      render(<EPPHealth />)
+      expect(mockUseCardLoadingState).toHaveBeenCalledWith(
+        expect.objectContaining({ hasAnyData: true }),
+      )
+    })
+
+    it('passes hasAnyData=false when no epps and not demo', () => {
+      setupHook({ epps: [], isDemoData: false })
+      render(<EPPHealth />)
+      expect(mockUseCardLoadingState).toHaveBeenCalledWith(
+        expect.objectContaining({ hasAnyData: false }),
+      )
+    })
+
+    it('passes hasAnyData=true when no epps but isDemoData=true', () => {
+      setupHook({ epps: [], isDemoData: true })
+      render(<EPPHealth />)
+      expect(mockUseCardLoadingState).toHaveBeenCalledWith(
+        expect.objectContaining({ hasAnyData: true }),
+      )
+    })
+
+    it('suppresses isLoading when data is already available', () => {
+      setupHook({ epps: [{ id: 'e1' }], isLoading: true })
+      render(<EPPHealth />)
+      expect(mockUseCardLoadingState).toHaveBeenCalledWith(
+        expect.objectContaining({ isLoading: false }),
+      )
+    })
+
+    it('reports isLoading=true when loading with no data', () => {
+      setupHook({ epps: [], isLoading: true, isDemoData: false })
+      render(<EPPHealth />)
+      expect(mockUseCardLoadingState).toHaveBeenCalledWith(
+        expect.objectContaining({ isLoading: true }),
+      )
+    })
+
+    it('passes isFailed, consecutiveFailures, lastRefresh through', () => {
+      const now = Date.now()
+      setupHook({ isFailed: true, consecutiveFailures: 4, lastRefresh: now })
+      render(<EPPHealth />)
+      expect(mockUseCardLoadingState).toHaveBeenCalledWith(
+        expect.objectContaining({
+          isFailed: true,
+          consecutiveFailures: 4,
+          lastRefresh: now,
+        }),
+      )
+    })
+  })
+describe('skeleton branch', () => {
+    it('renders skeleton tiles when showSkeleton is true', () => {
+      mockUseCardLoadingState.mockReturnValue({ showSkeleton: true, showEmptyState: false })
+      render(<EPPHealth />)
+      // 4 tile skeletons + 1 bottom skeleton
+      expect(screen.getAllByTestId('skeleton')).toHaveLength(5)
+      expect(screen.queryByText(/No EPP instances/i)).not.toBeInTheDocument()
+    })
+  })
+describe('health status coloring', () => {
+    it('shows success color for healthy', () => {
+      setupHook({ summary: defaultSummaryPorted({ health: 'healthy' }) })
+      render(<EPPHealth />)
+      expect(screen.getByText('healthy').className).toContain('text-status-success')
+    })
+
+    it('shows warning color for degraded', () => {
+      setupHook({ summary: defaultSummaryPorted({ health: 'degraded' }) })
+      render(<EPPHealth />)
+      expect(screen.getByText('degraded').className).toContain('text-status-warning')
+    })
+
+    it('shows error color for unavailable', () => {
+      setupHook({ summary: defaultSummaryPorted({ health: 'unavailable' }) })
+      render(<EPPHealth />)
+      expect(screen.getByText('unavailable').className).toContain('text-status-error')
     })
   })

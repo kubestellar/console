@@ -8,6 +8,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { AgenticDetectionRuns } from './AgenticDetectionRuns'
 import { CardDataReportContext } from './CardDataContext'
 import type { DetectionRun, DetectionRunsData } from '../../hooks/useAgenticDetectionRuns'
@@ -28,32 +29,44 @@ vi.mock('../../hooks/useAgenticDetectionRuns', () => ({
   useAgenticDetectionRuns: () => mockUseAgenticDetectionRuns(),
 }))
 
-const mockUseCardData = vi.fn()
-vi.mock('../../lib/cards', () => ({
-  CardSearchInput: ({
-    value,
-    onChange,
-  }: {
-    value: string
-    onChange: (v: string) => void
-  }) => (
-    <input
-      data-testid="card-search"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  ),
-  useCardData: (...args: unknown[]) => mockUseCardData(...args),
-}))
+const { mockUseCardData, realUseCardData } = vi.hoisted(() => {
+  // realUseCardData is filled in by the vi.mock('../../lib/cards') factory
+  // below (which runs hoisted, before any top-level binding initializes).
+  const holder: {
+    real: (typeof import('../../lib/cards'))['useCardData'] | null
+  } = { real: null }
+  return { mockUseCardData: vi.fn(), realUseCardData: holder }
+})
+vi.mock('../../lib/cards', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../lib/cards')>()
+  realUseCardData.real = actual.useCardData
+  return {
+    ...actual,
+    CardSearchInput: ({
+      value,
+      onChange,
+    }: {
+      value: string
+      onChange: (v: string) => void
+    }) => (
+      <input
+        data-testid="card-search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    ),
+    useCardData: (...args: unknown[]) => mockUseCardData(...args),
+  }
+})
 
 vi.mock('../ui/CardControls', () => ({
   CardControls: () => <div data-testid="card-controls" />,
 }))
 
-vi.mock('../ui/Pagination', () => ({
-  Pagination: ({ needsPagination }: { needsPagination?: boolean }) =>
-    needsPagination ? <div data-testid="pagination" /> : null,
-}))
+// ../ui/Pagination stays unmocked: the ported #26435 pagination describe
+// clicks the real next/previous page buttons. The survivor's own tests never
+// render it (their useCardData mock always reports needsPagination: false),
+// so the real module is inert for them.
 
 const mockUseCardLoadingState = vi.fn()
 vi.mock('./CardDataContext', async (importOriginal) => {
@@ -309,6 +322,22 @@ function getRunRowByFormattedReason(formattedReason: string): HTMLElement {
   }
   return row
 }
+const ITEMS_PER_PAGE = 10
+const MS_PER_HOUR = 60 * 60 * 1000
+function makePaginatedRuns(count: number): DetectionRun[] {
+  const runs: DetectionRun[] = []
+  for (let i = 0; i < count; i += 1) {
+    runs.push(
+      makeRunPorted({
+        runId: `run-${i}`,
+        reason: `reason_page_marker_${i}`,
+        commentedAt: new Date(Date.now() - i * MS_PER_HOUR).toISOString(),
+        conclusion: i % 2 === 0 ? 'success' : 'failure',
+      }),
+    )
+  }
+  return runs
+}
 describe('conclusion icons and labels', () => {
     it('renders success, failure, warning, and default icons for each conclusion', () => {
       setupHook({
@@ -406,6 +435,48 @@ describe('external URL links', () => {
       expect(
         screen.queryByRole('link', { name: /viewRun/i }),
       ).not.toBeInTheDocument()
+    })
+  })
+describe('pagination', () => {
+    it('navigates next and previous pages when more than one page of runs', async () => {
+      const user = userEvent.setup()
+      const runs = makePaginatedRuns(ITEMS_PER_PAGE + 2)
+      setupHook({ data: { runs, totalCount: runs.length } })
+
+      // The survivor's useCardData mock only reports needsPagination: false,
+      // which would skip the Pagination footer entirely. Delegate to the real
+      // hook so the ported navigation clicks exercise the component's actual
+      // pagination contract (AgenticDetectionRuns passes defaultLimit:
+      // ITEMS_PER_PAGE and renders <Pagination onPageChange={goToPage}>).
+      const realUseCardDataFn = realUseCardData.real
+      if (!realUseCardDataFn) throw new Error('real useCardData not loaded')
+      mockUseCardData.mockImplementation(
+        (...args: Parameters<typeof realUseCardDataFn>) =>
+          realUseCardDataFn(...args),
+      )
+      render(<AgenticDetectionRuns />)
+
+      const firstPageMarker = 'Reason Page Marker 0'
+      const lastPageMarker = `Reason Page Marker ${ITEMS_PER_PAGE + 1}`
+
+      expect(screen.getByText(firstPageMarker)).toBeInTheDocument()
+      expect(screen.queryByText(lastPageMarker)).not.toBeInTheDocument()
+
+      // The survivor's t() mock strips the namespace prefix (key.split('.').pop()),
+      // so the real Pagination's aria-labels render as the short keys.
+      await user.click(
+        screen.getByRole('button', { name: 'nextPage' }),
+      )
+
+      expect(screen.getByText(lastPageMarker)).toBeInTheDocument()
+      expect(screen.queryByText(firstPageMarker)).not.toBeInTheDocument()
+
+      await user.click(
+        screen.getByRole('button', { name: 'previousPage' }),
+      )
+
+      expect(screen.getByText(firstPageMarker)).toBeInTheDocument()
+      expect(screen.queryByText(lastPageMarker)).not.toBeInTheDocument()
     })
   })
 describe('isDemoData reporting', () => {
