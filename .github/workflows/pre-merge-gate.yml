@@ -315,9 +315,30 @@ jobs:
         # above cannot: the stale test's imports resolve fine; its
         # assertions are wrong. The budget is bounded by the PR's own
         # change size (only test files importing the changed sources run).
+        # Base resolution + pathspec fix (#26444): the step used to diff
+        # against origin/main, which does not exist on the default
+        # fetch-depth: 1 pull_request checkout (the merge ref only), and
+        # git pathspecs are relative to the working directory, so
+        # 'web/src/**' from web/ matched nothing - both failures were
+        # swallowed by || true into the "No changed source files" skip,
+        # and the step read as succeeding while never running a test.
+        # It now resolves the base the same way the Go format ratchet
+        # step above does (github.event.pull_request.base.sha, fetched
+        # when absent), diffs from the repo root (git -C ..) so the
+        # web/-prefixed pathspec matches, and lets a failed diff fail
+        # the step loudly instead of reading as "no changes".
+        if: github.event_name == 'pull_request'
         run: |
-          CHANGED=$(git diff --name-only origin/main...HEAD -- 'web/src/**/*.ts' 'web/src/**/*.tsx' \
-            | grep -v '\.test\.' | grep -v '\.spec\.' | sed 's|^web/||' || true)
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          if [ -z "$BASE_SHA" ]; then
+            echo "No PR base (push event) — skipping related-test run"
+            exit 0
+          fi
+          if ! git cat-file -e "$BASE_SHA" 2>/dev/null; then
+            git fetch --quiet origin "$BASE_SHA"
+          fi
+          CHANGED=$(git -C .. diff --name-only "$BASE_SHA"...HEAD -- 'web/src/**/*.ts' 'web/src/**/*.tsx' \
+            | grep -v '\.test\.' | grep -v '\.spec\.' | sed 's|^web/||')
           if [ -z "$CHANGED" ]; then
             echo "No changed source files — skipping related-test run"
             exit 0
