@@ -53,7 +53,11 @@ and the re-adding of this monitor.
   (the job creates the label with color `b45309` if it does not exist, the
   same getLabel/createLabel fallback `ga4-mobile-monitor.yml` uses — the
   label must exist before it is used as both a query filter and an issue
-  label, or the label-filtered dedup base stays empty); repeat spikes of the
+  label, or the label-filtered dedup base stays empty. A `createLabel` 422
+  `already_exists` is treated as success: the outer `getLabel` catch also
+  fires on transient 5xx/secondary-rate-limit 403 while the label already
+  exists, and failing that window's run after the GA4 query but before
+  filing would be a silent missed-detection hour); repeat spikes of the
   same page within the open-plus-recently-closed window (3 days) are folded
   onto the existing tracker, never re-filed, whether or not the per-user
   density suffix (`[N/user]`) appears on either title.

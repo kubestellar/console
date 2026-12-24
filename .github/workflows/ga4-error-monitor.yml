@@ -605,6 +605,19 @@ jobs:
             // label-filtered dedup base stays empty forever, re-filing
             // the same page every hour. Issue #26412 specifies color
             // b45309 beside the existing ga4-error label.
+            //
+            // The outer catch fires on ANY getLabel error, not just 404:
+            // a transient GitHub 5xx or secondary-rate-limit 403 while
+            // the label already exists (the steady state after the first
+            // successful run) also lands here, and an unguarded
+            // createLabel would then reject with 422 already_exists,
+            // killing this run after the GA4 query but before any spike
+            // is filed — exactly the missed-detection window this
+            // monitor exists to close. A 422 from createLabel means the
+            // label now exists, which is all this ensure needs to
+            // establish, so it is success (the same 422-as-success rule
+            // console-app-roundtrip.yml's label-ensure step applies,
+            // #9875); anything else rethrows and fails the run loudly.
             try {
               await github.rest.issues.getLabel({
                 owner: context.repo.owner,
@@ -612,13 +625,21 @@ jobs:
                 name: 'ga4-http-error',
               });
             } catch {
-              await github.rest.issues.createLabel({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                name: 'ga4-http-error',
-                color: 'b45309',
-              });
-              core.info('Created label ga4-http-error (color b45309)');
+              try {
+                await github.rest.issues.createLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name: 'ga4-http-error',
+                  color: 'b45309',
+                });
+                core.info('Created label ga4-http-error (color b45309)');
+              } catch (createErr) {
+                if (createErr.status === 422) {
+                  core.info('Label ga4-http-error already exists (422 already_exists) — ensure satisfied');
+                } else {
+                  throw createErr;
+                }
+              }
             }
 
             // Per-page top error_detail strings for the issue bodies — the

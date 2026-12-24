@@ -53,3 +53,46 @@ candidate past the cap that also matches an existing tracker now counts
 as `skippedDuplicates`, not `skippedByCap`. Nothing was lost to the
 flood guard in that case (the tracker already covers it), so the
 cap count never overstates suppression. Pinned by the CLI test.
+
+## Attempt 2 (2026-12-23): the surviving label-ensure finding
+
+One finding survived attempt 1's commit: the label-ensure block wrapped
+only `getLabel` in try/catch and awaited `createLabel` bare inside the
+catch handler. The catch fires on ANY `getLabel` error, not just 404 —
+a transient GitHub 5xx or secondary-rate-limit 403 while the label
+already exists (the steady state after the first successful run) also
+lands there, and GitHub rejects that `createLabel` with 422
+`already_exists`, killing the run after the GA4 query but before any
+spike is filed: a silent missed-detection hour, on an hourly schedule,
+forever.
+
+Fix (the review's own remediation): `createLabel` now sits in its own
+try/catch — 422 is success (the label existing is the only thing the
+ensure establishes; the same 422-as-success rule
+`console-app-roundtrip.yml`'s label-ensure step applies per #9875),
+anything else rethrows and fails the run loudly. The alternative the
+review also offered (retryWithBackoff + status check on the GitHub
+calls) was rejected: the GA4 retry helper exists for the GA4 API, and
+label creation is idempotent-by-422, so the inner guard is the smaller
+correct shape.
+
+Verified three ways:
+
+1. Behavioral simulation of the exact block shape against a fake
+   `github.rest.issues` (six cases: steady-state, 503+422, 403+422,
+   404+201, 404+422 race, 500-rethrows) — all pass; the pre-fix shape
+   provably dies on the transient+422 path.
+2. Both workflow script blocks syntax-checked as async-function bodies.
+3. Negative test check: the new structure assertions were run against
+   the reconstructed pre-fix block and fail there (no inner try/catch
+   → ordering cannot hold), so the test genuinely pins the guard.
+
+Two new tests in the monitor suite (23 → 25) pin the workflow block's
+structure (index-ordering: outer catch < inner try < createLabel <
+inner catch < 422 < rethrow, and the 422 branch logs) and the runbook's
+422-as-success sentence. Runbook's dedup bullet now documents the rule
+(same reason the repo pins runbooks to workflows). Suite 25/25 green;
+docs-index drift, action pins (15), inline drift (44 baseline
+warnings, unchanged), changelog-fragment (exempt paths), issue-labels
+(14), check-workflow-inline-drift (26), check-release-changelog (13)
+all green.

@@ -18,6 +18,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   HTTP_ERROR_EVENT,
   PRODUCTION_HOSTNAME,
@@ -395,4 +398,62 @@ test('CLI exits 2 on malformed input, garbage and unknown modes', () => {
   const help = runCli('', ['--help'])
   assert.equal(help.status, 0)
   assert.match(help.stdout, /aggregate/)
+})
+
+// ---------------------------------------------------------------------------
+// Workflow contract: the http-monitor job's label-ensure block. The outer
+// getLabel catch fires on ANY error, not just 404 — a transient GitHub 5xx
+// or secondary-rate-limit 403 while the ga4-http-error label already
+// exists (the steady state after the first successful run) also lands in
+// the createLabel branch, and GitHub rejects that create with 422
+// already_exists. An unguarded await there kills the run after the GA4
+// query but before any spike is filed: a silent missed-detection hour on
+// an hourly schedule. These checks pin the guard the review asked for
+// (422 treated as success, everything else rethrown) so a refactor cannot
+// quietly drop it — the same workflow-pinning shape
+// startup-failure-patrol.cutoff.test.mjs uses for its own workflow.
+// ---------------------------------------------------------------------------
+
+test('workflow label-ensure treats createLabel 422 already_exists as success, not a run-killer', () => {
+  const wf = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), '..', '..', '.github', 'workflows', 'ga4-error-monitor.yml'),
+    'utf8',
+  )
+  // The label-ensure block: the ga4-http-error getLabel call.
+  const getLabelIdx = wf.indexOf('github.rest.issues.getLabel({')
+  assert.ok(getLabelIdx > 0, 'the workflow calls issues.getLabel')
+  // Slice past the block's end (the detail-query comment that follows it)
+  // so nested searches cannot escape into later steps.
+  const blockEnd = wf.indexOf('// Per-page top error_detail', getLabelIdx)
+  assert.ok(blockEnd > getLabelIdx, 'the label-ensure block is bounded by the detail query')
+  const block = wf.slice(getLabelIdx, blockEnd)
+  // Pin the structure by index order: the outer getLabel catch opens a
+  // NEW try, createLabel sits inside it, its own catch checks 422 first
+  // and rethrows everything else. An unguarded createLabel (the defect
+  // this guards against) has no inner try/catch at all, so the ordering
+  // cannot hold.
+  const idxOuterCatch = block.indexOf('} catch {')
+  const idxInnerTry = block.indexOf('try {', idxOuterCatch)
+  const idxCreate = block.indexOf('github.rest.issues.createLabel({')
+  const idxInnerCatch = block.indexOf('} catch (createErr) {')
+  const idx422 = block.indexOf('createErr.status === 422')
+  const idxThrow = block.indexOf('throw createErr')
+  assert.ok(idxOuterCatch > 0, 'the getLabel call is wrapped in a catch')
+  assert.ok(
+    idxOuterCatch < idxInnerTry && idxInnerTry < idxCreate && idxCreate < idxInnerCatch,
+    'createLabel is awaited inside its own try, inside the getLabel catch',
+  )
+  assert.ok(
+    idxInnerCatch < idx422 && idx422 < idxThrow,
+    'the inner catch checks status 422 before the rethrow',
+  )
+  assert.match(block.slice(idx422, idxThrow), /core\.info\(/, 'the 422 branch logs, it does not fail the run')
+})
+
+test('runbook documents the 422-as-success rule beside the label-ensure fallback', () => {
+  const runbook = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'runbooks', 'ga4-http-error-monitor.md'),
+    'utf8',
+  )
+  assert.match(runbook, /createLabel.*422[\s\S]{0,200}already_exists[\s\S]{0,300}treated as success/)
 })
