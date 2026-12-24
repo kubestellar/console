@@ -244,15 +244,27 @@ export function detectConfigDrift(deployments: Deployment[]): MultiClusterInsigh
   return insights.slice(0, MAX_INSIGHTS_PER_CATEGORY)
 }
 
+/**
+ * Utilization per cluster. The backend omits requests when it cannot list the
+ * pods or when none are set, so clusters without a value are left out: they are
+ * unknown, not 0% utilized.
+ */
+function knownUtilization(
+  clusters: ClusterInfo[],
+  getUsed: (cluster: ClusterInfo) => number | undefined,
+  getCapacity: (cluster: ClusterInfo) => number | undefined,
+): { name: string; pct: number }[] {
+  return (clusters || [])
+    .filter(cluster => getUsed(cluster) && getCapacity(cluster))
+    .map(cluster => ({ name: cluster.name, pct: pct(getUsed(cluster), getCapacity(cluster)) }))
+}
+
 export function detectResourceImbalance(clusters: ClusterInfo[]): MultiClusterInsight[] {
   const healthy = (clusters || []).filter(cluster => cluster.healthy !== false && cluster.cpuCores && cluster.cpuCores > 0)
   if (healthy.length < 2) return []
 
   const insights: MultiClusterInsight[] = []
-  const cpuPcts = healthy.map(cluster => ({
-    name: cluster.name,
-    pct: pct(cluster.cpuUsageCores || cluster.cpuRequestsCores, cluster.cpuCores),
-  }))
+  const cpuPcts = knownUtilization(healthy, cluster => cluster.cpuUsageCores || cluster.cpuRequestsCores, cluster => cluster.cpuCores)
   const avgCpu = cpuPcts.reduce((sum, cluster) => sum + cluster.pct, 0) / cpuPcts.length
   const overloaded = cpuPcts.filter(cluster => cluster.pct - avgCpu > RESOURCE_IMBALANCE_THRESHOLD_PCT)
   const underloaded = cpuPcts.filter(cluster => avgCpu - cluster.pct > RESOURCE_IMBALANCE_THRESHOLD_PCT)
@@ -278,12 +290,7 @@ export function detectResourceImbalance(clusters: ClusterInfo[]): MultiClusterIn
     })
   }
 
-  const memPcts = healthy
-    .filter(cluster => cluster.memoryGB && cluster.memoryGB > 0)
-    .map(cluster => ({
-      name: cluster.name,
-      pct: pct(cluster.memoryUsageGB || cluster.memoryRequestsGB, cluster.memoryGB),
-    }))
+  const memPcts = knownUtilization(healthy, cluster => cluster.memoryUsageGB || cluster.memoryRequestsGB, cluster => cluster.memoryGB)
 
   if (memPcts.length >= 2) {
     const avgMem = memPcts.reduce((sum, cluster) => sum + cluster.pct, 0) / memPcts.length

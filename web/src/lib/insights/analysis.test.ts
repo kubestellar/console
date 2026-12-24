@@ -218,6 +218,39 @@ describe('insights analysis helpers', () => {
     ])
   })
 
+  it('does not count clusters without usage or request data as 0% utilized', () => {
+    const insights = detectResourceImbalance([
+      makeCluster({ name: 'a', cpuCores: 10, cpuRequestsCores: 6, memoryGB: 100, memoryRequestsGB: 60 }),
+      makeCluster({ name: 'b', cpuCores: 10, cpuRequestsCores: 6, memoryGB: 100, memoryRequestsGB: 60 }),
+      makeCluster({ name: 'no-data', cpuCores: 10, memoryGB: 100 }),
+    ])
+
+    expect(insights).toEqual([])
+  })
+
+  it('leaves clusters without data out of the average and the chart', () => {
+    const insights = detectResourceImbalance([
+      makeCluster({ name: 'busy', cpuCores: 10, cpuRequestsCores: 9, memoryGB: 100, memoryRequestsGB: 90 }),
+      makeCluster({ name: 'idle', cpuCores: 10, cpuRequestsCores: 1, memoryGB: 100, memoryRequestsGB: 10 }),
+      makeCluster({ name: 'no-data', cpuCores: 10, memoryGB: 100 }),
+    ])
+
+    expect(insights).toHaveLength(2)
+    for (const insight of insights) {
+      expect(insight.title).toContain('avg 50%')
+      expect(insight.metrics).toEqual({ busy: 90, idle: 10 })
+    }
+  })
+
+  it('still compares memory when CPU data is missing', () => {
+    const insights = detectResourceImbalance([
+      makeCluster({ name: 'busy', cpuCores: 10, memoryGB: 100, memoryRequestsGB: 90 }),
+      makeCluster({ name: 'idle', cpuCores: 10, memoryGB: 100, memoryRequestsGB: 10 }),
+    ])
+
+    expect(insights.map(insight => insight.id)).toEqual(['resource-imbalance:memory'])
+  })
+
   it('detects restart correlation for app bugs and infrastructure issues', () => {
     const insights = detectRestartCorrelation([
       makePodIssue({ cluster: 'cluster-a', name: 'api-7b9c8d4f5f-abc12', restarts: 9 }),
