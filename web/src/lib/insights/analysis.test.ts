@@ -15,6 +15,7 @@ import {
   groupInsightsByCategory,
   trackRolloutProgress,
 } from './analysis'
+import { ROLLOUT_STATUS_COMPLETE, ROLLOUT_STATUS_IN_PROGRESS } from './constants'
 
 const FIXED_NOW = new Date('2025-01-01T00:00:00.000Z')
 
@@ -274,6 +275,29 @@ describe('insights analysis helpers', () => {
         'cluster-c_status': 3,
       },
     })
+  })
+
+  it.each([
+    ['a registry with a port', 'localhost:5000/api:v1.9.0', 'localhost:5000/api:v1.10.0'],
+    ['a tag followed by a digest', 'ghcr.io/example/api:v1.9.0@sha256:99', 'ghcr.io/example/api:v1.10.0@sha256:11'],
+  ])('finds the newest version for %s', (_case, oldImage, newImage) => {
+    const [insight] = trackRolloutProgress([
+      makeDeployment({ cluster: 'cluster-old', image: oldImage }),
+      makeDeployment({ cluster: 'cluster-new', image: newImage }),
+    ])
+
+    expect(insight.description).toContain(`1/2 clusters on ${newImage}.`)
+    expect(insight.metrics?.['cluster-new_status']).toBe(ROLLOUT_STATUS_COMPLETE)
+    expect(insight.metrics?.['cluster-old_status']).toBe(ROLLOUT_STATUS_IN_PROGRESS)
+  })
+
+  it('does not read a version from a digest', () => {
+    const [insight] = trackRolloutProgress([
+      makeDeployment({ cluster: 'cluster-old', image: 'ghcr.io/example/api@sha256:99aa' }),
+      makeDeployment({ cluster: 'cluster-new', image: 'ghcr.io/example/api:v1.10.0' }),
+    ])
+
+    expect(insight.metrics?.['cluster-new_status']).toBe(ROLLOUT_STATUS_COMPLETE)
   })
 
   it('builds, groups, and truncates top insights deterministically', () => {

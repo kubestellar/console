@@ -1,0 +1,1 @@
+- Deployment Rollout Tracker now finds the newest version when the image registry has a port (`localhost:5000/api:v1.2`) or the image has a digest. Before, it read the port or the digest as the version, so it could show clusters on the old version as complete and clusters on the new one as in progress.
