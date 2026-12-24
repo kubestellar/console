@@ -22,7 +22,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.4.3
-    created: "2026-12-23T05:45:33.858470726Z"
+    created: "2026-12-24T05:47:44.736539344Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: ca71e4b58958e81a18916113f2140cbd94da5b661b12ee8444681aebfb428f9c
     home: https://kubestellar.io/docs/console
@@ -68,7 +68,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.4.2
-    created: "2026-12-23T05:45:33.856552207Z"
+    created: "2026-12-24T05:47:44.734868986Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: fc3d1c12134d7b913693432687ae00dd1f638def6acff0c92489a27e8cc0e36a
     home: https://kubestellar.io/docs/console
@@ -114,7 +114,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.4.1
-    created: "2026-12-23T05:45:33.855500007Z"
+    created: "2026-12-24T05:47:44.733161389Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: bc93f28b1592676ac5ef7ad14c6093c9e470390bc92427b5377bf675ad48272e
     home: https://kubestellar.io/docs/console
@@ -160,7 +160,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.4.0
-    created: "2026-12-23T05:45:33.854467235Z"
+    created: "2026-12-24T05:47:44.730202464Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: aca82a91079847ec4ceadb8375e23f8625c785c4f8364be7249d779d39077946
     home: https://kubestellar.io/docs/console
@@ -206,7 +206,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.43
-    created: "2026-12-23T05:45:33.853063089Z"
+    created: "2026-12-24T05:47:44.728126108Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 8c27e56a329de1a264a765b28978340eacb5830494d4a9bce4e1eeb011b760ad
     home: https://kubestellar.io/docs/console
@@ -252,7 +252,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.42
-    created: "2026-12-23T05:45:33.851285419Z"
+    created: "2026-12-24T05:47:44.726554574Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: a6360659ba8e9c02380b34046f97af09d045a64e0e35d57168817d027b6a5609
     home: https://kubestellar.io/docs/console
@@ -298,7 +298,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.41
-    created: "2026-12-23T05:45:33.850306768Z"
+    created: "2026-12-24T05:47:44.72487528Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 998a522163e1255df0f2eb6ecc2792a2a47a4c09eaa0643f5a4fc22c3cedd501
     home: https://kubestellar.io/docs/console
@@ -344,7 +344,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.40
-    created: "2026-12-23T05:45:33.84937747Z"
+    created: "2026-12-24T05:47:44.722194228Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: df3a6c545d34de6c44a83d85154f06e89378ff7fed8e36d5381131704259fa41
     home: https://kubestellar.io/docs/console
@@ -390,7 +390,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.39
-    created: "2026-12-23T05:45:33.848458378Z"
+    created: "2026-12-24T05:47:44.720621312Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 5c23f902196df6a4b6ee5a1a3d48a9bcf706e59ccdc7d5f7796810b4b92a7416
     home: https://kubestellar.io/docs/console
@@ -436,7 +436,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.38
-    created: "2026-12-23T05:45:33.847549041Z"
+    created: "2026-12-24T05:47:44.719241556Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: e3fbabd891cbc986bd8b97d29aa955011d0f5fc003edffd3722d638c821e2293
     home: https://kubestellar.io/docs/console
@@ -482,7 +482,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.36
-    created: "2026-12-23T05:45:33.846072372Z"
+    created: "2026-12-24T05:47:44.717847294Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 46cf9cbbc9eef503ab6d32a0556f06c1c6e5705a4d46523d41cea284ce848c49
     home: https://kubestellar.io/docs/console
@@ -528,7 +528,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.35
-    created: "2026-12-23T05:45:33.845281612Z"
+    created: "2026-12-24T05:47:44.716203325Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 9a1704e3dff5ec78bd08f9f4333f4afa0506be7876230deb872f0a944b0a0463
     home: https://kubestellar.io/docs/console
@@ -574,7 +574,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.34
-    created: "2026-12-23T05:45:33.844467216Z"
+    created: "2026-12-24T05:47:44.714075173Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 4eb18b69bf2a7838ccb6177591358bd0f0e8cd518eba2efcf02031db191c1129
     home: https://kubestellar.io/docs/console
@@ -620,7 +620,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.33
-    created: "2026-12-23T05:45:33.843644278Z"
+    created: "2026-12-24T05:47:44.712718891Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: a2176683b4064bd7e12509d13c7719b8171e59f1406fa4a3de9157d5aa3d8715
     home: https://kubestellar.io/docs/console
@@ -666,7 +666,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.32
-    created: "2026-12-23T05:45:33.842807719Z"
+    created: "2026-12-24T05:47:44.711444152Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: ce79cdad2d6be15552f4c61e99e3f6581b74729364d9c605f8f888a41e971f89
     home: https://kubestellar.io/docs/console
@@ -712,7 +712,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.31
-    created: "2026-12-23T05:45:33.842006352Z"
+    created: "2026-12-24T05:47:44.710086067Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: d09db815cd9356d196b3d5596247f8d6a6aeecca356e60dd772239e582211eac
     home: https://kubestellar.io/docs/console
@@ -758,7 +758,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.30
-    created: "2026-12-23T05:45:33.840609401Z"
+    created: "2026-12-24T05:47:44.708784077Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 79bde0aa133cae4fe8c79295d6830481d276279d0bf32db709be7d85c0b78895
     home: https://kubestellar.io/docs/console
@@ -804,7 +804,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.29
-    created: "2026-12-23T05:45:33.839907023Z"
+    created: "2026-12-24T05:47:44.706420323Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 21280f2beb1fda8a9990c6febf99d6cb17e0134eb18d932b0dbebcc77b8f1e2b
     home: https://kubestellar.io/docs/console
@@ -850,7 +850,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.28
-    created: "2026-12-23T05:45:33.839185546Z"
+    created: "2026-12-24T05:47:44.705071455Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 3657ce2c46c0f82ef5ac00ed2a35163dcaeb94f4f0425ec014325c50355043ab
     home: https://kubestellar.io/docs/console
@@ -896,7 +896,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.27
-    created: "2026-12-23T05:45:33.838465952Z"
+    created: "2026-12-24T05:47:44.703601772Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 758e481d1a8c472e16abdd31822619957c0f35b511b13c2f4e250451d752ac14
     home: https://kubestellar.io/docs/console
@@ -942,7 +942,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.26
-    created: "2026-12-23T05:45:33.837707419Z"
+    created: "2026-12-24T05:47:44.70235243Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: bfbc1cd05ad7f2179c483c8bedd0ba167e392b0f06cf6da99354840017ff51b5
     home: https://kubestellar.io/docs/console
@@ -988,7 +988,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.25
-    created: "2026-12-23T05:45:33.836942487Z"
+    created: "2026-12-24T05:47:44.701100082Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 8a3ddf855d91eee09a902c76da93e5de9be218cca30b096709f8fbf0d99d7af1
     home: https://kubestellar.io/docs/console
@@ -1034,7 +1034,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.23
-    created: "2026-12-23T05:45:33.835640399Z"
+    created: "2026-12-24T05:47:44.69974868Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 7ae950eb8d331183285afa4cb43d1e69ca6960f0824066c1c20e475ac52155df
     home: https://kubestellar.io/docs/console
@@ -1080,7 +1080,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.22
-    created: "2026-12-23T05:45:33.834942728Z"
+    created: "2026-12-24T05:47:44.697144701Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 5090e47e09c40caa54d25148e8f376c0bf6033d26aba316f9e1944f339adb6ca
     home: https://kubestellar.io/docs/console
@@ -1126,7 +1126,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.19
-    created: "2026-12-23T05:45:33.834261631Z"
+    created: "2026-12-24T05:47:44.695775906Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 9f009d7ae09ad937ac8922d18a38608d559e0c591142e0204bd052e05c8bafd3
     home: https://kubestellar.io/docs/console
@@ -1172,7 +1172,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.18
-    created: "2026-12-23T05:45:33.833813122Z"
+    created: "2026-12-24T05:47:44.694903648Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 095087664f79264432e61cbd8003d9ee5f5286351e6cd5affa2a936a2fa50c2c
     home: https://kubestellar.io/docs/console
@@ -1218,7 +1218,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.17
-    created: "2026-12-23T05:45:33.833352003Z"
+    created: "2026-12-24T05:47:44.694109586Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: ca04071f9a9e8950a701e6662ed6ea3709b12267092d5aa963c6abd116811171
     home: https://kubestellar.io/docs/console
@@ -1264,7 +1264,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: v0.3.16
-    created: "2026-12-23T05:45:33.832877104Z"
+    created: "2026-12-24T05:47:44.693300205Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 41a2fabac7ad68b0ab1974592c4f02909460daa171592debe01ef8865598fe6d
     home: https://kubestellar.io/docs/console
@@ -1291,7 +1291,7 @@ entries:
     version: 0.3.16
   - apiVersion: v2
     appVersion: v0.3.15
-    created: "2026-12-23T05:45:33.832314885Z"
+    created: "2026-12-24T05:47:44.692483159Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 768d4abda5ee14c3cad828cb91b318410965c0c175899f43a99d915c35e7ebf1
     home: https://kubestellar.io/docs/console
@@ -1312,7 +1312,7 @@ entries:
     version: 0.3.15
   - apiVersion: v2
     appVersion: v0.3.14
-    created: "2026-12-23T05:45:33.831865104Z"
+    created: "2026-12-24T05:47:44.69185651Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 01eaf133c42eb6995265fb62ecd5199caecb1f7fed852f8988cb18c2e7c9a51b
     home: https://kubestellar.io/docs/console
@@ -1333,7 +1333,7 @@ entries:
     version: 0.3.14
   - apiVersion: v2
     appVersion: v0.3.13
-    created: "2026-12-23T05:45:33.830864955Z"
+    created: "2026-12-24T05:47:44.691304039Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 4eee8383aae4f40d7ab5535194742aa95d1c39cf8af0b6d83b35c8b3004e8047
     home: https://kubestellar.io/docs/console
@@ -1354,7 +1354,7 @@ entries:
     version: 0.3.13
   - apiVersion: v2
     appVersion: v0.3.12
-    created: "2026-12-23T05:45:33.830516855Z"
+    created: "2026-12-24T05:47:44.690692968Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: af6d96ecd4afa04a6a380923f5af384806bfc534e4e4d8048214b8858ff8d17e
     home: https://kubestellar.io/docs/console
@@ -1375,7 +1375,7 @@ entries:
     version: 0.3.12
   - apiVersion: v2
     appVersion: v0.3.11
-    created: "2026-12-23T05:45:33.830108846Z"
+    created: "2026-12-24T05:47:44.690081888Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 3553aaf4301aecf65f7ef657f4a366eee7ceacb76feabb10241653dd03c17132
     home: https://kubestellar.io/docs/console
@@ -1396,7 +1396,7 @@ entries:
     version: 0.3.11
   - apiVersion: v2
     appVersion: v0.3.10
-    created: "2026-12-23T05:45:33.82970946Z"
+    created: "2026-12-24T05:47:44.689443336Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: 11fbff08554c1f0535585c010c3f74b58d5b954bc1bd7f067095b03bf3836979
     home: https://kubestellar.io/docs/console
@@ -1417,7 +1417,7 @@ entries:
     version: 0.3.10
   - apiVersion: v2
     appVersion: v0.3.9
-    created: "2026-12-23T05:45:33.853394564Z"
+    created: "2026-12-24T05:47:44.728594853Z"
     description: KubeStellar Console - AI-powered multi-cluster Kubernetes dashboard
     digest: daf71ef15ab0bc82c01772124fa4732b5ca1989982aaf9cbc83fc96b3f927545
     home: https://kubestellar.io/docs/console
@@ -1436,4 +1436,4 @@ entries:
     urls:
     - https://kubestellar.github.io/console/kubestellar-console-0.3.9.tgz
     version: 0.3.9
-generated: "2026-12-23T05:45:33.829136585Z"
+generated: "2026-12-24T05:47:44.688606213Z"
