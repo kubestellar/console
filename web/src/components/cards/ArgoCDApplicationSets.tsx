@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
-import { CheckCircle, XCircle, RefreshCw, AlertTriangle, ExternalLink, AlertCircle, Layers, GitBranch, ListTree } from 'lucide-react'
+import { ExternalLink, AlertCircle, Layers, GitBranch, ListTree } from 'lucide-react'
 import { ClusterBadge } from '../ui/ClusterBadge'
 import { Skeleton } from '../ui/Skeleton'
 import { useArgoApplicationSets, useArgoCDApplications, type ArgoApplicationSet, type ArgoApplication } from '../../hooks/useArgoCD'
 import { StatusBadge } from '../ui/StatusBadge'
 import { useCardLoadingState } from './CardDataContext'
-import { useCardData, commonComparators, type SortDirection } from '../../lib/cards/cardHooks'
+import { useCardData, type SortDirection } from '../../lib/cards/cardHooks'
 import {
   CardSearchInput,
   CardControlsRow,
@@ -14,39 +14,15 @@ import {
 import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
 import { useTranslation } from 'react-i18next'
 import { useDrillDownActions } from '../../hooks/useDrillDown'
-import { useMissions } from '../../hooks/useMissions'
-import { sanitizeForPrompt } from '../../lib/sanitizeForPrompt'
 import { ArgoCDApplicationSetsGroups } from './ArgoCDApplicationSets.GroupsPanel'
 import { deriveAppSetRolloutGroups } from './ArgoCDApplicationSets.GroupsPanel.helpers'
-
-interface ArgoCDApplicationSetsProps {
-  config?: {
-    cluster?: string
-  }
-}
-
-type SortByOption = 'status' | 'name' | 'namespace' | 'appCount'
-
-const SORT_OPTIONS_KEYS: ReadonlyArray<{ value: SortByOption; label: string }> = [
-  { value: 'status', label: 'Status' },
-  { value: 'name', label: 'Name' },
-  { value: 'namespace', label: 'Namespace' },
-  { value: 'appCount', label: 'App Count' },
-]
-
-const statusConfig: Record<string, { icon: typeof CheckCircle; color: string; bg: string }> = {
-  Healthy: { icon: CheckCircle, color: 'text-green-400', bg: 'bg-green-500/20' },
-  Progressing: { icon: RefreshCw, color: 'text-blue-400', bg: 'bg-blue-500/20' },
-  Error: { icon: XCircle, color: 'text-red-400', bg: 'bg-red-500/20' },
-  Unknown: { icon: AlertTriangle, color: 'text-muted-foreground', bg: 'bg-gray-500/20 dark:bg-gray-400/20' } }
-
-const statusOrder: Record<string, number> = { Error: 0, Unknown: 1, Progressing: 2, Healthy: 3 }
-
-const APPSET_SORT_COMPARATORS = {
-  status: (a: ArgoApplicationSet, b: ArgoApplicationSet) => (statusOrder[a.status] ?? 5) - (statusOrder[b.status] ?? 5),
-  name: commonComparators.string<ArgoApplicationSet>('name'),
-  namespace: commonComparators.string<ArgoApplicationSet>('namespace'),
-  appCount: (a: ArgoApplicationSet, b: ArgoApplicationSet) => b.appCount - a.appCount }
+import { useAppSetGroupMission } from './useAppSetGroupMission'
+import {
+  SORT_OPTIONS_KEYS,
+  statusConfig,
+  APPSET_SORT_COMPARATORS,
+  type ArgoCDApplicationSetsProps,
+  type SortByOption } from './ArgoCDApplicationSets.config'
 
 function ArgoCDApplicationSetsInternal({ config }: ArgoCDApplicationSetsProps) {
   const { t } = useTranslation('cards')
@@ -62,7 +38,7 @@ function ArgoCDApplicationSetsInternal({ config }: ArgoCDApplicationSetsProps) {
   // generated, resolved through the appSet relation the backend reports.
   const { applications: allApps } = useArgoCDApplications()
   const { drillToArgoApp } = useDrillDownActions()
-  const { startMission } = useMissions()
+  const launchGroupMission = useAppSetGroupMission()
   const [viewMode, setViewMode] = useState<'sets' | 'groups'>('sets')
 
   // WAI-ARIA tablist keyboard navigation for the view toggle (#26014, the
@@ -137,50 +113,6 @@ function ArgoCDApplicationSetsInternal({ config }: ArgoCDApplicationSetsProps) {
       appSetStatus: setRow?.status })
   }
 
-  /** Launch a read-only diagnosis mission for a degraded group: the mission
-   *  prompt names the set, its member count, and the degraded members'
-   *  statuses, so the agent starts from the grouped-rollout view the operator
-   *  was looking at. Every cluster-supplied field is routed through
-   *  sanitizeForPrompt before interpolation (issue #26008): an ApplicationSet
-   *  name, namespace, or health status is whatever the cluster reports,
-   *  including hostile strings, and the same defense the GitOps
-   *  missionPrompts builders apply (contextLine) covers this launcher. */
-  const handleLaunchGroupMission = (group: { name: string; apps: ArgoApplication[]; degraded: number; outOfSync: number; sets: ArgoApplicationSet[] }) => {
-    // Prompt-injection bounds the missionPrompts.ts builders use for the
-    // same fields (names/namespaces/clusters/statuses).
-    const NAME_BOUND = 200
-    const groupName = sanitizeForPrompt(group.name, NAME_BOUND)
-    const setNamespace = sanitizeForPrompt(group.sets[0]?.namespace ?? 'argocd', NAME_BOUND)
-    const degradedMembers = group.apps
-      .filter(a => a.healthStatus !== 'Healthy' && a.healthStatus !== 'Progressing')
-      .map(a => `${sanitizeForPrompt(a.name, NAME_BOUND)} (${sanitizeForPrompt(a.namespace, NAME_BOUND)}/${sanitizeForPrompt(a.cluster, NAME_BOUND)}, health ${sanitizeForPrompt(a.healthStatus, 40)})`)
-    const cluster = group.apps[0]?.cluster ?? group.sets[0]?.cluster
-    startMission({
-      title: t('argoCDApplicationSets.groupMissionLauncherTitle', { name: group.name }),
-      description: t('argoCDApplicationSets.groupMissionLauncherDescription', {
-        name: group.name, count: group.degraded }),
-      type: 'troubleshoot',
-      cluster,
-      initialPrompt: `Diagnose the degraded Argo CD ApplicationSet rollout "${groupName}".
-
-The rollout group has ${group.apps.length} generated Application(s); ${group.degraded} are degraded and ${group.outOfSync} are out of sync.
-Degraded members:
-${degradedMembers.length > 0 ? degradedMembers.join('\n') : '(the set itself reports an Error condition)'}
-
-Please:
-1. Read the ApplicationSet object and its events to find the set-level failure reason (kubectl get/describe applicationset.argoproj.io ${groupName} -n ${setNamespace}).
-2. For each degraded member Application, read its status and events to find whether the failure is the controller, the generated Application, or an upstream source.
-3. Explain the rollout's failure in operator language: what the set generates, what broke, and which members are affected.
-4. Recommend the smallest read-only next step for each failure family. Do not mutate cluster state.`,
-      context: {
-        kind: 'ApplicationSet',
-        name: group.name,
-        namespace: group.sets[0]?.namespace,
-        cluster,
-        gitopsFamily: 'controller-health',
-        degradedCount: group.degraded,
-        outOfSyncCount: group.outOfSync } })
-  }
 
   // useCardData for search/cluster filter/sort/pagination
   const {
@@ -390,7 +322,7 @@ Please:
             <ArgoCDApplicationSetsGroups
               groups={rolloutGroups}
               onDrillApp={handleDrillApp}
-              onLaunchMission={handleLaunchGroupMission}
+              onLaunchMission={launchGroupMission}
             />
           )
         ) : appSets.length === 0 ? (
