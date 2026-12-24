@@ -88,7 +88,7 @@ export function MissionSidebarHeader({
               "p-1.5 rounded transition-colors ring-1",
               showAddMenu
                 ? "bg-primary text-primary-foreground ring-primary"
-                : "bg-purple-500/10 text-purple-400 ring-purple-500/30 hover:bg-purple-500/20 hover:text-purple-300"
+                : "bg-purple-500/10 text-purple-400 ring-purple-500/30 hover:bg-purple-500/20 hover:text-purple-300",
               "min-h-11 min-w-11",
             )}
             aria-label="Add"
