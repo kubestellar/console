@@ -106,7 +106,7 @@ vi.mock('../../ui/Skeleton', () => ({
 }))
 
 vi.mock('../../ui/ClusterBadge', () => ({
-  ClusterBadge: ({ cluster }: { cluster: string }) => <span>{cluster}</span>,
+  ClusterBadge: ({ cluster }: { cluster: string }) => <span data-testid="cluster-badge">{cluster}</span>,
 }))
 
 // ── Tests ────────────────────────────────────────────────────────────────────
