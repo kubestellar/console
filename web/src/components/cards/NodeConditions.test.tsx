@@ -10,7 +10,7 @@ import React from 'react'
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { NodeConditions } from './NodeConditions'
 
@@ -416,7 +416,7 @@ describe('Cordon/Uncordon action', () => {
         isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
       } as never)
       render(<NodeConditions />)
-      expect(screen.getByText('nodeConditions.cordon')).toBeTruthy()
+      expect(screen.getByText('cordon')).toBeTruthy()
     })
 
     it('shows uncordon button for cordoned nodes', async () => {
@@ -426,7 +426,7 @@ describe('Cordon/Uncordon action', () => {
         isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
       } as never)
       render(<NodeConditions />)
-      expect(screen.getByText('nodeConditions.uncordon')).toBeTruthy()
+      expect(screen.getByText('uncordon')).toBeTruthy()
     })
 
     it('shows confirmation dialog when cordon button clicked', async () => {
@@ -436,8 +436,8 @@ describe('Cordon/Uncordon action', () => {
         isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
       } as never)
       render(<NodeConditions />)
-      fireEvent.click(screen.getByText('nodeConditions.cordon'))
-      expect(screen.getByText('nodeConditions.cancel')).toBeTruthy()
+      fireEvent.click(screen.getByText('cordon'))
+      expect(screen.getByText('cancel')).toBeTruthy()
     })
 
     it('cancels action when cancel button clicked', async () => {
@@ -447,9 +447,9 @@ describe('Cordon/Uncordon action', () => {
         isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
       } as never)
       render(<NodeConditions />)
-      fireEvent.click(screen.getByText('nodeConditions.cordon'))
-      fireEvent.click(screen.getByText('nodeConditions.cancel'))
-      expect(screen.queryByText('nodeConditions.cancel')).toBeNull()
+      fireEvent.click(screen.getByText('cordon'))
+      fireEvent.click(screen.getByText('cancel'))
+      expect(screen.queryByText('cancel')).toBeNull()
     })
 
     it('calls execute with cordon command on confirm', async () => {
@@ -461,9 +461,9 @@ describe('Cordon/Uncordon action', () => {
       mockExecute.mockResolvedValue(undefined)
       render(<NodeConditions />)
       // Click the row cordon button to open the confirmation dialog
-      await act(async () => fireEvent.click(screen.getByText('nodeConditions.cordon')))
+      await act(async () => fireEvent.click(screen.getByText('cordon')))
       // The confirm button in the dialog renders first in DOM, row button second
-      const buttons = screen.getAllByText('nodeConditions.cordon')
+      const buttons = screen.getAllByText('cordon')
       await act(async () => fireEvent.click(buttons[0]))
       await waitFor(() => expect(mockExecute).toHaveBeenCalledWith('cluster-1', ['cordon', 'node-1']))
     })
@@ -477,9 +477,9 @@ describe('Cordon/Uncordon action', () => {
       mockExecute.mockRejectedValue(new Error('kubectl failed'))
       render(<NodeConditions />)
       // Click the row cordon button to open the confirmation dialog
-      await act(async () => fireEvent.click(screen.getByText('nodeConditions.cordon')))
+      await act(async () => fireEvent.click(screen.getByText('cordon')))
       // The confirm button in the dialog renders first in DOM, row button second
-      const buttons = screen.getAllByText('nodeConditions.cordon')
+      const buttons = screen.getAllByText('cordon')
       await act(async () => fireEvent.click(buttons[0]))
       await waitFor(() => expect(screen.getByText(/kubectl failed/)).toBeTruthy())
     })
@@ -491,10 +491,10 @@ describe('Filter pills', () => {
         nodes: [makeNode()], isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
       } as never)
       render(<NodeConditions />)
-      expect(screen.getByText(/nodeConditions.filterAll/)).toBeTruthy()
-      expect(screen.getByText(/nodeConditions.filterHealthy/)).toBeTruthy()
-      expect(screen.getByText(/nodeConditions.filterCordoned/)).toBeTruthy()
-      expect(screen.getByText(/nodeConditions.filterPressure/)).toBeTruthy()
+      expect(screen.getByText(/filterAll/)).toBeTruthy()
+      expect(screen.getByText(/filterHealthy/)).toBeTruthy()
+      expect(screen.getByText(/filterCordoned/)).toBeTruthy()
+      expect(screen.getByText(/filterPressure/)).toBeTruthy()
     })
 
     it('shows correct count in all pill', async () => {
@@ -504,7 +504,7 @@ describe('Filter pills', () => {
         isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
       } as never)
       render(<NodeConditions />)
-      expect(screen.getByText(/nodeConditions.filterAll: 2/)).toBeTruthy()
+      expect(screen.getByText(/filterAll: 2/)).toBeTruthy()
     })
 
     it('classifies NotReady nodes as pressure so pills always sum to total (#8297)', async () => {
@@ -519,10 +519,10 @@ describe('Filter pills', () => {
         isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
       } as never)
       render(<NodeConditions />)
-      expect(screen.getByText(/nodeConditions.filterAll: 4/)).toBeTruthy()
-      expect(screen.getByText(/nodeConditions.filterHealthy: 3/)).toBeTruthy()
-      expect(screen.getByText(/nodeConditions.filterCordoned: 0/)).toBeTruthy()
-      expect(screen.getByText(/nodeConditions.filterPressure: 1/)).toBeTruthy()
+      expect(screen.getByText(/filterAll: 4/)).toBeTruthy()
+      expect(screen.getByText(/filterHealthy: 3/)).toBeTruthy()
+      expect(screen.getByText(/filterCordoned: 0/)).toBeTruthy()
+      expect(screen.getByText(/filterPressure: 1/)).toBeTruthy()
     })
 
     it('does not double-count a cordoned node that also has pressure (#8297)', async () => {
@@ -536,9 +536,9 @@ describe('Filter pills', () => {
         isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
       } as never)
       render(<NodeConditions />)
-      expect(screen.getByText(/nodeConditions.filterAll: 1/)).toBeTruthy()
-      expect(screen.getByText(/nodeConditions.filterCordoned: 1/)).toBeTruthy()
-      expect(screen.getByText(/nodeConditions.filterPressure: 0/)).toBeTruthy()
+      expect(screen.getByText(/filterAll: 1/)).toBeTruthy()
+      expect(screen.getByText(/filterCordoned: 1/)).toBeTruthy()
+      expect(screen.getByText(/filterPressure: 0/)).toBeTruthy()
     })
 
     it('filters to cordoned nodes on cordoned pill click', async () => {
@@ -551,7 +551,7 @@ describe('Filter pills', () => {
         isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
       } as never)
       render(<NodeConditions />)
-      fireEvent.click(screen.getByText(/nodeConditions.filterCordoned/))
+      fireEvent.click(screen.getByText(/filterCordoned/))
       // After filter, only cordoned node should be visible
       expect(screen.getByText('node-2')).toBeTruthy()
       expect(screen.queryByText('node-1')).toBeNull()
@@ -567,7 +567,7 @@ describe('Filter pills', () => {
         isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
       } as never)
       render(<NodeConditions />)
-      fireEvent.click(screen.getByText(/nodeConditions.filterHealthy/))
+      fireEvent.click(screen.getByText(/filterHealthy/))
       expect(screen.getByText('healthy-node')).toBeTruthy()
       expect(screen.queryByText('bad-node')).toBeNull()
     })
@@ -603,7 +603,7 @@ describe('Loading state', () => {
         isFailed: false,
         lastRefresh: 1234,
       }))
-      expect(screen.queryByText('nodeConditions.staleData')).toBeNull()
+      expect(screen.queryByText('staleData')).toBeNull()
     })
 
     it('shows a stale cached-data warning instead of reporting a hard failure when nodes exist', async () => {
@@ -626,7 +626,7 @@ describe('Loading state', () => {
         isFailed: false,
         lastRefresh: 4567,
       }))
-      expect(screen.getByText('nodeConditions.staleData')).toBeTruthy()
+      expect(screen.getByText('staleData')).toBeTruthy()
     })
   })
 describe('Node rows', () => {
@@ -674,6 +674,8 @@ describe('Overflow truncation', () => {
         nodes, isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0,
       } as never)
       render(<NodeConditions />)
-      expect(screen.getByText(/nodeConditions.moreNodes/)).toBeTruthy()
+      // The survivor's t() mock interpolates count opts as "<count> more"
+      // (its own overflow test asserts /5 more/ the same way).
+      expect(screen.getByText(/5 more/)).toBeTruthy()
     })
   })

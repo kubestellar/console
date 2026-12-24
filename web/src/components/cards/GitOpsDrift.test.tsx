@@ -302,6 +302,25 @@ describe('GitOpsDrift', () => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // vi.clearAllMocks() wipes the survivor setupMocks() returns, and the mock
+  // factories have no module-scope default (unlike the loser's), so tests that
+  // don't configure the hooks themselves must see an empty drift list - not
+  // undefined, which crashes the component's drifts.length reads.
+  mockUseCachedGitOpsDrifts.mockReturnValue({
+    drifts: [],
+    isLoading: false,
+    isRefreshing: false,
+    error: null,
+    isFailed: false,
+    consecutiveFailures: 0,
+    isDemoFallback: false,
+    lastRefresh: null,
+  })
+  mockUseGlobalFilters.mockReturnValue({
+    selectedSeverities: ['critical', 'high', 'medium', 'low', 'info'],
+    isAllSeveritiesSelected: true,
+    customFilter: '',
+  })
   // The component renders rows from useCardData's items, not the raw hook list:
   // default the mock to a passthrough of its first argument so every ported
   // test's hook-level data reaches the rendered list.
@@ -342,6 +361,7 @@ describe('Drift list', () => {
         drifts: [makeDriftPorted()],
         isLoading: false, isRefreshing: false, error: false, isFailed: false, consecutiveFailures: 0, isDemoFallback: false,
       } as never)
+      const { GitOpsDrift } = await import('./GitOpsDrift')
       render(<GitOpsDrift />)
       expect(screen.getByText('my-deployment')).toBeTruthy()
       expect(screen.getByText('Deployment')).toBeTruthy()
@@ -353,6 +373,7 @@ describe('Drift list', () => {
         drifts: [makeDriftPorted()],
         isLoading: false, isRefreshing: false, error: false, isFailed: false, consecutiveFailures: 0, isDemoFallback: false,
       } as never)
+      const { GitOpsDrift } = await import('./GitOpsDrift')
       render(<GitOpsDrift />)
       expect(screen.getByText('cluster-1')).toBeTruthy()
     })
@@ -363,8 +384,9 @@ describe('Drift list', () => {
         drifts: [makeDriftPorted({ driftType: 'modified' })],
         isLoading: false, isRefreshing: false, error: false, isFailed: false, consecutiveFailures: 0, isDemoFallback: false,
       } as never)
+      const { GitOpsDrift } = await import('./GitOpsDrift')
       render(<GitOpsDrift />)
-      expect(screen.getByText('cards:gitOpsDrift.modified')).toBeTruthy()
+      expect(screen.getByText('modified')).toBeTruthy()
     })
 
     it('shows high severity count badge when high drifts exist', async () => {
@@ -373,8 +395,12 @@ describe('Drift list', () => {
         drifts: [makeDriftPorted({ severity: 'high' })],
         isLoading: false, isRefreshing: false, error: false, isFailed: false, consecutiveFailures: 0, isDemoFallback: false,
       } as never)
+      const { GitOpsDrift } = await import('./GitOpsDrift')
       render(<GitOpsDrift />)
-      expect(screen.getByText(/gitOpsDrift.nCritical/)).toBeTruthy()
+      // nCritical renders as the bare count under the survivor mock; assert it
+      // inside the StatusBadge the component wraps it in (the total-drifts
+      // chip interpolates the same number).
+      expect(screen.getAllByTestId('status-badge').some(b => b.textContent === '1')).toBeTruthy()
     })
 
     it('opens modal when drift item clicked', async () => {
@@ -383,6 +409,7 @@ describe('Drift list', () => {
         drifts: [makeDriftPorted()],
         isLoading: false, isRefreshing: false, error: false, isFailed: false, consecutiveFailures: 0, isDemoFallback: false,
       } as never)
+      const { GitOpsDrift } = await import('./GitOpsDrift')
       render(<GitOpsDrift />)
       fireEvent.click(screen.getByText('my-deployment'))
       expect(screen.getByTestId('drift-modal')).toBeTruthy()
@@ -394,6 +421,7 @@ describe('Drift list', () => {
         drifts: [makeDriftPorted({ gitVersion: 'main@abc123' })],
         isLoading: false, isRefreshing: false, error: false, isFailed: false, consecutiveFailures: 0, isDemoFallback: false,
       } as never)
+      const { GitOpsDrift } = await import('./GitOpsDrift')
       render(<GitOpsDrift />)
       expect(screen.getByText('main@abc123')).toBeTruthy()
     })
@@ -402,13 +430,15 @@ describe('Empty state', () => {
     it('shows no drift message when showEmptyState', async () => {
 
       mockUseCardLoadingState.mockReturnValue({ showSkeleton: false, showEmptyState: true } as never)
+      const { GitOpsDrift } = await import('./GitOpsDrift')
       render(<GitOpsDrift />)
-      expect(screen.getByText('gitOpsDrift.noDrift')).toBeTruthy()
+      expect(screen.getByText('noDrift')).toBeTruthy()
     })
 
-    it('shows in sync message when drift list is empty', () => {
+    it('shows in sync message when drift list is empty', async () => {
+      const { GitOpsDrift } = await import('./GitOpsDrift')
       render(<GitOpsDrift />)
-      expect(screen.getByText('gitOpsDrift.noDriftDetected')).toBeTruthy()
+      expect(screen.getByText('noDriftDetected')).toBeTruthy()
     })
   })
 describe('Severity filter', () => {
@@ -424,6 +454,7 @@ describe('Severity filter', () => {
         drifts: [makeDriftPorted({ severity: 'low', resource: 'low-resource' })],
         isLoading: false, isRefreshing: false, error: false, isFailed: false, consecutiveFailures: 0, isDemoFallback: false,
       } as never)
+      const { GitOpsDrift } = await import('./GitOpsDrift')
       render(<GitOpsDrift />)
       expect(screen.queryByText('low-resource')).toBeNull()
     })
@@ -432,6 +463,7 @@ describe('Skeleton', () => {
     it('renders loader spinner when showSkeleton', async () => {
 
       mockUseCardLoadingState.mockReturnValue({ showSkeleton: true, showEmptyState: false } as never)
+      const { GitOpsDrift } = await import('./GitOpsDrift')
       render(<GitOpsDrift />)
       // Loader2 renders as svg with animate-spin
       const spinner = document.querySelector('.animate-spin')

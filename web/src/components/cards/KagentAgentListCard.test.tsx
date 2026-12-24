@@ -462,7 +462,8 @@ describe('Empty state', () => {
       })
 
       render(<KagentAgentListCard />)
-      expect(screen.getByText('kagent.noAgents')).toBeTruthy()
-      expect(screen.getByText('kagent.noAgentsDescription')).toBeTruthy()
+      // The survivor's t() mock strips the kagent prefix (key.split('.').pop()).
+      expect(screen.getByText('noAgents')).toBeTruthy()
+      expect(screen.getByText('noAgentsDescription')).toBeTruthy()
     })
   })

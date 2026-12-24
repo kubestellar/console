@@ -56,20 +56,39 @@ vi.mock('../ui/Pagination', () => ({
 }))
 
 const mockUseCardLoadingState = vi.fn()
-vi.mock('./CardDataContext', async (importOriginal) => ({
-  // Keep the real CardDataReportContext available: the ported #26435 arms render
-  // its Provider to observe the card's isDemoData reporting.
-  ...(await importOriginal<typeof import('./CardDataContext')>()),
-  useCardLoadingState: (opts: Record<string, unknown>) => mockUseCardLoadingState(opts),
-}))
+vi.mock('./CardDataContext', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./CardDataContext')>()
+  return {
+    // Keep the real CardDataReportContext available: the ported #26435 arms render
+    // its Provider to observe the card's isDemoData reporting.
+    ...actual,
+    useCardLoadingState: (opts: Record<string, unknown>) => {
+      // The survivor's mock only stubs the return value, which would leave the
+      // real reporting path (useReportCardDataState inside the real
+      // useCardLoadingState) unexercised - so the ported CardDataReportContext
+      // arms would see a never-called report fn. Forward the report-shaped
+      // state to the real hook (a plain render-phase hook call, same order
+      // every render) while still returning the survivor's stubbed value.
+      actual.useReportCardDataState({
+        isFailed: Boolean(opts.isFailed),
+        consecutiveFailures: Number(opts.consecutiveFailures ?? 0),
+        isLoading: Boolean(opts.isLoading),
+        isRefreshing: Boolean(opts.isRefreshing),
+        hasData: Boolean(opts.hasAnyData),
+        isDemoData: Boolean(opts.isDemoData),
+      })
+      return mockUseCardLoadingState(opts)
+    },
+  }
+})
 
 vi.mock('../../lib/cn', () => ({
   cn: (...args: unknown[]) => args.filter(Boolean).join(' '),
 }))
 
-vi.mock('../../lib/validateExternalUrl', () => ({
-  validateExternalUrl: (url: string) => url,
-}))
+// validateExternalUrl is used unmocked: the ported external-URL arms assert
+// unsafe javascript: URLs are rejected (the loser exercised the real module),
+// and the survivor's https fixtures pass it unchanged.
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -321,12 +340,10 @@ describe('empty state', () => {
       setupHook({ data: { runs: [], totalCount: 0 } })
       render(<AgenticDetectionRuns />)
 
-      expect(
-        screen.getByText('cards:agenticDetectionRuns.noDetections'),
-      ).toBeInTheDocument()
-      expect(
-        screen.getByText('cards:agenticDetectionRuns.noDetectionsDesc'),
-      ).toBeInTheDocument()
+      // The survivor's t() mock strips the namespace+card prefix
+      // (key.split('.').pop()), so the rendered text is the short key.
+      expect(screen.getByText('noDetections')).toBeInTheDocument()
+      expect(screen.getByText('noDetectionsDesc')).toBeInTheDocument()
     })
 
     it('renders issue link in empty state when issueUrl is valid https', () => {
@@ -336,7 +353,7 @@ describe('empty state', () => {
       render(<AgenticDetectionRuns />)
 
       const link = screen.getByRole('link', {
-        name: /cards:agenticDetectionRuns\.viewIssue/i,
+        name: /viewIssue/i,
       })
       expect(link).toHaveAttribute('href', GITHUB_ISSUE_URL)
       expect(link).toHaveAttribute('target', '_blank')
@@ -355,14 +372,14 @@ describe('external URL links', () => {
       render(<AgenticDetectionRuns />)
 
       const workflowLink = screen.getByRole('link', {
-        name: /cards:agenticDetectionRuns\.viewRun/i,
+        name: /viewRun/i,
       })
       expect(workflowLink).toHaveAttribute('href', GITHUB_WORKFLOW_URL)
       expect(workflowLink).toHaveAttribute('target', '_blank')
       expect(workflowLink).toHaveAttribute('rel', 'noopener noreferrer')
 
       const issueLinks = screen.getAllByRole('link', {
-        name: /cards:agenticDetectionRuns\.viewAllIssue/i,
+        name: /viewAllIssue/i,
       })
       expect(issueLinks.length).toBeGreaterThan(0)
       issueLinks.forEach((link) => {
@@ -387,7 +404,7 @@ describe('external URL links', () => {
       render(<AgenticDetectionRuns />)
 
       expect(
-        screen.queryByRole('link', { name: /cards:agenticDetectionRuns\.viewRun/i }),
+        screen.queryByRole('link', { name: /viewRun/i }),
       ).not.toBeInTheDocument()
     })
   })

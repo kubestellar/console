@@ -14,6 +14,7 @@ import {
   getDemoGitHubData,
   DEFAULT_REPO,
   SAVED_REPOS_STORAGE_KEY,
+  CURRENT_REPO_STORAGE_KEY,
   githubFetchError,
 } from './GitHubActivity.utils'
 
