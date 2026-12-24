@@ -1845,7 +1845,7 @@ jobs:
 
           if [ -f "../INVENTORY.md" ]; then
             # Extract modal/drill-down file names from INVENTORY.md
-            MODAL_FILES=$(grep -oE '[A-Z][A-Za-z]+Modal\.tsx\|[A-Z][A-Za-z]+Dialog\.tsx\|[A-Z][A-Za-z]+DrillDown\.tsx' ../INVENTORY.md | sort -u || true)
+            MODAL_FILES=$(grep -oE '[A-Z][A-Za-z0-9]+Modal\.tsx|[A-Z][A-Za-z0-9]+Dialog\.tsx|[A-Z][A-Za-z0-9]+DrillDown\.tsx' ../INVENTORY.md | sort -u || true)
 
             MISSING_MODALS=""
             for modal in $MODAL_FILES; do
