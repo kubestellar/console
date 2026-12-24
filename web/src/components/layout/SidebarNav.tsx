@@ -176,7 +176,7 @@ export function SidebarNav({
                 type="button"
                 data-testid="sidebar-nav-search-clear"
                 onClick={() => setSearchQuery('')}
-                className="pointer-events-auto text-muted-foreground hover:text-foreground"
+                className="pointer-events-auto text-muted-foreground hover:text-foreground min-h-11 min-w-11"
                 aria-label={t('common.clearSearch')}
               >
                 <X className="w-3.5 h-3.5" />

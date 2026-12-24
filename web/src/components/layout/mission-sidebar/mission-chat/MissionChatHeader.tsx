@@ -76,7 +76,7 @@ export function MissionChatHeader({
               <button
                 onClick={onSaveTitle}
                 onMouseDown={(event) => event.preventDefault()}
-                className="p-0.5 hover:bg-green-500/20 rounded transition-colors"
+                className="p-0.5 hover:bg-green-500/20 rounded transition-colors min-h-11 min-w-11"
                 title={t('common.save', { defaultValue: 'Save' })}
               >
                 <Check className="w-3.5 h-3.5 text-green-400" />
@@ -84,7 +84,7 @@ export function MissionChatHeader({
               <button
                 onClick={onCancelEditTitle}
                 onMouseDown={(event) => event.preventDefault()}
-                className="p-0.5 hover:bg-red-500/20 rounded transition-colors"
+                className="p-0.5 hover:bg-red-500/20 rounded transition-colors min-h-11 min-w-11"
                 title={t('common.cancel', { defaultValue: 'Cancel' })}
               >
                 <X className="w-3.5 h-3.5 text-muted-foreground hover:text-red-400" />
@@ -100,7 +100,7 @@ export function MissionChatHeader({
               </h3>
               <button
                 onClick={onStartEditingTitle}
-                className="p-0.5 rounded transition-colors text-muted-foreground hover:bg-secondary shrink-0"
+                className="p-0.5 rounded transition-colors text-muted-foreground hover:bg-secondary shrink-0 min-h-11 min-w-11"
                 title={t('missionChat.renameTitle', { defaultValue: 'Rename mission' })}
                 data-testid="mission-title-edit-btn"
               >
@@ -110,14 +110,14 @@ export function MissionChatHeader({
           )}
           <button
             onClick={onSaveTranscript}
-            className="p-1 hover:bg-secondary rounded transition-colors"
+            className="p-1 hover:bg-secondary rounded transition-colors min-h-11 min-w-11"
             title={t('layout.missionSidebar.saveTranscript')}
           >
             <Download className="w-4 h-4 text-muted-foreground" />
           </button>
           <button
             onClick={onDeleteMission}
-            className="p-1 hover:bg-red-500/20 rounded transition-colors"
+            className="p-1 hover:bg-red-500/20 rounded transition-colors min-h-11 min-w-11"
             title={t('layout.missionSidebar.deleteMission')}
           >
             <Trash2 className="w-4 h-4 text-muted-foreground hover:text-red-400" />
@@ -125,7 +125,7 @@ export function MissionChatHeader({
           {onToggleFullScreen && !isFullScreen && (
             <button
               onClick={onToggleFullScreen}
-              className="p-1 hover:bg-secondary rounded transition-colors"
+              className="p-1 hover:bg-secondary rounded transition-colors min-h-11 min-w-11"
               title={t('layout.missionSidebar.expandToFullScreen')}
             >
               <Maximize2 className="w-4 h-4 text-muted-foreground" />

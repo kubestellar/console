@@ -86,7 +86,7 @@ export function MissionListPanel({
           {missionSearchQuery && (
             <button
               onClick={() => onSearchChange('')}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 p-0.5 hover:bg-secondary rounded transition-colors"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 p-0.5 hover:bg-secondary rounded transition-colors min-h-11 min-w-11"
               title={t('common.clear', { defaultValue: 'Clear' })}
             >
               <X className="w-3 h-3 text-muted-foreground" />

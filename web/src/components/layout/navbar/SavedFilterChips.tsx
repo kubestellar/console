@@ -59,6 +59,7 @@ export function SavedFilterChips({
                   isActive
                     ? 'bg-purple-500/20 hover:text-red-400'
                     : 'bg-secondary/50 opacity-0 group-hover/fs:opacity-100 hover:text-red-400',
+                  'min-h-11 min-w-11',
                 )}
                 title={t('common:filters.deleteFilter', 'Delete filter set')}
               >

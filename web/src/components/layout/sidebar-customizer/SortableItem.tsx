@@ -55,7 +55,7 @@ export function SortableItem({ item, onRemove, renderIcon }: SortableItemProps) 
             onRemove(item.id)
           }}
           onPointerDown={(event) => event.stopPropagation()}
-          className="p-1 rounded hover:bg-red-500/20 text-muted-foreground hover:text-red-400 shrink-0"
+          className="p-1 rounded hover:bg-red-500/20 text-muted-foreground hover:text-red-400 shrink-0 min-h-11 min-w-11"
           title={t('sidebar.removeFromSidebar')}
         >
           <Trash2 className="w-4 h-4" />

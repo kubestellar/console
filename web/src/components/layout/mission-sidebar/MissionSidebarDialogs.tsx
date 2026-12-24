@@ -70,7 +70,7 @@ function SavedMissionDetailModal({
           <button
             onClick={onClose}
             aria-label="Close"
-            className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
+            className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors min-h-11 min-w-11"
           >
             <X className="w-4 h-4" />
           </button>

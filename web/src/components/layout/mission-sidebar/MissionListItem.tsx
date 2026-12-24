@@ -126,7 +126,7 @@ function MissionListItemComponent({ mission, isActive, onClick, onDismiss, onExp
         {(mission.status === 'running' || mission.status === 'pending' || mission.status === 'blocked') && onTerminate && (
           <button
             onClick={(e) => { e.stopPropagation(); onTerminate() }}
-            className="p-0.5 hover:bg-red-500/20 rounded transition-colors shrink-0"
+            className="p-0.5 hover:bg-red-500/20 rounded transition-colors shrink-0 min-h-11 min-w-11"
             title={t('layout.missionSidebar.terminateSession')}
             data-testid="terminate-session-list-btn"
           >
@@ -137,7 +137,7 @@ function MissionListItemComponent({ mission, isActive, onClick, onDismiss, onExp
         {canRollback && (
           <button
             onClick={(e) => { e.stopPropagation(); setShowRollbackConfirm(true) }}
-            className="p-0.5 hover:bg-orange-500/20 rounded transition-colors shrink-0"
+            className="p-0.5 hover:bg-orange-500/20 rounded transition-colors shrink-0 min-h-11 min-w-11"
             title={t('layout.missionSidebar.rollbackMission')}
             data-testid="rollback-mission-btn"
           >
@@ -146,14 +146,14 @@ function MissionListItemComponent({ mission, isActive, onClick, onDismiss, onExp
         )}
         <button
           onClick={(e) => { e.stopPropagation(); onExpand() }}
-          className="p-0.5 hover:bg-secondary/50 rounded transition-colors shrink-0"
+          className="p-0.5 hover:bg-secondary/50 rounded transition-colors shrink-0 min-h-11 min-w-11"
           title={t('layout.missionSidebar.expandToFullScreen')}
         >
           <Maximize2 className="w-3.5 h-3.5 text-muted-foreground" />
         </button>
         <button
           onClick={(e) => { e.stopPropagation(); setShowDeleteConfirm(true) }}
-          className="p-0.5 hover:bg-red-500/20 rounded transition-colors shrink-0"
+          className="p-0.5 hover:bg-red-500/20 rounded transition-colors shrink-0 min-h-11 min-w-11"
           title={t('layout.missionSidebar.deleteMission')}
         >
           <Trash2 className="w-3.5 h-3.5 text-muted-foreground hover:text-red-400" />

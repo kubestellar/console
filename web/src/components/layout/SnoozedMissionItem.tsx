@@ -59,7 +59,7 @@ export function SnoozedMissionItem({ mission, onApply, onDismiss }: SnoozedMissi
         size="sm"
         onClick={onDismiss}
         title={t('actions.dismiss')}
-        className="absolute top-1 right-1 rounded p-0.5 text-muted-foreground hover:text-white"
+        className="absolute top-1 right-1 rounded p-0.5 text-muted-foreground hover:text-white min-h-11 min-w-11"
       >
         <X className="h-3 w-3" />
       </Button>
