@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
 import { getWidgetPreviewDimensions, getWidgetPreviewScale } from './WidgetExportModalPreview'
-import type { WidgetConfig } from '../../../../lib/widgets/codeGenerator'
+import type { WidgetConfig } from '../../../lib/widgets/codeGenerator'
 
 // Mock the widget registries with known dimensions (ported from the
 // retired __tests__/ twin, issue #26436: getWidgetPreviewDimensions had
 // no coverage in this suite).
-vi.mock('../../../../lib/widgets/widgetRegistry', () => ({
+vi.mock('../../../lib/widgets/widgetRegistry', () => ({
   WIDGET_CARDS: {
     'cluster-health': { cardType: 'cluster-health', defaultSize: { width: 300, height: 200 } },
     'gpu-monitor': { cardType: 'gpu-monitor', defaultSize: { width: 400, height: 300 } },
