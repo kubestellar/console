@@ -1,0 +1,1 @@
+- Right-Size Advisor no longer calls a cluster over-provisioned when its usage and pod requests are missing. Before, missing data counted as 0% utilization, so the card listed unused capacity as reclaimable. It now shows "No data" for such clusters, and uses pod requests when the metrics API is not available.

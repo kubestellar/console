@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Scale, ChevronDown, ChevronUp, Cpu, MemoryStick, AlertTriangle, CheckCircle2, MinusCircle, HelpCircle } from 'lucide-react'
 import { useClusters } from '../../../hooks/useMCP'
+import type { ClusterInfo } from '../../../hooks/mcp/types'
 import { useCachedGPUNodes } from '../../../hooks/useCachedData'
 import { useGlobalFilters } from '../../../hooks/useGlobalFilters'
 import { useCardDemoState, useCardLoadingState } from '../CardDataContext'
@@ -52,6 +53,30 @@ function computeVerdict(pct: number, headroom: number): Verdict {
   return 'right-sized'
 }
 
+/**
+ * Actual usage when the metrics API reports it, otherwise the pod requests.
+ * The backend omits requests when it cannot list the pods or when none are set,
+ * so a missing or zero value means "unknown", not 0% utilization.
+ */
+function resolveUsed(usage: number | undefined, requests: number | undefined, metricsAvailable: boolean | undefined): number | null {
+  if (metricsAvailable && typeof usage === 'number') return usage
+  return requests ? requests : null
+}
+
+function buildMetric(used: number | null, capacity: number | undefined, headroom: number, unit: string): ResourceMetric {
+  if (used === null || !capacity) {
+    return { used: used ?? 0, capacity: capacity ?? 0, pct: -1, verdict: 'insufficient-data', unit }
+  }
+  const pct = Math.round((used / capacity) * 100)
+  return { used, capacity, pct, verdict: computeVerdict(pct, headroom), unit }
+}
+
+function sizeCluster(c: ClusterInfo, headroom: number): Pick<ClusterSizing, 'cpu' | 'memory' | 'overall'> {
+  const cpu = buildMetric(resolveUsed(c.cpuUsageCores, c.cpuRequestsCores, c.metricsAvailable), c.cpuCores, headroom, 'cores')
+  const memory = buildMetric(resolveUsed(c.memoryUsageGB, c.memoryRequestsGB, c.metricsAvailable), c.memoryGB, headroom, 'GB')
+  return { cpu, memory, overall: overallVerdict(cpu.verdict, memory.verdict) }
+}
+
 function overallVerdict(cpu: Verdict, mem: Verdict): Verdict {
   if (cpu === 'under-provisioned' || mem === 'under-provisioned') return 'under-provisioned'
   if (cpu === 'insufficient-data' && mem === 'insufficient-data') return 'insufficient-data'
@@ -61,7 +86,7 @@ function overallVerdict(cpu: Verdict, mem: Verdict): Verdict {
 }
 
 function buildRecommendation(s: ClusterSizing, headroom: number): string {
-  if (s.overall === 'insufficient-data') return 'Metrics unavailable — ensure metrics-server is running.'
+  if (s.overall === 'insufficient-data') return 'No usage or request data — check that pods set resource requests and that the console can list them.'
 
   const target = 100 - headroom
   const parts: string[] = []
@@ -150,20 +175,7 @@ export function RightSizeAdvisor() {
 
   const sizings = useMemo((): ClusterSizing[] => {
     const items = clusters.map(c => {
-      const hasCpuData = typeof c.cpuCores === 'number' && c.cpuCores > 0
-      const hasMemData = typeof c.memoryGB === 'number' && c.memoryGB > 0
-
-      const cpuUsed = c.cpuUsageCores ?? c.cpuRequestsCores ?? 0
-      const cpuCap = c.cpuCores ?? 0
-      const cpuPct = hasCpuData ? Math.round((cpuUsed / cpuCap) * 100) : -1
-
-      const memUsed = c.memoryUsageGB ?? c.memoryRequestsGB ?? 0
-      const memCap = c.memoryGB ?? 0
-      const memPct = hasMemData ? Math.round((memUsed / memCap) * 100) : -1
-
-      const cpuVerdict: Verdict = hasCpuData ? computeVerdict(cpuPct, headroom) : 'insufficient-data'
-      const memVerdict: Verdict = hasMemData ? computeVerdict(memPct, headroom) : 'insufficient-data'
-      const combined = overallVerdict(cpuVerdict, memVerdict)
+      const { cpu, memory, overall } = sizeCluster(c, headroom)
 
       const hasGPU = gpuClusterSet.has(c.name)
       const gpuConstrained = hasGPU && gpuNodes
@@ -176,9 +188,9 @@ export function RightSizeAdvisor() {
 
       const sizing: ClusterSizing = {
         name: c.name,
-        cpu: { used: cpuUsed, capacity: cpuCap, pct: cpuPct, verdict: cpuVerdict, unit: 'cores' },
-        memory: { used: Math.round(memUsed * 10) / 10, capacity: Math.round(memCap * 10) / 10, pct: memPct, verdict: memVerdict, unit: 'GB' },
-        overall: combined,
+        cpu,
+        memory: { ...memory, used: Math.round(memory.used * 10) / 10, capacity: Math.round(memory.capacity * 10) / 10 },
+        overall,
         nodeCount: c.nodeCount ?? 0,
         hasGPU,
         gpuConstrained,
@@ -233,15 +245,7 @@ export function RightSizeAdvisor() {
   }
 
   // Summary counts (over full unsliced data)
-  const allSizings = clusters.map(c => {
-    const hasCpuData = typeof c.cpuCores === 'number' && c.cpuCores > 0
-    const hasMemData = typeof c.memoryGB === 'number' && c.memoryGB > 0
-    const cpuPct = hasCpuData ? Math.round(((c.cpuUsageCores ?? c.cpuRequestsCores ?? 0) / (c.cpuCores ?? 1)) * 100) : -1
-    const memPct = hasMemData ? Math.round(((c.memoryUsageGB ?? c.memoryRequestsGB ?? 0) / (c.memoryGB ?? 1)) * 100) : -1
-    const cpuV: Verdict = hasCpuData ? computeVerdict(cpuPct, headroom) : 'insufficient-data'
-    const memV: Verdict = hasMemData ? computeVerdict(memPct, headroom) : 'insufficient-data'
-    return overallVerdict(cpuV, memV)
-  })
+  const allSizings = clusters.map(c => sizeCluster(c, headroom).overall)
   const counts = allSizings.reduce((acc, v) => { acc[v] = (acc[v] || 0) + 1; return acc }, {} as Record<Verdict, number>)
 
   return (
