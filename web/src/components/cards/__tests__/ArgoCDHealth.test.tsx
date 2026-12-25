@@ -228,7 +228,10 @@ describe('ArgoCDHealth', () => {
       })
       const { ArgoCDHealth } = await import('../ArgoCDHealth')
       render(<ArgoCDHealth />)
-      expect(screen.getByText('healthy')).toBeInTheDocument()
+      // The gauge caption also renders t('argoCDHealth.healthy') (the
+      // twin used getAllByText for exactly this reason), so 'healthy'
+      // appears twice while the other four row labels appear once.
+      expect(screen.getAllByText('healthy').length).toBeGreaterThanOrEqual(1)
       expect(screen.getByText('degraded')).toBeInTheDocument()
       expect(screen.getByText('progressing')).toBeInTheDocument()
       expect(screen.getByText('missing')).toBeInTheDocument()

@@ -33,7 +33,12 @@ vi.mock('../../../charts/StatusIndicator', () => ({
 }))
 
 vi.mock('../../../ui/StatusBadge', () => ({
-  StatusBadge: () => <div data-testid="status-badge" />,
+  // Children must render: the alias-badge test asserts the +N count
+  // text StatusBadge carries (the retired twin, which had no mock
+  // here, read it through the real component).
+  StatusBadge: ({ children }: { children?: React.ReactNode }) => (
+    <div data-testid="status-badge">{children}</div>
+  ),
 }))
 
 const mockIsTokenExpired = vi.fn(() => false)
