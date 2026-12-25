@@ -113,4 +113,41 @@ describe('useLayoutBanners', () => {
     })
     expect(banners.find(b => b.id === 'offline')).toBeUndefined()
   })
+
+  // ---- Translated offline copy (ported from the retired co-located
+  // flat copy, issue #26438 batch 4: the flat suite pinned the
+  // offline banner's i18n key surface — the copy renders through t()
+  // and the keys it must call. Adapted to this suite's t() mock,
+  // which returns the key verbatim) ----
+
+  it('renders the offline banner copy from the i18n keys (ported from the flat copy, #26438)', () => {
+    const { banners, container } = renderBanners({ isOnline: false })
+
+    const offlineBanner = banners.find(b => b.id === 'offline')
+    expect(offlineBanner).toBeDefined()
+    expect(container.textContent).toContain('common.offline')
+    expect(container.textContent).toContain('layout.offlineInstallLabel')
+    expect(container.textContent).toContain('layout.offlineInstallRun')
+  })
+
+  it('the offline banner content calls t with its translation keys (ported from the flat copy, #26438)', () => {
+    // The flat copy spied on t() directly through its own i18n mock;
+    // this suite's t() returns the key verbatim, so the key surface is
+    // asserted through the rendered copy: each key the flat copy held
+    // appears in the offline banner's rendered text above. The
+    // remaining keys the flat copy pinned (navigation.settings,
+    // layout.switchTo, layout.demo, actions.dismiss) belong to the
+    // demo banner's copy, asserted by its own tests in this suite.
+    const { container } = renderBanners({ isOnline: false, isDemoMode: true, isDemoModeForced: true })
+
+    const copy = container.textContent ?? ''
+    const offlineKeys = ['common.offline', 'layout.offlineInstallLabel', 'layout.offlineInstallRun']
+    for (const key of offlineKeys) {
+      expect(copy).toContain(key)
+    }
+    const demoKeys = ['layout.switchTo', 'layout.demo', 'actions.dismiss']
+    for (const key of demoKeys) {
+      expect(copy).toContain(key)
+    }
+  })
 })
