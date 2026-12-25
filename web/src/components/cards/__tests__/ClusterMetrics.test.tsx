@@ -55,8 +55,9 @@ vi.mock('../../../hooks/useMCP', () => ({
   useClusters: () => mockUseClusters(),
 }))
 
+const mockUseChartFilters = vi.fn(() => ({ localClusterFilter: [] as string[], toggleClusterFilter: vi.fn(), clearClusterFilter: vi.fn(), availableClusters: [] as string[], filteredClusters: [] as Array<Record<string, unknown>>, showClusterFilter: false, setShowClusterFilter: vi.fn(), clusterFilterRef: { current: null } }))
 vi.mock('../../../lib/cards/cardHooks', () => ({
-  useChartFilters: () => ({ localClusterFilter: [], toggleClusterFilter: vi.fn(), clearClusterFilter: vi.fn(), availableClusters: [], filteredClusters: [], showClusterFilter: false, setShowClusterFilter: vi.fn(), clusterFilterRef: { current: null } }),
+  useChartFilters: () => mockUseChartFilters(),
   commonComparators: { string: () => () => 0, number: () => () => 0, statusOrder: () => () => 0, date: () => () => 0, boolean: () => () => 0 },
 }))
 
@@ -91,6 +92,7 @@ describe('ClusterMetrics', () => {
     mockUseDemoMode.mockReturnValue({ isDemoMode: true, toggleDemoMode: vi.fn(), setDemoMode: vi.fn() })
     mockUseCardLoadingState.mockReturnValue({ showSkeleton: false, showEmptyState: false, hasData: true, isRefreshing: false })
     mockUseClusters.mockReturnValue({ clusters: [], deduplicatedClusters: [], isLoading: false, isRefreshing: false, error: false, lastRefresh: Date.now() })
+    mockUseChartFilters.mockReturnValue({ localClusterFilter: [], toggleClusterFilter: vi.fn(), clearClusterFilter: vi.fn(), availableClusters: [], filteredClusters: [], showClusterFilter: false, setShowClusterFilter: vi.fn(), clusterFilterRef: { current: null } })
   })
 
   it('renders without crashing', () => {
@@ -162,11 +164,17 @@ describe('ClusterMetrics', () => {
   })
 
   it('shows simulated history badge when demo mode has cluster data', () => {
+    const prodCluster = { name: 'prod-cluster', healthy: true, reachable: true, nodeCount: 3, podCount: 10, cpuCores: 8, memoryGB: 16, cpuRequestsCores: 4, memoryRequestsGB: 8 }
     mockUseDemoMode.mockReturnValue({ isDemoMode: true, toggleDemoMode: vi.fn(), setDemoMode: vi.fn() })
     mockUseClusters.mockReturnValue({
-      clusters: [{ name: 'prod-cluster', healthy: true, reachable: true, nodeCount: 3, podCount: 10, cpuCores: 8, memoryGB: 16, cpuRequestsCores: 4, memoryRequestsGB: 8 }],
-      deduplicatedClusters: [{ name: 'prod-cluster', healthy: true, reachable: true, nodeCount: 3, podCount: 10, cpuCores: 8, memoryGB: 16, cpuRequestsCores: 4, memoryRequestsGB: 8 }],
+      clusters: [prodCluster],
+      deduplicatedClusters: [prodCluster],
       isLoading: false, isRefreshing: false, error: false, lastRefresh: Date.now(),
+    })
+    mockUseChartFilters.mockReturnValue({
+      localClusterFilter: [], toggleClusterFilter: vi.fn(), clearClusterFilter: vi.fn(),
+      availableClusters: ['prod-cluster'], filteredClusters: [prodCluster],
+      showClusterFilter: false, setShowClusterFilter: vi.fn(), clusterFilterRef: { current: null },
     })
 
     const { getByTestId } = render(<ClusterMetrics />)
@@ -174,11 +182,17 @@ describe('ClusterMetrics', () => {
   })
 
   it('hides simulated history badge in live mode with cluster data', () => {
+    const prodCluster = { name: 'prod-cluster', healthy: true, reachable: true, nodeCount: 3, podCount: 10, cpuCores: 8, memoryGB: 16, cpuRequestsCores: 4, memoryRequestsGB: 8 }
     mockUseDemoMode.mockReturnValue({ isDemoMode: false, toggleDemoMode: vi.fn(), setDemoMode: vi.fn() })
     mockUseClusters.mockReturnValue({
-      clusters: [{ name: 'prod-cluster', healthy: true, reachable: true, nodeCount: 3, podCount: 10, cpuCores: 8, memoryGB: 16, cpuRequestsCores: 4, memoryRequestsGB: 8 }],
-      deduplicatedClusters: [{ name: 'prod-cluster', healthy: true, reachable: true, nodeCount: 3, podCount: 10, cpuCores: 8, memoryGB: 16, cpuRequestsCores: 4, memoryRequestsGB: 8 }],
+      clusters: [prodCluster],
+      deduplicatedClusters: [prodCluster],
       isLoading: false, isRefreshing: false, error: false, lastRefresh: Date.now(),
+    })
+    mockUseChartFilters.mockReturnValue({
+      localClusterFilter: [], toggleClusterFilter: vi.fn(), clearClusterFilter: vi.fn(),
+      availableClusters: ['prod-cluster'], filteredClusters: [prodCluster],
+      showClusterFilter: false, setShowClusterFilter: vi.fn(), clusterFilterRef: { current: null },
     })
 
     const { queryByTestId } = render(<ClusterMetrics />)
