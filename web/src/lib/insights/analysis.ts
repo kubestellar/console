@@ -224,6 +224,21 @@ export function detectCascadeImpact(events: ClusterEvent[]): MultiClusterInsight
   return limitInsightsByRecency(insights)
 }
 
+/** Cluster pairs that run a workload with a different image or replica count. */
+function findDriftPairs(deployments: Deployment[]): Array<[string, string]> {
+  const pairs: Array<[string, string]> = []
+  const deployed = (deployments || []).filter(dep => dep.cluster)
+  for (let left = 0; left < deployed.length; left++) {
+    for (let right = left + 1; right < deployed.length; right++) {
+      const depA = deployed[left]
+      const depB = deployed[right]
+      const imageDiffers = !!depA.image && !!depB.image && depA.image !== depB.image
+      if (imageDiffers || depA.replicas !== depB.replicas) pairs.push([depA.cluster!, depB.cluster!])
+    }
+  }
+  return pairs
+}
+
 export function detectConfigDrift(deployments: Deployment[]): MultiClusterInsight[] {
   if ((deployments || []).length === 0) return []
 
@@ -255,6 +270,7 @@ export function detectConfigDrift(deployments: Deployment[]): MultiClusterInsigh
       title: `Config drift in ${workloadKey}`,
       description: `${workloadKey} has ${driftDimensions.join(' and ')} across ${affectedClusters.length} clusters.`,
       affectedClusters,
+      driftPairs: findDriftPairs(deps),
       relatedResources: [workloadKey],
       detectedAt: now(),
     })
