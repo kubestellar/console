@@ -8,14 +8,15 @@ import { NamespaceOverview } from '../NamespaceOverview'
 const mockDrillToPod = vi.fn()
 const mockDrillToDeployment = vi.fn()
 
+const mockUseClusters = vi.fn(() => ({
+  deduplicatedClusters: [{ name: 'cluster-1' }, { name: 'cluster-2' }],
+  isLoading: false,
+  isRefreshing: false,
+  isFailed: false,
+  consecutiveFailures: 0,
+}))
 vi.mock('../../../hooks/useMCP', () => ({
-  useClusters: () => ({
-    deduplicatedClusters: [{ name: 'cluster-1' }, { name: 'cluster-2' }],
-    isLoading: false,
-    isRefreshing: false,
-    isFailed: false,
-    consecutiveFailures: 0,
-  }),
+  useClusters: () => mockUseClusters(),
 }))
 
 vi.mock('../../../hooks/useCachedData', () => ({
@@ -215,6 +216,46 @@ describe('NamespaceOverview', () => {
       render(<NamespaceOverview config={{ cluster: 'cluster-1', namespace: 'default' }} />)
       // "default" appears in both the select options and the footer
       expect(screen.getAllByText('default').length).toBeGreaterThan(0)
+    })
+  })
+
+  // ---- Loading-state integration (ported from the retired
+  // co-located flat copy, issue #26438 batch 4: the flat suite held
+  // the useCardLoadingState hand-off pair — isLoading while the
+  // cluster query is in flight, isFailed with the failure count when
+  // it has failed — which the twin never exercised) ----
+
+  describe('useCardLoadingState integration (ported from the flat copy, #26438)', () => {
+    it('passes isLoading=true to useCardLoadingState when clusters are loading', async () => {
+      mockUseClusters.mockReturnValue({
+        deduplicatedClusters: [],
+        isLoading: true,
+        isRefreshing: false,
+        isFailed: false,
+        consecutiveFailures: 0,
+      })
+      const { useCardLoadingState } = await import('../CardDataContext')
+      vi.mocked(useCardLoadingState).mockClear()
+      render(<NamespaceOverview />)
+      expect(useCardLoadingState).toHaveBeenCalledWith(
+        expect.objectContaining({ isLoading: true }),
+      )
+    })
+
+    it('passes isFailed=true to useCardLoadingState when clusters fail', async () => {
+      mockUseClusters.mockReturnValue({
+        deduplicatedClusters: [],
+        isLoading: false,
+        isRefreshing: false,
+        isFailed: true,
+        consecutiveFailures: 3,
+      })
+      const { useCardLoadingState } = await import('../CardDataContext')
+      vi.mocked(useCardLoadingState).mockClear()
+      render(<NamespaceOverview />)
+      expect(useCardLoadingState).toHaveBeenCalledWith(
+        expect.objectContaining({ isFailed: true }),
+      )
     })
   })
 })

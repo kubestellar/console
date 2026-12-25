@@ -113,4 +113,57 @@ describe('useLayoutBanners', () => {
     })
     expect(banners.find(b => b.id === 'offline')).toBeUndefined()
   })
+
+  // ---- Translated offline copy (ported from the retired co-located
+  // flat copy, issue #26438 batch 4: the flat suite pinned the
+  // offline banner's i18n key surface — the copy renders through t()
+  // and the keys it must call. Adapted to this suite's t() mock,
+  // which returns the key verbatim) ----
+
+  it('renders the offline banner copy from the i18n keys (ported from the flat copy, #26438)', () => {
+    // The offline banner is gated on agentStatus/backendStatus, not
+    // isOnline (isOnline drives the separate network banner), so the
+    // flat copy's buildOptions defaults - both disconnected - are
+    // restated here against this suite's connected defaults.
+    const { banners, container } = renderBanners({
+      agentStatus: 'disconnected',
+      backendStatus: 'disconnected',
+    })
+
+    const offlineBanner = banners.find(b => b.id === 'offline')
+    expect(offlineBanner).toBeDefined()
+    expect(container.textContent).toContain('common.offline')
+    expect(container.textContent).toContain('layout.offlineInstallLabel')
+    expect(container.textContent).toContain('layout.offlineInstallRun')
+  })
+
+  it('the offline banner content calls t with its translation keys (ported from the flat copy, #26438)', () => {
+    // The flat copy spied on t() directly through its own i18n mock;
+    // this suite's t() returns the key verbatim, so the key surface is
+    // asserted through the rendered copy. The offline banner carries
+    // its own three keys plus navigation.settings, layout.switchTo,
+    // layout.demo and actions.dismiss (its settings link, demo-mode
+    // button and dismiss button); isDemoMode must stay false because
+    // the offline banner is suppressed in demo mode.
+    const { container } = renderBanners({
+      agentStatus: 'disconnected',
+      backendStatus: 'disconnected',
+    })
+
+    const copy = container.textContent ?? ''
+    const offlineKeys = ['common.offline', 'layout.offlineInstallLabel', 'layout.offlineInstallRun']
+    for (const key of offlineKeys) {
+      expect(copy).toContain(key)
+    }
+    // navigation.settings, layout.switchTo and layout.demo render as
+    // visible text; actions.dismiss renders only as the dismiss
+    // button's aria-label/title, so it is asserted through the button
+    // (the flat copy's t-spy form covered it the same way through the
+    // same call site).
+    const actionKeys = ['navigation.settings', 'layout.switchTo', 'layout.demo']
+    for (const key of actionKeys) {
+      expect(copy).toContain(key)
+    }
+    expect(screen.getByRole('button', { name: 'actions.dismiss' })).toBeInTheDocument()
+  })
 })

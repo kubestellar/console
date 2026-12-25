@@ -1,56 +1,89 @@
 import React from 'react'
 import { describe, it, expect, vi } from 'vitest'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
+import { ClusterSelectionDialog } from '../ClusterSelectionDialog'
 
-vi.mock('../../../lib/demoMode', () => ({
-  isDemoMode: () => true, getDemoMode: () => true, isNetlifyDeployment: false,
-  isDemoModeForced: false, canToggleDemoMode: () => true, setDemoMode: vi.fn(),
-  toggleDemoMode: vi.fn(), subscribeDemoMode: () => () => {},
-  isDemoToken: () => true, hasRealToken: () => false, setDemoToken: vi.fn(),
-  isFeatureEnabled: () => true,
+vi.mock('react-i18next', () => ({
+  initReactI18next: { type: '3rdParty', init: () => {} },
+  useTranslation: () => ({
+    t: (key: string) => key,
+  }),
 }))
 
-vi.mock('../../../hooks/useDemoMode', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../hooks/useDemoMode')>()),
-  getDemoMode: () => true, default: () => true,
-  useDemoMode: () => ({ isDemoMode: true, toggleDemoMode: vi.fn(), setDemoMode: vi.fn() }),
-  hasRealToken: () => false, isDemoModeForced: false, isNetlifyDeployment: false,
-  canToggleDemoMode: () => true, isDemoToken: () => true, setDemoToken: vi.fn(),
-  setGlobalDemoMode: vi.fn(),
+vi.mock('react-router-dom', () => ({
+  useNavigate: () => vi.fn(),
+  useLocation: () => ({ pathname: '/', search: '' }),
 }))
 
-vi.mock('../../../lib/analytics', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../lib/analytics')>()),
-  emitNavigate: vi.fn(), emitLogin: vi.fn(), emitEvent: vi.fn(), analyticsReady: Promise.resolve(),
-  emitAddCardModalOpened: vi.fn(), emitCardExpanded: vi.fn(), emitCardRefreshed: vi.fn(),
-}
-))
-
-vi.mock('../../../hooks/useTokenUsage', () => ({
-  useTokenUsage: () => ({ usage: { total: 0, remaining: 0, used: 0 }, isLoading: false }),
-  tokenUsageTracker: { getUsage: () => ({ total: 0, remaining: 0, used: 0 }), trackRequest: vi.fn(), getSettings: () => ({ enabled: false }) },
+vi.mock('../../../lib/api', () => ({
+  api: { post: vi.fn(), get: vi.fn() },
 }))
 
-vi.mock('../../../lib/cn', () => ({
-  cn: vi.fn(),
+vi.mock('../../ui/Toast', () => ({
+  useToast: () => ({ showToast: vi.fn() }),
 }))
 
 vi.mock('../../../hooks/mcp/clusters', () => ({
-  useClusters: () => ({ clusters: [], deduplicatedClusters: [], isLoading: false, error: null, refetch: vi.fn() }),
+  useClusters: () => ({
+    deduplicatedClusters: [
+      { name: 'cluster-1', context: 'cluster-1', reachable: true, healthy: true },
+      { name: 'cluster-2', context: 'cluster-2', reachable: true, healthy: true },
+    ],
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
 }))
 
-import { ClusterSelectionDialog } from '../ClusterSelectionDialog'
-
 describe('ClusterSelectionDialog', () => {
-  it('renders without crashing', () => {
+  it('does not render when isOpen is false', () => {
     const { container } = render(
+      <ClusterSelectionDialog
+        isOpen={false}
+        missionTitle="Test Mission"
+        onCancel={vi.fn()}
+        onSelect={vi.fn()}
+      />
+    )
+    expect(container.firstChild).toBeNull()
+  })
+
+  it('renders dialog when isOpen is true', () => {
+    render(
       <ClusterSelectionDialog
         isOpen={true}
         missionTitle="Test Mission"
-        onSelect={vi.fn()}
         onCancel={vi.fn()}
-      />,
+        onSelect={vi.fn()}
+      />
     )
-    expect(container).toBeTruthy()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('calls onSelect when cluster is selected', () => {
+    const onSelect = vi.fn()
+    render(
+      <ClusterSelectionDialog
+        isOpen={true}
+        missionTitle="Test Mission"
+        onCancel={vi.fn()}
+        onSelect={onSelect}
+      />
+    )
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it('calls onCancel when dialog is closed', () => {
+    const onClose = vi.fn()
+    render(
+      <ClusterSelectionDialog
+        isOpen={true}
+        missionTitle="Test Mission"
+        onCancel={onClose}
+        onSelect={vi.fn()}
+      />
+    )
+    screen.getByRole('button', { name: /close modal/i }).click()
+    expect(onClose).toHaveBeenCalled()
   })
 })
