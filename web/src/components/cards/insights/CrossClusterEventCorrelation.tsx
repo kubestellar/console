@@ -8,7 +8,7 @@ import { useGlobalFilters } from '../../../hooks/useGlobalFilters'
 import { InsightSourceBadge } from './InsightSourceBadge'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { CardControlsRow } from '../../../lib/cards/CardComponents'
-import { useInsightSort, INSIGHT_SORT_OPTIONS, type InsightSortField } from './insightSortUtils'
+import { filterInsightsByCluster, useInsightSort, INSIGHT_SORT_OPTIONS, type InsightSortField } from './insightSortUtils'
 import { CHART_GRID_STROKE, CHART_TOOLTIP_CONTENT_STYLE, CHART_TOOLTIP_FONT_SIZE_COMPACT, CHART_TICK_COLOR, CHART_HEIGHT_STANDARD, CHART_TOOLTIP_TEXT_COLOR, CHART_AXIS_FONT_SIZE_SM } from '../../../lib/constants/ui'
 import { CROSS_CLUSTER_EVENT_PALETTE } from '../../../lib/theme/chartColors'
 import { InsightDetailModal } from './InsightDetailModal'
@@ -28,10 +28,10 @@ const CLUSTER_COLORS = CROSS_CLUSTER_EVENT_PALETTE
 export function CrossClusterEventCorrelation() {
   const { insightsByCategory, isLoading, isRefreshing, isDemoData, isFailed, consecutiveFailures } = useMultiClusterInsights()
   const { events: warningEvents, lastRefresh } = useCachedWarningEvents()
-  const { selectedClusters } = useGlobalFilters()
+  const { selectedClusters, isAllClustersSelected } = useGlobalFilters()
   const [selectedInsight, setSelectedInsight] = useState<MultiClusterInsight | null>(null)
 
-  const correlationInsightsRaw = insightsByCategory['event-correlation'] || []
+  const correlationInsightsRaw = filterInsightsByCluster(insightsByCategory['event-correlation'], selectedClusters, isAllClustersSelected)
   const {
     sorted: correlationInsights,
     sortBy, setSortBy, sortDirection, setSortDirection, limit, setLimit,
