@@ -17,7 +17,7 @@ import {
   fetchFromAllClusters,
   fetchFromAllClustersViaBackend,
   getToken,
-  getClusterFetcher,
+  MAX_PREFETCH_EVENTS,
   MAX_PREFETCH_PODS,
 } from '../../lib/cache/fetcherUtils'
 import {
@@ -59,8 +59,13 @@ export const coreFetchers = {
     return []
   },
   events: async (): Promise<ClusterEvent[]> => {
-    const data = await getClusterFetcher()<{ events: ClusterEvent[] }>('events', { limit: 20 })
-    return data.events || []
+    // Ask each cluster: without a cluster parameter kc-agent answers 200 with
+    // an empty list, which would be cached as a fresh result. For the same
+    // reason, an empty result is an error when some clusters did not answer.
+    const events = await fetchFromAllClusters<ClusterEvent>(
+      'events', 'events', { limit: MAX_PREFETCH_EVENTS }, true, undefined, { throwIfPartialFailureEmpty: true })
+    const lastSeenMs = (event: ClusterEvent) => (event.lastSeen ? new Date(event.lastSeen).getTime() : 0)
+    return events.sort((a, b) => lastSeenMs(b) - lastSeenMs(a)).slice(0, MAX_PREFETCH_EVENTS)
   },
   deploymentIssues: async (): Promise<DeploymentIssue[]> => {
     if (clusterCacheRef.clusters.length > 0 && !isAgentUnavailable()) {
@@ -111,8 +116,9 @@ export const coreFetchers = {
     throw new Error('No data source available')
   },
   services: async (): Promise<Service[]> => {
-    const data = await getClusterFetcher()<{ services: Service[] }>('services', {})
-    return data.services || []
+    // Per cluster, for the same reasons as events above.
+    return fetchFromAllClusters<Service>(
+      'services', 'services', {}, true, undefined, { throwIfPartialFailureEmpty: true })
   },
   securityIssues: async (): Promise<SecurityIssue[]> => {
     if (clusterCacheRef.clusters.length > 0 && !isAgentUnavailable()) {

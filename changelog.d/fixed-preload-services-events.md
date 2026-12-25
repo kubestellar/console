@@ -1,0 +1,1 @@
+- Services and events are now preloaded from each cluster. Before, the preload asked the local agent without naming a cluster and stored the empty answer as fresh, so the Service Status card could show no services for up to a minute after a page load. The event preload now also fills the data the event cards read.

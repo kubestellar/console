@@ -84,6 +84,10 @@ export const AGENT_HTTP_TIMEOUT_MS = 5_000
 /** Maximum number of pods to return from a prefetch query */
 export const MAX_PREFETCH_PODS = 100
 
+/** Maximum number of events to return from a prefetch query. The event cards read
+ *  this many, and the limit is part of their cache key (`events:all:all:100`). */
+export const MAX_PREFETCH_EVENTS = 100
+
 /** RBAC timeout — roles/bindings can be slow on large clusters */
 export const RBAC_FETCH_TIMEOUT_MS = 60_000
 
