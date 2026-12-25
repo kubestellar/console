@@ -109,7 +109,7 @@ describe('insights analysis helpers', () => {
       severity: 'warning',
       affectedClusters: ['cluster-a', 'cluster-b'],
       relatedResources: ['pod/api-7b9c8d4f5f-abc12', 'pod/worker-7b9c8d4f5f-def34'],
-      detectedAt: '2025-01-01T00:00:00.000Z',
+      detectedAt: '2025-01-01T00:02:00.000Z',
     })
     expect(insights[0].description).toContain('5 warning events')
   })

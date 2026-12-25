@@ -49,39 +49,45 @@ export function detectEventCorrelations(events: ClusterEvent[]): MultiClusterIns
   const warnings = (events || []).filter(event => event.type === 'Warning' && event.cluster && event.lastSeen)
   if (warnings.length === 0) return []
 
-  const windows = new Map<number, Map<string, ClusterEvent[]>>()
-  for (const event of warnings) {
-    const ts = parseTimestamp(event.lastSeen)
-    if (ts === 0) continue
+  const timedEvents = warnings
+    .map(event => ({ event, ts: parseTimestamp(event.lastSeen) }))
+    .filter(({ ts }) => ts !== 0)
+    .sort((a, b) => a.ts - b.ts)
 
-    const bucket = Math.floor(ts / EVENT_CORRELATION_WINDOW_MS) * EVENT_CORRELATION_WINDOW_MS
-    if (!windows.has(bucket)) windows.set(bucket, new Map())
-
-    const cluster = event.cluster || 'unknown'
-    const clusterMap = windows.get(bucket)!
-    if (!clusterMap.has(cluster)) clusterMap.set(cluster, [])
-    clusterMap.get(cluster)!.push(event)
-  }
-
+  // Each window starts at an event, not at a fixed clock boundary, so that two
+  // warnings seconds apart are matched wherever they fall.
   const insights: MultiClusterInsight[] = []
-  for (const [bucket, clusterMap] of windows) {
-    if (clusterMap.size < MIN_CORRELATED_CLUSTERS) continue
+  let start = 0
+  while (start < timedEvents.length) {
+    const windowStart = timedEvents[start].ts
+    let end = start
+    while (end < timedEvents.length && timedEvents[end].ts - windowStart < EVENT_CORRELATION_WINDOW_MS) end++
 
-    const affectedClusters = Array.from(clusterMap.keys())
-    const allEvents = Array.from(clusterMap.values()).flat()
-    const reasons = [...new Set((allEvents || []).map(event => event.reason))].join(', ')
+    const allEvents = timedEvents.slice(start, end).map(({ event }) => event)
+    const affectedClusters = [...new Set(allEvents.map(event => event.cluster || 'unknown'))]
+    if (affectedClusters.length < MIN_CORRELATED_CLUSTERS) {
+      // A later event of this window may still match one just after it.
+      start++
+      continue
+    }
+    start = end
+
+    const reasons = [...new Set(allEvents.map(event => event.reason))].join(', ')
     const totalEvents = allEvents.reduce((sum, event) => sum + (event.count || 1), 0)
+    // Rounded so that the id does not change with every new timestamp. Reported
+    // windows start at least one window length apart, so ids stay unique.
+    const idBucket = Math.floor(windowStart / EVENT_CORRELATION_WINDOW_MS) * EVENT_CORRELATION_WINDOW_MS
 
     insights.push({
-      id: generateId('event-correlation', String(bucket)),
+      id: generateId('event-correlation', String(idBucket)),
       category: 'event-correlation',
       source: 'heuristic',
-      severity: clusterMap.size >= CRITICAL_CLUSTER_THRESHOLD ? 'critical' : 'warning',
-      title: `${clusterMap.size} clusters had simultaneous warnings`,
+      severity: affectedClusters.length >= CRITICAL_CLUSTER_THRESHOLD ? 'critical' : 'warning',
+      title: `${affectedClusters.length} clusters had simultaneous warnings`,
       description: `${totalEvents} warning events across ${affectedClusters.join(', ')} within a 5-minute window. Common reasons: ${reasons}.`,
       affectedClusters,
-      relatedResources: [...new Set((allEvents || []).map(event => String(event.object || '')))].slice(0, 5),
-      detectedAt: new Date(bucket).toISOString(),
+      relatedResources: [...new Set(allEvents.map(event => String(event.object || '')))].slice(0, 5),
+      detectedAt: new Date(windowStart).toISOString(),
     })
   }
 

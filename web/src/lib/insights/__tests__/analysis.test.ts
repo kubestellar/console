@@ -73,6 +73,49 @@ describe('detectEventCorrelations', () => {
     const insights = detectEventCorrelations(events)
     expect(insights[0].severity).toBe('critical')
   })
+
+  describe('time window', () => {
+    const warningAt = (cluster: string, lastSeen: string): ClusterEvent =>
+      ({ type: 'Warning', cluster, reason: 'BackOff', lastSeen, object: `pod/${cluster}`, count: 1 })
+
+    it('matches warnings seconds apart on either side of a five-minute clock mark', () => {
+      const insights = detectEventCorrelations([
+        warningAt('west', '2025-06-01T12:05:01Z'),
+        warningAt('east', '2025-06-01T12:04:59Z'),
+      ])
+      expect(insights).toHaveLength(1)
+      expect(insights[0].affectedClusters).toEqual(['east', 'west'])
+      expect(insights[0].detectedAt).toBe('2025-06-01T12:04:59.000Z')
+    })
+
+    it('matches a later warning when an earlier one of the same cluster is too old', () => {
+      const insights = detectEventCorrelations([
+        warningAt('east', '2025-06-01T12:00:00Z'),
+        warningAt('east', '2025-06-01T12:04:50Z'),
+        warningAt('west', '2025-06-01T12:05:10Z'),
+      ])
+      expect(insights).toHaveLength(1)
+      expect(insights[0].description).toContain('2 warning events')
+    })
+
+    it('does not match warnings five minutes or more apart', () => {
+      expect(detectEventCorrelations([
+        warningAt('east', '2025-06-01T12:04:00Z'),
+        warningAt('west', '2025-06-01T12:09:00Z'),
+      ])).toEqual([])
+    })
+
+    it('reports back-to-back windows once each, with different ids', () => {
+      const insights = detectEventCorrelations([
+        warningAt('east', '2025-06-01T12:04:59Z'),
+        warningAt('west', '2025-06-01T12:05:01Z'),
+        warningAt('east', '2025-06-01T12:09:59Z'),
+        warningAt('west', '2025-06-01T12:10:01Z'),
+      ])
+      expect(insights).toHaveLength(2)
+      expect(new Set(insights.map(insight => insight.id)).size).toBe(2)
+    })
+  })
 })
 
 // ---------------------------------------------------------------------------
