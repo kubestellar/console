@@ -179,12 +179,14 @@ export const ClusterMetrics = memo(function ClusterMetrics() {
     }
   }, [realValues, isDemoMode, isLoading, hasRealData, clusters])
 
+  const isUsingSimulatedHistory = isDemoMode && hasRealData
+
   const effectiveHistory = useMemo(() => {
-    if (isDemoMode && hasRealData) {
+    if (isUsingSimulatedHistory) {
       return buildDemoMetricHistory(clusters)
     }
     return history
-  }, [clusters, hasRealData, history, isDemoMode])
+  }, [clusters, history, isUsingSimulatedHistory])
 
   const rangeMs = TIME_RANGE_MS[timeRange]
   const filteredHistory = effectiveHistory.filter(point => Date.now() - point.timestamp <= rangeMs)
@@ -263,7 +265,17 @@ export const ClusterMetrics = memo(function ClusterMetrics() {
       {/* Header with metric value and selector — @container responsive */}
       <div className="flex flex-wrap @lg:flex-nowrap items-center justify-between gap-y-2 mb-2">
         <div>
-          <h3 className="text-sm font-medium text-foreground">{config.label}</h3>
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-medium text-foreground">{config.label}</h3>
+            {isUsingSimulatedHistory && (
+              <span
+                className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-amber-500/15 text-amber-400 border border-amber-500/30"
+                data-testid="simulated-history-badge"
+              >
+                {t('cards:clusterMetrics.simulatedHistory')}
+              </span>
+            )}
+          </div>
           <p className="text-2xl font-bold text-foreground">
             {selectedMetric === 'memory' ? currentValue.toFixed(1) : Math.round(currentValue)}<span className="text-sm text-muted-foreground">{config.unit}</span>
           </p>

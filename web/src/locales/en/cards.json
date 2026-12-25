@@ -1490,7 +1490,8 @@
     "chartWillAppear": "Chart will appear after collecting more data",
     "min": "Min",
     "avg": "Avg",
-    "max": "Max"
+    "max": "Max",
+    "simulatedHistory": "Simulated history"
   },
   "clusterNetwork": {
     "noNetworkData": "No network data",
