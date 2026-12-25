@@ -530,12 +530,13 @@ describe('trackRolloutProgress', () => {
     expect(results[0].description).toContain('app:v2.0.0')
   })
 
-  it('computes actual readyReplicas progress for pending clusters', () => {
+  it('computes progress from the replicas of clusters on the new image', () => {
     const deps = [
-      makeDep({ cluster: 'c1', image: 'app:v2.0.0' }),
+      makeDep({ cluster: 'c1', image: 'app:v2.0.0', replicas: 4, updatedReplicas: 2, readyReplicas: 2 }),
       makeDep({ cluster: 'c2', image: 'app:v1.0.0', replicas: 4, readyReplicas: 2 }),
     ]
     const results = trackRolloutProgress(deps)
-    expect(results[0].metrics?.['c2_progress']).toBe(50)
+    expect(results[0].metrics?.['c1_progress']).toBe(50)
+    expect(results[0].metrics?.['c2_progress']).toBe(0)
   })
 })
