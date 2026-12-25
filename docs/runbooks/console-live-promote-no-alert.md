@@ -208,13 +208,21 @@ The promote run's deployment diagnostics (`kubectl describe pod` in
 `deployment-diagnostics.log`) give the container's `Image ID` digest and
 `Started`/`Restart Count` if you need the restart history.
 
-The structural fix is deploying by digest: resolve `:main` to its digest
-when the candidate is resolved (the workflow already runs
-`docker buildx imagetools inspect` there) and set `image.tag` to the
-immutable `@sha256:` reference, keeping the mutable-tag skip logic for
-the already-deployed check. That change lives in
-`.github/workflows/console-live-promote.yml`. It is the same unpinned-
-pull hazard this repository removed from `:latest` in `build-deploy.yml`
+The structural fix is **landed** (issue #26485): the `Resolve candidate
+image` step now resolves `:main` to its digest when the candidate is
+resolved (the same `docker buildx imagetools inspect` that ran for the
+availability check, re-read with `--format '{{json .Manifest}}'`; a
+multi-arch index resolves its `linux/amd64` child digest), emits it as
+the step's `digest` output, and both values blocks (`canary_values`,
+`prod_values`) set `image.tag` to the immutable `@sha256:` reference —
+the canary tests the exact bits the live upgrade applies. The
+`Check current live image` skip comparison runs on the pinned reference,
+so an unchanged digest genuinely means "already deployed" and a moved
+`:main` no longer reads as the same image: **the skip is digest-based**,
+and a green daily promote may now end in "already deployed" rather than
+a rollout (the smoke and session-smoke steps still run in that path —
+skip only bypasses the helm upgrade). This is the same unpinned-pull
+hazard this repository removed from `:latest` in `build-deploy.yml`
 (console#25244: "a raw main push is never gated by a release test
 suite, so serving it as :latest gave unpinned pulls an untested build").
 

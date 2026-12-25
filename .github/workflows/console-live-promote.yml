@@ -217,16 +217,38 @@ jobs:
           candidate_image="${IMAGE_REPOSITORY}:${candidate_tag}"
           echo "tag=$candidate_tag" >> "$GITHUB_OUTPUT"
           echo "image=$candidate_image" >> "$GITHUB_OUTPUT"
+          # Deploy-by-digest (issue #26485, the #26482 spec, the #25244
+          # hazard class): resolve the candidate tag to its immutable
+          # digest at promote time so every downstream values block pins
+          # the exact bits it tested and a later pod restart cannot
+          # re-pull a different manifest under the same mutable tag
+          # (the Dec-22 OOM restart served main-d324a2b1, a build no
+          # green promote ever tested, exactly this way). The inspect
+          # also serves the availability retry: a candidate that is not
+          # visible yet retries like before. A multi-arch index resolves
+          # its linux/amd64 child digest so the pin matches the arch the
+          # cluster actually runs; a single-arch manifest's top-level
+          # digest is the pin.
+          candidate_digest=""
           for i in 1 2 3; do
-            if docker buildx imagetools inspect "$candidate_image" >/dev/null; then
-              echo "Resolved candidate image $candidate_image"
-              exit 0
+            if candidate_manifest="$(docker buildx imagetools inspect "$candidate_image" --format '{{json .Manifest}}')"; then
+              candidate_digest="$(printf '%s' "$candidate_manifest" | jq -r '.manifests // [] | map(select(.platform.os == "linux" and .platform.architecture == "amd64")) | .[0].digest // empty')"
+              if [ -z "$candidate_digest" ]; then
+                candidate_digest="$(printf '%s' "$candidate_manifest" | jq -r '.digest // empty')"
+              fi
+              if [ -n "$candidate_digest" ]; then
+                break
+              fi
             fi
             echo "Candidate image not visible yet; retry $i/3"
             sleep 15
           done
-          echo "::error::Candidate image is not available in GHCR: $candidate_image"
-          exit 1
+          if [ -z "$candidate_digest" ]; then
+            echo "::error::Candidate image is not available in GHCR (or its digest could not be resolved): $candidate_image"
+            exit 1
+          fi
+          echo "digest=$candidate_digest" >> "$GITHUB_OUTPUT"
+          echo "Resolved candidate image $candidate_image ($candidate_digest)"
 
       - name: Check current live image
         id: live-state
@@ -241,18 +263,32 @@ jobs:
           case "$candidate_tag" in
             main|latest) mutable_tag=true ;;
           esac
+          # Deploy-by-digest (issue #26485): the comparison runs on the
+          # pinned reference - the digest the resolve step captured, not
+          # the mutable tag string. An unchanged digest genuinely means
+          # "already deployed" (skip=true), while a moved :main no longer
+          # reads as the same image (the Dec-22 restart-drift class). The
+          # mutable_tag case stays for the input-tag path: a candidate
+          # resolved by digest simply never takes that branch.
+          # The chart renders "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          # and the digest-pinned tag carries the leading @, so the deployed
+          # string is repository:@sha256:<digest>. Both sides of the comparison
+          # normalize (colon-before-@ stripped) so the check is form-proof:
+          # normalize_image() maps repo@sha256:x, repo:@sha256:x and
+          # repo:tag@sha256:x all to repo@sha256:x.
+          normalize_image() {
+            printf '%s' "$1" | sed -E 's/:(@sha256:[0-9a-f]{64})$/\1/'
+          }
+          candidate_pinned="${IMAGE_REPOSITORY}@${{ steps.candidate.outputs.digest }}"
           echo "current_image=${current_image:-missing}" >> "$GITHUB_OUTPUT"
           echo "mutable_tag=$mutable_tag" >> "$GITHUB_OUTPUT"
-          if [ "$current_image" = "$candidate_image" ] && [ "$mutable_tag" != "true" ]; then
+          echo "candidate_pinned=$candidate_pinned" >> "$GITHUB_OUTPUT"
+          if [ "$(normalize_image "$current_image")" = "$candidate_pinned" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Live already runs $current_image"
+            echo "Live already runs the pinned digest $candidate_pinned"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
-            if [ "$current_image" = "$candidate_image" ]; then
-              echo "Live image string already matches mutable tag $candidate_image; forcing a rollout to pick up the latest manifest."
-            else
-              echo "Live currently runs ${current_image:-missing}; candidate is $candidate_image"
-            fi
+            echo "Live currently runs ${current_image:-missing}; candidate is $candidate_pinned (resolved from $candidate_image)"
           fi
 
       - name: Capture current live Helm revision
@@ -316,7 +352,14 @@ jobs:
           cat > "$canary_values" <<EOF
           image:
             repository: "$IMAGE_REPOSITORY"
-            tag: "${{ steps.candidate.outputs.tag }}"
+            # Deploy-by-digest (issue #26485): the tag field carries the
+            # immutable @sha256:<digest> the resolve step captured, so the
+            # chart renders repository@sha256:<digest> - the canary tests
+            # the exact bits the live upgrade applies, and a pod restart
+            # cannot re-pull a different manifest under the mutable tag.
+            # The pod annotations below keep the original mutable-tag
+            # resolution for traceability.
+            tag: "${{ steps.candidate.outputs.digest }}"
             pullPolicy: Always
           podAnnotations:
             console-live.kubestellar.io/canary-run-id: "${{ github.run_id }}"
@@ -399,8 +442,8 @@ jobs:
           fi
           kubectl -n "$LIVE_NAMESPACE" rollout status "deployment/$CANARY_DEPLOYMENT" --timeout=3m
           canary_image="$(kubectl -n "$LIVE_NAMESPACE" get deploy "$CANARY_DEPLOYMENT" -o jsonpath='{.spec.template.spec.containers[0].image}')"
-          if [ "$canary_image" != "${{ steps.candidate.outputs.image }}" ]; then
-            echo "::error::Private canary image mismatch. got=$canary_image want=${{ steps.candidate.outputs.image }}"
+          if [ "$(printf '%s' "$canary_image" | sed -E 's/:(@sha256:[0-9a-f]{64})$/\1/')" != "${IMAGE_REPOSITORY}@${{ steps.candidate.outputs.digest }}" ]; then
+            echo "::error::Private canary image mismatch. got=$canary_image want=${IMAGE_REPOSITORY}@${{ steps.candidate.outputs.digest }}"
             exit 1
           fi
 
@@ -454,8 +497,8 @@ jobs:
           export KUBECONFIG="$DEPLOY_KUBECONFIG"
           kubectl -n "$LIVE_NAMESPACE" rollout status "deployment/$CANARY_DEPLOYMENT" --timeout=3m
           canary_image="$(kubectl -n "$LIVE_NAMESPACE" get deploy "$CANARY_DEPLOYMENT" -o jsonpath='{.spec.template.spec.containers[0].image}')"
-          if [ "$canary_image" != "${{ steps.candidate.outputs.image }}" ]; then
-            echo "::error::Private canary image mismatch. got=$canary_image want=${{ steps.candidate.outputs.image }}"
+          if [ "$(printf '%s' "$canary_image" | sed -E 's/:(@sha256:[0-9a-f]{64})$/\1/')" != "${IMAGE_REPOSITORY}@${{ steps.candidate.outputs.digest }}" ]; then
+            echo "::error::Private canary image mismatch. got=$canary_image want=${IMAGE_REPOSITORY}@${{ steps.candidate.outputs.digest }}"
             exit 1
           fi
 
@@ -628,7 +671,14 @@ jobs:
           cat > "$prod_values" <<EOF
           image:
             repository: "$IMAGE_REPOSITORY"
-            tag: "${{ steps.candidate.outputs.tag }}"
+            # Deploy-by-digest (issue #26485): the SAME digest the canary
+            # tested - the live upgrade applies the exact bits the canary
+            # validated, and a pod restart (crash, OOM kill, node recycle,
+            # cluster autoscaler) re-pulls the pinned manifest rather than
+            # whatever the mutable tag points at that moment. The pod
+            # annotations below keep the original mutable-tag resolution
+            # for traceability.
+            tag: "${{ steps.candidate.outputs.digest }}"
             pullPolicy: Always
           deployment:
             strategy:
@@ -771,8 +821,11 @@ jobs:
           export KUBECONFIG="$DEPLOY_KUBECONFIG"
           kubectl -n "$LIVE_NAMESPACE" rollout status "deployment/$LIVE_DEPLOYMENT" --timeout=3m
           live_image="$(kubectl -n "$LIVE_NAMESPACE" get deploy "$LIVE_DEPLOYMENT" -o jsonpath='{.spec.template.spec.containers[0].image}')"
-          if [ "$PROMOTE_PRODUCTION" = "true" ] && [ "$live_image" != "${{ steps.candidate.outputs.image }}" ]; then
-            echo "::error::Live image mismatch. got=$live_image want=${{ steps.candidate.outputs.image }}"
+          # Deploy-by-digest (issue #26485): the deployed image string is
+          # the pinned repository@sha256:<digest> form, so the mismatch
+          # check compares the pinned reference, not the mutable tag.
+          if [ "$PROMOTE_PRODUCTION" = "true" ] && [ "$(printf '%s' "$live_image" | sed -E 's/:(@sha256:[0-9a-f]{64})$/\1/')" != "${IMAGE_REPOSITORY}@${{ steps.candidate.outputs.digest }}" ]; then
+            echo "::error::Live image mismatch. got=$live_image want=${IMAGE_REPOSITORY}@${{ steps.candidate.outputs.digest }}"
             exit 1
           fi
 
@@ -1263,6 +1316,7 @@ jobs:
             echo "promote_production=${PROMOTE_PRODUCTION:-unknown}"
             echo "test_console_url=${TEST_CONSOLE_URL:-unknown}"
             echo "candidate_image=${{ steps.candidate.outputs.image }}"
+            echo "candidate_digest=${{ steps.candidate.outputs.digest }}"
             echo "live_namespace=${LIVE_NAMESPACE:-unknown}"
             echo "live_release=${LIVE_RELEASE:-unknown}"
             echo "canary_release=${CANARY_RELEASE:-unknown}"
