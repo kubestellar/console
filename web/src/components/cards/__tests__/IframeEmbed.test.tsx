@@ -71,7 +71,6 @@ describe('IframeEmbed', () => {
   })
 
   it('does NOT render iframe for javascript: scheme', () => {
-    // eslint-disable-next-line no-script-url
     render(<IframeEmbed config={{ url: 'javascript:alert(1)', title: 'Bad' }} />)
     // The sanitizeIframeUrl function should return '' for non-http(s) schemes
     const iframe = document.querySelector('iframe')
