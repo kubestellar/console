@@ -1,1 +1,0 @@
-- Resource Imbalance Detector no longer reports an imbalance because a cluster's usage and pod requests are missing. Before, such a cluster counted as 0% utilized, which lowered the fleet average and could raise a false warning. It is now left out of the comparison.
