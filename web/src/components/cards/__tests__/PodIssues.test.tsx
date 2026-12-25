@@ -110,8 +110,18 @@ vi.mock('../../../lib/cards/CardComponents', () => ({
       {children}
     </div>
   ),
-  CardPaginationFooter: ({ needsPagination }: { needsPagination: boolean }) =>
-    needsPagination ? <div data-testid="pagination" /> : null,
+  CardPaginationFooter: ({
+    needsPagination,
+    currentPage,
+    totalPages,
+  }: {
+    needsPagination: boolean
+    currentPage: number
+    totalPages: number
+  }) =>
+    needsPagination ? (
+      <div data-testid="pagination" data-page={currentPage} data-total={totalPages} />
+    ) : null,
   CardAIActions: () => <div data-testid="ai-actions" />,
 }))
 
@@ -474,5 +484,31 @@ describe('PodIssues', () => {
       const rows = screen.getAllByTestId('card-list-item')
       expect(rows[0].getAttribute('data-tour')).toBe('drilldown')
       expect(rows[1].getAttribute('data-tour')).toBeFalsy()
+    })
+
+    // Ported from the retired co-located PodIssues.test.tsx (dual-location
+    // migration #26430, batch 3 #26437, review follow-up): the pagination
+    // footer contract. The twin's makeCardDataReturn helper always reported
+    // needsPagination: false and its CardPaginationFooter mock rendered no
+    // test id, so the card's pagination pass-through was unpinned.
+
+    it('renders the pagination footer when needsPagination is true', () => {
+      setupDefaults({ issues: [makePodIssue()] })
+      mockUseCardData.mockReturnValue({
+        ...makeCardDataReturn([makePodIssue()]),
+        needsPagination: true,
+        totalPages: 3,
+        currentPage: 1,
+      })
+      render(<PodIssues />)
+      const pagination = screen.getByTestId('pagination')
+      expect(pagination.getAttribute('data-total')).toBe('3')
+      expect(pagination.getAttribute('data-page')).toBe('1')
+    })
+
+    it('does not render the pagination footer when it is not needed', () => {
+      setupDefaults({ issues: [makePodIssue()] })
+      render(<PodIssues />)
+      expect(screen.queryByTestId('pagination')).not.toBeInTheDocument()
     })
 })
