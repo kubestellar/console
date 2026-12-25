@@ -161,4 +161,40 @@ describe('ClusterMetrics', () => {
     expect(first).toEqual(second)
   })
 
+  it('shows simulated history badge when demo mode has cluster data', () => {
+    mockUseDemoMode.mockReturnValue({ isDemoMode: true, toggleDemoMode: vi.fn(), setDemoMode: vi.fn() })
+    mockUseClusters.mockReturnValue({
+      clusters: [{ name: 'prod-cluster', healthy: true, reachable: true, nodeCount: 3, podCount: 10, cpuCores: 8, memoryGB: 16, cpuRequestsCores: 4, memoryRequestsGB: 8 }],
+      deduplicatedClusters: [{ name: 'prod-cluster', healthy: true, reachable: true, nodeCount: 3, podCount: 10, cpuCores: 8, memoryGB: 16, cpuRequestsCores: 4, memoryRequestsGB: 8 }],
+      isLoading: false, isRefreshing: false, error: false, lastRefresh: Date.now(),
+    })
+
+    const { getByTestId } = render(<ClusterMetrics />)
+    expect(getByTestId('simulated-history-badge').textContent).toBe('cards:clusterMetrics.simulatedHistory')
+  })
+
+  it('hides simulated history badge in live mode with cluster data', () => {
+    mockUseDemoMode.mockReturnValue({ isDemoMode: false, toggleDemoMode: vi.fn(), setDemoMode: vi.fn() })
+    mockUseClusters.mockReturnValue({
+      clusters: [{ name: 'prod-cluster', healthy: true, reachable: true, nodeCount: 3, podCount: 10, cpuCores: 8, memoryGB: 16, cpuRequestsCores: 4, memoryRequestsGB: 8 }],
+      deduplicatedClusters: [{ name: 'prod-cluster', healthy: true, reachable: true, nodeCount: 3, podCount: 10, cpuCores: 8, memoryGB: 16, cpuRequestsCores: 4, memoryRequestsGB: 8 }],
+      isLoading: false, isRefreshing: false, error: false, lastRefresh: Date.now(),
+    })
+
+    const { queryByTestId } = render(<ClusterMetrics />)
+    expect(queryByTestId('simulated-history-badge')).toBeNull()
+  })
+
+  it('hides simulated history badge in demo mode without cluster data', () => {
+    mockUseDemoMode.mockReturnValue({ isDemoMode: true, toggleDemoMode: vi.fn(), setDemoMode: vi.fn() })
+    mockUseClusters.mockReturnValue({
+      clusters: [],
+      deduplicatedClusters: [],
+      isLoading: false, isRefreshing: false, error: false, lastRefresh: Date.now(),
+    })
+
+    const { queryByTestId } = render(<ClusterMetrics />)
+    expect(queryByTestId('simulated-history-badge')).toBeNull()
+  })
+
 })
