@@ -7,7 +7,7 @@ import { useGlobalFilters } from '../../../hooks/useGlobalFilters'
 import { InsightSourceBadge } from './InsightSourceBadge'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { CardControlsRow } from '../../../lib/cards/CardComponents'
-import { useInsightSort, INSIGHT_SORT_OPTIONS, type InsightSortField } from './insightSortUtils'
+import { filterInsightsByCluster, useInsightSort, INSIGHT_SORT_OPTIONS, type InsightSortField } from './insightSortUtils'
 import { InsightDetailModal } from './InsightDetailModal'
 import type { MultiClusterInsight } from '../../../types/insights'
 
@@ -29,10 +29,10 @@ const MEDIUM_DRIFT_THRESHOLD = 0.3
 export function ConfigDriftHeatmap() {
   const { t } = useTranslation('cards')
   const { insightsByCategory, isLoading, isRefreshing, isDemoData, isFailed, consecutiveFailures } = useMultiClusterInsights()
-  const { selectedClusters } = useGlobalFilters()
+  const { selectedClusters, isAllClustersSelected } = useGlobalFilters()
   const [selectedInsight, setSelectedInsight] = useState<MultiClusterInsight | null>(null)
 
-  const driftInsightsRaw = insightsByCategory['config-drift'] || []
+  const driftInsightsRaw = filterInsightsByCluster(insightsByCategory['config-drift'], selectedClusters, isAllClustersSelected)
   const {
     sorted: driftInsights,
     sortBy, setSortBy, sortDirection, setSortDirection, limit, setLimit } = useInsightSort(driftInsightsRaw)

@@ -1,0 +1,1 @@
+- Insights cards for event correlation, cluster deltas, config drift and resource imbalance follow the global cluster filter. Before, they also listed results that affect none of the selected clusters.

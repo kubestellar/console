@@ -3,10 +3,11 @@ import { GitCompare, ChevronRight } from 'lucide-react'
 import { LazyEChart } from '../../charts/LazyEChart'
 import { useMultiClusterInsights } from '../../../hooks/useMultiClusterInsights'
 import { useCardLoadingState } from '../CardDataContext'
+import { useGlobalFilters } from '../../../hooks/useGlobalFilters'
 import { InsightSourceBadge } from './InsightSourceBadge'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { CardControlsRow } from '../../../lib/cards/CardComponents'
-import { useInsightSort, INSIGHT_SORT_OPTIONS, type InsightSortField } from './insightSortUtils'
+import { filterInsightsByCluster, useInsightSort, INSIGHT_SORT_OPTIONS, type InsightSortField } from './insightSortUtils'
 import { CHART_GRID_STROKE, CHART_TOOLTIP_CONTENT_STYLE, CHART_TOOLTIP_FONT_SIZE_COMPACT, CHART_TICK_COLOR, CHART_HEIGHT_SM, CHART_TOOLTIP_TEXT_COLOR, CHART_AXIS_FONT_SIZE_SM } from '../../../lib/constants/ui'
 import { InsightDetailModal } from './InsightDetailModal'
 import type { MultiClusterInsight } from '../../../types/insights'
@@ -24,8 +25,9 @@ const SIGNIFICANCE_COLORS: Record<string, string> = {
 
 export function ClusterDeltaDetector() {
   const { insightsByCategory, isLoading, isRefreshing, isDemoData, isFailed, consecutiveFailures } = useMultiClusterInsights()
+  const { selectedClusters, isAllClustersSelected } = useGlobalFilters()
 
-  const deltaInsightsRaw = insightsByCategory['cluster-delta'] || []
+  const deltaInsightsRaw = filterInsightsByCluster(insightsByCategory['cluster-delta'], selectedClusters, isAllClustersSelected)
   const {
     sorted: deltaInsights,
     sortBy, setSortBy, sortDirection, setSortDirection, limit, setLimit } = useInsightSort(deltaInsightsRaw)

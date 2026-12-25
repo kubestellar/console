@@ -30,6 +30,21 @@ const insightComparators: Record<InsightSortField, (a: MultiClusterInsight, b: M
   title: (a, b) => a.title.localeCompare(b.title) }
 
 /**
+ * Keep the insights that affect at least one of the selected clusters, or all
+ * of them when no cluster filter is set.
+ */
+export function filterInsightsByCluster(
+  insights: MultiClusterInsight[],
+  selectedClusters: string[],
+  isAllClustersSelected: boolean,
+): MultiClusterInsight[] {
+  if (isAllClustersSelected || selectedClusters.length === 0) return insights || []
+  return (insights || []).filter(insight =>
+    (insight.affectedClusters || []).some(cluster => selectedClusters.includes(cluster)),
+  )
+}
+
+/**
  * Hook that provides sort/limit state and sorted+limited insights array.
  * Used by all Insights dashboard cards for unified controls.
  */
