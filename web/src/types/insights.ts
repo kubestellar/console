@@ -43,6 +43,8 @@ export interface MultiClusterInsight {
   chain?: CascadeLink[]
   /** For delta insights: list of differences between clusters */
   deltas?: ClusterDelta[]
+  /** For config drift insights: the cluster pairs whose configuration differs */
+  driftPairs?: Array<[string, string]>
   /** For imbalance insights: metric name → per-cluster value */
   metrics?: Record<string, number>
 }
