@@ -1,0 +1,1 @@
+- Split the oversized `usePersistedSettings.test.ts` (821 lines) into `usePersistedSettings.test.ts` and `usePersistedSettings.sync.test.ts` so both stay under 500 lines (#26492).
