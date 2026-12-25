@@ -119,7 +119,7 @@ The overview card (`web/src/components/cards/KagentStatusCard.tsx`) and the flee
 
 Data flows `kc-agent` -> `/kagent-crds/*` handlers (`pkg/agent/kagent/kagent_crd_handlers.go`) -> dynamic-client CRD lists -> hooks (`web/src/hooks/mcp/kagent_crds.ts`) -> card components. Card labels use the console's i18n machinery (`useTranslation('cards')`); the `kagent*` translation keys currently exist in `web/src/locales/en/` only, so the card chrome falls back to English in the other eight languages until translations land.
 
-**To extend the suite**: add a card component in `web/src/components/cards/kagent/`, export it from the barrel, and register it in `web/src/components/cards/cardRegistry.ai.ts` (the `kagent_*` entries) and `web/src/config/cards/cardProjectTags.ts` (`kubestellar`, `kagent`). Follow the [console-marketplace contributing guide](https://github.com/kubestellar/console-marketplace) for shared presets.
+**To extend the suite**: add a card component in `web/src/components/cards/kagent/`, export it from the barrel, and register it in `web/src/components/cards/cardRegistry.aiml.ts` (the `kagent_*` entries) and `web/src/config/cards/cardProjectTags.ts` (`kubestellar`, `kagent`). Follow the [console-marketplace contributing guide](https://github.com/kubestellar/console-marketplace) for shared presets.
 
 ---
 

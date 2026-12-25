@@ -4,7 +4,7 @@
 Displays a searchable, sortable inventory of GPU-equipped Kubernetes nodes across clusters, summarizing total, in-use, and available GPUs and letting users filter by cluster or node taint and drill into individual GPU nodes.
 
 - **Source:** `web/src/components/cards/GPUInventory.tsx`
-- **Card types:** `gpu_inventory` (alias `gpu_list`) in `web/src/components/cards/cardRegistry.core.ts` and `web/src/components/cards/cardRegistry.cluster.ts`
+- **Card types:** `gpu_inventory` (alias `gpu_list`) in `web/src/components/cards/cardRegistry.core.ts`
 - **Metadata & defaults:** `cardTitles.ts` (`"GPU Inventory"`), `cardDescriptions.ts`, `cardIcons.ts` (`Cpu`, `text-green-400`), `web/src/config/cards/gpu-inventory.ts` (`defaultWidth: 6`, `defaultHeight: 3`), and `web/src/config/dashboards/gpu.ts` (`gpu-inventory-1`)
 - **Tests:** `web/src/components/cards/__tests__/GPUInventory.test.tsx` and `web/src/components/cards/__tests__/GPUTaintFilter.test.tsx`
 
@@ -38,5 +38,5 @@ Displays a searchable, sortable inventory of GPU-equipped Kubernetes nodes acros
 - **Localization:** Uses `useTranslation('cards')` with keys under `gpuInventory` in `web/src/locales/en/cards.json`.
 
 ## Notes (Optional)
-- `gpu_list` in `cardRegistry.core.ts` and `cardRegistry.cluster.ts` maps to the same `GPUInventory` component for backward compatibility.
+- `gpu_list` in `cardRegistry.core.ts` maps to the same `GPUInventory` component for backward compatibility.
 - The companion declarative card config in `web/src/config/cards/gpu-inventory.ts` defines metadata and column schema for unified card tooling while `GPUInventory.tsx` provides the interactive card implementation.
