@@ -1,0 +1,1 @@
+- Insights cards keep the most serious results when there are more than ten in a category, and the most recent of equally serious event and cascade results. Before, they kept the first ten found, so a failed rollout or a critical infrastructure issue could be missing.
