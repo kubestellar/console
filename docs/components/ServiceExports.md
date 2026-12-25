@@ -48,7 +48,7 @@ The card renders through the bespoke [ServiceExports.tsx](../../web/src/componen
 | Sort | **status, asc** | `name` / `status` / `cluster` comparators (`EXPORT_SORT_COMPARATORS`, line 54); the status comparator orders **worst-first** (`statusOrder = { Failed: 0, Pending: 1, Ready: 2 }`, line 50) - unlike the suite siblings that default to name. |
 | Page size | `5` | `useCardData`'s `defaultLimit: 5` (line 111) - **not** the config's `content.pageSize: 10`. The same config-vs-render divergence as Gateway Status: the config says ten rows per page, the component renders five by default and lets the card-controls menu change it. |
 
-**Stats-tile divergence**: the three-tile `StatGrid` (line 218) shows total / `Ready` / `Pending`, but `readyCount` / `pendingCount` are computed from `allExports` - the **unfiltered** array (lines 113-114) - while the total tile shows `totalItems` from `useCardData`, which **is** filtered. Search or cluster-filter the list and the Exports tile shrinks while the Ready/Pending tiles do not. The Gateway card's stats grid reads one array consistently; this card's does not.
+**Stats tiles**: the three-tile `StatGrid` (line 218) shows total / `Ready` / `Pending`, all computed from `allExports` - the **unfiltered** array (lines 113-114, 221) - like the Gateway card's stats grid. Searching or cluster-filtering the list does not change the tiles; the count in the card header shows `totalItems` from `useCardData`, which **is** filtered.
 
 **`CardAIActions` renders only for `Pending` / `Failed` rows** (line 278), passing the export as a `ServiceExport`-kind resource with a status-shaped issue; healthy rows carry no AI affordance.
 
@@ -85,7 +85,7 @@ The same both-directions-honest shape as Gateway Status:
 1. **Bespoke renderer, config unenforced** - the registry maps `service_exports` straight to the bespoke component (misc line 205); the config's `content` block (pageSize 10, four columns) describes a renderer that does not exist on this path. Cite misc, not the superseded cluster registry split (its line 85 also maps the type).
 2. **Two same-named hooks** - `useServiceExports` exists in both [useServiceExports.ts](../../web/src/hooks/useServiceExports.ts) (rendering, `/api/service-exports`) and [useMCS.ts](../../web/src/hooks/useMCS.ts) (registry, `/api/mcs/exports`); the unified table registers the second, the card renders from the first.
 3. **`pageSize: 10` vs `defaultLimit: 5`** - the config says ten rows, `useCardData` defaults to five (line 111); the card-controls menu changes the real value.
-4. **Stats tiles read different arrays** - total from the filtered `totalItems`, Ready/Pending from the unfiltered `allExports` (lines 113-114, 218-235).
+4. **Stats tiles ignore the filters** - all three count `allExports` (lines 113-114, 218-235); only the header count follows the search and the cluster filter.
 5. **Sort defaults to status, worst-first** - `statusOrder = { Failed: 0, Pending: 1, Ready: 2 }` (line 50); the suite siblings default to name.
 6. **Dead `emptyState`** - the config's `emptyState` block is never read; `<NoMatchingItems />` renders only for a filter that emptied a non-empty array (line 243), so a legitimately empty live result renders an empty list area.
 7. **`CardAIActions` is conditional** - only `Pending` / `Failed` rows (line 278) carry the AI affordance.
