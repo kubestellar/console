@@ -333,6 +333,36 @@ describe('createSortComparators', () => {
     expect(sorted.map(i => i.name)).toEqual(['b', 'c', 'a'])
   })
 
+  // Ported from the retired co-located OPAPolicies.utils.test.ts (dual-location
+  // migration #26430, batch 3 #26437, review follow-up): the violations
+  // comparator's equal-count and unknown-cluster edges, which this twin's
+  // sort-based assertions could not distinguish from a broken comparator that
+  // never returns 0 (sort stability would mask it).
+
+  it('violations comparator returns 0 for equal counts', () => {
+    const statuses: Record<string, GatekeeperStatus> = {
+      a: { cluster: 'a', installed: true, loading: false, violationCount: 5 },
+      b: { cluster: 'b', installed: true, loading: false, violationCount: 5 },
+    }
+    const cmp = createSortComparators(statuses).violations
+    expect(cmp(item('a'), item('b'))).toBe(0)
+    expect(cmp(item('b'), item('a'))).toBe(0)
+  })
+
+  it('violations comparator treats an unknown cluster as 0', () => {
+    const cmp = createSortComparators({}).violations
+    // Both clusters unknown: equal-footing comparison returns 0.
+    expect(cmp(item('unknown-x'), item('unknown-y'))).toBe(0)
+    // An unknown cluster sorts as 0, so a known cluster with 1 violation
+    // sorts after it.
+    const statuses: Record<string, GatekeeperStatus> = {
+      known: { cluster: 'known', installed: true, loading: false, violationCount: 1 },
+    }
+    const cmpKnown = createSortComparators(statuses).violations
+    expect(cmpKnown(item('known'), item('unknown-z'))).toBeGreaterThan(0)
+    expect(cmpKnown(item('unknown-z'), item('known'))).toBeLessThan(0)
+  })
+
   it('sorts by policy count and treats missing statuses as 0', () => {
     const statuses: Record<string, GatekeeperStatus> = {
       a: { cluster: 'a', installed: true, loading: false, policyCount: 4 },

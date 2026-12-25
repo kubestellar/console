@@ -253,3 +253,46 @@ describe('EnterpriseComplianceCards', () => {
     });
   });
 });
+
+
+// Ported from the retired co-located EnterpriseComplianceCards.test.tsx
+// (dual-location migration #26430, batch 3 #26437): the flat copy's barrel
+// completeness check over the module's 25 named exports, which this suite's
+// per-card rendering describes do not cover.
+import * as EnterpriseComplianceCardsModule from '../EnterpriseComplianceCards'
+
+describe('EnterpriseComplianceCards module exports', () => {
+  const EXPECTED_EXPORTS = [
+    'ScoreRing',
+    'HIPAACard',
+    'GxPCard',
+    'BAACard',
+    'ComplianceFrameworksCard',
+    'DataResidencyCard',
+    'ChangeControlCard',
+    'SegregationOfDutiesCard',
+    'ComplianceReportsCard',
+    'NISTCard',
+    'STIGCard',
+    'AirGapCard',
+    'SIEMIntegrationCard',
+    'IncidentResponseCard',
+    'ThreatIntelCard',
+    'FedRAMPCard',
+    'OIDCFederationCard',
+    'RBACAuditCard',
+    'SessionManagementCard',
+    'SBOMManagerCard',
+    'SigstoreVerifyCard',
+    'SLSAProvenanceCard',
+    'RiskMatrixCard',
+    'RiskRegisterCard',
+    'RiskAppetiteCard',
+  ] as const
+
+  it.each(EXPECTED_EXPORTS)('exports %s as a function component', (name) => {
+    const value = (EnterpriseComplianceCardsModule as Record<string, unknown>)[name]
+    expect(value).toBeDefined()
+    expect(typeof value).toBe('function')
+  })
+})

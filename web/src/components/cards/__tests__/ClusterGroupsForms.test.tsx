@@ -5,10 +5,11 @@ import React from 'react'
  * Run from web/:  npm run test:cluster-groups-forms
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
+import { ToastProvider } from '../../ui/Toast'
 import type { ClusterFilter, ClusterGroup } from '../../../hooks/useClusterGroups'
 import {
   AIAssistant,
@@ -215,6 +216,54 @@ describe('ClusterGroupsForms', () => {
       expect(getLabelSelectorInput()).toBeInTheDocument()
     })
   })
+
+
+    // Ported from the retired co-located ClusterGroupsForms.test.tsx
+    // (dual-location migration #26430, batch 3 #26437): the in-flight
+    // save guards and the failed-save retry path, which this suite did
+    // not cover.
+
+    it('keeps creation pending until the save completes', async () => {
+      const user = userEvent.setup()
+      const { promise, resolve: finish } = Promise.withResolvers<void>()
+      const onSave = vi.fn(() => promise)
+      renderWithRouter(
+        <CreateGroupForm
+          availableClusters={AVAILABLE_CLUSTERS}
+          clusterHealthMap={buildHealthMap()}
+          onSave={onSave}
+          onCancel={vi.fn()}
+        />,
+      )
+      await user.type(getNameInput(), 'new group')
+      await user.click(screen.getByRole('button', { name: 'cluster-a' }))
+      await user.click(getCreateSaveButton())
+      expect(screen.getByRole('button', { name: 'common:common.saving' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'common:common.cancel' })).toBeDisabled()
+      await act(async () => finish())
+      expect(getCreateSaveButton()).toBeEnabled()
+    })
+
+    it('allows retry and reports an unsuccessful save', async () => {
+      const user = userEvent.setup()
+      const onSave = vi.fn().mockRejectedValue(new Error('save failed'))
+      render(
+        <ToastProvider>
+          <CreateGroupForm
+            availableClusters={AVAILABLE_CLUSTERS}
+            clusterHealthMap={buildHealthMap()}
+            onSave={onSave}
+            onCancel={vi.fn()}
+          />
+        </ToastProvider>,
+      )
+      await user.type(getNameInput(), 'new group')
+      await user.click(screen.getByRole('button', { name: 'cluster-a' }))
+      await user.click(getCreateSaveButton())
+      expect(await screen.findByText('cards:clusterGroups.createFailed')).toBeInTheDocument()
+      expect(getCreateSaveButton()).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'common:common.cancel' })).toBeEnabled()
+    })
 
   describe('QueryBuilder', () => {
     it('fires onLabelSelectorChange when label selector input changes', async () => {
