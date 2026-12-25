@@ -588,9 +588,9 @@ describe('trackRolloutProgress — regression', () => {
     expect(metrics['cluster-1_status']).toBe(2) // ROLLOUT_STATUS_COMPLETE
 
     // cluster-2 has v1.0 (not newest, not failed) => pending
-    // Progress is based on readyReplicas/replicas ratio (3/3 = 100)
-    expect(metrics['cluster-2_progress']).toBe(100)
-    expect(metrics['cluster-2_status']).toBe(1) // ROLLOUT_STATUS_IN_PROGRESS
+    // Its 3/3 ready replicas run the old image, so progress is 0
+    expect(metrics['cluster-2_progress']).toBe(0)
+    expect(metrics['cluster-2_status']).toBe(0) // ROLLOUT_STATUS_PENDING
 
     // cluster-3 has status=failed => progress=0, status=3
     expect(metrics['cluster-3_progress']).toBe(0)

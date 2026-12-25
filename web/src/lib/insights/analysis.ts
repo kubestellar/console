@@ -22,6 +22,7 @@ import {
   ROLLOUT_STATUS_COMPLETE,
   ROLLOUT_STATUS_FAILED,
   ROLLOUT_STATUS_IN_PROGRESS,
+  ROLLOUT_STATUS_PENDING,
   SEVERITY_RANK,
 } from './constants'
 import { generateId, isCausallyRelated, now, parseTimestamp, pct } from './helpers'
@@ -415,6 +416,16 @@ export function detectRestartCorrelation(podIssues: PodIssue[]): MultiClusterIns
   return limitInsights(insights)
 }
 
+/**
+ * Share of replicas that run the new image and are ready. During a rolling
+ * update readyReplicas also counts old pods, so updatedReplicas limits it.
+ */
+function rolloutProgress(deployment: Deployment): number {
+  if (deployment.replicas <= 0) return FULL_PROGRESS
+  const rolledOut = Math.min(deployment.updatedReplicas ?? deployment.readyReplicas, deployment.readyReplicas, deployment.replicas)
+  return Math.floor((rolledOut / deployment.replicas) * FULL_PROGRESS)
+}
+
 export function trackRolloutProgress(deployments: Deployment[]): MultiClusterInsight[] {
   if ((deployments || []).length === 0) return []
 
@@ -478,11 +489,13 @@ export function trackRolloutProgress(deployments: Deployment[]): MultiClusterIns
         metrics[`${dep.cluster}_progress`] = 0
         metrics[`${dep.cluster}_status`] = ROLLOUT_STATUS_FAILED
       } else if (dep.image === newestImage) {
-        metrics[`${dep.cluster}_progress`] = FULL_PROGRESS
-        metrics[`${dep.cluster}_status`] = ROLLOUT_STATUS_COMPLETE
+        const progress = rolloutProgress(dep)
+        metrics[`${dep.cluster}_progress`] = progress
+        metrics[`${dep.cluster}_status`] = progress >= FULL_PROGRESS ? ROLLOUT_STATUS_COMPLETE : ROLLOUT_STATUS_IN_PROGRESS
       } else {
-        metrics[`${dep.cluster}_progress`] = dep.replicas > 0 ? Math.round((dep.readyReplicas / dep.replicas) * FULL_PROGRESS) : 0
-        metrics[`${dep.cluster}_status`] = ROLLOUT_STATUS_IN_PROGRESS
+        // Its ready replicas still run the old image, so nothing is rolled out yet.
+        metrics[`${dep.cluster}_progress`] = 0
+        metrics[`${dep.cluster}_status`] = ROLLOUT_STATUS_PENDING
       }
     }
 

@@ -15,7 +15,7 @@ import {
   groupInsightsByCategory,
   trackRolloutProgress,
 } from './analysis'
-import { ROLLOUT_STATUS_COMPLETE, ROLLOUT_STATUS_IN_PROGRESS } from './constants'
+import { ROLLOUT_STATUS_COMPLETE, ROLLOUT_STATUS_IN_PROGRESS, ROLLOUT_STATUS_PENDING } from './constants'
 
 const FIXED_NOW = new Date('2025-01-01T00:00:00.000Z')
 
@@ -302,8 +302,8 @@ describe('insights analysis helpers', () => {
         total: 3,
         'cluster-a_progress': 100,
         'cluster-a_status': 2,
-        'cluster-b_progress': 25,
-        'cluster-b_status': 1,
+        'cluster-b_progress': 0,
+        'cluster-b_status': 0,
         'cluster-c_progress': 0,
         'cluster-c_status': 3,
       },
@@ -321,7 +321,7 @@ describe('insights analysis helpers', () => {
 
     expect(insight.description).toContain(`1/2 clusters on ${newImage}.`)
     expect(insight.metrics?.['cluster-new_status']).toBe(ROLLOUT_STATUS_COMPLETE)
-    expect(insight.metrics?.['cluster-old_status']).toBe(ROLLOUT_STATUS_IN_PROGRESS)
+    expect(insight.metrics?.['cluster-old_status']).toBe(ROLLOUT_STATUS_PENDING)
   })
 
   it('does not read a version from a digest', () => {
@@ -330,6 +330,39 @@ describe('insights analysis helpers', () => {
       makeDeployment({ cluster: 'cluster-new', image: 'ghcr.io/example/api:v1.10.0' }),
     ])
 
+    expect(insight.metrics?.['cluster-new_status']).toBe(ROLLOUT_STATUS_COMPLETE)
+  })
+
+  it('shows a healthy cluster on the old image as pending at 0%', () => {
+    const [insight] = trackRolloutProgress([
+      makeDeployment({ cluster: 'cluster-old', image: 'api:v1.0.0', replicas: 3, readyReplicas: 3 }),
+      makeDeployment({ cluster: 'cluster-new', image: 'api:v2.0.0' }),
+    ])
+
+    expect(insight.metrics?.['cluster-old_progress']).toBe(0)
+    expect(insight.metrics?.['cluster-old_status']).toBe(ROLLOUT_STATUS_PENDING)
+  })
+
+  it.each([
+    { state: 'old pods still serve', replicas: 4, updatedReplicas: 1, readyReplicas: 4, progress: 25 },
+    { state: 'new pods are not ready yet', replicas: 4, updatedReplicas: 4, readyReplicas: 2, progress: 50 },
+  ])('shows a cluster on the new image as in progress while $state', ({ replicas, updatedReplicas, readyReplicas, progress }) => {
+    const [insight] = trackRolloutProgress([
+      makeDeployment({ cluster: 'cluster-old', image: 'api:v1.0.0' }),
+      makeDeployment({ cluster: 'cluster-new', image: 'api:v2.0.0', replicas, updatedReplicas, readyReplicas }),
+    ])
+
+    expect(insight.metrics?.['cluster-new_progress']).toBe(progress)
+    expect(insight.metrics?.['cluster-new_status']).toBe(ROLLOUT_STATUS_IN_PROGRESS)
+  })
+
+  it('shows a cluster scaled to zero on the new image as complete', () => {
+    const [insight] = trackRolloutProgress([
+      makeDeployment({ cluster: 'cluster-old', image: 'api:v1.0.0' }),
+      makeDeployment({ cluster: 'cluster-new', image: 'api:v2.0.0', replicas: 0, updatedReplicas: 0, readyReplicas: 0 }),
+    ])
+
+    expect(insight.metrics?.['cluster-new_progress']).toBe(100)
     expect(insight.metrics?.['cluster-new_status']).toBe(ROLLOUT_STATUS_COMPLETE)
   })
 
