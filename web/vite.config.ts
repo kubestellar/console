@@ -216,7 +216,11 @@ export default defineConfig(({ mode }) => ({
             // Split the CodeMirror editor wrapper out of the drasi catch-all to reduce the 548KB chunk
             // DrasiQueryEditor carries the cypher StreamLanguage + one-dark theme so they stay out of
             // cards-drasi-config (381KB -> under 300KB, issue #25883).
-            ['cards-drasi-editor', ['/src/components/cards/drasi/CodeMirrorEditor.tsx', '/src/components/cards/drasi/LazyCodeMirror.tsx', '/src/components/cards/drasi/DrasiQueryEditor.tsx']],
+            // Keep the React.lazy target (CodeMirrorEditor.tsx) separate from LazyCodeMirror.tsx
+            // and DrasiQueryEditor.tsx so dynamic splitting works and cards-drasi-editor (396KB)
+            // stays under 300KB (issue #26491).
+            ['cards-drasi-codemirror', ['/src/components/cards/drasi/CodeMirrorEditor.tsx']],
+            ['cards-drasi-editor', ['/src/components/cards/drasi/LazyCodeMirror.tsx', '/src/components/cards/drasi/DrasiQueryEditor.tsx']],
             // Split render-helper and data/type modules out of the drasi catch-all to reduce the 460KB chunk
             ['cards-drasi-render', ['/src/components/cards/drasi/DrasiNodeCard.tsx', '/src/components/cards/drasi/DrasiFlowLine.tsx', '/src/components/cards/drasi/DrasiResultsTable.tsx', '/src/components/cards/drasi/DrasiStreamSamples.tsx', '/src/components/cards/drasi/DrasiReactiveGraph.geometry.ts', '/src/components/cards/drasi/DrasiReactiveGraph.state.ts']],
             ['cards-drasi-data', ['/src/components/cards/drasi/DrasiDemoData.ts', '/src/components/cards/drasi/DrasiTypes.ts', '/src/components/cards/drasi/DrasiConstants.ts', '/src/components/cards/drasi/DrasiFlowUtils.ts', '/src/components/cards/drasi/DrasiReactiveGraph.utils.ts', '/src/components/cards/drasi/DrasiReactiveGraph.constants.ts']],
