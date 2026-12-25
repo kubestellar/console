@@ -836,4 +836,41 @@ else
     "docs/runbooks/console-live-promote-no-alert.md must keep the section teaching what to do with a tracker the pre-fix classifier already reopened with a misfiled 503 recurrence (the #20594 shape): verify the class no longer routes there by replaying the log shape, check the surrounding slots, then close-as-resolved or retitle - closing does not disarm the recurrence path, see #26343 and #26345"
 fi
 
+# --- 18. What production is actually serving during a dark channel -------------------------
+#
+# The streak section's recovery story ("close it once the channel has
+# advanced") and every "promote-availability, not an availability
+# outage" framing rest on the assumption that production is frozen on
+# the last green promote's image. That assumption is false while the
+# promote deploys a mutable tag with pullPolicy Always: a pod restart
+# re-pulls whatever :main points at, and during the Dec 18-24 outage a
+# Dec-22 crash (exit 137) advanced the live environment to a build no
+# green promote ever tested (main-d324a2b1, vs the last green promote's
+# main-c40f6812). The runbook must keep the section that says so and
+# gives the version-check command, or the next dark channel reads as
+# quiet while production drifts.
+if grep -q "What production is actually serving during a dark channel" "$RUNBOOK" \
+  && grep -q "console-live.kubestellar.io/api/version" "$RUNBOOK" \
+  && grep -q "no green gate and no record" "$RUNBOOK"; then
+  pass "runbook teaches the mutable-tag serving drift and its version check"
+else
+  fail "runbook teaches the mutable-tag serving drift and its version check" \
+    "docs/runbooks/console-live-promote-no-alert.md must keep the section explaining that a dark channel does not freeze the serving image (the mutable :main tag plus pullPolicy Always advances production on any pod restart), with the /api/version check and the last green run's evidence artifact as the comparison pair - see the SLO 7 known-red correction"
+fi
+if grep -q "image.tag: main" "$RUNBOOK" \
+  && grep -q "main-c40f6812" "$RUNBOOK" \
+  && grep -q "main-d324a2b1" "$RUNBOOK" \
+  && grep -q "50052130038" "$RUNBOOK"; then
+  pass "runbook records the verified serving-drift incident pair (last green vs actually served)"
+else
+  fail "runbook records the verified serving-drift incident pair (last green vs actually served)" \
+    "the serving-drift section must name the verified incident facts (run 50052130038 / main-c40f6812 as the last green promote, main-d324a2b1 as the untested build that reached production) so the next occurrence can be compared against a recorded one instead of re-derived from scratch"
+fi
+if grep -q 'keeps serving the last green promote' "$RUNBOOK" 2>/dev/null; then
+  fail "runbook does not carry the frozen-serving claim the drift disproved" \
+    "docs/runbooks/console-live-promote-no-alert.md must not claim production 'keeps serving the last green promote' during a dark channel - the mutable-tag re-pull disproved exactly that; the correct framing is the section on what production is actually serving"
+else
+  pass "runbook does not carry the frozen-serving claim the drift disproved"
+fi
+
 summary

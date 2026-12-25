@@ -156,12 +156,67 @@ scheduled runs" with the run list, instead of a per-run comment. Manual
 retrying a promote by hand mid-streak neither resets the streak nor
 manufactures one, because a hand retry says nothing about the scheduled
 channel. The check's contract is pinned by
-`scripts/__tests__/promote-failure-streak.test.sh` (23 arms: streak
+`scripts/__tests__/promote-failure-streak.test.sh` (27 arms: streak
 counting, manual-run exclusion, the inclusive boundary, the no-false
-all-clear exit rules and the output's markdown shape). Recovery: when a
+all-clear exit rules, the output's markdown shape, and the SLO 7
+known-red record's currency). Recovery: when a
 scheduled promote succeeds again, the trailing streak drops to zero and
 the streak issue goes quiet on its own - close it once the channel has
 advanced, citing the green run.
+
+### What production is actually serving during a dark channel
+
+A dark channel does NOT mean production is frozen on the last green
+promote's image. The promote deploys by mutable tag — `prod_values` sets
+`image.tag: main` with `pullPolicy: Always` — so the deployed image
+*string* stays `ghcr.io/kubestellar/console:main` across every refused
+upgrade while the digest under `:main` moves on every push to main. Any
+pod restart (crash, OOM kill under the 1Gi limit, node recycle,
+cluster autoscaler) re-pulls whatever `:main` points at *at that
+moment*, with no green gate and no record: production advances to an
+untested build inside the outage the streak describes as quiet.
+
+This has already happened (verified 2026-12-25): the serving pod started
+2026-12-19 12:24 UTC (rolled out by the Dec-19 upgrade attempt before the
+ClusterRole patch was refused; helm rolled the release back to revision
+1294, but the rolled-out pod kept running), was killed 2026-12-22 13:22:32
+UTC (exit 137, `/health` returning 200 to 13:22:30), and its restart
+re-pulled the Dec-22 build. So the live environment served
+`main-d324a2b1` — the 2026-12-22 nightly-results commit, a build no green
+promote ever tested — from 2026-12-22 onward, while the last green
+promote (run 50052130038, 2026-12-17 12:24 UTC) had deployed
+`main-c40f6812`. The pod's template annotations still carried the
+September promote metadata of the rollback target the whole time
+(`promote-at: 2026-09-17`), so the annotations are NOT a serving-version
+signal either.
+
+Check what production actually runs before acting on a streak or a
+"promote-availability" framing:
+
+```bash
+curl -sS https://console-live.kubestellar.io/api/version
+```
+
+returns the serving build (`version: main-<sha>`). Compare it against the
+last green promote's own evidence artifact
+(`console-live-promote-evidence` →
+`_temp/console-live/diagnostics/live-pod-logs.log`, whose first line
+records the version the green run deployed) — the deploy step's
+`Live currently runs ...` log line only names the image *string*, which
+the mutable tag keeps constant and therefore cannot detect this drift.
+The promote run's deployment diagnostics (`kubectl describe pod` in
+`deployment-diagnostics.log`) give the container's `Image ID` digest and
+`Started`/`Restart Count` if you need the restart history.
+
+The structural fix is deploying by digest: resolve `:main` to its digest
+when the candidate is resolved (the workflow already runs
+`docker buildx imagetools inspect` there) and set `image.tag` to the
+immutable `@sha256:` reference, keeping the mutable-tag skip logic for
+the already-deployed check. That change lives in
+`.github/workflows/console-live-promote.yml`. It is the same unpinned-
+pull hazard this repository removed from `:latest` in `build-deploy.yml`
+(console#25244: "a raw main push is never gated by a release test
+suite, so serving it as :latest gave unpinned pulls an untested build").
 
 ## Recurring semantic 429/503 failures (#24736)
 

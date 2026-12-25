@@ -530,5 +530,33 @@ else
   pass "SLO 7 alerting guidance no longer claims the streak is unread"
 fi
 
+# --- 19. The SLO 7 known-red record stays current and names the true serving image ---------
+#
+# The row's current-state paragraph is a dated record: its streak count
+# and its serving-image claim must match the reality the check itself
+# reads. This rot already happened once: the row recorded "5 consecutive
+# scheduled runs (Dec 18-22)" and "Production keeps serving the last
+# green promote (main-d324a2b1, the Dec-22 nightly-results commit)" on
+# 2026-12-22, and both were false by 2026-12-25 (7 failures; the last
+# green promote is the Dec-17 run 50052130038, which deployed
+# main-c40f6812, while the live environment served main-d324a2b1 - a
+# build no green promote ever tested - after a pod restart re-pulled
+# the mutable :main tag). A known-red record that drifts behind the
+# outage it describes is as wrong as a missing row.
+if grep -q '50052130038' "$SLO_DOC" \
+  && grep -q 'main-c40f6812' "$SLO_DOC" \
+  && grep -q 'What production is actually serving\|serving image is NOT pinned' "$SLO_DOC"; then
+  pass "SLO 7 known-red row names the true last green promote and the mutable-tag serving caveat"
+else
+  fail "SLO 7 known-red row names the true last green promote and the mutable-tag serving caveat" \
+    "docs/SLO.md's SLO 7 current state must record the last green promote (run 50052130038, main-c40f6812) and the unpinned-serving caveat, never a claim that production 'keeps serving the last green promote' while the channel is dark - restore the corrected record or update it to the new state in the same change"
+fi
+if grep -q 'keeps serving the last green promote (`main-d324a2b1`' "$SLO_DOC" 2>/dev/null; then
+  fail "SLO 7 serving-image rot removed" \
+    "docs/SLO.md still claims production keeps serving 'the last green promote (main-d324a2b1)' - a Dec-22 image cannot be the output of a promote that last went green Dec-17; the sentence contradicts itself and hides that a pod restart advanced production past the last tested build"
+else
+  pass "SLO 7 serving-image rot removed"
+fi
+
 # ============================================================================
 summary
