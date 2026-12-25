@@ -873,4 +873,41 @@ else
   pass "runbook does not carry the frozen-serving claim the drift disproved"
 fi
 
+# --- 19. Deploy-by-digest: the promote pins the candidate digest (issue #26485) ------
+#
+# The serving-drift section's structural fix: the mutable :main tag with
+# pullPolicy Always advanced production to an untested build during the
+# Dec 18-24 dark channel (a Dec-22 OOM restart re-pulled main-d324a2b1
+# while the last green promote had deployed main-c40f6812). The fix
+# landed in the workflow: the resolve step captures the candidate
+# digest and both values blocks pin it. These pins hold the pinning in
+# place so a regression to a mutable-tag deploy fails this gate.
+if grep -q 'digest=.*>>.*GITHUB_OUTPUT' "$PROMOTE_YML" \
+  && grep -q 'steps.candidate.outputs.digest' "$PROMOTE_YML"; then
+  pass "promote workflow resolves and emits the candidate digest"
+else
+  fail "promote workflow resolves and emits the candidate digest" \
+    "the Resolve candidate image step must capture the digest (docker buildx imagetools inspect --format) and emit it as the digest output; a dropped capture regresses the promote to mutable-tag deploys (issue #26485, the #25244 hazard class)"
+fi
+digest_tag_count="$(grep -c 'tag: "${{ steps.candidate.outputs.digest }}"' "$PROMOTE_YML" || true)"
+if [ "$digest_tag_count" -ge 2 ]; then
+  pass "both values blocks pin the digest (canary and prod)"
+else
+  fail "both values blocks pin the digest (canary and prod)" \
+    "canary_values and prod_values must both set image.tag to the resolved digest output ($digest_tag_count of 2 found); a mutable-tag values block re-opens the unpinned-pull hazard on that half"
+fi
+if grep -q 'candidate_pinned=' "$PROMOTE_YML" \
+  && grep -q 'normalize_image' "$PROMOTE_YML"; then
+  pass "the skip comparison runs on the pinned reference with form normalization"
+else
+  fail "the skip comparison runs on the pinned reference with form normalization" \
+    "the Check current live image step must compare the live image against the pinned digest reference (normalizing the rendered colon form); a string comparison against the mutable tag makes every run read as changed"
+fi
+if grep -q 'skip is digest-based' "$RUNBOOK"; then
+  pass "runbook records the digest-based skip"
+else
+  fail "runbook records the digest-based skip" \
+    "the dark-channel serving section must keep the line saying the skip is digest-based (a green daily promote may end in already-deployed rather than a rollout); without it the skip path reads like a malfunction"
+fi
+
 summary
