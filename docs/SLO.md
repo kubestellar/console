@@ -128,8 +128,8 @@ is set; before it, points are label-derived and unaffected).
 
 **Objective (proposed):** 100% of scheduled runs pass.
 
-**Current state (known-red, recorded 2026-12-18):** this SLO has been at 0%
-since 2026-10-15 — 65 consecutive daily failures through 2026-12-18, last
+**Current state (known-red, recorded 2026-12-25):** this SLO has been at 0%
+since 2026-10-15 — 72 consecutive daily failures through 2026-12-25, last
 success 2026-10-14T06:22:39Z (run 38521844641). The cause is known,
 owner-parked, and **must not be retried from CI**: the
 `KUBESTELLAR_CONSOLE_APP_*` repo secrets point at the `hivecommons-hive`
@@ -165,10 +165,11 @@ but nothing else measures whether the public site is advancing at all.
 streak of 3 or more consecutive days escalated to the owner as a
 release-channel outage.
 
-**Current state (known-red, recorded 2026-12-22):** the promote has failed
-5 consecutive scheduled runs (Dec 18–22: runs 50294768415, 50486883293,
-50624650811, 50800329902, 51057017190), every one at the
-`Pre-flight deployer RBAC escalation check` step: the
+**Current state (known-red, recorded 2026-12-25):** the promote has failed
+7 consecutive scheduled runs (Dec 18–24: runs 50294768415, 50486883293,
+50624650811, 50800329902, 51057017190, 51331873928, 51584668792), every one
+at the `Pre-flight deployer RBAC escalation check` step (the Dec-19 run
+reached the deploy step and was refused there, same cause): the
 `console-live-deployer` ServiceAccount holds the patch verb on the chart's
 ClusterRole but not every rule the chart grants, so the RBAC escalation
 guard refuses the upgrade and the run stops before the deploy. The cause is
@@ -178,12 +179,32 @@ tracker for the grant is
 [#26342](https://github.com/kubestellar/console/issues/26342), which also
 carries the exact `kubectl` commands and took over the carrier role after
 #26336 closed #21087 on its own repo-side deliverable (label preservation
-on recurrence updates). Production keeps serving the last green promote
-(`main-d324a2b1`, the Dec-22 nightly-results commit) throughout, so this is
-promote-availability, not an availability outage; every repo-side detection
-half is landed and behaving (the #26147 per-rule sweep fails fast with the
-missing list, the #26173 classification appends the recurrence to the
-tracker, the #26336 label merge keeps park state stable across failures).
+on recurrence updates). The last green promote is run 50052130038
+(2026-12-17 12:24 UTC, which deployed `main-c40f6812` — its evidence
+artifact's `diagnostics/live-pod-logs.log` records the pod starting with
+that version), so this is promote-availability, not an availability
+outage; every repo-side detection half is landed and behaving (the #26147
+per-rule sweep fails fast with the missing list, the #26173 classification
+appends the recurrence to the tracker, the #26336 label merge keeps park
+state stable across failures).
+
+**The serving image is NOT pinned to the last green promote (recorded
+2026-12-25).** The promote deploys by mutable tag (`image.tag: main`,
+`pullPolicy: Always`), so a pod restart re-pulls whatever `:main` currently
+points at while every helm upgrade is refused. That happened during this
+outage: the serving pod (started 2026-12-19 by the rolled-back Dec-19
+upgrade attempt) was killed 2026-12-22 13:22:32 UTC (exit 137 under the 1Gi
+limit, `/health` green to 13:22:30) and its restart re-pulled the Dec-22
+build, so the live environment has served `main-d324a2b1` — a build no
+green promote ever tested — since 2026-12-22 13:22 UTC. Verify what
+production runs against the last green run before acting on this row:
+`GET https://console-live.kubestellar.io/api/version` returns the serving
+build; the last green promote's own artifact names the tested one. The
+structural fix is deploying by digest (resolve `:main` to its digest at
+promote time and set the immutable reference), the same unpinned-pull
+hazard #25244 removed from `:latest`. See
+[`runbooks/console-live-promote-no-alert.md`](runbooks/console-live-promote-no-alert.md)
+("What production is actually serving during a dark channel").
 
 ## Alerting Guidance
 
