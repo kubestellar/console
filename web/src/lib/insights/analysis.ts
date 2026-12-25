@@ -26,6 +26,25 @@ import {
 } from './constants'
 import { generateId, isCausallyRelated, now, parseTimestamp, pct } from './helpers'
 
+/** Most severe first, then the ones that affect the most clusters. */
+function compareInsights(left: MultiClusterInsight, right: MultiClusterInsight): number {
+  const severityDiff = (SEVERITY_RANK[right.severity] || 0) - (SEVERITY_RANK[left.severity] || 0)
+  if (severityDiff !== 0) return severityDiff
+  return right.affectedClusters.length - left.affectedClusters.length
+}
+
+/** Rank before cutting to the limit, so that the most important insights are kept. */
+function limitInsights(insights: MultiClusterInsight[]): MultiClusterInsight[] {
+  if ((insights || []).length <= MAX_INSIGHTS_PER_CATEGORY) return insights || []
+  return [...(insights || [])].sort(compareInsights).slice(0, MAX_INSIGHTS_PER_CATEGORY)
+}
+
+/** Same as limitInsights, but of equally ranked insights the most recent are kept. */
+function limitInsightsByRecency(insights: MultiClusterInsight[]): MultiClusterInsight[] {
+  if ((insights || []).length <= MAX_INSIGHTS_PER_CATEGORY) return insights || []
+  return limitInsights([...insights].sort((left, right) => parseTimestamp(right.detectedAt) - parseTimestamp(left.detectedAt)))
+}
+
 export function detectEventCorrelations(events: ClusterEvent[]): MultiClusterInsight[] {
   const warnings = (events || []).filter(event => event.type === 'Warning' && event.cluster && event.lastSeen)
   if (warnings.length === 0) return []
@@ -66,7 +85,7 @@ export function detectEventCorrelations(events: ClusterEvent[]): MultiClusterIns
     })
   }
 
-  return insights.slice(0, MAX_INSIGHTS_PER_CATEGORY)
+  return limitInsightsByRecency(insights)
 }
 
 export function detectClusterDeltas(deployments: Deployment[], clusters: ClusterInfo[]): MultiClusterInsight[] {
@@ -202,7 +221,7 @@ export function detectCascadeImpact(events: ClusterEvent[]): MultiClusterInsight
     })
   }
 
-  return insights.slice(0, MAX_INSIGHTS_PER_CATEGORY)
+  return limitInsightsByRecency(insights)
 }
 
 export function detectConfigDrift(deployments: Deployment[]): MultiClusterInsight[] {
@@ -241,7 +260,7 @@ export function detectConfigDrift(deployments: Deployment[]): MultiClusterInsigh
     })
   }
 
-  return insights.slice(0, MAX_INSIGHTS_PER_CATEGORY)
+  return limitInsights(insights)
 }
 
 /**
@@ -377,7 +396,7 @@ export function detectRestartCorrelation(podIssues: PodIssue[]): MultiClusterIns
     })
   }
 
-  return insights.slice(0, MAX_INSIGHTS_PER_CATEGORY)
+  return limitInsights(insights)
 }
 
 export function trackRolloutProgress(deployments: Deployment[]): MultiClusterInsight[] {
@@ -465,7 +484,7 @@ export function trackRolloutProgress(deployments: Deployment[]): MultiClusterIns
     })
   }
 
-  return insights.slice(0, MAX_INSIGHTS_PER_CATEGORY)
+  return limitInsights(insights)
 }
 
 export function buildInsights(params: {
@@ -485,11 +504,7 @@ export function buildInsights(params: {
     ...trackRolloutProgress(params.deployments || []),
   ]
 
-  return all.sort((left, right) => {
-    const severityDiff = (SEVERITY_RANK[right.severity] || 0) - (SEVERITY_RANK[left.severity] || 0)
-    if (severityDiff !== 0) return severityDiff
-    return right.affectedClusters.length - left.affectedClusters.length
-  })
+  return all.sort(compareInsights)
 }
 
 export function groupInsightsByCategory(insights: MultiClusterInsight[]): Record<InsightCategory, MultiClusterInsight[]> {
