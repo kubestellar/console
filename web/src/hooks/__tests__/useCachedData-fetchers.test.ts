@@ -260,33 +260,58 @@ describe('useCachedData', () => {
       expect(pods[1]).toHaveProperty('restarts', 1)
     })
 
-    it('coreFetchers.events fetches from API', async () => {
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-        ok: true,
-        text: vi.fn().mockResolvedValue(JSON.stringify({
-          events: [{ type: 'Warning', reason: 'Test' }],
-        })),
-      }))
+    // kc-agent answers /events and /services without a cluster parameter with
+    // 200 and an empty list, so this fetch does the same.
+    const agentFetchMock = (key: string, itemsByCluster: Record<string, unknown[] | 'fail'>) =>
+      vi.fn(async (input: string) => {
+        const cluster = new URL(input).searchParams.get('cluster')
+        const items = cluster ? itemsByCluster[cluster] : []
+        if (items === 'fail') throw new Error('cluster unreachable')
+        return { ok: true, text: async () => JSON.stringify({ [key]: items }) }
+      })
+
+    const useTwoClusters = () => {
+      mockClusterCacheRef.clusters = [{ name: 'c1', reachable: true }, { name: 'c2', reachable: true }]
+      mockSettledWithConcurrency.mockImplementation((tasks: Array<() => Promise<unknown>>) =>
+        Promise.allSettled(tasks.map(task => task())))
+    }
+
+    it('coreFetchers.events asks each cluster and returns the newest events first', async () => {
+      useTwoClusters()
+      const fetchMock = agentFetchMock('events', {
+        c1: [{ reason: 'Old', lastSeen: '2026-01-01T00:00:00Z' }, { reason: 'NoTime' }],
+        c2: [{ reason: 'New', lastSeen: '2026-01-02T00:00:00Z' }],
+      })
+      vi.stubGlobal('fetch', fetchMock)
 
       const { coreFetchers } = await loadModule()
       const events = await coreFetchers.events()
 
-      expect(events).toHaveLength(1)
+      expect(events.map(e => [e.reason, e.cluster])).toEqual([['New', 'c2'], ['Old', 'c1'], ['NoTime', 'c1']])
+      const eventUrls = fetchMock.mock.calls.map(([url]) => new URL(url)).filter(u => u.pathname.endsWith('/events'))
+      expect(eventUrls.map(u => u.searchParams.get('limit'))).toEqual(['100', '100'])
     })
 
-    it('coreFetchers.services fetches from API', async () => {
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-        ok: true,
-        text: vi.fn().mockResolvedValue(JSON.stringify({
-          services: [{ name: 'svc-1' }],
-        })),
-      }))
+    it('coreFetchers.services asks each cluster', async () => {
+      useTwoClusters()
+      vi.stubGlobal('fetch', agentFetchMock('services', { c1: [{ name: 'svc-1' }], c2: [{ name: 'svc-2' }] }))
 
       const { coreFetchers } = await loadModule()
       const services = await coreFetchers.services()
 
-      expect(services).toHaveLength(1)
+      expect(services.map(s => [s.name, s.cluster])).toEqual([['svc-1', 'c1'], ['svc-2', 'c2']])
     })
+
+    it.each(['events', 'services'] as const)(
+      'coreFetchers.%s fails instead of returning an empty list when a cluster does not answer',
+      async (key) => {
+        useTwoClusters()
+        vi.stubGlobal('fetch', agentFetchMock(key, { c1: [], c2: 'fail' }))
+
+        const { coreFetchers } = await loadModule()
+        await expect(coreFetchers[key]()).rejects.toThrow('Partial cluster failure')
+      },
+    )
 
     it('coreFetchers.nodes fetches from all clusters', async () => {
       mockClusterCacheRef.clusters = [{ name: 'c1', reachable: true }] as typeof mockClusterCacheRef.clusters
