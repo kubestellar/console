@@ -21,10 +21,12 @@ import type {
 } from './kubectlProxy.types'
 import {
   appendUniqueProblem,
+  getEffectiveEventTime,
   getPrimaryPodProblem,
   normalizePodProblems,
   parseResourceQuantity,
   parseResourceQuantityMillicores,
+  sortEventsNewestFirst,
 } from './kubectlProxy.utils'
 
 export class KubectlProxy extends KubectlProxyConnection {
@@ -472,7 +474,7 @@ export class KubectlProxy extends KubectlProxyConnection {
   ): Promise<ClusterEvent[]> {
     const nsArg = namespace ? ['-n', namespace] : ['-A']
     const response = await this.exec(
-      ['get', 'events', ...nsArg, '--sort-by=.lastTimestamp', '-o', 'json'],
+      ['get', 'events', ...nsArg, '-o', 'json'],
       { context, timeout: KUBECTL_EXTENDED_TIMEOUT_MS },
     )
 
@@ -486,9 +488,8 @@ export class KubectlProxy extends KubectlProxyConnection {
     } catch {
       throw new Error('Failed to parse kubectl output as JSON')
     }
-    const events: ClusterEvent[] = (data.items || [])
-      .slice(-limit)
-      .reverse()
+    const events: ClusterEvent[] = sortEventsNewestFirst(data.items || [])
+      .slice(0, limit)
       .map((e: KubeEvent) => ({
         type: e.type,
         reason: e.reason,
@@ -498,7 +499,7 @@ export class KubectlProxy extends KubectlProxyConnection {
         cluster: context,
         count: e.count || 1,
         firstSeen: e.firstTimestamp,
-        lastSeen: e.lastTimestamp,
+        lastSeen: getEffectiveEventTime(e),
       }))
 
     return events

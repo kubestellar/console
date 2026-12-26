@@ -110,8 +110,8 @@ describe('KubectlProxy — getEvents resource transformation', () => {
       involvedObject: { kind: 'Pod', name: `pod-${i}` },
       metadata: { namespace: 'default' },
       count: i + 1,
-      firstTimestamp: `2025-01-01T00:${String(i).padStart(2, '0')}:00Z`,
-      lastTimestamp: `2025-01-01T01:${String(i).padStart(2, '0')}:00Z`,
+      firstTimestamp: new Date(Date.UTC(2025, 0, 1, 0, i)).toISOString(),
+      lastTimestamp: new Date(Date.UTC(2025, 0, 1, 1, i)).toISOString(),
     }))
     mockExec(proxy, JSON.stringify({ items: events }))
     const result = await proxy.getEvents('ctx', undefined, 10)
@@ -151,6 +151,28 @@ describe('KubectlProxy — getEvents resource transformation', () => {
       firstSeen: '2025-06-01T10:00:00Z',
       lastSeen: '2025-06-01T11:00:00Z',
     })
+  })
+
+  it('keeps and dates new events that only have eventTime', async () => {
+    const event = (reason: string, times: Record<string, string | null>) => ({
+      type: 'Warning',
+      reason,
+      message: '',
+      involvedObject: { kind: 'Pod', name: 'x' },
+      metadata: { namespace: 'ns' },
+      ...times,
+    })
+    mockExec(proxy, JSON.stringify({ items: [
+      event('FailedScheduling', { eventTime: '2025-06-01T12:00:00.000000Z', lastTimestamp: null, firstTimestamp: null }),
+      event('Older', { eventTime: null, lastTimestamp: '2025-06-01T10:00:00Z' }),
+      event('BackOff', { eventTime: null, lastTimestamp: '2025-06-01T11:00:00Z' }),
+    ] }))
+    const result = await proxy.getEvents('ctx', undefined, 2)
+
+    expect(result.map(e => [e.reason, e.lastSeen])).toEqual([
+      ['FailedScheduling', '2025-06-01T12:00:00.000000Z'],
+      ['BackOff', '2025-06-01T11:00:00Z'],
+    ])
   })
 
   it('defaults count to 1 when missing', async () => {

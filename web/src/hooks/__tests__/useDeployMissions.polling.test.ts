@@ -31,7 +31,8 @@ vi.mock('../../lib/constants', async (importOriginal) => {
   }
 })
 
-import { pollClusterStatus } from '../useDeployMissions.polling'
+import { fetchDeployEventsViaProxy, pollClusterStatus } from '../useDeployMissions.polling'
+import { kubectlProxy } from '../../lib/kubectlProxy'
 import {
   MAX_STATUS_FAILURES,
   MAX_NETWORK_FAILURES,
@@ -291,5 +292,26 @@ describe('pollClusterStatus network failure threshold', () => {
     expect(result.status).toBe('failed')
     expect(result.networkFailureCount).toBe(MAX_NETWORK_FAILURES)
     expect(result.logs?.[0]).toContain(`Network unreachable after ${MAX_NETWORK_FAILURES} consecutive attempts`)
+  })
+})
+
+describe('fetchDeployEventsViaProxy', () => {
+  it('lists new events that only have eventTime first, with their time', async () => {
+    const involvedObject = { name: 'nginx' }
+    vi.mocked(kubectlProxy.exec).mockResolvedValue({
+      exitCode: 0,
+      output: JSON.stringify({ items: [
+        { reason: 'FailedScheduling', message: 'no nodes', eventTime: '2025-06-01T12:30:00.000000Z', lastTimestamp: null, involvedObject },
+        { reason: 'Oldest', message: 'a', lastTimestamp: '2025-06-01T10:30:00Z', involvedObject },
+        { reason: 'BackOff', message: 'b', lastTimestamp: '2025-06-01T11:30:00Z', involvedObject },
+      ] }),
+    } as Awaited<ReturnType<typeof kubectlProxy.exec>>)
+
+    const TAIL = 2
+    const logs = await fetchDeployEventsViaProxy('ctx', 'default', 'nginx', TAIL)
+
+    expect(logs).toHaveLength(TAIL)
+    expect(logs[0]).toMatch(/^\d{2}:30:00 FailedScheduling: no nodes$/)
+    expect(logs[1]).toContain('BackOff')
   })
 })

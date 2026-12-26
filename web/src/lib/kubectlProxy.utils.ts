@@ -85,3 +85,22 @@ export function parseResourceQuantityMillicores(value: string | undefined): numb
   const num = parseFloat(trimmed)
   return isNaN(num) ? 0 : num * 1000
 }
+
+interface EventTimestamps {
+  eventTime?: string | null
+  lastTimestamp?: string | null
+  firstTimestamp?: string | null
+}
+
+/** When an event was seen. Newer components, such as the scheduler, set only
+ *  eventTime and leave lastTimestamp empty. Same order as EffectiveEventTime in
+ *  the Go backend (#6042). */
+export function getEffectiveEventTime(event: EventTimestamps): string | undefined {
+  return event.eventTime || event.lastTimestamp || event.firstTimestamp || undefined
+}
+
+/** Newest first; events without a usable time go last. */
+export function sortEventsNewestFirst<T extends EventTimestamps>(events: T[]): T[] {
+  const timeMs = (event: T) => Date.parse(getEffectiveEventTime(event) ?? '') || 0
+  return [...events].sort((a, b) => timeMs(b) - timeMs(a))
+}
