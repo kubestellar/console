@@ -215,6 +215,16 @@ describe('KubectlProxy — deployments, PVCs, and namespaces transformations', (
       expect(deployments[0].progress).toBe(0)
     })
 
+    it('reports a deployment scaled to zero as running with 0 replicas', async () => {
+      const data = {
+        items: [{ metadata: { name: 'idle', namespace: 'dev' }, spec: { replicas: 0 }, status: {} }],
+      }
+      mockExec(proxy, JSON.stringify(data))
+      const deployments = await proxy.getDeployments('ctx')
+
+      expect(deployments[0]).toMatchObject({ replicas: 0, readyReplicas: 0, status: 'running', progress: 100 })
+    })
+
     it('defaults replicas to 1 when spec.replicas is missing', async () => {
       const data = {
         items: [

@@ -345,6 +345,20 @@ describe('useCachedData', () => {
       expect(events).toHaveLength(1)
     })
 
+    it('coreFetchers.workloads keeps 0 replicas and defaults only a missing count to 1', async () => {
+      mockIsAgentUnavailable.mockReturnValue(true)
+      mockIsBackendUnavailable.mockReturnValue(false)
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true,
+        json: vi.fn().mockResolvedValue({ items: [{ name: 'idle', replicas: 0 }, { name: 'unset' }] }),
+      }))
+
+      const { coreFetchers } = await loadModule()
+      const workloads = await coreFetchers.workloads()
+
+      expect(workloads.map(workload => workload.replicas)).toEqual([0, 1])
+    })
+
     it('coreFetchers.deploymentIssues REST fallback path', async () => {
       mockIsAgentUnavailable.mockReturnValue(true)
       mockIsBackendUnavailable.mockReturnValue(false)
