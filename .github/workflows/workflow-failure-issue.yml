@@ -55,7 +55,14 @@ on:
       # only sees a workflow that stops triggering, so a workflow that
       # RUNS and FAILS needs this catch-all)
       - "Startup Failure Patrol"
-      - "Implement-Fix Quota 429 Patrol"
+      # NOTE: "Implement-Fix Quota 429 Patrol" excluded — its alarm
+      # polarity is deliberately red on a detected burst (it exits 1
+      # AFTER filing/commenting on its own evidence-bearing tracker,
+      # #26441-class): every 30-minute slot of a live burst reds the
+      # patrol by design, so this catch-all's generic tracker beside
+      # it is a per-slot duplicate, not a second opinion (#26534, the
+      # #26505/#26506 double-file class one layer down). The patrol
+      # IS this workflow's failure detector.
       - "PR Triage SLA Monitor"
       - "PR Triage Report"
       - "Adoption Metrics GA4 Refresh"
