@@ -41,7 +41,7 @@ spec:
       {{- if and .Values.backup.enabled .Values.backup.autoRestore }}
       initContainers:
         - name: db-restore
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          image: "{{ include "kubestellar-console.image" . }}"
           # #6323/#6324: init container uses the same image as the app
           # container (`appuser`), so it needs the same numeric UID.
           # Without this, the init container would also hit
@@ -168,7 +168,7 @@ spec:
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           terminationMessagePolicy: FallbackToLogsOnError
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          image: "{{ include "kubestellar-console.image" . }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - name: http

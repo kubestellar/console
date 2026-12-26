@@ -77,6 +77,27 @@ on clusters like vllm-d even when a block-storage override is present.
 {{- end }}
 
 {{/*
+Render the container image reference for .Values.image.
+
+A tag is joined with the repository by a colon (`repo:tag`). A digest
+pin — the form console-live-promote.yml sets when it resolves the
+candidate to its immutable digest (#26485, #26543) — is joined with an
+`@` instead: `repo@sha256:<hash>`. A colon join would render
+`repo:sha256:<hash>`, which the kubelet rejects as an invalid image
+reference (run 51947265067: "couldn't parse image name ... invalid
+reference format"), so the sha256: prefix selects the digest form. The
+mutable-tag path (`image.tag: main`) renders exactly as before.
+*/}}
+{{- define "kubestellar-console.image" -}}
+{{- $tag := .Values.image.tag | default .Chart.AppVersion -}}
+{{- if hasPrefix "sha256:" $tag -}}
+{{- printf "%s@%s" .Values.image.repository $tag -}}
+{{- else -}}
+{{- printf "%s:%s" .Values.image.repository $tag -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 Create the name of the kubeconfig Secret to use.
 */}}
 {{- define "kubestellar-console.kubeconfigSecretName" -}}

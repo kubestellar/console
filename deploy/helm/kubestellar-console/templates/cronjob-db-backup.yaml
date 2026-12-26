@@ -32,7 +32,7 @@ spec:
           {{- end }}
           containers:
             - name: db-backup
-              image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+              image: "{{ include "kubestellar-console.image" . }}"
               # #6334: PodSecurity "restricted" requires the same
               # container-level securityContext as the main deployment.
               securityContext:

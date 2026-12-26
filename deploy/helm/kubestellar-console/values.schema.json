@@ -18,6 +18,14 @@
             "Never"
           ],
           "description": "Image pull policy"
+        },
+        "repository": {
+          "type": "string",
+          "description": "Container image repository (ghcr.io/kubestellar/console)"
+        },
+        "tag": {
+          "type": "string",
+          "description": "Image tag, or a sha256:<digest> pin - a sha256: value is joined with the repository by @ (immutable digest reference), any other value by : (mutable tag)"
         }
       }
     },

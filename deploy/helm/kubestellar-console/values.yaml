@@ -10,6 +10,11 @@ commonLabels: {}
 image:
   repository: ghcr.io/kubestellar/console
   pullPolicy: IfNotPresent
+  # A tag is joined to the repository with ":" (repo:tag). A value starting
+  # with "sha256:" is a digest pin and is joined with "@" instead
+  # (repo@sha256:<hash>) - the immutable form the console-live promote
+  # resolves its candidate to (#26485). A colon join on a digest renders an
+  # invalid image reference the kubelet rejects (#26543).
   tag: ""  # Defaults to chart appVersion ("latest"); overridden at release time
 
 imagePullSecrets: []
