@@ -201,6 +201,7 @@ jobs:
                       scripts/__tests__/check-locale-coverage.test.mjs \
                       scripts/__tests__/collect-adoption-metrics-ga4.test.mjs \
                       scripts/__tests__/consoleconfiguration-crd-contract.test.mjs \
+                      scripts/__tests__/ga4-http-error-monitor.test.mjs \
                       scripts/__tests__/gen-rewards-types.test.mjs \
                       scripts/__tests__/keyboard-a11y-scan.test.mjs \
                       scripts/__tests__/perf-regression-helpers.test.mjs \

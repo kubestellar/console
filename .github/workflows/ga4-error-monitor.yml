@@ -36,6 +36,14 @@ env:
   # Daily aggregate settings (used by the 7:00 UTC cron)
   DAILY_LOOKBACK_HOURS: 24
   DAILY_ERROR_THRESHOLD: 50
+  # ksc_http_error monitor (issue #26412): the client-side HTTP-failure
+  # surface emitHttpError records (web/src/lib/api/client.ts), watched by
+  # nothing since the external GA4 anomaly scanner's last filing (June
+  # 2026). The ksc_error queries cannot see it by construction: an
+  # HTTP-failure burst produces no JS exception unless the failure also
+  # crashes React. 20 against 5/50 for ksc_error: HTTP failures are
+  # expected in smaller volume and throttled per page.
+  HTTP_ERROR_THRESHOLD: 20
 
 permissions: read-all  # default read; writes scoped to job below
 concurrency:
@@ -472,3 +480,298 @@ jobs:
             }
 
             core.info(`GA4 Error Monitor complete: ${created} issue(s) created from ${spikes.length} spike(s).`);
+
+  # ── ksc_http_error monitor (issue #26412) ─────────────────────────────
+  # The client-side HTTP-failure surface emitHttpError records
+  # (web/src/lib/api/client.ts): an API request that returned an
+  # unexpected status, timed out, or failed on the network. The ksc_error
+  # job above cannot see it by construction — an HTTP-failure burst
+  # produces no JS exception unless the failure also crashes React, and
+  # this event class lost its only watcher when the external GA4 anomaly
+  # scanner went quiet (June 2026). Same cadence/lookback as the hourly
+  # ksc_error arm; aggregation, threshold, density heuristic, dedup
+  # matching and issue rendering are delegated to the tested script
+  # (scripts/ga4-http-error-monitor.mjs) so the inline delta stays this
+  # query plus one delegation call.
+  http-monitor:
+    permissions:
+      issues: write
+    if: github.repository == 'kubestellar/console'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github
+            scripts
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: '.github/ga4-scripts/package-lock.json'
+
+      - name: Install googleapis
+        run: npm ci --ignore-scripts --prefix .github/ga4-scripts
+
+      - name: Query GA4 for ksc_http_error and create issues
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          NODE_PATH: .github/ga4-scripts/node_modules
+          GA4_SERVICE_ACCOUNT_KEY: ${{ secrets.GA4_SERVICE_ACCOUNT_KEY }}
+          GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
+        with:
+          github-token: ${{ secrets.CONSOLE_AUTO }}
+          script: |
+            const { google } = require('googleapis');
+            const { execFileSync } = require('node:child_process');
+            const fs = require('node:fs');
+            const os = require('node:os');
+            const path = require('node:path');
+
+            const threshold = parseInt(process.env.HTTP_ERROR_THRESHOLD);
+            const lookbackHours = parseInt(process.env.LOOKBACK_HOURS);
+            const maxIssues = parseInt(process.env.MAX_ISSUES_PER_RUN);
+            const propertyId = process.env.GA4_PROPERTY_ID;
+
+            if (!process.env.GA4_SERVICE_ACCOUNT_KEY || !propertyId) {
+              core.warning('GA4_SERVICE_ACCOUNT_KEY or GA4_PROPERTY_ID not set — skipping');
+              return;
+            }
+
+            const credentials = JSON.parse(process.env.GA4_SERVICE_ACCOUNT_KEY);
+            const auth = new google.auth.GoogleAuth({
+              credentials,
+              scopes: ['https://www.googleapis.com/auth/analytics.readonly'],
+            });
+            const analyticsData = google.analyticsdata({ version: 'v1beta', auth });
+
+            async function retryWithBackoff(fn, maxRetries = 3) {
+              const TRANSIENT_CODES = [429, 500, 502, 503];
+              let lastError;
+              for (let attempt = 1; attempt <= maxRetries; attempt++) {
+                try {
+                  return await fn();
+                } catch (err) {
+                  lastError = err;
+                  const statusCode = err.code || err.status;
+                  if (!TRANSIENT_CODES.includes(statusCode) || attempt === maxRetries) {
+                    throw err;
+                  }
+                  const delayMs = Math.pow(2, attempt) * 1000;
+                  core.warning(`GA4 API transient error (${statusCode}): Retry ${attempt}/${maxRetries} after ${delayMs}ms`);
+                  await new Promise(resolve => setTimeout(resolve, delayMs));
+                }
+              }
+              throw lastError;
+            }
+
+            // The query body, aggregation, threshold, density heuristic,
+            // dedup matching and issue rendering all live in the tested
+            // script; this job runs the query (needs credentials) and
+            // delegates everything downstream to it.
+            const scriptPath = path.join('scripts', 'ga4-http-error-monitor.mjs');
+            const queryModule = await import(path.join(process.cwd(), scriptPath));
+            const requestBody = queryModule.httpErrorReportBody();
+            requestBody.dateRanges[0] = {
+              startDate: '2daysAgo', // hourly window with the timezone margin
+              endDate: 'today',
+            };
+
+            let data;
+            try {
+              const result = await retryWithBackoff(() =>
+                analyticsData.properties.runReport({
+                  property: `properties/${propertyId}`,
+                  requestBody,
+                })
+              );
+              data = result.data;
+            } catch (err) {
+              core.warning(`GA4 API unavailable after retries: ${err.message} — skipping this run`);
+              return;
+            }
+
+            // Ensure the ga4-http-error label exists before it is used as
+            // both a query filter and an issue label — the same
+            // getLabel/catch-createLabel fallback ga4-mobile-monitor.yml
+            // runs before its create loop. Without it, issues.create
+            // rejects the unknown label name (killing the run on the
+            // first detected spike) or the label is dropped and the
+            // label-filtered dedup base stays empty forever, re-filing
+            // the same page every hour. Issue #26412 specifies color
+            // b45309 beside the existing ga4-error label.
+            //
+            // The outer catch fires on ANY getLabel error, not just 404:
+            // a transient GitHub 5xx or secondary-rate-limit 403 while
+            // the label already exists (the steady state after the first
+            // successful run) also lands here, and an unguarded
+            // createLabel would then reject with 422 already_exists,
+            // killing this run after the GA4 query but before any spike
+            // is filed — exactly the missed-detection window this
+            // monitor exists to close. A 422 from createLabel means the
+            // label now exists, which is all this ensure needs to
+            // establish, so it is success (the same 422-as-success rule
+            // console-app-roundtrip.yml's label-ensure step applies,
+            // #9875); anything else rethrows and fails the run loudly.
+            try {
+              await github.rest.issues.getLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: 'ga4-http-error',
+              });
+            } catch {
+              try {
+                await github.rest.issues.createLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name: 'ga4-http-error',
+                  color: 'b45309',
+                });
+                core.info('Created label ga4-http-error (color b45309)');
+              } catch (createErr) {
+                if (createErr.status === 422) {
+                  core.info('Label ga4-http-error already exists (422 already_exists) — ensure satisfied');
+                } else {
+                  throw createErr;
+                }
+              }
+            }
+
+            // Per-page top error_detail strings for the issue bodies — the
+            // same second query the ksc_error job runs, over the same
+            // window and hostname filter, keyed by error_page so the
+            // delegation input stays a plain JSON object (a Map would
+            // serialize to {} through execFileSync's stdin). Carries the
+            // HTTP status/response snippet the client recorded; failures
+            // only degrade the issue body, never the detection.
+            const httpErrorDetails = {};
+            try {
+              const { data: detailData } = await retryWithBackoff(() =>
+                analyticsData.properties.runReport({
+                  property: `properties/${propertyId}`,
+                  requestBody: {
+                    dateRanges: [{ startDate: '2daysAgo', endDate: 'today' }],
+                    dimensions: [
+                      { name: 'dateHour' },
+                      { name: 'customEvent:error_page' },
+                      { name: 'customEvent:error_detail' },
+                    ],
+                    metrics: [{ name: 'eventCount' }],
+                    dimensionFilter: {
+                      andGroup: {
+                        expressions: [
+                          {
+                            filter: {
+                              fieldName: 'eventName',
+                              stringFilter: { value: 'ksc_http_error' },
+                            },
+                          },
+                          {
+                            filter: {
+                              fieldName: 'hostname',
+                              stringFilter: { value: 'console.kubestellar.io' },
+                            },
+                          },
+                        ],
+                      },
+                    },
+                    orderBys: [{ metric: { metricName: 'eventCount' }, desc: true }],
+                    limit: 200,
+                  },
+                })
+              );
+              const detailValidHours = queryModule.validHoursSet(lookbackHours);
+              if (detailData.rows) {
+                for (const row of detailData.rows) {
+                  const dateHour = row.dimensionValues[0].value || '';
+                  if (!detailValidHours.has(dateHour)) continue;
+                  const page = queryModule.normalizePage(row.dimensionValues[1].value);
+                  const detail = row.dimensionValues[2].value || '(no detail)';
+                  const count = parseInt(row.metricValues[0].value);
+                  if (!httpErrorDetails[page]) httpErrorDetails[page] = [];
+                  httpErrorDetails[page].push({ detail, count });
+                }
+                // Keep the top 5 per page by count, the same cap the
+                // renderer applies; trimming here bounds the input file.
+                for (const page of Object.keys(httpErrorDetails)) {
+                  httpErrorDetails[page] = httpErrorDetails[page]
+                    .sort((a, b) => b.count - a.count)
+                    .slice(0, 5);
+                }
+              }
+            } catch (err) {
+              core.warning(`Could not fetch ksc_http_error details: ${err.message} — issue bodies fall back to the not-captured line`);
+            }
+
+            // Existing trackers for dedup: open plus recently-closed
+            // ga4-http-error issues (the same base the ksc_error job uses).
+            const [{ data: openIssues }, { data: closedIssues }] = await Promise.all([
+              github.rest.issues.listForRepo({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                labels: 'ga4-http-error',
+                state: 'open',
+                per_page: 50,
+              }),
+              github.rest.issues.listForRepo({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                labels: 'ga4-http-error',
+                state: 'closed',
+                sort: 'updated',
+                direction: 'desc',
+                per_page: 20,
+              }),
+            ]);
+            const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+            const recentlyClosed = closedIssues.filter(i => new Date(i.closed_at) > threeDaysAgo);
+            const existingTitles = [...openIssues, ...recentlyClosed].map(i => i.title);
+
+            const runUrl = `${process.env.GITHUB_SERVER_URL}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+
+            // Delegate the decision to the tested script via its CLI.
+            const inputPath = path.join(os.tmpdir(), `ga4-http-error-input-${context.runId}.json`);
+            fs.writeFileSync(inputPath, JSON.stringify({
+              response: data,
+              existingTitles,
+              options: {
+                threshold,
+                lookbackHours,
+                maxIssues,
+                runUrl,
+                timestamp: new Date().toISOString().replace('T', ' ').split('.')[0] + ' UTC',
+                details: httpErrorDetails,
+              },
+            }));
+            let decision;
+            try {
+              const stdout = execFileSync('node', [scriptPath, 'aggregate'], {
+                input: fs.readFileSync(inputPath),
+                encoding: 'utf8',
+              });
+              decision = JSON.parse(stdout);
+            } catch (err) {
+              core.setFailed(`ga4-http-error-monitor delegation failed: ${err.message}`);
+              return;
+            }
+            core.info(`ksc_http_error monitor: ${decision.created} spike(s), ${decision.skippedDuplicates} duplicate(s) skipped, ${decision.skippedByCap} suppressed by the ${maxIssues}-issue/run cap`);
+
+            // File the issues the script decided on, verbatim titles/bodies.
+            // Copilot auto-assignment stays off for the same reason the
+            // ksc_error job disables it (ai-fix.yml GITHUB_TOKEN Forbidden).
+            for (const spike of decision.spikes) {
+              const labels = ['bug', 'help wanted', 'ga4-http-error', 'auto-qa', 'triage/accepted'];
+              const { data: issue } = await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: spike.title,
+                body: spike.body,
+                labels,
+              });
+              core.info(`Created issue #${issue.number}: ${spike.title}`);
+            }
