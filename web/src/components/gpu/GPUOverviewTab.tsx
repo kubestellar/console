@@ -23,7 +23,9 @@ import {
   SPARKLINE_HEIGHT_PX,
   computeAvgUtilization,
   countActiveDays,
-  getUtilizationColor,, DEMO_FRAME_CLASS } from './gpu-constants'
+  getUtilizationColor,
+  DEMO_FRAME_CLASS,
+} from './gpu-constants'
 
 type TranslateFn = (key: string, defaultValueOrOptions?: string | Record<string, unknown>, options?: Record<string, unknown>) => string
 

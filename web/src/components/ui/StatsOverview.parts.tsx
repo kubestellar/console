@@ -22,8 +22,8 @@ import { MIN_SPARKLINE_POINTS } from '../../hooks/useStatHistory'
 import { wrapAbbreviations } from '../shared/TechnicalAcronym'
 import { STAT_BLOCK_COLORS as COLOR_HEX } from '../../lib/tokens'
 import type { StatBlockValue } from './StatsOverview.types'
-import {
 import { DEMO_FRAME_CLASS } from '../../lib/constants/status-colors'
+import {
   COLOR_CLASSES, VALUE_COLORS, DEFAULT_PROGRESS_MAX, PERCENTAGE_STAT_IDS, PROGRESS_DISPLAY_MODES,
   hasExplicitProgressMax, isPercentageLikeStat, supportsProgressScale, getAvailableModes,
   MINI_BAR_HEIGHT_PX, RING_SIZE_PX, RING_STROKE_PX, HORSESHOE_SIZE_PX, HORSESHOE_STROKE_PX,

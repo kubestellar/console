@@ -10,7 +10,9 @@ import type { GPUNode } from '../../hooks/mcp/types'
 import type { GPUClusterInfo } from './ReservationFormModal'
 import {
   UTILIZATION_HIGH_THRESHOLD,
-  UTILIZATION_MEDIUM_THRESHOLD,, DEMO_FRAME_CLASS } from './gpu-constants'
+  UTILIZATION_MEDIUM_THRESHOLD,
+  DEMO_FRAME_CLASS,
+} from './gpu-constants'
 import { useGPUTaintFilter, GPUTaintFilterControl } from '../cards/GPUTaintFilter'
 import { useRef } from 'react'
 import { useModal } from '../../hooks/useModal'
