@@ -1,5 +1,11 @@
 /**
  * Primary card preview renderers for widget export modal previews.
+ *
+ * Theme note: this file renders the fixed macOS widget preview - its inline
+ * colors are the exported widget's own palette (see previewStyles.ts: "hardcoded
+ * dark colors intentionally ... regardless of the console's current theme"), the
+ * intentional-fixed-preview class the theme-swatch scanner's ai-quality-ignore
+ * convention owns.
  */
 
 import { useTranslation } from 'react-i18next'

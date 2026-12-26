@@ -28,6 +28,7 @@ export function RainScene({ type, isDaytime, windSpeed }: WeatherSceneProps & { 
         </>
       )}
       {/* Dark storm clouds with internal shading */}
+      {/* ai-quality-ignore: weather scene palette (precipitation rendering) */}
       <div
         className="absolute rounded-[50%] weather-cloud-layer-1"
         style={{
@@ -38,6 +39,7 @@ export function RainScene({ type, isDaytime, windSpeed }: WeatherSceneProps & { 
           boxShadow: 'var(--weather-rain-cloud-one-shadow)',
         }}
       />
+      {/* ai-quality-ignore: weather scene palette (precipitation rendering) */}
       <div
         className="absolute rounded-[45%] weather-cloud-layer-2"
         style={{
@@ -94,6 +96,7 @@ export function ThunderstormScene({ isDaytime, windSpeed }: WeatherSceneProps) {
       {/* Ambient lightning flash overlay */}
       <div className="absolute inset-0 weather-lightning-ambient" />
       {/* Heavy storm clouds */}
+      {/* ai-quality-ignore: weather scene palette (precipitation rendering) */}
       <div
         className="absolute rounded-[50%] weather-cloud-layer-1"
         style={{
@@ -104,6 +107,7 @@ export function ThunderstormScene({ isDaytime, windSpeed }: WeatherSceneProps) {
           boxShadow: 'var(--weather-storm-cloud-one-shadow)',
         }}
       />
+      {/* ai-quality-ignore: weather scene palette (precipitation rendering) */}
       <div
         className="absolute rounded-[45%] weather-cloud-layer-2"
         style={{
@@ -126,6 +130,7 @@ export function ThunderstormScene({ isDaytime, windSpeed }: WeatherSceneProps) {
       </svg>
       {/* Heavy rain with angle */}
       {generateParticles(25).map((i) => (
+        // ai-quality-ignore: weather scene palette (precipitation rendering)
         <div
           key={`rain-${i}`}
           className="absolute weather-rain-heavy"
@@ -161,6 +166,7 @@ export function SnowScene({ isDaytime, windSpeed }: WeatherSceneProps) {
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none">
       {/* Snow clouds */}
+      {/* ai-quality-ignore: weather scene palette (precipitation rendering) */}
       <div
         className="absolute rounded-[50%] weather-cloud-layer-1"
         style={{
@@ -173,6 +179,7 @@ export function SnowScene({ isDaytime, windSpeed }: WeatherSceneProps) {
           boxShadow: isDaytime ? 'inset 0 -6px 12px rgba(180,190,210,0.3)' : 'none', // ai-quality-ignore: scene/chart art color with per-element alpha
         }}
       />
+      {/* ai-quality-ignore: weather scene palette (precipitation rendering) */}
       <div
         className="absolute rounded-[45%] weather-cloud-layer-2"
         style={{
@@ -191,6 +198,7 @@ export function SnowScene({ isDaytime, windSpeed }: WeatherSceneProps) {
         const duration = 7 + (i % 5) * 2
         const drift = windSpeed > 15 ? 30 : windSpeed > 8 ? 15 : 5
         return (
+          // ai-quality-ignore: weather scene palette (precipitation rendering)
           <div
             key={`snow-${i}`}
             className="absolute rounded-full weather-snow-tumble"
@@ -210,6 +218,7 @@ export function SnowScene({ isDaytime, windSpeed }: WeatherSceneProps) {
         )
       })}
       {/* Ground snow accumulation hint */}
+      {/* ai-quality-ignore: weather scene palette (precipitation rendering) */}
       <div
         className="absolute bottom-0 left-0 right-0 h-3"
         style={{

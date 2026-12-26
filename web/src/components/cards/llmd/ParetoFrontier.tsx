@@ -271,7 +271,7 @@ function ParetoFrontierInternal({ config }: ParetoFrontierProps) {
                   }`}
                   title={`${hidden ? t('common:common.show') : t('common:common.hide')} ${hw}`}
                 >
-                  <span className="inline-block w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                  <span className="inline-block w-2.5 h-2.5 shrink-0 rounded-full border border-foreground/50 bg-current bg-clip-padding" style={{ color }} />
                   <span className="text-foreground truncate">{hw}</span>
                 </button>
               )

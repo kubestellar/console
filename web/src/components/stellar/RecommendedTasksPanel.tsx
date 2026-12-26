@@ -311,6 +311,7 @@ export function RecommendedTasksPanel({ createTask }: Props) {
                       className="flex cursor-pointer items-start gap-3"
                       style={{ cursor: isScheduled ? 'default' : 'pointer' }}
                     >
+                      {/* ai-quality-ignore: category color reads the --s-* stellar theme tokens */}
                       <span
                         className="flex h-8 w-8 shrink-0 items-center justify-center"
                         style={{ color: cColor }}
@@ -329,6 +330,7 @@ export function RecommendedTasksPanel({ createTask }: Props) {
                           )}
                         </div>
                         <div style={BLURB_STYLE}>{t(rec.blurbKey)}</div>
+                        {/* ai-quality-ignore: category color reads the --s-* stellar theme tokens */}
                         <div style={{ ...CATEGORY_STYLE, color: cColor }}>{t(CATEGORY_LABEL_KEYS[rec.category])}</div>
                       </div>
                     </div>

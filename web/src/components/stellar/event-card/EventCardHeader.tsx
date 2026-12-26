@@ -38,6 +38,7 @@ export function EventCardHeader({
       </div>
       <div className="flex items-baseline justify-end gap-2">
         {!notification.read && (
+          // ai-quality-ignore: badge color reads the --s-* stellar theme tokens
           <span
             className="px-1.5 text-[9px] font-mono"
             title={t('stellar.eventCard.importanceScore', { score: importance.score })}
@@ -51,6 +52,7 @@ export function EventCardHeader({
           </span>
         )}
         {statusBadge && (
+          // ai-quality-ignore: badge color reads the --s-* stellar theme tokens
           <span
             className="px-1.5 text-[9px] font-mono"
             style={{

@@ -173,6 +173,7 @@ export function WatchCard({ watch, allNotifications, solves, onResolve, onDismis
       <div className="mt-0.5 flex flex-wrap items-center gap-1.5 pl-3 text-[10px] font-mono" style={WATCH_META_STYLE}>
         <span>{watch.resourceKind} · {watch.cluster}</span>
         {showTrend && (
+          // ai-quality-ignore: trend color reads the --s-* stellar theme tokens
           <span
             title={`${trendStats.recent} events in last 24h (prior 24h: ${trendStats.prior}) · hourly distribution shown`}
             className="inline-flex items-center gap-1 px-1"

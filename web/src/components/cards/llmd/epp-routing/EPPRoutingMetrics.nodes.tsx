@@ -159,6 +159,7 @@ export function PremiumNode({ node, uniqueId, isSelected, onClick }: PremiumNode
           <rect x="2" y="0" width="1" height="3" fill="#64748b" rx="0.2" />
         </g>
       ) : load > 0 ? (
+        // ai-quality-ignore: SVG text glow uses the node's data-driven accent color
         <text
           x={node.x}
           y={node.y + 0.5}
@@ -338,6 +339,7 @@ export function HorseshoeNode({ node, uniqueId, isSelected, onClick }: Horseshoe
           <rect x="2.5" y="0" width="1.5" height="4" fill="#64748b" rx="0.3" />
         </g>
       ) : (
+        // ai-quality-ignore: SVG text glow uses the gauge's data-driven accent color
         <text
           x={cx}
           y={cy + 0.5}

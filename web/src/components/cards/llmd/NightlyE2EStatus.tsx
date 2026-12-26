@@ -175,7 +175,9 @@ export function NightlyE2EStatus() {
           {[...grouped.entries()].map(([platform, platformGuides]) => (
             <div key={platform}>
               <div className="flex items-center gap-2 px-2 mb-1">
+                {/* ai-quality-ignore: per-platform brand color (OCP/GKE/CKS data-driven palette) */}
                 <TestTube2 size={12} style={{ color: PLATFORM_COLORS[platform] }} />
+                {/* ai-quality-ignore: per-platform brand color (OCP/GKE/CKS data-driven palette) */}
                 <span className="text-2xs font-semibold uppercase tracking-wider"
                   style={{ color: PLATFORM_COLORS[platform] }}>
                   {platform}

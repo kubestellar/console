@@ -253,7 +253,7 @@ export function ResourceUtilization() {
       <div className="flex items-center justify-center gap-4 mt-2 text-2xs">
         {Object.entries(CONFIG_TYPE_COLORS).map(([cfg, color]) => (
           <div key={cfg} className="flex items-center gap-1">
-            <div className="w-2.5 h-2.5 rounded" style={{ backgroundColor: color }} />
+            <div className="w-2.5 h-2.5 shrink-0 rounded border border-foreground/50 bg-current bg-clip-padding" style={{ color }} />
             <span className="text-muted-foreground">{cfg}</span>
           </div>
         ))}

@@ -144,6 +144,7 @@ export function StellarActivityPanel({ activity, onOpenEvent }: Props) {
                     <span style={TIME_STYLE}>
                       {formatRelative(entry.ts)}
                     </span>
+                    {/* ai-quality-ignore: kind color reads the --s-* stellar theme tokens */}
                     <span style={{ color: k.color, minWidth: 14, textAlign: 'center' }}>{k.icon}</span>
                     <div style={FLEX_FILL_STYLE}>
                       <div style={{

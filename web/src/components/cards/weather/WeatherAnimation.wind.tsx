@@ -14,6 +14,7 @@ export function WindOverlay({ isDaytime, windSpeed }: WeatherSceneProps) {
   return (
     <>
       {generateParticles(isStrong ? 5 : 3).map((i) => (
+        // ai-quality-ignore: weather scene palette (wind rendering)
         <div
           key={`wind-${i}`}
           className="absolute w-full h-0.5 weather-wind"
@@ -28,6 +29,7 @@ export function WindOverlay({ isDaytime, windSpeed }: WeatherSceneProps) {
         />
       ))}
       {isStrong && generateParticles(4).map((i) => (
+        // ai-quality-ignore: weather scene palette (wind rendering)
         <div
           key={`leaf-${i}`}
           className="absolute w-2 h-1 rounded-full weather-leaves"

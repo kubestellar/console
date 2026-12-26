@@ -81,6 +81,7 @@ export function SunnyScene({ isDaytime, windSpeed }: WeatherSceneProps) {
           const size = i % 3 === 0 ? 2 : i % 2 === 0 ? 1.5 : 1
           const isBright = i % 4 === 0
           return (
+            // ai-quality-ignore: weather scene palette (fixed day/night sky rendering)
             <div
               key={i}
               className={`absolute rounded-full ${isBright ? 'weather-star' : 'weather-star-pulse'}`}
@@ -127,6 +128,7 @@ export function PartlyCloudyScene({ isDaytime, windSpeed }: WeatherSceneProps) {
         />
       )}
       {/* Layered clouds with parallax */}
+      {/* ai-quality-ignore: weather scene palette (fixed day/night sky rendering) */}
       <div
         className="absolute rounded-[40%] weather-cloud-layer-1"
         style={{
@@ -139,6 +141,7 @@ export function PartlyCloudyScene({ isDaytime, windSpeed }: WeatherSceneProps) {
           boxShadow: isDaytime ? '0 4px 15px rgba(0,0,0,0.1)' : 'none', // ai-quality-ignore: scene/chart art color with per-element alpha
         }}
       />
+      {/* ai-quality-ignore: weather scene palette (fixed day/night sky rendering) */}
       <div
         className="absolute rounded-[45%] weather-cloud-layer-2"
         style={{
@@ -151,6 +154,7 @@ export function PartlyCloudyScene({ isDaytime, windSpeed }: WeatherSceneProps) {
           boxShadow: isDaytime ? '0 6px 20px rgba(0,0,0,0.08)' : 'none', // ai-quality-ignore: scene/chart art color with per-element alpha
         }}
       />
+      {/* ai-quality-ignore: weather scene palette (fixed day/night sky rendering) */}
       <div
         className="absolute rounded-[50%] weather-cloud-layer-3"
         style={{
@@ -172,6 +176,7 @@ export function CloudyScene({ isDaytime, windSpeed }: WeatherSceneProps) {
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none">
       {/* Multiple cloud layers with different speeds and depths */}
+      {/* ai-quality-ignore: weather scene palette (fixed day/night sky rendering) */}
       <div
         className="absolute rounded-[50%] weather-cloud-layer-1"
         style={{
@@ -184,6 +189,7 @@ export function CloudyScene({ isDaytime, windSpeed }: WeatherSceneProps) {
           boxShadow: isDaytime ? 'inset 0 -8px 15px rgba(150,160,180,0.3)' : 'inset 0 -5px 10px rgba(40,50,70,0.3)', // ai-quality-ignore: scene/chart art color with per-element alpha
         }}
       />
+      {/* ai-quality-ignore: weather scene palette (fixed day/night sky rendering) */}
       <div
         className="absolute rounded-[45%] weather-cloud-layer-2"
         style={{
@@ -196,6 +202,7 @@ export function CloudyScene({ isDaytime, windSpeed }: WeatherSceneProps) {
           boxShadow: isDaytime ? 'inset 0 -10px 20px rgba(140,150,170,0.35)' : 'inset 0 -6px 12px rgba(35,45,65,0.35)', // ai-quality-ignore: scene/chart art color with per-element alpha
         }}
       />
+      {/* ai-quality-ignore: weather scene palette (fixed day/night sky rendering) */}
       <div
         className="absolute rounded-[40%] weather-cloud-layer-3"
         style={{
@@ -207,6 +214,7 @@ export function CloudyScene({ isDaytime, windSpeed }: WeatherSceneProps) {
             : 'radial-gradient(ellipse at 45% 30%, rgba(60,70,90,0.85) 0%, rgba(45,55,75,0.65) 100%)', // ai-quality-ignore: scene/chart art color with per-element alpha
         }}
       />
+      {/* ai-quality-ignore: weather scene palette (fixed day/night sky rendering) */}
       <div
         className="absolute rounded-[55%] weather-cloud-layer-1"
         style={{
@@ -229,6 +237,7 @@ export function FogScene({ isDaytime, windSpeed }: WeatherSceneProps) {
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none">
       {/* Dense fog layer (slowest, closest) */}
+      {/* ai-quality-ignore: weather scene palette (fixed day/night sky rendering) */}
       <div
         className="absolute w-[200%] h-16 weather-fog-layer-1"
         style={{
@@ -239,6 +248,7 @@ export function FogScene({ isDaytime, windSpeed }: WeatherSceneProps) {
         }}
       />
       {/* Medium fog layer */}
+      {/* ai-quality-ignore: weather scene palette (fixed day/night sky rendering) */}
       <div
         className="absolute w-[180%] h-12 weather-fog-layer-2"
         style={{
@@ -249,6 +259,7 @@ export function FogScene({ isDaytime, windSpeed }: WeatherSceneProps) {
         }}
       />
       {/* Light fog layer (fastest, furthest) */}
+      {/* ai-quality-ignore: weather scene palette (fixed day/night sky rendering) */}
       <div
         className="absolute w-[160%] h-10 weather-fog-layer-3"
         style={{
@@ -259,6 +270,7 @@ export function FogScene({ isDaytime, windSpeed }: WeatherSceneProps) {
         }}
       />
       {/* Ground haze */}
+      {/* ai-quality-ignore: weather scene palette (fixed day/night sky rendering) */}
       <div
         className="absolute bottom-0 left-0 right-0 h-1/4"
         style={{
@@ -277,6 +289,7 @@ export function FogScene({ isDaytime, windSpeed }: WeatherSceneProps) {
 export function AmbientScene({ isDaytime, windSpeed }: WeatherSceneProps) {
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none">
+      {/* ai-quality-ignore: weather scene palette (fixed day/night sky rendering) */}
       <div
         className="absolute top-1/4 left-1/4 w-16 h-16 rounded-full weather-ambient opacity-20"
         style={{ background: isDaytime ? WEATHER_AMBIENT_DAY_COLOR : WEATHER_AMBIENT_NIGHT_COLOR }}

@@ -213,6 +213,7 @@ export function PerformanceTimeline() {
                     )
                     const isHovered = hoveredCell?.isl === isl && hoveredCell?.osl === osl
                     return (
+                      // ai-quality-ignore: heat-cell background encodes the measured value (data-driven)
                       <div
                         key={isl}
                         className={`flex-1 aspect-2/1 min-h-[48px] rounded-lg border flex flex-col items-center justify-center cursor-pointer transition-all ${

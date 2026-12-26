@@ -308,7 +308,9 @@ export function EventModal({ notification, allNotifications, pendingActions, sol
 
           {solveStatus && view === 'overview' && confirmAction === null && (
             <div className="mt-3 text-xs text-[var(--s-text-muted)]">
-              Stellar status: <span style={{ color: solveStatus.color }}>{solveStatus.label}</span>
+              Stellar status:{' '}
+              {/* ai-quality-ignore: status color reads the --s-* stellar theme tokens */}
+              <span style={{ color: solveStatus.color }}>{solveStatus.label}</span>
             </div>
           )}
         </div>

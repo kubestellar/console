@@ -66,6 +66,7 @@ export function ProgressBar({
         </div>
       )}
       <div className={cn('w-full bg-secondary rounded-full overflow-hidden', sizeClasses[size])}>
+        {/* ai-quality-ignore: fill color is threshold/data-driven (percentage -> status color) */}
         <div
           className={cn(
             'h-full rounded-full transition-all duration-500',

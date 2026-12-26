@@ -89,12 +89,14 @@ export function GuideDetailPanel({ guide, hoveredRun, onRunHover }: {
       {/* Header */}
       <div className="mb-2">
         <div className="flex items-center gap-2 mb-1">
+          {/* ai-quality-ignore: per-platform brand color (OCP/GKE/CKS data-driven palette) */}
           <span className="font-mono font-bold text-sm" style={{ color: PLATFORM_COLORS[guide.platform] }}>
             {guide.acronym}
           </span>
           <span className="text-sm font-semibold text-foreground truncate">{guide.guide}</span>
         </div>
         <div className="flex items-center gap-2 text-2xs text-muted-foreground">
+          {/* ai-quality-ignore: per-platform brand color (OCP/GKE/CKS data-driven palette) */}
           <span style={{ color: PLATFORM_COLORS[guide.platform] }}>{guide.platform}</span>
           <span>&middot;</span>
           <a href={sanitizeUrl(workflowUrl)} target="_blank" rel="noopener noreferrer"
