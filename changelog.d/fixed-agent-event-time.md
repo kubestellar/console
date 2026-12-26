@@ -1,0 +1,1 @@
+- Events read directly through the local agent now use `eventTime` when `lastTimestamp` is empty, as the backend already does. Before, new scheduler events such as `FailedScheduling` had no time and could be cut from the event cards and deploy logs before older events.

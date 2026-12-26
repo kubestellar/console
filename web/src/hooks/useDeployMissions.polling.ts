@@ -1,5 +1,6 @@
 import { clusterCacheRef, agentFetch } from './mcp/shared'
 import { kubectlProxy } from '../lib/kubectlProxy'
+import { getEffectiveEventTime, sortEventsNewestFirst } from '../lib/kubectlProxy.utils'
 import { isInClusterMode } from './useBackendHealth'
 import { api } from '../lib/api'
 import { LOCAL_AGENT_HTTP_URL } from '../lib/constants'
@@ -23,13 +24,14 @@ export async function fetchDeployEventsViaProxy(
   tail = 8,
 ): Promise<string[]> {
   const response = await kubectlProxy.exec(
-    ['get', 'events', '-n', namespace,
-     '--sort-by=.lastTimestamp', '-o', 'json'],
+    ['get', 'events', '-n', namespace, '-o', 'json'],
     { context, timeout: KUBECTL_DEFAULT_TIMEOUT_MS },
   )
   if (response.exitCode !== 0) return []
   interface KubeEvent {
+    eventTime?: string
     lastTimestamp?: string
+    firstTimestamp?: string
     reason?: string
     message?: string
     involvedObject?: { name?: string }
@@ -43,12 +45,12 @@ export async function fetchDeployEventsViaProxy(
     const name = e.involvedObject?.name || ''
     return name === workload || k8sChildPattern.test(name)
   })
-  return relevant
-    .slice(-tail)
-    .reverse()
+  return sortEventsNewestFirst(relevant)
+    .slice(0, tail)
     .map((e: KubeEvent) => {
-      const ts = e.lastTimestamp
-        ? new Date(e.lastTimestamp).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      const seenAt = getEffectiveEventTime(e)
+      const ts = seenAt
+        ? new Date(seenAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
         : ''
       return `${ts} ${e.reason}: ${e.message}`
     })

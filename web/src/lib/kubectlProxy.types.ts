@@ -77,6 +77,7 @@ export interface KubeEvent {
   count?: number
   firstTimestamp?: string
   lastTimestamp?: string
+  eventTime?: string
 }
 
 export interface KubeService {
