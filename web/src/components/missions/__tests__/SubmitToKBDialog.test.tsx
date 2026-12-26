@@ -220,6 +220,20 @@ describe('SubmitToKBDialog', () => {
     expect(screen.getByText(/2 steps/)).toBeInTheDocument()
   })
 
+  it('renders without crashing when the resolution carries a missing steps array (#26535)', () => {
+    // A legacy/persisted Resolution can predate the steps field; the dialog
+    // header read steps.length unguarded and the KB-format helper mapped it
+    // unguarded, so the dialog crashed on open with "Cannot read properties
+    // of undefined" (the same class as the Share Mission dialog, #26508).
+    const legacyResolution: Resolution = {
+      ...BASE_RESOLUTION,
+      resolution: { summary: 'legacy fix', steps: undefined as unknown as string[] },
+    }
+    renderDialog({ ...DEFAULT_PROPS, resolution: legacyResolution })
+    expect(screen.getByRole('heading', { name: /Submit to Knowledge Base/i })).toBeInTheDocument()
+    expect(screen.getByText(/0 steps/)).toBeInTheDocument()
+  })
+
   // ── Mission type toggle ──────────────────────────────────────────────
 
   it('defaults to Fixer mission type', () => {

@@ -53,6 +53,10 @@ export function SubmitToKBDialog({ resolution, isOpen, onClose }: SubmitToKBDial
   const [isSubmitting, setIsSubmitting] = useState(false)
   const scanRanRef = useRef('')
   const isSubmitPending = isSubmitting
+  // Array safety (#26508/#26535): the render path must use the same guarded
+  // steps as the KB-format helper - reading resolution.resolution.steps.length
+  // directly crashes the dialog header on a legacy Resolution.
+  const stepCount = Array.isArray(resolution.resolution.steps) ? resolution.resolution.steps.length : 0
 
   const dialogKey = `${resolution.id}:${resolution.updatedAt}:${isOpen ? 'open' : 'closed'}`
   const filenameKey = `${dialogKey}:${missionClass}`
@@ -168,7 +172,7 @@ export function SubmitToKBDialog({ resolution, isOpen, onClose }: SubmitToKBDial
             <p className="text-2xs text-muted-foreground mt-1">
               {resolution.issueSignature.type}
               {resolution.issueSignature.resourceKind && ` · ${resolution.issueSignature.resourceKind}`}
-              {' · '}{t('missions.browser.stepsCount', { count: resolution.resolution.steps.length })}
+              {' · '}{t('missions.browser.stepsCount', { count: stepCount })}
             </p>
           </div>
 

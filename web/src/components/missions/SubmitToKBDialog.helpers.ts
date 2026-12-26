@@ -74,6 +74,9 @@ export const CNCF_PROJECT_KEYWORDS: Record<string, string> = {
 
 /** Try to detect the CNCF project from a resolution's context */
 export function detectCNCFProject(resolution: Resolution): string {
+  // Array safety (#26508/#26535): a legacy/persisted Resolution can carry a
+  // missing or non-array steps field; guard before spreading.
+  const steps = Array.isArray(resolution.resolution.steps) ? resolution.resolution.steps : []
   const searchTexts = [
     resolution.title,
     resolution.issueSignature.type,
@@ -81,7 +84,7 @@ export function detectCNCFProject(resolution: Resolution): string {
     resolution.issueSignature.namespace || '',
     resolution.issueSignature.resourceKind || '',
     resolution.resolution.summary || '',
-    ...resolution.resolution.steps,
+    ...steps,
     ...(resolution.context.operators || []),
   ].join(' ').toLowerCase()
 
@@ -117,7 +120,10 @@ export function resolutionToKBFormat(
   missionClass: MissionClass,
   cncfProject: string,
 ): Record<string, unknown> {
-  const steps = resolution.resolution.steps.map((step, i) => ({
+  // Array safety (#26508/#26535): same guard as the export helper in
+  // ShareMissionDialog - a legacy Resolution may lack the steps array.
+  const stepList = Array.isArray(resolution.resolution.steps) ? resolution.resolution.steps : []
+  const steps = stepList.map((step, i) => ({
     title: `Step ${i + 1}`,
     description: step }))
 
@@ -132,10 +138,10 @@ export function resolutionToKBFormat(
     ]
   }
 
-  if (resolution.resolution.summary || resolution.resolution.steps.length > 0) {
+  if (resolution.resolution.summary || stepList.length > 0) {
     mission.resolution = {
       summary: resolution.resolution.summary,
-      steps: resolution.resolution.steps,
+      steps: stepList,
       ...(resolution.resolution.yaml ? { yaml: resolution.resolution.yaml } : {}) }
   }
 
