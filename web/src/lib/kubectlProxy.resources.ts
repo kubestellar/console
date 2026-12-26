@@ -527,7 +527,8 @@ export class KubectlProxy extends KubectlProxyConnection {
     return (data.items || []).map((d: KubeDeployment) => {
       const status = d.status
       const spec = d.spec
-      const replicas = spec.replicas || 1
+      // 0 is a real value (scaled to zero); only a missing field means the default of 1
+      const replicas = spec.replicas ?? 1
       const ready = status.readyReplicas || 0
       const updated = status.updatedReplicas || 0
       const available = status.availableReplicas || 0
@@ -546,7 +547,8 @@ export class KubectlProxy extends KubectlProxyConnection {
         readyReplicas: ready,
         updatedReplicas: updated,
         availableReplicas: available,
-        progress: Math.round((ready / replicas) * 100),
+        // Nothing to roll out at zero replicas, same as the backend
+        progress: Math.round((replicas > 0 ? ready / replicas : 1) * 100),
         image: spec.template?.spec?.containers?.[0]?.image,
         labels: d.metadata.labels,
         annotations: d.metadata.annotations,

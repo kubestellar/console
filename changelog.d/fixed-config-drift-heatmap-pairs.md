@@ -1,1 +1,0 @@
-- Config Drift Heatmap counts drift only between clusters whose image or replica count differs. Before, one cluster that differed made every pair of clusters running that workload show drift, also pairs with the same configuration.

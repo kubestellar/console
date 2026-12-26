@@ -234,7 +234,7 @@ describe('useCachedData - part 3', () => {
       vi.unstubAllGlobals()
     })
 
-    it('coreFetchers.podIssues returns empty when both unavailable', async () => {
+    it('coreFetchers.podIssues throws when both unavailable', async () => {
       vi.doMock('../mcp/shared', () => ({
         clusterCacheRef: { clusters: [] },
         agentFetch: (...args: unknown[]) => globalThis.fetch(...(args as [RequestInfo, RequestInit?])),
@@ -244,8 +244,7 @@ describe('useCachedData - part 3', () => {
       mockUseCache.mockReturnValue(makeCacheResult([]))
 
       const { coreFetchers } = await loadModule()
-      const issues = await coreFetchers.podIssues()
-      expect(issues).toEqual([])
+      await expect(coreFetchers.podIssues()).rejects.toThrow('No data source available')
     })
 
     it('coreFetchers.deploymentIssues uses agent and derives issues', async () => {

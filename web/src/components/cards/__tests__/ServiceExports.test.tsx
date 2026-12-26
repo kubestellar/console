@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 
 // Standard mocks
 vi.mock('../../../lib/demoMode', () => ({
@@ -77,6 +77,21 @@ describe('ServiceExports', () => {
   it('renders without crashing', () => {
     const { container } = render(<ServiceExports />)
     expect(container).toBeTruthy()
+  })
+
+  it('counts all exports in the tiles when the list is filtered', () => {
+    const STATUSES = ['Ready', 'Ready', 'Pending']
+    mockServiceExports.mockReturnValue({
+      exports: STATUSES.map((status, i) => ({ name: `svc-${i}`, namespace: 'default', cluster: 'c1', status, targetClusters: [] })),
+      isLoading: false, isRefreshing: false, isDemoData: false, isFailed: false, consecutiveFailures: 0,
+    })
+    // The mocked useCardData returns no items, as if a search matched nothing.
+    render(<ServiceExports />)
+
+    const tileValue = (label: string) => screen.getByText(label).nextElementSibling?.textContent
+    expect(tileValue('serviceExports.exports')).toBe('3')
+    expect(tileValue('common:common.ready')).toBe('2')
+    expect(tileValue('common:common.pending')).toBe('1')
   })
 
   it('calls useCardLoadingState during render', () => {

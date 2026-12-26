@@ -218,7 +218,7 @@ function ServiceExportsInternal({ config: _config }: ServiceExportsProps) {
       <StatGrid cols={3} gap={2} className="mb-3">
         <div className="p-2 rounded-lg bg-blue-500/10 border border-blue-500/20 text-center">
           <p className="text-2xs text-blue-400">{t('serviceExports.exports')}</p>
-          <p className="text-lg font-bold text-foreground">{totalItems}</p>
+          <p className="text-lg font-bold text-foreground">{allExports.length}</p>
         </div>
         <div className="p-2 rounded-lg bg-green-500/10 border border-green-500/20 text-center">
           <p className="text-2xs text-green-400">{t('common:common.ready')}</p>

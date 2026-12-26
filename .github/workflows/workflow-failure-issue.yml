@@ -36,7 +36,9 @@ on:
       # Canaries / smoke tests (self-upgrade, routing, cross-platform)
       - "In-Place Upgrade Smoke"
       - "Route & Modal Smoke Test"
-      - "Console Live macOS Canary"
+      # NOTE: "Console Live macOS Canary" excluded — its failures are
+      # classified with evidence by console-live-promote-failure-issue.yml
+      # (#26506/#26505 double-file class, since #23524 added it here)
       - "Mission Control Kind E2E"
       - "Nightly UX Journey Tests"
       # Performance regression gates

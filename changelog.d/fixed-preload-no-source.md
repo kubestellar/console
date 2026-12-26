@@ -1,0 +1,1 @@
+- Pod issues, security issues and workloads that are preloaded before any data source answers are no longer stored as an empty result. Before, the Pod Issues and Security Issues cards could report no issues for up to 30 seconds without having checked, and the Workload Deployment card could show no workloads for up to a minute.

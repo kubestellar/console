@@ -1,0 +1,1 @@
+- Service Exports: the Exports tile counts all exports, like the Ready and Pending tiles beside it. Before, only the Exports tile followed the search and the cluster filter, so it could show fewer exports than were ready.

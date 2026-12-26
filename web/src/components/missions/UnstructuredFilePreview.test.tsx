@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { UnstructuredFilePreview } from './UnstructuredFilePreview'
 import type { UnstructuredPreview } from '../../lib/missions/fileParser'
 
@@ -107,6 +107,33 @@ describe('UnstructuredFilePreview', () => {
         onBack={vi.fn()}
       />
     )
+    expect(screen.getByText('Copy')).toBeInTheDocument()
+  })
+
+  it('reports a failed clipboard write instead of showing Copied (#26510)', async () => {
+    // copyToClipboard returns false on non-secure contexts / unsupported
+    // browsers; the old code showed "Copied" regardless.
+    const { copyToClipboard } = await import('../../lib/clipboard')
+    vi.mocked(copyToClipboard).mockResolvedValueOnce(false)
+    const showToast = vi.fn()
+    const { ToastContext } = await import('../ui/ToastContext')
+    render(
+      <ToastContext.Provider value={{ showToast }}>
+        <UnstructuredFilePreview
+          content="test: value"
+          format="yaml"
+          preview={mockPreview}
+          detectedProjects={[]}
+          fileName="test.yaml"
+          onConvert={vi.fn()}
+          onBack={vi.fn()}
+        />
+      </ToastContext.Provider>,
+    )
+    fireEvent.click(screen.getByText('Copy'))
+    await vi.waitFor(() => {
+      expect(showToast).toHaveBeenCalledWith('missions.browser.copyFailed', 'error')
+    })
     expect(screen.getByText('Copy')).toBeInTheDocument()
   })
 

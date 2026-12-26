@@ -15,6 +15,17 @@ type PopupControl = {
   required: boolean
   locators: (page: Page) => Locator[]
   afterClick?: (page: Page, trigger: Locator) => Promise<void>
+  /**
+   * Selector for the popup surface this control opens, when the generic
+   * isPopupCandidate scan cannot recognize it. Controls whose popup is a
+   * docked panel (the AI Missions sidebar: role-less, classed
+   * `fixed ... z-sidebar`, testId mission-sidebar) rather than a
+   * menu/dialog popover need this, or the scan finds nothing and the
+   * control reads as `macos-top-layer-hidden` on a healthy page.
+   */
+  popupSelector?: string
+  /** Extra settle time before measuring a panel that animates open. */
+  popupWaitMs?: number
 }
 
 type PopupDifference = {
@@ -141,7 +152,14 @@ const controls: PopupControl[] = [
       page.getByRole('button', { name: /ai missions/i }),
       page.getByText(/AI Missions/i),
       page.locator('[aria-label*="AI Missions" i]'),
+      page.getByTestId('navbar-ai-missions-btn'),
     ],
+    // The AI Missions trigger opens a docked panel (data-testid
+    // mission-sidebar), not a menu/dialog popover, so the generic
+    // isPopupCandidate scan cannot see it. Point the popup detection at the
+    // sidebar element itself once the trigger opens it.
+    popupSelector: '[data-testid="mission-sidebar"]',
+    popupWaitMs: 1_500,
   },
   {
     name: 'card-settings-menu',
@@ -214,7 +232,19 @@ test.describe('macOS WebKit live popup canary', () => {
         triggerBox = normalizeBox(await trigger.boundingBox())
         await trigger.click()
         await control.afterClick?.(page, trigger)
-        await page.waitForTimeout(600)
+        if (control.popupSelector) {
+          // Docked-panel controls: the panel mounts through a lazy boundary,
+          // so wait for the selector to appear before measuring, then let the
+          // open transition settle. A timeout here falls through to the
+          // generic scan (which reports the panel as not visible), keeping
+          // the failure classified rather than crashing the control loop.
+          await page
+            .waitForSelector(control.popupSelector, { state: 'visible', timeout: control.popupWaitMs ?? 3_000 })
+            .catch(() => undefined)
+          await page.waitForTimeout(600)
+        } else {
+          await page.waitForTimeout(600)
+        }
       } catch (error) {
         const screenshotPath = path.join(SCREENSHOT_DIR, `${control.name}-trigger-failed.png`)
         await page.screenshot({ path: screenshotPath, fullPage: false }).catch(() => undefined)
@@ -262,6 +292,7 @@ test.describe('macOS WebKit live popup canary', () => {
         control: control.name,
         triggerBox,
         screenshotPath: path.relative(process.cwd(), screenshotPath).replace(/\\/g, '/'),
+        popupSelector: control.popupSelector,
       })
       facts.push(fact)
       differences.push(...differencesFromFact(fact))
@@ -356,9 +387,11 @@ function normalizeBox(box: Awaited<ReturnType<Locator['boundingBox']>>): Box | n
 
 async function collectPopupFact(
   page: Page,
-  input: Pick<PopupFact, 'browser' | 'route' | 'control' | 'triggerBox' | 'screenshotPath'>,
+  input: Pick<PopupFact, 'browser' | 'route' | 'control' | 'triggerBox' | 'screenshotPath'> & {
+    popupSelector?: string
+  },
 ): Promise<PopupFact> {
-  return page.evaluate(({ browser, route, control, triggerBox, screenshotPath }) => {
+  return page.evaluate(({ browser, route, control, triggerBox, screenshotPath, popupSelector }) => {
     type Box = {
       x: number
       y: number
@@ -467,7 +500,18 @@ async function collectPopupFact(
         if (right.zIndex !== left.zIndex) return right.zIndex - left.zIndex
         return right.area - left.area
       })
-    const popup = allCandidates[0]?.element || null
+    // A control-declared popup surface (the AI Missions docked panel class:
+    // role-less, no popover/dropdown/menu/modal class, a z-sidebar fixed
+    // panel) is invisible to isPopupCandidate, so when the control names its
+    // popup by selector, that element IS the popup being measured - the
+    // generic scan would otherwise pick an unrelated leftover candidate (a
+    // command-key icon inside the navbar search hint) or nothing at all.
+    const declaredPopup = popupSelector
+      ? document.querySelector<HTMLElement>(popupSelector)
+      : null
+    const popup = declaredPopup && isVisible(declaredPopup)
+      ? declaredPopup
+      : allCandidates[0]?.element || null
     const popupRect = popup ? popup.getBoundingClientRect() : null
     const popupBox = boxFromRect(popupRect)
     const style = popup ? window.getComputedStyle(popup) : null

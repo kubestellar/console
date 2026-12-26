@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { clickableCardKeyboardProps } from '../../lib/cards/clickableCardKeyboardProps'
+import { useToast } from '../ui/Toast'
 
 // Loose translator type for dynamic key lookup in recommendation metadata.
 type TranslateFn = (key: string, opts?: Record<string, unknown>) => string
@@ -217,6 +218,7 @@ interface Props {
 export function RecommendedTasksPanel({ createTask }: Props) {
   const { t: tTyped } = useTranslation()
   const t = tTyped as unknown as TranslateFn
+  const { showToast } = useToast()
   const [collapsed, setCollapsed] = useState(false)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -232,7 +234,10 @@ export function RecommendedTasksPanel({ createTask }: Props) {
       setScheduledIds(prev => new Set(prev).add(rec.id))
       setExpandedId(null)
     } catch {
-      // Surface in UI? For pitch demo we just unblock the button.
+      // #26510: a failed schedule used to unblock the button silently,
+      // leaving the task uncreated with no feedback. Toast the failure so
+      // the operator knows to retry.
+      showToast(t('stellar.recommendedTasks.scheduleFailed'), 'error')
     } finally {
       setBusyId(null)
     }

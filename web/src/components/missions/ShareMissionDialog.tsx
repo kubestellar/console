@@ -35,6 +35,10 @@ interface ShareMissionDialogProps {
 type ExportChannel = 'json' | 'clipboard' | 'markdown' | 'yaml'
 
 function resolutionToMissionExport(resolution: Resolution): MissionExport {
+  // Array safety (#26508): a legacy/persisted Resolution can carry a missing
+  // or non-array steps field; guard before .map so the export dialog does
+  // not crash with "Cannot read properties of undefined".
+  const steps = Array.isArray(resolution.resolution.steps) ? resolution.resolution.steps : []
   return {
     version: '1.0',
     title: resolution.title,
@@ -45,12 +49,12 @@ function resolutionToMissionExport(resolution: Resolution): MissionExport {
       ...(resolution.issueSignature.resourceKind ? [resolution.issueSignature.resourceKind] : []),
     ].filter(Boolean),
     category: 'troubleshooting',
-    steps: resolution.resolution.steps.map((step, i) => ({
+    steps: steps.map((step, i) => ({
       title: `Step ${i + 1}`,
       description: step })),
     resolution: {
       summary: resolution.resolution.summary || '',
-      steps: resolution.resolution.steps,
+      steps,
       yaml: resolution.resolution.yaml },
     metadata: {
       author: resolution.sharedBy || resolution.userId,
