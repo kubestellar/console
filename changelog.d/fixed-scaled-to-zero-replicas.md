@@ -1,0 +1,1 @@
+- Deployments scaled to zero are now shown as 0/0 and running. Before, the Workload Deployment card showed them as 0/1 and "Degraded", and deployment lists read directly through the local agent marked them as failed.

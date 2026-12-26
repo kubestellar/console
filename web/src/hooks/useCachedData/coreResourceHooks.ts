@@ -261,7 +261,7 @@ async function fetchWorkloadsViaRest(): Promise<Workload[] | null> {
       type: (String(d.type || 'Deployment')) as Workload['type'],
       cluster: String(d.cluster || ''),
       targetClusters: (d.targetClusters as string[]) || (d.cluster ? [String(d.cluster)] : []),
-      replicas: Number(d.replicas || 1),
+      replicas: Number(d.replicas ?? 1),
       readyReplicas: Number(d.readyReplicas || 0),
       status: (String(d.status || 'Running')) as Workload['status'],
       image: String(d.image || ''),

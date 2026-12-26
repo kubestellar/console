@@ -423,6 +423,21 @@ describe('fetchWorkloadsFromAgent', () => {
     expect(result![0].status).toBe('Degraded')
   })
 
+  it('shows a deployment scaled to zero as running with 0 replicas', async () => {
+    mockClusterCacheRef.clusters = [
+      { name: 'prod', reachable: true },
+    ]
+    mockAgentFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        deployments: [{ name: 'idle', status: 'running', replicas: 0, readyReplicas: 0 }],
+      }),
+    })
+
+    const result = await fetchWorkloadsFromAgent()
+    expect(result![0]).toMatchObject({ replicas: 0, readyReplicas: 0, status: 'Running' })
+  })
+
   it('returns null when all clusters fail', async () => {
     mockClusterCacheRef.clusters = [
       { name: 'prod', reachable: true },
