@@ -10,6 +10,7 @@ import { ProactiveNudge } from './ProactiveNudge'
 import { CatchUpBanner } from './CatchUpBanner'
 import type { CatchUpState } from '../../hooks/useStellar'
 import type { PendingAction } from './EventCard'
+import { Button } from '../ui/Button'
 
 interface Msg {
   id: string
@@ -237,14 +238,15 @@ export function ChatPanel({
         </span>
         <div style={FLEX_SPACER_STYLE} />
         <ProviderSelector session={providerSession} onSelect={onProviderChange} />
-        <button
+        <Button
+          variant="ghost"
           className="text-xs"
           onClick={() => {
             chatSessionEmittedRef.current = false
             setMsgs([WELCOME])
           }}
           style={CLEAR_BUTTON_STYLE}
-        >clear</button>
+        >clear</Button>
       </div>
 
       <div
@@ -272,13 +274,14 @@ export function ChatPanel({
             <MessageBubble msg={msg} />
             {msg.suggestedTask && (
               <div className="-mt-2 pl-2">
-                <button
+                <Button
+                  variant="ghost"
                   className="mt-1 px-2 py-0.5 text-xs"
                   onClick={() => { void createTask(msg.suggestedTask || '', `From Stellar chat message ${msg.id}`, 'stellar') }}
                   style={LOG_AS_TASK_BUTTON_STYLE}
                 >
                   + Log as task
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -298,14 +301,15 @@ export function ChatPanel({
             }}
           >
             <span>⚡ Will execute: {localPendingAction.actionType} on {localPendingAction.namespace}/{localPendingAction.name} ({localPendingAction.cluster})</span>
-            <button
+            <Button
+              variant="ghost"
               className="text-xs"
               onClick={() => setLocalPendingAction(null)}
               style={PENDING_CANCEL_BUTTON_STYLE}
               title="Cancel — send as chat instead"
             >
               ✕
-            </button>
+            </Button>
           </div>
         )}
         <div className="flex items-end gap-1.5 px-2.5 py-2" style={{
@@ -335,7 +339,8 @@ export function ChatPanel({
               opacity: busy ? 0.6 : 1,
             }}
           />
-          <button
+          <Button
+            variant="ghost"
             className="px-2.5 py-1 text-sm"
             onClick={() => { void send() }}
             disabled={!input.trim() || busy}
@@ -351,7 +356,7 @@ export function ChatPanel({
             }}
           >
             {busy ? '···' : '↑'}
-          </button>
+          </Button>
         </div>
         <div className="mt-1 pl-0.5 text-xs" style={TEXT_DIM_STYLE}>
           Enter to send · Shift+Enter for newline

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { StellarNotification, StellarSolve } from '../../types/stellar'
 import { RefreshIndicator } from '../ui/RefreshIndicator'
+import { Button } from '../ui/Button'
 
 const TEXT_MUTED_STYLE = { color: 'var(--s-text-muted)' } as const
 const TEXT_DIM_STYLE = { color: 'var(--s-text-dim)' } as const
@@ -62,17 +63,19 @@ export function DigestCard({ notification, solves, onDismiss, onOpenEvent }: Dig
           className="mr-1"
         />
         <div style={FLEX_SPACER_STYLE} />
-        <button
+        <Button
+          variant="ghost"
           onClick={() => setExpanded(e => !e)}
           className="text-xs"
           style={ICON_BUTTON_MUTED_STYLE}
-        >{expanded ? '▼' : '▶'}</button>
-        <button
+        >{expanded ? '▼' : '▶'}</Button>
+        <Button
+          variant="ghost"
           onClick={onDismiss}
           title={t('actions.dismiss')}
           className="text-xs"
           style={ICON_BUTTON_DIM_STYLE}
-        >✕</button>
+        >✕</Button>
       </div>
       <div className="mt-1.5 text-xs" style={BODY_TEXT_STYLE}>
         {notification.body}
@@ -116,7 +119,8 @@ function DigestGroup({
       </div>
       <div className="flex flex-col gap-0.5">
         {items.map(item => (
-          <button
+          <Button
+            variant="ghost"
             key={item.id}
             onClick={() => item.eventId && onOpen?.(item.eventId)}
             className="flex items-baseline gap-2 px-1.5 py-1 text-xs"
@@ -134,7 +138,7 @@ function DigestGroup({
             <span className="text-xs" style={TEXT_DIM_STYLE}>
               {t('stellar.digest.actionCount', { count: item.actionsTaken })}
             </span>
-          </button>
+          </Button>
         ))}
       </div>
     </div>

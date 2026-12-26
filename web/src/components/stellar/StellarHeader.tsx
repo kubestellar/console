@@ -148,13 +148,11 @@ export function StellarHeader({
       )}
 
       {showCollapse && onCollapse && (
-        <button
+        <Button
+          variant="ghost"
           onClick={onCollapse}
           className="p-0.5"
           style={{
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
             color: 'var(--s-text-dim)',
             fontSize: 14,
             lineHeight: 1,
@@ -164,7 +162,7 @@ export function StellarHeader({
           title={t('actions.collapse')}
         >
           ▸
-        </button>
+        </Button>
       )}
     </div>
   )
