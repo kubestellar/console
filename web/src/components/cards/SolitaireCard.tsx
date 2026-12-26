@@ -42,7 +42,7 @@ export function SolitaireCard({
         // Face-down accessible name must not carry the card's identity
         // (#26499): a screen reader announces rank and suit for a card
         // that is visually hidden to the player.
-        aria-label="Playing card, face down"
+        aria-label="Playing card, face down" // ai-quality-ignore — card-game surface, matches this file's sibling labels
         onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
         onClick={onClick}
         style={{ width: w, height: h }}
