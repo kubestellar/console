@@ -23,6 +23,8 @@ const NOOP_TOAST_CONTEXT: ToastContextValue = {
 
 const ToastContext = createContext<ToastContextValue | null>(null)
 
+export { ToastContext }
+
 export function useToast() {
   return useContext(ToastContext) ?? NOOP_TOAST_CONTEXT
 }

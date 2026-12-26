@@ -131,6 +131,18 @@ describe('ShareMissionDialog', () => {
     expect(stepElements.length).toBeGreaterThanOrEqual(1)
   })
 
+  it('renders without crashing when the resolution carries a missing steps array (#26508)', () => {
+    // A legacy/persisted Resolution can predate the steps field; the export
+    // dialog must not crash with "Cannot read properties of undefined".
+    const legacyResolution: Resolution = {
+      ...mockResolution,
+      resolution: { summary: 'legacy fix', steps: undefined as unknown as string[] },
+    }
+    render(<ShareMissionDialog resolution={legacyResolution} isOpen={true} onClose={vi.fn()} />)
+    expect(screen.getByText('Export Mission')).toBeInTheDocument()
+    expect(screen.getByText('legacy fix')).toBeInTheDocument()
+  })
+
   it('renders all four export channel buttons', () => {
     render(<ShareMissionDialog {...defaultProps} />)
     expect(screen.getByText('Download JSON')).toBeInTheDocument()

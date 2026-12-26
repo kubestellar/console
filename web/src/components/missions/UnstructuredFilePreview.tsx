@@ -27,6 +27,7 @@ import type { MissionExport } from '../../lib/missions/types'
 import type { UnstructuredPreview } from '../../lib/missions/fileParser'
 import type { ApiGroupMapping } from '../../lib/missions/apiGroupMapping'
 import { copyToClipboard } from '../../lib/clipboard'
+import { useToast } from '../ui/Toast'
 import { CompactErrorBoundary } from '../CompactErrorBoundary'
 
 // ============================================================================
@@ -79,6 +80,7 @@ function UnstructuredFilePreviewInner({
   kubaraChartName,
   onUseInMissionControl }: UnstructuredFilePreviewProps) {
   const { t } = useTranslation()
+  const { showToast } = useToast()
   const [showFullContent, setShowFullContent] = useState(false)
   const [copied, setCopied] = useState(false)
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -99,8 +101,21 @@ function UnstructuredFilePreviewInner({
   const FormatIcon = format === 'yaml' ? FileCode : FileText
 
   const handleCopy = async () => {
-    await copyToClipboard(content)
-    setCopied(true)
+    // #26510/#26508: copyToClipboard returns false (or can throw) on
+    // non-secure contexts and unsupported browsers; the old code always
+    // showed "Copied" and an unhandled rejection could follow. Report the
+    // failure instead of lying about the clipboard state.
+    try {
+      const ok = await copyToClipboard(content)
+      if (!ok) {
+        showToast(t('missions.browser.copyFailed'), 'error')
+        return
+      }
+      setCopied(true)
+    } catch {
+      showToast(t('missions.browser.copyFailed'), 'error')
+      return
+    }
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
     copyTimerRef.current = setTimeout(() => setCopied(false), COPY_FEEDBACK_TIMEOUT_MS)
   }

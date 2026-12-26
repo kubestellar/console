@@ -265,6 +265,28 @@ describe('ClusterGroupsForms', () => {
       expect(screen.getByRole('button', { name: 'common:common.cancel' })).toBeEnabled()
     })
 
+    it('reports an unsuccessful preview instead of showing an empty match list (#26510)', async () => {
+      const user = userEvent.setup()
+      mockPreviewQuery.mockRejectedValueOnce(new Error('preview failed'))
+      render(
+        <ToastProvider>
+          <CreateGroupForm
+            availableClusters={AVAILABLE_CLUSTERS}
+            clusterHealthMap={buildHealthMap()}
+            onSave={vi.fn()}
+            onCancel={vi.fn()}
+          />
+        </ToastProvider>,
+      )
+      await switchToDynamicMode(user)
+      await user.type(getLabelSelectorInput(), LABEL_SELECTOR_VALUE)
+      await user.click(getPreviewButton())
+      // The failed preview must surface a toast; before #26510 it silently
+      // rendered "0 matches", indistinguishable from a real empty result.
+      expect(await screen.findByText('cards:clusterGroups.previewFailed')).toBeInTheDocument()
+      expect(getPreviewButton()).toBeEnabled()
+    })
+
   describe('QueryBuilder', () => {
     it('fires onLabelSelectorChange when label selector input changes', async () => {
       const user = userEvent.setup()

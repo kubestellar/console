@@ -58,6 +58,27 @@ describe('RecommendedTasksPanel', () => {
     expect(createTask).toHaveBeenCalledTimes(1)
   })
 
+  it('shows an error toast when createTask rejects (#26510)', async () => {
+    // The schedule catch block used to swallow the failure ("For pitch demo
+    // we just unblock the button"), leaving the task uncreated with no
+    // feedback. It must now surface the failure via the toast context.
+    const showToast = vi.fn()
+    const { ToastContext } = await import('../../ui/Toast')
+    const createTask = vi.fn(() => Promise.reject(new Error('boom')))
+    render(
+      <ToastContext.Provider value={{ showToast }}>
+        <RecommendedTasksPanel createTask={createTask} />
+      </ToastContext.Provider>,
+    )
+    fireEvent.click(screen.getByText('stellar.recommendedTasks.items.auditRbac.title'))
+    fireEvent.click(screen.getByText('stellar.recommendedTasks.schedule.doNow'))
+    await vi.waitFor(() => {
+      expect(showToast).toHaveBeenCalledWith('stellar.recommendedTasks.scheduleFailed', 'error')
+    })
+    // The button must unblock (busyId cleared) even after the failure.
+    expect(screen.getByText('stellar.recommendedTasks.schedule.doNow')).toBeTruthy()
+  })
+
   it('collapses and re-expands the panel when the header is clicked', () => {
     renderPanel()
     const header = screen.getByText('stellar.recommendedTasks.stellarSuggests')
