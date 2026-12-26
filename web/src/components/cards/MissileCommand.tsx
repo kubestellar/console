@@ -285,47 +285,62 @@ export function MissileCommand(_props: CardComponentProps) {
     }
   }, [isPlaying, draw])
 
+  // Fire a player missile at game-canvas coordinates (click or keyboard).
+  const fireAt = (clickX: number, clickY: number) => {
+    if (!isPlaying || gameOver) return
+
+    // Find nearest battery with ammo
+    const state = gameStateRef.current
+    let bestBatt: MissileBattery | null = null
+    let bestDist = Infinity
+    for (const batt of state.batteries) {
+      if (batt.ammo <= 0) continue
+      const bx = batt.x + MISSILE_BATTERY_WIDTH / 2
+      const d = Math.abs(bx - clickX)
+      if (d < bestDist) {
+        bestDist = d
+        bestBatt = batt
+      }
+    }
+
+    if (!bestBatt) return
+
+    const launchX = bestBatt.x + MISSILE_BATTERY_WIDTH / 2
+    const battX = bestBatt.x
+
+    setBatteries(bs => bs.map(b => (b.x === battX ? { ...b, ammo: b.ammo - 1 } : b)))
+    setPlayerMissiles(ms => [
+      ...ms,
+      {
+        id: nextIdRef.current++,
+        x: launchX,
+        y: LAUNCH_Y,
+        targetX: clickX,
+        targetY: clickY,
+        speed: PLAYER_MISSILE_SPEED },
+    ])
+  }
+
   // Mouse / touch interaction for firing
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-      if (!isPlaying || gameOver) return
       const canvas = canvasRef.current
       if (!canvas) return
       const rect = canvas.getBoundingClientRect()
       const scale = isExpanded ? 1.3 : 1
-      const clickX = (e.clientX - rect.left) / scale
-      const clickY = (e.clientY - rect.top) / scale
-
-      // Find nearest battery with ammo
-      const state = gameStateRef.current
-      let bestBatt: MissileBattery | null = null
-      let bestDist = Infinity
-      for (const batt of state.batteries) {
-        if (batt.ammo <= 0) continue
-        const bx = batt.x + MISSILE_BATTERY_WIDTH / 2
-        const d = Math.abs(bx - clickX)
-        if (d < bestDist) {
-          bestDist = d
-          bestBatt = batt
-        }
-      }
-
-      if (!bestBatt) return
-
-      const launchX = bestBatt.x + MISSILE_BATTERY_WIDTH / 2
-      const battX = bestBatt.x
-
-      setBatteries(bs => bs.map(b => (b.x === battX ? { ...b, ammo: b.ammo - 1 } : b)))
-      setPlayerMissiles(ms => [
-        ...ms,
-        {
-          id: nextIdRef.current++,
-          x: launchX,
-          y: LAUNCH_Y,
-          targetX: clickX,
-          targetY: clickY,
-          speed: PLAYER_MISSILE_SPEED },
-      ])
+      fireAt((e.clientX - rect.left) / scale, (e.clientY - rect.top) / scale)
     }
+
+  // Keyboard interaction for firing (#26499): the canvas is focusable
+  // (tabIndex) but a keypress did nothing, so the game was
+  // mouse-only. Enter/Space fire at the tracked cursor position —
+  // the crosshair the draw loop renders — so the same aim the mouse
+  // shows is the aim the keyboard gets.
+  const handleCanvasKeyDown = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault()
+    const { x, y } = gameStateRef.current.cursorPos
+    fireAt(x, y)
+  }
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
       const canvas = canvasRef.current
@@ -378,6 +393,7 @@ export function MissileCommand(_props: CardComponentProps) {
           aria-label={`Missile Command game area`}
           tabIndex={0}
           onClick={handleCanvasClick}
+          onKeyDown={handleCanvasKeyDown}
           onMouseMove={handleMouseMove}
         />
 
