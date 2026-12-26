@@ -2,11 +2,22 @@
  * Tests for useLocalClusterFilter — the shared dropdown-state hook used by
  * cards that render CardClusterFilter without going through useCardFilters.
  */
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useLocalClusterFilter } from '../cardFilters'
 
+let mockIsAllClustersSelected = true
+vi.mock('../../../hooks/useGlobalFilters', () => ({
+  useGlobalFilters: () => ({
+    isAllClustersSelected: mockIsAllClustersSelected,
+  }),
+}))
+
 describe('useLocalClusterFilter', () => {
+  beforeEach(() => {
+    mockIsAllClustersSelected = true
+    localStorage.clear()
+  })
   it('starts with an empty selection and a closed dropdown', () => {
     const { result } = renderHook(() => useLocalClusterFilter())
     expect(result.current.localClusterFilter).toEqual([])
@@ -80,5 +91,40 @@ describe('useLocalClusterFilter', () => {
       addSpy.mockRestore()
       removeSpy.mockRestore()
     }
+  })
+
+  it('restores the previous local selection when a global cluster filter is cleared', () => {
+    const { result, rerender } = renderHook(() => useLocalClusterFilter({ storageKey: 'test-card' }))
+
+    act(() => result.current.setLocalClusterFilter(['alpha', 'beta']))
+    expect(result.current.localClusterFilter).toEqual(['alpha', 'beta'])
+
+    // Apply global cluster filter
+    mockIsAllClustersSelected = false
+    rerender()
+    expect(result.current.localClusterFilter).toEqual([])
+    expect(localStorage.getItem('kubestellar-card-filter:test-card')).toBe(JSON.stringify(['alpha', 'beta']))
+
+    // Clear global cluster filter
+    mockIsAllClustersSelected = true
+    rerender()
+    expect(result.current.localClusterFilter).toEqual(['alpha', 'beta'])
+  })
+
+  it('keeps a manual local selection made while a global filter is active', () => {
+    const { result, rerender } = renderHook(() => useLocalClusterFilter())
+
+    act(() => result.current.setLocalClusterFilter(['alpha']))
+
+    mockIsAllClustersSelected = false
+    rerender()
+    expect(result.current.localClusterFilter).toEqual([])
+
+    act(() => result.current.setLocalClusterFilter(['gamma']))
+    expect(result.current.localClusterFilter).toEqual(['gamma'])
+
+    mockIsAllClustersSelected = true
+    rerender()
+    expect(result.current.localClusterFilter).toEqual(['gamma'])
   })
 })
