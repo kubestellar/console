@@ -13,6 +13,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { clickableCardKeyboardProps } from '../../lib/cards/clickableCardKeyboardProps'
 import { useToast } from '../ui/Toast'
+import { Button } from '../ui/Button'
 
 // Loose translator type for dynamic key lookup in recommendation metadata.
 type TranslateFn = (key: string, opts?: Record<string, unknown>) => string
@@ -337,7 +338,8 @@ export function RecommendedTasksPanel({ createTask }: Props) {
                         borderTop: '1px dashed var(--s-border)',
                       }}>
                         {SCHEDULE_CHOICES.map(choice => (
-                          <button
+                          <Button
+                            variant="ghost"
                             key={choice.id}
                             disabled={busyId === rec.id}
                             onClick={(e) => { e.stopPropagation(); void onSchedule(rec, choice) }}
@@ -351,7 +353,7 @@ export function RecommendedTasksPanel({ createTask }: Props) {
                               cursor: busyId === rec.id ? 'wait' : 'pointer',
                               opacity: busyId === rec.id ? ACTION_BUTTON_OPACITY : DEFAULT_OPACITY,
                             }}
-                          >{t(choice.labelKey)}</button>
+                          >{t(choice.labelKey)}</Button>
                         ))}
                       </div>
                     )}

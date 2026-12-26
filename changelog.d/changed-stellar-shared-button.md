@@ -1,0 +1,1 @@
+- Migrated the stellar header collapse control, the chat panel's clear/log-as-task/cancel/send buttons, the digest card's expand/dismiss/item controls, and the recommended-tasks schedule chips to the shared `Button` component (`variant="ghost"`), keeping their exact `className` and stellar `--s-*` style props so colors, sizing and hover states are unchanged.
