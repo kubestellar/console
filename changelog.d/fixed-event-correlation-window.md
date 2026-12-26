@@ -1,1 +1,0 @@
-- Cross-Cluster Event Correlation now matches warnings from different clusters that are less than five minutes apart even when a five-minute clock mark falls between them, such as 10:04:59 and 10:05:01. The detected time is now the time of the first warning.

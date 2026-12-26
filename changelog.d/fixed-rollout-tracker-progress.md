@@ -1,1 +1,0 @@
-- Deployment Rollout Tracker shows a cluster that still runs the old image as pending at 0%. Before, it showed 100% when its old pods were healthy. A cluster on the new image now shows how many replicas have been updated and are ready, instead of always 100%.
