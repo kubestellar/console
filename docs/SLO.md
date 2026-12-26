@@ -166,10 +166,10 @@ streak of 3 or more consecutive days escalated to the owner as a
 release-channel outage.
 
 **Current state (known-red, recorded 2026-12-26):** the promote has failed
-8 consecutive scheduled runs (Dec 18–25: runs 50294768415, 50486883293,
+9 consecutive scheduled runs (Dec 18–26: runs 50294768415, 50486883293,
 50624650811, 50800329902, 51057017190, 51331873928, 51584668792,
-51784733450), every one
-at the `Pre-flight deployer RBAC escalation check` step (the Dec-19 run
+51784733450, 51947265067). The first eight failed at the
+`Pre-flight deployer RBAC escalation check` step (the Dec-19 run
 reached the deploy step and was refused there, same cause): the
 `console-live-deployer` ServiceAccount holds the patch verb on the chart's
 ClusterRole but not every rule the chart grants, so the RBAC escalation
@@ -180,7 +180,16 @@ tracker for the grant is
 [#26342](https://github.com/kubestellar/console/issues/26342), which also
 carries the exact `kubectl` commands and took over the carrier role after
 #26336 closed #21087 on its own repo-side deliverable (label preservation
-on recurrence updates). The last green promote is run 50052130038
+on recurrence updates). **The Dec-26 run (51947265067) failed at a
+different, repo-side step**: the digest-pinning fix #26490 set
+`image.tag` to the candidate digest while the chart's template joined it
+with a colon, rendering `repository:sha256:<hash>` — an invalid image
+reference the kubelet rejects — so the canary pod sat in
+`InvalidImageName` and the run died at `Deploy candidate to private
+canary` (#26543; the chart now renders `repository@sha256:<hash>` and
+`helm-test.yml` gates the form). Two blockers now hold the channel: the
+owner-only RBAC grant above and this rendering fix's first scheduled
+run. The last green promote is run 50052130038
 (2026-12-17 12:24 UTC, which deployed `main-c40f6812` — its evidence
 artifact's `diagnostics/live-pod-logs.log` records the pod starting with
 that version), so this is promote-availability, not an availability
@@ -209,7 +218,13 @@ merged 2026-12-25 13:32 UTC): the resolve step captures the candidate
 digest and both values blocks pin the immutable `@sha256:` reference, so
 new deploys pin the digest and the skip comparison is digest-based - a
 future pod restart re-pulls the pinned manifest, not whatever `:main`
-points at. The dark channel predates the fix, so the drift already
+points at. (The digest pin's first scheduled run, 51947265067 on
+2026-12-26, failed on rendering, not pinning: the chart joined the
+digest with a colon and the kubelet rejected the image name. The
+`kubestellar-console.image` helper now renders `repository@sha256:<hash>`
+and `helm-test.yml` asserts the form, #26543; until a promote runs green
+past that step, the serving drift above is still live.) The dark channel
+predates the fix, so the drift already
 recorded above stays until the channel reopens and the next green promote
 deploys a tested digest. See
 [`runbooks/console-live-promote-no-alert.md`](runbooks/console-live-promote-no-alert.md)
