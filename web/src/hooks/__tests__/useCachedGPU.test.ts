@@ -5,7 +5,9 @@ import { renderHook } from '@testing-library/react'
 // Hoisted mocks
 // ---------------------------------------------------------------------------
 
-const { mockUseCache, mockCreateCachedHook } = vi.hoisted(() => ({
+const { mockUseCache, mockCreateCachedHook, mockFetchFromAllClustersViaBackend, mockFetchViaBackendSSE } = vi.hoisted(() => ({
+  mockFetchFromAllClustersViaBackend: vi.fn(),
+  mockFetchViaBackendSSE: vi.fn(),
   mockUseCache: vi.fn(),
   mockCreateCachedHook: vi.fn((config: Record<string, unknown>) => () => mockUseCache(config)),
 }))
@@ -20,6 +22,8 @@ vi.mock('../../lib/cache/fetcherUtils', () => ({
   fetchAPI: vi.fn(),
   fetchFromAllClusters: vi.fn(),
   fetchViaSSE: vi.fn(),
+  fetchFromAllClustersViaBackend: mockFetchFromAllClustersViaBackend,
+  fetchViaBackendSSE: mockFetchViaBackendSSE,
   getToken: vi.fn(() => null),
   AGENT_HTTP_TIMEOUT_MS: 30000,
 }))
@@ -174,5 +178,37 @@ describe('useCachedWarningEvents', () => {
   it('cluster in cache key when provided', () => {
     renderHook(() => useCachedWarningEvents('prod-cluster'))
     expect(mockUseCache.mock.calls[0][0].key).toContain('prod-cluster')
+  })
+
+  describe('limit across clusters', () => {
+    const warning = (cluster: string, lastSeen?: string) => ({ cluster, lastSeen, type: 'Warning' })
+    const EVENTS = [
+      warning('busy', '2026-01-01T10:03:00Z'),
+      warning('busy', '2026-01-01T10:01:00Z'),
+      warning('busy'),
+      warning('quiet', '2026-01-01T10:02:00Z'),
+    ]
+    const NEWEST_TWO = [EVENTS[0], EVENTS[3]]
+    const LIMIT = 2
+
+    const getCacheConfig = () => {
+      renderHook(() => useCachedWarningEvents(undefined, undefined, { limit: LIMIT }))
+      return mockUseCache.mock.calls[0][0]
+    }
+
+    it('keeps the newest events of all clusters, not those of the first cluster', async () => {
+      mockFetchFromAllClustersViaBackend.mockResolvedValue(EVENTS)
+      expect(await getCacheConfig().fetcher()).toEqual(NEWEST_TWO)
+    })
+
+    it('does the same for streamed and partial results', async () => {
+      mockFetchViaBackendSSE.mockImplementation(async (_endpoint, _key, _params, onPartial) => {
+        onPartial(EVENTS)
+        return EVENTS
+      })
+      const onProgress = vi.fn()
+      expect(await getCacheConfig().progressiveFetcher(onProgress)).toEqual(NEWEST_TWO)
+      expect(onProgress).toHaveBeenCalledWith(NEWEST_TWO)
+    })
   })
 })
