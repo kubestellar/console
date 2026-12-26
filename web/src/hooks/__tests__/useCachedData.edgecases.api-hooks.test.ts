@@ -514,13 +514,12 @@ describe('useCachedData', () => {
   describe('coreFetchers', () => {
     afterEach(() => { vi.unstubAllGlobals() })
 
-    it('coreFetchers.podIssues returns empty when no agent and no token', async () => {
+    it('coreFetchers.podIssues throws when no agent and no token', async () => {
       localStorage.removeItem('kc_token')
       mockIsAgentUnavailable.mockReturnValue(true)
 
       const { coreFetchers } = await loadModule()
-      const result = await coreFetchers.podIssues()
-      expect(result).toEqual([])
+      await expect(coreFetchers.podIssues()).rejects.toThrow('No data source available')
     })
 
     it('coreFetchers.deployments throws when no agent and no token', async () => {
@@ -542,22 +541,20 @@ describe('useCachedData', () => {
       expect(result).toEqual([])
     })
 
-    it('coreFetchers.securityIssues returns empty when no sources available', async () => {
+    it('coreFetchers.securityIssues throws when no sources available', async () => {
       localStorage.removeItem('kc_token')
       mockIsAgentUnavailable.mockReturnValue(true)
 
       const { coreFetchers } = await loadModule()
-      const result = await coreFetchers.securityIssues()
-      expect(result).toEqual([])
+      await expect(coreFetchers.securityIssues()).rejects.toThrow('No data source available')
     })
 
-    it('coreFetchers.workloads returns empty when no sources available', async () => {
+    it('coreFetchers.workloads throws when no sources available', async () => {
       localStorage.removeItem('kc_token')
       mockIsAgentUnavailable.mockReturnValue(true)
 
       const { coreFetchers } = await loadModule()
-      const result = await coreFetchers.workloads()
-      expect(result).toEqual([])
+      await expect(coreFetchers.workloads()).rejects.toThrow('No data source available')
     })
   })
 

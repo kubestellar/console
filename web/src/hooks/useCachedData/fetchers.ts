@@ -39,7 +39,9 @@ import type {
 } from '../useMCP'
 import type { Workload } from '../useWorkloads'
 
-/** Core data fetchers - used by prefetchCardData to warm caches at startup */
+/** Core data fetchers - used by prefetchCardData to warm caches at startup.
+ *  Throw, don't return [], when no source is available: an empty list is cached
+ *  as fresh, and the card then shows it without fetching (#23611). */
 export const coreFetchers = {
   pods: async (): Promise<PodInfo[]> => {
     const pods = await fetchFromAllClusters<PodInfo>('pods', 'pods', {})
@@ -56,7 +58,7 @@ export const coreFetchers = {
       const issues = await fetchFromAllClustersViaBackend<PodIssue>('pod-issues', 'issues', {})
       return issues.sort((a, b) => (b.restarts || 0) - (a.restarts || 0))
     }
-    return []
+    throw new Error('No data source available')
   },
   events: async (): Promise<ClusterEvent[]> => {
     // Ask each cluster: without a cluster parameter kc-agent answers 200 with
@@ -130,12 +132,12 @@ export const coreFetchers = {
     const token = getToken()
     if (token && token !== 'demo-token' && !isBackendUnavailable()) {
       // security-issues is a backend-only endpoint (#9996)
-      try {
-        const data = await fetchBackendAPI<{ issues: SecurityIssue[] }>('security-issues', {})
-        if (data?.issues && data.issues.length > 0) return data.issues
-      } catch { /* fall through */ }
+      const data = await fetchBackendAPI<{ issues: SecurityIssue[] }>('security-issues', {})
+      return data?.issues || []
     }
-    return []
+    // An empty kubectl scan is not proof of zero issues: it also skips clusters
+    // whose command failed.
+    throw new Error('No data source available')
   },
   nodes: async (): Promise<NodeInfo[]> => {
     return fetchFromAllClusters<NodeInfo>('nodes', 'nodes', {})
@@ -175,6 +177,6 @@ export const coreFetchers = {
         }))
       }
     }
-    return []
+    throw new Error('No data source available')
   }
 }
