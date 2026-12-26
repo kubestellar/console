@@ -805,9 +805,9 @@ else
   fail "classifier has a live-site-unavailable failure type" \
     "FAILURE_TYPE_METADATA and classifyFailure must keep the live-site-unavailable type so 5xx outages do not land in the auth-boundary tracker, see #26343"
 fi
-if grep -q "hasLiveSiteUnavailableFailure(authEvidenceText)) return 'live-site-unavailable'" "$CLASSIFIER_CJS" \
-  && grep -n "hasLiveSiteUnavailableFailure(authEvidenceText)) return 'live-site-unavailable'" "$CLASSIFIER_CJS" \
-    | head -1 | cut -d: -f1 | { read -r unavail_line; grep -n "hasAuthBoundaryFailure(authEvidenceText)) return 'auth-boundary'" "$CLASSIFIER_CJS" | head -1 | cut -d: -f1 | { read -r auth_line; if [ -n "$unavail_line" ] && [ -n "$auth_line" ] && [ "$unavail_line" -lt "$auth_line" ]; then exit 0; else exit 1; fi; } }; then
+if grep -q "hasLiveSiteUnavailableFailure(authEvidenceText) && !hasStructuredProductEvidence) return 'live-site-unavailable'" "$CLASSIFIER_CJS" \
+  && grep -n "hasLiveSiteUnavailableFailure(authEvidenceText) && !hasStructuredProductEvidence) return 'live-site-unavailable'" "$CLASSIFIER_CJS" \
+    | head -1 | cut -d: -f1 | { read -r unavail_line; grep -n "hasAuthBoundaryFailure(authEvidenceText) && !hasLiveSiteUnavailableFailure(authEvidenceText)) return 'auth-boundary'" "$CLASSIFIER_CJS" | head -1 | cut -d: -f1 | { read -r auth_line; if [ -n "$unavail_line" ] && [ -n "$auth_line" ] && [ "$unavail_line" -lt "$auth_line" ]; then exit 0; else exit 1; fi; } }; then
   pass "5xx arm classifies before the auth-boundary arm"
 else
   fail "5xx arm classifies before the auth-boundary arm" \
@@ -834,6 +834,116 @@ if grep -q "misfiled recurrence" "$RUNBOOK" \
 else
   fail "runbook teaches the misfiled-recurrence triage for an already-reopened tracker" \
     "docs/runbooks/console-live-promote-no-alert.md must keep the section teaching what to do with a tracker the pre-fix classifier already reopened with a misfiled 503 recurrence (the #20594 shape): verify the class no longer routes there by replaying the log shape, check the surrounding slots, then close-as-resolved or retitle - closing does not disarm the recurrence path, see #26343 and #26345"
+fi
+
+# The mixed shape (run 51873535056, 2026-12-26): the availability arm is
+# scoped to the POLL-ONLY shape. When structured product evidence exists
+# in the same run, the product evidence classifies it and the 5xx rides
+# along in the body - otherwise the availability note ("nothing in this
+# repository can fix it") gets filed on a tracker whose own evidence
+# names a fixable product failure. These pins hold the scoping in place
+# so the arm cannot re-widen to a catch-all.
+if grep -q "hasStructuredProductEvidence" "$CLASSIFIER_CJS" \
+  && grep -q "&& !hasStructuredProductEvidence) return 'live-site-unavailable'" "$CLASSIFIER_CJS"; then
+  pass "availability arm is scoped to the poll-only shape"
+else
+  fail "availability arm is scoped to the poll-only shape" \
+    "classifyFailure must keep hasLiveSiteUnavailableFailure gated on !hasStructuredProductEvidence: without the gate, any run whose log carries a 5xx poll classifies as availability even when its structured evidence names a fixable product failure (the run-51873535056 masking class), see the folded operations finding on #26416"
+fi
+if grep -q "hasAuthBoundaryFailure(authEvidenceText) && !hasLiveSiteUnavailableFailure(authEvidenceText)) return 'auth-boundary'" "$CLASSIFIER_CJS"; then
+  pass "auth arm does not absorb a 5xx-explained poll displaced by product evidence"
+else
+  fail "auth arm does not absorb a 5xx-explained poll displaced by product evidence" \
+    "the auth-boundary arm must stay gated on !hasLiveSiteUnavailableFailure: a 5xx-explained /api/me mention displaced from the availability arm by product evidence would otherwise fall into auth-boundary (the #26343 absorption one arm later), reopening #20594 for a bug that does not exist"
+fi
+if grep -q "classifies the mixed shape on its structured product evidence, not the 5xx poll" "$CLASSIFIER_TEST_CJS" \
+  && grep -q "a 5xx poll displaced by product evidence does not fall into auth-boundary" "$CLASSIFIER_TEST_CJS" \
+  && grep -q "keeps a poll-only 5xx outage as availability beside non-product network evidence" "$CLASSIFIER_TEST_CJS"; then
+  pass "classifier unit tests cover the mixed-shape boundary both ways"
+else
+  fail "classifier unit tests cover the mixed-shape boundary both ways" \
+    "console-live-promote-failure-issue.test.cjs must keep the mixed-shape tests: the run-51873535056 replay (browserMatrixFailures + 503 poll -> macos-top-layer-hidden), the displaced-poll guard (dashboardMismatches + 503 -> dashboard-groundtruth-mismatch, NOT auth-boundary), and the poll-only-with-network-evidence hold (-> live-site-unavailable)"
+fi
+if grep -q "mixed shape" "$RUNBOOK" \
+  && grep -q "Transient 5xx window alongside this failure" "$CLASSIFIER_CJS"; then
+  pass "runbook teaches the mixed shape and the classifier surfaces it in the body"
+else
+  fail "runbook teaches the mixed shape and the classifier surfaces it in the body" \
+    "docs/runbooks/console-live-promote-no-alert.md must keep the mixed-shape paragraph (product evidence classifies; the 5xx window is a separate transient note), and buildBody must keep the Transient-5xx-window note for the mixed shape so the tracker says what the 5xx was instead of an availability claim that does not hold"
+fi
+
+# --- 18. What production is actually serving during a dark channel -------------------------
+#
+# The streak section's recovery story ("close it once the channel has
+# advanced") and every "promote-availability, not an availability
+# outage" framing rest on the assumption that production is frozen on
+# the last green promote's image. That assumption is false while the
+# promote deploys a mutable tag with pullPolicy Always: a pod restart
+# re-pulls whatever :main points at, and during the Dec 18-24 outage a
+# Dec-22 crash (exit 137) advanced the live environment to a build no
+# green promote ever tested (main-d324a2b1, vs the last green promote's
+# main-c40f6812). The runbook must keep the section that says so and
+# gives the version-check command, or the next dark channel reads as
+# quiet while production drifts.
+if grep -q "What production is actually serving during a dark channel" "$RUNBOOK" \
+  && grep -q "console-live.kubestellar.io/api/version" "$RUNBOOK" \
+  && grep -q "no green gate and no record" "$RUNBOOK"; then
+  pass "runbook teaches the mutable-tag serving drift and its version check"
+else
+  fail "runbook teaches the mutable-tag serving drift and its version check" \
+    "docs/runbooks/console-live-promote-no-alert.md must keep the section explaining that a dark channel does not freeze the serving image (the mutable :main tag plus pullPolicy Always advances production on any pod restart), with the /api/version check and the last green run's evidence artifact as the comparison pair - see the SLO 7 known-red correction"
+fi
+if grep -q "image.tag: main" "$RUNBOOK" \
+  && grep -q "main-c40f6812" "$RUNBOOK" \
+  && grep -q "main-d324a2b1" "$RUNBOOK" \
+  && grep -q "50052130038" "$RUNBOOK"; then
+  pass "runbook records the verified serving-drift incident pair (last green vs actually served)"
+else
+  fail "runbook records the verified serving-drift incident pair (last green vs actually served)" \
+    "the serving-drift section must name the verified incident facts (run 50052130038 / main-c40f6812 as the last green promote, main-d324a2b1 as the untested build that reached production) so the next occurrence can be compared against a recorded one instead of re-derived from scratch"
+fi
+if grep -q 'keeps serving the last green promote' "$RUNBOOK" 2>/dev/null; then
+  fail "runbook does not carry the frozen-serving claim the drift disproved" \
+    "docs/runbooks/console-live-promote-no-alert.md must not claim production 'keeps serving the last green promote' during a dark channel - the mutable-tag re-pull disproved exactly that; the correct framing is the section on what production is actually serving"
+else
+  pass "runbook does not carry the frozen-serving claim the drift disproved"
+fi
+
+# --- 19. Deploy-by-digest: the promote pins the candidate digest (issue #26485) ------
+#
+# The serving-drift section's structural fix: the mutable :main tag with
+# pullPolicy Always advanced production to an untested build during the
+# Dec 18-24 dark channel (a Dec-22 OOM restart re-pulled main-d324a2b1
+# while the last green promote had deployed main-c40f6812). The fix
+# landed in the workflow: the resolve step captures the candidate
+# digest and both values blocks pin it. These pins hold the pinning in
+# place so a regression to a mutable-tag deploy fails this gate.
+if grep -q 'digest=.*>>.*GITHUB_OUTPUT' "$PROMOTE_YML" \
+  && grep -q 'steps.candidate.outputs.digest' "$PROMOTE_YML"; then
+  pass "promote workflow resolves and emits the candidate digest"
+else
+  fail "promote workflow resolves and emits the candidate digest" \
+    "the Resolve candidate image step must capture the digest (docker buildx imagetools inspect --format) and emit it as the digest output; a dropped capture regresses the promote to mutable-tag deploys (issue #26485, the #25244 hazard class)"
+fi
+digest_tag_count="$(grep -c 'tag: "${{ steps.candidate.outputs.digest }}"' "$PROMOTE_YML" || true)"
+if [ "$digest_tag_count" -ge 2 ]; then
+  pass "both values blocks pin the digest (canary and prod)"
+else
+  fail "both values blocks pin the digest (canary and prod)" \
+    "canary_values and prod_values must both set image.tag to the resolved digest output ($digest_tag_count of 2 found); a mutable-tag values block re-opens the unpinned-pull hazard on that half"
+fi
+if grep -q 'candidate_pinned=' "$PROMOTE_YML" \
+  && grep -q 'normalize_image' "$PROMOTE_YML"; then
+  pass "the skip comparison runs on the pinned reference with form normalization"
+else
+  fail "the skip comparison runs on the pinned reference with form normalization" \
+    "the Check current live image step must compare the live image against the pinned digest reference (normalizing the rendered colon form); a string comparison against the mutable tag makes every run read as changed"
+fi
+if grep -q 'skip is digest-based' "$RUNBOOK"; then
+  pass "runbook records the digest-based skip"
+else
+  fail "runbook records the digest-based skip" \
+    "the dark-channel serving section must keep the line saying the skip is digest-based (a green daily promote may end in already-deployed rather than a rollout); without it the skip path reads like a malfunction"
 fi
 
 summary

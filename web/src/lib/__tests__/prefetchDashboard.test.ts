@@ -90,6 +90,15 @@ describe('prefetchDashboard', () => {
     })
   })
 
+  it('prefetches events under the key the event cards read', async () => {
+    prefetchDashboard('/')
+    prefetchDashboard('/reset-last-href')
+    prefetchDashboard('/')
+    await vi.waitFor(() => {
+      expect(prefetchCache).toHaveBeenCalledWith('events:all:all:100', expect.any(Function), [])
+    })
+  })
+
   it('handles missing dashboard config gracefully', () => {
     // /nonexistent has no config — should not throw
     expect(() => prefetchDashboard('/never-seen-before-path')).not.toThrow()

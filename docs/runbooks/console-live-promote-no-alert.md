@@ -156,12 +156,79 @@ scheduled runs" with the run list, instead of a per-run comment. Manual
 retrying a promote by hand mid-streak neither resets the streak nor
 manufactures one, because a hand retry says nothing about the scheduled
 channel. The check's contract is pinned by
-`scripts/__tests__/promote-failure-streak.test.sh` (23 arms: streak
+`scripts/__tests__/promote-failure-streak.test.sh` (27 arms: streak
 counting, manual-run exclusion, the inclusive boundary, the no-false
-all-clear exit rules and the output's markdown shape). Recovery: when a
+all-clear exit rules, the output's markdown shape, and the SLO 7
+known-red record's currency). Recovery: when a
 scheduled promote succeeds again, the trailing streak drops to zero and
 the streak issue goes quiet on its own - close it once the channel has
 advanced, citing the green run.
+
+### What production is actually serving during a dark channel
+
+A dark channel does NOT mean production is frozen on the last green
+promote's image. Before the digest fix landed (issue #26485, PR #26490,
+2026-12-25), the promote deployed by mutable tag — `prod_values` set
+`image.tag: main` with `pullPolicy: Always` — so the deployed image
+*string* stayed `ghcr.io/kubestellar/console:main` across every refused
+upgrade while the digest under `:main` moved on every push to main. Any
+pod restart (crash, OOM kill under the 1Gi limit, node recycle,
+cluster autoscaler) re-pulled whatever `:main` pointed at *at that
+moment*, with no green gate and no record: production advanced to an
+untested build inside the outage the streak described as quiet.
+
+This happened twice during this dark channel (the second verified
+2026-12-26 02:10 UTC): the serving pod started
+2026-12-19 12:24 UTC (rolled out by the Dec-19 upgrade attempt before the
+ClusterRole patch was refused; helm rolled the release back to revision
+1294, but the rolled-out pod kept running), was killed 2026-12-22 13:22:32
+UTC (exit 137, `/health` returning 200 to 13:22:30), and its restart
+re-pulled the Dec-22 build — so the live environment served
+`main-d324a2b1` (the 2026-12-22 nightly-results commit, a build no green
+promote ever tested) from 2026-12-22 onward, and the restart chain has
+since advanced again: `/api/version` now returns `main-2472058e6` (the
+2026-12-25 17:06 merge of #26496), the second build past the last green
+promote (run 50052130038, 2026-12-17 12:24 UTC, which deployed
+`main-c40f6812`). The pod's template annotations still carried the
+September promote metadata of the rollback target the whole time
+(`promote-at: 2026-09-17`), so the annotations are NOT a serving-version
+signal either.
+
+Check what production actually runs before acting on a streak or a
+"promote-availability" framing:
+
+```bash
+curl -sS https://console-live.kubestellar.io/api/version
+```
+
+returns the serving build (`version: main-<sha>`). Compare it against the
+last green promote's own evidence artifact
+(`console-live-promote-evidence` →
+`_temp/console-live/diagnostics/live-pod-logs.log`, whose first line
+records the version the green run deployed) — the deploy step's
+`Live currently runs ...` log line only names the image *string*, which
+the mutable tag keeps constant and therefore cannot detect this drift.
+The promote run's deployment diagnostics (`kubectl describe pod` in
+`deployment-diagnostics.log`) give the container's `Image ID` digest and
+`Started`/`Restart Count` if you need the restart history.
+
+The structural fix is **landed** (issue #26485): the `Resolve candidate
+image` step now resolves `:main` to its digest when the candidate is
+resolved (the same `docker buildx imagetools inspect` that ran for the
+availability check, re-read with `--format '{{json .Manifest}}'`; a
+multi-arch index resolves its `linux/amd64` child digest), emits it as
+the step's `digest` output, and both values blocks (`canary_values`,
+`prod_values`) set `image.tag` to the immutable `@sha256:` reference —
+the canary tests the exact bits the live upgrade applies. The
+`Check current live image` skip comparison runs on the pinned reference,
+so an unchanged digest genuinely means "already deployed" and a moved
+`:main` no longer reads as the same image: **the skip is digest-based**,
+and a green daily promote may now end in "already deployed" rather than
+a rollout (the smoke and session-smoke steps still run in that path —
+skip only bypasses the helm upgrade). This is the same unpinned-pull
+hazard this repository removed from `:latest` in `build-deploy.yml`
+(console#25244: "a raw main push is never gated by a release test
+suite, so serving it as :latest gave unpinned pulls an untested build").
 
 ## Recurring semantic 429/503 failures (#24736)
 
@@ -351,6 +418,29 @@ still `auth-boundary` (a real rejection), and a 5xx that is NOT an
 authenticated poll expectation (route-selective 503s in the promote
 evidence) keeps its existing `live-rate-limit-data-loss` /
 `live-network-error` buckets.
+
+**The mixed shape: a 5xx poll beside structured product evidence (the
+run-51873535056 class).** The availability arm is scoped to the
+poll-only shape. When the same run ALSO carries structured product
+evidence — an entry in `browserMatrixFailures`, `dashboardMismatches`,
+`routeFailures`, `interactiveFailures`, `fixtureMismatches`,
+`apiUiMismatches` or `textCollisions` — the product evidence classifies
+the run and the 5xx window rides along in the tracker body as a
+transient note, not as the type. Why: run 51873535056 (2026-12-26
+00:51Z) failed the macOS popup invariant on its first attempt (one
+`macos-top-layer-hidden` difference on `ai-missions-panel`, "popup did
+not become visible after the trigger was clicked") and hit a 503 only
+on the retry's session poll; the poll-only classifier filed it as
+`live-site-unavailable` with the "nothing in this repository can fix
+it" note — a note that does not hold for the fixable popup finding the
+same body carried. The displacement guard cuts both ways: the
+5xx-explained `/api/me` mention must not fall into `auth-boundary`
+either (the #26343 absorption one arm later), so a displaced poll
+leaves the auth arm alone too. Reading rule for an existing tracker
+filed before the scoping: a `live-site-unavailable` tracker whose
+Parsed Failure Details carries structured product evidence is the
+mixed shape misclassified — route the product finding to its own
+surface, and treat the 503 as the transient window it was.
 
 **A tracker already carrying a misfiled recurrence (the #20594 shape).**
 The classifier fix is forward-looking: it changes where the NEXT 5xx

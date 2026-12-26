@@ -221,4 +221,30 @@ describe('ControlPlaneHealth', () => {
       )
     })
   })
+
+  // ---- Error state on consecutive failures (ported from the retired
+  // co-located flat copy, issue #26438 batch 4: the twin suite never
+  // rendered the isFailed/consecutiveFailures path, which the flat
+  // copy pinned renders without crashing) ----
+
+  describe('error state (ported from the flat copy, #26438)', () => {
+    it('renders without crashing when the pods query is failing', async () => {
+      const { useCachedAllPods } = await import('../../../hooks/useCachedData')
+      vi.mocked(useCachedAllPods).mockReturnValue({
+        pods: [],
+        isLoading: false,
+        isRefreshing: false,
+        isDemoFallback: false,
+        isFailed: true,
+        consecutiveFailures: 3,
+        lastRefresh: null,
+      } as never)
+
+      const { useCardLoadingState } = await import('../CardDataContext')
+      vi.mocked(useCardLoadingState).mockReturnValue({ showSkeleton: false } as never)
+
+      const { container } = render(<ControlPlaneHealth />)
+      expect(container.firstChild).toBeTruthy()
+    })
+  })
 })

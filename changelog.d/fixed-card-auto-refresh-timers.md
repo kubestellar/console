@@ -1,1 +1,0 @@
-- Service Exports, Gateway Status and Admission Webhooks now refresh every two minutes. Before, the timer did not start on a visit without cached data, and in Service Exports and Gateway Status each cluster list update restarted it. In demo mode the three cards now show demo data without calling the backend.

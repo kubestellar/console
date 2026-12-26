@@ -7,7 +7,7 @@ import { useGlobalFilters } from '../../../hooks/useGlobalFilters'
 import { InsightSourceBadge } from './InsightSourceBadge'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { CardControlsRow } from '../../../lib/cards/CardComponents'
-import { useInsightSort, INSIGHT_SORT_OPTIONS, type InsightSortField } from './insightSortUtils'
+import { filterInsightsByCluster, useInsightSort, INSIGHT_SORT_OPTIONS, type InsightSortField } from './insightSortUtils'
 import { CHART_GRID_STROKE, CHART_TOOLTIP_CONTENT_STYLE, CHART_TOOLTIP_FONT_SIZE_COMPACT, CHART_TICK_COLOR, CHART_HEIGHT_LG, CHART_TOOLTIP_TEXT_COLOR, CHART_AXIS_FONT_SIZE } from '../../../lib/constants/ui'
 import { getChartColor } from '../../../lib/chartColors'
 
@@ -31,10 +31,10 @@ const CHART_LABEL_TRUNCATE_LEN = 12
 
 export function ResourceImbalanceDetector() {
   const { insightsByCategory, isLoading, isRefreshing, isDemoData, isFailed, consecutiveFailures } = useMultiClusterInsights()
-  const { selectedClusters } = useGlobalFilters()
+  const { selectedClusters, isAllClustersSelected } = useGlobalFilters()
   const [modalInsight, setModalInsight] = useState<MultiClusterInsight | null>(null)
 
-  const imbalanceInsightsRaw = insightsByCategory['resource-imbalance'] || []
+  const imbalanceInsightsRaw = filterInsightsByCluster(insightsByCategory['resource-imbalance'], selectedClusters, isAllClustersSelected)
   const {
     sorted: imbalanceInsights,
     sortBy, setSortBy, sortDirection, setSortDirection, limit, setLimit } = useInsightSort(imbalanceInsightsRaw)

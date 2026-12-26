@@ -7,7 +7,7 @@ import { useGlobalFilters } from '../../../hooks/useGlobalFilters'
 import { InsightSourceBadge } from './InsightSourceBadge'
 import { StatusBadge } from '../../ui/StatusBadge'
 import { CardControlsRow } from '../../../lib/cards/CardComponents'
-import { useInsightSort, INSIGHT_SORT_OPTIONS, type InsightSortField } from './insightSortUtils'
+import { filterInsightsByCluster, useInsightSort, INSIGHT_SORT_OPTIONS, type InsightSortField } from './insightSortUtils'
 import { InsightDetailModal } from './InsightDetailModal'
 import type { MultiClusterInsight } from '../../../types/insights'
 
@@ -26,13 +26,23 @@ const HIGH_DRIFT_THRESHOLD = 0.7
 /** Medium drift intensity threshold for yellow coloring */
 const MEDIUM_DRIFT_THRESHOLD = 0.3
 
+/** Same key for a pair of clusters in either order */
+function getPairKey(a: string, b: string): string {
+  return a < b ? `${a}:${b}` : `${b}:${a}`
+}
+
+/** Every pair of the given clusters, for insights that do not say which ones differ */
+function allPairs(clusters: string[]): Array<[string, string]> {
+  return clusters.flatMap((a, i) => clusters.slice(i + 1).map((b): [string, string] => [a, b]))
+}
+
 export function ConfigDriftHeatmap() {
   const { t } = useTranslation('cards')
   const { insightsByCategory, isLoading, isRefreshing, isDemoData, isFailed, consecutiveFailures } = useMultiClusterInsights()
-  const { selectedClusters } = useGlobalFilters()
+  const { selectedClusters, isAllClustersSelected } = useGlobalFilters()
   const [selectedInsight, setSelectedInsight] = useState<MultiClusterInsight | null>(null)
 
-  const driftInsightsRaw = insightsByCategory['config-drift'] || []
+  const driftInsightsRaw = filterInsightsByCluster(insightsByCategory['config-drift'], selectedClusters, isAllClustersSelected)
   const {
     sorted: driftInsights,
     sortBy, setSortBy, sortDirection, setSortDirection, limit, setLimit } = useInsightSort(driftInsightsRaw)
@@ -61,12 +71,10 @@ export function ConfigDriftHeatmap() {
     // Count drift items per cluster pair
     const matrix = new Map<string, number>()
     for (const insight of driftInsights || []) {
-      const affected = (insight.affectedClusters || []).filter(c => clusterList.includes(c))
-      for (let i = 0; i < affected.length; i++) {
-        for (let j = i + 1; j < affected.length; j++) {
-          const key = `${affected[i]}:${affected[j]}`
-          matrix.set(key, (matrix.get(key) || 0) + 1)
-        }
+      for (const [a, b] of insight.driftPairs || allPairs(insight.affectedClusters || [])) {
+        if (!clusterList.includes(a) || !clusterList.includes(b)) continue
+        const key = getPairKey(a, b)
+        matrix.set(key, (matrix.get(key) || 0) + 1)
       }
     }
 
@@ -84,7 +92,7 @@ export function ConfigDriftHeatmap() {
   }
 
   function getDriftCount(a: string, b: string): number {
-    return driftMatrix.get(`${a}:${b}`) || driftMatrix.get(`${b}:${a}`) || 0
+    return driftMatrix.get(getPairKey(a, b)) || 0
   }
 
   if (!isLoading && driftInsightsRaw.length === 0) {

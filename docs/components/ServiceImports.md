@@ -102,7 +102,6 @@ The header count and all three tiles come from the unfiltered list; the paginati
 ### Registration
 
 - [cardRegistry.misc.ts](../../web/src/components/cards/cardRegistry.misc.ts) maps `service_imports` to `ServiceImports` (line 206), with default width 6 (line 423) and membership of the 14-member `demoDataCards` set (line 234).
-- [cardRegistry.cluster.ts](../../web/src/components/cards/cardRegistry.cluster.ts) also lists the type, but nothing imports that file. Trace the card through `cardRegistry.misc.ts`.
 - There is no `makeUnifiedEntry('service_imports')` in [cardRegistry.core.ts](../../web/src/components/cards/cardRegistry.core.ts) and no entry in [unifiedEntryConfigs.ts](../../web/src/components/cards/unifiedEntryConfigs.ts). The type is listed in [cardMigrationSets.ts](../../web/src/lib/unified/card/adapters/cardMigrationSets.ts) (line 66), but the config does not drive the card today.
 - The config is [service-imports.ts](../../web/src/config/cards/service-imports.ts). In the [manifest](../../web/src/components/cards/card-registry-manifest.json), the type is at zero-based `cardTypes` index 315 of 361.
 

@@ -128,8 +128,8 @@ is set; before it, points are label-derived and unaffected).
 
 **Objective (proposed):** 100% of scheduled runs pass.
 
-**Current state (known-red, recorded 2026-12-18):** this SLO has been at 0%
-since 2026-10-15 — 65 consecutive daily failures through 2026-12-18, last
+**Current state (known-red, recorded 2026-12-25):** this SLO has been at 0%
+since 2026-10-15 — 72 consecutive daily failures through 2026-12-25, last
 success 2026-10-14T06:22:39Z (run 38521844641). The cause is known,
 owner-parked, and **must not be retried from CI**: the
 `KUBESTELLAR_CONSOLE_APP_*` repo secrets point at the `hivecommons-hive`
@@ -165,10 +165,12 @@ but nothing else measures whether the public site is advancing at all.
 streak of 3 or more consecutive days escalated to the owner as a
 release-channel outage.
 
-**Current state (known-red, recorded 2026-12-22):** the promote has failed
-5 consecutive scheduled runs (Dec 18–22: runs 50294768415, 50486883293,
-50624650811, 50800329902, 51057017190), every one at the
-`Pre-flight deployer RBAC escalation check` step: the
+**Current state (known-red, recorded 2026-12-26):** the promote has failed
+8 consecutive scheduled runs (Dec 18–25: runs 50294768415, 50486883293,
+50624650811, 50800329902, 51057017190, 51331873928, 51584668792,
+51784733450), every one
+at the `Pre-flight deployer RBAC escalation check` step (the Dec-19 run
+reached the deploy step and was refused there, same cause): the
 `console-live-deployer` ServiceAccount holds the patch verb on the chart's
 ClusterRole but not every rule the chart grants, so the RBAC escalation
 guard refuses the upgrade and the run stops before the deploy. The cause is
@@ -178,12 +180,40 @@ tracker for the grant is
 [#26342](https://github.com/kubestellar/console/issues/26342), which also
 carries the exact `kubectl` commands and took over the carrier role after
 #26336 closed #21087 on its own repo-side deliverable (label preservation
-on recurrence updates). Production keeps serving the last green promote
-(`main-d324a2b1`, the Dec-22 nightly-results commit) throughout, so this is
-promote-availability, not an availability outage; every repo-side detection
-half is landed and behaving (the #26147 per-rule sweep fails fast with the
-missing list, the #26173 classification appends the recurrence to the
-tracker, the #26336 label merge keeps park state stable across failures).
+on recurrence updates). The last green promote is run 50052130038
+(2026-12-17 12:24 UTC, which deployed `main-c40f6812` — its evidence
+artifact's `diagnostics/live-pod-logs.log` records the pod starting with
+that version), so this is promote-availability, not an availability
+outage; every repo-side detection half is landed and behaving (the #26147
+per-rule sweep fails fast with the missing list, the #26173 classification
+appends the recurrence to the tracker, the #26336 label merge keeps park
+state stable across failures).
+
+**The serving image is NOT pinned to the last green promote (recorded
+2026-12-25; serving reading refreshed 2026-12-26).** While every helm
+upgrade was refused, the promote still deployed by mutable tag
+(`image.tag: main`, `pullPolicy: Always`), so a pod restart re-pulled
+whatever `:main` currently pointed at. That happened twice during this
+outage: the serving pod (started 2026-12-19 by the rolled-back Dec-19
+upgrade attempt) was killed 2026-12-22 13:22:32 UTC (exit 137 under the 1Gi
+limit, `/health` green to 13:22:30) and its restart re-pulled the Dec-22
+build (`main-d324a2b1`, a build no green promote ever tested); and the
+restart chain has since advanced again - verified 2026-12-26 02:10 UTC,
+`GET https://console-live.kubestellar.io/api/version` returns
+`main-2472058e6` (the 2026-12-25 17:06 merge of #26496), the second build
+past the last green promote's `main-c40f6812`. Verify what production
+runs against the last green run before acting on this row (the
+`/api/version` check above); the last green promote's own artifact names
+the tested one. **The structural fix is landed** (issue #26485, PR #26490,
+merged 2026-12-25 13:32 UTC): the resolve step captures the candidate
+digest and both values blocks pin the immutable `@sha256:` reference, so
+new deploys pin the digest and the skip comparison is digest-based - a
+future pod restart re-pulls the pinned manifest, not whatever `:main`
+points at. The dark channel predates the fix, so the drift already
+recorded above stays until the channel reopens and the next green promote
+deploys a tested digest. See
+[`runbooks/console-live-promote-no-alert.md`](runbooks/console-live-promote-no-alert.md)
+("What production is actually serving during a dark channel").
 
 ## Alerting Guidance
 

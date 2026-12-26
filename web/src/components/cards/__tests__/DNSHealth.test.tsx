@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 
 // Standard mocks
 vi.mock('../../../lib/demoMode', () => ({
@@ -136,4 +136,41 @@ describe('DNSHealth', () => {
     expect(dots[1].className).not.toContain('bg-red-400')
   })
 
+
+  // Ported from the retired co-located DNSHealth.test.tsx (dual-location
+  // migration #26430, batch 3 #26437): the no-DNS-pods empty state text and
+  // the happy-path CoreDNS rendering, which this suite did not assert at
+  // text level.
+
+  it('renders empty state when no DNS pods found', () => {
+    render(<DNSHealth />)
+    expect(screen.getByText('dnsHealth.noDnsPods')).toBeInTheDocument()
+  })
+
+  it('renders happy-path with CoreDNS pods', () => {
+    const pods = [
+      {
+        name: 'coredns-74d6c4d8b9-abc12',
+        namespace: 'kube-system',
+        status: 'Running',
+        cluster: 'prod',
+        labels: {},
+        restarts: 0,
+        containers: [{ name: 'coredns', image: 'registry.k8s.io/coredns/coredns:v1.10.1' }],
+      },
+      {
+        name: 'coredns-74d6c4d8b9-def34',
+        namespace: 'kube-system',
+        status: 'Running',
+        cluster: 'prod',
+        labels: {},
+        restarts: 0,
+        containers: [{ name: 'coredns', image: 'registry.k8s.io/coredns/coredns:v1.10.1' }],
+      },
+    ]
+    mockPods.mockReturnValue({ pods, isLoading: false, isRefreshing: false, isDemoFallback: false, isFailed: false, consecutiveFailures: 0, error: false, lastRefresh: Date.now() })
+    render(<DNSHealth />)
+    expect(screen.getByText('prod')).toBeInTheDocument()
+    expect(screen.getByText('dnsHealth.readyCount')).toBeInTheDocument()
+  })
 })

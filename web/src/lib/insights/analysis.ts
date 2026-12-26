@@ -22,51 +22,77 @@ import {
   ROLLOUT_STATUS_COMPLETE,
   ROLLOUT_STATUS_FAILED,
   ROLLOUT_STATUS_IN_PROGRESS,
+  ROLLOUT_STATUS_PENDING,
   SEVERITY_RANK,
 } from './constants'
 import { generateId, isCausallyRelated, now, parseTimestamp, pct } from './helpers'
+
+/** Most severe first, then the ones that affect the most clusters. */
+function compareInsights(left: MultiClusterInsight, right: MultiClusterInsight): number {
+  const severityDiff = (SEVERITY_RANK[right.severity] || 0) - (SEVERITY_RANK[left.severity] || 0)
+  if (severityDiff !== 0) return severityDiff
+  return right.affectedClusters.length - left.affectedClusters.length
+}
+
+/** Rank before cutting to the limit, so that the most important insights are kept. */
+function limitInsights(insights: MultiClusterInsight[]): MultiClusterInsight[] {
+  if ((insights || []).length <= MAX_INSIGHTS_PER_CATEGORY) return insights || []
+  return [...(insights || [])].sort(compareInsights).slice(0, MAX_INSIGHTS_PER_CATEGORY)
+}
+
+/** Same as limitInsights, but of equally ranked insights the most recent are kept. */
+function limitInsightsByRecency(insights: MultiClusterInsight[]): MultiClusterInsight[] {
+  if ((insights || []).length <= MAX_INSIGHTS_PER_CATEGORY) return insights || []
+  return limitInsights([...insights].sort((left, right) => parseTimestamp(right.detectedAt) - parseTimestamp(left.detectedAt)))
+}
 
 export function detectEventCorrelations(events: ClusterEvent[]): MultiClusterInsight[] {
   const warnings = (events || []).filter(event => event.type === 'Warning' && event.cluster && event.lastSeen)
   if (warnings.length === 0) return []
 
-  const windows = new Map<number, Map<string, ClusterEvent[]>>()
-  for (const event of warnings) {
-    const ts = parseTimestamp(event.lastSeen)
-    if (ts === 0) continue
+  const timedEvents = warnings
+    .map(event => ({ event, ts: parseTimestamp(event.lastSeen) }))
+    .filter(({ ts }) => ts !== 0)
+    .sort((a, b) => a.ts - b.ts)
 
-    const bucket = Math.floor(ts / EVENT_CORRELATION_WINDOW_MS) * EVENT_CORRELATION_WINDOW_MS
-    if (!windows.has(bucket)) windows.set(bucket, new Map())
-
-    const cluster = event.cluster || 'unknown'
-    const clusterMap = windows.get(bucket)!
-    if (!clusterMap.has(cluster)) clusterMap.set(cluster, [])
-    clusterMap.get(cluster)!.push(event)
-  }
-
+  // Each window starts at an event, not at a fixed clock boundary, so that two
+  // warnings seconds apart are matched wherever they fall.
   const insights: MultiClusterInsight[] = []
-  for (const [bucket, clusterMap] of windows) {
-    if (clusterMap.size < MIN_CORRELATED_CLUSTERS) continue
+  let start = 0
+  while (start < timedEvents.length) {
+    const windowStart = timedEvents[start].ts
+    let end = start
+    while (end < timedEvents.length && timedEvents[end].ts - windowStart < EVENT_CORRELATION_WINDOW_MS) end++
 
-    const affectedClusters = Array.from(clusterMap.keys())
-    const allEvents = Array.from(clusterMap.values()).flat()
-    const reasons = [...new Set((allEvents || []).map(event => event.reason))].join(', ')
+    const allEvents = timedEvents.slice(start, end).map(({ event }) => event)
+    const affectedClusters = [...new Set(allEvents.map(event => event.cluster || 'unknown'))]
+    if (affectedClusters.length < MIN_CORRELATED_CLUSTERS) {
+      // A later event of this window may still match one just after it.
+      start++
+      continue
+    }
+    start = end
+
+    const reasons = [...new Set(allEvents.map(event => event.reason))].join(', ')
     const totalEvents = allEvents.reduce((sum, event) => sum + (event.count || 1), 0)
+    // Rounded so that the id does not change with every new timestamp. Reported
+    // windows start at least one window length apart, so ids stay unique.
+    const idBucket = Math.floor(windowStart / EVENT_CORRELATION_WINDOW_MS) * EVENT_CORRELATION_WINDOW_MS
 
     insights.push({
-      id: generateId('event-correlation', String(bucket)),
+      id: generateId('event-correlation', String(idBucket)),
       category: 'event-correlation',
       source: 'heuristic',
-      severity: clusterMap.size >= CRITICAL_CLUSTER_THRESHOLD ? 'critical' : 'warning',
-      title: `${clusterMap.size} clusters had simultaneous warnings`,
+      severity: affectedClusters.length >= CRITICAL_CLUSTER_THRESHOLD ? 'critical' : 'warning',
+      title: `${affectedClusters.length} clusters had simultaneous warnings`,
       description: `${totalEvents} warning events across ${affectedClusters.join(', ')} within a 5-minute window. Common reasons: ${reasons}.`,
       affectedClusters,
-      relatedResources: [...new Set((allEvents || []).map(event => String(event.object || '')))].slice(0, 5),
-      detectedAt: new Date(bucket).toISOString(),
+      relatedResources: [...new Set(allEvents.map(event => String(event.object || '')))].slice(0, 5),
+      detectedAt: new Date(windowStart).toISOString(),
     })
   }
 
-  return insights.slice(0, MAX_INSIGHTS_PER_CATEGORY)
+  return limitInsightsByRecency(insights)
 }
 
 export function detectClusterDeltas(deployments: Deployment[], clusters: ClusterInfo[]): MultiClusterInsight[] {
@@ -202,7 +228,22 @@ export function detectCascadeImpact(events: ClusterEvent[]): MultiClusterInsight
     })
   }
 
-  return insights.slice(0, MAX_INSIGHTS_PER_CATEGORY)
+  return limitInsightsByRecency(insights)
+}
+
+/** Cluster pairs that run a workload with a different image or replica count. */
+function findDriftPairs(deployments: Deployment[]): Array<[string, string]> {
+  const pairs: Array<[string, string]> = []
+  const deployed = (deployments || []).filter(dep => dep.cluster)
+  for (let left = 0; left < deployed.length; left++) {
+    for (let right = left + 1; right < deployed.length; right++) {
+      const depA = deployed[left]
+      const depB = deployed[right]
+      const imageDiffers = !!depA.image && !!depB.image && depA.image !== depB.image
+      if (imageDiffers || depA.replicas !== depB.replicas) pairs.push([depA.cluster!, depB.cluster!])
+    }
+  }
+  return pairs
 }
 
 export function detectConfigDrift(deployments: Deployment[]): MultiClusterInsight[] {
@@ -236,12 +277,13 @@ export function detectConfigDrift(deployments: Deployment[]): MultiClusterInsigh
       title: `Config drift in ${workloadKey}`,
       description: `${workloadKey} has ${driftDimensions.join(' and ')} across ${affectedClusters.length} clusters.`,
       affectedClusters,
+      driftPairs: findDriftPairs(deps),
       relatedResources: [workloadKey],
       detectedAt: now(),
     })
   }
 
-  return insights.slice(0, MAX_INSIGHTS_PER_CATEGORY)
+  return limitInsights(insights)
 }
 
 /**
@@ -377,7 +419,17 @@ export function detectRestartCorrelation(podIssues: PodIssue[]): MultiClusterIns
     })
   }
 
-  return insights.slice(0, MAX_INSIGHTS_PER_CATEGORY)
+  return limitInsights(insights)
+}
+
+/**
+ * Share of replicas that run the new image and are ready. During a rolling
+ * update readyReplicas also counts old pods, so updatedReplicas limits it.
+ */
+function rolloutProgress(deployment: Deployment): number {
+  if (deployment.replicas <= 0) return FULL_PROGRESS
+  const rolledOut = Math.min(deployment.updatedReplicas ?? deployment.readyReplicas, deployment.readyReplicas, deployment.replicas)
+  return Math.floor((rolledOut / deployment.replicas) * FULL_PROGRESS)
 }
 
 export function trackRolloutProgress(deployments: Deployment[]): MultiClusterInsight[] {
@@ -443,11 +495,13 @@ export function trackRolloutProgress(deployments: Deployment[]): MultiClusterIns
         metrics[`${dep.cluster}_progress`] = 0
         metrics[`${dep.cluster}_status`] = ROLLOUT_STATUS_FAILED
       } else if (dep.image === newestImage) {
-        metrics[`${dep.cluster}_progress`] = FULL_PROGRESS
-        metrics[`${dep.cluster}_status`] = ROLLOUT_STATUS_COMPLETE
+        const progress = rolloutProgress(dep)
+        metrics[`${dep.cluster}_progress`] = progress
+        metrics[`${dep.cluster}_status`] = progress >= FULL_PROGRESS ? ROLLOUT_STATUS_COMPLETE : ROLLOUT_STATUS_IN_PROGRESS
       } else {
-        metrics[`${dep.cluster}_progress`] = dep.replicas > 0 ? Math.round((dep.readyReplicas / dep.replicas) * FULL_PROGRESS) : 0
-        metrics[`${dep.cluster}_status`] = ROLLOUT_STATUS_IN_PROGRESS
+        // Its ready replicas still run the old image, so nothing is rolled out yet.
+        metrics[`${dep.cluster}_progress`] = 0
+        metrics[`${dep.cluster}_status`] = ROLLOUT_STATUS_PENDING
       }
     }
 
@@ -465,7 +519,7 @@ export function trackRolloutProgress(deployments: Deployment[]): MultiClusterIns
     })
   }
 
-  return insights.slice(0, MAX_INSIGHTS_PER_CATEGORY)
+  return limitInsights(insights)
 }
 
 export function buildInsights(params: {
@@ -485,11 +539,7 @@ export function buildInsights(params: {
     ...trackRolloutProgress(params.deployments || []),
   ]
 
-  return all.sort((left, right) => {
-    const severityDiff = (SEVERITY_RANK[right.severity] || 0) - (SEVERITY_RANK[left.severity] || 0)
-    if (severityDiff !== 0) return severityDiff
-    return right.affectedClusters.length - left.affectedClusters.length
-  })
+  return all.sort(compareInsights)
 }
 
 export function groupInsightsByCategory(insights: MultiClusterInsight[]): Record<InsightCategory, MultiClusterInsight[]> {

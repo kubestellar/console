@@ -3,7 +3,7 @@
 ## Purpose
 Shows how GPU capacity is split across Kubernetes namespaces, so operators can see which teams or projects consume GPUs and how many pods each namespace runs on GPU capacity. Each row is one namespace, with its GPU count, pod count, the clusters it appears in, and a bar showing its share of all requested GPUs. Title "GPU Namespace Allocations" (`cardTitles.ts`); one-line description in `cardDescriptions.ts` (`gpu_namespace_allocations` row).
 
-Registration: card type `gpu_namespace_allocations` in `web/src/components/cards/cardRegistry.core.ts` and `cardRegistry.cluster.ts` (default width 6), listed in `card-registry-manifest.json`. Placed by the GPU Reservations dashboard (`web/src/config/dashboards/gpu.ts`) as `gpu-namespace-alloc-1` (6 × 3).
+Registration: card type `gpu_namespace_allocations` in `web/src/components/cards/cardRegistry.core.ts` (default width 6), listed in `card-registry-manifest.json`. Placed by the GPU Reservations dashboard (`web/src/config/dashboards/gpu.ts`) as `gpu-namespace-alloc-1` (6 × 3).
 
 ## Data Sources
 - **Primary Hooks**:

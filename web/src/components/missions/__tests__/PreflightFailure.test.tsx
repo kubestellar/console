@@ -93,4 +93,24 @@ describe('PreflightFailure', () => {
     render(<PreflightFailure error={error} />)
     expect(screen.getByText('MISSING_CREDENTIALS')).toBeTruthy()
   })
+
+  // ---- Title and message text (ported from the retired co-located
+  // flat copy, issue #26438 batch 4: the flat suite pinned the human
+  // title the ERROR_DISPLAY map derives for a code and the raw error
+  // message rendering — the twin pinned the code badge but never the
+  // title/message pair) ----
+
+  it('renders the error title and message (ported from the flat copy, #26438)', () => {
+    const error = makeError('MISSING_CREDENTIALS', 'No credentials found for the cluster')
+    render(<PreflightFailure error={error} />)
+    expect(screen.getByText('Missing Credentials')).toBeTruthy()
+    expect(screen.getByText('No credentials found for the cluster')).toBeTruthy()
+  })
+
+  it('renders the context label text when a context is provided (ported from the flat copy, #26438)', () => {
+    const error = makeError('MISSING_CREDENTIALS', 'No credentials found for the cluster')
+    render(<PreflightFailure error={error} context="minikube" />)
+    expect(screen.getByText('Cluster context:')).toBeTruthy()
+    expect(screen.getByText('minikube')).toBeTruthy()
+  })
 })

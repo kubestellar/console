@@ -176,6 +176,36 @@ describe('buildOfflineDetectionCardLoadState', () => {
     expect(state.consecutiveFailures).toBe(0)
   })
 
+  // Ported from the retired co-located offlineDataTransforms.test.ts
+  // (dual-location migration #26430, batch 3 #26437).
+
+  it('suppresses card failure when partial node data exists', () => {
+    const sources: OfflineDetectionDataSource[] = [
+      { hasData: true, consecutiveFailures: 3, isFailed: true },
+      { hasData: false, isFailed: true, consecutiveFailures: 3 },
+      { hasData: false, isFailed: false, consecutiveFailures: 0 },
+    ]
+
+    const state = buildOfflineDetectionCardLoadState(sources)
+
+    expect(state.hasAnyData).toBe(true)
+    expect(state.isFailed).toBe(false)
+    expect(state.consecutiveFailures).toBe(0)
+  })
+
+  it('suppresses card failure when only one source is failing', () => {
+    const sources: OfflineDetectionDataSource[] = [
+      { hasData: false, isFailed: true, consecutiveFailures: 3 },
+      { hasData: false, isFailed: false, consecutiveFailures: 0 },
+      { hasData: false, isFailed: false, consecutiveFailures: 0 },
+    ]
+
+    const state = buildOfflineDetectionCardLoadState(sources)
+
+    expect(state.hasAnyData).toBe(false)
+    expect(state.isFailed).toBe(false)
+  })
+
   it('marks isDemoData in demo mode', () => {
     const sources: OfflineDetectionDataSource[] = [{ hasData: true }]
     expect(buildOfflineDetectionCardLoadState(sources, true).isDemoData).toBe(true)
@@ -252,6 +282,43 @@ describe('buildClusterHealthItems', () => {
     expect(items[0].severity).toBe('critical')
     expect(items[0].name).toBe('prod')
     expect(items[0].rootCause!.cause).toBe('API timeout')
+  })
+
+  // Ported from the retired co-located offlineDataTransforms.test.ts
+  // (dual-location migration #26430, batch 3 #26437): the unhealthy state
+  // (reachable but reporting issues), distinct from unreachable.
+
+  it('creates offline items for unhealthy and unreachable clusters', () => {
+    const items = buildClusterHealthItems([
+      {
+        cluster: 'demo-a',
+        state: 'unhealthy',
+        reason: 'Unhealthy',
+        reasonDetailed: 'Cluster is reachable but reporting issues.',
+        severity: 'warning',
+      },
+      {
+        cluster: 'demo-b',
+        state: 'unreachable',
+        reason: 'Offline',
+        reasonDetailed: 'Cluster cannot be contacted.',
+        severity: 'critical',
+      },
+    ])
+
+    expect(items).toHaveLength(2)
+    expect(items[0]).toMatchObject({
+      category: 'offline',
+      cluster: 'demo-a',
+      reason: 'Unhealthy',
+      clusterIssueData: { state: 'unhealthy' },
+    })
+    expect(items[1]).toMatchObject({
+      category: 'offline',
+      cluster: 'demo-b',
+      reason: 'Offline',
+      clusterIssueData: { state: 'unreachable' },
+    })
   })
 })
 

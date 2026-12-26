@@ -164,7 +164,7 @@ export default defineConfig(({ mode }) => ({
             ['cards-gpu', ['/src/components/cards/GPU', '/src/components/cards/ProactiveGPUNodeHealthMonitor']],
             ['cards-gitops', ['/src/components/cards/ArgoCD', '/src/components/cards/GitOpsDrift', '/src/components/cards/flux_status/', '/src/components/cards/deploy/', '/src/components/cards/deploy-bundle', '/src/components/cards/cardRegistry.gitops']],
             ['cards-observability', ['/src/components/cards/otel_status/', '/src/components/cards/jaeger_status/', '/src/components/cards/cortex_status/', '/src/components/cards/thanos_status/', '/src/components/cards/fluentd_status/', '/src/components/cards/longhorn_status/', '/src/components/cards/rook_status/', '/src/components/cards/cardRegistry.observability']],
-            ['cards-security', ['/src/components/cards/kyverno/', '/src/components/cards/opa/', '/src/components/cards/trivy/', '/src/components/cards/kubescape/', '/src/components/cards/spiffe_status/', '/src/components/cards/spire_status/', '/src/components/cards/keycloak_status/', '/src/components/cards/compliance/', '/src/components/cards/intoto_supply_chain/', '/src/components/cards/cardRegistry.security', '/src/components/cards/cardRegistry.compliance']],
+            ['cards-security', ['/src/components/cards/kyverno/', '/src/components/cards/opa/', '/src/components/cards/trivy/', '/src/components/cards/kubescape/', '/src/components/cards/spiffe_status/', '/src/components/cards/spire_status/', '/src/components/cards/keycloak_status/', '/src/components/cards/compliance/', '/src/components/cards/intoto_supply_chain/', '/src/components/cards/cardRegistry.compliance']],
             // Split the largest cards-aiml subfolder (65 files) out to reduce the 328KB chunk.
             // The llmd folder later grew past 300KB again (409KB, issue #25883) because the
             // framer-motion modules its cards import had no second consumer to share them
@@ -196,10 +196,10 @@ export default defineConfig(({ mode }) => ({
               '/src/components/cards/llmd/PerformanceTimeline', '/src/components/cards/llmd/ResourceUtilization',
             ]],
             ['cards-aiml-llmd', ['/src/components/cards/llmd/']],
-            ['cards-aiml', ['/src/components/cards/kuberay_fleet/', '/src/components/cards/kserve_status/', '/src/components/cards/kagent/', '/src/components/cards/kagenti/', '/src/components/cards/cardRegistry.ai']],
+            ['cards-aiml', ['/src/components/cards/kuberay_fleet/', '/src/components/cards/kserve_status/', '/src/components/cards/kagent/', '/src/components/cards/kagenti/', '/src/components/cards/cardRegistry.aiml']],
             ['cards-quantum', ['/src/components/cards/quantum/', '/src/components/cards/cardRegistry.quantum']],
             ['cards-networking', ['/src/components/cards/cilium_status/', '/src/components/cards/linkerd_status/', '/src/components/cards/envoy_status/', '/src/components/cards/contour_status/', '/src/components/cards/cni_status/', '/src/components/cards/coredns_status/', '/src/components/cards/nats_status/', '/src/components/cards/grpc_status/']],
-            ['cards-platform', ['/src/components/cards/crossplane-status/', '/src/components/cards/knative_status/', '/src/components/cards/keda_status/', '/src/components/cards/dapr_status/', '/src/components/cards/kubevela_status/', '/src/components/cards/harbor_status/', '/src/components/cards/strimzi_status/', '/src/components/cards/volcano_status/', '/src/components/cards/openkruise_status/', '/src/components/cards/cardRegistry.platform']],
+            ['cards-platform', ['/src/components/cards/crossplane-status/', '/src/components/cards/knative_status/', '/src/components/cards/keda_status/', '/src/components/cards/dapr_status/', '/src/components/cards/kubevela_status/', '/src/components/cards/harbor_status/', '/src/components/cards/strimzi_status/', '/src/components/cards/volcano_status/', '/src/components/cards/openkruise_status/', '/src/components/cards/cardRegistry.misc']],
             // Further split cards-misc into granular chunks to reduce 2.5M bundle
             ['cards-storage', ['/src/components/cards/cubefs_status/', '/src/components/cards/dragonfly_status/', '/src/components/cards/fluid_status/', '/src/components/cards/tikv_status/', '/src/components/cards/vitess_status/', '/src/components/cards/trino_gateway/']],
             ['cards-runtime', ['/src/components/cards/containerd_status/', '/src/components/cards/crio_status/', '/src/components/cards/flatcar_status/', '/src/components/cards/lima_status/', '/src/components/cards/wasmcloud_status/']],
@@ -216,7 +216,11 @@ export default defineConfig(({ mode }) => ({
             // Split the CodeMirror editor wrapper out of the drasi catch-all to reduce the 548KB chunk
             // DrasiQueryEditor carries the cypher StreamLanguage + one-dark theme so they stay out of
             // cards-drasi-config (381KB -> under 300KB, issue #25883).
-            ['cards-drasi-editor', ['/src/components/cards/drasi/CodeMirrorEditor.tsx', '/src/components/cards/drasi/LazyCodeMirror.tsx', '/src/components/cards/drasi/DrasiQueryEditor.tsx']],
+            // Keep the React.lazy target (CodeMirrorEditor.tsx) separate from LazyCodeMirror.tsx
+            // and DrasiQueryEditor.tsx so dynamic splitting works and cards-drasi-editor (396KB)
+            // stays under 300KB (issue #26491).
+            ['cards-drasi-codemirror', ['/src/components/cards/drasi/CodeMirrorEditor.tsx']],
+            ['cards-drasi-editor', ['/src/components/cards/drasi/LazyCodeMirror.tsx', '/src/components/cards/drasi/DrasiQueryEditor.tsx']],
             // Split render-helper and data/type modules out of the drasi catch-all to reduce the 460KB chunk
             ['cards-drasi-render', ['/src/components/cards/drasi/DrasiNodeCard.tsx', '/src/components/cards/drasi/DrasiFlowLine.tsx', '/src/components/cards/drasi/DrasiResultsTable.tsx', '/src/components/cards/drasi/DrasiStreamSamples.tsx', '/src/components/cards/drasi/DrasiReactiveGraph.geometry.ts', '/src/components/cards/drasi/DrasiReactiveGraph.state.ts']],
             ['cards-drasi-data', ['/src/components/cards/drasi/DrasiDemoData.ts', '/src/components/cards/drasi/DrasiTypes.ts', '/src/components/cards/drasi/DrasiConstants.ts', '/src/components/cards/drasi/DrasiFlowUtils.ts', '/src/components/cards/drasi/DrasiReactiveGraph.utils.ts', '/src/components/cards/drasi/DrasiReactiveGraph.constants.ts']],

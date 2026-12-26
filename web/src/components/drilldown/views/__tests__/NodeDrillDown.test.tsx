@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi } from 'vitest'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 
 /**
  * Note: Back navigation for drill-down views is provided by DrillDownModal
@@ -57,9 +57,10 @@ vi.mock('../../../../lib/clipboard', () => ({
 
 const mockNodeLoading = false
 let mockNodeFailed = false
+let mockNodes: Array<{ name: string; cluster: string; status: string; unschedulable: boolean; roles: string[]; kubeletVersion: string }> = []
 
 vi.mock('../../../../hooks/useCachedData', () => ({
-  useCachedNodes: () => ({ nodes: [], isLoading: mockNodeLoading, isFailed: mockNodeFailed, isDemoFallback: false, isRefreshing: false, consecutiveFailures: 0, lastRefresh: Date.now(), refetch: vi.fn() }),
+  useCachedNodes: () => ({ nodes: mockNodes, isLoading: mockNodeLoading, isFailed: mockNodeFailed, isDemoFallback: false, isRefreshing: false, consecutiveFailures: 0, lastRefresh: Date.now(), refetch: vi.fn() }),
 }))
 
 import { NodeDrillDown } from '../NodeDrillDown'
@@ -76,5 +77,28 @@ describe('NodeDrillDown', () => {
 
     expect(getByText('drilldown.nodeDetail.unableToLoad')).toBeInTheDocument()
     mockNodeFailed = false
+  })
+})
+
+// Ported from the retired co-located NodeDrillDown.test.tsx (dual-location
+// migration #26430, batch 3 #26437): rendering the cached node's real
+// details, which the stub-style mocks here did not exercise.
+describe('NodeDrillDown node details', () => {
+  it('renders node details using cached node data', () => {
+    mockNodes = [
+      {
+        name: 'worker-1',
+        cluster: 'cluster-a',
+        status: 'Ready',
+        unschedulable: false,
+        roles: ['worker'],
+        kubeletVersion: 'v1.31.0',
+      },
+    ]
+    render(<NodeDrillDown data={{ cluster: 'cluster-a', node: 'worker-1' }} />)
+
+    expect(screen.getByText('Node: worker-1')).toBeInTheDocument()
+    expect(screen.getByText('Ready')).toBeInTheDocument()
+    mockNodes = []
   })
 })

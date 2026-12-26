@@ -1,57 +1,54 @@
 import React from 'react'
+/**
+ * Unit tests for ArgoCDSyncStatus card component.
+ *
+ * Covers: loading skeleton, empty state, donut chart rendering,
+ * sync-status legend counts, cluster filter integration, and
+ * demo data notice.
+ *
+ * Part of #21100
+ */
+
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { ArgoCDSyncStatus } from '../ArgoCDSyncStatus'
 
-// ── Mocks ────────────────────────────────────────────────────────────────────
-
-vi.mock('../../../hooks/useArgoCD', () => ({
-  useArgoCDSyncStatus: vi.fn((_filter?: string[]) => ({
-    stats: { synced: 0, outOfSync: 0, unknown: 0 },
-    total: 0,
-    syncedPercent: 0,
-    outOfSyncPercent: 0,
-    isLoading: false,
-    isRefreshing: false,
-    isFailed: false,
-    consecutiveFailures: 0,
-    isDemoData: false,
-  })),
-}))
-
-vi.mock('../CardDataContext', () => ({
-  useCardLoadingState: vi.fn(() => ({ showSkeleton: false, showEmptyState: false })),
-}))
-
-vi.mock('../../../hooks/useDemoMode', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../hooks/useDemoMode')>()),
-  useDemoMode: () => ({ isDemoMode: false, toggleDemoMode: vi.fn(), setDemoMode: vi.fn() }),
-  getDemoMode: () => false, default: () => false,
-  hasRealToken: () => false, isDemoModeForced: false, isNetlifyDeployment: false,
-  canToggleDemoMode: () => true, isDemoToken: () => true, setDemoToken: vi.fn(),
-  setGlobalDemoMode: vi.fn(),
-}))
-
-vi.mock('../../../lib/cards/cardHooks', () => ({
-  useChartFilters: () => ({
-    localClusterFilter: [],
-    toggleClusterFilter: vi.fn(),
-    clearClusterFilter: vi.fn(),
-    availableClusters: [],
-    showClusterFilter: false,
-    setShowClusterFilter: vi.fn(),
-    clusterFilterRef: { current: null },
-  }),
-}))
+// ---------------------------------------------------------------------------
+// Mocks
+// ---------------------------------------------------------------------------
 
 vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
-  useTranslation: () => ({ t: (k: string) => k }),
+  useTranslation: () => ({
+    t: (key: string) => key.split('.').pop() ?? key,
+  }),
+}))
+
+const mockUseArgoCDSyncStatus = vi.fn()
+vi.mock('../../../hooks/useArgoCD', () => ({
+  useArgoCDSyncStatus: () => mockUseArgoCDSyncStatus(),
+}))
+
+const mockUseCardLoadingState = vi.fn()
+vi.mock('../CardDataContext', () => ({
+  useCardLoadingState: (opts: Record<string, unknown>) => mockUseCardLoadingState(opts),
+  useReportCardDataState: () => {},
+}))
+
+const mockUseDemoMode = vi.fn()
+vi.mock('../../../hooks/useDemoMode', () => ({
+  useDemoMode: () => mockUseDemoMode(),
+}))
+
+const mockUseChartFilters = vi.fn()
+vi.mock('../../../lib/cards/cardHooks', () => ({
+  useChartFilters: () => mockUseChartFilters(),
+  commonComparators: { string: () => () => 0 },
 }))
 
 vi.mock('../../ui/Skeleton', () => ({
-  Skeleton: () => <div data-testid="skeleton" />,
-  SkeletonCardWithRefresh: () => <div data-testid="skeleton-card-with-refresh" />,
+  Skeleton: (props: Record<string, unknown>) => (
+    <div data-testid="skeleton" data-variant={props.variant} />
+  ),
 }))
 
 vi.mock('../../../lib/cards/CardComponents', () => ({
@@ -61,128 +58,170 @@ vi.mock('../../../lib/cards/CardComponents', () => ({
   CardBodyEmpty: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
 
-// ── Tests ────────────────────────────────────────────────────────────────────
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+const defaultChartFilters = {
+  localClusterFilter: [] as string[],
+  toggleClusterFilter: vi.fn(),
+  clearClusterFilter: vi.fn(),
+  availableClusters: [] as Array<{ name: string }>,
+  showClusterFilter: false,
+  setShowClusterFilter: vi.fn(),
+  clusterFilterRef: { current: null },
+}
+
+const defaultSyncData = {
+  stats: { synced: 0, outOfSync: 0, unknown: 0 },
+  total: 0,
+  syncedPercent: 0,
+  outOfSyncPercent: 0,
+  isLoading: false,
+  isRefreshing: false,
+  isFailed: false,
+  consecutiveFailures: 0,
+  isDemoData: false,
+}
+
+function setupMocks(opts: {
+  isLoading?: boolean
+  showSkeleton?: boolean
+  showEmptyState?: boolean
+  total?: number
+  stats?: { synced: number; outOfSync: number; unknown: number }
+  syncedPercent?: number
+  outOfSyncPercent?: number
+  isDemoData?: boolean
+} = {}) {
+  const total = opts.total ?? 0
+  mockUseDemoMode.mockReturnValue({ isDemoMode: false })
+  mockUseChartFilters.mockReturnValue(defaultChartFilters)
+  mockUseArgoCDSyncStatus.mockReturnValue({
+    ...defaultSyncData,
+    isLoading: opts.isLoading ?? false,
+    isDemoData: opts.isDemoData ?? false,
+    total,
+    stats: opts.stats ?? defaultSyncData.stats,
+    syncedPercent: opts.syncedPercent ?? 0,
+    outOfSyncPercent: opts.outOfSyncPercent ?? 0,
+  })
+  mockUseCardLoadingState.mockReturnValue({
+    showSkeleton: opts.showSkeleton ?? false,
+    showEmptyState: opts.showEmptyState ?? false,
+    isRefreshing: false,
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
 
 describe('ArgoCDSyncStatus', () => {
-  beforeEach(async () => {
+  beforeEach(() => {
     vi.clearAllMocks()
-    const { useCardLoadingState } = await import('../CardDataContext')
-    vi.mocked(useCardLoadingState).mockReturnValue({ showSkeleton: false, showEmptyState: false } as never)
   })
 
-  describe('Skeleton', () => {
-    it('renders skeletons during loading', async () => {
-      const { useCardLoadingState } = await import('../CardDataContext')
-      vi.mocked(useCardLoadingState).mockReturnValue({ showSkeleton: true, showEmptyState: false } as never)
+  describe('loading state', () => {
+    it('renders skeleton placeholders when showSkeleton is true', async () => {
+      setupMocks({ isLoading: true, showSkeleton: true })
+      const { ArgoCDSyncStatus } = await import('../ArgoCDSyncStatus')
       render(<ArgoCDSyncStatus />)
-      expect(screen.getAllByTestId('skeleton').length).toBeGreaterThan(0)
+      expect(screen.getAllByTestId('skeleton').length).toBeGreaterThanOrEqual(3)
+    })
+
+    it('passes isLoading and hasAnyData correctly to useCardLoadingState', async () => {
+      setupMocks({ isLoading: true, total: 0 })
+      const { ArgoCDSyncStatus } = await import('../ArgoCDSyncStatus')
+      render(<ArgoCDSyncStatus />)
+      expect(mockUseCardLoadingState).toHaveBeenCalledWith(
+        expect.objectContaining({ isLoading: true, hasAnyData: false }),
+      )
     })
   })
 
-  describe('Empty state', () => {
-    it('shows no data message', async () => {
-      const { useCardLoadingState } = await import('../CardDataContext')
-      vi.mocked(useCardLoadingState).mockReturnValue({ showSkeleton: false, showEmptyState: true } as never)
+  describe('empty state', () => {
+    it('renders empty state message when showEmptyState is true', async () => {
+      setupMocks({ showEmptyState: true })
+      const { ArgoCDSyncStatus } = await import('../ArgoCDSyncStatus')
       render(<ArgoCDSyncStatus />)
-      expect(screen.getByText('argoCDSyncStatus.noData')).toBeTruthy()
+      expect(screen.getByText('noData')).toBeInTheDocument()
+      expect(screen.getByText('connectArgoCD')).toBeInTheDocument()
     })
   })
 
-  describe('Stats legend', () => {
-    it('renders synced, out-of-sync, unknown rows', async () => {
-      const { useArgoCDSyncStatus } = await import('../../../hooks/useArgoCD')
-      vi.mocked(useArgoCDSyncStatus).mockReturnValue({
-        stats: { synced: 8, outOfSync: 2, unknown: 0 },
-        total: 10,
-        syncedPercent: 80,
-        outOfSyncPercent: 20,
-        isLoading: false,
-        isRefreshing: false,
-        isFailed: false,
-        consecutiveFailures: 0,
-        isDemoData: false,
-      } as never)
+  describe('live data rendering', () => {
+    it('renders total app count in the donut center', async () => {
+      setupMocks({ total: 15, stats: { synced: 12, outOfSync: 2, unknown: 1 }, syncedPercent: 80 })
+      const { ArgoCDSyncStatus } = await import('../ArgoCDSyncStatus')
       render(<ArgoCDSyncStatus />)
-      expect(screen.getByText('argoCDSyncStatus.synced')).toBeTruthy()
-      expect(screen.getByText('argoCDSyncStatus.outOfSync')).toBeTruthy()
-      expect(screen.getByText('argoCDSyncStatus.unknown')).toBeTruthy()
+      expect(screen.getByText('15')).toBeInTheDocument()
     })
 
-    it('shows correct counts', async () => {
-      const { useArgoCDSyncStatus } = await import('../../../hooks/useArgoCD')
-      vi.mocked(useArgoCDSyncStatus).mockReturnValue({
-        stats: { synced: 6, outOfSync: 3, unknown: 1 },
-        total: 10,
-        syncedPercent: 60,
-        outOfSyncPercent: 30,
-        isLoading: false,
-        isRefreshing: false,
-        isFailed: false,
-        consecutiveFailures: 0,
-        isDemoData: false,
-      } as never)
+    it('renders synced and outOfSync counts in legend', async () => {
+      setupMocks({ total: 10, stats: { synced: 8, outOfSync: 2, unknown: 1 }, syncedPercent: 80 })
+      const { ArgoCDSyncStatus } = await import('../ArgoCDSyncStatus')
       render(<ArgoCDSyncStatus />)
-      expect(screen.getByText('6')).toBeTruthy()
-      expect(screen.getByText('3')).toBeTruthy()
-      expect(screen.getByText('1')).toBeTruthy()
+      expect(screen.getByText('8')).toBeInTheDocument()
+      expect(screen.getByText('2')).toBeInTheDocument()
+      expect(screen.getByText('1')).toBeInTheDocument()
+    })
+
+    it('renders cluster filter component', async () => {
+      setupMocks({ total: 5, stats: { synced: 5, outOfSync: 0, unknown: 0 } })
+      const { ArgoCDSyncStatus } = await import('../ArgoCDSyncStatus')
+      render(<ArgoCDSyncStatus />)
+      expect(screen.getByTestId('cluster-filter')).toBeInTheDocument()
+    })
+
+    it('renders external link to ArgoCD docs', async () => {
+      setupMocks({ total: 3, stats: { synced: 3, outOfSync: 0, unknown: 0 } })
+      const { ArgoCDSyncStatus } = await import('../ArgoCDSyncStatus')
+      render(<ArgoCDSyncStatus />)
+      const link = screen.getByRole('link')
+      expect(link).toHaveAttribute('href', 'https://argo-cd.readthedocs.io/')
     })
   })
 
-  describe('Donut chart', () => {
-    it('renders total apps in centre of donut', async () => {
-      const { useArgoCDSyncStatus } = await import('../../../hooks/useArgoCD')
-      vi.mocked(useArgoCDSyncStatus).mockReturnValue({
-        stats: { synced: 10, outOfSync: 0, unknown: 0 },
-        total: 10,
-        syncedPercent: 100,
-        outOfSyncPercent: 0,
-        isLoading: false,
-        isRefreshing: false,
-        isFailed: false,
-        consecutiveFailures: 0,
-        isDemoData: false,
-      } as never)
-      render(<ArgoCDSyncStatus />)
-      expect(screen.getAllByText('10').length).toBeGreaterThan(0)
-      expect(screen.getByText('argoCDSyncStatus.apps')).toBeTruthy()
-    })
-  })
-
-  describe('Demo notice', () => {
-    it('hides integration notice when demo data is rendered', async () => {
-      const { useArgoCDSyncStatus } = await import('../../../hooks/useArgoCD')
-      vi.mocked(useArgoCDSyncStatus).mockReturnValue({
-        stats: { synced: 1, outOfSync: 0, unknown: 0 },
-        total: 1,
-        syncedPercent: 100,
-        outOfSyncPercent: 0,
-        isLoading: false,
-        isRefreshing: false,
-        isFailed: false,
-        consecutiveFailures: 0,
+  describe('demo data integration notice', () => {
+    it('shows integration notice when isDemoData is true and total is 0', async () => {
+      mockUseDemoMode.mockReturnValue({ isDemoMode: false })
+      mockUseChartFilters.mockReturnValue(defaultChartFilters)
+      mockUseArgoCDSyncStatus.mockReturnValue({
+        ...defaultSyncData,
         isDemoData: true,
-      } as never)
+        total: 0,
+      })
+      mockUseCardLoadingState.mockReturnValue({ showSkeleton: false, showEmptyState: false })
+      const { ArgoCDSyncStatus } = await import('../ArgoCDSyncStatus')
       render(<ArgoCDSyncStatus />)
-      expect(screen.queryByText('argoCDSyncStatus.argocdIntegration')).toBeNull()
+      expect(screen.getByText('argocdIntegration')).toBeInTheDocument()
     })
   })
 
-  describe('Cluster filter', () => {
-    it('renders cluster filter dropdown', async () => {
-      const { useArgoCDSyncStatus } = await import('../../../hooks/useArgoCD')
-      vi.mocked(useArgoCDSyncStatus).mockReturnValue({
-        stats: { synced: 1, outOfSync: 0, unknown: 0 },
-        total: 1,
-        syncedPercent: 100,
-        outOfSyncPercent: 0,
-        isLoading: false,
-        isRefreshing: false,
-        isFailed: false,
-        consecutiveFailures: 0,
-        isDemoData: false,
-      } as never)
+  describe('snapshot', () => {
+    it('renders without crashing', async () => {
+      setupMocks({ total: 12, stats: { synced: 10, outOfSync: 2, unknown: 0 }, syncedPercent: 83 })
+      const { ArgoCDSyncStatus } = await import('../ArgoCDSyncStatus')
+      const { container } = render(<ArgoCDSyncStatus />)
+      expect(container.firstChild).toBeTruthy()
+    })
+  })
+
+  // ---- Legend row completeness (ported from the retired __tests__
+  // twin, issue #26438 batch 4: the flat suite checked the legend
+  // counts but not that every legend row renders its label, including
+  // the unknown row at count 0. Adapted to this suite's t() mock,
+  // which returns the key's last segment) ----
+
+  describe('legend row completeness', () => {
+    it('renders a labelled legend row for every stats key including a zero count', async () => {
+      setupMocks({ total: 10, stats: { synced: 8, outOfSync: 2, unknown: 0 }, syncedPercent: 80 })
+      const { ArgoCDSyncStatus } = await import('../ArgoCDSyncStatus')
       render(<ArgoCDSyncStatus />)
-      expect(screen.getByTestId('cluster-filter')).toBeTruthy()
+      expect(screen.getByText('synced')).toBeInTheDocument()
+      expect(screen.getByText('outOfSync')).toBeInTheDocument()
+      expect(screen.getByText('unknown')).toBeInTheDocument()
     })
   })
 })

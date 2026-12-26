@@ -31,7 +31,7 @@ interface PrefetchEntry {
 const PRIORITY_ENTRIES: PrefetchEntry[] = [
   { key: 'pods:all:all:100',         fetcher: coreFetchers.pods,             initial: [] },
   { key: 'podIssues:all:all',        fetcher: coreFetchers.podIssues,        initial: [] },
-  { key: 'events:all:all:20',        fetcher: coreFetchers.events,           initial: [] },
+  { key: 'events:all:all:100',       fetcher: coreFetchers.events,           initial: [] },
   { key: 'deploymentIssues:all:all', fetcher: coreFetchers.deploymentIssues, initial: [] },
 ]
 

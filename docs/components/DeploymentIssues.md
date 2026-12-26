@@ -4,7 +4,7 @@
 
 Use **Deployment Issues** to find rollouts that are stuck. For example, search for `ReplicaFailure`, sort by status and click a row to open the deployment's detail panel with its replica shortfall. Rows are the red list an operator reads when a rollout is not converging; the card is the second card of the Deployments dashboard, beside the suite's flagship Deployment Status.
 
-The [card registry](../../web/src/components/cards/cardRegistry.core.ts) lazy-loads [DeploymentIssues](../../web/src/components/cards/DeploymentIssues.tsx) from the shared `deploy-bundle` via `safeLazy` (registry map entry at line 127, chunk preloader at line 247, default width 6 at line 298). **The card ships in two registries**: it is registered a second time in [cardRegistry.cluster.ts](../../web/src/components/cards/cardRegistry.cluster.ts) (line 70, width 6 at line 129), so it is available from both the core and cluster registries. The type also appears in the checked-in [manifest](../../web/src/components/cards/card-registry-manifest.json). It is outside the `liveDataCards` set - it refreshes on the deployments cache, not a live stream.
+The [card registry](../../web/src/components/cards/cardRegistry.core.ts) lazy-loads [DeploymentIssues](../../web/src/components/cards/DeploymentIssues.tsx) from the shared `deploy-bundle` via `safeLazy` (registry map entry at line 127, chunk preloader at line 247, default width 6 at line 298). The type also appears in the checked-in [manifest](../../web/src/components/cards/card-registry-manifest.json). It is outside the `liveDataCards` set - it refreshes on the deployments cache, not a live stream.
 
 | Dashboard | Card ID | Width × height |
 | :--- | :--- | :--- |
