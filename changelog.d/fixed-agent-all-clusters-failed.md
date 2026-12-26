@@ -1,0 +1,1 @@
+- When every cluster fails to answer through the local agent before any data has loaded, the pod issue and event cards now report the failure. Before, they showed no pod issues and no events, as if the clusters had been checked.

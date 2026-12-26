@@ -225,6 +225,16 @@ describe('fetchPodIssuesViaAgent', () => {
     expect(result).toHaveLength(1)
     expect(result[0].cluster).toBe('ok')
   })
+
+  it('fails instead of reporting no issues when every cluster fails', async () => {
+    mockClusterCacheRef.clusters = [
+      { name: 'a', reachable: true },
+      { name: 'b', reachable: true },
+    ]
+    mockGetPodIssues.mockRejectedValue(new Error('connection refused'))
+
+    await expect(fetchPodIssuesViaAgent()).rejects.toThrow('All cluster fetches failed')
+  })
 })
 
 // ===========================================================================

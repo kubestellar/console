@@ -57,13 +57,18 @@ export async function fetchPodIssuesViaAgent(namespace?: string, onProgress?: (p
   })
 
   const accumulated: PodIssue[] = []
+  let failedCount = 0
   function handleSettled(result: PromiseSettledResult<PodIssue[]>) {
     if (result.status === 'fulfilled') {
       accumulated.push(...result.value)
       onProgress?.([...accumulated])
+    } else {
+      failedCount++
     }
   }
   await settledWithConcurrency(tasks, undefined, handleSettled)
+  // An empty list would be shown as "no pod issues" although nothing was checked.
+  if (failedCount === clusters.length) throw new Error('All cluster fetches failed')
   return accumulated
 }
 
