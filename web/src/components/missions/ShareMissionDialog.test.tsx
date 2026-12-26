@@ -131,7 +131,7 @@ describe('ShareMissionDialog', () => {
     expect(stepElements.length).toBeGreaterThanOrEqual(1)
   })
 
-  it('renders without crashing when the resolution carries a missing steps array (#26508)', () => {
+  it('renders without crashing when the resolution carries a missing steps array (#26508)', async () => {
     // A legacy/persisted Resolution can predate the steps field; the export
     // dialog must not crash with "Cannot read properties of undefined".
     const legacyResolution: Resolution = {
@@ -140,11 +140,21 @@ describe('ShareMissionDialog', () => {
     }
     render(<ShareMissionDialog resolution={legacyResolution} isOpen={true} onClose={vi.fn()} />)
     expect(screen.getByText('Export Mission')).toBeInTheDocument()
-    expect(screen.getByText('legacy fix')).toBeInTheDocument()
     // The header's step count must read the guarded value too: the render
     // path crashed on steps.length before #26535 even though the export
     // helper was guarded.
     expect(screen.getByText(/0 steps/)).toBeInTheDocument()
+    // The dialog never renders the summary in its DOM (only the title and
+    // the step count reach the header), so the legacy summary is asserted
+    // on the export payload the user actually receives: the Copy JSON
+    // channel serializes the guarded mission, whose resolution.summary
+    // must carry the legacy value through (#26540).
+    const { copyToClipboard } = await import('../../lib/clipboard')
+    const user = userEvent.setup()
+    await user.click(screen.getByText('Copy JSON'))
+    expect(vi.mocked(copyToClipboard)).toHaveBeenCalledWith(
+      expect.stringContaining('legacy fix'),
+    )
   })
 
   it('renders all four export channel buttons', () => {

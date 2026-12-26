@@ -1,0 +1,1 @@
+- The Share Mission dialog's missing-steps regression test asserted the legacy resolution summary rendered in the DOM, but the dialog only renders the title and step count; the test now pins the summary on the Copy JSON export payload the user actually receives, fixing the persistent Coverage Suite failure.
