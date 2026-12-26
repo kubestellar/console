@@ -1,5 +1,5 @@
 /**
- * Alert watch-overlap drift tests (issue #26511).
+ * Alert watch-overlap drift tests (issues #26511, #26534).
  *
  * One failed run of a workflow watched by BOTH the catch-all
  * (Open Issue on Workflow Failure, workflow-failure-issue.yml) and an
@@ -12,7 +12,17 @@
  * (2026-09-17) without checking for the overlap, and every macOS
  * canary failure since has been eligible for both.
  *
- * This suite pins the exclusion both directions, so the fix cannot
+ * The same class one layer down (#26534): a self-alarming patrol
+ * whose own red conclusion IS its alarm must not be on the catch-all
+ * either. "Implement-Fix Quota 429 Patrol" exits 1 by design AFTER
+ * filing or commenting on its own evidence-bearing tracker (the
+ * #26441 class), so every 30-minute slot of a live burst reds the
+ * patrol on purpose; the catch-all watched it and filed a generic
+ * tracker beside the patrol's own for each new burst - six closed
+ * duplicates (#26410, #26425, #26426, #26442, #26493, #26504) plus
+ * open #26534 accumulated before the exclusion landed.
+ *
+ * This suite pins the exclusions both directions, so a fix cannot
  * rot silently in either:
  *
  *   1. A workflow the classified alert watches must NOT be on the
@@ -25,6 +35,9 @@
  *      loses BOTH alerts loses alerting entirely (the reverse
  *      direction: a workflow with no classified alert losing
  *      catch-all coverage).
+ *   4. A self-alarming patrol this suite records must stay off the
+ *      catch-all AND keep its own tracker-filing workflow file, so
+ *      the exclusion never becomes an alerting hole.
  *
  * Pure filesystem reads: no network, no GitHub API, no workflow runs.
  *
@@ -113,4 +126,74 @@ test('the exclusion NOTE names the double-file class and the classified alert', 
   const { text } = catchAllEntries()
   assert.match(text, /classified with evidence by console-live-promote-failure-issue\.yml/)
   assert.match(text, /#26506\/#26505 double-file class/)
+})
+
+/**
+ * Self-alarming patrols (#26534): a patrol whose red conclusion IS its
+ * alarm (it exits 1 AFTER filing/commenting on its own evidence-bearing
+ * tracker) files the catch-all's generic tracker once per 30-minute
+ * slot of a live burst. Each recorded patrol must stay off the
+ * catch-all list, keep its exclusion NOTE, and keep its own workflow
+ * file (which holds the tracker filing the exclusion delegates to).
+ */
+const SELF_ALARMING_PATROLS = [
+  {
+    workflow: 'Implement-Fix Quota 429 Patrol',
+    file: 'implement-fix-quota-patrol.yml',
+    // The step names inside the patrol's own workflow that do the
+    // delegated tracker work (comment on the open tracker / open the
+    // new one), so the exclusion cannot silently orphan the coverage.
+    trackerSteps: ['Comment on existing tracker', 'Open new tracker'],
+  },
+]
+
+test('every self-alarming patrol stays off the catch-all watch list (no per-slot duplicate trackers)', () => {
+  const { names, text } = catchAllEntries()
+  for (const patrol of SELF_ALARMING_PATROLS) {
+    assert.ok(
+      !names.includes(patrol.workflow),
+      `"${patrol.workflow}" reds BY DESIGN on a detected window (its alarm polarity: exit 1 after ` +
+      `filing/commenting on its own tracker), so a catch-all entry files a generic tracker beside it ` +
+      `once per patrol slot of a live burst - six closed duplicates plus #26534 before the exclusion ` +
+      `(#26534, the #26505/#26506 double-file class one layer down). Remove the catch-all entry and ` +
+      `keep the exclusion NOTE.`,
+    )
+    assert.ok(
+      new RegExp(`# NOTE: "${patrol.workflow}" excluded`).test(text),
+      `workflow-failure-issue.yml must carry the exclusion NOTE for "${patrol.workflow}" naming its alarm polarity`,
+    )
+  }
+})
+
+test('every self-alarming patrol keeps its own tracker-filing workflow file (no alerting hole)', () => {
+  // The reverse direction: the exclusion is only sound while the
+  // patrol itself keeps doing the delegated tracker work. If the
+  // patrol's workflow file is deleted or loses its tracker steps,
+  // the exclusion note becomes a hole - a detected burst files
+  // nothing at all.
+  for (const patrol of SELF_ALARMING_PATROLS) {
+    const path = join(REPO_ROOT, '.github', 'workflows', patrol.file)
+    let body
+    try {
+      body = readFileSync(path, 'utf-8')
+    } catch {
+      assert.fail(
+        `"${patrol.workflow}" is excluded from workflow-failure-issue.yml's catch-all; its own workflow ` +
+        `file .github/workflows/${patrol.file} must keep existing or the workflow has NO alert layer`,
+      )
+      return
+    }
+    assert.match(
+      body,
+      new RegExp(`^name: ${patrol.workflow.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'm'),
+      `.github/workflows/${patrol.file} must stay the workflow named "${patrol.workflow}"`,
+    )
+    for (const step of patrol.trackerSteps) {
+      assert.ok(
+        body.includes(step),
+        `.github/workflows/${patrol.file} must keep its "${step}" step (the tracker work the ` +
+        `catch-all exclusion delegates to this patrol)`,
+      )
+    }
+  }
 })
