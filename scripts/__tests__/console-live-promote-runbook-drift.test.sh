@@ -99,8 +99,14 @@ CLASSIFIER_CJS="${REPO_ROOT}/.github/scripts/console-live-promote-failure-issue.
 # The classifier's own unit tests: the pre-flight classification arm must
 # also exist there, or the .cjs pin guards a code path nothing exercises.
 CLASSIFIER_TEST_CJS="${REPO_ROOT}/.github/scripts/console-live-promote-failure-issue.test.cjs"
+# Section 20e's doc-truth arms read the SLO 7 row and the changelog
+# fragment that records the #26543 fix (#26554): both claimed the
+# helm-test.yml render check was live while the workflow carried no
+# such step.
+SLO_DOC="${REPO_ROOT}/docs/SLO.md"
+CHANGELOG_FRAGMENT="${REPO_ROOT}/changelog.d/fixed-live-promote-digest-render.md"
 
-for f in "$RUNBOOK" "$PROMOTE_YML" "$ALERT_YML" "$DOCS_INDEX" "$CLASSIFIER_CJS" "$CLASSIFIER_TEST_CJS"; do
+for f in "$RUNBOOK" "$PROMOTE_YML" "$ALERT_YML" "$DOCS_INDEX" "$CLASSIFIER_CJS" "$CLASSIFIER_TEST_CJS" "$SLO_DOC" "$CHANGELOG_FRAGMENT"; do
   if [ ! -f "$f" ]; then
     echo "console-live-promote-runbook-drift: missing file under test: $f" >&2
     exit 1
@@ -1014,6 +1020,60 @@ if { [ -f "$HELM_TEST_YML" ] \
 else
   fail "helm-test renders a digest-pinned values set and asserts the @ form" \
     "helm-test.yml must render the chart with --set image.tag=sha256:<64-hex> into /tmp/helm-digest.yaml and assert every rendered app image line matches repository@sha256:<64-hex> - the gate that would have caught #26490's invalid rendering before the daily promote burned a day on it (#26543)"
+fi
+# 20e. (doc truth, #26554) while the 20d wiring is ABSENT, the SLO 7 row
+# and this runbook must not claim the helm-test.yml render check is live:
+# PR #26550's records said "helm-test.yml gates the form" / "asserts the
+# form" / "are the fix and its gate" while the workflow carried no such
+# step (verified: zero DIGEST_HASH matches, last commit 1827b340,
+# 2026-12-08) - the records described the spec, not the tree. These arms
+# hold the doc surfaces to the workflow file's real state in BOTH
+# directions: gap prose while unwired (these checks), the flip to the
+# wired claim in the same change that lands the 20d wiring (the wiring
+# lane's PR must update the three doc sites and this arm together).
+HELM_TEST_WIRED=0
+if [ -f "$HELM_TEST_YML" ] \
+  && grep -q 'DIGEST_HASH' "$HELM_TEST_YML" \
+  && grep -q 'helm-digest.yaml' "$HELM_TEST_YML"; then
+  HELM_TEST_WIRED=1
+fi
+if [ "$HELM_TEST_WIRED" -eq 0 ]; then
+  # Unwired: every doc surface must carry the not-yet-wired statement and
+  # none may claim the gate is live.
+  if [ "$(grep -c 'not yet wired' "$SLO_DOC")" -ge 2 ] \
+    && ! grep -q 'gates the form' "$SLO_DOC" \
+    && ! grep -q 'asserts the form' "$SLO_DOC"; then
+    pass "SLO 7 states the helm-test render check is not yet wired"
+  else
+    fail "SLO 7 states the helm-test render check is not yet wired" \
+      "while .github/workflows/helm-test.yml carries no digest-pinned render step, docs/SLO.md's SLO 7 passages must say the check is specified (#26543) but not yet wired, and must not claim 'helm-test.yml gates/asserts the form' - a claim the workflow file disproves one grep away (#26554)"
+  fi
+  if grep -q 'not yet wired' "$RUNBOOK" \
+    && grep -q 'workflows-capable lane' "$RUNBOOK" \
+    && ! grep -q 'are the fix and its gate' "$RUNBOOK"; then
+    pass "runbook states the helm-test render check is not yet wired"
+  else
+    fail "runbook states the helm-test render check is not yet wired" \
+      "while .github/workflows/helm-test.yml carries no digest-pinned render step, the promote runbook's digest-pinning paragraph must name the check as not yet wired (a workflows-capable lane change) and must not say the helper and the render check 'are the fix and its gate' - the gate half is absent from the tree (#26554)"
+  fi
+  if grep -q 'not yet wired' "$CHANGELOG_FRAGMENT" \
+    && ! grep -q 'fails on any app image line not in the' "$CHANGELOG_FRAGMENT"; then
+    pass "changelog fragment states the render check is not yet wired"
+  else
+    fail "changelog fragment states the render check is not yet wired" \
+      "changelog.d/fixed-live-promote-digest-render.md must say the helm-test.yml render check is not yet wired and must not claim it fails on any app image line form while the workflow carries no such step - the daily changelog-fragment-fold would ship the false claim into CHANGELOG.md (#26554)"
+  fi
+else
+  # Wired: the doc surfaces' not-yet-wired statements must be gone in the
+  # same change that lands the 20d wiring (the mirror direction - a
+  # wiring PR that leaves the gap prose behind re-creates this drift in
+  # the opposite direction).
+  if ! grep -q 'not yet wired' "$SLO_DOC" && ! grep -q 'not yet wired' "$RUNBOOK"; then
+    pass "doc surfaces flipped to the wired state with the helm-test wiring"
+  else
+    fail "doc surfaces flipped to the wired state with the helm-test wiring" \
+      ".github/workflows/helm-test.yml now carries the digest-pinned render step, so the SLO 7 row and the promote runbook must drop their not-yet-wired statements in the same change - flip the docs with the wiring, never one without the other (#26554)"
+  fi
 fi
 
 summary

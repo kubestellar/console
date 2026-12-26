@@ -226,9 +226,13 @@ other tag with `:`): the first run after #26490 merged (51947265067,
 2026-12-26) failed at the canary deploy because the chart's colon join
 rendered `repository:sha256:<hash>`, an invalid image reference the
 kubelet rejects ("couldn't parse image name ... invalid reference
-format", the pod sat 10 minutes in `InvalidImageName`); the helper and
-the digest-pinned `helm template` render check in `helm-test.yml` are
-the fix and its gate (#26543). The
+format", the pod sat 10 minutes in `InvalidImageName`); the helper is
+the fix and the drift-suite chart arms in `pre-merge-gate.yml` are its
+gate, while the digest-pinned `helm template` render check in
+`helm-test.yml` that #26543 also specifies is **not yet wired**: it
+lives under `.github/workflows/`, needs a workflows-capable lane to
+land (the exact replacement text is on the closed #26543), and drift
+arm 20d stays tolerant until it lands (#26554). The
 `Check current live image` skip comparison runs on the pinned reference,
 so an unchanged digest genuinely means "already deployed" and a moved
 `:main` no longer reads as the same image: **the skip is digest-based**,
