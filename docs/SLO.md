@@ -165,9 +165,10 @@ but nothing else measures whether the public site is advancing at all.
 streak of 3 or more consecutive days escalated to the owner as a
 release-channel outage.
 
-**Current state (known-red, recorded 2026-12-25):** the promote has failed
-7 consecutive scheduled runs (Dec 18–24: runs 50294768415, 50486883293,
-50624650811, 50800329902, 51057017190, 51331873928, 51584668792), every one
+**Current state (known-red, recorded 2026-12-26):** the promote has failed
+8 consecutive scheduled runs (Dec 18–25: runs 50294768415, 50486883293,
+50624650811, 50800329902, 51057017190, 51331873928, 51584668792,
+51784733450), every one
 at the `Pre-flight deployer RBAC escalation check` step (the Dec-19 run
 reached the deploy step and was refused there, same cause): the
 `console-live-deployer` ServiceAccount holds the patch verb on the chart's
@@ -189,20 +190,28 @@ appends the recurrence to the tracker, the #26336 label merge keeps park
 state stable across failures).
 
 **The serving image is NOT pinned to the last green promote (recorded
-2026-12-25).** The promote deploys by mutable tag (`image.tag: main`,
-`pullPolicy: Always`), so a pod restart re-pulls whatever `:main` currently
-points at while every helm upgrade is refused. That happened during this
+2026-12-25; serving reading refreshed 2026-12-26).** While every helm
+upgrade was refused, the promote still deployed by mutable tag
+(`image.tag: main`, `pullPolicy: Always`), so a pod restart re-pulled
+whatever `:main` currently pointed at. That happened twice during this
 outage: the serving pod (started 2026-12-19 by the rolled-back Dec-19
 upgrade attempt) was killed 2026-12-22 13:22:32 UTC (exit 137 under the 1Gi
 limit, `/health` green to 13:22:30) and its restart re-pulled the Dec-22
-build, so the live environment has served `main-d324a2b1` — a build no
-green promote ever tested — since 2026-12-22 13:22 UTC. Verify what
-production runs against the last green run before acting on this row:
-`GET https://console-live.kubestellar.io/api/version` returns the serving
-build; the last green promote's own artifact names the tested one. The
-structural fix is deploying by digest (resolve `:main` to its digest at
-promote time and set the immutable reference), the same unpinned-pull
-hazard #25244 removed from `:latest`. See
+build (`main-d324a2b1`, a build no green promote ever tested); and the
+restart chain has since advanced again - verified 2026-12-26 02:10 UTC,
+`GET https://console-live.kubestellar.io/api/version` returns
+`main-2472058e6` (the 2026-12-25 17:06 merge of #26496), the second build
+past the last green promote's `main-c40f6812`. Verify what production
+runs against the last green run before acting on this row (the
+`/api/version` check above); the last green promote's own artifact names
+the tested one. **The structural fix is landed** (issue #26485, PR #26490,
+merged 2026-12-25 13:32 UTC): the resolve step captures the candidate
+digest and both values blocks pin the immutable `@sha256:` reference, so
+new deploys pin the digest and the skip comparison is digest-based - a
+future pod restart re-pulls the pinned manifest, not whatever `:main`
+points at. The dark channel predates the fix, so the drift already
+recorded above stays until the channel reopens and the next green promote
+deploys a tested digest. See
 [`runbooks/console-live-promote-no-alert.md`](runbooks/console-live-promote-no-alert.md)
 ("What production is actually serving during a dark channel").
 

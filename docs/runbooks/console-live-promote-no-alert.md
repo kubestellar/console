@@ -167,25 +167,29 @@ advanced, citing the green run.
 ### What production is actually serving during a dark channel
 
 A dark channel does NOT mean production is frozen on the last green
-promote's image. The promote deploys by mutable tag — `prod_values` sets
+promote's image. Before the digest fix landed (issue #26485, PR #26490,
+2026-12-25), the promote deployed by mutable tag — `prod_values` set
 `image.tag: main` with `pullPolicy: Always` — so the deployed image
-*string* stays `ghcr.io/kubestellar/console:main` across every refused
-upgrade while the digest under `:main` moves on every push to main. Any
+*string* stayed `ghcr.io/kubestellar/console:main` across every refused
+upgrade while the digest under `:main` moved on every push to main. Any
 pod restart (crash, OOM kill under the 1Gi limit, node recycle,
-cluster autoscaler) re-pulls whatever `:main` points at *at that
-moment*, with no green gate and no record: production advances to an
-untested build inside the outage the streak describes as quiet.
+cluster autoscaler) re-pulled whatever `:main` pointed at *at that
+moment*, with no green gate and no record: production advanced to an
+untested build inside the outage the streak described as quiet.
 
-This has already happened (verified 2026-12-25): the serving pod started
+This happened twice during this dark channel (the second verified
+2026-12-26 02:10 UTC): the serving pod started
 2026-12-19 12:24 UTC (rolled out by the Dec-19 upgrade attempt before the
 ClusterRole patch was refused; helm rolled the release back to revision
 1294, but the rolled-out pod kept running), was killed 2026-12-22 13:22:32
 UTC (exit 137, `/health` returning 200 to 13:22:30), and its restart
-re-pulled the Dec-22 build. So the live environment served
-`main-d324a2b1` — the 2026-12-22 nightly-results commit, a build no green
-promote ever tested — from 2026-12-22 onward, while the last green
-promote (run 50052130038, 2026-12-17 12:24 UTC) had deployed
-`main-c40f6812`. The pod's template annotations still carried the
+re-pulled the Dec-22 build — so the live environment served
+`main-d324a2b1` (the 2026-12-22 nightly-results commit, a build no green
+promote ever tested) from 2026-12-22 onward, and the restart chain has
+since advanced again: `/api/version` now returns `main-2472058e6` (the
+2026-12-25 17:06 merge of #26496), the second build past the last green
+promote (run 50052130038, 2026-12-17 12:24 UTC, which deployed
+`main-c40f6812`). The pod's template annotations still carried the
 September promote metadata of the rollback target the whole time
 (`promote-at: 2026-09-17`), so the annotations are NOT a serving-version
 signal either.
