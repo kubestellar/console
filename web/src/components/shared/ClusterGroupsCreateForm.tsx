@@ -71,7 +71,11 @@ export function CreateGroupForm({ availableClusters, clusterHealthMap, onSave, o
       const result = await previewQuery(buildQuery())
       setPreviewClusters(result.clusters)
     } catch {
+      // #26510: a failed preview used to render an empty match list that
+      // looked like "0 clusters matched" - toast the failure so the
+      // operator knows the query was never evaluated.
       setPreviewClusters([])
+      showToast(t('cards:clusterGroups.previewFailed'), 'error')
     } finally {
       setIsPreviewing(false)
     }
@@ -99,12 +103,13 @@ export function CreateGroupForm({ availableClusters, clusterHealthMap, onSave, o
           setPreviewClusters(preview.clusters)
         } catch {
           setPreviewClusters([])
+          showToast(t('cards:clusterGroups.previewFailed'), 'error')
         } finally {
           setIsPreviewing(false)
         }
       }
     } catch {
-      setAiError('Failed to generate query')
+      setAiError(t('cards:clusterGroups.aiGenerateFailed'))
     } finally {
       setAiLoading(false)
     }

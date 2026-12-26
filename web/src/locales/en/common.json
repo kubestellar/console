@@ -5407,6 +5407,7 @@
     "recommendedTasks": {
       "stellarSuggests": "Stellar suggests",
       "scheduled": "scheduled",
+      "scheduleFailed": "Failed to schedule the task — please try again",
       "schedule": {
         "doNow": "Do now",
         "inOneHour": "In 1 hour",

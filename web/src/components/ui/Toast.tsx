@@ -1,31 +1,13 @@
-import { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo, ReactNode } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo, ReactNode } from 'react'
 import { X, XCircle, Check, AlertTriangle, Info } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { Button } from './Button'
+import { ToastContext, type Toast, type ToastType } from './ToastContext'
 
-type ToastType = 'success' | 'error' | 'warning' | 'info'
-
-interface Toast {
-  id: string
-  message: string
-  type: ToastType
-}
-
-interface ToastContextValue {
-  showToast: (message: string, type?: ToastType) => void
-}
-
-const NOOP_TOAST_CONTEXT: ToastContextValue = {
-  // Allow isolated renders (tests/storybook) without a provider; the app still
-  // mounts ToastProvider globally for real toast delivery.
-  showToast: () => undefined,
-}
-
-const ToastContext = createContext<ToastContextValue | null>(null)
-
-export function useToast() {
-  return useContext(ToastContext) ?? NOOP_TOAST_CONTEXT
-}
+// Re-exported for the pre-#26510 import surface (components import useToast
+// from '../ui/Toast'); the context itself now lives in ToastContext.ts so
+// this file exports only components (react-refresh/only-export-components).
+export { useToast } from './ToastContext'
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
