@@ -20,7 +20,7 @@ The [card registry](../../web/src/components/cards/cardRegistry.core.ts) lazy-lo
 ## Data Sources
 
 - [`useCachedWarningEvents`](../../web/src/hooks/useCachedGPU.ts) uses the backend-only `events/warnings` endpoint. The component requests all clusters and namespaces with the `realtime` refresh category and cache key `warningEvents:all:all:<limit>`.
-- For a fleet request, `fetchFromAllClustersViaBackend` combines results. The progressive path uses `fetchViaBackendSSE` and caps both partial and final results at the fetch limit. Callers that specify one cluster use `fetchBackendAPI`.
+- For a fleet request, `fetchFromAllClustersViaBackend` combines results. The progressive path uses `fetchViaBackendSSE` and caps both partial and final results at the fetch limit. Both paths keep the newest events across all clusters. Callers that specify one cluster use `fetchBackendAPI`.
 - Each [`ClusterEvent`](../../web/src/hooks/mcp/types.ts) has a type, reason, message, object, namespace and count. Cluster, first-seen and last-seen timestamps are optional.
 - [Demo data](../../web/src/hooks/useCachedData/demoData.ts) includes FailedScheduling, BackOff and FailedCreate events across `prod-east` and `vllm-d`.
 

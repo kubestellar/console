@@ -412,6 +412,13 @@ export function useCachedHardwareHealth(): CachedHookResult<HardwareHealthData> 
     retryFetch: result.retryFetch }
 }
 
+/** Each cluster's events arrive as one block, so sort before cutting to the limit:
+ *  otherwise the first clusters to answer push out newer events of the others. */
+function newestEvents(events: ClusterEvent[], limit: number): ClusterEvent[] {
+  const lastSeenMs = (event: ClusterEvent) => (event.lastSeen ? new Date(event.lastSeen).getTime() : 0)
+  return [...events].sort((a, b) => lastSeenMs(b) - lastSeenMs(a)).slice(0, limit)
+}
+
 /**
  * Hook for fetching warning events with caching and SSE streaming.
  * When no cluster is specified, fetches from all clusters via SSE.
@@ -436,13 +443,13 @@ export function useCachedWarningEvents(
         return (data.events || []).map(e => ({ ...e, cluster }))
       }
       const events = await fetchFromAllClustersViaBackend<ClusterEvent>('events/warnings', 'events', { namespace, limit })
-      return events.slice(0, limit)
+      return newestEvents(events, limit)
     },
     progressiveFetcher: cluster ? undefined : async (onProgress) => {
       const events = await fetchViaBackendSSE<ClusterEvent>('events/warnings', 'events', { namespace, limit }, (partial) => {
-        onProgress(partial.slice(0, limit))
+        onProgress(newestEvents(partial, limit))
       })
-      return events.slice(0, limit)
+      return newestEvents(events, limit)
     } })
 
   return {
