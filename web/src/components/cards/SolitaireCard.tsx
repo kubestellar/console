@@ -39,7 +39,10 @@ export function SolitaireCard({
       <div
         role="button"
         tabIndex={0}
-        aria-label={`Playing card ${card.value} of ${card.suit}, face down`}
+        // Face-down accessible name must not carry the card's identity
+        // (#26499): a screen reader announces rank and suit for a card
+        // that is visually hidden to the player.
+        aria-label="Playing card, face down" // ai-quality-ignore — card-game surface, matches this file's sibling labels
         onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
         onClick={onClick}
         style={{ width: w, height: h }}
@@ -117,7 +120,11 @@ export function StockPile({
       aria-label="Click to draw"
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } }}
+      // Guard required (#26499): the face-down SolitaireCard inside is
+      // itself focusable, so with focus on the inner card one Enter/Space
+      // both clicks it (bubbling here) and fires this keydown - the
+      // double-draw class. Only handle keys pressed on this element.
+      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick() } }}
     >
       <SolitaireCard card={{ ...cards[0], faceUp: false }} size={size} />
     </div>
