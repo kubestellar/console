@@ -3,7 +3,7 @@
 ## Purpose
 Shows how GPU allocation changes over time, so operators can plan capacity and spot usage patterns. The card plots allocated and free GPUs from periodic metrics snapshots (stacked by GPU type or as allocated/free totals), shows current totals, a trend arrow and churn metrics, and has a per-node table view of the latest snapshot. Title "GPU Inventory History" (`cardTitles.ts`); one-line description in `cardDescriptions.ts` (`gpu_inventory_history` row).
 
-Registration: card type `gpu_inventory_history` in `web/src/components/cards/cardRegistry.core.ts` and `cardRegistry.cluster.ts` (default width 8, listed in `liveDataCards`), and in `card-registry-manifest.json`. Placed by the GPU Reservations dashboard (`web/src/config/dashboards/gpu.ts`) as `gpu-inventory-history-1` (6 × 3).
+Registration: card type `gpu_inventory_history` in `web/src/components/cards/cardRegistry.core.ts` (default width 8, listed in `liveDataCards`), and in `card-registry-manifest.json`. Placed by the GPU Reservations dashboard (`web/src/config/dashboards/gpu.ts`) as `gpu-inventory-history-1` (6 × 3).
 
 Files: `GPUInventoryHistory.tsx` (state switch), `useGPUInventoryHistory.ts` (all data logic), `GPUInventoryHistoryChart.tsx` (header, controls, stats, table), `GPUInventoryHistory.parts.tsx` (constants, demo data, the ECharts chart).
 

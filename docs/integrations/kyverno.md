@@ -103,7 +103,7 @@ The compliance dashboards carry two policy engines side by side: **OPA Policies*
 - **Data hook** - `web/src/hooks/useKyverno.ts` (525 lines): two-phase detection, bounded concurrency, localStorage cache, auto-refresh, demo fallback
 - **Declarative config** - `web/src/config/cards/kyverno-policies.ts` (registry key `kyverno_policies`, `ShieldCheck` icon, security category)
 - **Dashboard placement** - `web/src/config/dashboards/compliance.ts` and `compliance-frameworks.ts`
-- **Component registry** - `web/src/components/cards/cardRegistry.security.ts` and `cardRegistry.compliance.ts` (eager and lazy entries)
+- **Component registry** - `web/src/components/cards/cardRegistry.compliance.ts` (eager and lazy entries)
 - **Cross-card consumers** - `FleetComplianceHeatmap.tsx`, `CrossClusterPolicyComparison.tsx`, `RecommendedPolicies.tsx`, `compliance/ComplianceScoreCard.tsx`, `compliance/PolicyViolationsCard.tsx` all call `useKyverno`
 - **Install map** - `web/src/lib/cards/cardInstallMap.ts` and `web/src/lib/missions/apiGroupMapping.ts` (`kyverno.io` → `install-kyverno`)
 - **i18n** - the card's chrome strings live under `kyvernoPolicies` in `web/src/locales/en/cards.json`; the card body renders the remaining strings in English
