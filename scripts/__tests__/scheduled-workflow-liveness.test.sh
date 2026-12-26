@@ -760,6 +760,14 @@ workflow_files_own_failure() {
 # workflows lane added the seven names to workflow-failure-issue.yml's
 # catch-all (the same PR); the ratchet keeps them out.
 FAILURE_ALERT_EXEMPT=(
+  # Self-alarming patrol (#26534): its red conclusion IS its alarm -
+  # it exits 1 by design after filing/commenting on its own
+  # evidence-bearing tracker (the burst class #26441 records), so a
+  # catch-all entry beside it files a generic duplicate once per
+  # 30-minute slot of a live burst. The catch-all exclusion and this
+  # exemption are the same change; the alert-watch-overlap drift
+  # suite pins both directions.
+  "implement-fix-quota-patrol.yml|self-alarming patrol whose red IS the alarm (files its own tracker, #26441-class); catch-all entry double-files per slot (#26534)"
 )
 
 uncovered=""
