@@ -118,6 +118,13 @@ export function useCachedAllPods(
     refetch: result.refetch, retryFetch: result.retryFetch }
 }
 
+/** An empty list would be shown as "no events" although no cluster answered. */
+function throwIfAllFailed(results: PromiseSettledResult<unknown>[]): void {
+  if ((results || []).length > 0 && results.every(result => result.status === 'rejected')) {
+    throw new Error('All cluster fetches failed')
+  }
+}
+
 /**
  * Hook for fetching events with caching
  */
@@ -156,6 +163,7 @@ export function useCachedEvents(
         for (const r of (results || [])) {
           if (r.status === 'fulfilled') allEvents.push(...r.value)
         }
+        throwIfAllFailed(results)
         return allEvents
           .sort((a, b) => {
             const timeA = a.lastSeen ? new Date(a.lastSeen).getTime() : 0
@@ -194,7 +202,7 @@ export function useCachedEvents(
             onProgress([...accumulated].slice(0, limit))
           }
         }
-        await settledWithConcurrency(tasks, undefined, handleSettled)
+        throwIfAllFailed(await settledWithConcurrency(tasks, undefined, handleSettled))
         return accumulated.slice(0, limit)
       }
       // Fall back to SSE via backend
