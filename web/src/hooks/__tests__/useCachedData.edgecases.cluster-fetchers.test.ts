@@ -546,6 +546,23 @@ describe('useCachedData', () => {
       expect(events.some(e => e.cluster === 'bad')).toBe(false)
     })
 
+    it.each(['fetcher', 'progressiveFetcher'])('%s fails instead of reporting no events when every cluster fails', async (name) => {
+      let capturedOpts: Record<string, unknown> = {}
+      mockUseCache.mockImplementation((opts: Record<string, unknown>) => {
+        capturedOpts = opts
+        return makeCacheResult([])
+      })
+      mockClusterCacheRef.clusters = [{ name: 'a', reachable: true }, { name: 'b', reachable: true }] as typeof mockClusterCacheRef.clusters
+      mockIsAgentUnavailable.mockReturnValue(false)
+      mockKubectlProxy.getEvents.mockRejectedValue(new Error('Timeout'))
+
+      const { useCachedEvents } = await loadModule()
+      useCachedEvents()
+
+      const fetchEvents = capturedOpts[name] as (onProgress: () => void) => Promise<unknown>
+      await expect(fetchEvents(vi.fn())).rejects.toThrow('All cluster fetches failed')
+    })
+
     it('events sorted by lastSeen descending with null lastSeen treated as epoch 0', async () => {
       let capturedOpts: Record<string, unknown> = {}
       mockUseCache.mockImplementation((opts: Record<string, unknown>) => {
