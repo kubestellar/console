@@ -25,6 +25,7 @@ import { WorkloadImportYamlTab } from './WorkloadImportYamlTab'
 import { WorkloadImportHelmTab } from './WorkloadImportHelmTab'
 import { WorkloadImportGithubTab } from './WorkloadImportGithubTab'
 import { WorkloadImportKustomizeTab } from './WorkloadImportKustomizeTab'
+import { STATUS_BG_COLORS, STATUS_BORDER_COLORS, STATUS_TEXT_COLORS } from '../../../lib/constants/status-colors'
 
 export interface WorkloadImportDialogProps {
   isOpen: boolean
@@ -129,9 +130,9 @@ export function WorkloadImportDialog({
 
       <BaseModal.Content className="min-h-[520px]">
         {isDemoData && (
-          <div className="mb-4 flex items-center gap-2 px-3 py-2 rounded-lg bg-yellow-500/10 border border-yellow-500/20" data-testid="demo-warning-banner">
+          <div className={`mb-4 flex items-center gap-2 px-3 py-2 rounded-lg ${STATUS_BG_COLORS.warning} border ${STATUS_BORDER_COLORS.warning}`} data-testid="demo-warning-banner">
             <AlertCircle className="h-4 w-4 text-yellow-500 shrink-0" />
-            <span className="text-sm text-yellow-400">
+            <span className={`text-sm ${STATUS_TEXT_COLORS.warning}`}>
               {t('workloadImport.demoModeWarning', {
                 defaultValue: 'Demo Mode: Workload import is simulated or disabled.',
               })}

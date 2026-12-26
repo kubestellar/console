@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import type { GPUReservation } from '../../hooks/useGPUReservations'
+import { DEMO_FRAME_CLASS } from './gpu-constants'
 
 type TranslateFn = (key: string, options?: string | Record<string, unknown>) => string
 
@@ -56,7 +57,7 @@ export function GPUCalendarTab({
 
   return (
     <div className="space-y-6">
-      <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && 'border-2 border-yellow-500/50')}>
+      <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && DEMO_FRAME_CLASS)}>
         <div className="flex items-center justify-center gap-4 mb-4">
           {(['prev', 'heading', 'next'] as const).map(item => {
             if (item === 'heading') return (

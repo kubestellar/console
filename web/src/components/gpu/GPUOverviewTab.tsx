@@ -24,6 +24,7 @@ import {
   computeAvgUtilization,
   countActiveDays,
   getUtilizationColor,
+  DEMO_FRAME_CLASS,
 } from './gpu-constants'
 
 type TranslateFn = (key: string, defaultValueOrOptions?: string | Record<string, unknown>, options?: Record<string, unknown>) => string
@@ -53,7 +54,7 @@ export function GPUOverviewTab({
     <div className="space-y-6">
       {/* Quick Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && 'border-2 border-yellow-500/50')}>
+        <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && DEMO_FRAME_CLASS)}>
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-purple-500/20">
               <Zap className="w-5 h-5 text-purple-400" />
@@ -64,7 +65,7 @@ export function GPUOverviewTab({
             </div>
           </div>
         </div>
-        <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && 'border-2 border-yellow-500/50')}>
+        <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && DEMO_FRAME_CLASS)}>
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-green-500/20">
               <CheckCircle2 className="w-5 h-5 text-green-400" />
@@ -80,7 +81,7 @@ export function GPUOverviewTab({
             </div>
           </div>
         </div>
-        <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && 'border-2 border-yellow-500/50')}>
+        <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && DEMO_FRAME_CLASS)}>
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-blue-500/20">
               <Settings2 className="w-5 h-5 text-blue-400" />
@@ -91,7 +92,7 @@ export function GPUOverviewTab({
             </div>
           </div>
         </div>
-        <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && 'border-2 border-yellow-500/50')}>
+        <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && DEMO_FRAME_CLASS)}>
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-yellow-500/20">
               <AlertTriangle className="w-5 h-5 text-yellow-400" />
@@ -107,7 +108,7 @@ export function GPUOverviewTab({
       {/* Charts Row */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {/* Utilization */}
-        <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && 'border-2 border-yellow-500/50')}>
+        <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && DEMO_FRAME_CLASS)}>
           <h3 className="text-sm font-medium text-muted-foreground mb-4">{t('gpuReservations.charts.gpuUtilization')}</h3>
           <div className="flex items-center justify-center">
             <div className="relative w-32 h-32">
@@ -133,7 +134,7 @@ export function GPUOverviewTab({
         </div>
 
         {/* GPU Types */}
-        <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && 'border-2 border-yellow-500/50')}>
+        <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && DEMO_FRAME_CLASS)}>
           <h3 className="text-sm font-medium text-muted-foreground mb-4">{t('common:common.gpuTypes')}</h3>
           {stats.typeChartData.length > 0 ? (
             <DonutChart data={stats.typeChartData} size={150} thickness={20} showLegend={true} />
@@ -143,7 +144,7 @@ export function GPUOverviewTab({
         </div>
 
         {/* Usage by Namespace */}
-        <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && 'border-2 border-yellow-500/50')}>
+        <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && DEMO_FRAME_CLASS)}>
           <h3 className="text-sm font-medium text-muted-foreground mb-4">{t('gpuReservations.charts.gpuUsageByNamespace')}</h3>
           {stats.usageByNamespace.length > 0 ? (
             <DonutChart data={stats.usageByNamespace} size={150} thickness={20} showLegend={true} />
@@ -155,14 +156,14 @@ export function GPUOverviewTab({
 
       {/* Cluster Allocation */}
       {stats.clusterUsage.length > 0 && (
-        <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && 'border-2 border-yellow-500/50')}>
+        <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && DEMO_FRAME_CLASS)}>
           <h3 className="text-sm font-medium text-muted-foreground mb-4">{t('gpuReservations.charts.gpuAllocationByCluster')}</h3>
           <BarChart data={stats.clusterUsage} height={200} color={getChartColorByName('primary')} showGrid={true} />
         </div>
       )}
 
       {/* Active Reservations */}
-      <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && 'border-2 border-yellow-500/50')}>
+      <div className={cn('glass p-4 rounded-lg', effectiveDemoMode && DEMO_FRAME_CLASS)}>
         <h3 className="text-sm font-medium text-muted-foreground mb-4">
           {showOnlyMine ? t('gpuReservations.overview.myGpuReservations') : t('gpuReservations.overview.activeGpuReservations')}
         </h3>

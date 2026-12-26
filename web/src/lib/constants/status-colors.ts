@@ -44,6 +44,11 @@ export const STATUS_BG_COLORS = {
   info: 'bg-blue-500/10',
 } as const
 
+/** Demo-mode frame class (issue #26509): the yellow frame that marks a card or
+ * tab as rendering demo data. Shared so the demo badge scan counts one class
+ * across the GPU tabs, the stat blocks and any future demo-framed surface. */
+export const DEMO_FRAME_CLASS = 'border-2 border-yellow-500/50'
+
 /** Border color classes for status containers (20% opacity) */
 export const STATUS_BORDER_COLORS = {
   success: 'border-green-500/20',

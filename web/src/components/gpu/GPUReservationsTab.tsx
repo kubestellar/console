@@ -23,6 +23,7 @@ import {
   computeAvgUtilization,
   countActiveDays,
   getUtilizationColor,
+  DEMO_FRAME_CLASS,
 } from './gpu-constants'
 
 type TranslateFn = (key: string, defaultValueOrOptions?: string | Record<string, unknown>, options?: Record<string, unknown>) => string
@@ -128,7 +129,7 @@ export function GPUReservationsTab({
         {filteredReservations.map(r => {
           const isExpanded = expandedReservationId === r.id
           return (
-            <div key={r.id} className={cn('glass p-4 rounded-lg', effectiveDemoMode && 'border-2 border-yellow-500/50')}>
+            <div key={r.id} className={cn('glass p-4 rounded-lg', effectiveDemoMode && DEMO_FRAME_CLASS)}>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="p-2 rounded-lg bg-purple-500/20 shrink-0">

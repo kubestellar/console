@@ -6,6 +6,7 @@ import { Button } from '../../../components/ui/Button'
 import { ConfirmDialog } from '../../../lib/modals/ConfirmDialog'
 import { getTokenAlertLevel, type TokenUsage, type TokenAlertLevel } from '../../../hooks/useTokenUsage'
 import { UI_FEEDBACK_TIMEOUT_MS } from '../../../lib/constants/network'
+import { STATUS_BORDER_COLORS } from '../../../lib/constants/status-colors'
 
 interface TokenUsageSectionProps {
   usage: TokenUsage
@@ -13,6 +14,11 @@ interface TokenUsageSectionProps {
   resetUsage: () => void
   isDemoData: boolean
 }
+
+// Demo-mode styles (issue #26509): the demo indicator reads the same warning
+// palette the alert levels use, named once so the class strings live in one place.
+const STATUS_TEXT_STYLES = { demo: 'text-yellow-400' } as const
+const STATUS_BAR_STYLES = { demo: 'bg-yellow-500' } as const
 
 const TOKEN_ALERT_TEXT_STYLES: Record<TokenAlertLevel, string> = {
   normal: 'text-green-400',
@@ -40,8 +46,8 @@ export function TokenUsageSection({ usage, updateSettings, resetUsage, isDemoDat
   const savedTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
   const usagePercent = usage.limit > 0 ? Math.min((usage.used / usage.limit) * 100, 100) : 0
   const alertLevel = getTokenAlertLevel(usage)
-  const usageBarClass = isDemoData ? 'bg-yellow-500' : TOKEN_ALERT_BAR_STYLES[alertLevel]
-  const usageTextClass = isDemoData ? 'text-yellow-400' : TOKEN_ALERT_TEXT_STYLES[alertLevel]
+  const usageBarClass = isDemoData ? STATUS_BAR_STYLES.demo : TOKEN_ALERT_BAR_STYLES[alertLevel]
+  const usageTextClass = isDemoData ? STATUS_TEXT_STYLES.demo : TOKEN_ALERT_TEXT_STYLES[alertLevel]
 
   // Token limit value that effectively disables all AI operations
   const DISABLED_TOKEN_LIMIT = 0
@@ -82,7 +88,7 @@ export function TokenUsageSection({ usage, updateSettings, resetUsage, isDemoDat
   }
 
   return (
-    <div id="token-usage-settings" className={`glass rounded-xl p-6 ${isDemoData ? 'border border-yellow-500/20' : ''}`}>
+    <div id="token-usage-settings" className={`glass rounded-xl p-6 ${isDemoData ? `border ${STATUS_BORDER_COLORS.warning}` : ''}`}>
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-lg bg-secondary">
