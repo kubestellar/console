@@ -1658,9 +1658,19 @@ jobs:
             ISSUES="${ISSUES}- Inline arrow functions: ${INLINE_FUNCS} (consider useCallback)\n\n"
           fi
 
-          # Find components importing entire libraries
+          # Find components importing entire libraries.
+          # Production sources only (#26530): test files are excluded
+          # from the app bundle (vitest compiles them separately), and
+          # a namespace import there is often the REQUIRED pattern -
+          # export-surface enumeration (`expect(browserExports).
+          # toHaveProperty(...)`) and `__testables` access cannot be
+          # written as named imports. Every file this check flagged in
+          # its 2026-12-26 run was a test file; the production grep
+          # found nothing (`from 'lodash'` / `from 'moment'`: zero
+          # hits), so the check fired only on the excluded-from-bundle
+          # half of its own scope.
           FULL_IMPORTS=$(grep -rn "import \* as\|from 'lodash'\|from 'moment'" src/ --include="*.ts" --include="*.tsx" 2>/dev/null | \
-            grep -v "node_modules" | head -10 || true)
+            grep -v "node_modules\|\.test\.\|\.spec\.\|__tests__\|test-setup\|/tests/" | head -10 || true)
 
           if [ -n "$FULL_IMPORTS" ]; then
             ISSUES="${ISSUES}### Full library imports (tree-shaking issue)\nUse specific imports instead:\n\`\`\`\n${FULL_IMPORTS}\n\`\`\`\n\n"
