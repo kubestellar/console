@@ -116,7 +116,7 @@ describe('UnstructuredFilePreview', () => {
     const { copyToClipboard } = await import('../../lib/clipboard')
     vi.mocked(copyToClipboard).mockResolvedValueOnce(false)
     const showToast = vi.fn()
-    const { ToastContext } = await import('../ui/Toast')
+    const { ToastContext } = await import('../ui/ToastContext')
     render(
       <ToastContext.Provider value={{ showToast }}>
         <UnstructuredFilePreview

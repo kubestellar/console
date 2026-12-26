@@ -63,7 +63,7 @@ describe('RecommendedTasksPanel', () => {
     // we just unblock the button"), leaving the task uncreated with no
     // feedback. It must now surface the failure via the toast context.
     const showToast = vi.fn()
-    const { ToastContext } = await import('../../ui/Toast')
+    const { ToastContext } = await import('../../ui/ToastContext')
     const createTask = vi.fn(() => Promise.reject(new Error('boom')))
     render(
       <ToastContext.Provider value={{ showToast }}>
