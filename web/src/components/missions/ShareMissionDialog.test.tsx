@@ -141,6 +141,10 @@ describe('ShareMissionDialog', () => {
     render(<ShareMissionDialog resolution={legacyResolution} isOpen={true} onClose={vi.fn()} />)
     expect(screen.getByText('Export Mission')).toBeInTheDocument()
     expect(screen.getByText('legacy fix')).toBeInTheDocument()
+    // The header's step count must read the guarded value too: the render
+    // path crashed on steps.length before #26535 even though the export
+    // helper was guarded.
+    expect(screen.getByText(/0 steps/)).toBeInTheDocument()
   })
 
   it('renders all four export channel buttons', () => {

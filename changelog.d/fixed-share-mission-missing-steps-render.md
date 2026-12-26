@@ -1,0 +1,1 @@
+- Fixed a crash in the Share Mission and Submit to Knowledge Base dialogs when a saved resolution predates the `steps` field: the dialog headers read the step count unguarded and the KB-format helper mapped the steps unguarded, so opening either dialog on a legacy resolution threw "Cannot read properties of undefined" (#26535, same class as the export-path guard from #26508).

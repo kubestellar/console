@@ -112,6 +112,10 @@ export function ShareMissionDialog({ resolution, isOpen, onClose }: ShareMission
   const [scanning, setScanning] = useState(false)
   const [exported, setExported] = useState<ExportChannel | null>(null)
   const exportedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Array safety (#26508/#26535): the render path must use the same guarded
+  // steps as the export helper - reading resolution.resolution.steps.length
+  // directly crashes the dialog header on a legacy Resolution.
+  const stepCount = Array.isArray(resolution.resolution.steps) ? resolution.resolution.steps.length : 0
 
   useEffect(() => {
     return () => {
@@ -189,7 +193,7 @@ export function ShareMissionDialog({ resolution, isOpen, onClose }: ShareMission
         <div className="p-4 border-b border-border">
           <p className="text-xs font-medium text-foreground truncate">{resolution.title}</p>
           <p className="text-2xs text-muted-foreground mt-1">
-            {resolution.issueSignature.type} · {t('missions.browser.stepsCount', { count: resolution.resolution.steps.length })}
+            {resolution.issueSignature.type} · {t('missions.browser.stepsCount', { count: stepCount })}
           </p>
         </div>
 
