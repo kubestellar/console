@@ -194,6 +194,7 @@ export function InstallerCard({ mission, onImport, onSelect, onCopyLink, compact
         onClick={onSelect}
         {...clickableCardKeyboardProps(onSelect)}
       >
+        {/* ai-quality-ignore: category gradient reads the --cncf-* theme tokens */}
         <div
           className="w-8 h-8 rounded flex items-center justify-center shrink-0"
           style={{ background: `linear-gradient(135deg, ${gradient[0]}, ${gradient[1]})` }}
@@ -234,6 +235,7 @@ export function InstallerCard({ mission, onImport, onSelect, onCopyLink, compact
       {...clickableCardKeyboardProps(onSelect)}
     >
       {/* Category gradient header with project logo */}
+      {/* ai-quality-ignore: category gradient reads the --cncf-* theme tokens */}
       <div
         className="relative h-20 flex items-center justify-center"
         style={{

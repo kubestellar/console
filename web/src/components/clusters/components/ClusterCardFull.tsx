@@ -41,6 +41,7 @@ export const ClusterCardFull = memo(function ClusterCardFull({
   const consoleUrl = getConsoleUrl(provider, cluster.name, cluster.server)
 
   return (
+    // ai-quality-ignore: provider-brand frame (color-mix over the --provider-* theme token)
     <div
       onClick={onSelectCluster}
       onKeyDown={handleCardKeyDown(onSelectCluster)}

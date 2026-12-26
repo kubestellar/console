@@ -122,6 +122,7 @@ export function EventCard({
         </div>
       )}
       {shortReason && !notification.read && (
+        {/* ai-quality-ignore: reason color reads the --s-* stellar theme tokens */}
         <div
           className="mt-1 text-[11px]"
           style={{

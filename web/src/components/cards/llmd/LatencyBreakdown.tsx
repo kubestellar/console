@@ -292,7 +292,7 @@ function LatencyBreakdownInternal() {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-2xs">
         {groups.map((g, i) => (
           <div key={g.shortVariant || `group-${i}`} className="flex items-center gap-1.5">
-            <div className="w-3 h-0.5 rounded-full" style={{ backgroundColor: g.color }} />
+            <div className="w-3 h-0.5 shrink-0 rounded-full border border-foreground/50 bg-current bg-clip-padding" style={{ color: g.color }} />
             <span className="text-muted-foreground">{g.shortVariant}</span>
           </div>
         ))}

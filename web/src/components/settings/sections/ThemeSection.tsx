@@ -88,14 +88,17 @@ export function ThemeSection({ themeId, setTheme, themes, currentTheme }: ThemeS
               )}
               {/* Color preview dots */}
               <div className="flex gap-1">
+                {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
                 <div
                   className="w-3 h-3 rounded-full border border-border"
                   style={{ backgroundColor: currentTheme.colors.brandPrimary }}
                 />
+                {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
                 <div
                   className="w-3 h-3 rounded-full border border-border"
                   style={{ backgroundColor: currentTheme.colors.brandSecondary }}
                 />
+                {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
                 <div
                   className="w-3 h-3 rounded-full border border-border"
                   style={{ backgroundColor: currentTheme.colors.brandTertiary }}
@@ -123,10 +126,12 @@ export function ThemeSection({ themeId, setTheme, themes, currentTheme }: ThemeS
           >
             <div className="flex items-center gap-3">
               <div className="flex gap-1">
+                {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
                 <div
                   className="w-3 h-3 rounded-full"
                   style={{ backgroundColor: currentTheme.colors.brandPrimary }}
                 />
+                {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
                 <div
                   className="w-3 h-3 rounded-full"
                   style={{ backgroundColor: currentTheme.colors.brandSecondary }}
@@ -173,14 +178,17 @@ export function ThemeSection({ themeId, setTheme, themes, currentTheme }: ThemeS
                       >
                         <div className="flex items-center gap-3">
                           <div className="flex gap-1">
+                            {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
                             <div
                               className="w-3 h-3 rounded-full border border-border/50"
                               style={{ backgroundColor: t.colors.brandPrimary }}
                             />
+                            {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
                             <div
                               className="w-3 h-3 rounded-full border border-border/50"
                               style={{ backgroundColor: t.colors.brandSecondary }}
                             />
+                            {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
                             <div
                               className="w-3 h-3 rounded-full border border-border/50"
                               style={{ backgroundColor: t.colors.brandTertiary }}
@@ -234,14 +242,17 @@ export function ThemeSection({ themeId, setTheme, themes, currentTheme }: ThemeS
                       >
                         <div className="flex items-center gap-3">
                           <div className="flex gap-1">
+                            {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
                             <div
                               className="w-3 h-3 rounded-full border border-border/50"
                               style={{ backgroundColor: ct.colors?.brandPrimary || '#666' }}
                             />
+                            {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
                             <div
                               className="w-3 h-3 rounded-full border border-border/50"
                               style={{ backgroundColor: ct.colors?.brandSecondary || '#666' }}
                             />
+                            {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
                             <div
                               className="w-3 h-3 rounded-full border border-border/50"
                               style={{ backgroundColor: ct.colors?.brandTertiary || '#666' }}
@@ -291,14 +302,17 @@ export function ThemeSection({ themeId, setTheme, themes, currentTheme }: ThemeS
                   }`}
                 >
                   <div className="flex gap-0.5">
+                    {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
                     <div
                       className="w-2.5 h-2.5 rounded-full"
                       style={{ backgroundColor: t.colors.brandPrimary }}
                     />
+                    {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
                     <div
                       className="w-2.5 h-2.5 rounded-full"
                       style={{ backgroundColor: t.colors.brandSecondary }}
                     />
+                    {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
                     <div
                       className="w-2.5 h-2.5 rounded-full"
                       style={{ backgroundColor: t.colors.brandTertiary }}
@@ -331,9 +345,13 @@ export function ThemeSection({ themeId, setTheme, themes, currentTheme }: ThemeS
                       onClick={() => setTheme(ct.id)}
                       className="flex items-center gap-3 flex-1 text-left"
                     >
+                      {/* ai-quality-ignore: theme-preview swatches show the custom theme's own brand colors */}
                       <div className="flex gap-1">
+                        {/* ai-quality-ignore: theme-preview swatch shows the custom theme's own brand color */}
                         <div className="w-3 h-3 rounded-full border border-border/50" style={{ backgroundColor: ct.colors?.brandPrimary || '#666' }} />
+                        {/* ai-quality-ignore: theme-preview swatch shows the custom theme's own brand color */}
                         <div className="w-3 h-3 rounded-full border border-border/50" style={{ backgroundColor: ct.colors?.brandSecondary || '#666' }} />
+                        {/* ai-quality-ignore: theme-preview swatch shows the custom theme's own brand color */}
                         <div className="w-3 h-3 rounded-full border border-border/50" style={{ backgroundColor: ct.colors?.brandTertiary || '#666' }} />
                       </div>
                       <div>

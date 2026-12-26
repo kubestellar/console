@@ -30,6 +30,7 @@ export const ClusterCardCompact = memo(function ClusterCardCompact({
   const providerColor = getProviderColor(provider)
 
   return (
+    // ai-quality-ignore: provider-brand frame (color-mix over the --provider-* theme token)
     <div
       onClick={onSelectCluster}
       onKeyDown={handleCardKeyDown(onSelectCluster)}

@@ -248,6 +248,7 @@ export const StatBlock = memo(function StatBlock({ block, data, hasData, isLoadi
           </div>
           <div className="mt-1.5 flex items-center gap-2">
             <div data-testid={`stat-block-${block.id}-progress`} className="flex-1 bg-secondary rounded-full overflow-hidden" style={{ height: MINI_BAR_HEIGHT_PX }}>
+              {/* ai-quality-ignore: bar fill uses the block's data-driven series color */}
               <div
                 className="h-full rounded-full transition-all duration-500"
                 style={{
@@ -311,6 +312,7 @@ export const StatBlock = memo(function StatBlock({ block, data, hasData, isLoadi
           </div>
           <div className="mt-1.5 flex items-center gap-2">
             <div data-testid={`stat-block-${block.id}-progress`} className="flex-1 bg-secondary rounded-full overflow-hidden flex" style={{ height: MINI_BAR_HEIGHT_PX }}>
+              {/* ai-quality-ignore: bar fill uses the block's data-driven series color */}
               <div
                 className="h-full transition-all duration-500"
                 style={{
@@ -329,6 +331,7 @@ export const StatBlock = memo(function StatBlock({ block, data, hasData, isLoadi
         </>
       ) : effectiveMode === 'heatmap' && !isNaN(numericValue) ? (
         <>
+          {/* ai-quality-ignore: heat-cell background encodes the measured value */}
           <div
             className="absolute inset-0 rounded-lg transition-colors duration-500"
             style={{ backgroundColor: hexColor, opacity: heatmapOpacity }}

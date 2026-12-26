@@ -160,6 +160,7 @@ export function WatchDetailContent({
                   <span style={WATCH_TIMELINE_TIMESTAMP_STYLE}>
                     {formatRelative(s.startedAt)}
                   </span>
+                  {/* ai-quality-ignore: status color reads the --s-* stellar theme tokens */}
                   <span style={{ color: statusColor, fontWeight: 600 }}>{icon}</span>
                   <span style={ELLIPSIS_STYLE}>
                     {s.summary || s.status}

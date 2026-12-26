@@ -284,6 +284,7 @@ export function ProjectNode({
               loading="lazy"
             />
           ) : (
+            // ai-quality-ignore: node label color reads the --cncf-* theme tokens
             <span style={{
               color: primaryColor,
               fontSize: radius * 0.8,

@@ -243,15 +243,24 @@ export function LLMdFlow() {
       </div>
       <div className="absolute bottom-2 left-3 flex items-center gap-4 text-xs z-10">
         <div className="flex items-center gap-1.5">
-          <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: COLORS.prefill, boxShadow: `0 0 6px ${COLORS.prefill}` }} />
+          <div
+            className="w-2.5 h-2.5 shrink-0 rounded-full border border-foreground/50 bg-current bg-clip-padding"
+            style={{ color: COLORS.prefill, boxShadow: `0 0 6px ${COLORS.prefill}` }}
+          />
           <span className="text-muted-foreground">{t('llmd.prefill')}</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: COLORS.decode, boxShadow: `0 0 6px ${COLORS.decode}` }} />
+          <div
+            className="w-2.5 h-2.5 shrink-0 rounded-full border border-foreground/50 bg-current bg-clip-padding"
+            style={{ color: COLORS.decode, boxShadow: `0 0 6px ${COLORS.decode}` }}
+          />
           <span className="text-muted-foreground">{t('llmd.decode')}</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: COLORS['kv-transfer'], boxShadow: `0 0 6px ${COLORS['kv-transfer']}` }} />
+          <div
+            className="w-2.5 h-2.5 shrink-0 rounded-full border border-foreground/50 bg-current bg-clip-padding"
+            style={{ color: COLORS['kv-transfer'], boxShadow: `0 0 6px ${COLORS['kv-transfer']}` }}
+          />
           <span className="text-muted-foreground"><Acronym term="KV" /> Transfer</span>
         </div>
       </div>
@@ -337,6 +346,7 @@ export function LLMdFlow() {
                 >
                   <div className="text-center">
                     <div className="text-[9px] text-muted-foreground uppercase">{t(`llmd.${metric}`)}</div>
+                    {/* ai-quality-ignore: per-metric data-driven accent color (issue 9071 header note) */}
                     <div className="font-mono" style={{ color: selectedMetricTypes.includes(metric) ? metricConfig[metric].color : undefined }}>
                       {metric === 'load' ? `${selectedMetrics.load}%` :
                        metric === 'queue' ? selectedMetrics.queueDepth :
@@ -355,8 +365,8 @@ export function LLMdFlow() {
                 <div key={metric} className="bg-secondary/50 rounded-lg p-2">
                   <div className="text-[9px] text-muted-foreground mb-1 flex items-center gap-1">
                     <div
-                      className="w-1.5 h-1.5 rounded-full"
-                      style={{ backgroundColor: metricConfig[metric].color }}
+                      className="w-1.5 h-1.5 shrink-0 rounded-full border border-foreground/50 bg-current bg-clip-padding"
+                      style={{ color: metricConfig[metric].color }}
                     />
                     {t(`llmd.${metric}`)}
                   </div>

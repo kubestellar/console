@@ -200,6 +200,7 @@ export function PremiumNode({ id, label, metrics, nodeColor, isSelected, onClick
             fill="#ffffff" // ai-quality-ignore: chart/SVG/canvas color, raw value required by the rendering API
             fontSize="3.2"
             fontWeight="700"
+            // ai-quality-ignore: SVG glow uses the gauge's data-driven accent color
             style={{ textShadow: `0 0 4px ${loadColors.glow}` }}
           >
             {load}%
