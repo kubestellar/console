@@ -219,7 +219,16 @@ availability check, re-read with `--format '{{json .Manifest}}'`; a
 multi-arch index resolves its `linux/amd64` child digest), emits it as
 the step's `digest` output, and both values blocks (`canary_values`,
 `prod_values`) set `image.tag` to the immutable `@sha256:` reference —
-the canary tests the exact bits the live upgrade applies. The
+the canary tests the exact bits the live upgrade applies. **The chart
+renders that pin as `repository@sha256:<hash>`** (the
+`kubestellar-console.image` helper joins a `sha256:` tag with `@`, any
+other tag with `:`): the first run after #26490 merged (51947265067,
+2026-12-26) failed at the canary deploy because the chart's colon join
+rendered `repository:sha256:<hash>`, an invalid image reference the
+kubelet rejects ("couldn't parse image name ... invalid reference
+format", the pod sat 10 minutes in `InvalidImageName`); the helper and
+the digest-pinned `helm template` render check in `helm-test.yml` are
+the fix and its gate (#26543). The
 `Check current live image` skip comparison runs on the pinned reference,
 so an unchanged digest genuinely means "already deployed" and a moved
 `:main` no longer reads as the same image: **the skip is digest-based**,

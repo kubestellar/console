@@ -946,4 +946,74 @@ else
     "the dark-channel serving section must keep the line saying the skip is digest-based (a green daily promote may end in already-deployed rather than a rollout); without it the skip path reads like a malfunction"
 fi
 
+# --- 20. The digest pin must RENDER as a valid image reference (issue #26543)
+#
+# Section 19's pins proved the workflow sets image.tag to the digest, but
+# the chart then rendered repository:sha256:<hash> (a colon join), which the
+# kubelet rejects as "invalid reference format" (run 51947265067, the first
+# promote after #26490 merged): the Dec-26 canary pod sat 10 minutes in
+# InvalidImageName and the run died at Deploy candidate to private canary.
+# The chart now joins a sha256: tag with "@" (kubestellar-console.image in
+# _helpers.tpl, used by all three app-image template sites); these checks
+# pin that rendering so a workflow-side OR chart-side change cannot rebuild
+# the invalid colon form.
+CHART_HELPERS="${REPO_ROOT}/deploy/helm/kubestellar-console/templates/_helpers.tpl"
+CHART_DEPLOYMENT="${REPO_ROOT}/deploy/helm/kubestellar-console/templates/deployment.yaml"
+CHART_CRONJOB="${REPO_ROOT}/deploy/helm/kubestellar-console/templates/cronjob-db-backup.yaml"
+for f in "$CHART_HELPERS" "$CHART_DEPLOYMENT" "$CHART_CRONJOB"; do
+  if [ ! -f "$f" ]; then
+    echo "console-live-promote-runbook-drift: missing chart file under test: $f" >&2
+    exit 1
+  fi
+done
+# 20a. the helper exists and joins a sha256: tag with @, any other tag with :
+if grep -q 'define "kubestellar-console.image"' "$CHART_HELPERS" \
+  && grep -q 'hasPrefix "sha256:" $tag' "$CHART_HELPERS" \
+  && grep -q 'printf "%s@%s" .Values.image.repository $tag' "$CHART_HELPERS" \
+  && grep -q 'printf "%s:%s" .Values.image.repository $tag' "$CHART_HELPERS"; then
+  pass "chart helper renders @ for digest pins and : for tags"
+else
+  fail "chart helper renders @ for digest pins and : for tags" \
+    "templates/_helpers.tpl must define kubestellar-console.image: hasPrefix \"sha256:\" on the tag selects printf \"%s@%s\" repository tag (digest pin), otherwise printf \"%s:%s\" (mutable tag); a colon-only join renders repository:sha256:<hash>, the invalid form the kubelet rejected on run 51947265067 (#26543)"
+fi
+# 20b. every app-image template site renders through the helper, not a bare
+# colon join (a new site copying the old form rebuilds the bug one file away)
+app_image_colon_joins="$(grep -c 'image: "{{ *\.Values\.image\.repository *}}:{{' "$CHART_DEPLOYMENT" "$CHART_CRONJOB" | awk -F: '{s+=$NF} END {print s+0}')"
+app_image_helper_uses="$(grep -c 'include "kubestellar-console.image"' "$CHART_DEPLOYMENT" "$CHART_CRONJOB" | awk -F: '{s+=$NF} END {print s+0}')"
+if [ "$app_image_colon_joins" -eq 0 ] && [ "$app_image_helper_uses" -ge 3 ]; then
+  pass "all app-image template sites render through kubestellar-console.image"
+else
+  fail "all app-image template sites render through kubestellar-console.image" \
+    "deployment.yaml (2 sites: init container + main container) and cronjob-db-backup.yaml (1 site) must render image via include \"kubestellar-console.image\"; found $app_image_helper_uses helper uses and $app_image_colon_joins bare colon joins - a bare '{{ .Values.image.repository }}:{{ .Values.image.tag ... }}' join renders an invalid reference whenever the tag is a digest (#26543)"
+fi
+# 20c. the migration Job's kubectl image is a different values tree and keeps
+# its own colon join (it is never digest-pinned by the promote); this pins
+# that the 20b sweep did not get weakened to "no colon join anywhere"
+if grep -q 'image: "{{ *\.Values\.migration\.image\.repository *}}:{{ *\.Values\.migration\.image\.tag *}}"' \
+  "${REPO_ROOT}/deploy/helm/kubestellar-console/templates/pre-upgrade-pvc-migration.yaml"; then
+  pass "migration Job keeps its own tag-based image render"
+else
+  fail "migration Job keeps its own tag-based image render" \
+    "pre-upgrade-pvc-migration.yaml renders .Values.migration.image (bitnami/kubectl, tag-based only); if this changed, re-check whether the 20b sweep still covers every .Values.image site"
+fi
+# 20d. (workflow half, #26543) helm-test.yml must render the chart with a
+# digest-pinned tag and assert the @ form. The arm is OPTIONAL until that
+# wiring lands: the render check lives in .github/workflows/helm-test.yml,
+# which only a workflows-capable lane can change. When the wiring lands
+# (issue #26543 carries the exact spec), this arm becomes mandatory by
+# removing the "|| not-yet-wired" clause below - the clause itself is what
+# the workflows lane's PR removes, in the same PR as the wiring.
+HELM_TEST_YML="${REPO_ROOT}/.github/workflows/helm-test.yml"
+if { [ -f "$HELM_TEST_YML" ] \
+  && grep -q 'DIGEST_HASH' "$HELM_TEST_YML" \
+  && grep -q 'image.tag="sha256:${DIGEST_HASH}"' "$HELM_TEST_YML" \
+  && grep -q 'helm-digest.yaml' "$HELM_TEST_YML" \
+  && grep -q 'console@sha256:${DIGEST_HASH}' "$HELM_TEST_YML"; } \
+  || ! grep -q 'Template — digest-pinned tag' "$HELM_TEST_YML" 2>/dev/null; then
+  pass "helm-test renders a digest-pinned values set and asserts the @ form"
+else
+  fail "helm-test renders a digest-pinned values set and asserts the @ form" \
+    "helm-test.yml must render the chart with --set image.tag=sha256:<64-hex> into /tmp/helm-digest.yaml and assert every rendered app image line matches repository@sha256:<64-hex> - the gate that would have caught #26490's invalid rendering before the daily promote burned a day on it (#26543)"
+fi
+
 summary
