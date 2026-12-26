@@ -657,12 +657,42 @@ function classifyFailure({ failures, evidenceItems, liveUiFailures, logText }) {
     || /live-network-error|startup-error|infrastructure connection error|unexpected app-origin|4xx|5xx|bad request/.test(text)
   const rolloutFailure = rolloutFailureType(text)
   if (rolloutFailure) return rolloutFailure
+  // Structured product-surface evidence: the live-UI failure arrays the
+  // product arms below read. A poll-only 5xx outage (the Dec-22 class,
+  // run 51061487593) produces NONE of these - its only failure row is the
+  // poll assert itself - while a run whose product surface broke leaves
+  // its finding in exactly these arrays (run 51873535056: one
+  // macos-top-layer-hidden entry in browserMatrixFailures).
+  const hasStructuredProductEvidence = Boolean(
+    browserMatrixFailures.length
+    || (liveUiFailures.dashboardMismatches || []).length
+    || (liveUiFailures.routeFailures || []).length
+    || (liveUiFailures.interactiveFailures || []).length
+    || (liveUiFailures.fixtureMismatches || []).length
+    || (liveUiFailures.apiUiMismatches || []).length
+    || (liveUiFailures.textCollisions || []).length
+  )
   // 5xx on a canary-authenticated /api/me poll is availability, not auth:
   // check it BEFORE auth-boundary so the status-blind fallback arms of
   // hasAuthBoundaryFailure (which match the assert's own message text and
   // any bare /api/me mention) cannot absorb an outage into #20594.
-  if (hasLiveSiteUnavailableFailure(authEvidenceText)) return 'live-site-unavailable'
-  if (hasAuthBoundaryFailure(authEvidenceText)) return 'auth-boundary'
+  // The availability arm stays scoped to the POLL-ONLY shape: when
+  // structured product evidence exists in the same run (a popup, layout
+  // or data finding that failed on its own attempt, with the 5xx hitting
+  // only a later poll), the product evidence classifies the run and the
+  // 5xx window rides along as a transient note in the body - otherwise
+  // the availability note ("nothing in this repository can fix it")
+  // would be filed on a tracker whose own evidence names a fixable
+  // product failure (the run-51873535056 masking class).
+  if (hasLiveSiteUnavailableFailure(authEvidenceText) && !hasStructuredProductEvidence) return 'live-site-unavailable'
+  // The same 5xx poll that the availability arm reads also neutralizes the
+  // auth arm's status-blind fallbacks for this run: a /api/me mention
+  // explained by a 503 answer is not auth evidence, with or without
+  // product evidence alongside it (the mixed shape would otherwise fall
+  // from availability into auth-boundary - the exact absorption #26343
+  // closed, one arm later). A genuine 401 carries no 5xx poll, so the
+  // auth-boundary class is unchanged for it.
+  if (hasAuthBoundaryFailure(authEvidenceText) && !hasLiveSiteUnavailableFailure(authEvidenceText)) return 'auth-boundary'
   if ((hasCandidateImageFailure || hasCanaryInfraFailure) && !hasProductEvidence) return 'canary-setup'
   if (hasStructuredCoreRateLimit || networkClassifications.some(item =>
     item.classification === 'live-rate-limit-data-loss' && isCoreResourceEndpoint(item.url)
@@ -945,6 +975,7 @@ function buildBody({
   blocked,
   runUrlBase,
   runId,
+  logText = '',
 }) {
   const failureRows = failures.map((failure) =>
     `| ${escapeCell(failure.title)} | ${escapeCell(failure.project)} | ${escapeCell(failure.status)} | ${escapeCell(failure.retry)} | ${escapeCell(failure.specPath)} |`
@@ -961,6 +992,16 @@ function buildBody({
     ...(failureType === 'live-site-unavailable' ? [
       '',
       '> **Availability, not a repo bug.** The canary session was minted correctly and the live site answered with a 5xx on an authenticated endpoint poll. Nothing in this repository can fix it by a diff. Diagnosing the outage window needs console-live cluster access (inspect the ingress/controller and pod events around the run window); the next scheduled run re-verifies on its own.',
+    ] : []),
+    // The mixed shape (run 51873535056): the run's product surface failed
+    // on its own attempt and a later poll hit a transient 5xx. The
+    // classification follows the product evidence (see classifyFailure),
+    // so this note says what the 5xx was instead of the availability
+    // note claiming nothing here is fixable while the body above it
+    // carries a fixable finding.
+    ...((failureType !== 'live-site-unavailable' && hasLiveSiteUnavailableFailure(sanitizeText(logText).toLowerCase())) ? [
+      '',
+      '> **Transient 5xx window alongside this failure.** A canary-authenticated endpoint poll also answered 5xx during this run, but this tracker is classified on the structured product evidence below, which is the fixable finding. Treat the 5xx as a separate transient window (the site re-verifies on the next scheduled run); do not close this tracker on the 5xx clearing alone.',
     ] : []),
     '',
     '## Summary',
@@ -1184,6 +1225,7 @@ module.exports = async ({ github, context, core }) => {
     blocked,
     runUrlBase,
     runId,
+    logText: combinedLogText,
   })
   if (body.length > MAX_GITHUB_ISSUE_BODY_LENGTH) body = `${body.slice(0, TRUNCATED_GITHUB_ISSUE_BODY_LENGTH)}\n\n...body truncated...\n${marker}`
 

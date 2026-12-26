@@ -415,6 +415,29 @@ authenticated poll expectation (route-selective 503s in the promote
 evidence) keeps its existing `live-rate-limit-data-loss` /
 `live-network-error` buckets.
 
+**The mixed shape: a 5xx poll beside structured product evidence (the
+run-51873535056 class).** The availability arm is scoped to the
+poll-only shape. When the same run ALSO carries structured product
+evidence — an entry in `browserMatrixFailures`, `dashboardMismatches`,
+`routeFailures`, `interactiveFailures`, `fixtureMismatches`,
+`apiUiMismatches` or `textCollisions` — the product evidence classifies
+the run and the 5xx window rides along in the tracker body as a
+transient note, not as the type. Why: run 51873535056 (2026-12-26
+00:51Z) failed the macOS popup invariant on its first attempt (one
+`macos-top-layer-hidden` difference on `ai-missions-panel`, "popup did
+not become visible after the trigger was clicked") and hit a 503 only
+on the retry's session poll; the poll-only classifier filed it as
+`live-site-unavailable` with the "nothing in this repository can fix
+it" note — a note that does not hold for the fixable popup finding the
+same body carried. The displacement guard cuts both ways: the
+5xx-explained `/api/me` mention must not fall into `auth-boundary`
+either (the #26343 absorption one arm later), so a displaced poll
+leaves the auth arm alone too. Reading rule for an existing tracker
+filed before the scoping: a `live-site-unavailable` tracker whose
+Parsed Failure Details carries structured product evidence is the
+mixed shape misclassified — route the product finding to its own
+surface, and treat the 503 as the transient window it was.
+
 **A tracker already carrying a misfiled recurrence (the #20594 shape).**
 The classifier fix is forward-looking: it changes where the NEXT 5xx
 outage files, but a tracker that the pre-fix classifier already reopened

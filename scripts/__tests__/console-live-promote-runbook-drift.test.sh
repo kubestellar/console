@@ -805,9 +805,9 @@ else
   fail "classifier has a live-site-unavailable failure type" \
     "FAILURE_TYPE_METADATA and classifyFailure must keep the live-site-unavailable type so 5xx outages do not land in the auth-boundary tracker, see #26343"
 fi
-if grep -q "hasLiveSiteUnavailableFailure(authEvidenceText)) return 'live-site-unavailable'" "$CLASSIFIER_CJS" \
-  && grep -n "hasLiveSiteUnavailableFailure(authEvidenceText)) return 'live-site-unavailable'" "$CLASSIFIER_CJS" \
-    | head -1 | cut -d: -f1 | { read -r unavail_line; grep -n "hasAuthBoundaryFailure(authEvidenceText)) return 'auth-boundary'" "$CLASSIFIER_CJS" | head -1 | cut -d: -f1 | { read -r auth_line; if [ -n "$unavail_line" ] && [ -n "$auth_line" ] && [ "$unavail_line" -lt "$auth_line" ]; then exit 0; else exit 1; fi; } }; then
+if grep -q "hasLiveSiteUnavailableFailure(authEvidenceText) && !hasStructuredProductEvidence) return 'live-site-unavailable'" "$CLASSIFIER_CJS" \
+  && grep -n "hasLiveSiteUnavailableFailure(authEvidenceText) && !hasStructuredProductEvidence) return 'live-site-unavailable'" "$CLASSIFIER_CJS" \
+    | head -1 | cut -d: -f1 | { read -r unavail_line; grep -n "hasAuthBoundaryFailure(authEvidenceText) && !hasLiveSiteUnavailableFailure(authEvidenceText)) return 'auth-boundary'" "$CLASSIFIER_CJS" | head -1 | cut -d: -f1 | { read -r auth_line; if [ -n "$unavail_line" ] && [ -n "$auth_line" ] && [ "$unavail_line" -lt "$auth_line" ]; then exit 0; else exit 1; fi; } }; then
   pass "5xx arm classifies before the auth-boundary arm"
 else
   fail "5xx arm classifies before the auth-boundary arm" \
@@ -834,6 +834,42 @@ if grep -q "misfiled recurrence" "$RUNBOOK" \
 else
   fail "runbook teaches the misfiled-recurrence triage for an already-reopened tracker" \
     "docs/runbooks/console-live-promote-no-alert.md must keep the section teaching what to do with a tracker the pre-fix classifier already reopened with a misfiled 503 recurrence (the #20594 shape): verify the class no longer routes there by replaying the log shape, check the surrounding slots, then close-as-resolved or retitle - closing does not disarm the recurrence path, see #26343 and #26345"
+fi
+
+# The mixed shape (run 51873535056, 2026-12-26): the availability arm is
+# scoped to the POLL-ONLY shape. When structured product evidence exists
+# in the same run, the product evidence classifies it and the 5xx rides
+# along in the body - otherwise the availability note ("nothing in this
+# repository can fix it") gets filed on a tracker whose own evidence
+# names a fixable product failure. These pins hold the scoping in place
+# so the arm cannot re-widen to a catch-all.
+if grep -q "hasStructuredProductEvidence" "$CLASSIFIER_CJS" \
+  && grep -q "&& !hasStructuredProductEvidence) return 'live-site-unavailable'" "$CLASSIFIER_CJS"; then
+  pass "availability arm is scoped to the poll-only shape"
+else
+  fail "availability arm is scoped to the poll-only shape" \
+    "classifyFailure must keep hasLiveSiteUnavailableFailure gated on !hasStructuredProductEvidence: without the gate, any run whose log carries a 5xx poll classifies as availability even when its structured evidence names a fixable product failure (the run-51873535056 masking class), see the folded operations finding on #26416"
+fi
+if grep -q "hasAuthBoundaryFailure(authEvidenceText) && !hasLiveSiteUnavailableFailure(authEvidenceText)) return 'auth-boundary'" "$CLASSIFIER_CJS"; then
+  pass "auth arm does not absorb a 5xx-explained poll displaced by product evidence"
+else
+  fail "auth arm does not absorb a 5xx-explained poll displaced by product evidence" \
+    "the auth-boundary arm must stay gated on !hasLiveSiteUnavailableFailure: a 5xx-explained /api/me mention displaced from the availability arm by product evidence would otherwise fall into auth-boundary (the #26343 absorption one arm later), reopening #20594 for a bug that does not exist"
+fi
+if grep -q "classifies the mixed shape on its structured product evidence, not the 5xx poll" "$CLASSIFIER_TEST_CJS" \
+  && grep -q "a 5xx poll displaced by product evidence does not fall into auth-boundary" "$CLASSIFIER_TEST_CJS" \
+  && grep -q "keeps a poll-only 5xx outage as availability beside non-product network evidence" "$CLASSIFIER_TEST_CJS"; then
+  pass "classifier unit tests cover the mixed-shape boundary both ways"
+else
+  fail "classifier unit tests cover the mixed-shape boundary both ways" \
+    "console-live-promote-failure-issue.test.cjs must keep the mixed-shape tests: the run-51873535056 replay (browserMatrixFailures + 503 poll -> macos-top-layer-hidden), the displaced-poll guard (dashboardMismatches + 503 -> dashboard-groundtruth-mismatch, NOT auth-boundary), and the poll-only-with-network-evidence hold (-> live-site-unavailable)"
+fi
+if grep -q "mixed shape" "$RUNBOOK" \
+  && grep -q "Transient 5xx window alongside this failure" "$CLASSIFIER_CJS"; then
+  pass "runbook teaches the mixed shape and the classifier surfaces it in the body"
+else
+  fail "runbook teaches the mixed shape and the classifier surfaces it in the body" \
+    "docs/runbooks/console-live-promote-no-alert.md must keep the mixed-shape paragraph (product evidence classifies; the 5xx window is a separate transient note), and buildBody must keep the Transient-5xx-window note for the mixed shape so the tracker says what the 5xx was instead of an availability claim that does not hold"
 fi
 
 # --- 18. What production is actually serving during a dark channel -------------------------

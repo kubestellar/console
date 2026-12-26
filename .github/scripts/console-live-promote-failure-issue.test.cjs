@@ -576,6 +576,80 @@ test('still classifies /api/me 401 shapes as auth-boundary when 5xx arm exists',
   ].join('\n')), 'auth-boundary')
 })
 
+// The mixed shape (run 51873535056, 2026-12-26 00:51Z): the macOS popup
+// invariant failed on attempt 1 (one macos-top-layer-hidden difference on
+// the ai-missions-panel control) and only the retry's session poll hit a
+// transient 503. The availability arm alone would have filed this as
+// live-site-unavailable with its "nothing in this repository can fix it"
+// note - a note that does not hold for the fixable popup finding the same
+// body carries. Structured product evidence classifies the run; the 5xx
+// window rides along in the body instead of deciding the type.
+test('classifies the mixed shape on its structured product evidence, not the 5xx poll', () => {
+  const mixedLog = [
+    '1) [macos-webkit] › e2e/visual-login/macos-popup/live-popup-canary.spec.ts:161:3 › macOS WebKit live popup canary',
+    'Error: macOS WebKit popups must be visible, unclipped, and top-layer dominant',
+    'Retry #1',
+    'Error: signed live canary cookie must validate against /api/me before dashboard navigation',
+    'Expected: 200',
+    'Received: 503',
+    'at helpers/liveSession.ts:249',
+  ].join('\n')
+  assert.equal(classify({
+    browserMatrixFailures: [{
+      classification: 'macos-top-layer-hidden',
+      browser: 'webkit',
+      route: '/',
+      control: 'ai-missions-panel',
+      reason: 'popup did not become visible after the trigger was clicked',
+    }],
+  }, mixedLog), 'macos-top-layer-hidden')
+  // The same structured evidence WITHOUT the 5xx poll must classify the
+  // same way, so the poll is not what decides the mixed shape either.
+  assert.equal(classify({
+    browserMatrixFailures: [{
+      classification: 'macos-top-layer-hidden',
+      browser: 'webkit',
+      route: '/',
+      control: 'ai-missions-panel',
+      reason: 'popup did not become visible after the trigger was clicked',
+    }],
+  }, 'Error: macOS WebKit popups must be visible, unclipped, and top-layer dominant'), 'macos-top-layer-hidden')
+})
+
+// The poll-only 5xx shape stays availability when OTHER structured
+// evidence exists that is NOT a product surface: an unexpected network
+// response array alone must not push a poll-only outage out of its
+// availability class (network responses are route-adjacent evidence the
+// availability class can coexist with).
+test('keeps a poll-only 5xx outage as availability beside non-product network evidence', () => {
+  assert.equal(classify({
+    unexpectedNetworkResponses: ['GET /api/agent/auto-update/status 502'],
+  }, [
+    'Error: signed live canary cookie must validate against /api/me before dashboard navigation',
+    'Expected: 200',
+    'Received: 503',
+  ].join('\n')), 'live-site-unavailable')
+})
+
+// A 5xx poll must not fall through to auth-boundary when product evidence
+// displaces it from the availability arm: without the guard the mixed
+// shape classified as auth-boundary (the exact absorption #26343 closed,
+// one arm later), reopening #20594 for a UI bug that does not exist.
+test('a 5xx poll displaced by product evidence does not fall into auth-boundary', () => {
+  assert.equal(classify({
+    dashboardMismatches: [{
+      field: 'dashboard-namespaces-total',
+      expected: 16,
+      actual: 0,
+      route: '/',
+    }],
+  }, [
+    'Error: signed live canary cookie must validate against /api/me before dashboard navigation',
+    'Expected: 200',
+    'Received: 503',
+  ].join('\n')), 'dashboard-groundtruth-mismatch')
+})
+
 const AUTH_BOUNDARY_STEP_SCRIPT_LOG = [
   '2026-11-08T12:23:37.2740217Z ##[group]Run set -euo pipefail',
   '2026-11-08T12:23:37.2757344Z   api_code="$(curl -sS -o /dev/null -w \'%{http_code}\' "$LIVE_URL/api/me" || true)"',
