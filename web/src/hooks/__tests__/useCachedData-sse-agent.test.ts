@@ -224,13 +224,30 @@ describe('useCachedData', () => {
       expect(issues.length).toBeGreaterThan(0)
     })
 
-    it('coreFetchers.securityIssues returns empty when all unavailable', async () => {
+    it('coreFetchers.securityIssues throws when all unavailable', async () => {
       mockIsAgentUnavailable.mockReturnValue(true)
       mockIsBackendUnavailable.mockReturnValue(true)
 
       const { coreFetchers } = await loadModule()
-      const issues = await coreFetchers.securityIssues()
-      expect(issues).toEqual([])
+      await expect(coreFetchers.securityIssues()).rejects.toThrow('No data source available')
+    })
+
+    it.each([
+      { name: 'returns an empty list the backend reported', ok: true, rejects: false },
+      { name: 'fails when the backend request fails', ok: false, rejects: true },
+    ])('coreFetchers.securityIssues $name', async ({ ok, rejects }) => {
+      mockIsAgentUnavailable.mockReturnValue(true)
+      mockIsBackendUnavailable.mockReturnValue(false)
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok,
+        status: ok ? 200 : 500,
+        text: vi.fn().mockResolvedValue(JSON.stringify({ issues: [] })),
+      }))
+
+      const { coreFetchers } = await loadModule()
+      const result = coreFetchers.securityIssues()
+      if (rejects) await expect(result).rejects.toThrow()
+      else await expect(result).resolves.toEqual([])
     })
   })
 

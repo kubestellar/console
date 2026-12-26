@@ -381,14 +381,12 @@ describe('useCachedData', () => {
       expect(deps).toHaveLength(1)
     })
 
-    it('coreFetchers.workloads returns empty on no data from REST', async () => {
+    it('coreFetchers.workloads throws on no data from REST', async () => {
       mockIsAgentUnavailable.mockReturnValue(true)
       mockIsBackendUnavailable.mockReturnValue(true)
 
       const { coreFetchers } = await loadModule()
-      const workloads = await coreFetchers.workloads()
-
-      expect(workloads).toEqual([])
+      await expect(coreFetchers.workloads()).rejects.toThrow('No data source available')
     })
   })
 
