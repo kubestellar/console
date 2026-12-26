@@ -23,6 +23,7 @@ import { wrapAbbreviations } from '../shared/TechnicalAcronym'
 import { STAT_BLOCK_COLORS as COLOR_HEX } from '../../lib/tokens'
 import type { StatBlockValue } from './StatsOverview.types'
 import {
+import { DEMO_FRAME_CLASS } from '../../lib/constants/status-colors'
   COLOR_CLASSES, VALUE_COLORS, DEFAULT_PROGRESS_MAX, PERCENTAGE_STAT_IDS, PROGRESS_DISPLAY_MODES,
   hasExplicitProgressMax, isPercentageLikeStat, supportsProgressScale, getAvailableModes,
   MINI_BAR_HEIGHT_PX, RING_SIZE_PX, RING_STROKE_PX, HORSESHOE_SIZE_PX, HORSESHOE_STROKE_PX,
@@ -158,7 +159,7 @@ export const StatBlock = memo(function StatBlock({ block, data, hasData, isLoadi
       // substrings (e.g. "3" matching "30 nodes"). Hook name is scoped by
       // block id so each stat is individually addressable.
       data-testid={`stat-block-${block.id}`}
-      className={`group relative min-w-0 rounded-lg border border-border/50 bg-card p-4 text-card-foreground shadow-sm min-h-[100px] ${isLoading ? 'animate-pulse' : ''} ${isClickable ? 'cursor-pointer hover:bg-accent/40' : ''} ${isDemo ? 'border-yellow-500/30 bg-yellow-500/5 shadow-[0_0_12px_hsl(var(--warning)/0.15)]' : ''} transition-colors`}
+      className={`group relative min-w-0 rounded-lg border border-border/50 bg-card p-4 text-card-foreground shadow-sm min-h-[100px] ${isLoading ? 'animate-pulse' : ''} ${isClickable ? 'cursor-pointer hover:bg-accent/40' : ''} ${isDemo ? `${DEMO_FRAME_CLASS} shadow-[0_0_12px_hsl(var(--warning)/0.15)]` : ''} transition-colors`}
       onClick={() => isClickable && data.onClick?.()}
       {...(isClickable ? {
         role: 'button' as const,

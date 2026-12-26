@@ -10,8 +10,7 @@ import type { GPUNode } from '../../hooks/mcp/types'
 import type { GPUClusterInfo } from './ReservationFormModal'
 import {
   UTILIZATION_HIGH_THRESHOLD,
-  UTILIZATION_MEDIUM_THRESHOLD,
-} from './gpu-constants'
+  UTILIZATION_MEDIUM_THRESHOLD,, DEMO_FRAME_CLASS } from './gpu-constants'
 import { useGPUTaintFilter, GPUTaintFilterControl } from '../cards/GPUTaintFilter'
 import { useRef } from 'react'
 import { useModal } from '../../hooks/useModal'
@@ -80,7 +79,7 @@ export function GPUInventoryTab({
         if (clusterNodes.length === 0) return null
 
         return (
-          <div key={cluster.name} className={cn('glass p-4 rounded-lg', effectiveDemoMode && 'border-2 border-yellow-500/50')}>
+          <div key={cluster.name} className={cn('glass p-4 rounded-lg', effectiveDemoMode && DEMO_FRAME_CLASS)}>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-3 min-w-0">
                 <ClusterBadge cluster={cluster.name} size="sm" />

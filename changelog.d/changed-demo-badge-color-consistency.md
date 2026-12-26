@@ -1,0 +1,2 @@
+- Centralized the demo-mode frame class (`DEMO_FRAME_CLASS`) in the shared status-color constants and pointed the GPU tabs, the stat blocks, the workload-import demo banner and the token-usage demo styles at it, so demo surfaces render one shared frame instead of six near-duplicate yellow class strings.
+- Dropped the redundant yellow tint on the llmd stack-name badges (each already renders a dedicated yellow `StatusBadge` "Demo" pill beside them), leaving the badge itself as the single demo signal.

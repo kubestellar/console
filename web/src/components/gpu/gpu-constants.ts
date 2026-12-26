@@ -9,6 +9,11 @@ export const SPARKLINE_HIGH_UTIL_PCT = 70    // Green: well-utilized
 export const SPARKLINE_LOW_UTIL_PCT = 30     // Red: underutilized
 export const SPARKLINE_HEIGHT_PX = 28        // Height of sparkline chart
 
+// Demo-mode frame class (issue #26509): re-exported from the shared
+// status-colors constants so the GPU tabs and the stat blocks render the
+// same demo frame.
+export { DEMO_FRAME_CLASS } from '../../lib/constants/status-colors'
+
 // Display settings
 export const MAX_NAME_DISPLAY_LENGTH = 12 // Maximum characters to display before truncating cluster names
 

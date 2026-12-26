@@ -27,7 +27,7 @@ export const KVCacheMonitorHeader = memo(function KVCacheMonitorHeader({
           <div className="flex items-center gap-1 text-xs">
             <span
               className={`max-w-[180px] truncate rounded px-1.5 py-0.5 font-medium ${
-                isDemoMode ? 'bg-yellow-500/20 text-yellow-400' : 'bg-green-500/20 text-green-400'
+                isDemoMode ? 'bg-secondary/60 text-muted-foreground' : 'bg-green-500/20 text-green-400'
               }`}
               title={selectedStack.name}
             >
