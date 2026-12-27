@@ -1,3 +1,6 @@
+// demoData-exempt: demo data and card loading state live in the useHarborStatus
+// hook (createCachedHook with HARBOR_DEMO_DATA and useCardLoadingState); this
+// component only renders the hook's state plus local tab/search UI state.
 import { useState } from 'react'
 import { StatGrid } from '../../ui/StatGrid'
 import { StatTile } from '../shared/StatTile'

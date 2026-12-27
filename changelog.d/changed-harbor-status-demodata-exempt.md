@@ -1,0 +1,1 @@
+- Annotated the Harbor status card component with the `demoData-exempt` marker used by the Auto-QA centralization scan, since its data fetching, demo data (`HARBOR_DEMO_DATA` via `createCachedHook`) and loading state all live in the sibling `useHarborStatus` hook and the component only renders that state plus local tab/search UI state.
