@@ -1,0 +1,61 @@
+name: Component Doc Coverage
+
+# Source-driven drift gate for the docs/components/ reference program
+# against INVENTORY.md (criterion #26447): the ROADMAP's
+# "Component reference coverage" number moved 43 -> 46 -> 47 -> 51
+# across five hand re-measures in four days (Dec 24-27, 2026), each
+# stale within the hour it was recorded, because the outreach lane
+# merges pages daily and no gate recomputed the join.
+#
+# Same wiring model as docs-index-drift.yml: the check and its own
+# regression suite run on the paths that can move either side of the
+# comparison.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'INVENTORY.md'
+      - 'docs/components/**'
+      - '.github/component-doc-coverage-floor.txt'
+      - '.github/component-doc-coverage-allowlist.txt'
+      - '.github/workflows/component-doc-coverage.yml'
+      - 'scripts/check-component-doc-coverage.sh'
+      - 'scripts/__tests__/check-component-doc-coverage.test.sh'
+  push:
+    branches: [main]
+    paths:
+      - 'INVENTORY.md'
+      - 'docs/components/**'
+      - '.github/component-doc-coverage-floor.txt'
+      - '.github/component-doc-coverage-allowlist.txt'
+      - '.github/workflows/component-doc-coverage.yml'
+      - 'scripts/check-component-doc-coverage.sh'
+      - 'scripts/__tests__/check-component-doc-coverage.test.sh'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  component-doc-coverage:
+    name: docs/components/ coverage meets the floor
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check docs/components/ coverage against the floor
+        run: |
+          chmod +x scripts/check-component-doc-coverage.sh
+          ./scripts/check-component-doc-coverage.sh
+
+      - name: Component doc coverage suite regression tests
+        # The suite's own logic guard: a deleted page must fail the
+        # floor, an added page must demand the raise (the drift class),
+        # and stale allowlist entries must fail (sandbox-based, no repo
+        # mutation).
+        run: bash scripts/__tests__/check-component-doc-coverage.test.sh
