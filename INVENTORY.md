@@ -141,6 +141,7 @@ The Auto-QA workflow uses this file to verify component consistency.
 | KagentiStatusCard | web/src/components/cards/KagentiStatusCard.tsx | `kagenti_status` |
 | KagentiAgentFleet | web/src/components/cards/kagenti/KagentiAgentFleet.tsx | `kagenti_agent_fleet` |
 | KagentiBuildPipeline | web/src/components/cards/kagenti/KagentiBuildPipeline.tsx | `kagenti_build_pipeline` |
+| KagentiLifecycleManager | web/src/components/cards/kagenti/KagentiLifecycleManager.tsx | `kagenti_lifecycle_manager` |
 | KagentiToolRegistry | web/src/components/cards/kagenti/KagentiToolRegistry.tsx | `kagenti_tool_registry` |
 | KagentiAgentDiscovery | web/src/components/cards/kagenti/KagentiAgentDiscovery.tsx | `kagenti_agent_discovery` |
 | KagentiSecurity | web/src/components/cards/kagenti/KagentiSecurity.tsx | `kagenti_security` |
