@@ -449,7 +449,7 @@ contextBuilder.WriteString("- get_deployments(cluster, namespace): Returns deplo
 Here's a full example showing the entire flow for a hypothetical `get_services` tool:
 
 ```go
-// In pkg/api/handlers/kagenti_provider_proxy.go
+// In pkg/api/handlers/proxy/kagenti_provider_proxy.go
 
 // handleGetServices implements the get_services tool
 func (h *KagentiProviderProxyHandler) handleGetServices(c *fiber.Ctx, args map[string]any) error {
