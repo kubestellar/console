@@ -1,0 +1,1 @@
+- Components used without a toast provider no longer re-run their effects on every render, which made the mission tree unit tests loop until they ran out of memory.

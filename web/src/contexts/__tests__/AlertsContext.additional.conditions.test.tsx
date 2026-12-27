@@ -5,8 +5,8 @@ import React from 'react'
  * Covers: memory_pressure, certificate_error, cluster_unreachable,
  * dns_failure, and disabled-rule skipping.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook, act } from '@testing-library/react'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { renderHook, act, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 
 // ── Mocks ──────────────────────────────────────────────────────────────────
@@ -60,10 +60,15 @@ let mockMCPData: {
   error: string | null
 } = { gpuNodes: [], podIssues: [], clusters: [], isLoading: false, error: null }
 
+const mockFetcherMounted = vi.fn()
+
 vi.mock('../AlertsDataFetcher', () => ({
   __esModule: true,
   default: function MockAlertsDataFetcher({ onData }: { onData: (d: typeof mockMCPData) => void }) {
-    React.useEffect(() => { onData(mockMCPData) }, [onData])
+    React.useEffect(() => {
+      mockFetcherMounted()
+      onData(mockMCPData)
+    }, [onData])
     return null
   },
 }))
@@ -90,6 +95,13 @@ async function flushTimers() {
 }
 
 // ── Setup / Teardown ───────────────────────────────────────────────────────
+
+// The provider loads the fetcher lazily. Load it up front, or the first test can finish before its data arrives.
+beforeAll(async () => {
+  const { unmount } = renderHook(() => useAlertsContext(), { wrapper })
+  await waitFor(() => expect(mockFetcherMounted).toHaveBeenCalled())
+  unmount()
+})
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })

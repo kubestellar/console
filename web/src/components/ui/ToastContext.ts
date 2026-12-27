@@ -20,6 +20,9 @@ export interface ToastContextValue {
  */
 export const ToastContext = createContext<ToastContextValue | null>(null)
 
+/** Used without a provider. One shared object, so effects that depend on showToast don't run on every render. */
+const NO_TOASTS: ToastContextValue = { showToast: () => undefined }
+
 export function useToast(): ToastContextValue {
-  return useContext(ToastContext) ?? { showToast: () => undefined }
+  return useContext(ToastContext) ?? NO_TOASTS
 }
