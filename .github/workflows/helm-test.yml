@@ -100,6 +100,45 @@ jobs:
             > /tmp/helm-minimal.yaml
           echo "Rendered $(grep -c '^kind:' /tmp/helm-minimal.yaml) resources (minimal)"
 
+      - name: Template — digest-pinned tag (console-live promote shape, #26543)
+        # The promote workflow pins image.tag to the candidate digest
+        # (#26485). The chart must render that as an immutable
+        # repository@sha256:<hash> reference; a colon join renders
+        # repository:sha256:<hash>, which the kubelet rejects as an
+        # invalid image name (run 51947265067 sat 10 minutes in
+        # InvalidImageName at the canary deploy). This render is the gate
+        # that catches the invalid form on a PR instead of burning a day
+        # of the release channel on the daily scheduled promote.
+        run: |
+          DIGEST_HASH="$(printf 'a%.0s' {1..64})"
+          helm template kc deploy/helm/kubestellar-console \
+            --namespace kc \
+            --set image.tag="sha256:${DIGEST_HASH}" \
+            > /tmp/helm-digest.yaml
+          echo "Rendered $(grep -c '^kind:' /tmp/helm-digest.yaml) resources (digest-pinned tag)"
+          # Every rendered app-container image (the three sites that read
+          # .Values.image: the deployment's init and main containers and
+          # the db-backup CronJob) must be the canonical @ form. The
+          # pre-upgrade PVC migration Job reads a different values tree
+          # (.Values.migration.image, tag-based kubectl image that the
+          # promote never pins) and is excluded.
+          APP_IMAGE_LINES="$(grep -E '^\s+image: ' /tmp/helm-digest.yaml \
+            | grep -v 'imagePull' \
+            | grep -v 'docker.io/alpine/k8s' || true)"
+          if [ -z "$APP_IMAGE_LINES" ]; then
+            echo "ERROR: no app image lines found in /tmp/helm-digest.yaml — the render or this check is broken"
+            exit 1
+          fi
+          BAD_IMAGE_LINES="$(printf '%s\n' "$APP_IMAGE_LINES" \
+            | grep -cv "ghcr.io/kubestellar/console@sha256:${DIGEST_HASH}" || true)"
+          if [ "$BAD_IMAGE_LINES" -gt 0 ]; then
+            echo "ERROR: digest-pinned render produced $BAD_IMAGE_LINES app image line(s) not in repository@sha256:<hash> form:"
+            printf '%s\n' "$APP_IMAGE_LINES" \
+              | grep -v "ghcr.io/kubestellar/console@sha256:${DIGEST_HASH}"
+            exit 1
+          fi
+          echo "OK: all app image lines are repository@sha256:${DIGEST_HASH}"
+
       - name: Kubeconform — validate default
         run: |
           kubeconform -strict -summary \
@@ -129,9 +168,16 @@ jobs:
             -skip Route \
             /tmp/helm-minimal.yaml
 
+      - name: Kubeconform — validate digest-pinned
+        run: |
+          kubeconform -strict -summary \
+            -kubernetes-version 1.30.0 \
+            -skip Route \
+            /tmp/helm-digest.yaml
+
       - name: Verify no empty/broken templates
         run: |
-          for f in /tmp/helm-default.yaml /tmp/helm-openshift.yaml /tmp/helm-full.yaml /tmp/helm-minimal.yaml; do
+          for f in /tmp/helm-default.yaml /tmp/helm-openshift.yaml /tmp/helm-full.yaml /tmp/helm-minimal.yaml /tmp/helm-digest.yaml; do
             BASENAME=$(basename "$f")
             RESOURCE_COUNT=$(grep -c '^kind:' "$f")
             if [ "$RESOURCE_COUNT" -lt 2 ]; then
@@ -148,7 +194,7 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Variant | Resources |" >> $GITHUB_STEP_SUMMARY
           echo "|---------|-----------|" >> $GITHUB_STEP_SUMMARY
-          for f in /tmp/helm-default.yaml /tmp/helm-openshift.yaml /tmp/helm-full.yaml /tmp/helm-minimal.yaml; do
+          for f in /tmp/helm-default.yaml /tmp/helm-openshift.yaml /tmp/helm-full.yaml /tmp/helm-minimal.yaml /tmp/helm-digest.yaml; do
             BASENAME=$(basename "$f" .yaml | sed 's/helm-//')
             COUNT=$(grep -c '^kind:' "$f" 2>/dev/null || echo 0)
             echo "| $BASENAME | $COUNT |" >> $GITHUB_STEP_SUMMARY

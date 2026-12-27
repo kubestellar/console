@@ -186,12 +186,10 @@ different, repo-side step**: the digest-pinning fix #26490 set
 with a colon, rendering `repository:sha256:<hash>` — an invalid image
 reference the kubelet rejects — so the canary pod sat in
 `InvalidImageName` and the run died at `Deploy candidate to private
-canary` (#26543; the chart now renders `repository@sha256:<hash>` and
+canary` (#26543; the chart now renders `repository@sha256:<hash>`,
 the drift-suite chart arms in `pre-merge-gate.yml` gate the rendering,
-while the `helm-test.yml` digest-pinned render check the issue also
-specifies is not yet wired - it lives under `.github/workflows/` and
-waits on a workflows-capable lane, with drift arm 20d tolerant until
-it lands). Two blockers now hold the channel: the
+and the `helm-test.yml` digest-pinned render check the issue also
+specifies gates the form on every chart-touching PR). Two blockers now hold the channel: the
 owner-only RBAC grant above and this rendering fix's first scheduled
 run. The last green promote is run 50052130038
 (2026-12-17 12:24 UTC, which deployed `main-c40f6812` — its evidence
@@ -227,9 +225,8 @@ points at. (The digest pin's first scheduled run, 51947265067 on
 digest with a colon and the kubelet rejected the image name. The
 `kubestellar-console.image` helper now renders `repository@sha256:<hash>`
 and the `pre-merge-gate.yml` drift arms gate the rendering; the
-`helm-test.yml` digest-pinned render check #26543 specifies is
-not yet wired (a workflows-lane change; drift arm 20d stays tolerant
-until it lands), so until a promote runs green
+`helm-test.yml` digest-pinned render check #26543 specifies now
+asserts the form on every chart-touching PR, so until a promote runs green
 past that step, the serving drift above is still live.) The dark channel
 predates the fix, so the drift already
 recorded above stays until the channel reopens and the next green promote
