@@ -166,7 +166,7 @@ The console uses **two** GitHub credentials (#6190). Most users need **neither**
 
 ### Setting the consolidated PAT
 
-There are two equivalent ways to supply this PAT — pick one. Both write to the same field (`FeedbackGitHubToken` in `pkg/api/handlers/feedback.go` and `pkg/api/handlers/github_proxy.go`), so you don't need to set both:
+There are two equivalent ways to supply this PAT — pick one. Both write to the same field (`FeedbackGitHubToken` in `pkg/api/handlers/feedback/config.go` and `pkg/api/handlers/github/proxy.go`), so you don't need to set both:
 
 1. **`.env` file at the repo root** — set on startup, no UI step needed:
    ```
@@ -223,7 +223,7 @@ Open http://localhost:8080 and sign in with GitHub. For Kubernetes deployments, 
 
 Whichever path you used above (env var or Settings UI), the [Personal Access Token](https://github.com/settings/tokens) needs **either**:
 - A **classic** PAT with the `repo` scope, **or**
-- A **fine-grained** PAT with both **Issues: Read & Write** *and* **Contents: Read & Write** (verified against `pkg/api/handlers/feedback.go:71` — Contents is required, not just Issues).
+- A **fine-grained** PAT with both **Issues: Read & Write** *and* **Contents: Read & Write** (verified against `pkg/api/handlers/feedback/config.go:203` — Contents is required, not just Issues).
 
 ## AI configuration
 

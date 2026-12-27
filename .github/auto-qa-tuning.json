@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "last_updated": "2026-12-26T03:03:55Z",
+  "last_updated": "2026-12-27T03:04:30Z",
   "rolling_window_days": 30,
   "categories": {
     "performance": {
@@ -11,32 +11,32 @@
       "last_evaluated": "2026-12-17T03:04:07Z"
     },
     "security": {
-      "merged": 149,
+      "merged": 150,
       "closed": 72,
-      "acceptance_rate": 0.67,
+      "acceptance_rate": 0.68,
       "status": "normal",
-      "last_evaluated": "2026-12-24T03:04:11Z"
+      "last_evaluated": "2026-12-27T03:04:30Z"
     },
     "a11y": {
-      "merged": 137,
+      "merged": 139,
       "closed": 30,
       "acceptance_rate": 0.82,
       "status": "boosted",
-      "last_evaluated": "2026-12-25T03:04:09Z"
+      "last_evaluated": "2026-12-27T03:04:30Z"
     },
     "operator": {
-      "merged": 1660,
+      "merged": 1673,
       "closed": 311,
       "acceptance_rate": 0.84,
       "status": "boosted",
-      "last_evaluated": "2026-12-26T03:03:55Z"
+      "last_evaluated": "2026-12-27T03:04:30Z"
     },
     "sre": {
-      "merged": 770,
+      "merged": 775,
       "closed": 101,
       "acceptance_rate": 0.88,
       "status": "boosted",
-      "last_evaluated": "2026-12-26T03:03:55Z"
+      "last_evaluated": "2026-12-27T03:04:30Z"
     },
     "features": {
       "merged": 108,
@@ -46,18 +46,18 @@
       "last_evaluated": "2026-12-26T03:03:55Z"
     },
     "resilience": {
-      "merged": 200,
+      "merged": 202,
       "closed": 71,
       "acceptance_rate": 0.74,
       "status": "normal",
-      "last_evaluated": "2026-12-26T03:03:55Z"
+      "last_evaluated": "2026-12-27T03:04:30Z"
     },
     "consistency": {
-      "merged": 50,
+      "merged": 52,
       "closed": 22,
-      "acceptance_rate": 0.69,
+      "acceptance_rate": 0.7,
       "status": "normal",
-      "last_evaluated": "2026-12-19T03:04:02Z"
+      "last_evaluated": "2026-12-27T03:04:30Z"
     }
   },
   "weekly_insights": {
@@ -65,14 +65,14 @@
     "size_acceptance": {},
     "type_acceptance": {},
     "common_rejection_reasons": [
-      "- PR #26106: <!-- hive:scanner-note head=2b1111755a644019f80177df0662971a96f19505 checks=e3b0c44298fc -->",
-      "Both halves of #26105 are now together on #26107's branch: that PR merged this branch's scripts half in and wired the suite into pre-merge-gate.yml (dropping the wiring-allowlist entry that made build-gate fail here with 'allowlisted suites are still unwired'). The drift suite passes 24/24 there against the corrected hash pins. Closing this PR in favour of #26107, which carries the full fix; credit for the scripts half (dead-probe rechecks, deprecated revert, the suite) stays on the #26106 commits merged into it.",
-      "- PR #25949: <!-- hive:start -->",
-      "Superseded: the maintainer merged the other fix for this defect (the two-mock form, merged as `cb22b5736` at 07:21:18Z, which closes this issue), so closing this PR - its barrel-mock shape reached the same green result (verified locally against the same red-first reproduction) and is no longer needed. For the record, the in-file rationale this branch added is worth keeping in mind for the next barrel-removal pass: `Deployments.tsx` is a `safeLazy` route, so its barrel import is not an eager seam, and any `vi.mock` redirect must follow the component's actual import, not the seam pattern.",
-      "- PR #25945: Closing per the fix-loop breaker: three heads have now failed the same never-boots check family (TTFI hard gate on 64d35a4 and 9c2cc1e2; TTFI + Accessibility + Visual Regression on 0948fc9). The newest run (49743626307, on the post-merge head 9c2cc1e2) again times out in `getManifestForBatch` waiting for `window.__TTFI_MANIFEST__`, the exact signature the 07:04 triage root-caused, so the merge-repair did not change the outcome."
+      "- PR #26286: <!-- hive:status -->",
+      "**Hive status** — updated in place; edits do not notify. Full history is in the Activity Monitor.",
+      "- PR #26266: Looks like jsonschema is no longer being updated by Dependabot, so this is no longer needed.",
+      "- PR #26262: Looks like opentelemetry-sdk is no longer being updated by Dependabot, so this is no longer needed.",
+      "- PR #26261: Looks like opentelemetry-instrumentation is no longer being updated by Dependabot, so this is no longer needed."
     ],
     "best_change_type": "bug_fix",
-    "last_report_date": "2026-12-20"
+    "last_report_date": "2026-12-27"
   },
   "cncf_insights": {
     "last_scan_date": "2026-12-23",
@@ -110,17 +110,6 @@
     ]
   },
   "history": [
-    {
-      "date": "2026-11-07",
-      "total_merged": 2394,
-      "total_closed": 589,
-      "categories_blocked": [],
-      "categories_boosted": [
-        "operator",
-        "sre",
-        "features"
-      ]
-    },
     {
       "date": "2026-11-08",
       "total_merged": 2399,
@@ -456,17 +445,29 @@
         "sre",
         "features"
       ]
+    },
+    {
+      "date": "2026-12-27",
+      "total_merged": 3134,
+      "total_closed": 630,
+      "categories_blocked": [],
+      "categories_boosted": [
+        "a11y",
+        "operator",
+        "sre",
+        "features"
+      ]
     }
   ],
   "rotation_weights": {
     "performance": 1.11,
-    "security": 1.01,
+    "security": 1.02,
     "a11y": 2.0,
     "operator": 2.0,
     "sre": 2.0,
     "features": 2.0,
     "resilience": 1.11,
-    "consistency": 1.03
+    "consistency": 1.05
   },
   "max_issues_override": 5,
   "pr_guidance": "Keep changes under 50 lines (size S) for best acceptance rate. Split larger fixes into multiple PRs.",
