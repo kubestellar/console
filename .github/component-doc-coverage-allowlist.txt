@@ -1,0 +1,22 @@
+# docs/components/ coverage allowlist (INVENTORY.md rows deliberately
+# deferred from the reference program).
+#
+# Repo-wide policy (see scripts/check-component-doc-coverage.sh, #26568;
+# the criterion itself is #26447): every card component listed in
+# INVENTORY.md gets a docs/components/ page matching its component name
+# or file basename, or a recorded deferral with a reason. The floor file
+# (.github/component-doc-coverage-floor.txt) pins the documented count;
+# this list records the rows that are deliberately NOT slated for a
+# page, reviewed like docs-index-drift-allowlist.txt.
+#
+# An entry whose INVENTORY row disappears, or whose row gains a page,
+# becomes stale and FAILS the check until the entry is removed - the
+# ratchet only tightens. Format:
+#
+#   <INVENTORY-component-name> <reason / tracker>
+#
+# The list ships empty: no deferral has been agreed yet. The 135
+# undocumented rows on 2026-12-27 (of 186) are open work ordered by the
+# ROADMAP line (v0.4 core suites first), not deferrals; adding an
+# entry here is a deliberate "never document this one" decision, not
+# the default state of an undocumented row.
