@@ -89,6 +89,23 @@ describe('executeRunbook', () => {
     expect(result.enrichedPrompt).toContain('default')
   })
 
+  it('keeps dollar signs in the evidence and the alert message as they are', async () => {
+    const message = "exec: $$ $& $' not found"
+    mockAuthFetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({ message }),
+    } as Response)
+
+    const result = await executeRunbook(
+      { ...baseRunbook, analysisPrompt: 'Alert: {{alertMessage}}\nEvidence: {{evidence}}\nEnd' },
+      { ...baseContext, alertMessage: message },
+    )
+
+    expect(result.enrichedPrompt).toBe(
+      `Alert: ${message}\nEvidence: ### Get events\n${JSON.stringify({ message }, null, 2)}\nEnd`,
+    )
+  })
+
   it('handles step failure for required steps', async () => {
     mockAuthFetch.mockResolvedValueOnce({
       ok: false,

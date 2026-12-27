@@ -1,0 +1,1 @@
+- Runbook prompts for AI analysis now keep dollar signs in alert messages and gathered evidence. Before, text such as `$$` or `$&` was changed or replaced with part of the prompt.
