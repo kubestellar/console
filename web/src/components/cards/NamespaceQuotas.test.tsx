@@ -450,4 +450,19 @@ describe('NamespaceQuotas Card Component', () => {
       expect.objectContaining({ isDemoData: true })
     )
   })
+
+  it('works out usage when the limit and the usage have different units', () => {
+    setupMocks({
+      resourceQuotas: [{
+        name: 'storage-quota',
+        namespace: 'namespace-1',
+        cluster: 'cluster-1',
+        hard: { 'requests.storage': '1Ti' },
+        used: { 'requests.storage': '512Gi' },
+        age: '1d',
+      }],
+    })
+    render(<NamespaceQuotas />)
+    expect(screen.getByText('50%')).toBeInTheDocument()
+  })
 })
