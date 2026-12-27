@@ -423,14 +423,14 @@ describe('detectRestartCorrelation', () => {
 
   it('returns empty when no issues meet restart threshold', () => {
     expect(detectRestartCorrelation([
-      makeIssue('api-server-abc12-xyz', 'c1', RESTART_CORRELATION_THRESHOLD - 1),
+      makeIssue('api-server-7b9c8d4f5f-x2k4m', 'c1', RESTART_CORRELATION_THRESHOLD - 1),
     ])).toEqual([])
   })
 
   it('detects horizontal pattern (app bug)', () => {
     const issues = [
-      makeIssue('api-server-abc12-xyz', 'cluster-a', 5),
-      makeIssue('api-server-def34-uvw', 'cluster-b', 5),
+      makeIssue('api-server-7b9c8d4f5f-n5p6q', 'cluster-a', 5),
+      makeIssue('api-server-7b9c8d4f5f-r7s8t', 'cluster-b', 5),
     ]
     const results = detectRestartCorrelation(issues)
     const appBug = results.find(r => r.title.includes('app bug'))
@@ -439,9 +439,9 @@ describe('detectRestartCorrelation', () => {
 
   it('detects vertical pattern (infra issue)', () => {
     const issues = [
-      makeIssue('api-server-abc12-xyz', 'cluster-a', 5),
-      makeIssue('cache-redis-abc12-xyz', 'cluster-a', 5),
-      makeIssue('metrics-col-abc12-xyz', 'cluster-a', 5),
+      makeIssue('api-server-7b9c8d4f5f-x2k4m', 'cluster-a', 5),
+      makeIssue('cache-redis-7b9c8d4f5f-n5p6q', 'cluster-a', 5),
+      makeIssue('metrics-col-7b9c8d4f5f-r7s8t', 'cluster-a', 5),
     ]
     const results = detectRestartCorrelation(issues)
     const infraIssue = results.find(r => r.title.includes('infra issue'))
@@ -450,8 +450,8 @@ describe('detectRestartCorrelation', () => {
 
   it('escalates app bug to critical when restarts exceed threshold', () => {
     const issues = [
-      makeIssue('api-server-abc12-xyz', 'cluster-a', RESTART_CRITICAL_THRESHOLD),
-      makeIssue('api-server-def34-uvw', 'cluster-b', 5),
+      makeIssue('api-server-7b9c8d4f5f-x2k4m', 'cluster-a', RESTART_CRITICAL_THRESHOLD),
+      makeIssue('api-server-7b9c8d4f5f-n5p6q', 'cluster-b', 5),
     ]
     const results = detectRestartCorrelation(issues)
     const appBug = results.find(r => r.title.includes('app bug'))
@@ -460,7 +460,7 @@ describe('detectRestartCorrelation', () => {
 
   it('escalates infra issue to critical when >= INFRA_CRITICAL_WORKLOADS', () => {
     const issues = Array.from({ length: INFRA_CRITICAL_WORKLOADS }, (_, i) =>
-      makeIssue(`workload-${i}-abc12-xyz`, 'cluster-a', 5),
+      makeIssue(`workload-${i}-7b9c8d4f5f-r7s8t`, 'cluster-a', 5),
     )
     const results = detectRestartCorrelation(issues)
     const infraIssue = results.find(r => r.title.includes('infra issue'))

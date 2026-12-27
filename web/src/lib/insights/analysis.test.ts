@@ -254,11 +254,11 @@ describe('insights analysis helpers', () => {
 
   it('detects restart correlation for app bugs and infrastructure issues', () => {
     const insights = detectRestartCorrelation([
-      makePodIssue({ cluster: 'cluster-a', name: 'api-7b9c8d4f5f-abc12', restarts: 9 }),
-      makePodIssue({ cluster: 'cluster-b', name: 'api-7b9c8d4f5f-def34', restarts: 12 }),
-      makePodIssue({ cluster: 'cluster-c', name: 'web-7b9c8d4f5f-ghi56', restarts: 5 }),
-      makePodIssue({ cluster: 'cluster-c', name: 'worker-7b9c8d4f5f-jkl78', restarts: 6 }),
-      makePodIssue({ cluster: 'cluster-c', name: 'scheduler-7b9c8d4f5f-mno90', restarts: 7 }),
+      makePodIssue({ cluster: 'cluster-a', name: 'api-7b9c8d4f5f-x2k4m', restarts: 9 }),
+      makePodIssue({ cluster: 'cluster-b', name: 'api-7b9c8d4f5f-n5p6q', restarts: 12 }),
+      makePodIssue({ cluster: 'cluster-c', name: 'web-7b9c8d4f5f-x2k4m', restarts: 5 }),
+      makePodIssue({ cluster: 'cluster-c', name: 'worker-7b9c8d4f5f-x2k4m', restarts: 6 }),
+      makePodIssue({ cluster: 'cluster-c', name: 'scheduler-7b9c8d4f5f-x2k4m', restarts: 7 }),
     ])
 
     expect(insights).toHaveLength(2)
@@ -386,8 +386,8 @@ describe('insights analysis helpers', () => {
         makeEvent({ cluster: 'cluster-b', object: 'pod/api-7b9c8d4f5f-def34', reason: 'ImagePullBackOff', lastSeen: '2025-01-01T00:03:00.000Z' }),
       ],
       podIssues: [
-        makePodIssue({ cluster: 'cluster-a', name: 'api-7b9c8d4f5f-abc12', restarts: 5 }),
-        makePodIssue({ cluster: 'cluster-b', name: 'api-7b9c8d4f5f-def34', restarts: 5 }),
+        makePodIssue({ cluster: 'cluster-a', name: 'api-7b9c8d4f5f-x2k4m', restarts: 5 }),
+        makePodIssue({ cluster: 'cluster-b', name: 'api-7b9c8d4f5f-n5p6q', restarts: 5 }),
       ],
     })
 
