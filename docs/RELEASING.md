@@ -83,6 +83,8 @@ The script fails naming the file on a fragment that is empty, has no recognized 
 
 The fragment-presence gate (`scripts/check-changelog-fragment.mjs`, wired into the pre-merge build gate per issue #25772) fails a PR that touches `web/src/`, `pkg/`, `cmd/`, `docs/components/`, or `docs/integrations/` without a fragment, with two exemption classes: the auto-qa tuner's own config file, and Vitest snapshot baselines (`*.snap` under `web/src/`) — a `.snap` refresh is a test-baseline regen that rides dependency bumps (the #25847 lucide-react shape), not a user-facing change, so a PR whose only user-facing touches are `.snap` files needs no fragment. A PR that touches a `.snap` file alongside other user-facing paths still needs its fragment; the exemption clears only the snapshot remainder.
 
+The fold-honesty gate (`scripts/check-changelog-fold-honesty.mjs`, wired into the pre-merge build gate per issue #26586) covers the consumption side the fragment-presence gate cannot see: a PR whose diff deletes `changelog.d/` fragments (the shape every fold or promotion takes) must carry each deleted fragment's bullets in its own `CHANGELOG.md`, or the deletion is a dropped record. The gate reads the base-to-head diff, parses each deleted fragment with the assembler's own `parseFragment`, and accepts a bullet that already exists on the base (the assembler's duplicate-skip contract). Scheduled fold PRs pass by construction; only a hand-authored or agent-authored promotion that skips the assembler can fail it — exactly the class that produced #26585's silently one-bullet-short v0.4.4 section. Its contract is pinned by `scripts/__tests__/check-changelog-fold-honesty.test.mjs`.
+
 ### Binary Distributions
 
 GoReleaser creates binaries for:
