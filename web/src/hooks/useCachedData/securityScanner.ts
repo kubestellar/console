@@ -76,8 +76,8 @@ export async function fetchSecurityIssuesViaKubectl(cluster?: string, namespace?
 
         // Check for security misconfigurations
         for (const container of spec.containers || []) {
-          const sc = container.securityContext || {}
-          const podSc = spec.securityContext || {}
+          const sc: RawPodSecCtx = container.securityContext || {}
+          const podSc: RawPodSecCtx = spec.securityContext || {}
 
           // Privileged container
           if (sc.privileged === true) {
@@ -92,8 +92,8 @@ export async function fetchSecurityIssuesViaKubectl(cluster?: string, namespace?
             }
           }
 
-          // Missing security context
-          if (!sc.runAsNonRoot && !sc.readOnlyRootFilesystem && !sc.allowPrivilegeEscalation && !sc.capabilities) {
+          // Missing security context: nothing set on the container or inherited from the pod
+          if (Object.keys(sc).length === 0 && Object.keys(podSc).length === 0) {
             issues.push({ name: podName, namespace: podNs, cluster: name, issue: 'Missing security context', severity: 'low', details: 'No security context defined' })
           }
 

@@ -204,6 +204,31 @@ describe('fetchSecurityIssuesViaKubectl', () => {
     }))
   })
 
+  it.each([
+    ['the pod sets one', { runAsNonRoot: true }, undefined],
+    ['the container turns privilege escalation off', undefined, { allowPrivilegeEscalation: false }],
+    ['the container sets a user', {}, { runAsUser: 1000 }],
+  ])('does not report a missing security context when %s', async (_case, podContext, containerContext) => {
+    mockExec.mockResolvedValue({
+      exitCode: 0,
+      output: podJson([{
+        metadata: { name: 'pod-sc' },
+        spec: { securityContext: podContext, containers: [{ securityContext: containerContext }] },
+      }]),
+    })
+    expect(await fetchSecurityIssuesViaKubectl()).toEqual([])
+  })
+
+  it('reports a missing security context when the pod-level one is empty', async () => {
+    mockExec.mockResolvedValue({
+      exitCode: 0,
+      output: podJson([{ metadata: { name: 'pod-empty' }, spec: { securityContext: {}, containers: [{}] } }]),
+    })
+    expect(await fetchSecurityIssuesViaKubectl()).toEqual([
+      expect.objectContaining({ name: 'pod-empty', issue: 'Missing security context' }),
+    ])
+  })
+
   it('detects capabilities not dropped when add capabilities are present', async () => {
     mockExec.mockResolvedValue({
       exitCode: 0,
