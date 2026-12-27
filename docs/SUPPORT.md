@@ -9,7 +9,7 @@ KubeStellar Console publishes three release channels:
 | Channel | Frequency | Format | Stability |
 |---------|-----------|--------|-----------|
 | **Nightly** | Daily (5 AM UTC) | `v0.x.y-nightly.YYYYMMDD` | Pre-release; may contain breaking changes |
-| **Weekly** | Sundays (08:00 UTC) | Tag `vX.Y.Z`, release name `vX.Y.Z-weekly` | Stable release that updates the `:latest` image |
+| **Weekly** | Sundays (12:00 UTC) | Tag `vX.Y.Z`, release name `vX.Y.Z-weekly` | Stable release that updates the `:latest` image |
 | **Production** | Manual | `vX.Y.Z` (semver) | Fully tested; recommended for production use |
 
 Weekly and manual production releases share the stable version sequence. Both

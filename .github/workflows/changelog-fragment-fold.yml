@@ -4,8 +4,9 @@ name: Changelog Fragment Fold
 # section (the accumulating half of the fold discipline docs/RELEASING.md
 # "Changelog" documents). Until this workflow existed, every fold was a
 # manually-opened PR (11 fold motions in the 7 days to Dec 13), each
-# racing the Sunday 08:00 UTC weekly tag; the v0.4.2 tag lost that race
-# by 4m38s (#25805). The assembler is deterministic and idempotent; the
+# racing the weekly tag (08:00 UTC until #26596 moved it to 12:00); the
+# v0.4.2 tag lost that race by 4m38s (#25805). The assembler is
+# deterministic and idempotent; the
 # promotion to a version heading stays a deliberate pre-tag act.
 #
 # Contract (pinned by scripts/__tests__/assemble-changelog.test.mjs):
@@ -16,8 +17,10 @@ name: Changelog Fragment Fold
 #     section headers - the #25771 guard) fails the run naming the file;
 #   - zero fragments = no-op exit 0, nothing committed.
 #
-# The cron is offset from the 08:0x patrol/release cluster so the fold
-# lands well before any tag window and never contends the same minute.
+# The cron is offset from the 08:0x patrol cluster so the fold
+# lands well before any tag window and never contends the same minute
+# (the Sunday weekly tag moved to 12:00 UTC, issue #26596: the fold PR
+# now has ~5 hours instead of 77 minutes to clear build-gate and merge).
 #
 # Publishing path (#25882): main requires the build-gate check on every
 # direct push, so the fold can never publish by pushing main - the first
@@ -29,7 +32,7 @@ name: Changelog Fragment Fold
 
 on:
   schedule:
-    - cron: '43 6 * * *' # Daily 06:43 UTC (offset from patrol 08:13, release 05:00/08:00)
+    - cron: '43 6 * * *' # Daily 06:43 UTC (offset from patrol 08:13, release 05:00/12:00-Sunday)
   workflow_dispatch:
     inputs:
       dry_run:

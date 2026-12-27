@@ -16,7 +16,7 @@ This document describes the automated release process for the KubeStellar Consol
 
 ### Weekly Releases
 
-- **Schedule**: Sundays at 08:00 UTC, when there are changes since the last stable release
+- **Schedule**: Sundays at 12:00 UTC, when there are changes since the last stable release
 - **Git tag**: The next stable patch version in `vX.Y.Z` format
 - **GitHub release**: Named `vX.Y.Z-weekly` and published with `prerelease: false`
 - **Artifacts**:
