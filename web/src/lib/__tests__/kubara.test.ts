@@ -37,8 +37,6 @@ describe('parseResourceRequests', () => {
   })
 
   it('parses whole-core CPU (2 → 2000m)', () => {
-    // Note: the regex alternation `\d+m?|\d+\.?\d*` matches whole numbers
-    // correctly via the first alternative before fractional parsing kicks in.
     const yaml = 'resources:\n  requests:\n    cpu: 2\n    memory: 256Mi\n'
     const result = parseResourceRequests(yaml)
     expect(result?.cpuMillicores).toBe(2000)
@@ -74,6 +72,18 @@ describe('parseResourceRequests', () => {
     const result = parseResourceRequests(yaml)
     expect(result?.cpuMillicores).toBe(0)
     expect(result?.memoryMiB).toBe(512)
+  })
+
+  it.each([
+    ['fractional CPU', 'resources:\n  requests:\n    cpu: 0.5\n    memory: 1.5Gi\n', 500, 1536],
+    ['quoted values', 'resources:\n  requests:\n    cpu: "1.5"\n    memory: "256Mi"\n', 1500, 256],
+    ['limits before requests', 'resources:\n  limits:\n    cpu: 2\n    memory: 4Gi\n  requests:\n    cpu: 250m\n    memory: 1Gi\n', 250, 1024],
+    ['limits after requests', 'resources:\n  requests:\n    cpu: 250m\n  limits:\n    memory: 4Gi\n', 250, 0],
+    ['comments and other resources', 'resources:\n  # small\n  requests:\n    ephemeral-storage: 1Gi\n    cpu: 100m # enough\n    memory: 64Mi\n', 100, 64],
+    ['an empty block first', 'resources: {}\nserver:\n  resources:\n    requests:\n      cpu: 300m\n', 300, 0],
+    ['Windows line endings', 'resources:\r\n  requests:\r\n    cpu: 100m\r\n    memory: 128Mi\r\n', 100, 128],
+  ])('parses %s', (_case, yaml, cpuMillicores, memoryMiB) => {
+    expect(parseResourceRequests(yaml)).toEqual({ cpuMillicores, memoryMiB })
   })
 })
 
