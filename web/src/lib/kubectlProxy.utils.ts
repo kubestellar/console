@@ -18,21 +18,26 @@ export function appendUniqueProblem(problems: string[], problem: string | undefi
   problems.push(problem)
 }
 
+/** 'Init:OOMKilled' and 'OOMKilled' are the same reason, in an init container or not. */
+function hasReason(problem: string, reason: string): boolean {
+  return problem === reason || problem === `Init:${reason}`
+}
+
 export function normalizePodProblems(problems: string[]): string[] {
-  if (!problems.includes('OOMKilled')) {
+  if (!problems.some(problem => hasReason(problem, 'OOMKilled'))) {
     return problems
   }
 
   return problems.filter(problem => (
-    problem === 'OOMKilled' ||
-    problem === 'CrashLoopBackOff' ||
+    hasReason(problem, 'OOMKilled') ||
+    hasReason(problem, 'CrashLoopBackOff') ||
     problem.startsWith('High restarts')
   ))
 }
 
 export function getPrimaryPodProblem(problems: string[], fallback: string): string {
   for (const reason of POD_PRIMARY_REASON_PRIORITY) {
-    if (problems.includes(reason)) {
+    if (problems.some(problem => hasReason(problem, reason))) {
       return reason
     }
   }
