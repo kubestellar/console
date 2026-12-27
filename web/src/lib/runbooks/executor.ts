@@ -7,14 +7,16 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
 /**
  * Resolve template variables in a string.
  * Replaces {{cluster}}, {{namespace}}, {{resource}}, {{alertMessage}} etc.
+ * Values go in through functions, because `$&`, `$'` and `$$` have a special
+ * meaning in a plain replacement string.
  */
 function resolveTemplate(template: string, context: RunbookContext): string {
   return template
-    .replace(/\{\{cluster\}\}/g, context.cluster || 'unknown')
-    .replace(/\{\{namespace\}\}/g, context.namespace || 'default')
-    .replace(/\{\{resource\}\}/g, context.resource || 'unknown')
-    .replace(/\{\{resourceKind\}\}/g, context.resourceKind || 'unknown')
-    .replace(/\{\{alertMessage\}\}/g, context.alertMessage || '')
+    .replace(/\{\{cluster\}\}/g, () => context.cluster || 'unknown')
+    .replace(/\{\{namespace\}\}/g, () => context.namespace || 'default')
+    .replace(/\{\{resource\}\}/g, () => context.resource || 'unknown')
+    .replace(/\{\{resourceKind\}\}/g, () => context.resourceKind || 'unknown')
+    .replace(/\{\{alertMessage\}\}/g, () => context.alertMessage || '')
 }
 
 /**
@@ -170,7 +172,7 @@ export async function executeRunbook(
     : ''
 
   const enrichedPrompt = resolveTemplate(runbook.analysisPrompt, context)
-    .replace('{{evidence}}', (evidenceText || 'No evidence could be gathered.') + failureText)
+    .replace('{{evidence}}', () => (evidenceText || 'No evidence could be gathered.') + failureText)
 
   return {
     runbookId: runbook.id,
