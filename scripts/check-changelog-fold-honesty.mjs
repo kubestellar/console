@@ -3,11 +3,11 @@
  * check-changelog-fold-honesty.mjs
  *
  * Promotion-honesty arm of the changelog discipline (issue #26586):
- * a PR whose diff DELETES changelog.d/ fragment files (the consumption
- * shape every fold or promotion takes) must carry each deleted
- * fragment's bullets in its own CHANGELOG.md, or the deletion is a
- * dropped record - a release whose curated changelog silently does
- * not record the code being tagged.
+ * a PR whose diff removes changelog.d/ fragment files from the tree -
+ * deleted OR moved out, the consumption shape every fold or promotion
+ * takes - must carry each consumed fragment's bullets in its own
+ * CHANGELOG.md, or the removal is a dropped record - a release whose
+ * curated changelog silently does not record the code being tagged.
  *
  * Why this gate: the three existing changelog gates all read tree
  * state or diff-path prefixes, none reads the diff's deleted-fragment
@@ -26,11 +26,21 @@
  * repaired in the PR's follow-up commit).
  *
  * The contract:
- *   - Deleted files matching changelog.d/<category>-<slug>.md are the
- *     consumed-fragment set. Files whose name does not parse (no
- *     recognized prefix, e.g. changelog.d/README.md) are not
- *     fragments and are ignored.
- *   - Each deleted fragment's body is read from the BASE tree (where
+ *   - The consumed-fragment set is the names matching
+ *     changelog.d/<category>-<slug>.md that exist in the BASE tree's
+ *     changelog.d/ and not in the HEAD's, minus rename pairs whose
+ *     destination is still inside changelog.d/ (a rename within the
+ *     directory is not a consumption). git's rename detection (on by
+ *     default) reports a fragment moved out of changelog.d/ as
+ *     R100 <old> <new> over the whole tree, which a D-status filter
+ *     never selects - a full bypass for exactly the hand- or
+ *     agent-authored promotion likely to archive-instead-of-delete;
+ *     the derivation in runGate combines rename-proof tree listings
+ *     with a changelog.d/-scoped diff (whose renames can only pair
+ *     within the directory) to close it. Files whose name does not
+ *     parse (no recognized prefix, e.g. changelog.d/README.md) are
+ *     not fragments and are ignored.
+ *   - Each consumed fragment's body is read from the BASE tree (where
  *     it last existed) and parsed with the assembler's own
  *     parseFragment, so the gate and the folder agree on what a
  *     bullet is.
@@ -39,10 +49,12 @@
  *     continuation lines fold into one multi-line bullet, and the
  *     assembler writes it verbatim, so the whole bullet text must be
  *     present (the duplicate-skip path in foldFragments compares the
- *     same way). A fragment whose bullet text already exists verbatim
- *     on the base counts as folded - the assembler's idempotence
- *     contract, so a re-fold or a rebase that re-deletes a fragment
- *     whose bullet landed earlier cannot fail.
+ *     same way). A bullet that already exists verbatim in the base
+ *     tree's [Unreleased] section counts as folded - the assembler's
+ *     duplicate-skip contract scoped the same way foldFragments
+ *     scopes it (it compares only against [Unreleased], so a bullet
+ *     found only in an old release section is NOT exempt: the
+ *     assembler would fold it again).
  *   - Fail-closed polarity (the class every ratchet in this repo
  *     carries): a dead query (missing base sha, unreadable base
  *     fragment, unparseable fragment) exits 2, never a green
@@ -53,14 +65,14 @@
  * uses):
  *   node scripts/check-changelog-fold-honesty.mjs <base-sha> <head-sha>
  *
- * Exit codes: 0 every deleted fragment's bullets are folded, 1 at
+ * Exit codes: 0 every consumed fragment's bullets are folded, 1 at
  * least one dropped record (named per file), 2 usage error or dead
  * query.
  */
 
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { PREFIX_TO_SECTION, parseFragment } from './assemble-changelog.mjs'
+import { PREFIX_TO_SECTION, extractUnreleased, parseFragment } from './assemble-changelog.mjs'
 
 // Git runs in the CURRENT working directory, never a path derived
 // from this script's location: CI runs the gate from the checkout
@@ -96,6 +108,28 @@ function git(args, what) {
   }
 }
 
+// Read <sha>:<path>, returning null when the path does not exist in
+// that tree ("does not exist in" / "exists on disk, but not in" git
+// errors). Unlike git(), this never fails the gate: absence of an
+// optional file is a verdict input, not a dead query, so the callers
+// below own the decision (no CHANGELOG.md at base = every bullet must
+// come from this PR; no CHANGELOG.md at head with fragments consumed =
+// the promotion failed to record them).
+function gitShowOrNull(sha, path) {
+  try {
+    return execFileSync('git', ['show', `${sha}:${path}`], {
+      cwd: GIT_CWD,
+      encoding: 'utf8',
+    })
+  } catch (err) {
+    const msg = String(err.stderr || err.message)
+    if (/does not exist in|exists on disk, but not in/.test(msg)) return null
+    // Any other read failure (unreadable sha, torn object) IS a dead
+    // query: fail closed, never a green conclusion.
+    fail(`reading ${path} at ${sha.slice(0, 12)} failed (${msg.split('\n')[0]}); the gate cannot read the diff it checks`, 2)
+  }
+}
+
 function readBaseFile(baseSha, path, what) {
   return git(['show', `${baseSha}:${path}`], what)
 }
@@ -114,74 +148,103 @@ function runGate(argv = process.argv.slice(2)) {
   git(['cat-file', '-e', `${baseSha}^{commit}`], `base sha ${baseSha} is not present in this clone (shallow checkout?)`)
   git(['cat-file', '-e', `${headSha}^{commit}`], `head sha ${headSha} is not present in this clone`)
 
-  // The deleted-file list: names that exist at base and not at head.
-  // A dead diff query (either sha unparsable) already exited 2 above.
-  const diffOut = git(
-    ['diff', '--name-status', baseSha, headSha, '--'],
-    `git diff ${baseSha}..${headSha}`,
-  )
-  const deleted = []
-  for (const line of diffOut.split('\n')) {
-    if (!line.startsWith('D')) continue
-    const path = line.split('\t').pop()
-    if (isFragmentPath(path)) deleted.push(path)
+  // The consumed-fragment list: names present in the base tree's
+  // changelog.d/ and absent from the head's. Raw diff status is not
+  // usable alone: git's rename detection (on by default) reports a
+  // fragment moved out of changelog.d/ as R100 <old> <new>, which a
+  // D-status filter over the whole tree never selects - a full bypass
+  // for exactly the hand- or agent-authored promotion likely to
+  // archive-instead-of-delete. The two-query derivation below closes
+  // it while still not flagging a rename WITHIN changelog.d/:
+  //   - tree listings (rename-proof) give the names that left the
+  //     directory: base listing minus head listing;
+  //   - the DIFF scoped to changelog.d/ only (`-- changelog.d/`)
+  //     cannot pair a rename whose destination is outside the
+  //     pathspec, so a move OUT appears as plain D there, while a
+  //     rename WITHIN the directory appears as R100 with both ends
+  //     inside - those R lines' OLD paths did not really leave the
+  //     directory and are excluded from the consumed set.
+  const listTreeFragments = (sha) => {
+    const out = git(
+      ['ls-tree', '-r', '--name-only', sha, '--', 'changelog.d/'],
+      `listing changelog.d/ at ${sha}`,
+    )
+    return new Set(out.split('\n').filter((p) => p.length > 0 && isFragmentPath(p)))
   }
+  const baseNames = listTreeFragments(baseSha)
+  const headNames = listTreeFragments(headSha)
+
+  const diffOut = git(
+    ['diff', '--name-status', '-M', baseSha, headSha, '--', 'changelog.d/'],
+    `git diff ${baseSha}..${headSha} -- changelog.d/`,
+  )
+  const renamedWithinDir = new Set()
+  for (const line of diffOut.split('\n')) {
+    if (!/^R\d+\t/.test(line)) continue
+    const [, oldPath, newPath] = line.split('\t')
+    if (oldPath.startsWith('changelog.d/') && newPath.startsWith('changelog.d/')) {
+      renamedWithinDir.add(oldPath)
+    }
+  }
+
+  const deleted = [...baseNames]
+    .filter((p) => !headNames.has(p) && !renamedWithinDir.has(p))
+    .sort()
 
   if (deleted.length === 0) {
     process.stdout.write(
-      `changelog fold honesty: no deleted changelog.d/ fragments in ${baseSha.slice(0, 8)}..${headSha.slice(0, 8)}; nothing to check\n`,
+      `changelog fold honesty: no consumed changelog.d/ fragments in ${baseSha.slice(0, 8)}..${headSha.slice(0, 8)} (none deleted or moved out); nothing to check\n`,
     )
     return 0
   }
 
   // The head's CHANGELOG.md, read from the head TREE (not the working
-  // tree): the gate must see exactly what the PR would merge.
-  let headChangelog
-  try {
-    headChangelog = git(['show', `${headSha}:CHANGELOG.md`], `reading CHANGELOG.md at head ${headSha}`)
-  } catch {
-    fail(`head ${headSha} has no CHANGELOG.md; a promotion that deletes fragments must edit it`, 2)
-  }
+  // tree): the gate must see exactly what the PR would merge. A head
+  // with no CHANGELOG.md that consumed fragments failed to record
+  // them - that IS the finding, named per file, not a dead query.
+  const headChangelog = gitShowOrNull(headSha, 'CHANGELOG.md') ?? ''
 
-  // The base's CHANGELOG.md, for the already-folded exemption.
-  let baseChangelog = ''
-  try {
-    baseChangelog = git(['show', `${baseSha}:CHANGELOG.md`], `reading CHANGELOG.md at base ${baseSha}`)
-  } catch {
-    // No CHANGELOG.md at base: every bullet must come from this PR.
-  }
+  // The base's [Unreleased] body, for the already-folded exemption.
+  // Scoped to [Unreleased] because that is the assembler's own
+  // duplicate-skip scope (foldFragments compares against the
+  // [Unreleased] body only): a bullet found only in an old release
+  // section is NOT already folded - the assembler would fold it again
+  // - so it must land in this PR's changelog like any other.
+  const baseChangelogText = gitShowOrNull(baseSha, 'CHANGELOG.md')
+  const baseUnreleased = baseChangelogText === null ? '' : (extractUnreleased(baseChangelogText) ?? '')
 
   let dropped = 0
   for (const path of deleted) {
     const name = path.slice('changelog.d/'.length)
-    const body = readBaseFile(baseSha, path, `reading deleted fragment ${path} at base`)
+    const body = readBaseFile(baseSha, path, `reading consumed fragment ${path} at base`)
     let parsed
     try {
       parsed = parseFragment(name, body)
     } catch (err) {
-      fail(`${path}: deleted fragment does not parse (${err.message}); the gate cannot verify its record was folded`, 2)
+      fail(`${path}: consumed fragment does not parse (${err.message}); the gate cannot verify its record was folded`, 2)
     }
     for (const bullet of parsed.bullets) {
       const foldedHere = headChangelog.includes(bullet)
-      const foldedEarlier = baseChangelog.includes(bullet)
+      const foldedEarlier = baseUnreleased.includes(bullet)
       if (!foldedHere && !foldedEarlier) {
         dropped++
         process.stderr.write(
-          `::error file=${path}::this deleted fragment's bullet is absent from CHANGELOG.md (issue #26586: a fold or promotion must carry every consumed fragment's record; run node scripts/assemble-changelog.mjs on the base and commit the fold, or add the bullet to the promoted section)\n`,
+          `::error file=${path}::this consumed fragment's bullet is absent from CHANGELOG.md (issue #26586: a fold or promotion must carry every consumed fragment's record; run node scripts/assemble-changelog.mjs on the base and commit the fold, or add the bullet to the promoted section)\n`,
         )
       }
     }
   }
 
   process.stdout.write(
-    `changelog fold honesty: ${deleted.length} deleted fragment(s) checked, ${dropped} dropped record(s)\n`,
+    `changelog fold honesty: ${deleted.length} consumed fragment(s) checked, ${dropped} dropped record(s)\n`,
   )
   if (dropped > 0) {
     process.stderr.write(
-      `\nThe fragments above were deleted by this PR without their bullets landing in CHANGELOG.md.\n` +
-        `This is the delete-without-fold class (issue #26586): the release's curated record\n` +
-        `silently loses the work the fragment recorded. Fold with node scripts/assemble-changelog.mjs\n` +
-        `on the PR base and commit the result, or add each missing bullet to the promoted section.\n`,
+      `\nThe fragments above left changelog.d/ in this PR (deleted or moved out) without their\n` +
+        `bullets landing in CHANGELOG.md. This is the delete-without-fold class (issue #26586): the\n` +
+        `release's curated record silently loses the work the fragment recorded. Fold with node\n` +
+        `scripts/assemble-changelog.mjs on the PR base and commit the result, or add each missing\n` +
+        `bullet to the promoted section.\n`,
     )
     return 1
   }
