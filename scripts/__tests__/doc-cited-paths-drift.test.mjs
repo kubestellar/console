@@ -100,9 +100,10 @@ const ALLOWED_ABSENT_TARGETS = new Set([])
  * are files that cite absent paths BY DESIGN, not drift:
  *
  *  - closed archives and historical records (CHANGELOG.md,
- *    ROADMAP.md, docs/plans/, docs/ci/, docs/qa/, docs/runbooks/
- *    artifact conventions, .claude/ session notes) cite the tree
- *    as it stood when they were written; rewriting history is not
+ *    ROADMAP.md, changelog.d/ fragments on their way into it,
+ *    docs/plans/, docs/ci/, docs/qa/, docs/runbooks/ artifact
+ *    conventions, .claude/ session notes) cite the tree as it
+ *    stood when they were written; rewriting history is not
  *    a fix;
  *  - templates (.github/CARD_DEVELOPMENT_GUIDE.md) cite
  *    your_card/* placeholder paths a contributor creates;
@@ -127,6 +128,12 @@ const SPAN_EXEMPT_PREFIXES = [
   '.claude/',
   '.github/agents/',
   '.github/aw/',
+  // Changelog fragments are the same historical record as the
+  // CHANGELOG.md they fold into: a fragment describing a path
+  // repair cites the pre-move path by name (this PR's own
+  // fixed-doc-code-span-citations.md cites update_checker.go and
+  // mcp_resources.go), and that cite is the finding, not drift.
+  'changelog.d/',
 ]
 const SPAN_EXEMPT_FILES = new Set([
   'CHANGELOG.md',
@@ -452,4 +459,7 @@ test('the span-exempt file list names real tracked files and exempts nothing liv
   assert.equal(isSpanExemptCitingFile('README.md'), false)
   assert.equal(isSpanExemptCitingFile('CHANGELOG.md'), true)
   assert.equal(isSpanExemptCitingFile('.github/CARD_DEVELOPMENT_GUIDE.md'), true)
+  // A changelog fragment citing the pre-move path it repairs is
+  // the finding, not drift: fragments fold into CHANGELOG.md.
+  assert.equal(isSpanExemptCitingFile('changelog.d/fixed-doc-code-span-citations.md'), true)
 })
