@@ -60,7 +60,7 @@ The solve narrative's phase 3b emits a `mission_trigger` SSE event whose prompt 
 
 ## Six threat categories
 
-Adapted from [fullsend-ai/fullsend](https://github.com/fullsend-ai/fullsend)'s problem-space docs (`docs/problems/security-threat-model.md`). Ranked by novelty × impact in the console's specific context — not a generic severity ranking.
+Adapted from [fullsend-ai/fullsend](https://github.com/fullsend-ai/fullsend)'s problem-space docs, their security threat model. Ranked by novelty × impact in the console's specific context — not a generic severity ranking.
 
 ### 1. External prompt injection
 

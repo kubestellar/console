@@ -24,9 +24,9 @@ Dashed lines are optional: AI provider calls only happen when a key is configure
 
 | Component | Binds | Identity | Source |
 |---|---|---|---|
-| Go backend | `:8080` (or ingress) | Pod ServiceAccount **for bootstrap, GPU reservation, and self-upgrade only** | `pkg/api/server.go`, `pkg/api/handlers/self_upgrade.go` |
-| kc-agent | `127.0.0.1:8585` (loopback only, by default) | The **user's kubeconfig** (`~/.kube/config`) | `pkg/agent/server.go:578` (`addr := fmt.Sprintf("127.0.0.1:%d", s.config.Port)`), `cmd/kc-agent/main.go:25` (`flag.Int("port", 8585, …)`) |
-| Browser | n/a | GitHub OAuth (optional) | `pkg/api/handlers/auth.go` |
+| Go backend | `:8080` (or ingress) | Pod ServiceAccount **for bootstrap, GPU reservation, and self-upgrade only** | `pkg/api/server.go`, `pkg/api/handlers/ops/self_upgrade.go` |
+| kc-agent | `127.0.0.1:8585` (loopback only, by default) | The **user's kubeconfig** (`~/.kube/config`) | `pkg/agent/server.go:420` (`addr := fmt.Sprintf("127.0.0.1:%d", s.config.Port)`), `cmd/kc-agent/main.go:23` (`flag.Int("port", 8585, …)`) |
+| Browser | n/a | GitHub OAuth (optional) | `pkg/api/handlers/auth/handler.go` |
 
 The kc-agent listen address is hardcoded to the loopback interface (`127.0.0.1`) — it is not reachable from other machines on the LAN without a user-configured port forward. This is intentional.
 
@@ -36,7 +36,7 @@ The Go backend's pod ServiceAccount is **only** used for:
 
 1. Serving the frontend and storing console-local state (settings, token history, metrics cache). None of this touches a managed cluster.
 2. **GPU reservation**: creating a namespace and a `ResourceQuota` on it. Users typically do not have namespace-create RBAC; the console is the authorized policy layer here.
-3. **Self-upgrade**: the console patches its own `Deployment` to roll out a new image (`pkg/api/handlers/self_upgrade.go`).
+3. **Self-upgrade**: the console patches its own `Deployment` to roll out a new image (`pkg/api/handlers/ops/self_upgrade.go`).
 
 **Every other user-initiated Kubernetes action goes through kc-agent** on the user's own machine, using the user's own kubeconfig. Per-cluster RBAC is therefore enforced by the target cluster's apiserver against the user's real identity, not against the console's pod SA.
 
@@ -89,7 +89,7 @@ If you deploy the console inside a cluster with `deploy.sh`, outbound traffic fr
 - GitHub API calls for OAuth exchange. These can be disabled by leaving `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` unset.
 - Nothing else in the core install. No telemetry, no AI calls. AI calls originate from the user's **local** kc-agent, not from the pod.
 
-Note on update checks: the GitHub update polling lives in `pkg/agent/update_checker.go` and runs inside the **local kc-agent** binary on the user's machine, not inside the in-cluster backend pod. An in-cluster backend deployment does not poll GitHub from the server pod for update checks.
+Note on update checks: the GitHub update polling lives in `pkg/agent/updater` (the update checker and its polling loop, `checker.go`/`poller.go`) and runs inside the **local kc-agent** binary on the user's machine, not inside the in-cluster backend pod. An in-cluster backend deployment does not poll GitHub from the server pod for update checks.
 
 ---
 
@@ -118,7 +118,7 @@ Core requirements:
 - The cluster's own API server must still be reachable from kc-agent (that's the entire point of the tool).
 - GitHub OAuth must be disabled (leave `GITHUB_CLIENT_ID` unset). The console will use the local dev-user identity, or you can front the console with any other authentication your cluster supports.
 - AI is disabled as in Posture B, **or** routed to an in-cluster LLM (see [§3. Local / self-hosted LLMs](#3-local--self-hosted-llms)).
-- GitHub update checks can be disabled by not setting `GITHUB_REPO` (see `pkg/agent/update_checker.go:46`) and by running a version that does not poll for updates.
+- GitHub update checks can be disabled by not setting `GITHUB_REPO` (see `pkg/agent/updater/helpers.go`, the `githubRepo()` default) and by running a version that does not poll for updates.
 
 Card proxies that call third-party APIs (ArgoCD, Prometheus, etc.) are only used by the specific cards that consume them. If you do not add those cards to your dashboard, no outbound calls are made.
 

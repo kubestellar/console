@@ -29,6 +29,23 @@
  * anchor, or mailto). Targets are resolved against the citing
  * file's directory, matching GitHub's own rendered-link resolution.
  *
+ * The same walk also covers backtick code spans (the follow-up
+ * #26569 recorded: "the backtick-prose cites (SECURITY-MODEL,
+ * README) need the same walk extended to fenced path tokens").
+ * The code-span population is deliberately narrower than the link
+ * population, because prose quotes many path-shaped strings that
+ * are not navigation instructions. A code span counts only when,
+ * after stripping a trailing :line or :line-line anchor, it is a
+ * repository-rooted path to a file with a tracked file extension
+ * (its first segment is a tracked top-level entry) and it carries
+ * none of the placeholder markers (spaces, globs, braces, angle
+ * brackets, ~ or protocol prefixes). Fenced code blocks are
+ * stripped first: a path inside an example is sample code, not an
+ * instruction to open the file. Each candidate resolves against
+ * the citing file's directory, the repository root, and the
+ * nearest tracked ancestor directory of the citing file (a doc
+ * under web/ may cite paths relative to the web/ workspace).
+ *
  * The allowlist below carries the two known deliberate-exception
  * classes #26569 recorded, each with its reason: the vendored
  * third-party skill packs under .agents/skills/ (their READMEs link
@@ -76,6 +93,58 @@ const ALLOWED_ABSENT_PREFIXES = [
   'pkg/kb/data/fixes/',
 ]
 const ALLOWED_ABSENT_TARGETS = new Set([])
+
+/**
+ * Citing files whose backtick code spans are exempt from the span
+ * walk, each for a population the link walk does not have. These
+ * are files that cite absent paths BY DESIGN, not drift:
+ *
+ *  - closed archives and historical records (CHANGELOG.md,
+ *    ROADMAP.md, changelog.d/ fragments on their way into it,
+ *    docs/plans/, docs/ci/, docs/qa/, docs/runbooks/ artifact
+ *    conventions, .claude/ session notes) cite the tree as it
+ *    stood when they were written; rewriting history is not
+ *    a fix;
+ *  - templates (.github/CARD_DEVELOPMENT_GUIDE.md) cite
+ *    your_card/* placeholder paths a contributor creates;
+ *  - run-output locations (scripts/BUG-DISCOVERY-README.md,
+ *    .github/agents/*.md) name files a script writes at run time;
+ *  - vendored material (.github/aw/) mirrors GitHub's own docs;
+ *  - design proposals (docs/ai/RETAINEDKNOWLEDGE.md) name NEW
+ *    files the document itself says do not exist yet;
+ *  - negative claims (docs/components/ResourceCapacity.md,
+ *    UpgradeStatus.md) state a spec does not exist.
+ *
+ * The list must shrink, never grow: an entry leaves when the doc
+ * is fixed, the output convention changes, or the claim resolves.
+ */
+const SPAN_EXEMPT_PREFIXES = [
+  '.agents/skills/',
+  'pkg/kb/data/fixes/',
+  'docs/plans/',
+  'docs/qa/',
+  'docs/runbooks/',
+  'docs/ci/',
+  '.claude/',
+  '.github/agents/',
+  '.github/aw/',
+  // Changelog fragments are the same historical record as the
+  // CHANGELOG.md they fold into: a fragment describing a path
+  // repair cites the pre-move path by name (this PR's own
+  // fixed-doc-code-span-citations.md cites update_checker.go and
+  // mcp_resources.go), and that cite is the finding, not drift.
+  'changelog.d/',
+]
+const SPAN_EXEMPT_FILES = new Set([
+  'CHANGELOG.md',
+  'ROADMAP.md',
+  '.github/CARD_DEVELOPMENT_GUIDE.md',
+  'scripts/BUG-DISCOVERY-README.md',
+  'docs/flux-status-progress.md',
+  'docs/ai/RETAINEDKNOWLEDGE.md',
+  'docs/components/ResourceCapacity.md',
+  'docs/components/UpgradeStatus.md',
+])
 
 /** Lists every tracked file (git ls-files), one path per line. */
 function listTrackedFiles() {
@@ -157,6 +226,115 @@ function collectDeadTargets() {
   return dead.sort()
 }
 
+/**
+ * Strips fenced code blocks (``` and ~~~) from a Markdown document.
+ * A path inside an example block is sample code, not a navigation
+ * instruction, so the code-span walk never resolves it.
+ */
+function stripFencedCodeBlocks(markdown) {
+  return markdown
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/~~~[\s\S]*?~~~/g, '')
+}
+
+/** Extracts backtick code spans from fence-stripped Markdown. */
+function extractCodeSpans(markdown) {
+  const spans = []
+  for (const m of stripFencedCodeBlocks(markdown).matchAll(/`([^`\n]+)`/g)) {
+    spans.push(m[1].trim())
+  }
+  return spans
+}
+
+/** The tracked top-level entries (files and directories) of the tree. */
+function trackedTopLevelSegments() {
+  return new Set(listTrackedFiles().map((f) => f.split('/')[0]))
+}
+
+/** Tracked ancestor directories of a citing file, longest first. */
+function trackedAncestorDirs(file, trackedDirs) {
+  const parts = file.split('/').slice(0, -1)
+  const dirs = []
+  for (let i = parts.length; i > 0; i--) {
+    const candidate = parts.slice(0, i).join('/')
+    if (trackedDirs.has(candidate)) dirs.push(candidate)
+  }
+  return dirs
+}
+
+/**
+ * True when a code span is a repo-rooted file path the walk should
+ * resolve: after stripping a trailing :line or :line-line anchor it
+ * ends in a known file extension, carries no placeholder markers,
+ * and its first segment (or the whole span, for ./-prefixed ones)
+ * names a tracked top-level entry. Narrower than the link rule on
+ * purpose: prose quotes many path-shaped strings that are not
+ * navigation instructions (commands, package names, URLs, user
+ * paths under ~).
+ */
+function isRepoRootedCodeSpanPath(span, topLevelSegments) {
+  if (span.includes(' ')) return false
+  if (span.includes('*')) return false
+  if (span.includes('{') || span.includes('}')) return false
+  if (span.includes('<') || span.includes('>')) return false
+  if (span.startsWith('~')) return false
+  if (span.startsWith('/')) return false
+  if (/^[a-z][a-z0-9+.-]*:/i.test(span)) return false // URLs, mailto
+  const clean = span.replace(/:\d+(-\d+)?$/, '')
+  if (!REPOSITORY_FILE_EXTENSIONS.test(clean)) return false
+  if (clean.startsWith('./')) return true
+  return topLevelSegments.has(clean.split('/')[0])
+}
+
+/**
+ * Resolves a code-span candidate the way a reader would: against
+ * the citing file's directory, the repository root, and the nearest
+ * tracked ancestor workspace of the citing file (a doc under web/
+ * citing src/... means web/src/...).
+ */
+function resolveCodeSpan(citingFile, span, trackedDirs) {
+  const clean = span.replace(/:\d+(-\d+)?$/, '').replace(/^\.\//, '')
+  if (existsSync(join(REPO_ROOT, clean))) return true
+  if (existsSync(join(REPO_ROOT, dirname(citingFile), clean))) return true
+  for (const ancestor of trackedAncestorDirs(citingFile, trackedDirs)) {
+    if (existsSync(join(REPO_ROOT, ancestor, clean))) return true
+  }
+  return false
+}
+
+/** True when the citing file is exempt from the code-span walk. */
+function isSpanExemptCitingFile(file) {
+  return (
+    SPAN_EXEMPT_PREFIXES.some((prefix) => file.startsWith(prefix)) ||
+    SPAN_EXEMPT_FILES.has(file)
+  )
+}
+
+/**
+ * Collects every dead code-span path cite as `${file} → ${span}`
+ * strings, the same walk the link rule runs over the same files.
+ */
+function collectDeadCodeSpans() {
+  const topLevelSegments = trackedTopLevelSegments()
+  const trackedDirs = new Set(
+    listTrackedFiles()
+      .map((f) => f.split('/').slice(0, -1).join('/'))
+      .filter(Boolean)
+  )
+  const dead = []
+  for (const file of listTrackedMarkdown()) {
+    if (isAllowlistedCitingFile(file)) continue
+    if (isSpanExemptCitingFile(file)) continue
+    const markdown = readFileSync(join(REPO_ROOT, file), 'utf8')
+    for (const span of extractCodeSpans(markdown)) {
+      if (!isRepoRootedCodeSpanPath(span, topLevelSegments)) continue
+      if (resolveCodeSpan(file, span, trackedDirs)) continue
+      dead.push(`${file} → ${span}`)
+    }
+  }
+  return [...new Set(dead)].sort()
+}
+
 test('walks at least the documents this gate was filed against', () => {
   // The guard must have a subject to guard: if the tracked Markdown
   // set is ever empty (a renamed tree, a moved scripts/ directory),
@@ -221,4 +399,67 @@ test('the allowlisted citing-file prefixes exempt the vendored and synced trees 
   assert.ok(files.some((f) => f.startsWith('pkg/kb/data/fixes/')), 'the synced fixes snapshot is tracked')
   assert.equal(isAllowlistedCitingFile('docs/security/SECURITY-MODEL.md'), false)
   assert.equal(isAllowlistedCitingFile('.agents/skills/cavecrew/README.md'), true)
+})
+
+test('every repo-rooted code-span path cite resolves to a file in the tree', () => {
+  // The #26569 follow-up: the backtick-prose cites need the same
+  // walk the link targets get. This is the arm that would have
+  // caught the SECURITY-MODEL update_checker/auth/self_upgrade
+  // cites, the README server_operations cite, and the mcp_resources
+  // cites the #18101 split left behind in the kagenti docs.
+  const dead = collectDeadCodeSpans()
+  assert.deepEqual(
+    dead,
+    [],
+    'Markdown documents citing repository paths in backticks that do not ' +
+      'exist (fix the citation, restore the path, or — only for a deliberate ' +
+      'exception class — add the citing file to SPAN_EXEMPT_FILES with a ' +
+      'reason): ' +
+      dead.join('; ')
+  )
+})
+
+test('the code-span walk sees a dead cite (red-first) and skips noise', () => {
+  const topLevelSegments = trackedTopLevelSegments()
+  // A moved Go file cited as a code span is the finding shape.
+  assert.equal(isRepoRootedCodeSpanPath('pkg/agent/update_checker.go', topLevelSegments), true)
+  const trackedDirs = new Set(
+    listTrackedFiles().map((f) => f.split('/').slice(0, -1).join('/')).filter(Boolean)
+  )
+  assert.equal(resolveCodeSpan('docs/security/SECURITY-MODEL.md', 'pkg/agent/update_checker.go', trackedDirs), false)
+  // The post-fix path resolves.
+  assert.equal(resolveCodeSpan('docs/security/SECURITY-MODEL.md', 'pkg/agent/updater/checker.go', trackedDirs), true)
+  // Line anchors are stripped before resolution.
+  assert.equal(
+    isRepoRootedCodeSpanPath('pkg/agent/server.go:578', topLevelSegments),
+    true
+  )
+  assert.equal(resolveCodeSpan('docs/security/SECURITY-MODEL.md', 'pkg/agent/server.go:420', trackedDirs), true)
+  // Noise classes stay out: commands, URLs, user paths, globs.
+  assert.equal(isRepoRootedCodeSpanPath('kubectl get pods', topLevelSegments), false)
+  assert.equal(isRepoRootedCodeSpanPath('https://example.com/x.go', topLevelSegments), false)
+  assert.equal(isRepoRootedCodeSpanPath('~/.kube/config', topLevelSegments), false)
+  assert.equal(isRepoRootedCodeSpanPath('web/src/components/*', topLevelSegments), false)
+  assert.equal(isRepoRootedCodeSpanPath('npm run build', topLevelSegments), false)
+  // Fenced code blocks are invisible to the span walk.
+  const doc = 'Prose cites `pkg/agent/update_checker.go` but\n```\n`pkg/moved/away.go`\n```\nends here'
+  const spans = extractCodeSpans(doc)
+  assert.deepEqual(spans, ['pkg/agent/update_checker.go'])
+})
+
+test('the span-exempt file list names real tracked files and exempts nothing live', () => {
+  // The exemption list must not silently widen: every entry names a
+  // tracked Markdown file, and a live instruction doc gets no
+  // exemption.
+  const files = listTrackedMarkdown()
+  for (const exempt of SPAN_EXEMPT_FILES) {
+    assert.ok(files.includes(exempt), `span-exempt file is not tracked: ${exempt}`)
+  }
+  assert.equal(isSpanExemptCitingFile('docs/security/SECURITY-MODEL.md'), false)
+  assert.equal(isSpanExemptCitingFile('README.md'), false)
+  assert.equal(isSpanExemptCitingFile('CHANGELOG.md'), true)
+  assert.equal(isSpanExemptCitingFile('.github/CARD_DEVELOPMENT_GUIDE.md'), true)
+  // A changelog fragment citing the pre-move path it repairs is
+  // the finding, not drift: fragments fold into CHANGELOG.md.
+  assert.equal(isSpanExemptCitingFile('changelog.d/fixed-doc-code-span-citations.md'), true)
 })
