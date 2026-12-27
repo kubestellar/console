@@ -99,6 +99,7 @@ The week of 2026-12-20, folded from `changelog.d/` ahead of the Sunday weekly-st
 - Centralized the demo-mode frame class (`DEMO_FRAME_CLASS`) in the shared status-color constants and pointed the GPU tabs, the stat blocks, the workload-import demo banner and the token-usage demo styles at it, so demo surfaces render one shared frame instead of six near-duplicate yellow class strings.
 - Dropped the redundant yellow tint on the llmd stack-name badges (each already renders a dedicated yellow `StatusBadge` "Demo" pill beside them), leaving the badge itself as the single demo signal.
 - Migrated the stellar header collapse control, the chat panel's clear/log-as-task/cancel/send buttons, the digest card's expand/dismiss/item controls, and the recommended-tasks schedule chips to the shared `Button` component (`variant="ghost"`), keeping their exact `className` and stellar `--s-*` style props so colors, sizing and hover states are unchanged.
+- Annotated the Harbor status card component with the `demoData-exempt` marker used by the Auto-QA centralization scan, since its data fetching, demo data (`HARBOR_DEMO_DATA` via `createCachedHook`) and loading state all live in the sibling `useHarborStatus` hook and the component only renders that state plus local tab/search UI state.
 
 ### Fixed
 - Fixed the card-type-keys drift-guard test reading `cardTypeKeys.ts` one directory too high (deterministic ENOENT in the Coverage Suite).
