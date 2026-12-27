@@ -1,0 +1,1 @@
+- Jobs now show the right status. Before, a job counted as complete once its first pod succeeded, and as failed once a pod failed, even if Kubernetes was still retrying it.
