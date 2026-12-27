@@ -66,8 +66,9 @@ tree it reads clean.
 ## Why This Matters
 
 Before this workflow, every fold was a manually-opened PR (11 fold
-motions in the 7 days to 2026-12-13), each racing the Sunday 08:00 UTC
-weekly tag; the v0.4.2 tag lost that race by 4m38s and tagged a tree
+motions in the 7 days to 2026-12-13), each racing the weekly tag (08:00
+UTC until issue #26596 moved it to 12:00 UTC after the Dec-27 window
+was lost); the v0.4.2 tag lost that race by 4m38s and tagged a tree
 carrying one unconsumed fragment. A fold that quietly stops folding
 rebuilds exactly that accumulating state - and #25805's option 2
 (gating the weekly tag on the changelog pre-flight) is sequenced on
@@ -172,7 +173,7 @@ committing - use it to see what the assembler would consume today.
 
 ## Escalation
 
-A fold outage before a Sunday 08:00 UTC weekly tag is the #25805 race
+A fold outage before a Sunday 12:00 UTC weekly tag is the #25805 race
 rebuilt: fold by hand (`node scripts/assemble-changelog.mjs`, commit
 `CHANGELOG.md` and `changelog.d/` in the same change), and if the
 scheduled fold stays broken across consecutive days, comment on

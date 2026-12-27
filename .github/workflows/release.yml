@@ -5,8 +5,14 @@ on:
     # Nightly at 5 AM UTC (midnight Eastern during EST, 1 AM during EDT)
     # Re-registered 2026-05-18 to fix stalled schedule (GitHub Actions known bug)
     - cron: '0 5 * * *'
-    # Weekly on Sunday at 8 AM UTC (3 AM Eastern) — offset from nightly to avoid dedup
-    - cron: '0 8 * * 0'
+    # Weekly on Sunday at 12:00 UTC (7 AM Eastern). Moved from 08:00 UTC
+    # (issue #26596): the 06:43 UTC fold PR must merge inside the 77-minute
+    # gap between the fold and the tag window, and its measured merge
+    # latency (19-205 min, Dec-27: 177 min) does not fit - the Dec-27 run
+    # refused on unconsumed fragments and the weekly window was lost. The
+    # 12:00 slot gives the fold PR's worst observed latency ~2 hours of
+    # margin while keeping the nightly 05:00 dedup offset intact.
+    - cron: '0 12 * * 0'
   workflow_dispatch:
     inputs:
       release_type:
@@ -66,7 +72,7 @@ jobs:
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             RELEASE_TYPE="$INPUT_RELEASE_TYPE"
-          elif [ "$EVENT_SCHEDULE" = "0 8 * * 0" ]; then
+          elif [ "$EVENT_SCHEDULE" = "0 12 * * 0" ]; then
             RELEASE_TYPE="weekly"
           else
             RELEASE_TYPE="nightly"
@@ -316,7 +322,7 @@ jobs:
       # nightly runs and a manual nightly dispatch remain exempt: their
       # notes are channel artifacts, not the curated record, and a
       # nightly tag (vX.Y.Z-nightly.DATE) has no heading in CHANGELOG.md.
-      # Weekly releases (scheduled Sunday 08:00 UTC or manual weekly
+      # Weekly releases (scheduled Sunday 12:00 UTC or manual weekly
       # dispatch) produce stable versions (vX.Y.Z) that MUST have a
       # matching CHANGELOG.md section and zero unconsumed fragments;
       # gating them here prevents the release race where a fold PR

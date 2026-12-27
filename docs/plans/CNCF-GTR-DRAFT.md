@@ -104,7 +104,7 @@ Persistent: one PVC (default 1Gi, ReadWriteMany access mode requested, storage c
 
 **Describe the project's release processes, including major, minor and patch releases.**
 
-Fully documented and automated: nightly builds daily at 05:00 UTC, weekly stable cuts Sundays at 08:00 UTC when changes exist, production releases manual and semver; artifacts span GoReleaser binaries, container images, the Helm OCI chart, and the Homebrew tap ([`docs/RELEASING.md` at `v0.4.2`](https://github.com/kubestellar/console/blob/v0.4.2/docs/RELEASING.md)).
+Fully documented and automated: nightly builds daily at 05:00 UTC, weekly stable cuts Sundays at 12:00 UTC when changes exist, production releases manual and semver; artifacts span GoReleaser binaries, container images, the Helm OCI chart, and the Homebrew tap ([`docs/RELEASING.md`](../RELEASING.md)).
 
 ### Installation
 
