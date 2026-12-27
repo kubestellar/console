@@ -111,6 +111,7 @@ jobs:
           bash scripts/__tests__/knip-gate-membership.test.sh
           node --test scripts/__tests__/knip-gate-v6-shape.test.mjs
           node --test scripts/__tests__/alert-watch-overlap-drift.test.mjs
+          node --test scripts/__tests__/doc-cited-paths-drift.test.mjs
 
       - name: Check script-suite wiring ratchet
         # Fails when a NEW scripts/__tests__ suite is referenced by no

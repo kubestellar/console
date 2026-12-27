@@ -130,7 +130,7 @@ The hook uses the `useCache` factory with `category: 'default'` (30-second refre
 If you're using the console with Flux in production or evaluation, we'd love to list your organization:
 
 1. Fork [`kubestellar/console`](https://github.com/kubestellar/console)
-2. Add your org to [`ADOPTERS.md`](../ADOPTERS.md)
+2. Add your org to [`ADOPTERS.md`](../../ADOPTERS.md)
 3. Open a PR with the title: `📖 docs: add <Org> to ADOPTERS.md`
 
 ---

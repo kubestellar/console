@@ -96,7 +96,7 @@ interface Resolution {
 - Add `relatedResolutions?: Resolution[]` to Mission interface
 - On mission complete with positive feedback: Prompt to save resolution
 
-**Modify: `web/src/components/layout/MissionSidebar.tsx`**
+**Modify: `web/src/components/layout/mission-sidebar/MissionSidebar.tsx`**
 - New component: `RelatedResolutions` panel
 - Shows at mission start: "Based on 3 similar past missions..."
 - Expandable to see resolution details
