@@ -37,7 +37,7 @@ There is no declarative config file and no settings surface (suite-wide; see the
 1. **State-machine counting** (lines 129-152): two `useMemo` counts, one per domain - agents into `{Deploying, Ready, Failed, Unknown}` (unknown statuses fold into Unknown, line 143), builds into `{Pending, Building, Succeeded, Failed}` (line 150, default Pending when status is empty).
 2. **`LifecycleSummaryBar`** (lines 49-102): the shared sub-component rendering each pipeline as count-per-state chips joined by `ArrowRight` icons; zero-count states render dimmed; `role="status"` with an `aria-label` of `"<state>: <count>"` per chip - the suite's only ARIA-labelled stat rendering.
 3. **The ready-percentage tile** (lines 229-236): `Math.round((agentCounts.Ready / agents.length) * 100)` with an em-dash placeholder when there are no agents.
-4. **The recent-activity timeline** (lines 154-184): merges agents (timestamp `createdAt`) and builds (timestamp `startTime || completionTime`) into one list sorted newest-first, capped at `MAX_RECENT_EVENTS = 10` (line 20), rendered with `formatTimeAgo` ([formatters](../../web/src/lib/formatters)), per-event status color from the same state maps, and a `StatusDot` + connector line - the suite's only timeline.
+4. **The recent-activity timeline** (lines 154-184): merges agents (timestamp `createdAt`) and builds (timestamp `startTime || completionTime`) into one list sorted newest-first, capped at `MAX_RECENT_EVENTS = 10` (line 20), rendered with `formatTimeAgo` ([formatters](../../web/src/lib/formatters.ts)), per-event status color from the same state maps, and a `StatusDot` + connector line - the suite's only timeline.
 
 ## Notes
 
