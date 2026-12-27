@@ -516,7 +516,7 @@ Environment variables set by the chart:
 
 ## Next Steps
 
-- Configure agent tools: See [Kagenti Tool Integration](./kagenti-tool-integration.md)
+- Configure agent tools: See [Kagenti Tool Integration](./integrations/kagenti-tool-integration.md)
 - Enable multi-cluster access: Mount additional kubeconfigs via `extraEnv` or use kc-agent
 - Monitor agent performance: Check console backend logs for LLM token usage
 
@@ -524,5 +524,4 @@ Environment variables set by the chart:
 
 - [Kagenti Official Documentation](https://kagenti.dev)
 - [KubeStellar Console Helm Chart](../deploy/helm/kubestellar-console/values.yaml)
-- [Kagenti Tool Integration](./kagenti-tool-integration.md)
-- [Mission Control User Guide](./missions.md)
+- [Kagenti Tool Integration](./integrations/kagenti-tool-integration.md)
