@@ -11,7 +11,7 @@ The Console has two Kagenti-facing paths:
 1. **Chat streaming** via `POST /api/kagenti-provider/chat`
 2. **Direct tool prompting** via `POST /api/kagenti-provider/tools/call`
 
-The Go-side HTTP proxy is registered in `pkg/api/server.go`, implemented in `pkg/api/handlers/kagenti_provider_proxy.go`, and backed by `pkg/kagenti_provider/client.go`. The internal AI-provider adapter lives in `pkg/agent/provider_kagenti.go`; it uses the same `KagentiClient` for server-side provider flows, but the browser-facing Kagenti integration goes through the Fiber handler. The frontend entry points are `web/src/lib/kagentiProviderBackend.ts` and the mission flow in `web/src/hooks/useMissions.tsx` / `useMissions.provider.tsx`.
+The Go-side HTTP proxy is registered in `pkg/api/server.go`, implemented in `pkg/api/handlers/proxy/kagenti_provider_proxy.go`, and backed by `pkg/kagentiprovider/client.go`. The internal AI-provider adapter lives in `pkg/agent/providers/provider_kagenti.go`; it uses the same `KagentiClient` for server-side provider flows, but the browser-facing Kagenti integration goes through the Fiber handler. The frontend entry points are `web/src/lib/kagentiProviderBackend.ts` and the mission flow in `web/src/hooks/useMissions.tsx` / `useMissions.provider.tsx`.
 
 ## Architecture
 
@@ -20,7 +20,7 @@ sequenceDiagram
     actor U as User
     participant FE as Console frontend\nuseMissions + kagentiProviderBackend.ts
     participant PB as Go proxy\n/api/kagenti-provider/*
-    participant KC as KagentiClient\npkg/kagenti_provider/client.go
+    participant KC as KagentiClient\npkg/kagentiprovider/client.go
     participant KB as Kagenti backend\n(controller or direct agent)
     participant T as Kagenti tool\nlist_clusters / get_pods / get_events
     participant DL as Data layer\nMCP or Kubernetes source
@@ -107,7 +107,7 @@ Optional dry-run guidance is appended for dry-run missions, and install/deploy m
 
 ### 3. Upstream payload sent from the Go proxy to Kagenti
 
-`pkg/kagenti_provider/client.go` sends:
+`pkg/kagentiprovider/client.go` sends:
 
 ```json
 {
