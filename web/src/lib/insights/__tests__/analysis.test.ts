@@ -296,15 +296,15 @@ describe('detectResourceImbalance', () => {
 describe('detectRestartCorrelation', () => {
   it('returns empty when no pods exceed restart threshold', () => {
     const issues: PodIssue[] = [
-      { name: 'app-abc-xyz', namespace: 'ns', cluster: 'a', restarts: 1, status: 'CrashLoopBackOff' },
+      { name: 'app-7b9c8d4f5f-x2k4m', namespace: 'ns', cluster: 'a', restarts: 1, status: 'CrashLoopBackOff' },
     ] as PodIssue[]
     expect(detectRestartCorrelation(issues)).toEqual([])
   })
 
   it('detects app bug pattern (same workload restarting in multiple clusters)', () => {
     const issues: PodIssue[] = [
-      { name: 'web-abc-xyz', namespace: 'ns', cluster: 'east', restarts: 5, status: 'CrashLoopBackOff' },
-      { name: 'web-def-uvw', namespace: 'ns', cluster: 'west', restarts: 4, status: 'CrashLoopBackOff' },
+      { name: 'web-7b9c8d4f5f-x2k4m', namespace: 'ns', cluster: 'east', restarts: 5, status: 'CrashLoopBackOff' },
+      { name: 'web-7b9c8d4f5f-n5p6q', namespace: 'ns', cluster: 'west', restarts: 4, status: 'CrashLoopBackOff' },
     ] as PodIssue[]
     const insights = detectRestartCorrelation(issues)
     const appBug = insights.find(i => i.title.includes('likely app bug'))
@@ -313,11 +313,27 @@ describe('detectRestartCorrelation', () => {
     expect(appBug!.affectedClusters).toContain('west')
   })
 
+  it('does not mix up workloads that share the start of their name', () => {
+    const issues: PodIssue[] = [
+      { name: 'kube-proxy-x2k4m', namespace: 'kube-system', cluster: 'east', restarts: 5, status: 'CrashLoopBackOff' },
+      { name: 'kube-scheduler-n5p6q', namespace: 'kube-system', cluster: 'west', restarts: 5, status: 'CrashLoopBackOff' },
+    ] as PodIssue[]
+    expect(detectRestartCorrelation(issues)).toEqual([])
+  })
+
+  it('groups the pods of a StatefulSet', () => {
+    const issues: PodIssue[] = [
+      { name: 'db-0', namespace: 'ns', cluster: 'east', restarts: 5, status: 'CrashLoopBackOff' },
+      { name: 'db-1', namespace: 'ns', cluster: 'west', restarts: 5, status: 'CrashLoopBackOff' },
+    ] as PodIssue[]
+    expect(detectRestartCorrelation(issues)[0].relatedResources).toEqual(['ns/db'])
+  })
+
   it('detects infra issue pattern (many workloads restarting in same cluster)', () => {
     const issues: PodIssue[] = [
-      { name: 'app1-abc-xyz', namespace: 'ns', cluster: 'broken', restarts: 5, status: 'CrashLoopBackOff' },
-      { name: 'app2-abc-xyz', namespace: 'ns', cluster: 'broken', restarts: 4, status: 'CrashLoopBackOff' },
-      { name: 'app3-abc-xyz', namespace: 'ns', cluster: 'broken', restarts: 6, status: 'CrashLoopBackOff' },
+      { name: 'app1-7b9c8d4f5f-x2k4m', namespace: 'ns', cluster: 'broken', restarts: 5, status: 'CrashLoopBackOff' },
+      { name: 'app2-7b9c8d4f5f-x2k4m', namespace: 'ns', cluster: 'broken', restarts: 4, status: 'CrashLoopBackOff' },
+      { name: 'app3-7b9c8d4f5f-x2k4m', namespace: 'ns', cluster: 'broken', restarts: 6, status: 'CrashLoopBackOff' },
     ] as PodIssue[]
     const insights = detectRestartCorrelation(issues)
     const infra = insights.find(i => i.title.includes('likely infra issue'))

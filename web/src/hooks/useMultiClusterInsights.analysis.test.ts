@@ -51,7 +51,7 @@ function makeCluster(overrides: Partial<ClusterInfo> = {}): ClusterInfo {
 
 function makePodIssue(overrides: Partial<PodIssue> = {}): PodIssue {
   return {
-    name: 'api-server-abc123-xyz',
+    name: 'api-server-7b9c8d4f5f-x2k4m',
     namespace: 'default',
     cluster: 'cluster-1',
     status: 'CrashLoopBackOff',
@@ -209,12 +209,12 @@ describe('detectRestartCorrelation', () => {
   it('detects horizontal pattern (app bug): same workload across clusters', () => {
     const issues = [
       makePodIssue({
-        name: 'api-server-abc123-xyz',
+        name: 'api-server-7b9c8d4f5f-x2k4m',
         cluster: 'cluster-1',
         restarts: 5,
       }),
       makePodIssue({
-        name: 'api-server-def456-uvw',
+        name: 'api-server-7b9c8d4f5f-n5p6q',
         cluster: 'cluster-2',
         restarts: 3,
       }),
@@ -228,17 +228,17 @@ describe('detectRestartCorrelation', () => {
   it('detects vertical pattern (infra issue): multiple workloads in one cluster', () => {
     const issues = [
       makePodIssue({
-        name: 'api-server-abc-xyz',
+        name: 'api-server-7b9c8d4f5f-x2k4m',
         cluster: 'cluster-1',
         restarts: 5,
       }),
       makePodIssue({
-        name: 'cache-redis-abc-xyz',
+        name: 'cache-redis-7b9c8d4f5f-x2k4m',
         cluster: 'cluster-1',
         restarts: 4,
       }),
       makePodIssue({
-        name: 'worker-queue-abc-xyz',
+        name: 'worker-queue-7b9c8d4f5f-x2k4m',
         cluster: 'cluster-1',
         restarts: 6,
       }),
@@ -252,12 +252,12 @@ describe('detectRestartCorrelation', () => {
   it(`escalates app bug to critical when total restarts > ${RESTART_CRITICAL_THRESHOLD}`, () => {
     const issues = [
       makePodIssue({
-        name: 'api-server-abc-xyz',
+        name: 'api-server-7b9c8d4f5f-x2k4m',
         cluster: 'cluster-1',
         restarts: 15,
       }),
       makePodIssue({
-        name: 'api-server-def-uvw',
+        name: 'api-server-7b9c8d4f5f-n5p6q',
         cluster: 'cluster-2',
         restarts: 10,
       }),

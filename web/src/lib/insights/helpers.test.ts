@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { workloadPrefix, isCausallyRelated, generateId, parseTimestamp, pct } from './helpers'
+import { workloadPrefix, workloadFromPodName, isCausallyRelated, generateId, parseTimestamp, pct } from './helpers'
 import type { ClusterEvent } from '../../hooks/mcp/types'
 
 describe('workloadPrefix', () => {
@@ -74,6 +74,21 @@ describe('workloadPrefix', () => {
     // Previous regex limited second segment to 3-5 chars; 6-char suffixes exist
     expect(workloadPrefix('pod/worker-abc123def4-xyzabc')).toBe('worker')
     expect(workloadPrefix('pod/cache-7f8a9b0c1d-abcd12')).toBe('cache')
+  })
+})
+
+describe('workloadFromPodName', () => {
+  it.each([
+    ['Deployment', 'api-server-7d9f8b6c4f-x2k4q', 'api-server'],
+    ['Deployment with a short hash', 'web-5c7b9d-x2k4q', 'web'],
+    ['DaemonSet', 'node-exporter-x7k2p', 'node-exporter'],
+    ['DaemonSet with a five-letter last word', 'kube-proxy-x7k2p', 'kube-proxy'],
+    ['StatefulSet', 'my-db-0', 'my-db'],
+    ['StatefulSet with a second digit', 'my-db-12', 'my-db'],
+    ['CronJob', 'nightly-backup-28473920-x7k2p', 'nightly-backup'],
+    ['Pod without a controller', 'my-debug-pod', 'my-debug-pod'],
+  ])('%s: %s', (_kind, podName, workload) => {
+    expect(workloadFromPodName(podName)).toBe(workload)
   })
 })
 

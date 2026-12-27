@@ -51,7 +51,7 @@ function makeCluster(overrides: Partial<ClusterInfo> = {}): ClusterInfo {
 
 function makePodIssue(overrides: Partial<PodIssue> = {}): PodIssue {
   return {
-    name: 'api-server-abc123-xyz',
+    name: 'api-server-7b9c8d4f5f-x2k4m',
     namespace: 'default',
     cluster: 'cluster-1',
     status: 'CrashLoopBackOff',
@@ -502,22 +502,22 @@ describe('detectRestartCorrelation — regression', () => {
     // restart in cluster-1 (infra issue)
     const issues = [
       makePodIssue({
-        name: 'api-server-abc-xyz',
+        name: 'api-server-7b9c8d4f5f-x2k4m',
         cluster: 'cluster-1',
         restarts: 5,
       }),
       makePodIssue({
-        name: 'api-server-def-uvw',
+        name: 'api-server-7b9c8d4f5f-n5p6q',
         cluster: 'cluster-2',
         restarts: 5,
       }),
       makePodIssue({
-        name: 'cache-redis-abc-xyz',
+        name: 'cache-redis-7b9c8d4f5f-x2k4m',
         cluster: 'cluster-1',
         restarts: 4,
       }),
       makePodIssue({
-        name: 'worker-queue-abc-xyz',
+        name: 'worker-queue-7b9c8d4f5f-x2k4m',
         cluster: 'cluster-1',
         restarts: 6,
       }),
@@ -533,17 +533,17 @@ describe('detectRestartCorrelation — regression', () => {
     // Two pods of "api-server" in cluster-1, different hashes
     const issues = [
       makePodIssue({
-        name: 'api-server-abc-111',
+        name: 'api-server-7b9c8d4f5f-x2k4m',
         cluster: 'cluster-1',
         restarts: 8,
       }),
       makePodIssue({
-        name: 'api-server-def-222',
+        name: 'api-server-7b9c8d4f5f-n5p6q',
         cluster: 'cluster-1',
         restarts: 7,
       }),
       makePodIssue({
-        name: 'api-server-ghi-333',
+        name: 'api-server-7b9c8d4f5f-r7s8t',
         cluster: 'cluster-2',
         restarts: 6,
       }),

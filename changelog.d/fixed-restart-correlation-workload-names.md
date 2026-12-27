@@ -1,0 +1,1 @@
+- Restart correlation now works out workload names correctly for DaemonSets, StatefulSets and CronJobs. Before, it always dropped the last two parts of a pod name, so unrelated workloads such as `kube-proxy` and `kube-scheduler` were both counted as `kube` and could be reported as one app bug.

@@ -25,7 +25,7 @@ import {
   ROLLOUT_STATUS_PENDING,
   SEVERITY_RANK,
 } from './constants'
-import { generateId, isCausallyRelated, now, parseTimestamp, pct } from './helpers'
+import { generateId, isCausallyRelated, now, parseTimestamp, pct, workloadFromPodName } from './helpers'
 
 /** Most severe first, then the ones that affect the most clusters. */
 function compareInsights(left: MultiClusterInsight, right: MultiClusterInsight): number {
@@ -367,9 +367,7 @@ export function detectRestartCorrelation(podIssues: PodIssue[]): MultiClusterIns
   const insights: MultiClusterInsight[] = []
   const workloadRestarts = new Map<string, Map<string, number>>()
   for (const issue of issues || []) {
-    const parts = issue.name.split('-')
-    const workload = parts.length > 2 ? parts.slice(0, -2).join('-') : issue.name
-    const key = `${issue.namespace}/${workload}`
+    const key = `${issue.namespace}/${workloadFromPodName(issue.name)}`
     if (!workloadRestarts.has(key)) workloadRestarts.set(key, new Map())
 
     const cluster = issue.cluster || 'unknown'

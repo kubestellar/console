@@ -14,6 +14,22 @@ export function workloadPrefix(objectRef: string): string {
   return oneSuffix !== name ? oneSuffix : name
 }
 
+/** Letters and digits Kubernetes uses in generated names. It leaves out vowels and
+ *  look-alikes, so "exporter" or "proxy" is part of the name, not a hash. */
+const GENERATED = 'bcdfghjklmnpqrstvwxz2456789'
+const REPLICASET_POD_SUFFIX = new RegExp(`-[${GENERATED}]{6,10}-[${GENERATED}]{5}$`)
+const CRONJOB_POD_SUFFIX = new RegExp(`-\\d{8,10}-[${GENERATED}]{5}$`)
+const GENERATED_POD_SUFFIX = new RegExp(`-[${GENERATED}]{5}$`)
+const STATEFULSET_POD_SUFFIX = /-\d+$/
+
+/** Workload a pod belongs to, from the name its controller gave it. */
+export function workloadFromPodName(podName: string): string {
+  // Most specific first: only the first pattern that matches is removed.
+  const suffix = [REPLICASET_POD_SUFFIX, CRONJOB_POD_SUFFIX, GENERATED_POD_SUFFIX, STATEFULSET_POD_SUFFIX]
+    .find(pattern => pattern.test(podName))
+  return suffix ? podName.replace(suffix, '') : podName
+}
+
 export function isCausallyRelated(a: ClusterEvent, b: ClusterEvent): boolean {
   const familyA = REASON_TO_FAMILY.get(a.reason)
   const familyB = REASON_TO_FAMILY.get(b.reason)
