@@ -1,0 +1,3 @@
+- Fixed dead repository-path citations in the Kagenti docs: the tool-integration and deployment guides now name the real handler (`pkg/api/handlers/proxy/kagenti_provider_proxy.go`), client (`pkg/kagentiprovider/client.go`) and provider (`pkg/agent/providers/provider_kagenti.go`) locations, and cross-link to `docs/integrations/kagenti-tool-integration.md` correctly.
+- The Deployment Progress card reference no longer links to the retired `__tests__` test twin and states the current test inventory.
+- The Flux integration guide's ADOPTERS.md link now resolves to the repository root.

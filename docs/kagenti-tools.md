@@ -357,7 +357,7 @@ To add a new tool to the Kagenti tool bridge:
 
 ### Step 1: Define the Tool Handler
 
-Add a new handler method in `pkg/api/handlers/kagenti_provider_proxy.go`:
+Add a new handler method in `pkg/api/handlers/proxy/kagenti_provider_proxy.go`:
 
 ```go
 // handleGetDeployments implements the get_deployments tool
@@ -449,7 +449,7 @@ contextBuilder.WriteString("- get_deployments(cluster, namespace): Returns deplo
 Here's a full example showing the entire flow for a hypothetical `get_services` tool:
 
 ```go
-// In pkg/api/handlers/kagenti_provider_proxy.go
+// In pkg/api/handlers/proxy/kagenti_provider_proxy.go
 
 // handleGetServices implements the get_services tool
 func (h *KagentiProviderProxyHandler) handleGetServices(c *fiber.Ctx, args map[string]any) error {
@@ -596,7 +596,7 @@ KAGENTI_AGENT_NAMESPACE=my-namespace
 2. Review cluster health: `GET /api/kagenti-provider/tools/call-direct` with `{"tool": "get_cluster_list"}`
 3. Check for slow API servers or large namespaces
 
-**Solution:** Increase `clusterContextTimeout` in `pkg/api/handlers/kagenti_provider_proxy.go` or optimize cluster queries.
+**Solution:** Increase `clusterContextTimeout` in `pkg/api/handlers/proxy/kagenti_provider_proxy.go` or optimize cluster queries.
 
 ### Mission Control reports zero Kagenti agents discovered
 
@@ -639,6 +639,5 @@ Planned improvements for the Kagenti tool integration:
 ## References
 
 - [Kagenti Agent Documentation](https://kagenti.dev)
-- [KubeStellar Console API Reference](../api/)
-- [Multi-Cluster Client Implementation](../../pkg/k8s/client.go)
-- [Kagenti Provider Proxy Handler](../../pkg/api/handlers/kagenti_provider_proxy.go)
+- [Multi-Cluster Client Implementation](../pkg/k8s/client.go)
+- [Kagenti Provider Proxy Handler](../pkg/api/handlers/proxy/kagenti_provider_proxy.go)
