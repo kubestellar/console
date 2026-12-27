@@ -66,6 +66,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/KagentiSecurity.md](components/KagentiSecurity.md) | Component reference for the Kagenti Security (kagenti suite) dashboard card, the identity-binding specimen with the threshold-colored SPIFFE coverage bar. |
 | [components/KagentiSecurityPosture.md](components/KagentiSecurityPosture.md) | Component reference for the Kagenti Security Posture (kagenti suite) dashboard card, the cross-domain score specimen absent from the Add-a-card catalog. |
 | [components/KagentiStatus.md](components/KagentiStatus.md) | Component reference for the Kagenti Status (kagenti suite lead) dashboard card, the demo-until-installed specimen. |
+| [components/KagentiTopology.md](components/KagentiTopology.md) | Component reference for the Kagenti Topology (kagenti suite) dashboard card, the SVG-graph specimen and the suite's only i18n user. |
 | [components/KVCacheMonitor.md](components/KVCacheMonitor.md) | Component reference for the KV Cache Monitor (llm-d) dashboard card. |
 | [components/LatencyBreakdown.md](components/LatencyBreakdown.md) | Component reference for the Latency Breakdown (llm-d Benchmarks) dashboard card. |
 | [components/NightlyE2EStatus.md](components/NightlyE2EStatus.md) | Component reference for the Nightly E2E Status (llm-d Benchmarks) dashboard card. |
