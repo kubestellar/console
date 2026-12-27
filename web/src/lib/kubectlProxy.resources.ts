@@ -29,6 +29,18 @@ import {
   sortEventsNewestFirst,
 } from './kubectlProxy.utils'
 
+/** Waiting reasons that mean a problem. Same list as FindPodIssues in the Go backend. */
+const PROBLEM_WAITING_REASONS = new Set([
+  'CrashLoopBackOff',
+  'ImagePullBackOff',
+  'ErrImagePull',
+  'CreateContainerConfigError',
+  'InvalidImageName',
+  'CreateContainerError',
+  'RunContainerError',
+  'PostStartHookError',
+])
+
 export class KubectlProxy extends KubectlProxyConnection {
   async getNodes(context: string): Promise<NodeInfo[]> {
     const response = await this.exec(['get', 'nodes', '-o', 'json'], {
@@ -379,16 +391,21 @@ export class KubectlProxy extends KubectlProxyConnection {
       throw new Error(response.error || 'Failed to get pods')
     }
 
+    interface RawContainerStatus {
+      restartCount?: number
+      state?: {
+        waiting?: { reason?: string }
+        terminated?: { reason?: string; exitCode?: number }
+      }
+      lastState?: { terminated?: { reason?: string } }
+    }
     interface RawPodItem {
       metadata: { name: string; namespace: string }
       status: {
         phase?: string
         reason?: string
-        containerStatuses?: Array<{
-          restartCount?: number
-          state?: { waiting?: { reason?: string } }
-          lastState?: { terminated?: { reason?: string } }
-        }>
+        initContainerStatuses?: RawContainerStatus[]
+        containerStatuses?: RawContainerStatus[]
         conditions?: Array<{ type: string; status: string; reason?: string }>
       }
     }
@@ -403,33 +420,47 @@ export class KubectlProxy extends KubectlProxyConnection {
     for (const pod of data.items || []) {
       const status = pod.status
       const phase = status.phase
-      const containerStatuses = status.containerStatuses || []
+      // Completed pods, such as finished Jobs, are not a problem
+      if (phase === 'Succeeded') continue
 
       const problems: string[] = []
       let restarts = 0
+      let terminatedReason = ''
 
-      for (const cs of containerStatuses) {
+      for (const [index, cs] of (status.initContainerStatuses || []).entries()) {
+        restarts += cs.restartCount || 0
+
+        if (cs.lastState?.terminated?.reason === 'OOMKilled') {
+          appendUniqueProblem(problems, 'Init:OOMKilled')
+        }
+
+        const waitReason = cs.state?.waiting?.reason ?? ''
+        if (PROBLEM_WAITING_REASONS.has(waitReason)) {
+          appendUniqueProblem(problems, `Init:${waitReason}`)
+        }
+
+        const exitCode = cs.state?.terminated?.exitCode
+        if (exitCode) {
+          appendUniqueProblem(problems, `Init container ${index} failed (exit ${exitCode})`)
+        }
+      }
+
+      for (const cs of (status.containerStatuses || [])) {
         restarts += cs.restartCount || 0
 
         if (cs.lastState?.terminated?.reason === 'OOMKilled') {
           appendUniqueProblem(problems, 'OOMKilled')
         }
 
-        if (cs.state?.waiting) {
-          const waitReason = cs.state.waiting.reason ?? ''
-          if (
-            [
-              'CrashLoopBackOff',
-              'ImagePullBackOff',
-              'ErrImagePull',
-              'CreateContainerConfigError',
-              'CreateContainerError',
-              'RunContainerError',
-              'PostStartHookError',
-            ].includes(waitReason)
-          ) {
-            appendUniqueProblem(problems, waitReason)
-          }
+        const waitReason = cs.state?.waiting?.reason ?? ''
+        if (PROBLEM_WAITING_REASONS.has(waitReason)) {
+          appendUniqueProblem(problems, waitReason)
+        }
+
+        const exitCode = cs.state?.terminated?.exitCode
+        if (exitCode) {
+          appendUniqueProblem(problems, `Exit code ${exitCode}`)
+          terminatedReason = terminatedReason || cs.state?.terminated?.reason || ''
         }
       }
 
@@ -448,7 +479,7 @@ export class KubectlProxy extends KubectlProxyConnection {
       }
 
       const normalizedProblems = normalizePodProblems(problems)
-      const fallbackReason = status.reason || phase || 'Unknown'
+      const fallbackReason = status.reason || terminatedReason || phase || 'Unknown'
       const primaryReason = getPrimaryPodProblem(normalizedProblems, fallbackReason)
 
       if (normalizedProblems.length > 0 || restarts > POD_RESTART_ISSUE_THRESHOLD) {

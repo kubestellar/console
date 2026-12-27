@@ -286,5 +286,50 @@ describe('KubectlProxy — pod resource transformations', () => {
       expect(issues[0].issues).toContain('Evicted')
       expect(issues[0].cluster).toBe('ctx')
     })
+
+    const podWith = (status: Record<string, unknown>) =>
+      JSON.stringify({ items: [{ metadata: { name: 'pod', namespace: 'ns' }, status }] })
+
+    it.each([
+      {
+        name: 'a crash-looping init container',
+        status: { phase: 'Pending', initContainerStatuses: [{ restartCount: 4, state: { waiting: { reason: 'CrashLoopBackOff' } } }] },
+        expected: { issues: ['Init:CrashLoopBackOff'], reason: 'CrashLoopBackOff', restarts: 4 },
+      },
+      {
+        name: 'an init container killed for using too much memory',
+        status: { phase: 'Pending', initContainerStatuses: [{ restartCount: 1, lastState: { terminated: { reason: 'OOMKilled' } } }] },
+        expected: { issues: ['Init:OOMKilled'], reason: 'OOMKilled' },
+      },
+      {
+        name: 'an init container that failed',
+        status: { phase: 'Pending', initContainerStatuses: [{ state: { terminated: { exitCode: 0 } } }, { state: { terminated: { exitCode: 2 } } }] },
+        expected: { issues: ['Init container 1 failed (exit 2)'], reason: 'Pending' },
+      },
+      {
+        name: 'a container that exited with an error',
+        status: { phase: 'Running', containerStatuses: [{ state: { terminated: { exitCode: 1, reason: 'Error' } } }] },
+        expected: { issues: ['Exit code 1'], reason: 'Error' },
+      },
+      {
+        name: 'an invalid image name',
+        status: { phase: 'Pending', containerStatuses: [{ state: { waiting: { reason: 'InvalidImageName' } } }] },
+        expected: { issues: ['InvalidImageName'] },
+      },
+    ])('reports $name', async ({ status, expected }) => {
+      mockExec(proxy, podWith(status))
+      const issues = await proxy.getPodIssues('ctx')
+
+      expect(issues).toHaveLength(1)
+      expect(issues[0]).toMatchObject(expected)
+    })
+
+    it.each([
+      { name: 'finished', status: { phase: 'Succeeded', containerStatuses: [{ restartCount: 9, state: { terminated: { exitCode: 0 } }, lastState: { terminated: { reason: 'OOMKilled' } } }] } },
+      { name: 'healthy, with a completed init container', status: { phase: 'Running', initContainerStatuses: [{ state: { terminated: { exitCode: 0, reason: 'Completed' } } }], containerStatuses: [{ state: {} }] } },
+    ])('does not report a pod that is $name', async ({ status }) => {
+      mockExec(proxy, podWith(status))
+      expect(await proxy.getPodIssues('ctx')).toEqual([])
+    })
   })
 })
