@@ -62,6 +62,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/JobStatus.md](components/JobStatus.md) | Component reference for the Job Status (Workloads suite) dashboard card. |
 | [components/KagentiBuildPipeline.md](components/KagentiBuildPipeline.md) | Component reference for the Kagenti Build Pipeline (kagenti suite) dashboard card, the live-status specimen with the status-first sort. |
 | [components/KagentiSecurity.md](components/KagentiSecurity.md) | Component reference for the Kagenti Security (kagenti suite) dashboard card, the identity-binding specimen with the threshold-colored SPIFFE coverage bar. |
+| [components/KagentiSecurityPosture.md](components/KagentiSecurityPosture.md) | Component reference for the Kagenti Security Posture (kagenti suite) dashboard card, the cross-domain score specimen absent from the Add-a-card catalog. |
 | [components/KagentiStatus.md](components/KagentiStatus.md) | Component reference for the Kagenti Status (kagenti suite lead) dashboard card, the demo-until-installed specimen. |
 | [components/KVCacheMonitor.md](components/KVCacheMonitor.md) | Component reference for the KV Cache Monitor (llm-d) dashboard card. |
 | [components/LatencyBreakdown.md](components/LatencyBreakdown.md) | Component reference for the Latency Breakdown (llm-d Benchmarks) dashboard card. |
