@@ -190,37 +190,47 @@ export async function fetchKubaraValues(
 
 /**
  * Parse resource requests (CPU + memory) from a values.yaml string.
- * Looks for the `resources.requests` block and extracts `cpu` and `memory`.
+ * Uses the first `resources.requests` block that sets `cpu` or `memory`,
+ * wherever `requests` stands inside `resources`.
  *
  * Returns `null` if the values don't contain parseable resource requests.
  */
 export function parseResourceRequests(valuesYaml: string): KubaraResourceRequests | null {
-  // Simple YAML regex parsing — avoids pulling in a full YAML library.
-  // Matches patterns like:
-  //   resources:
-  //     requests:
-  //       cpu: 100m
-  //       memory: 128Mi
-  const resourcesBlock = valuesYaml.match(
-    /resources:\s*\n\s+requests:\s*\n((?:\s+\w+:.*\n?)*)/,
-  )
-  if (!resourcesBlock) return null
+  // Simple line-based parsing — avoids pulling in a full YAML library.
+  const lines = valuesYaml.split('\n').filter(line => line.trim() !== '' && !line.trim().startsWith('#'))
 
-  const block = resourcesBlock[1]
-  const cpuMatch = block.match(/cpu:\s*["']?(\d+m?|\d+\.?\d*)["']?/)
-  const memMatch = block.match(/memory:\s*["']?(\d+(?:Mi|Gi|Ki|M|G)?)["']?/)
+  for (const [index, line] of lines.entries()) {
+    if (!/^\s*resources:\s*(#.*)?$/.test(line)) continue
 
-  if (!cpuMatch && !memMatch) return null
+    const resources = nestedLines(lines, index)
+    const requestsIndex = resources.findIndex(nested => /^\s*requests:\s*(#.*)?$/.test(nested))
+    if (requestsIndex === -1) continue
 
-  return {
-    cpuMillicores: cpuMatch ? parseCpuToMillicores(cpuMatch[1]) : 0,
-    memoryMiB: memMatch ? parseMemoryToMiB(memMatch[1]) : 0,
+    const block = nestedLines(resources, requestsIndex).join('\n')
+    const cpuMatch = block.match(/^\s*cpu:\s*["']?(\d+(?:\.\d+)?m?)["']?\s*(?:#.*)?$/m)
+    const memMatch = block.match(/^\s*memory:\s*["']?(\d+(?:\.\d+)?(?:Mi|Gi|Ki|M|G)?)["']?\s*(?:#.*)?$/m)
+    if (!cpuMatch && !memMatch) continue
+
+    return {
+      cpuMillicores: cpuMatch ? parseCpuToMillicores(cpuMatch[1]) : 0,
+      memoryMiB: memMatch ? parseMemoryToMiB(memMatch[1]) : 0,
+    }
   }
+
+  return null
 }
 
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
+
+/** The lines after `index` that are indented deeper than the line at `index` */
+function nestedLines(lines: string[], index: number): string[] {
+  const indent = (line: string) => line.length - line.trimStart().length
+  const following = lines.slice(index + 1)
+  const end = following.findIndex(line => indent(line) <= indent(lines[index]))
+  return end === -1 ? following : following.slice(0, end)
+}
 
 /** Convert a Kubernetes CPU string (e.g. "100m", "0.5", "1") to millicores */
 function parseCpuToMillicores(cpu: string): number {
