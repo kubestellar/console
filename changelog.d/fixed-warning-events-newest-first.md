@@ -1,1 +1,0 @@
-- Warning events from several clusters are now sorted newest first before they are cut to the fetch limit. Before, one cluster with many warnings could hide every warning from the other clusters in Warning Events, Namespace Events and Cross-Cluster Event Correlation.
