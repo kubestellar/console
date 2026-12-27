@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [v0.4.4] - 2026-12-27
+
+The week of 2026-12-20, folded from `changelog.d/` ahead of the Sunday weekly-stable tag under the pre-flight gate #25933. The Sunday 08:02 UTC tag window caught the day's fold PR still unmerged (#26581 opened 06:47 UTC, merged 09:44 UTC - after the 08:07 tag attempt), so the pre-flight saw 27 unconsumed fragments and no [v0.4.4] heading and refused the tag: the v0.4.2 race shape #25805 recurring on the PR-publish path the fold took in #25882, plus the promotion itself was never made. This change performs both halves - the fold of the one fragment that merged after #26581 and the promotion of the accumulated [Unreleased] to [v0.4.4] - so the next weekly run passes the pre-flight by construction. 237 bullets, 58 Added / 25 Changed / 153 Fixed / 1 Security. The daily fold (06:43 UTC) owns the accumulating half from here; fragments that merge after this promotion fold into the fresh [Unreleased] below and ship in the next section. If the weekly release lands on a different date than this heading, the tag day governs; the compare links below carry the version pair regardless.
+
 ### Added
 - Added a component reference page for the Hardware Leaderboard card (`docs/components/HardwareLeaderboard.md`), covering its data sources, score formula, config detection and llm-d advantage figure, with Notes on medals following the current sort and on baselines that can use a different sequence length.
 - Added the ApplicationSet grouped-rollout view to the ArgoCD ApplicationSets card (GitOps RFC Track 3, issue #25986): a Sets/Groups toggle where the Groups view joins each ApplicationSet to the Applications it generated - the backend now reports the owning set on every Application by reading the `argocd.argoproj.io/appset-name` label the ApplicationSet controller stamps on generated apps (new `appSet` field on the applications API payload; hand-created apps carry no label and report none) - and shows per-group sync health (synced / out-of-sync / degraded member counts, worst-first ordering), merges set rows across clusters into one rollout group, keeps sets with no reported members visible through their own condition status, and never drops an app-to-set relation the set list did not return (RBAC scoping). Expanding a group lists its member Applications; drilling a member opens the existing Application drill-down carrying the grouped-rollout context (an owning-set chip in the drill-down header, the set in the AI and diagnose contexts), and a degraded group (degraded members, or a set whose own condition is Error) offers a "Guided mission" launcher that starts a read-only troubleshoot mission naming the set, its member counts, and its degraded members. Demo fallback data carries the same relation so the grouped view renders real groups when ArgoCD is not installed.
@@ -961,7 +965,8 @@ The AI-native observability milestone: the AI/ML workload visibility and operati
 ### Security
 - Added fork guards to multiple `pull_request_target` and related workflows.
 
-[Unreleased]: https://github.com/kubestellar/console/compare/v0.4.3...HEAD
+[Unreleased]: https://github.com/kubestellar/console/compare/v0.4.4...HEAD
+[v0.4.4]: https://github.com/kubestellar/console/releases/tag/v0.4.4
 [v0.4.3]: https://github.com/kubestellar/console/releases/tag/v0.4.3
 [v0.4.2]: https://github.com/kubestellar/console/releases/tag/v0.4.2
 [v0.4.1]: https://github.com/kubestellar/console/releases/tag/v0.4.1
