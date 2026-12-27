@@ -11,7 +11,7 @@ The Console has two Kagenti-facing paths:
 1. **Chat streaming** via `POST /api/kagenti-provider/chat`
 2. **Direct tool prompting** via `POST /api/kagenti-provider/tools/call`
 
-The Go-side HTTP proxy is registered in `pkg/api/server.go`, implemented in `pkg/api/handlers/kagenti_provider_proxy.go`, and backed by `pkg/kagenti_provider/client.go`. The internal AI-provider adapter lives in `pkg/agent/provider_kagenti.go`; it uses the same `KagentiClient` for server-side provider flows, but the browser-facing Kagenti integration goes through the Fiber handler. The frontend entry points are `web/src/lib/kagentiProviderBackend.ts` and the mission flow in `web/src/hooks/useMissions.tsx` / `useMissions.provider.tsx`.
+The Go-side HTTP proxy is registered in `pkg/api/server.go`, implemented in `pkg/api/handlers/proxy/kagenti_provider_proxy.go`, and backed by `pkg/kagentiprovider/client.go`. The internal AI-provider adapter lives in `pkg/agent/providers/provider_kagenti.go`; it uses the same `KagentiClient` for server-side provider flows, but the browser-facing Kagenti integration goes through the Fiber handler. The frontend entry points are `web/src/lib/kagentiProviderBackend.ts` and the mission flow in `web/src/hooks/useMissions.tsx` / `useMissions.provider.tsx`.
 
 ## Architecture
 
@@ -20,7 +20,7 @@ sequenceDiagram
     actor U as User
     participant FE as Console frontend\nuseMissions + kagentiProviderBackend.ts
     participant PB as Go proxy\n/api/kagenti-provider/*
-    participant KC as KagentiClient\npkg/kagenti_provider/client.go
+    participant KC as KagentiClient\npkg/kagentiprovider/client.go
     participant KB as Kagenti backend\n(controller or direct agent)
     participant T as Kagenti tool\nlist_clusters / get_pods / get_events
     participant DL as Data layer\nMCP or Kubernetes source
@@ -58,9 +58,9 @@ The requested names `get_cluster_list` and `get_pod_list` do **not** exist in th
 
 | Tool name | Where it appears | Notes |
 | --- | --- | --- |
-| `list_clusters` | `pkg/api/handlers/mcp_resources.go`, `pkg/mcp/bridge.go` | Read-only cluster discovery tool. |
-| `get_pods` | `pkg/api/handlers/mcp_resources.go`, `pkg/mcp/bridge.go`, UI drill-down mapping | Read-only pod listing tool. |
-| `get_events` | `pkg/api/handlers/mcp_resources.go`, `pkg/mcp/bridge.go`, UI drill-down mapping | Read-only event listing tool. |
+| `list_clusters` | `pkg/api/handlers/mcp/resources.go`, `pkg/mcp/bridge.go` | Read-only cluster discovery tool. |
+| `get_pods` | `pkg/api/handlers/mcp/resources.go`, `pkg/mcp/bridge.go`, UI drill-down mapping | Read-only pod listing tool. |
+| `get_events` | `pkg/api/handlers/mcp/resources.go`, `pkg/mcp/bridge.go`, UI drill-down mapping | Read-only event listing tool. |
 
 These are KubeStellar/MCP tool names. Kagenti can use them only if the selected Kagenti agent exposes matching tools upstream.
 
@@ -107,7 +107,7 @@ Optional dry-run guidance is appended for dry-run missions, and install/deploy m
 
 ### 3. Upstream payload sent from the Go proxy to Kagenti
 
-`pkg/kagenti_provider/client.go` sends:
+`pkg/kagentiprovider/client.go` sends:
 
 ```json
 {
@@ -186,7 +186,7 @@ Because the proxy forwards an arbitrary tool name plus args, success depends on 
 
 If you are extending the KubeStellar MCP/data layer itself, follow the existing pattern used by `list_clusters`, `get_pods`, and `get_events`.
 
-1. **Whitelist the tool** in `pkg/api/handlers/mcp_resources.go`:
+1. **Whitelist the tool** in `pkg/api/handlers/mcp/resources.go`:
 
 ```go
 var AllowedOpsTools = map[string]bool{
@@ -227,7 +227,7 @@ func (b *Bridge) GetNamespaces(ctx context.Context, cluster string) ([]Namespace
 
 ## Limitations
 
-- **No structured context object is forwarded by `provider_kagenti.go`**. Cluster targeting is injected into the prompt text by the frontend, not sent via `ChatRequest.Context`.
+- **No structured context object is forwarded by `pkg/agent/providers/provider_kagenti.go`**. Cluster targeting is injected into the prompt text by the frontend, not sent via `ChatRequest.Context`.
 - **Tool names are not validated by the Kagenti proxy**. `/api/kagenti-provider/tools/call` forwards any requested tool name to the upstream agent.
 - **Direct tool calls are prompt-based**. The handler asks the agent to use a tool via plain text instead of calling a strongly typed RPC method.
 - **Tool-call results are text-first**. The proxy returns `{tool, result}` where `result` is the raw agent response body string.

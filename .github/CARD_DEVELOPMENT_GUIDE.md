@@ -69,7 +69,7 @@ Every card needs ALL of these. Missing any one will cause issues.
 - [ ] **Barrel export**: `web/src/components/cards/your_card/index.ts`
 - [ ] **Card registry**: Add lazy import + entry in `cardRegistry.ts`
 - [ ] **Card metadata**: Add title + description in `cardMetadata.ts`
-- [ ] **Add Card Modal**: Add catalog entry in `AddCardModal.tsx`
+- [ ] **Add Card Modal**: Add catalog entry in `web/src/components/dashboard/shared/cardCatalog.ts`
 - [ ] **Locale strings**: Add keys in `web/src/locales/en/cards.json`
 - [ ] **Tests**: `web/src/components/cards/your_card/__tests__/YourCard.test.tsx`
 - [ ] **Preset JSON** (optional): `presets/your-card.json`
@@ -82,7 +82,7 @@ Your PR should ONLY contain files for YOUR card. This is the #1 reason PRs get s
 - `web/src/components/cards/your_card/*` (your card directory)
 - `web/src/components/cards/cardRegistry.ts` (add YOUR card only)
 - `web/src/components/cards/cardMetadata.ts` (add YOUR card only)
-- `web/src/components/cards/AddCardModal.tsx` (add YOUR catalog entry only)
+- `web/src/components/dashboard/shared/cardCatalog.ts` (add YOUR catalog entry only)
 - `web/src/locales/en/cards.json` (add YOUR keys only)
 - `presets/your-card.json` (your preset only)
 
@@ -92,7 +92,7 @@ Your PR should ONLY contain files for YOUR card. This is the #1 reason PRs get s
 - `web/netlify/functions/*` (Netlify serverless functions)
 - `.github/workflows/*` (CI/CD workflows)
 - `web/src/components/cards/CardDataContext.tsx`
-- `web/src/lib/cache.ts`
+- `web/src/lib/cache/` (the shared cache layer)
 - Other cards' directories
 - `cardRegistry.ts` entries for other people's cards
 - `DEMO_DATA_CARDS` or `CARD_CHUNK_PRELOADERS` entries for other cards
