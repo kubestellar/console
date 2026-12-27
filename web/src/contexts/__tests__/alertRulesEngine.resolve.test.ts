@@ -16,11 +16,11 @@ const firing = (id: string, fields: Partial<Alert>): Alert => ({
 })
 
 /** Runs one evaluation and returns the status of each alert. */
-function evaluate(rules: AlertRule[], alerts: Alert[], podIssues: unknown[] = []) {
+function evaluate(rules: AlertRule[], alerts: Alert[], podIssues: unknown[] = [], clusters: unknown[] = [{ name: 'c1' }, { name: 'c2' }]) {
   let result = alerts
   const engine = createAlertRulesEngine({
     alertsRef: ref(alerts), gpuNodesRef: ref([]), podIssuesRef: ref(podIssues),
-    clustersRef: ref([{ name: 'c1' }, { name: 'c2' }]), rulesRef: ref(rules), mutationAccRef: ref(null),
+    clustersRef: ref(clusters), rulesRef: ref(rules), mutationAccRef: ref(null),
     cronJobResultsRef: ref({}), nightlyE2ERef: ref([]), nightlyAlertedRunsRef: ref(new Set<number>()), isEvaluatingRef: ref(false),
     isDemoMode: false, setIsEvaluating: vi.fn(), localSendNotifications: vi.fn(), queueBatchedNotifications: vi.fn(),
     dispatchBrowserNotification: vi.fn(), deleteNotifiedKey: vi.fn(), persistNotifiedAlertKeys: vi.fn(),
@@ -54,5 +54,13 @@ describe('resolving alerts', () => {
 
   it('keeps alerts of an enabled rule that covers the cluster', () => {
     expect(evaluate([gpuRule], [firing('a', {})])).toEqual({ a: 'firing' })
+  })
+
+  it.each([
+    ['certificate', 'resolved'],
+    ['timeout', 'firing'],
+  ])('sets an unreachable alert whose cluster now has a %s error to %s', (errorType, status) => {
+    const rule: AlertRule = { ...podCrashRule, condition: { type: 'cluster_unreachable' } }
+    expect(evaluate([rule], [firing('a', {})], [], [{ name: 'c1', reachable: false, errorType }])).toEqual({ a: status })
   })
 })
