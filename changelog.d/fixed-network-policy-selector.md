@@ -1,0 +1,1 @@
+- Network policies that select pods with match expressions now show them. Before, a policy with only match expressions was shown as applying to all pods.
