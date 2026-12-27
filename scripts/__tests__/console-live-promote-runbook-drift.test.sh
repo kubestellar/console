@@ -100,13 +100,36 @@ CLASSIFIER_CJS="${REPO_ROOT}/.github/scripts/console-live-promote-failure-issue.
 # also exist there, or the .cjs pin guards a code path nothing exercises.
 CLASSIFIER_TEST_CJS="${REPO_ROOT}/.github/scripts/console-live-promote-failure-issue.test.cjs"
 # Section 20e's doc-truth arms read the SLO 7 row and the changelog
-# fragment that records the #26543 fix (#26554): both claimed the
-# helm-test.yml render check was live while the workflow carried no
-# such step.
+# record of the #26543 fix (#26554): both claimed the helm-test.yml
+# render check was live while the workflow carried no such step.
 SLO_DOC="${REPO_ROOT}/docs/SLO.md"
+CHANGELOG_MAIN="${REPO_ROOT}/CHANGELOG.md"
 CHANGELOG_FRAGMENT="${REPO_ROOT}/changelog.d/fixed-live-promote-digest-render.md"
+# The #26543 record lives in changelog.d/ only until the daily fold
+# consumes it (changelog-fragment-fold.yml, #25821): the fold's designed
+# steady state leaves changelog.d/ EMPTY (docs/RELEASING.md - a release
+# runner normally finds it empty at tag time), so requiring the fragment
+# file unconditionally fails the fold PR itself. The first fold after
+# the #26560/#26563 arms landed (PR #26581, 2026-12-27) died at this
+# suite's file check with 'missing file under test:
+# changelog.d/fixed-live-promote-digest-render.md' while the record it
+# guards sat folded into CHANGELOG.md intact; the previous day's fold
+# (#26528) passed only because it ran before those arms existed. Resolve
+# the record to whichever surface holds it: the fragment pre-fold, its
+# folded CHANGELOG.md bullet post-fold (the marker picks that one line,
+# so unrelated changelog entries cannot satisfy or trip the arm). An
+# empty resolution means the record is gone from both surfaces and arm
+# 20e fails on that instead of the suite dying at the file check.
+CHANGELOG_RECORD_MARKER="fixed the console-live promote canary's invalid image render"
+if [ -f "$CHANGELOG_FRAGMENT" ]; then
+  CHANGELOG_RECORD_TEXT="$(cat "$CHANGELOG_FRAGMENT")"
+elif grep -q "$CHANGELOG_RECORD_MARKER" "$CHANGELOG_MAIN"; then
+  CHANGELOG_RECORD_TEXT="$(grep "$CHANGELOG_RECORD_MARKER" "$CHANGELOG_MAIN" | head -n 1)"
+else
+  CHANGELOG_RECORD_TEXT=""
+fi
 
-for f in "$RUNBOOK" "$PROMOTE_YML" "$ALERT_YML" "$DOCS_INDEX" "$CLASSIFIER_CJS" "$CLASSIFIER_TEST_CJS" "$SLO_DOC" "$CHANGELOG_FRAGMENT"; do
+for f in "$RUNBOOK" "$PROMOTE_YML" "$ALERT_YML" "$DOCS_INDEX" "$CLASSIFIER_CJS" "$CLASSIFIER_TEST_CJS" "$SLO_DOC" "$CHANGELOG_MAIN"; do
   if [ ! -f "$f" ]; then
     echo "console-live-promote-runbook-drift: missing file under test: $f" >&2
     exit 1
@@ -1054,12 +1077,12 @@ if [ "$HELM_TEST_WIRED" -eq 0 ]; then
     fail "runbook states the helm-test render check is not yet wired" \
       "while .github/workflows/helm-test.yml carries no digest-pinned render step, the promote runbook's digest-pinning paragraph must name the check as not yet wired (a workflows-capable lane change) and must not say the helper and the render check 'are the fix and its gate' - the gate half is absent from the tree (#26554)"
   fi
-  if grep -q 'not yet wired' "$CHANGELOG_FRAGMENT" \
-    && ! grep -q 'fails on any app image line not in the' "$CHANGELOG_FRAGMENT"; then
-    pass "changelog fragment states the render check is not yet wired"
+  if grep -q 'not yet wired' <<<"$CHANGELOG_RECORD_TEXT" \
+    && ! grep -q 'fails on any app image line not in the' <<<"$CHANGELOG_RECORD_TEXT"; then
+    pass "changelog record states the render check is not yet wired"
   else
-    fail "changelog fragment states the render check is not yet wired" \
-      "changelog.d/fixed-live-promote-digest-render.md must say the helm-test.yml render check is not yet wired and must not claim it fails on any app image line form while the workflow carries no such step - the daily changelog-fragment-fold would ship the false claim into CHANGELOG.md (#26554)"
+    fail "changelog record states the render check is not yet wired" \
+      "changelog.d/fixed-live-promote-digest-render.md (or its folded CHANGELOG.md bullet once the daily fold consumes the fragment) must say the helm-test.yml render check is not yet wired and must not claim it fails on any app image line form while the workflow carries no such step - the daily changelog-fragment-fold would ship the false claim into CHANGELOG.md (#26554)"
   fi
 else
   # Wired: the doc surfaces' not-yet-wired statements must be gone in the
@@ -1071,6 +1094,17 @@ else
   else
     fail "doc surfaces flipped to the wired state with the helm-test wiring" \
       ".github/workflows/helm-test.yml now carries the digest-pinned render step, so the SLO 7 row and the promote runbook must drop their not-yet-wired statements in the same change - flip the docs with the wiring, never one without the other (#26554)"
+  fi
+  # The record itself must still exist on one of its two surfaces: the
+  # old file check enforced presence by dying on a missing changelog.d/
+  # fragment (and thereby broke the fold, which empties the directory);
+  # this arm keeps the presence guarantee while the resolution above
+  # follows the record through the fold.
+  if [ -n "$CHANGELOG_RECORD_TEXT" ]; then
+    pass "the #26543 changelog record exists (fragment or folded bullet)"
+  else
+    fail "the #26543 changelog record exists (fragment or folded bullet)" \
+      "the #26543 render-fix record is on neither surface: changelog.d/fixed-live-promote-digest-render.md is absent and CHANGELOG.md carries no bullet matching 'fixed the console-live promote canary's invalid image render' - a PR that deletes the record outright must not pass this suite"
   fi
 fi
 
