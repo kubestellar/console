@@ -8,7 +8,6 @@ import {
   USAGE_BAR_CLASSES,
   getColor,
   getIcon,
-  parseQuantity,
   formatResourceName,
   formatLimits,
 } from './NamespaceQuotas.utils'
@@ -67,34 +66,6 @@ describe('getIcon', () => {
   it('defaults to Gauge for unknown resources', () => {
     expect(getIcon('services')).toBe(Gauge)
     expect(getIcon('')).toBe(Gauge)
-  })
-})
-
-describe('parseQuantity', () => {
-  it('returns 0 for empty input', () => {
-    expect(parseQuantity('')).toBe(0)
-  })
-
-  it('parses binary suffixes (Gi/Mi/Ki)', () => {
-    expect(parseQuantity('1Gi')).toBe(1024 * 1024 * 1024)
-    expect(parseQuantity('2Mi')).toBe(2 * 1024 * 1024)
-    expect(parseQuantity('4Ki')).toBe(4 * 1024)
-  })
-
-  it('parses decimal suffixes (G/M/K)', () => {
-    expect(parseQuantity('1G')).toBe(1_000_000_000)
-    expect(parseQuantity('3M')).toBe(3_000_000)
-    expect(parseQuantity('5K')).toBe(5_000)
-  })
-
-  it('parses milli suffix (m) as divide-by-1000', () => {
-    expect(parseQuantity('500m')).toBe(0.5)
-    expect(parseQuantity('2000m')).toBe(2)
-  })
-
-  it('parses raw numbers with no suffix', () => {
-    expect(parseQuantity('42')).toBe(42)
-    expect(parseQuantity('3.14')).toBeCloseTo(3.14)
   })
 })
 

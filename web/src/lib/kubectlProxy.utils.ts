@@ -1,3 +1,5 @@
+import { parseK8sQuantity } from './k8s'
+
 const POD_PRIMARY_REASON_PRIORITY = [
   'OOMKilled',
   'CrashLoopBackOff',
@@ -39,39 +41,8 @@ export function getPrimaryPodProblem(problems: string[], fallback: string): stri
   return fallback
 }
 
-export function parseResourceQuantity(value: string | undefined): number {
-  if (!value) return 0
-  const match = value.match(/^(\d+(?:\.\d+)?)(Ki|Mi|Gi|Ti|k|K|M|G|T|m)?$/)
-  if (!match) {
-    const num = parseFloat(value)
-    return isNaN(num) ? 0 : num
-  }
-  const num = parseFloat(match[1])
-  const suffix = match[2]
-  switch (suffix) {
-    case 'Ki':
-      return num * 1024
-    case 'Mi':
-      return num * 1024 * 1024
-    case 'Gi':
-      return num * 1024 * 1024 * 1024
-    case 'Ti':
-      return num * 1024 * 1024 * 1024 * 1024
-    case 'k':
-    case 'K':
-      return num * 1000
-    case 'M':
-      return num * 1000 * 1000
-    case 'G':
-      return num * 1000 * 1000 * 1000
-    case 'T':
-      return num * 1000 * 1000 * 1000 * 1000
-    case 'm':
-      return num / 1000
-    default:
-      return num
-  }
-}
+/** Same as {@link parseK8sQuantity}, under the name used by the kubectl proxy. */
+export const parseResourceQuantity = parseK8sQuantity
 
 export function parseResourceQuantityMillicores(value: string | undefined): number {
   if (!value) return 0
