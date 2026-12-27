@@ -43,19 +43,6 @@ export function getIcon(resource: string): LucideIcon {
   return Gauge
 }
 
-export function parseQuantity(value: string): number {
-  if (!value) return 0
-  const num = parseFloat(value)
-  if (value.endsWith('Gi')) return num * 1024 * 1024 * 1024
-  if (value.endsWith('Mi')) return num * 1024 * 1024
-  if (value.endsWith('Ki')) return num * 1024
-  if (value.endsWith('G')) return num * 1000000000
-  if (value.endsWith('M')) return num * 1000000
-  if (value.endsWith('K')) return num * 1000
-  if (value.endsWith('m')) return num / 1000
-  return num
-}
-
 export function formatResourceName(name: string): string {
   const formatted = name
     .replace(/^requests\./, '')

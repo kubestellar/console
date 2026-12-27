@@ -1,0 +1,1 @@
+- Mission Control now reads the resource requests of Kubara charts correctly when it picks clusters. Before, `cpu: 0.5` counted as 0, `memory: 1.5Gi` as almost nothing, and requests listed after limits were not found.

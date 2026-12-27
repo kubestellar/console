@@ -5,6 +5,7 @@
 import type { TFunction } from 'i18next'
 import { MS_PER_SECOND, MS_PER_MINUTE, MS_PER_HOUR, MS_PER_DAY, MS_PER_MONTH, MS_PER_YEAR, SECONDS_PER_MINUTE, MINUTES_PER_HOUR } from './constants/time'
 import { BYTES_PER_KIB } from './constants/units'
+import { parseK8sQuantity } from './k8s'
 
 /**
  * Format the elapsed time between two ISO timestamps as a compact string.
@@ -24,50 +25,6 @@ export function formatProwDuration(startTime: string, endTime?: string): string 
   if (hours > 0) return `${hours}h ${minutes % MINUTES_PER_HOUR}m`
   if (minutes > 0) return `${minutes}m`
   return `${seconds}s`
-}
-
-/**
- * Parse Kubernetes resource quantity strings (e.g., "16077540Ki", "4Gi", "500Mi")
- * and convert to bytes
- */
-function parseK8sQuantity(value: string): number {
-  if (!value) return 0
-
-  const match = value.match(/^(\d+(?:\.\d+)?)\s*([KMGTPE]i?)?$/i)
-  if (!match) return parseInt(value, 10) || 0
-
-  const num = parseFloat(match[1])
-  const unit = (match[2] || '').toLowerCase()
-
-  // Binary units (Ki, Mi, Gi, Ti, Pi, Ei)
-  const binaryMultipliers: Record<string, number> = {
-    '': 1,
-    'ki': 1024,
-    'mi': 1024 ** 2,
-    'gi': 1024 ** 3,
-    'ti': 1024 ** 4,
-    'pi': 1024 ** 5,
-    'ei': 1024 ** 6,
-  }
-
-  // Decimal units (K, M, G, T, P, E)
-  const decimalMultipliers: Record<string, number> = {
-    'k': 1000,
-    'm': 1000 ** 2,
-    'g': 1000 ** 3,
-    't': 1000 ** 4,
-    'p': 1000 ** 5,
-    'e': 1000 ** 6,
-  }
-
-  if (unit in binaryMultipliers) {
-    return num * binaryMultipliers[unit]
-  }
-  if (unit in decimalMultipliers) {
-    return num * decimalMultipliers[unit]
-  }
-
-  return num
 }
 
 /** Options for {@link formatBytes}. */

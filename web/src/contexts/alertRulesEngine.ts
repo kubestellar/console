@@ -492,12 +492,12 @@ export function createAlertRulesEngine({
 
   const evaluateClusterUnreachable = (rule: AlertRule) => {
     for (const cluster of getRelevantClusters(rule)) {
-      if (cluster.reachable !== false) {
+      // Certificate errors have their own rule
+      if (cluster.reachable !== false || cluster.errorType === 'certificate') {
         deleteNotifiedKey(alertDedupKey(rule.id, rule.condition.type, cluster.name))
         queueAutoResolve(rule.id, cluster.name)
         continue
       }
-      if (cluster.errorType === 'certificate') continue
       const errorLabel = cluster.errorType === 'timeout'
         ? 'connection timed out'
         : cluster.errorType === 'auth'

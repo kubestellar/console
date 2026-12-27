@@ -54,6 +54,10 @@ const PARSE_FAILURE_SENTINEL = `# masking parse error — full content hidden\n$
  * Secrets; ConfigMaps use `data`. */
 const SENSITIVE_FIELDS: ReadonlySet<string> = new Set(['data', 'stringData'])
 
+/** `kubectl apply` stores the whole applied object, values included, in this
+ * annotation, so it has to be masked as well. */
+const LAST_APPLIED_ANNOTATION = 'kubectl.kubernetes.io/last-applied-configuration'
+
 /** Walk one parsed YAML document and replace every value inside the
  * sensitive top-level fields with the placeholder. Mutates `doc` in
  * place and returns it for convenience. The walk only descends one
@@ -73,6 +77,10 @@ function maskSensitiveFields(doc: unknown): unknown {
       }
       obj[field] = masked
     }
+  }
+  const annotations = (obj.metadata as { annotations?: Record<string, unknown> } | null | undefined)?.annotations
+  if (annotations?.[LAST_APPLIED_ANNOTATION] !== undefined) {
+    annotations[LAST_APPLIED_ANNOTATION] = YAML_MASK_PLACEHOLDER
   }
   return obj
 }

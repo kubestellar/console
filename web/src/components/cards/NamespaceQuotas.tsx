@@ -30,11 +30,11 @@ import type {
 } from './NamespaceQuotas.types'
 import {
   LIMIT_SORT_COMPARATORS,
-  parseQuantity,
   formatResourceName,
   QUOTA_SORT_COMPARATORS,
   SORT_OPTIONS,
 } from './NamespaceQuotas.utils'
+import { parseK8sQuantity } from '../../lib/k8s'
 
 export function NamespaceQuotas({ config }: NamespaceQuotasProps) {
   const { t } = useTranslation(['cards', 'common'])
@@ -132,8 +132,8 @@ export function NamespaceQuotas({ config }: NamespaceQuotasProps) {
         Object.keys(quota.hard).forEach(resource => {
           const limitVal = quota.hard[resource]
           const usedVal = quota.used[resource] || '0'
-          const limitNum = parseQuantity(limitVal)
-          const usedNum = parseQuantity(usedVal)
+          const limitNum = parseK8sQuantity(limitVal)
+          const usedNum = parseK8sQuantity(usedVal)
           const percent = limitNum > 0 ? (usedNum / limitNum) * 100 : 0
 
           usages.push({

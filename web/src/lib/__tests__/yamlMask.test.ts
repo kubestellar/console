@@ -219,4 +219,23 @@ describe('maskKubernetesYamlData', () => {
     // Multi-doc separator preserved
     expect(masked).toContain('---')
   })
+
+  it('masks the copy of the values that kubectl apply keeps in an annotation', () => {
+    const input = [
+      'apiVersion: v1',
+      'kind: Secret',
+      'metadata:',
+      '  name: db',
+      '  annotations:',
+      '    team: payments',
+      '    kubectl.kubernetes.io/last-applied-configuration: |',
+      '      {"apiVersion":"v1","data":{"password":"aHVudGVyMg=="},"kind":"Secret"}',
+      'data:',
+      '  password: aHVudGVyMg==',
+    ].join('\n')
+    const result = maskKubernetesYamlData(input)
+    expect(result).not.toContain('aHVudGVyMg==')
+    expect(result).toContain('kubectl.kubernetes.io/last-applied-configuration')
+    expect(result).toContain('team: payments')
+  })
 })

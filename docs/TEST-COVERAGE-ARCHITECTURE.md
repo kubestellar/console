@@ -87,7 +87,7 @@ The console supports **E2E code coverage** via Istanbul instrumentation:
 1. `VITE_COVERAGE=true` enables `vite-plugin-istanbul` at build time.
 2. Playwright tests run against the instrumented build.
 3. Istanbul JSON output is written to `.nyc_output/`.
-4. `npm run coverage:report` (`scripts/coverage-report.mjs`) merges shard
+4. `npm run coverage:report` (`web/scripts/coverage-report.mjs`) merges shard
    data and generates text, HTML, and LCOV reports.
 
 ### Visual Regression
@@ -122,7 +122,7 @@ code-coverage instrumentation. The pipeline:
    runners to stay within memory limits.
 2. **Merge** — Each shard produces an Istanbul-format JSON file. The merge step
    combines them into a single coverage map.
-3. **Report** — `scripts/coverage-report.mjs` reads from `.nyc_output/`,
+3. **Report** — `web/scripts/coverage-report.mjs` reads from `.nyc_output/`,
    generates text/HTML/LCOV, and extracts the **statements** percentage.
 4. **Gate** — `coverage-gate.yml` compares the percentage to
    `COVERAGE_THRESHOLD: 91`. PRs that reduce coverage below this number are

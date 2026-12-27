@@ -1,0 +1,1 @@
+- The masked YAML of Secrets and ConfigMaps now also hides the copy of the values that `kubectl apply` keeps in an annotation.
