@@ -1003,19 +1003,17 @@ else
     "pre-upgrade-pvc-migration.yaml renders .Values.migration.image (bitnami/kubectl, tag-based only); if this changed, re-check whether the 20b sweep still covers every .Values.image site"
 fi
 # 20d. (workflow half, #26543) helm-test.yml must render the chart with a
-# digest-pinned tag and assert the @ form. The arm is OPTIONAL until that
-# wiring lands: the render check lives in .github/workflows/helm-test.yml,
-# which only a workflows-capable lane can change. When the wiring lands
-# (issue #26543 carries the exact spec), this arm becomes mandatory by
-# removing the "|| not-yet-wired" clause below - the clause itself is what
-# the workflows lane's PR removes, in the same PR as the wiring.
+# digest-pinned tag and assert the @ form. The arm was OPTIONAL until the
+# wiring landed (the render check lives in .github/workflows/helm-test.yml,
+# which only a workflows-capable lane can change); the wiring is now live,
+# so the "|| not-yet-wired" tolerance clause is gone and the arm is
+# mandatory in both directions.
 HELM_TEST_YML="${REPO_ROOT}/.github/workflows/helm-test.yml"
-if { [ -f "$HELM_TEST_YML" ] \
+if [ -f "$HELM_TEST_YML" ] \
   && grep -q 'DIGEST_HASH' "$HELM_TEST_YML" \
   && grep -q 'image.tag="sha256:${DIGEST_HASH}"' "$HELM_TEST_YML" \
   && grep -q 'helm-digest.yaml' "$HELM_TEST_YML" \
-  && grep -q 'console@sha256:${DIGEST_HASH}' "$HELM_TEST_YML"; } \
-  || ! grep -q 'Template — digest-pinned tag' "$HELM_TEST_YML" 2>/dev/null; then
+  && grep -q 'console@sha256:${DIGEST_HASH}' "$HELM_TEST_YML"; then
   pass "helm-test renders a digest-pinned values set and asserts the @ form"
 else
   fail "helm-test renders a digest-pinned values set and asserts the @ form" \
