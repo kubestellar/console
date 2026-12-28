@@ -3,7 +3,7 @@
 # semgrep group). Used with:
 #   pip install --require-hashes -r .github/requirements-nightly.txt
 #
-# Regenerated 2026-12-20 from semgrep==1.189.0 (the file's only top-level
+# Regenerated 2026-12-20 from semgrep==1.190.0 (the file's only top-level
 # requirement) with:
 #   pip download --only-binary :all: \
 #     --platform manylinux2014_x86_64 --platform manylinux_2_34_x86_64 \
@@ -182,7 +182,7 @@ ruamel-yaml==0.19.1 \
 semantic-version==2.10.0 \
     --hash=sha256:de78a3b8e0feda74cabc54aab2da702113e33ac9d9eb9d2389bcf1f58b7d9177
 
-semgrep==1.189.0 \
+semgrep==1.190.0 \
     --hash=sha256:9e811f0c93b0ca03a3c7400aa9ba9626ff665ca077172070a0d0f97c45f88739
 
 sse-starlette==4.0.1 \
