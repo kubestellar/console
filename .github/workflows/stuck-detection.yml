@@ -26,9 +26,11 @@ jobs:
           TIMEOUT_HOURS=6
           CUTOFF=$(date -u -d "${TIMEOUT_HOURS} hours ago" +%Y-%m-%dT%H:%M:%SZ)
           
-          # Find in_progress runs older than timeout
+          # Find in_progress runs older than timeout. The status filter must be
+          # server-side: the default page (newest 30 runs) is all completed runs
+          # when a run is stuck, so client-side filtering never sees it.
           STUCK_RUNS=$(gh api \
-            "repos/${{ github.repository }}/actions/runs" \
+            "repos/${{ github.repository }}/actions/runs?status=in_progress&per_page=100" \
             --jq ".workflow_runs[] | select(.status == \"in_progress\" and .created_at < \"${CUTOFF}\") | {id: .id, name: .name, created_at: .created_at, html_url: .html_url}" \
             | jq -s '.')
           
