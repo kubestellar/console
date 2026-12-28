@@ -103,7 +103,7 @@ The console supports **E2E code coverage** via Istanbul instrumentation:
 |----------|---------|---------|
 | `coverage-gate.yml` | PR (src changes) | Smoke coverage on modified files; threshold **91 %** |
 | `coverage-hourly.yml` | Push to main | Full 12-shard coverage suite; updates README badge |
-| `coverage-weekly-review.yml` | Schedule | Weekly trend analysis |
+| `coverage-weekly-review.yml` | Schedule | Weekly trend analysis; failures attributed resolved vs still-open (a later green run or a closed per-run tracker resolves; the threshold applies to the still-open bucket), an exact 7x24h window, week-scoped dedup, and run links in the tracker body (issue #26620 fixed; see [`runbooks/coverage-weekly-review-trend.md`](runbooks/coverage-weekly-review-trend.md)) |
 | `fullstack-e2e.yml` | PR / manual | Full-stack Playwright run (Go backend + frontend) |
 | `nightly-test-suite.yml` | Schedule | Nightly deep tests (health, page coverage, RCE scan) |
 | `go-test.yml` | PR | Go unit tests plus total/per-package coverage ratchets and uploaded coverage artifacts |

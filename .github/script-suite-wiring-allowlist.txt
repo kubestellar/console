@@ -44,3 +44,8 @@
 # same as the check-api-list-pagination entry above.
 
 # (empty): the nightly-tool-pin-drift suite (#26105) is wired by this PR adding its run line to pre-merge-gate.yml's "Run repo-script test suites (wiring backlog)" step; the entry #26106 carried while the wiring was this workflows-lane half is dropped here, the same as the inventory-count-drift entry above.
+# (empty): the coverage-weekly-review-trend-drift suite (#26620) is wired by
+# this PR adding its run line to pre-merge-gate.yml's "Run repo-script test
+# suites (wiring backlog)" step together with the workflow-half fix; the
+# allowlist entry the doc-truth half carried while it waited is dropped,
+# the same move the nightly-tool-pin-drift entry above made.

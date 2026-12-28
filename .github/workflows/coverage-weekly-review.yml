@@ -32,53 +32,92 @@ jobs:
             const REVIEW_DAYS = parseInt(process.env.REVIEW_DAYS || '7');
             const since = new Date(Date.now() - REVIEW_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
-            // Get hourly coverage workflow runs from past week
+            // Get hourly coverage workflow runs from the past 7x24h window
+            // (full ISO timestamp, not a calendar-day floor: the old
+            // date-part floor let a run from the day before the window
+            // start be counted in two consecutive filings, defect 2 of
+            // the #26620 set).
             const { data: runs } = await github.rest.actions.listWorkflowRuns({
               owner: context.repo.owner,
               repo: context.repo.repo,
               workflow_id: 'coverage-hourly.yml',
               status: 'completed',
               per_page: 100,
-              created: `>=${since.split('T')[0]}`,
+              created: `>=${since}`,
             });
 
             const totalRuns = runs.workflow_runs.length;
             const successful = runs.workflow_runs.filter(r => r.conclusion === 'success').length;
-            const failed = runs.workflow_runs.filter(r => r.conclusion === 'failure').length;
             const cancelled = runs.workflow_runs.filter(r => r.conclusion === 'cancelled').length;
+
+            // Attribute each failure before counting it (#26620 defect 1): a failed
+            // run is resolved when a later run of the same workflow completed
+            // successfully, or its own per-run tracker issue is closed (the hourly
+            // workflow's merge-coverage step files "N test failure(s) in Coverage
+            // Suite run #M" per red run; matching on the run number is the same
+            // identity select-tracker uses, #25598).
+            const failedRuns = runs.workflow_runs.filter(r => r.conclusion === 'failure');
+            const resolved = [];
+            const stillOpen = [];
+            for (const r of failedRuns) {
+              const laterGreen = runs.workflow_runs.some(
+                (g) => g.conclusion === 'success' && new Date(g.created_at) > new Date(r.created_at)
+              );
+              if (laterGreen) { resolved.push(r); continue; }
+              const { data: trackerSearch } = await github.rest.search.issuesAndPullRequests({
+                q: `repo:${context.repo.owner}/${context.repo.repo} is:issue is:closed in:title "Coverage Suite run #${r.run_number}"`,
+                per_page: 1,
+              });
+              if (trackerSearch.total_count > 0) resolved.push(r); else stillOpen.push(r);
+            }
+            const failed = failedRuns.length;
+            const resolvedCount = resolved.length;
+            const openCount = stillOpen.length;
             const successRate = totalRuns > 0 ? Math.round((successful / totalRuns) * 100) : 0;
 
-            console.log(`Past ${REVIEW_DAYS} days: ${totalRuns} runs, ${successful} success, ${failed} failed, ${cancelled} cancelled (${successRate}% success rate)`);
+            console.log(`Past ${REVIEW_DAYS} days: ${totalRuns} runs, ${successful} success, ${failed} failed (${resolvedCount} resolved in-window, ${openCount} still open), ${cancelled} cancelled (${successRate}% success rate)`);
 
-            // Check for flaky pattern (> 10% failure rate)
+            // Threshold on the still-open bucket only: a week whose failures all
+            // resolved is a healthy week and must not file a bug (#26620 defect 1;
+            // the 2026-12-28 filing counted nine fixed failures as an open bug).
             const FLAKY_THRESHOLD = 10;
+            const openRate = totalRuns > 0 ? Math.round((openCount / totalRuns) * 100) : 0;
             const failureRate = totalRuns > 0 ? Math.round((failed / totalRuns) * 100) : 0;
 
             let issues = [];
 
-            if (failureRate > FLAKY_THRESHOLD) {
+            if (openRate > FLAKY_THRESHOLD) {
+              const weekStart = since.slice(0, 10);
               issues.push({
-                title: `[Coverage] ${failureRate}% test failure rate in past week (${failed}/${totalRuns} runs)`,
-                body: `## Weekly Coverage Review\n\n` +
-                  `The hourly coverage suite had a **${failureRate}% failure rate** this week.\n\n` +
+                title: `[Coverage] ${openRate}% unresolved test failure rate in week of ${weekStart} (${openCount}/${totalRuns} runs)`,
+                body: `## Weekly Coverage Review (week of ${weekStart})\n\n` +
+                  `The hourly coverage suite had **${openCount} still-open failure(s)** this week (of ${failed} total failures; ${resolvedCount} resolved in-window).\n\n` +
                   `| Metric | Value |\n|--------|-------|\n` +
                   `| Total runs | ${totalRuns} |\n` +
                   `| Successful | ${successful} |\n` +
                   `| Failed | ${failed} |\n` +
+                  `| Resolved in-window | ${resolvedCount} |\n` +
+                  `| Still open | ${openCount} |\n` +
                   `| Cancelled | ${cancelled} |\n` +
                   `| Success rate | ${successRate}% |\n\n` +
+                  `### Still-open failed runs (${openCount})\n` +
+                  stillOpen.map(r => `- [run #${r.run_number}](${r.html_url}) (${r.created_at.slice(0, 10)})`).join('\n') + `\n\n` +
+                  `### Resolved in-window (${resolvedCount})\n` +
+                  resolved.map(r => `- [run #${r.run_number}](${r.html_url}) (${r.created_at.slice(0, 10)})`).join('\n') + `\n\n` +
                   `### Action needed\n` +
-                  `- [ ] Review failed run logs to identify flaky tests\n` +
-                  `- [ ] Harden or skip consistently failing tests\n` +
-                  `- [ ] Fix root cause of intermittent failures\n\n` +
+                  `- [ ] Work the still-open failures above (each links its run log; the per-run tracker is linked from the run's own issue)\n` +
+                  `- [ ] If a failure recurs across weeks, its per-run tracker carries the failing test names\n\n` +
                   `_Auto-generated by Weekly Coverage Review_`,
                 labels: ['bug', 'help wanted', 'auto-qa'],
+                week_start: weekStart,
               });
             }
 
-            // Create issues if needed
+            // Create issues if needed; the dedup is scoped to the SAME week
+            // (#26620 defect 3: the old find on any open [Coverage] title kept the
+            // Nov-16 tracker open and suppressed the Nov-23/Nov-30 50%-week
+            // filings behind it).
             for (const issue of issues) {
-              // Check for existing open issue with same title prefix
               const { data: existing } = await github.rest.issues.listForRepo({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
@@ -87,8 +126,9 @@ jobs:
                 per_page: 50,
               });
 
-              const titlePrefix = issue.title.split(' in past')[0];
-              const duplicate = existing.find(e => e.title.includes('[Coverage]'));
+              const duplicate = existing.find(
+                e => e.title.includes(`week of ${issue.week_start}`)
+              );
 
               if (!duplicate) {
                 await github.rest.issues.create({
@@ -100,10 +140,10 @@ jobs:
                 });
                 console.log(`Created issue: ${issue.title}`);
               } else {
-                console.log(`Skipped duplicate: ${duplicate.title}`);
+                console.log(`Skipped duplicate for week of ${issue.week_start}: ${duplicate.title}`);
               }
             }
 
             if (issues.length === 0) {
-              console.log(`All clear — ${successRate}% success rate is above ${FLAKY_THRESHOLD}% threshold`);
+              console.log(`All clear: ${openCount} still-open failure(s) (${openRate}%) at or below ${FLAKY_THRESHOLD}% threshold; ${resolvedCount} resolved in-window`);
             }
