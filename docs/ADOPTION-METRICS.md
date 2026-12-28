@@ -8,7 +8,7 @@ CNCF incubation requires demonstrable evidence of adoption, production usage, an
 
 > **Note:** Placeholder values are marked with `_TBD_`. Replace with actual data when available. Snapshot date should be recorded with each update.
 
-**Last updated:** 2026-12-21 (automatable subset via `scripts/collect-adoption-metrics.mjs`; GA4 fields via `scripts/collect-adoption-metrics-ga4.mjs`)
+**Last updated:** 2026-12-28 (automatable subset via `scripts/collect-adoption-metrics.mjs`; GA4 fields via `scripts/collect-adoption-metrics-ga4.mjs`)
 
 > **Automatable vs owner-only split (#25217, #25288):** the fields reachable
 > from public APIs with no maintainer credentials are collected and dated by
@@ -111,11 +111,11 @@ Installs of the [kubestellar/homebrew-tap](https://github.com/kubestellar/homebr
 
 | Formula | 30d installs | 90d installs | 365d installs |
 |---------|--------------|--------------|---------------|
-| `kubestellar/tap/kc-agent` | 75 | 290 | 463 |
-| `kubestellar/tap/kubestellar-ops` | 5 | 10 | 48 |
-| `kubestellar/tap/kubestellar-deploy` | 4 | 10 | 43 |
+| `kubestellar/tap/kc-agent` | 49 | 276 | 464 |
+| `kubestellar/tap/kubestellar-ops` | 6 | 12 | 50 |
+| `kubestellar/tap/kubestellar-deploy` | 5 | 12 | 45 |
 
-> Pre-rename formula names the 365d window still records install attempts against (`kubestellar/tap/kkc-agent` 11, `kubestellar/tap/kubectl-claude` 4, `kubestellar/tap/klaude-deploy` 2, `kubestellar/tap/klaude` 1, `kubestellar/tap/klaude-ops` 1): failed `brew install`s from users following stale docs, not live formulas. The renames landed 2026-01-28 ([homebrew-tap#2](https://github.com/kubestellar/homebrew-tap/pull/2)); the migration guide is [kubestellar-mcp's HOMEBREW.md](https://github.com/kubestellar/kubestellar-mcp/blob/main/docs/HOMEBREW.md).
+> Pre-rename formula names the 365d window still records install attempts against (`kubestellar/tap/kkc-agent` 11, `kubestellar/tap/kubectl-claude` 4, `kubestellar/tap/klaude-deploy` 2, `kubestellar/tap/klaude-ops` 1, `kubestellar/tap/klaude` 1): failed `brew install`s from users following stale docs, not live formulas. The renames landed 2026-01-28 ([homebrew-tap#2](https://github.com/kubestellar/homebrew-tap/pull/2)); the migration guide is [kubestellar-mcp's HOMEBREW.md](https://github.com/kubestellar/kubestellar-mcp/blob/main/docs/HOMEBREW.md).
 
 ### Installation Methods
 
@@ -192,9 +192,9 @@ population is named in its row below.
 | Funnel stage | Query basis (GA4 event + parameter) | Value |
 |--------------|-------------------------------------|-------|
 | 1. Landing: users reaching the console | `page_view` on `/` (distinct users; hosted hostname only; first emitted on interaction, see caveat above) | 178 |
-| 2. Agent connect: users with ≥ 1 `ksc_agent_connected` | `ksc_agent_connected` (distinct users; all hostnames — self-hosted half, see caveat above; params `agent_version`, `cluster_count`) | _TBD_ |
+| 2. Agent connect: users with ≥ 1 `ksc_agent_connected` | `ksc_agent_connected` (distinct users; all hostnames — self-hosted half, see caveat above; params `agent_version`, `cluster_count`) | 6 |
 | 3. First mission started | `ksc_mission_started` (distinct users; hosted hostname only; params `mission_type`, `agent_provider`) | 4 |
-| 4. First mission completed | `ksc_mission_completed` (distinct users; hosted hostname only; params `mission_type`, `duration_sec`) | _TBD_ |
+| 4. First mission completed | `ksc_mission_completed` (distinct users; hosted hostname only; params `mission_type`, `duration_sec`) | 0 |
 
 Derived conversion rates (fill alongside the table):
 
