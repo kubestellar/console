@@ -128,8 +128,10 @@ is set; before it, points are label-derived and unaffected).
 
 **Objective (proposed):** 100% of scheduled runs pass.
 
-**Current state (known-red, recorded 2026-12-25):** this SLO has been at 0%
-since 2026-10-15 — 72 consecutive daily failures through 2026-12-25, last
+**Current state (known-red, recorded 2026-12-25; streak count moved 2026-12-28):** this SLO has been at 0%
+since 2026-10-15, 74 consecutive daily failures through 2026-12-27 (runs
+52067222786 on Dec-27 and 51907523785 on Dec-26 extend the 72-through-Dec-25
+record), last
 success 2026-10-14T06:22:39Z (run 38521844641). The cause is known,
 owner-parked, and **must not be retried from CI**: the
 `KUBESTELLAR_CONSOLE_APP_*` repo secrets point at the `hivecommons-hive`
@@ -165,10 +167,11 @@ but nothing else measures whether the public site is advancing at all.
 streak of 3 or more consecutive days escalated to the owner as a
 release-channel outage.
 
-**Current state (known-red, recorded 2026-12-26):** the promote has failed
-9 consecutive scheduled runs (Dec 18–26: runs 50294768415, 50486883293,
+**Current state (known-red, recorded 2026-12-26; streak count and blocker
+set moved 2026-12-28):** the promote has failed
+10 consecutive scheduled runs (Dec 18–27: runs 50294768415, 50486883293,
 50624650811, 50800329902, 51057017190, 51331873928, 51584668792,
-51784733450, 51947265067). The first eight failed at the
+51784733450, 51947265067, 52108216873). The first eight failed at the
 `Pre-flight deployer RBAC escalation check` step (the Dec-19 run
 reached the deploy step and was refused there, same cause): the
 `console-live-deployer` ServiceAccount holds the patch verb on the chart's
@@ -189,9 +192,15 @@ reference the kubelet rejects — so the canary pod sat in
 canary` (#26543; the chart now renders `repository@sha256:<hash>`,
 the drift-suite chart arms in `pre-merge-gate.yml` gate the rendering,
 and the `helm-test.yml` digest-pinned render check the issue also
-specifies gates the form on every chart-touching PR). Two blockers now hold the channel: the
-owner-only RBAC grant above and this rendering fix's first scheduled
-run. The last green promote is run 50052130038
+specifies gates the form on every chart-touching PR). **The Dec-27 run
+(52108216873) closed that repo-side blocker end-to-end**: it resolved the
+candidate digest (`sha256:7d1e2225...`), rendered `repository@sha256:`
+and rolled the canary deployment out successfully at 12:26:28 UTC (the
+exact step that died in `InvalidImageName` the day before), then failed
+at the `Pre-flight deployer RBAC escalation check` with the identical
+owner-only cause (the same 130 missing (verb, resource) pairs over 36
+resources the tracker records). One blocker now holds the channel: the
+owner-only RBAC grant above. The last green promote is run 50052130038
 (2026-12-17 12:24 UTC, which deployed `main-c40f6812` — its evidence
 artifact's `diagnostics/live-pod-logs.log` records the pod starting with
 that version), so this is promote-availability, not an availability
@@ -201,7 +210,7 @@ appends the recurrence to the tracker, the #26336 label merge keeps park
 state stable across failures).
 
 **The serving image is NOT pinned to the last green promote (recorded
-2026-12-25; serving reading refreshed 2026-12-26).** While every helm
+2026-12-25; serving reading refreshed 2026-12-28).** While every helm
 upgrade was refused, the promote still deployed by mutable tag
 (`image.tag: main`, `pullPolicy: Always`), so a pod restart re-pulled
 whatever `:main` currently pointed at. That happened twice during this
@@ -209,7 +218,8 @@ outage: the serving pod (started 2026-12-19 by the rolled-back Dec-19
 upgrade attempt) was killed 2026-12-22 13:22:32 UTC (exit 137 under the 1Gi
 limit, `/health` green to 13:22:30) and its restart re-pulled the Dec-22
 build (`main-d324a2b1`, a build no green promote ever tested); and the
-restart chain has since advanced again - verified 2026-12-26 02:10 UTC,
+restart chain has since advanced again - verified 2026-12-26 02:10 UTC
+and unchanged on re-read 2026-12-28 00:05 UTC,
 `GET https://console-live.kubestellar.io/api/version` returns
 `main-2472058e6` (the 2026-12-25 17:06 merge of #26496), the second build
 past the last green promote's `main-c40f6812`. Verify what production
@@ -226,8 +236,13 @@ digest with a colon and the kubelet rejected the image name. The
 `kubestellar-console.image` helper now renders `repository@sha256:<hash>`
 and the `pre-merge-gate.yml` drift arms gate the rendering; the
 `helm-test.yml` digest-pinned render check #26543 specifies now
-asserts the form on every chart-touching PR, so until a promote runs green
-past that step, the serving drift above is still live.) The dark channel
+asserts the form on every chart-touching PR. The Dec-27 run 52108216873
+ran green past that render step - the canary deployed the
+digest-pinned image and rolled out - so the rendering half is verified
+end-to-end; only the owner-only RBAC grant still stops a promote before
+`Deploy candidate to console-live`, so the serving drift above stays
+live until the channel reopens and the next green promote deploys a
+tested digest.) The dark channel
 predates the fix, so the drift already
 recorded above stays until the channel reopens and the next green promote
 deploys a tested digest. See
