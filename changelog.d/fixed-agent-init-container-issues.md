@@ -1,1 +1,0 @@
-- Pod issues read through the local agent now include failing init containers, containers that exited with an error and invalid image names, as the backend already does. Finished pods, such as completed Jobs, are no longer listed because of earlier restarts.

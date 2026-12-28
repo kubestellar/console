@@ -1,2 +1,0 @@
-- Namespace quota usage is now right for limits and usage in `Ti`, `Pi`, `Ei`, `T`, `P`, `E` and `k`. Before, these units were ignored, so 512Gi used of a 1Ti limit showed far above 100% instead of 50%.
-- Memory sizes that Kubernetes reports in thousandths of a byte, such as `4294967296000m`, are no longer shown a billion times too large.

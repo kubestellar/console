@@ -1,1 +1,0 @@
-- Security issues read through the local agent no longer say "Missing security context" for pods that set one at the pod level, or for containers that only turn off privilege escalation or set a user.
