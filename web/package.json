@@ -109,7 +109,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
-    "@netlify/functions": "^7.0.0",
+    "@netlify/functions": "^7.1.1",
     "@playwright/test": "1.61.1",
     "@storybook/addon-a11y": "^11.0.6",
     "@storybook/react": "^11.0.6",
