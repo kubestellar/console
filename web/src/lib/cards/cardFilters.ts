@@ -85,6 +85,7 @@ export interface UseLocalClusterFilterResult {
  */
 export function useLocalClusterFilter(options: { storageKey?: string } = {}): UseLocalClusterFilterResult {
   const { storageKey } = options
+  const { isAllClustersSelected } = useGlobalFilters()
   // Same localStorage key and format as useCardFilters, so a selection made
   // before this hook was adopted is still restored on revisit.
   const [localClusterFilter, setLocalClusterFilterState] = useState<string[]>(() => {
@@ -96,7 +97,19 @@ export function useLocalClusterFilter(options: { storageKey?: string } = {}): Us
       return []
     }
   })
+  // Snapshot of the local selection taken when a global cluster filter is
+  // applied so clearing the global filter restores it (#26161).
+  const savedBeforeGlobalRef = useRef<string[] | null>(null)
+  const localClusterFilterRef = useRef(localClusterFilter)
+  const prevIsAllClustersSelectedRef = useRef(isAllClustersSelected)
+
+  useEffect(() => {
+    localClusterFilterRef.current = localClusterFilter
+  }, [localClusterFilter])
+
   const setLocalClusterFilter = useCallback((clusters: string[]) => {
+    // A manual local change supersedes any pending restore snapshot.
+    savedBeforeGlobalRef.current = null
     setLocalClusterFilterState(clusters)
     if (storageKey) {
       if (clusters.length === 0) {
@@ -106,6 +119,27 @@ export function useLocalClusterFilter(options: { storageKey?: string } = {}): Us
       }
     }
   }, [storageKey])
+
+  useEffect(() => {
+    const wasAllSelected = prevIsAllClustersSelectedRef.current
+    prevIsAllClustersSelectedRef.current = isAllClustersSelected
+
+    if (wasAllSelected && !isAllClustersSelected) {
+      // Global cluster filter applied: remember local selection without
+      // erasing the persisted storage entry, and clear active local state.
+      if (localClusterFilterRef.current.length > 0) {
+        savedBeforeGlobalRef.current = localClusterFilterRef.current
+        setLocalClusterFilterState([])
+      }
+    } else if (!wasAllSelected && isAllClustersSelected) {
+      // Global cluster filter cleared: restore the saved local selection.
+      if (savedBeforeGlobalRef.current !== null) {
+        const toRestore = savedBeforeGlobalRef.current
+        savedBeforeGlobalRef.current = null
+        setLocalClusterFilter(toRestore)
+      }
+    }
+  }, [isAllClustersSelected, setLocalClusterFilter])
   const [showClusterFilter, setShowClusterFilter] = useState(false)
   const clusterFilterRef = useRef<HTMLDivElement>(null)
 

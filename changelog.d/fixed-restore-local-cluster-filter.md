@@ -1,0 +1,1 @@
+- Fixed `useLocalClusterFilter` to preserve and restore the card-local cluster selection when a global cluster filter is applied and then cleared (#26161).
