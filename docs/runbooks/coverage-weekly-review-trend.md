@@ -19,45 +19,37 @@ the workflow as "Weekly trend analysis".
 
 ## Current Status
 
-**Four known defects, all open (recorded 2026-12-28, issue #26620).** The
-step is not yet fixed; this runbook records how to read its output until it
-is, and what the fix must change. This section MUST be rewritten when the
-workflow fix lands; the drift suite pins that move (see below).
+**All four defects fixed (2026-12-28, issue #26620, delivered by the
+scanner workflows lane).** The `Analyze past week's coverage runs` step
+now attributes every failed run before counting it, reads an exact
+7x24h window, scopes its dedup to the same week, and lists the failed
+runs in the tracker body. The drift suite that pins this runbook
+reddened the workflow fix until this section flipped; both halves landed
+in the same change.
 
-1. **A resolved failure counts exactly like an open one.** The step counts
-   `conclusion === 'failure'` runs in the window and thresholds on the
-   percentage. It never reads whether a failed run's per-run tracker (the
-   hourly workflow's `merge-coverage` step, `Open issue for test failures`)
-   is still open, and never reads whether a fix has landed since. A week
-   whose failures are all fixed reads identically to a deteriorating one:
-   the 2026-12-28 filing (#26619, 11%, 9/85) had all nine failures in
-   three already-fixed deterministic classes and zero flaky tests, yet
-   reads as an open `bug` asking for flaky-test hardening.
-2. **The window floors to calendar days.** The list filter passes
-   `created: >=${since.split('T')[0]}` (the date part only), so every
-   Monday review includes the whole of the day 7 days back and the same
-   failed run can be counted in two consecutive filings while the title
-   says "past week".
-3. **The dedup is label-wide, not week-scoped, and it has already
-   suppressed a real worsening.** The duplicate check is
-   `existing.find(e => e.title.includes('[Coverage]'))` over open
-   `auto-qa` issues (`titlePrefix` is computed and never used). Because it
-   matches any open `[Coverage]` tracker regardless of week, the Nov 23
-   and Nov 30 2026 reviews, both measuring 4/8 failed (50%, the worst
-   rates in the workflow's history), logged `Skipped duplicate` against
-   the open Nov-16 tracker (#25037, 14%) and filed nothing. The Dec-7
-   review filed only because that tracker closed Dec 4. The class is the
-   same one the Coverage Suite's own report routing fixed in #25641:
-   dedup keys on the failure's identity, never on "an issue carrying the
-   label exists".
-4. **The tracker body names no tests.** The generated issue lists neither
-   the failed run numbers nor the failing test names, both of which the
-   hourly workflow's `merge-coverage` step already extracts
-   (`FAILED_TESTS`, `FAILED_COUNT`). Every prior `[Coverage]` tracker
-   needed a full manual re-triage (#25430's and #26619's close records
-   are the shape).
+1. **Resolved failures no longer count like open ones.** Each failed run
+   in the window is bucketed `resolved` or `still open`: a run is
+   resolved when a later run of the same workflow completed
+   successfully in-window, or its own per-run tracker (the hourly
+   workflow's `🐛 N test failure(s) in Coverage Suite run #N` issue,
+   matched on the run number) is closed. The tracker body reports both
+   buckets, and the 10% threshold applies to the still-open bucket
+   only - a week whose failures all resolved (the 2026-12-28 shape,
+   #26619) reads healthy and files nothing.
+2. **The window is exactly 7x24h.** The list filter passes the full ISO
+   timestamp in `created:` (no `.split('T')[0]` date floor), so no run
+   is counted in two consecutive filings.
+3. **The dedup is week-scoped.** The tracker title states the window's
+   start date (`week of YYYY-MM-DD`) and the duplicate check matches
+   that week, never the bare `[Coverage]` substring; the dead
+   `titlePrefix` line is gone. A later week's crossing files its own
+   tracker even while an earlier week's tracker stays open - the
+   Nov-23/Nov-30 suppression cannot recur.
+4. **The tracker body names its runs.** Still-open and resolved-in-window
+   runs are listed with run numbers, links and dates, so triage starts
+   from the tracker instead of re-deriving the week from scratch.
 
-## Reading a `[Coverage]` tracker until the fix lands
+## Reading a `[Coverage]` tracker
 
 Do not act on the percentage alone. In order:
 
@@ -70,8 +62,9 @@ Do not act on the percentage alone. In order:
      --status=failure --created=>YYYY-MM-DD
    ```
 
-   The tracker's own count is reproducible from this list; the run
-   numbers it omits are here.
+   The tracker's own count is reproducible from this list (the
+   tracker body also lists its still-open and resolved runs since the
+   #26620 fix).
 2. **Attribute each failed run to its per-run tracker.** Each red hourly
    run files or appends to a `🐛 N test failure(s) in Coverage Suite run
    #N` issue (the routing contract in
@@ -84,17 +77,19 @@ Do not act on the percentage alone. In order:
    tracker with the attribution record; #25430 and #26619 are the
    precedents. A week with open trackers is real: work those trackers;
    the weekly issue adds nothing they do not carry.
-4. **Check the suppression log before concluding nothing was filed.** A
-   Monday that crossed the threshold but filed nothing logged
-   `Skipped duplicate: [Coverage] ...` naming the open tracker it
-   deduplicated against. Read the run's step log for that line; the
-   measured `Past 7 days:` line is one line above it. Two consecutive
-   such Mondays (Nov 23 and Nov 30 2026) is the recorded instance.
+4. **Check the run log before concluding nothing was filed.** A
+   Monday at or below the threshold on the still-open bucket logs
+   `All clear:` with the resolved/open split; a Monday above it that
+   found a same-week duplicate logs `Skipped duplicate for week of
+   YYYY-MM-DD:`. The label-wide `Skipped duplicate` that suppressed the
+   Nov 23 and Nov 30 2026 filings (both 50%, the worst weeks on
+   record) cannot recur: the dedup matches the week stated in the
+   title, not the `[Coverage]` substring.
 
-## The fix (spec, from #26620)
+## The delivered change (#26620)
 
-All four defects are fixable in the same `Analyze past week's coverage
-runs` step, workflow shape unchanged:
+All four defects were fixed inside the same `Analyze past week's
+coverage runs` step, workflow shape unchanged:
 
 1. Bucket each failed run `resolved` vs `still open` (a later `success`
    run of the same workflow before the window's end, or its per-run
@@ -102,22 +97,22 @@ runs` step, workflow shape unchanged:
    bucket.
 2. Pass the full ISO timestamp in `created:` so the window is exactly
    7x24h.
-3. Scope the dedup to the same week (state the window start in the title
-   or body, match on it); drop the dead `titlePrefix` line.
-4. Carry the failed run numbers and their tracker links in the body.
+3. Scope the dedup to the same week (the window start is stated in the
+   tracker title); the dead `titlePrefix` line is gone.
+4. Carry the failed run numbers and their links in the body.
 
 `docs/TEST-COVERAGE-ARCHITECTURE.md`'s CI-workflows table row for
-`coverage-weekly-review.yml` gains the resolved/open split sentence when
-this lands.
+`coverage-weekly-review.yml` records the resolved/open split.
 
 ## Drift guard
 
 `scripts/__tests__/coverage-weekly-review-trend-drift.test.sh` pins this
-runbook to the workflow's actual state in both directions: while the
-defects stand, the runbook's four defect paragraphs and the workflow's
-defective constructs (`split('T')[0]`, the label-wide `find`, the dead
-`titlePrefix`) must stay in step, and the suite reddens if the workflow is
-fixed without flipping this runbook's Current Status, and vice versa. The
-suite's wiring rides the pre-merge gate's repo-script battery
-(`.github/workflows/pre-merge-gate.yml`), which a workflows-capable lane
-or a maintainer adds in the same change that wires the workflow fix.
+runbook to the workflow's actual state in both directions: the workflow
+must carry the attribution, the exact-window `created:` filter, and the
+week-scoped dedup the Current Status section records, and the suite
+reddens if either half drifts (a workflow change that drops a fixed
+construct without flipping this runbook, or a runbook rewrite that
+claims a state the workflow does not carry). The suite runs in the
+pre-merge gate's repo-script battery
+(`.github/workflows/pre-merge-gate.yml`, wired with the workflow fix in
+the same #26620 change).

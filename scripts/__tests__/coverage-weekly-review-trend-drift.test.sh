@@ -28,9 +28,9 @@
 #   3. INVERSION (workflow fixed, docs stale): if the workflow drops a
 #      defective construct (any one of the three), the runbook's
 #      "open defects" status MUST flip - the suite reddens a fixed
-#      workflow whose runbook still claims four open defects. A
-#      workflows-capable lane or maintainer landing the #26620 fix must
-#      rewrite the runbook in the same change.
+#      workflow whose runbook still claims four open defects, and passes
+#      only when the runbook records the fixed state ("All four defects
+#      fixed"). The #26620 fix landed both halves in one change.
 #   4. INVERSION (docs flipped, workflow stale): if the runbook's status
 #      stops claiming the defects open while the workflow still carries
 #      the constructs, that is a false healthy claim - reddens.
@@ -201,13 +201,21 @@ else
   fi
 fi
 
-# --- 4. The status section must exist and claim SOMETHING ----------------------
+# --- 4. The status section must exist and claim a coherent state ---------------
 
+# The runbook's Current Status names exactly one of the two states the
+# workflow can be in: the gap state (four defects open) or the fixed
+# state (all four fixed). A status that says neither is drift, and the
+# inversion arms below already redden a fixed-workflow/gap-prose or
+# gap-workflow/fixed-prose mismatch, so this arm only pins that the
+# status names one of them at all.
 if grep -q "Four known defects, all open" <<< "$STATUS"; then
   pass "runbook status names the open-defects state"
+elif grep -q "All four defects fixed" <<< "$STATUS"; then
+  pass "runbook status names the fixed state"
 else
-  fail "runbook status names the open-defects state" \
-    "Current Status must either name the four open defects (while the workflow is unrepaired) or record the fix; a status that says neither is drift"
+  fail "runbook status names a coherent state" \
+    "Current Status must either name the four open defects (while the workflow is unrepaired) or record the fix with the phrase the fixed-state arms match; a status that says neither is drift"
 fi
 
 # --- 6. The runbook names this suite -------------------------------------------
