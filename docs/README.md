@@ -61,6 +61,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/IngressStatus.md](components/IngressStatus.md) | Component reference for the Ingress Status (Services suite, config-driven via UnifiedCard) dashboard card. |
 | [components/JobStatus.md](components/JobStatus.md) | Component reference for the Job Status (Workloads suite) dashboard card. |
 | [components/KagentiAgentDiscovery.md](components/KagentiAgentDiscovery.md) | Component reference for the Kagenti Agent Discovery (kagenti suite) dashboard card, the AgentCard-list specimen with the Top Skills aggregation strip. |
+| [components/KagentiAgentFleet.md](components/KagentiAgentFleet.md) | Component reference for the Kagenti Agent Fleet (kagenti suite) dashboard card, the suite's table-card specimen. |
 | [components/KagentiBuildPipeline.md](components/KagentiBuildPipeline.md) | Component reference for the Kagenti Build Pipeline (kagenti suite) dashboard card, the live-status specimen with the status-first sort. |
 | [components/KagentiLifecycleManager.md](components/KagentiLifecycleManager.md) | Component reference for the Kagenti Lifecycle Manager (kagenti suite) dashboard card, the state-machine specimen with the dual lifecycle pipelines. |
 | [components/KagentiSecurity.md](components/KagentiSecurity.md) | Component reference for the Kagenti Security (kagenti suite) dashboard card, the identity-binding specimen with the threshold-colored SPIFFE coverage bar. |
