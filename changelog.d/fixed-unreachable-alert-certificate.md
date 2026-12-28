@@ -1,1 +1,0 @@
-- A "Cluster unreachable" alert is now resolved when the cluster starts to fail with a certificate error, which has its own alert. Before, the old alert stayed on with the old cause.
