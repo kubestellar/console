@@ -44,3 +44,4 @@
 # same as the check-api-list-pagination entry above.
 
 # (empty): the nightly-tool-pin-drift suite (#26105) is wired by this PR adding its run line to pre-merge-gate.yml's "Run repo-script test suites (wiring backlog)" step; the entry #26106 carried while the wiring was this workflows-lane half is dropped here, the same as the inventory-count-drift entry above.
+coverage-weekly-review-trend-drift.test.sh (#26620 doc-truth half: the suite pins the runbook and doc rows to the workflow's four open reporting defects; its wiring line belongs in pre-merge-gate.yml's repo-script battery beside coverage-suite-failure-routing-drift.test.sh, which this lane's token cannot push - the workflows-capable lane wires it with the workflow-half fix in the same change)
