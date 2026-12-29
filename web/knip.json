@@ -5,6 +5,7 @@
     "scripts/check-merged-coverage.mjs",
     "scripts/aria-name-ratchet.mjs",
     "scripts/knip-gate.mjs",
+    "scripts/theme-swatch-ratchet.mjs",
     "src/main.tsx",
     "e2e-pipeline-test.ts",
     "netlify/functions/*.mts"
