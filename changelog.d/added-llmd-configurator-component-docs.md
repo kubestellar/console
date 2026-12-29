@@ -1,0 +1,1 @@
+- Documented how to customize llm-d presets and copy the generated ModelService YAML in `docs/components/LLMdConfigurator.md` (#26669).
