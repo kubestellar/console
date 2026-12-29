@@ -24,7 +24,12 @@ export const DEFAULT_BY_CATEGORY: TokenUsageByCategory = {
   other: 0 }
 
 export function getTokenAlertLevel(usage: Pick<TokenUsage, 'used' | 'limit' | 'warningThreshold' | 'criticalThreshold' | 'stopThreshold'>): TokenAlertLevel {
-  if (usage.limit <= 0) return 'normal'
+  // A limit of exactly 0 is the documented "disable all AI operations"
+  // state (#8870, confirmed via the zero-limit dialog): every AI consumer
+  // reads this as 'stopped' so a confirmed disable actually disables.
+  // Only negative limits are degenerate/corrupt and read as 'normal'.
+  if (usage.limit === 0) return 'stopped'
+  if (usage.limit < 0) return 'normal'
 
   const percentageUsed = usage.used / usage.limit
   const stopThreshold = usage.stopThreshold > 0 ? usage.stopThreshold : DEFAULT_SETTINGS.stopThreshold

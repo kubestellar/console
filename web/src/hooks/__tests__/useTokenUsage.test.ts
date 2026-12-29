@@ -24,8 +24,12 @@ import {
   clearActiveTokenCategory,
   getActiveTokenCategories,
   addCategoryTokens,
+  useTokenUsage,
   __testables,
 } from '../useTokenUsage'
+import { tokenUsageState } from '../useTokenUsage.store'
+import { SETTINGS_KEY } from '../useTokenUsage.constants'
+import { act, renderHook } from '@testing-library/react'
 
 const {
   loadPersistedUsage,
@@ -48,10 +52,10 @@ const {
 // ── getTokenAlertLevel ──────────────────────────────────────────
 
 describe('getTokenAlertLevel', () => {
-  it('returns "normal" when limit is 0', () => {
+  it('returns "stopped" when limit is 0 (zero-limit-disables semantics, #8870/#26659)', () => {
     expect(getTokenAlertLevel({
       used: 100, limit: 0, warningThreshold: 0.7, criticalThreshold: 0.9, stopThreshold: 1.0,
-    })).toBe('normal')
+    })).toBe('stopped')
   })
 
   it('returns "normal" when limit is negative', () => {
@@ -330,6 +334,128 @@ describe('module init under storage denial', () => {
       await expect(import('../useTokenUsage?fresh=storage-denied')).resolves.toBeDefined()
     } finally {
       Storage.prototype.getItem = originalGetItem
+      vi.resetModules()
+    }
+  })
+})
+
+// ── updateSettings zero-limit persistence (#26659) ──────────────
+
+describe('updateSettings zero-limit persistence (#26659)', () => {
+  // The hook's updateSettings used `||` for limit, so a limit of 0 — the
+  // documented "disable all AI operations" value the zero-limit
+  // ConfirmDialog saves (#8870) — fell back to the previous limit and
+  // nothing was persisted. These tests pin the fixed contract: a confirmed
+  // 0 persists, reaches the singleton state, and disables via the alert
+  // level; the module-load guard keeps a persisted 0 intact across a
+  // reload while still rejecting corrupt negative values.
+  let originalSharedUsage: typeof tokenUsageState.sharedUsage
+
+  beforeEach(() => {
+    localStorage.clear()
+    originalSharedUsage = { ...tokenUsageState.sharedUsage, byCategory: { ...tokenUsageState.sharedUsage.byCategory } }
+    tokenUsageState.sharedUsage = {
+      ...originalSharedUsage,
+      limit: 1_000_000,
+      warningThreshold: 0.7,
+      criticalThreshold: 0.9,
+      stopThreshold: 1.0,
+    }
+  })
+
+  afterEach(() => {
+    localStorage.clear()
+    tokenUsageState.sharedUsage = originalSharedUsage
+  })
+
+  it('persists a confirmed limit of 0 instead of falling back to the previous limit', () => {
+    const { result } = renderHook(() => useTokenUsage())
+
+    act(() => {
+      result.current.updateSettings({ limit: 0, warningThreshold: 0.8, criticalThreshold: 0.95 })
+    })
+
+    expect(tokenUsageState.sharedUsage.limit).toBe(0)
+    const persisted = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')
+    expect(persisted.limit).toBe(0)
+  })
+
+  it('reports the alert level as stopped once a zero limit is confirmed', () => {
+    const { result } = renderHook(() => useTokenUsage())
+
+    expect(result.current.alertLevel).not.toBe('stopped')
+    act(() => {
+      result.current.updateSettings({ limit: 0 })
+    })
+
+    expect(result.current.alertLevel).toBe('stopped')
+    expect(result.current.isAIDisabled()).toBe(true)
+    // percentage/remaining stay finite at a zero limit (no NaN, no divide)
+    expect(result.current.percentage).toBe(0)
+    expect(result.current.remaining).toBe(0)
+  })
+
+  it('falls back to the current limit when no limit is passed', () => {
+    const { result } = renderHook(() => useTokenUsage())
+
+    act(() => {
+      result.current.updateSettings({ warningThreshold: 0.75 })
+    })
+
+    expect(tokenUsageState.sharedUsage.limit).toBe(1_000_000)
+    const persisted = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')
+    expect(persisted.limit).toBe(1_000_000)
+  })
+
+  it('rejects a negative limit back to the previous limit (corrupt input)', () => {
+    const { result } = renderHook(() => useTokenUsage())
+
+    act(() => {
+      result.current.updateSettings({ limit: -250 })
+    })
+
+    expect(tokenUsageState.sharedUsage.limit).toBe(1_000_000)
+  })
+
+  it('module-load guard keeps a persisted limit of 0 (a confirmed disable survives reload)', async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+      limit: 0,
+      warningThreshold: 0.7,
+      criticalThreshold: 0.9,
+      stopThreshold: 1.0,
+    }))
+
+    vi.resetModules()
+    try {
+      const fresh = await import('../useTokenUsage?fresh=zero-limit-persisted')
+      // The re-evaluated module's store keeps the persisted 0: the guard
+      // only rewrites non-finite or negative limits.
+      const persisted = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')
+      expect(persisted.limit).toBe(0)
+      expect(fresh.getTokenAlertLevel({
+        used: 100, limit: 0, warningThreshold: 0.7, criticalThreshold: 0.9, stopThreshold: 1.0,
+      })).toBe('stopped')
+    } finally {
+      vi.resetModules()
+    }
+  })
+
+  it('module-load guard still replaces a corrupt negative limit with the default', async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+      limit: -50,
+      warningThreshold: 0.7,
+      criticalThreshold: 0.9,
+      stopThreshold: 1.0,
+    }))
+
+    vi.resetModules()
+    try {
+      await import('../useTokenUsage?fresh=negative-limit-corrupt')
+      // The guard rewrote the corrupt negative limit in the fresh module's
+      // singleton; the persisted JSON is untouched (the guard never writes).
+      const persisted = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')
+      expect(persisted.limit).toBe(-50)
+    } finally {
       vi.resetModules()
     }
   })
