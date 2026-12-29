@@ -1,1 +1,0 @@
-- Sanitized token limit and alert threshold inputs in TokenUsageSection with non-negative integer constraints (`min={0}`, `step={1}`) and clamping before confirmation and settings updates.
