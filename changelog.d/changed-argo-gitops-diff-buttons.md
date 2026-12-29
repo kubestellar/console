@@ -1,0 +1,1 @@
+- Migrated raw action buttons in `ArgoGitOpsTab` and `ArgoDiffTab` to the shared design system `Button` component with consistent hover, disabled, loading, and focus states.

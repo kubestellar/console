@@ -1,5 +1,6 @@
 import { Check, Copy, GitCommit, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../../../ui/Button'
 import type { ArgoDiffTabProps } from './types'
 
 export function ArgoDiffTab({ diffOutput, diffLoading, copiedField, onCopy }: ArgoDiffTabProps) {
@@ -10,17 +11,19 @@ export function ArgoDiffTab({ diffOutput, diffLoading, copiedField, onCopy }: Ar
       <div className="flex items-center justify-between">
         <h4 className="text-sm font-medium text-foreground">Application Manifest</h4>
         {diffOutput && (
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => onCopy('diff', diffOutput)}
-            className="flex items-center gap-1 px-2 py-1 rounded text-xs text-muted-foreground hover:text-foreground transition-colors"
-          >
-            {copiedField === 'diff' ? (
-              <Check className="w-3 h-3 text-green-400" />
+            icon={copiedField === 'diff' ? (
+              <Check className="w-3 h-3 text-green-400" aria-hidden="true" />
             ) : (
-              <Copy className="w-3 h-3" />
+              <Copy className="w-3 h-3" aria-hidden="true" />
             )}
-            Copy
-          </button>
+          >
+            {t('drilldown.argoApp.copyButton')}
+          </Button>
         )}
       </div>
       {diffLoading ? (

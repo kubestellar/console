@@ -43,13 +43,17 @@ describe('ArgoGitOpsTab', () => {
   it('triggers sync with app name and namespace', async () => {
     const onTriggerSync = vi.fn()
     render(<ArgoGitOpsTab {...baseProps} onTriggerSync={onTriggerSync} />)
-    await userEvent.click(screen.getByRole('button', { name: 'drilldown.argoApp.syncNow' }))
+    const syncButton = screen.getByRole('button', { name: 'drilldown.argoApp.syncNow' })
+    expect(syncButton).toHaveAttribute('type', 'button')
+    await userEvent.click(syncButton)
     expect(onTriggerSync).toHaveBeenCalledWith('guestbook', 'argocd')
   })
 
   it('disables the sync button and shows syncing label while syncing', () => {
     render(<ArgoGitOpsTab {...baseProps} isSyncing={true} />)
-    expect(screen.getByRole('button', { name: 'drilldown.argoApp.syncing' })).toBeDisabled()
+    const syncButton = screen.getByRole('button', { name: 'drilldown.argoApp.syncing' })
+    expect(syncButton).toBeDisabled()
+    expect(syncButton).toHaveAttribute('aria-busy', 'true')
     // Only the "after commit" hint still references syncNow
     expect(screen.getAllByText('drilldown.argoApp.syncNow')).toHaveLength(1)
   })
@@ -65,7 +69,9 @@ describe('ArgoGitOpsTab', () => {
   it('copies the restart snippet', async () => {
     const onCopy = vi.fn()
     render(<ArgoGitOpsTab {...baseProps} onCopy={onCopy} />)
-    await userEvent.click(screen.getByText('drilldown.argoApp.copyButton'))
+    const copyButton = screen.getByRole('button', { name: 'drilldown.argoApp.copyButton' })
+    expect(copyButton).toHaveAttribute('type', 'button')
+    await userEvent.click(copyButton)
     expect(onCopy).toHaveBeenCalledWith('restart-snippet', expect.stringContaining('name: guestbook'))
   })
 
