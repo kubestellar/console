@@ -17,6 +17,51 @@ const LIVE_CANARY_TEST_USER = {
 const LIVE_NAVIGATION_ATTEMPTS = 3
 let lastLiveRouteNavigationAt = 0
 
+// A live deploy (image promotion, ingress reload) can serve 503s on authenticated
+// API routes for a settling window that outlives a single 20s expect.poll:
+// console#26506's Dec-29 reopen saw the signed-cookie /api/me poll fail 503 for
+// the full window three minutes after head 885b60de merged, while the site
+// answered 200 again minutes later and the next scheduled run passed. The
+// session gate therefore waits for a *stability window* - consecutive healthy
+// probes - instead of the first 200, and carries a retry budget long enough to
+// outlast that settling window. Configurable so a locally run canary can lower it.
+const LIVE_API_ME_STABILITY_PROBES = 3
+const LIVE_API_ME_PROBE_INTERVAL_MS = 2_000
+const LIVE_API_ME_SETTLING_BUDGET_MS = 90_000
+
+function liveApiMeSettlingBudgetMs(): number {
+  const raw = process.env.LIVE_CANARY_API_ME_SETTLING_BUDGET_MS
+  if (!raw) return LIVE_API_ME_SETTLING_BUDGET_MS
+  const parsed = Number(raw)
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : LIVE_API_ME_SETTLING_BUDGET_MS
+}
+
+// Pure probe-sequence state machine for the session-establishment stability
+// window. Kept free of Page/timer dependencies so harness/__tests__ can drive
+// every shape (settling, flapping, hard-down) as a plain reduce.
+export interface LiveApiMeStabilityState {
+  consecutiveHealthy: number
+  lastStatus: number | null
+  stable: boolean
+}
+
+export function initialLiveApiMeStabilityState(): LiveApiMeStabilityState {
+  return { consecutiveHealthy: 0, lastStatus: null, stable: false }
+}
+
+export function nextLiveApiMeStabilityStep(
+  state: LiveApiMeStabilityState,
+  status: number,
+): LiveApiMeStabilityState {
+  const healthy = status === 200
+  const consecutiveHealthy = healthy ? state.consecutiveHealthy + 1 : 0
+  return {
+    consecutiveHealthy,
+    lastStatus: status,
+    stable: consecutiveHealthy >= LIVE_API_ME_STABILITY_PROBES,
+  }
+}
+
 // Runs fetch('/api/me') inside the page so the check exercises the real
 // browser cookie jar + same-origin credentials path. fetch() rejections inside
 // the page map to 0; an evaluate torn down by a navigation maps to the
@@ -31,6 +76,33 @@ function pollApiMeStatus(page: Page): Promise<number> {
       return 0
     }
   }).catch(() => POLL_EVAL_CONTEXT_DESTROYED)
+}
+
+// Waits for /api/me to answer healthy on consecutive probes before the canary
+// navigates further, so a deploy-settling 503 window (console#26506's Dec-29
+// reopen shape) is waited out instead of failing the run the way a single
+// 20s expect.poll did. The probe-sequence state machine lives in
+// nextLiveApiMeStabilityStep (pure, unit-tested in harness/__tests__) so the
+// timing loop below stays a thin driver.
+async function waitForLiveApiMeStability(
+  page: Page,
+  message: string,
+): Promise<void> {
+  const budgetMs = liveApiMeSettlingBudgetMs()
+  const deadline = Date.now() + budgetMs
+  let state = initialLiveApiMeStabilityState()
+
+  while (Date.now() < deadline) {
+    const status = await pollApiMeStatus(page)
+    state = nextLiveApiMeStabilityStep(state, status)
+    if (state.stable) return
+    await page.waitForTimeout(LIVE_API_ME_PROBE_INTERVAL_MS)
+  }
+
+  expect(
+    state.stable,
+    `${message} (last /api/me status: ${state.lastStatus ?? 'unprobed'}, consecutive healthy probes: ${state.consecutiveHealthy} of ${LIVE_API_ME_STABILITY_PROBES} within ${budgetMs}ms settling budget)`,
+  ).toBe(true)
 }
 
 export function normalizeBaseUrl(value: string | undefined): string | undefined {
@@ -241,12 +313,10 @@ export async function establishLiveCanarySession(page: Page, baseUrl: string) {
     await seedSignedLiveCookieSession(page, baseUrl)
     await gotoLiveCanaryRoute(page, baseUrl, '/')
     await dismissOptionalLiveOverlays(page)
-    await expect
-      .poll(() => pollApiMeStatus(page), {
-        message: 'signed live canary cookie must validate against /api/me before dashboard navigation',
-        timeout: 20_000,
-      })
-      .toBe(200)
+    await waitForLiveApiMeStability(
+      page,
+      'signed live canary cookie must validate against /api/me before dashboard navigation',
+    )
     await expect(page.locator('body'), 'signed live canary session must not show login or session-expired UI').not.toContainText(/sign in|session expired/i, {
       timeout: 15_000,
     })
@@ -255,12 +325,10 @@ export async function establishLiveCanarySession(page: Page, baseUrl: string) {
 
   await gotoLiveCanaryRoute(page, baseUrl, '/auth/github', 'commit')
   await page.waitForURL(url => !url.pathname.startsWith('/auth/callback'), { timeout: 15_000 }).catch(() => undefined)
-  await expect
-    .poll(() => pollApiMeStatus(page), {
-      message: 'live canary dev session must validate against /api/me before dashboard navigation',
-      timeout: 20_000,
-    })
-    .toBe(200)
+  await waitForLiveApiMeStability(
+    page,
+    'live canary dev session must validate against /api/me before dashboard navigation',
+  )
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('token')).catch(() => 'poll-eval-context-destroyed'), {
       message: 'live canary dev login should settle into cookie-only auth before loading live data',
