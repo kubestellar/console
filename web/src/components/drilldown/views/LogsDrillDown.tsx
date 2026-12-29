@@ -4,6 +4,7 @@ import { useDrillDownActions, useDrillDown } from '../../../hooks/useDrillDown'
 import { ClusterBadge } from '../../ui/ClusterBadge'
 import { Select } from '../../ui/Select'
 import { Input } from '../../ui/Input'
+import { Tooltip } from '../../ui/Tooltip'
 import { useTranslation } from 'react-i18next'
 
 interface Props {
@@ -196,16 +197,17 @@ export function LogsDrillDown({ data }: Props) {
       {cluster && (
         <div className="flex items-center gap-6 text-sm">
           {state.stack.length > 1 && (
-            <button
-              type="button"
-              onClick={pop}
-              className="flex items-center gap-2 hover:bg-secondary/50 border border-transparent hover:border-border px-3 py-1.5 rounded-lg transition-all text-muted-foreground hover:text-foreground"
-              aria-label={t('drilldown.goBack')}
-              title={t('drilldown.goBack')}
-            >
-              <ChevronLeft className="w-4 h-4" />
-              <span>{t('common.back')}</span>
-            </button>
+            <Tooltip content={t('drilldown.goBack')} side="bottom">
+              <button
+                type="button"
+                onClick={pop}
+                className="flex items-center gap-2 hover:bg-secondary/50 border border-transparent hover:border-border px-3 py-1.5 rounded-lg transition-all text-muted-foreground hover:text-foreground"
+                aria-label={t('drilldown.goBack')}
+              >
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                <span>{t('common.back')}</span>
+              </button>
+            </Tooltip>
           )}
           {pod && (
             <button
@@ -213,7 +215,7 @@ export function LogsDrillDown({ data }: Props) {
               onClick={() => drillToPod(cluster, namespace, pod)}
               className="flex items-center gap-2 hover:bg-cyan-500/10 border border-transparent hover:border-cyan-500/30 px-3 py-1.5 rounded-lg transition-all group cursor-pointer"
             >
-              <Box className="w-4 h-4 text-cyan-400" />
+              <Box className="w-4 h-4 text-cyan-400" aria-hidden="true" />
               <span className="text-muted-foreground">{t('drilldown.fields.pod')}</span>
               <span className="font-mono text-cyan-400 group-hover:text-cyan-300 transition-colors">{pod}</span>
             </button>
@@ -224,7 +226,7 @@ export function LogsDrillDown({ data }: Props) {
               onClick={() => drillToNamespace(cluster, namespace)}
               className="flex items-center gap-2 hover:bg-purple-500/10 border border-transparent hover:border-purple-500/30 px-3 py-1.5 rounded-lg transition-all group cursor-pointer"
             >
-              <Layers className="w-4 h-4 text-purple-400" />
+              <Layers className="w-4 h-4 text-purple-400" aria-hidden="true" />
               <span className="text-muted-foreground">{t('drilldown.fields.namespace')}</span>
               <span className="font-mono text-purple-400 group-hover:text-purple-300 transition-colors">{namespace}</span>
             </button>
@@ -234,7 +236,7 @@ export function LogsDrillDown({ data }: Props) {
             onClick={() => drillToCluster(cluster)}
             className="flex items-center gap-2 hover:bg-blue-500/10 border border-transparent hover:border-blue-500/30 px-3 py-1.5 rounded-lg transition-all group cursor-pointer"
           >
-            <Server className="w-4 h-4 text-blue-400" />
+            <Server className="w-4 h-4 text-blue-400" aria-hidden="true" />
             <span className="text-muted-foreground">{t('drilldown.fields.cluster')}</span>
             <ClusterBadge cluster={clusterShort} size="sm" />
           </button>
@@ -257,7 +259,7 @@ export function LogsDrillDown({ data }: Props) {
             ))}
           </Select>
           <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-muted-foreground" />
+            <Filter className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
             <Select
               value={logLevel}
               onChange={(e) => setLogLevel(e.target.value as LogLevel)}
@@ -286,28 +288,40 @@ export function LogsDrillDown({ data }: Props) {
           </label>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleDownload}
-            disabled={isLoading || visibleLogLines.length === 0}
-            className="px-3 py-2 rounded-lg bg-card/50 border border-border text-sm text-foreground hover:bg-card disabled:opacity-50"
-          >
-            {t('drilldown.logs.download')}
-          </button>
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={isLoading}
-            className="px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm flex items-center gap-2 disabled:opacity-50"
-          >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-            {t('drilldown.logs.refresh')}
-          </button>
+          <Tooltip content={t('drilldown.logs.download')} side="bottom">
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={isLoading || visibleLogLines.length === 0}
+              aria-label={t('drilldown.logs.download')}
+              className="px-3 py-2 rounded-lg bg-card/50 border border-border text-sm text-foreground hover:bg-card disabled:opacity-50"
+            >
+              {t('drilldown.logs.download')}
+            </button>
+          </Tooltip>
+          <Tooltip content={t('drilldown.logs.refresh')} side="bottom">
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={isLoading}
+              aria-label={t('drilldown.logs.refresh')}
+              aria-busy={isLoading}
+              className="px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm flex items-center gap-2 disabled:opacity-50"
+            >
+              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+              {t('drilldown.logs.refresh')}
+            </button>
+          </Tooltip>
         </div>
       </div>
 
       {/* Tail / generation summary so users can see changes took effect. */}
-      <div className="text-xs text-muted-foreground">
+      <div
+        className="text-xs text-muted-foreground"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
         {t('drilldown.logs.showing', { lines: visibleLogLines.length, tail: tailLines })}
         {' · '}
         {t('drilldown.logs.generatedAt', { time: new Date(generatedAt).toLocaleTimeString() })}
