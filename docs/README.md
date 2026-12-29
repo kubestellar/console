@@ -72,6 +72,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/KagentiTopology.md](components/KagentiTopology.md) | Component reference for the Kagenti Topology (kagenti suite) dashboard card, the SVG-graph specimen and the suite's only i18n user. |
 | [components/KVCacheMonitor.md](components/KVCacheMonitor.md) | Component reference for the KV Cache Monitor (llm-d) dashboard card. |
 | [components/LatencyBreakdown.md](components/LatencyBreakdown.md) | Component reference for the Latency Breakdown (llm-d Benchmarks) dashboard card. |
+| [components/LLMdConfigurator.md](components/LLMdConfigurator.md) | Component reference for the llm-d Configurator (AI/ML Workloads) dashboard card. |
 | [components/NightlyE2EStatus.md](components/NightlyE2EStatus.md) | Component reference for the Nightly E2E Status (llm-d Benchmarks) dashboard card. |
 | [components/NodeStatus.md](components/NodeStatus.md) | Component reference for the Node Status (Nodes) dashboard card. |
 | [components/NamespaceOverview.md](components/NamespaceOverview.md) | Component reference for the Namespace Overview (Pods suite) dashboard card. |
