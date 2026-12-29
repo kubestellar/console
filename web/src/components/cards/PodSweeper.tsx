@@ -152,7 +152,7 @@ function PodSweeperInternal(_props: CardComponentProps) {
             variant="ghost"
             size="sm"
             onClick={() => newGame()}
-            className="p-1.5"
+            className="p-1.5 min-h-11 min-w-11"
             title="New Game"
             icon={<RotateCcw className="w-4 h-4" />}
           />

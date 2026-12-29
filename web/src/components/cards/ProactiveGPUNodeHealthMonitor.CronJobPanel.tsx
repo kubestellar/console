@@ -115,7 +115,7 @@ export function CronJobClusterPanel({ cluster }: { cluster: string }) {
                 <button
                   onClick={() => setShowResults(prev => !prev)}
                   className={cn(
-                    'p-1 rounded transition-colors',
+                    'p-1 rounded transition-colors min-h-11 min-w-11',
                     showResults ? 'bg-blue-500/15 text-blue-400' : 'text-white/30 hover:text-white/50'
                   )}
                   title={t('cards:gpuNodeHealth.viewResults')}
