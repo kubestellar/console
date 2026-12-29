@@ -13,12 +13,12 @@ import (
 func TestStatusCardHandlers_PrologueContract(t *testing.T) {
 	cases := []struct {
 		name    string
-		handler func(http.ResponseWriter, *http.Request)
 		route   string
+		handler func(s *Server) func(http.ResponseWriter, *http.Request)
 	}{
-		{"argo-events", (*Server).handleArgoEventsStatus, "/argo-events-status"},
-		{"argo-rollouts", (*Server).handleArgoRolloutsStatus, "/argo-rollouts-status"},
-		{"kubeedge", (*Server).handleKubeEdgeStatus, "/kubeedge-status"},
+		{"argo-events", "/argo-events-status", func(s *Server) func(http.ResponseWriter, *http.Request) { return s.handleArgoEventsStatus }},
+		{"argo-rollouts", "/argo-rollouts-status", func(s *Server) func(http.ResponseWriter, *http.Request) { return s.handleArgoRolloutsStatus }},
+		{"kubeedge", "/kubeedge-status", func(s *Server) func(http.ResponseWriter, *http.Request) { return s.handleKubeEdgeStatus }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name+"/preflight", func(t *testing.T) {
@@ -26,7 +26,7 @@ func TestStatusCardHandlers_PrologueContract(t *testing.T) {
 			req := httptest.NewRequest(http.MethodOptions, tc.route, nil)
 			req.Host = "localhost"
 			w := httptest.NewRecorder()
-			tc.handler(w, req)
+			tc.handler(server)(w, req)
 			if w.Code != http.StatusNoContent {
 				t.Fatalf("expected preflight 204, got %d. Body: %s", w.Code, w.Body.String())
 			}
@@ -36,7 +36,7 @@ func TestStatusCardHandlers_PrologueContract(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, tc.route, nil)
 			req.Host = "localhost"
 			w := httptest.NewRecorder()
-			tc.handler(w, req)
+			tc.handler(server)(w, req)
 			if w.Code != http.StatusUnauthorized {
 				t.Fatalf("expected 401 without bearer token, got %d. Body: %s", w.Code, w.Body.String())
 			}
