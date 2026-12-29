@@ -1,7 +1,7 @@
 import React from 'react'
 import type { DependencyList, ReactNode } from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 
 /**
  * Note: Back navigation for drill-down views is provided by DrillDownModal
@@ -43,8 +43,11 @@ vi.mock('react-i18next', () => ({
   Trans: ({ children }: { children: ReactNode }) => children,
 }))
 
+const mockPop = vi.fn()
+let mockStack: Array<{ type: string; data: Record<string, unknown> }> = []
+
 vi.mock('../../../../hooks/useDrillDown', () => ({
-  useDrillDown: () => ({ state: { isOpen: true, stack: [], currentView: null }, pop: vi.fn(), close: vi.fn() }),
+  useDrillDown: () => ({ state: { isOpen: true, stack: mockStack, currentView: null }, pop: mockPop, close: vi.fn() }),
   useDrillDownActions: () => ({ drillToCluster: vi.fn(), drillToNamespace: vi.fn(), drillToPod: vi.fn() }),
 }))
 
@@ -55,6 +58,8 @@ async function loadLogsDrillDown() {
 }
 
 afterEach(() => {
+  mockStack = []
+  mockPop.mockReset()
   vi.restoreAllMocks()
   vi.doUnmock('react')
 })
@@ -91,5 +96,46 @@ describe('LogsDrillDown', () => {
 
     expect(screen.getByText('drilldown.logs.noLogsMatchFilter')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'drilldown.logs.download' })).toBeDisabled()
+  })
+
+  it('wraps back, refresh, and download controls with accessible tooltips and labels', async () => {
+    mockStack = [
+      { type: 'pod', data: { cluster: 'c1', namespace: 'ns1', pod: 'pod1' } },
+      { type: 'logs', data: { cluster: 'c1', namespace: 'ns1', pod: 'pod1' } },
+    ]
+    const LogsDrillDown = await loadLogsDrillDown()
+    render(<LogsDrillDown data={{ cluster: 'c1', namespace: 'ns1', pod: 'pod1' }} />)
+
+    const backButton = screen.getByRole('button', { name: 'drilldown.goBack' })
+    const backTooltipId = backButton.getAttribute('aria-describedby')
+    expect(backTooltipId).toBeTruthy()
+    const backTooltip = backTooltipId ? document.getElementById(backTooltipId) : null
+    expect(backTooltip).toHaveAttribute('role', 'tooltip')
+    expect(backTooltip).toHaveTextContent('drilldown.goBack')
+    expect(backButton).not.toHaveAttribute('title')
+
+    fireEvent.click(backButton)
+    expect(mockPop).toHaveBeenCalledTimes(1)
+
+    const refreshButton = screen.getByRole('button', { name: 'drilldown.logs.refresh' })
+    const refreshTooltipId = refreshButton.getAttribute('aria-describedby')
+    expect(refreshTooltipId).toBeTruthy()
+    const refreshTooltip = refreshTooltipId ? document.getElementById(refreshTooltipId) : null
+    expect(refreshTooltip).toHaveAttribute('role', 'tooltip')
+
+    const downloadButton = screen.getByRole('button', { name: 'drilldown.logs.download' })
+    const downloadTooltipId = downloadButton.getAttribute('aria-describedby')
+    expect(downloadTooltipId).toBeTruthy()
+    const downloadTooltip = downloadTooltipId ? document.getElementById(downloadTooltipId) : null
+    expect(downloadTooltip).toHaveAttribute('role', 'tooltip')
+  })
+
+  it('announces log filter summary updates through a polite live status region', async () => {
+    const LogsDrillDown = await loadLogsDrillDown()
+    render(<LogsDrillDown data={{ cluster: 'c1', namespace: 'ns1', pod: 'pod1' }} />)
+
+    const statusRegion = screen.getByRole('status')
+    expect(statusRegion).toHaveAttribute('aria-live', 'polite')
+    expect(statusRegion).toHaveAttribute('aria-atomic', 'true')
   })
 })
