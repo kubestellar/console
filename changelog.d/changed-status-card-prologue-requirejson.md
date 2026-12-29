@@ -1,0 +1,1 @@
+- Migrated the `argo_events_status`, `argo_rollouts_status`, and `kubeedge_status` agent handlers to the shared `httputil.RequireJSON` prologue helper, removing the third hand-rolled copy of the CORS/OPTIONS/token sequence added since the helper landed (#26651).

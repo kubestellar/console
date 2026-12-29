@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"sync"
 
+	"github.com/kubestellar/console/pkg/agent/httputil"
 	"github.com/kubestellar/console/pkg/safego"
 	"github.com/kubestellar/console/pkg/sanitize"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -64,17 +65,7 @@ type argoRolloutsAnalysis struct {
 // run verdicts, and experiments across all deduplicated clusters.
 // Route: GET /argo-rollouts-status
 func (s *Server) handleArgoRolloutsStatus(w http.ResponseWriter, r *http.Request) {
-	s.setCORSHeaders(w, r)
-	w.Header().Set("Content-Type", "application/json")
-
-	if r.Method == "OPTIONS" {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-
-	// SECURITY: Validate token when configured (#7000)
-	if !s.validateToken(r) {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+	if !httputil.RequireJSON(s, w, r) {
 		return
 	}
 
