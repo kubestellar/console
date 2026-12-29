@@ -23,11 +23,17 @@ function makeUsage(
 }
 
 describe('getTokenAlertLevel', () => {
-  it('returns normal when limit === 0 (division guard)', () => {
-    expect(getTokenAlertLevel(makeUsage(100, 0))).toBe('normal')
+  it('returns stopped when limit === 0 (documented zero-limit-disables semantics, #8870/#26659)', () => {
+    // A confirmed limit of 0 is the "disable all AI operations" state the
+    // zero-limit ConfirmDialog saves; the alert level must honor it.
+    expect(getTokenAlertLevel(makeUsage(100, 0))).toBe('stopped')
   })
 
-  it('returns normal when limit < 0', () => {
+  it('returns stopped when limit === 0 even with zero usage', () => {
+    expect(getTokenAlertLevel(makeUsage(0, 0))).toBe('stopped')
+  })
+
+  it('returns normal when limit < 0 (degenerate)', () => {
     expect(getTokenAlertLevel(makeUsage(100, -1))).toBe('normal')
   })
 

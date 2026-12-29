@@ -56,8 +56,8 @@ describe('getTokenAlertLevel', () => {
   })
 
   describe('degenerate limits', () => {
-    it('returns "normal" when the limit is zero regardless of usage', () => {
-      expect(getTokenAlertLevel(usage({ used: 1_000_000, limit: 0 }))).toBe('normal')
+    it('returns "stopped" when the limit is zero regardless of usage (zero-limit-disables, #8870/#26659)', () => {
+      expect(getTokenAlertLevel(usage({ used: 1_000_000, limit: 0 }))).toBe('stopped')
     })
 
     it('returns "normal" when the limit is negative regardless of usage', () => {

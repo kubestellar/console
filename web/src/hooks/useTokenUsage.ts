@@ -65,8 +65,13 @@ if (typeof window !== 'undefined') {
     if (settings) {
       const parsedSettings = JSON.parse(settings)
       tokenUsageState.sharedUsage = { ...tokenUsageState.sharedUsage, ...parsedSettings }
-      // Ensure limit is never zero/negative (causes NaN in percentage calculations)
-      if (tokenUsageState.sharedUsage.limit <= 0) tokenUsageState.sharedUsage.limit = DEFAULT_SETTINGS.limit
+      // Ensure limit is a usable number: negative/NaN limits are corrupt and
+      // fall back to the default, but a limit of exactly 0 is the documented
+      // "disable all AI operations" state (#8870, #26659) and must survive a
+      // reload — the user confirmed it through the zero-limit dialog.
+      if (!Number.isFinite(tokenUsageState.sharedUsage.limit) || tokenUsageState.sharedUsage.limit < 0) {
+        tokenUsageState.sharedUsage.limit = DEFAULT_SETTINGS.limit
+      }
       // Ensure thresholds are sane — corrupted stopThreshold=0 causes "AI Disabled" at 0% usage
       if (!tokenUsageState.sharedUsage.stopThreshold || tokenUsageState.sharedUsage.stopThreshold < MIN_STOP_THRESHOLD) {
         tokenUsageState.sharedUsage.stopThreshold = DEFAULT_SETTINGS.stopThreshold
@@ -338,8 +343,14 @@ export function useTokenUsage() {
   // Update settings
   const updateSettings = (settings: Partial<Omit<TokenUsage, 'used' | 'resetDate'>>) => {
       const newSettings = {
-        // Use || (not ??) so that 0 falls back to defaults — 0 is never a valid threshold
-        limit: settings.limit || tokenUsageState.sharedUsage.limit || DEFAULT_SETTINGS.limit,
+        // limit uses ?? with a finite guard (not ||) so a confirmed limit of 0
+        // persists: 0 is the documented "disable all AI operations" value
+        // (#8870, #26659) — the zero-limit ConfirmDialog's save must not be
+        // silently replaced by the previous limit. Thresholds keep || because
+        // 0 is never a valid threshold percentage.
+        limit: typeof settings.limit === 'number' && Number.isFinite(settings.limit) && settings.limit >= 0
+          ? settings.limit
+          : tokenUsageState.sharedUsage.limit || DEFAULT_SETTINGS.limit,
         warningThreshold: settings.warningThreshold || tokenUsageState.sharedUsage.warningThreshold || DEFAULT_SETTINGS.warningThreshold,
         criticalThreshold: settings.criticalThreshold || tokenUsageState.sharedUsage.criticalThreshold || DEFAULT_SETTINGS.criticalThreshold,
         stopThreshold: DEFAULT_SETTINGS.stopThreshold }
