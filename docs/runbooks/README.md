@@ -28,6 +28,7 @@ incident process.
 | [`mttr-badge-no-alert.md`](mttr-badge-no-alert.md) | `.github/workflows/mttr-badge.yml` |
 | [`acmm-level-monitor-no-alert.md`](acmm-level-monitor-no-alert.md) | `.github/workflows/acmm-level-monitor.yml` |
 | [`llmd-guide-e2e-silent-failure.md`](llmd-guide-e2e-silent-failure.md) | `.github/workflows/nightly-llmd-guides.yml` |
+| [`ga4-http-error-monitor.md`](ga4-http-error-monitor.md) | `.github/workflows/ga4-error-monitor.yml` (`http-monitor` job, the `ksc_http_error` client-side HTTP-failure surface, issue #26412): the monitor's contract, the http_status dimension-registration caveat, manual detection fallback, and the triage guide (endpoint failure vs client retry loop) |
 | [`ga4-regression-no-alert.md`](ga4-regression-no-alert.md) | `.github/workflows/ga4-error-regression.yml`, `.github/workflows/ga4-mobile-monitor.yml` |
 | [`implement-fix-quota-429.md`](implement-fix-quota-429.md) | `.github/workflows/implement-fix.lock.yml` (the label-triggered auto-fix workflow) failing its `agent` job on Copilot `429 quota exhausted`: the 2026-12-19 five-run label-burst on #26120, why every harness classifier and the AIC guardrail read green through it, why `workflow-failure-issue.yml` structurally cannot watch an issues-triggered workflow, and the landed `implement-fix-quota-patrol.yml` detector (every 30 minutes, issue #26374) |
 | [`deploy-checksum-no-alert.md`](deploy-checksum-no-alert.md) | `.github/workflows/deploy-checksum.yml` |
