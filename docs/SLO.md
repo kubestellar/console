@@ -129,9 +129,9 @@ is set; before it, points are label-derived and unaffected).
 **Objective (proposed):** 100% of scheduled runs pass.
 
 **Current state (known-red, recorded 2026-12-25; streak count moved 2026-12-28
-and 2026-12-29):** this SLO has been at 0%
-since 2026-10-15, 75 consecutive daily failures through 2026-12-28 (runs
-52238375898 on Dec-28, 52067222786 on Dec-27 and 51907523785 on Dec-26
+and 2026-12-29, corrected and moved again 2026-12-29):** this SLO has been at 0%
+since 2026-10-15, 76 consecutive daily failures through 2026-12-29 (runs
+52462576232 on Dec-29, 52238375898 on Dec-28 and 52067222786 on Dec-27
 extend the 72-through-Dec-25 record), last
 success 2026-10-14T06:22:39Z (run 38521844641). The cause is known,
 owner-parked, and **must not be retried from CI**: the
@@ -207,10 +207,15 @@ candidate digest (`sha256:4f9fa20a...`), rendered `repository@sha256:`,
 installed the `kc-live-canary` release and rolled the canary deployment
 out successfully at 12:28:41 UTC, then failed only at the
 `Pre-flight deployer RBAC escalation check` with the same owner-only
-cause (36 missing (verb, resource) pairs over 12 read-only resources:
-nodes, pods, pods/log, services, events, configmaps, serviceaccounts,
-persistentvolumeclaims, persistentvolumes, limitranges, resourcequotas,
-namespaces). One blocker now holds the channel: the
+cause (the same 130 missing (verb, resource) pairs over 36 resources
+the tracker records - the Dec-27 and Dec-28 error blocks carry
+byte-identical pair lists: 29 resources missing get/list/watch only,
+6 missing the full get/list/watch/create/update/patch/delete set, and
+`consoleconfigurations/status` missing update alone; 12 of the 29
+read-only sets are the core-API family nodes, pods, pods/log,
+services, events, configmaps, serviceaccounts,
+persistentvolumeclaims, persistentvolumes, limitranges,
+resourcequotas, namespaces). One blocker now holds the channel: the
 owner-only RBAC grant above. The last green promote is run 50052130038
 (2026-12-17 12:24 UTC, which deployed `main-c40f6812` — its evidence
 artifact's `diagnostics/live-pod-logs.log` records the pod starting with
@@ -230,7 +235,7 @@ upgrade attempt) was killed 2026-12-22 13:22:32 UTC (exit 137 under the 1Gi
 limit, `/health` green to 13:22:30) and its restart re-pulled the Dec-22
 build (`main-d324a2b1`, a build no green promote ever tested); and the
 restart chain has since advanced again - verified 2026-12-26 02:10 UTC
-and unchanged on re-read 2026-12-29 05:57 UTC,
+and unchanged on re-read 2026-12-29 11:16 UTC,
 `GET https://console-live.kubestellar.io/api/version` returns
 `main-2472058e6` (the 2026-12-25 17:06 merge of #26496), the second build
 past the last green promote's `main-c40f6812`. Verify what production
