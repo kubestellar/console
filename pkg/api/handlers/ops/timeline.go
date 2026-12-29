@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kubestellar/console/pkg/api/handlers/internal/httputil"
 	"github.com/kubestellar/console/pkg/api/handlers/stellar"
+	consolemetrics "github.com/kubestellar/console/pkg/api/metrics"
 	"github.com/kubestellar/console/pkg/k8s"
 	"github.com/kubestellar/console/pkg/store"
 )
@@ -185,15 +186,19 @@ func (h *TimelineHandler) runCollector(done <-chan struct{}) {
 }
 
 func (h *TimelineHandler) collectAll() {
+	start := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), clusterListTimeout)
 	defer cancel()
 	healthy, _, err := h.k8sClient.HealthyClusters(ctx)
 	if err != nil {
 		slog.Error("[Timeline] failed to list clusters", "error", err)
+		consolemetrics.RecordTimelinePollError(consolemetrics.TimelineErrorListClusters)
 		return
 	}
 
 	var wg sync.WaitGroup
+	var collectedMu sync.Mutex
+	collected := 0
 	sem := make(chan struct{}, maxTimelineWorkers)
 	for _, ci := range healthy {
 		sem <- struct{}{}
@@ -202,13 +207,24 @@ func (h *TimelineHandler) collectAll() {
 		safego.GoWith("timeline/"+cluster.Name, func() {
 			defer func() { <-sem }()
 			defer wg.Done()
-			h.collectCluster(cluster)
+			inserted := h.collectCluster(cluster)
+			collectedMu.Lock()
+			collected += inserted
+			collectedMu.Unlock()
 		})
 	}
 	wg.Wait()
+	consolemetrics.RecordTimelinePollCycle(time.Since(start))
+	consolemetrics.RecordTimelineEventsCollected(collected)
 }
 
-func (h *TimelineHandler) collectCluster(ci k8s.ClusterInfo) {
+// collectCluster fetches events for one cluster, upserts them into the
+// store, and fans each one out to the Stellar sink. It returns the number of
+// events successfully upserted (the caller aggregates this into
+// console_timeline_events_collected_total). Errors are logged per cluster
+// and counted in console_timeline_poll_errors_total with bounded
+// error_type values; the cluster name itself stays in logs only.
+func (h *TimelineHandler) collectCluster(ci k8s.ClusterInfo) int {
 	ctx, cancel := context.WithTimeout(context.Background(), eventCollectTimeout)
 	defer cancel()
 
@@ -216,7 +232,8 @@ func (h *TimelineHandler) collectCluster(ci k8s.ClusterInfo) {
 	if err != nil {
 		slog.Warn("[Timeline] collect failed",
 			"cluster", ci.Name, "error", err)
-		return
+		consolemetrics.RecordTimelinePollError(consolemetrics.TimelineErrorClusterPoll)
+		return 0
 	}
 
 	var inserted int
@@ -246,6 +263,7 @@ func (h *TimelineHandler) collectCluster(ci k8s.ClusterInfo) {
 		if err := h.store.InsertOrUpdateEvent(ctx, ce); err != nil {
 			slog.Warn("[Timeline] upsert failed",
 				"cluster", ci.Name, "error", err)
+			consolemetrics.RecordTimelinePollError(consolemetrics.TimelineErrorUpsert)
 			continue
 		}
 		inserted++
@@ -270,6 +288,7 @@ func (h *TimelineHandler) collectCluster(ci k8s.ClusterInfo) {
 		slog.Debug("[Timeline] collected events",
 			"cluster", ci.Name, "count", inserted)
 	}
+	return inserted
 }
 
 // parseObject splits "Kind/Name" into its parts.
@@ -287,8 +306,11 @@ func (h *TimelineHandler) sweepOld() {
 	deleted, err := h.store.SweepOldEvents(ctx, retentionDays())
 	if err != nil {
 		slog.Error("[Timeline] sweep failed", "error", err)
+		consolemetrics.RecordTimelinePollError(consolemetrics.TimelineErrorSweep)
+		consolemetrics.RecordTimelineSweep(0, true)
 		return
 	}
+	consolemetrics.RecordTimelineSweep(deleted, false)
 	if deleted > 0 {
 		slog.Info("[Timeline] swept old events", "deleted", deleted)
 	}

@@ -363,6 +363,68 @@ var (
 		},
 	)
 
+	// timelinePollCyclesTotal and timelinePollDuration cover the Events
+	// Timeline background collector's 60s poll loop
+	// (pkg/api/handlers/ops/timeline.go), which runs entirely outside the
+	// HTTP request path and, like the sibling watcher/observer loops
+	// above before they were instrumented, only logged completion via
+	// slog. The collector is the event-ingress half of the Stellar feed:
+	// every event the timeline card and the Stellar assistant see flows
+	// through collectCluster, so a stalled loop silently stops event
+	// delivery with no metric to alert on.
+	timelinePollCyclesTotal = prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Name: "console_timeline_poll_cycles_total",
+			Help: "Total number of completed Events Timeline collector poll cycles (cluster list succeeded).",
+		},
+	)
+
+	timelinePollDuration = prometheus.NewHistogram(
+		prometheus.HistogramOpts{
+			Name:    "console_timeline_poll_duration_seconds",
+			Help:    "Duration of a full Events Timeline collector poll cycle across all clusters, in seconds.",
+			Buckets: prometheus.DefBuckets,
+		},
+	)
+
+	// timelineEventsCollectedTotal is the throughput signal for the whole
+	// timeline + Stellar event feed: events successfully upserted by the
+	// collector, across all clusters. It is a plain counter (no labels) so
+	// cardinality stays fixed regardless of cluster count.
+	timelineEventsCollectedTotal = prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Name: "console_timeline_events_collected_total",
+			Help: "Total events collected (successfully upserted) by the Events Timeline background collector.",
+		},
+	)
+
+	timelinePollErrorsTotal = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "console_timeline_poll_errors_total",
+			Help: "Total Events Timeline collector errors, by error type.",
+		},
+		// error_type is a fixed, bounded set (TimelineError* constants
+		// below), never a cluster name or other unbounded value.
+		[]string{"error_type"},
+	)
+
+	// timelineSweepCyclesTotal and timelineSweepDeletedTotal cover the
+	// hourly retention sweep in the same collector
+	// (timeline.go sweepOld): liveness plus deletion volume.
+	timelineSweepCyclesTotal = prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Name: "console_timeline_sweep_cycles_total",
+			Help: "Total number of completed Events Timeline retention sweep attempts.",
+		},
+	)
+
+	timelineSweepDeletedTotal = prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Name: "console_timeline_sweep_deleted_total",
+			Help: "Total events deleted by Events Timeline retention sweeps.",
+		},
+	)
+
 	initOnce sync.Once
 )
 
@@ -412,6 +474,12 @@ func Init() {
 		prometheus.MustRegister(stellarObserverErrorsTotal)
 		prometheus.MustRegister(stellarObserverAutoWatchesCreatedTotal)
 		prometheus.MustRegister(stellarObserverNudgesCreatedTotal)
+		prometheus.MustRegister(timelinePollCyclesTotal)
+		prometheus.MustRegister(timelinePollDuration)
+		prometheus.MustRegister(timelineEventsCollectedTotal)
+		prometheus.MustRegister(timelinePollErrorsTotal)
+		prometheus.MustRegister(timelineSweepCyclesTotal)
+		prometheus.MustRegister(timelineSweepDeletedTotal)
 	})
 }
 
@@ -738,4 +806,56 @@ func RecordStellarObserverAutoWatchCreated() {
 func RecordStellarObserverNudgeCreated() {
 	Init()
 	stellarObserverNudgesCreatedTotal.Inc()
+}
+
+// Events Timeline collector error types for RecordTimelinePollError. This is
+// the complete, fixed set of values the "error_type" label may take, never
+// a cluster name or other unbounded value.
+const (
+	// TimelineErrorListClusters is a failed HealthyClusters call, which
+	// aborts the whole poll cycle.
+	TimelineErrorListClusters = "list_clusters"
+	// TimelineErrorClusterPoll is a failed per-cluster GetEvents fetch.
+	TimelineErrorClusterPoll = "cluster_poll"
+	// TimelineErrorUpsert is a failed per-event store upsert.
+	TimelineErrorUpsert = "upsert"
+	// TimelineErrorSweep is a failed retention sweep (store error).
+	TimelineErrorSweep = "sweep"
+)
+
+// RecordTimelinePollCycle records one completed Events Timeline collector
+// poll cycle (cluster list succeeded) and its wall-clock duration.
+func RecordTimelinePollCycle(duration time.Duration) {
+	Init()
+	timelinePollCyclesTotal.Inc()
+	timelinePollDuration.Observe(duration.Seconds())
+}
+
+// RecordTimelinePollError records one Events Timeline collector error.
+// errorType must be one of the TimelineError* constants above.
+func RecordTimelinePollError(errorType string) {
+	Init()
+	timelinePollErrorsTotal.WithLabelValues(errorType).Inc()
+}
+
+// RecordTimelineEventsCollected records the number of events successfully
+// upserted by one Events Timeline collector poll cycle across all clusters.
+func RecordTimelineEventsCollected(count int) {
+	Init()
+	if count > 0 {
+		timelineEventsCollectedTotal.Add(float64(count))
+	}
+}
+
+// RecordTimelineSweep records one completed Events Timeline retention sweep
+// attempt and the number of events it deleted (the store's RowsAffected).
+// sweepErr reports whether the store call itself failed (the error is then
+// also visible as console_timeline_poll_errors_total{error_type="sweep"}).
+func RecordTimelineSweep(deleted int64, sweepErr bool) {
+	Init()
+	timelineSweepCyclesTotal.Inc()
+	if sweepErr {
+		return
+	}
+	timelineSweepDeletedTotal.Add(float64(deleted))
 }
