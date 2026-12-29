@@ -709,12 +709,50 @@ fi
 # proposal resolves again and the weekly bump is wanted.
 GOMOD_SECTION="$(awk 'BEGIN{RS="- commit-message:"} /package-ecosystem: gomod/' "$DEPENDABOT_YML" 2>/dev/null)"
 GO_MOD="${REPO_ROOT}/go.mod"
-if echo "$GOMOD_SECTION" | grep -q 'dependency-name: "go.opentelemetry.io/otel/trace"' \
-  && grep -Eq '^[[:space:]]*go\.opentelemetry\.io/otel/trace v1\.47\.0$' "$GO_MOD" 2>/dev/null; then
-  pass "dependabot ignores otel/trace while the go.mod replace block holds the otel family at 1.47.0"
+# The replace block's own removal condition ("once a newer
+# k8s.io/apiextensions-apiserver release upgrades them transitively")
+# was met by the k8s.io 0.38.0 set (PR #26645): the whole otel family
+# moved to 1.48.0, the four replaces dropped, and the ignore entry
+# dropped in the same PR. So the suite pins BOTH states rather than
+# one: either the transitional shape (replace block present, trace
+# require held at 1.47.0, ignore entry present), or the terminal
+# shape (no otel replaces left, all five direct otel requires past
+# 1.47.0, no otel ignore entries left). What fails is the middle:
+# replaces dropped but requires still at 1.47.0 (a trace-only bump
+# then dies dependency_file_not_resolvable again), or requires moved
+# but the ignore left behind (the weekly job would keep suppressing
+# the very bump the move was for - and Dependabot's schema rejects a
+# bare ignore: key, so an emptied one left dangling fails every
+# ecosystem in the repo, not just gomod).
+OTEL_REPLACES_LEFT="$(grep -cE '^[[:space:]]*go\.opentelemetry\.io/otel[^ ]* => ' "$GO_MOD" 2>/dev/null || true)"
+OTEL_REQUIRE_TRACE="$(grep -E '^[[:space:]]*go\.opentelemetry\.io/otel/trace v[0-9.]+$' "$GO_MOD" 2>/dev/null | tail -1 | awk '{print $2}')"
+OTEL_IGNORES_LEFT="$(echo "$GOMOD_SECTION" | grep -c 'go.opentelemetry.io/otel' || true)"
+# Transitional state: replace block holds the family, ignore entry suppresses
+# the un-resolvable trace-only bump (issue #26273's original shape).
+if [ "$OTEL_REPLACES_LEFT" -gt 0 ]; then
+  if echo "$GOMOD_SECTION" | grep -q 'dependency-name: "go.opentelemetry.io/otel/trace"' \
+    && [ "$OTEL_REQUIRE_TRACE" = "v1.47.0" ]; then
+    pass "dependabot ignores otel/trace while the go.mod replace block holds the otel family at 1.47.0"
+  else
+    fail "dependabot ignores otel/trace while the go.mod replace block holds the otel family at 1.47.0" \
+      "the gomod section no longer ignores go.opentelemetry.io/otel/trace (or go.mod's require for it is no longer v1.47.0); while the replace block pins otel core, sdk, otlptrace and otlptracehttp to 1.47.0, a trace-only bump can never resolve (trace v1.48.0 imports semconv/v1.45.0, which only core v1.48.0 provides), and the weekly go_modules update job fails dependency_file_not_resolvable on it - every run since 2026-12-14 (issue #26273). Re-add the ignore, or move the whole otel family past 1.47.0 in one PR (all five requires plus the four replaces) and drop the ignore in the same PR"
+  fi
 else
-  fail "dependabot ignores otel/trace while the go.mod replace block holds the otel family at 1.47.0" \
-    "the gomod section no longer ignores go.opentelemetry.io/otel/trace (or go.mod's require for it is no longer v1.47.0); while the replace block pins otel core, sdk, otlptrace and otlptracehttp to 1.47.0, a trace-only bump can never resolve (trace v1.48.0 imports semconv/v1.45.0, which only core v1.48.0 provides), and the weekly go_modules update job fails dependency_file_not_resolvable on it - every run since 2026-12-14 (issue #26273). Re-add the ignore, or move the whole otel family past 1.47.0 in one PR (all five requires plus the four replaces) and drop the ignore in the same PR"
+  # Terminal state: replaces gone, so every direct otel require must be past
+  # 1.47.0 and no otel ignore entry may remain.
+  OTEL_DIRECT_REQUIRES="$(grep -E '^[[:space:]]*go\.opentelemetry\.io/otel[^ ]* v[0-9.]+$' "$GO_MOD" 2>/dev/null | awk '{print $2}' | sort -u)"
+  if [ -z "$OTEL_DIRECT_REQUIRES" ]; then
+    fail "otel family moved past the #22339 replace block in one piece" \
+      "the replace directives are gone from go.mod but no direct go.opentelemetry.io/otel requires remain; a partial move (replaces dropped without the family bump) makes a trace-only bump die dependency_file_not_resolvable again (issue #26273). Move all five requires plus the four replaces in one PR, or restore the replace block"
+  elif printf '%s\n' "$OTEL_DIRECT_REQUIRES" | grep -q '^v1\.47\.0$'; then
+    fail "otel family moved past the #22339 replace block in one piece" \
+      "the replace directives are gone but a direct otel require still sits at v1.47.0; with no replace holding the rest of the family back, a dependabot trace bump resolves past core and the weekly go_modules job dies dependency_file_not_resolvable on the mixed set (issue #26273). Move all five requires plus the four replaces in one PR, or restore the replace block"
+  elif [ "$OTEL_IGNORES_LEFT" -gt 0 ]; then
+    fail "otel family moved past the #22339 replace block in one piece" \
+      "the otel requires are past 1.47.0 but the gomod section still carries an otel ignore entry; the ignore now suppresses the very family bump the replace removal was for (and a bare emptied ignore: key fails Dependabot's schema, taking every ecosystem down with gomod). Drop the ignore entries with the replace block in the same PR (issue #26273)"
+  else
+    pass "otel family moved past the #22339 replace block in one piece"
+  fi
 fi
 
 summary
