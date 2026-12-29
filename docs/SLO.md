@@ -128,10 +128,11 @@ is set; before it, points are label-derived and unaffected).
 
 **Objective (proposed):** 100% of scheduled runs pass.
 
-**Current state (known-red, recorded 2026-12-25; streak count moved 2026-12-28):** this SLO has been at 0%
-since 2026-10-15, 74 consecutive daily failures through 2026-12-27 (runs
-52067222786 on Dec-27 and 51907523785 on Dec-26 extend the 72-through-Dec-25
-record), last
+**Current state (known-red, recorded 2026-12-25; streak count moved 2026-12-28
+and 2026-12-29):** this SLO has been at 0%
+since 2026-10-15, 75 consecutive daily failures through 2026-12-28 (runs
+52238375898 on Dec-28, 52067222786 on Dec-27 and 51907523785 on Dec-26
+extend the 72-through-Dec-25 record), last
 success 2026-10-14T06:22:39Z (run 38521844641). The cause is known,
 owner-parked, and **must not be retried from CI**: the
 `KUBESTELLAR_CONSOLE_APP_*` repo secrets point at the `hivecommons-hive`
@@ -168,10 +169,11 @@ streak of 3 or more consecutive days escalated to the owner as a
 release-channel outage.
 
 **Current state (known-red, recorded 2026-12-26; streak count and blocker
-set moved 2026-12-28):** the promote has failed
-10 consecutive scheduled runs (Dec 18–27: runs 50294768415, 50486883293,
-50624650811, 50800329902, 51057017190, 51331873928, 51584668792,
-51784733450, 51947265067, 52108216873). The first eight failed at the
+set moved 2026-12-28, streak count moved again 2026-12-29):** the promote
+has failed 11 consecutive scheduled runs (Dec 18–28: runs 50294768415,
+50486883293, 50624650811, 50800329902, 51057017190, 51331873928,
+51584668792, 51784733450, 51947265067, 52108216873, 52294784433). The
+first eight failed at the
 `Pre-flight deployer RBAC escalation check` step (the Dec-19 run
 reached the deploy step and was refused there, same cause): the
 `console-live-deployer` ServiceAccount holds the patch verb on the chart's
@@ -199,7 +201,16 @@ and rolled the canary deployment out successfully at 12:26:28 UTC (the
 exact step that died in `InvalidImageName` the day before), then failed
 at the `Pre-flight deployer RBAC escalation check` with the identical
 owner-only cause (the same 130 missing (verb, resource) pairs over 36
-resources the tracker records). One blocker now holds the channel: the
+resources the tracker records). **The Dec-28 run (52294784433) repeats
+that composition exactly and is the streak's 11th run**: it resolved the
+candidate digest (`sha256:4f9fa20a...`), rendered `repository@sha256:`,
+installed the `kc-live-canary` release and rolled the canary deployment
+out successfully at 12:28:41 UTC, then failed only at the
+`Pre-flight deployer RBAC escalation check` with the same owner-only
+cause (36 missing (verb, resource) pairs over 12 read-only resources:
+nodes, pods, pods/log, services, events, configmaps, serviceaccounts,
+persistentvolumeclaims, persistentvolumes, limitranges, resourcequotas,
+namespaces). One blocker now holds the channel: the
 owner-only RBAC grant above. The last green promote is run 50052130038
 (2026-12-17 12:24 UTC, which deployed `main-c40f6812` — its evidence
 artifact's `diagnostics/live-pod-logs.log` records the pod starting with
@@ -210,7 +221,7 @@ appends the recurrence to the tracker, the #26336 label merge keeps park
 state stable across failures).
 
 **The serving image is NOT pinned to the last green promote (recorded
-2026-12-25; serving reading refreshed 2026-12-28).** While every helm
+2026-12-25; serving reading refreshed 2026-12-29).** While every helm
 upgrade was refused, the promote still deployed by mutable tag
 (`image.tag: main`, `pullPolicy: Always`), so a pod restart re-pulled
 whatever `:main` currently pointed at. That happened twice during this
@@ -219,7 +230,7 @@ upgrade attempt) was killed 2026-12-22 13:22:32 UTC (exit 137 under the 1Gi
 limit, `/health` green to 13:22:30) and its restart re-pulled the Dec-22
 build (`main-d324a2b1`, a build no green promote ever tested); and the
 restart chain has since advanced again - verified 2026-12-26 02:10 UTC
-and unchanged on re-read 2026-12-28 00:05 UTC,
+and unchanged on re-read 2026-12-29 05:57 UTC,
 `GET https://console-live.kubestellar.io/api/version` returns
 `main-2472058e6` (the 2026-12-25 17:06 merge of #26496), the second build
 past the last green promote's `main-c40f6812`. Verify what production
