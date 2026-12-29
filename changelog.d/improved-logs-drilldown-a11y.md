@@ -1,0 +1,1 @@
+- Improved keyboard accessibility and screen reader feedback in LogsDrillDown with shared Tooltip wrappers, explicit ARIA labels, and a polite live status region.
