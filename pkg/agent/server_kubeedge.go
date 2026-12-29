@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/kubestellar/console/pkg/agent/httputil"
 	"github.com/kubestellar/console/pkg/safego"
 	"github.com/kubestellar/console/pkg/sanitize"
 	corev1 "k8s.io/api/core/v1"
@@ -79,17 +80,7 @@ type kubeedgeDevice struct {
 // status, and device twins across all deduplicated clusters.
 // Route: GET /kubeedge-status
 func (s *Server) handleKubeEdgeStatus(w http.ResponseWriter, r *http.Request) {
-	s.setCORSHeaders(w, r)
-	w.Header().Set("Content-Type", "application/json")
-
-	if r.Method == "OPTIONS" {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-
-	// SECURITY: Validate token when configured (#7000)
-	if !s.validateToken(r) {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+	if !httputil.RequireJSON(s, w, r) {
 		return
 	}
 
