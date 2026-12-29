@@ -169,10 +169,12 @@ streak of 3 or more consecutive days escalated to the owner as a
 release-channel outage.
 
 **Current state (known-red, recorded 2026-12-26; streak count and blocker
-set moved 2026-12-28, streak count moved again 2026-12-29):** the promote
-has failed 11 consecutive scheduled runs (Dec 18–28: runs 50294768415,
+set moved 2026-12-28, streak count moved 2026-12-29 and again 2026-12-29
+for the Dec-29 run):** the promote
+has failed 12 consecutive scheduled runs (Dec 18–29: runs 50294768415,
 50486883293, 50624650811, 50800329902, 51057017190, 51331873928,
-51584668792, 51784733450, 51947265067, 52108216873, 52294784433). The
+51584668792, 51784733450, 51947265067, 52108216873, 52294784433,
+52520197129). The
 first eight failed at the
 `Pre-flight deployer RBAC escalation check` step (the Dec-19 run
 reached the deploy step and was refused there, same cause): the
@@ -215,7 +217,14 @@ byte-identical pair lists: 29 resources missing get/list/watch only,
 read-only sets are the core-API family nodes, pods, pods/log,
 services, events, configmaps, serviceaccounts,
 persistentvolumeclaims, persistentvolumes, limitranges,
-resourcequotas, namespaces). One blocker now holds the channel: the
+resourcequotas, namespaces). **The Dec-29 run (52520197129) repeats
+that composition and is the streak's 12th run**: it resolved the
+candidate digest, installed the `kc-live-canary` release and rolled
+the canary deployment out green (the canary port-forward reported
+healthy at 12:26:44 UTC), then failed only at the
+`Pre-flight deployer RBAC escalation check` with the same owner-only
+cause (the error block names the same 130 missing (verb, resource)
+pairs over 36 resources). One blocker now holds the channel: the
 owner-only RBAC grant above. The last green promote is run 50052130038
 (2026-12-17 12:24 UTC, which deployed `main-c40f6812` — its evidence
 artifact's `diagnostics/live-pod-logs.log` records the pod starting with
