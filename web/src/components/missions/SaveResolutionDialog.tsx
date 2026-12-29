@@ -190,7 +190,7 @@ export function SaveResolutionDialog({
 
       const resolution: ResolutionSteps = {
         summary: summary.trim(),
-        steps: steps.filter(s => s.trim()),
+        steps: (steps || []).filter(s => typeof s === 'string' && s.trim()),
         yaml: yaml.trim() || undefined }
 
       await Promise.resolve(saveResolution({
@@ -205,7 +205,11 @@ export function SaveResolutionDialog({
       await Promise.resolve(onSaved?.())
       onClose()
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t('dashboard.missions.failedToSave'))
+      const errorMessage = err instanceof Error && err.message.trim()
+        ? err.message
+        : t('dashboard.missions.failedToSave')
+      setError(errorMessage)
+      showToast(errorMessage, 'error')
     } finally {
       setIsSaving(false)
     }

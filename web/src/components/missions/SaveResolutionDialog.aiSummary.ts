@@ -247,7 +247,8 @@ export async function generateAISummary(mission: Mission): Promise<AISummary> {
         if (message.type === 'stream') {
           responseContent += message.payload?.content || ''
         } else if (message.type === 'result') {
-          const content = message.payload?.content || message.payload?.output || responseContent
+          const rawContent = message.payload?.content ?? message.payload?.output ?? responseContent
+          const content = typeof rawContent === 'string' ? rawContent : ''
           settle(() => {
             ws.close()
 
@@ -261,15 +262,26 @@ export async function generateAISummary(mission: Mission): Promise<AISummary> {
             try {
               const jsonContent = extractLastJsonObject(content)
               if (jsonContent) {
-                const parsed = JSON.parse(jsonContent) as Partial<AISummary>
+                const parsed: unknown = JSON.parse(jsonContent)
+                if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                  reject(new Error('Could not parse AI response as JSON'))
+                  return
+                }
+                const summaryData = parsed as Partial<AISummary>
                 resolve({
-                  title: parsed.title || mission.title,
-                  issueType: parsed.issueType || 'Unknown',
-                  resourceKind: parsed.resourceKind,
-                  problem: parsed.problem || '',
-                  solution: parsed.solution || '',
-                  steps: Array.isArray(parsed.steps) ? parsed.steps : [],
-                  yaml: parsed.yaml })
+                  title: typeof summaryData.title === 'string' && summaryData.title.trim()
+                    ? summaryData.title
+                    : mission.title,
+                  issueType: typeof summaryData.issueType === 'string' && summaryData.issueType.trim()
+                    ? summaryData.issueType
+                    : 'Unknown',
+                  resourceKind: typeof summaryData.resourceKind === 'string' ? summaryData.resourceKind : undefined,
+                  problem: typeof summaryData.problem === 'string' ? summaryData.problem : '',
+                  solution: typeof summaryData.solution === 'string' ? summaryData.solution : '',
+                  steps: Array.isArray(summaryData.steps)
+                    ? summaryData.steps.filter((s): s is string => typeof s === 'string')
+                    : [],
+                  yaml: typeof summaryData.yaml === 'string' ? summaryData.yaml : undefined })
               } else {
                 reject(new Error('Could not parse AI response as JSON'))
               }

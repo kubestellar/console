@@ -1,6 +1,6 @@
 import React from 'react'
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { SaveResolutionDialog } from './SaveResolutionDialog'
 import type { Mission } from '../../hooks/useMissions'
 
@@ -22,14 +22,17 @@ vi.mock('../../lib/api', () => ({
   },
 }))
 
+const mockShowToast = vi.fn()
+const mockSaveResolution = vi.fn()
+
 vi.mock('../ui/Toast', () => ({
   useToast: () => ({
-    showToast: vi.fn(),
+    showToast: mockShowToast,
   }),
 }))
 
 vi.mock('../../hooks/useResolutions', () => ({
-  useResolutions: () => ({ saveResolution: vi.fn() }),
+  useResolutions: () => ({ saveResolution: mockSaveResolution }),
   detectIssueSignature: () => ({ type: 'Troubleshooting', resourceKind: 'Pod' }),
 }))
 
@@ -52,6 +55,11 @@ const mockMission: Mission = {
 }
 
 describe('SaveResolutionDialog', () => {
+  beforeEach(() => {
+    mockShowToast.mockReset()
+    mockSaveResolution.mockReset()
+  })
+
   it('does not render when isOpen is false', () => {
     const { container } = render(
       <SaveResolutionDialog
@@ -100,5 +108,97 @@ describe('SaveResolutionDialog', () => {
     const closeButton = await screen.findByRole('button', { name: /close modal/i })
     closeButton.click()
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('clears saving state and displays an error toast when saving throws an error', async () => {
+    mockSaveResolution.mockImplementation(() => {
+      throw new Error('Failed to serialize resolution payload')
+    })
+    const onClose = vi.fn()
+
+    render(
+      <SaveResolutionDialog
+        isOpen={true}
+        onClose={onClose}
+        mission={mockMission}
+      />
+    )
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue(mockMission.title)).toBeInTheDocument()
+    })
+
+    const summaryInput = screen.getByPlaceholderText('dashboard.missions.problemSolutionPlaceholder')
+    fireEvent.change(summaryInput, { target: { value: 'Restarted crashing deployment' } })
+
+    const saveButton = screen.getByRole('button', { name: 'dashboard.missions.saveResolution' })
+    fireEvent.click(saveButton)
+
+    await waitFor(() => {
+      expect(mockShowToast).toHaveBeenCalledWith('Failed to serialize resolution payload', 'error')
+    })
+    expect(screen.getByText('Failed to serialize resolution payload')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'dashboard.missions.saveResolution' })).not.toBeDisabled()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('falls back to translated save error toast when a non-Error value is thrown', async () => {
+    mockSaveResolution.mockRejectedValue('unexpected failure')
+    const onClose = vi.fn()
+
+    render(
+      <SaveResolutionDialog
+        isOpen={true}
+        onClose={onClose}
+        mission={mockMission}
+      />
+    )
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue(mockMission.title)).toBeInTheDocument()
+    })
+
+    fireEvent.change(screen.getByPlaceholderText('dashboard.missions.problemSolutionPlaceholder'), {
+      target: { value: 'Applied memory limit patch' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'dashboard.missions.saveResolution' }))
+
+    await waitFor(() => {
+      expect(mockShowToast).toHaveBeenCalledWith('dashboard.missions.failedToSave', 'error')
+    })
+    expect(screen.getByText('dashboard.missions.failedToSave')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'dashboard.missions.saveResolution' })).not.toBeDisabled()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('invokes onSaved and closes dialog without error toast on successful save', async () => {
+    mockSaveResolution.mockResolvedValue(undefined)
+    const onClose = vi.fn()
+    const onSaved = vi.fn()
+
+    render(
+      <SaveResolutionDialog
+        isOpen={true}
+        onClose={onClose}
+        onSaved={onSaved}
+        mission={mockMission}
+      />
+    )
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue(mockMission.title)).toBeInTheDocument()
+    })
+    mockShowToast.mockClear()
+
+    fireEvent.change(screen.getByPlaceholderText('dashboard.missions.problemSolutionPlaceholder'), {
+      target: { value: 'Scaled deployment replicas' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'dashboard.missions.saveResolution' }))
+
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalledTimes(1)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
+    expect(mockShowToast).not.toHaveBeenCalledWith(expect.anything(), 'error')
   })
 })
