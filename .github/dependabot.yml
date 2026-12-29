@@ -4,7 +4,6 @@ updates:
   cooldown:
     default-days: 7
   directory: /
-  ignore:
   labels:
   - dependencies
   - go
