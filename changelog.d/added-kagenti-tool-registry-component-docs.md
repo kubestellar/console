@@ -1,1 +1,0 @@
-- Document the `KagentiToolRegistry` dashboard card in `docs/components/KagentiToolRegistry.md` and index it in `docs/README.md` (#26544).
