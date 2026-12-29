@@ -126,6 +126,9 @@ Starts backend on `:8080` and frontend on `:5174` with a mock `dev-user` account
 - Update documentation when changing behavior
 - Every PR ships its change as one changelog fragment under `changelog.d/` named `<category>-<slug>.md` (`added-`, `changed-`, `fixed-`, `improved-`, `removed-`, `security-`) — a fragment's body must contain bullets or prose only with no Markdown section headers (`#`–`######`), since the filename prefix already encodes the category; see the [Changelog section](docs/RELEASING.md#changelog) of the release process for how fragments are folded
 - Keep PRs focused on a single concern
+- Use the shared `Button` component (`web/src/components/ui/Button.tsx`) for new buttons, not a raw `<button>` — the shared component carries the variant/size maps, focus states and theme classes a raw element re-implements by hand (issue #26533's component-pattern class)
+- Use the standard opacity steps when layering tinted backgrounds: `/10`, `/20` and `/50` (as in `bg-red-500/10`), not ad-hoc steps like `/15` — divergent steps read as different colors across the palette (issue #26533's color-consistency class). A data-driven color that must stay literal (chart segment, saved-filter dot, theme preview) belongs on a theme-aware tag (`bg-current`, a `bg-(--...)` class, or a `var(--...)` style value); the theme-swatch ratchet gates the non-theme-aware form at PR time
+
 
 ### Review and Auto-QA Triage
 
