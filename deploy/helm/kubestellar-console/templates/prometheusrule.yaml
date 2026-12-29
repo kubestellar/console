@@ -172,6 +172,22 @@ spec:
               quiet window, so a firing alert that tracks the configured quiet
               hours is expected behavior and should be silenced or scoped
               accordingly.
+        - alert: ConsoleTimelineCollectorStalled
+          expr: >-
+            increase(console_timeline_poll_cycles_total[{{ .Values.metrics.prometheusRule.timelineStallFor }}]) == 0
+          for: {{ .Values.metrics.prometheusRule.timelineStallFor }}
+          labels:
+            severity: {{ .Values.metrics.prometheusRule.timelineStallSeverity }}
+          annotations:
+            summary: "Events Timeline collector has stopped polling"
+            description: >-
+              console_timeline_poll_cycles_total has not increased in the
+              last {{ .Values.metrics.prometheusRule.timelineStallFor }},
+              meaning the 60s background loop that collects Kubernetes
+              events into the Events Timeline (pkg/api/handlers/ops/timeline.go)
+              appears to have stopped running. Like the Stellar watcher stall
+              alert above, a stalled collector silently stops event delivery,
+              here to both the timeline card and the Stellar assistant feed.
         - alert: ConsoleSelfUpgradeFailing
           expr: >-
             increase(console_self_upgrade_trigger_total{outcome!="success"}[{{ .Values.metrics.prometheusRule.selfUpgradeFailureFor }}]) > 0

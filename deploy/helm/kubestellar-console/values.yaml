@@ -175,6 +175,8 @@ metrics:
     observerStallSeverity: info
     selfUpgradeFailureFor: 30m
     selfUpgradeFailureSeverity: warning
+    timelineStallFor: 15m
+    timelineStallSeverity: warning
 
 ingress:
   enabled: false

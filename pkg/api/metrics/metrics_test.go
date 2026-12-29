@@ -406,3 +406,53 @@ func TestRecordSelfUpgradeTrigger(t *testing.T) {
 		}
 	}
 }
+
+// TestTimelineCollectorMetrics verifies that recording Events Timeline
+// collector poll cycles, errors, collected-event counts, and retention-sweep
+// outcomes increments the expected bounded series without introducing
+// unbounded label values (e.g. no cluster name).
+func TestTimelineCollectorMetrics(t *testing.T) {
+	RecordTimelinePollCycle(0)
+	RecordTimelinePollError(TimelineErrorListClusters)
+	RecordTimelinePollError(TimelineErrorClusterPoll)
+	RecordTimelinePollError(TimelineErrorUpsert)
+	RecordTimelinePollError(TimelineErrorSweep)
+	RecordTimelineEventsCollected(3)
+	RecordTimelineEventsCollected(0)
+	RecordTimelineSweep(7, false)
+	RecordTimelineSweep(0, true)
+	// sweep with a store-reported row count (int64, matching
+	// store.SweepOldEvents' RowsAffected return)
+	RecordTimelineSweep(int64(2), false)
+
+	app := fiber.New()
+	app.Get("/metrics", Handler())
+
+	req := httptest.NewRequest("GET", "/metrics", nil)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatalf("metrics scrape failed: %v", err)
+	}
+
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("failed to read metrics body: %v", err)
+	}
+	body := string(bodyBytes)
+
+	for _, want := range []string{
+		"console_timeline_poll_cycles_total",
+		"console_timeline_poll_duration_seconds",
+		"console_timeline_events_collected_total 3",
+		`console_timeline_poll_errors_total{error_type="list_clusters"}`,
+		`console_timeline_poll_errors_total{error_type="cluster_poll"}`,
+		`console_timeline_poll_errors_total{error_type="upsert"}`,
+		`console_timeline_poll_errors_total{error_type="sweep"}`,
+		"console_timeline_sweep_cycles_total 3",
+		"console_timeline_sweep_deleted_total 9",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("expected metrics output to contain %q, got:\n%s", want, body)
+		}
+	}
+}
