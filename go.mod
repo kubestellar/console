@@ -26,7 +26,7 @@ require (
 	golang.org/x/time v0.16.0
 	gopkg.in/yaml.v3 v3.0.1
 	k8s.io/api v0.38.0
-	k8s.io/apiextensions-apiserver v0.37.4
+	k8s.io/apiextensions-apiserver v0.38.0
 	k8s.io/apimachinery v0.38.0
 	k8s.io/client-go v0.38.0
 	modernc.org/sqlite v1.64.0
