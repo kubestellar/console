@@ -1,0 +1,1 @@
+- Relabeled the PDDisaggregation card's per-replica and summary throughput stats from `rps` to `tokens/s`: the value is Prometheus `rate(vllm:generation_tokens_total[1m])` (generation tokens per second), so the old label overstated request throughput by roughly an order of magnitude on a decode replica (#26682).
