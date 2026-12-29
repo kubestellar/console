@@ -270,7 +270,7 @@ export function MobileBrowser() {
                   <button
                     onClick={() => setUrlInput('')}
                     aria-label={t('mobileBrowser.clearUrlAria')}
-                    className="text-muted-foreground hover:text-gray-600"
+                    className="text-muted-foreground hover:text-gray-600 min-h-11 min-w-11"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -355,7 +355,7 @@ export function MobileBrowser() {
                 onClick={() => setShowSettings(true)}
                 title={t('mobileBrowser.bookmarks')}
                 aria-label={t('mobileBrowser.bookmarks')}
-                className="p-2 text-blue-500"
+                className="p-2 text-blue-500 min-h-11 min-w-11"
               >
                 <Bookmark className="w-5 h-5" />
               </button>

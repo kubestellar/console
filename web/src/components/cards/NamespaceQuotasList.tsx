@@ -171,14 +171,14 @@ export const NamespaceQuotasList = memo(function NamespaceQuotasList({
                       <div className="flex items-center gap-1">
                         <button
                           onClick={() => onEditQuota(fullQuota)}
-                          className="p-1 hover:bg-secondary rounded text-muted-foreground hover:text-blue-400"
+                          className="p-1 hover:bg-secondary rounded text-muted-foreground hover:text-blue-400 min-h-11 min-w-11"
                           title={t('cards:namespaceQuotas.editQuota')}
                         >
                           <Pencil className="w-3 h-3" />
                         </button>
                         <button
                           onClick={() => onDeleteQuota({ cluster: fullQuota.cluster ?? '', namespace: fullQuota.namespace, name: fullQuota.name })}
-                          className="p-1 hover:bg-secondary rounded text-muted-foreground hover:text-red-400"
+                          className="p-1 hover:bg-secondary rounded text-muted-foreground hover:text-red-400 min-h-11 min-w-11"
                           title={t('cards:namespaceQuotas.deleteQuota')}
                         >
                           <Trash2 className="w-3 h-3" />

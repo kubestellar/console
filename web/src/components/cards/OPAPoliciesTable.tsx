@@ -119,7 +119,7 @@ export const OPAPoliciesTable = memo(function OPAPoliciesTable({
               {onCreatePolicy && (
                 <button
                   onClick={onCreatePolicy}
-                  className="p-1 hover:bg-purple-500/10 rounded transition-colors text-muted-foreground hover:text-purple-400"
+                  className="p-1 hover:bg-purple-500/10 rounded transition-colors text-muted-foreground hover:text-purple-400 min-h-11 min-w-11"
                   title={t('cards:opaPolicies.createOPAPolicy')}
                 >
                   <Plus className="w-4 h-4" />
@@ -129,7 +129,7 @@ export const OPAPoliciesTable = memo(function OPAPoliciesTable({
                 href="https://open-policy-agent.github.io/gatekeeper/website/docs/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="p-1 hover:bg-secondary rounded transition-colors text-muted-foreground hover:text-purple-400"
+                className="p-1 hover:bg-secondary rounded transition-colors text-muted-foreground hover:text-purple-400 min-h-11 min-w-11"
                 title={t('cards:opaPolicies.documentation')}
               >
                 <ExternalLink className="w-4 h-4" />

@@ -119,7 +119,7 @@ export function MobileBrowserTabSwitcher({
                 <button
                   onClick={(e) => onCloseTab(tab.id, e)}
                   aria-label={t('mobileBrowser.closeTabAria')}
-                  className="text-muted-foreground hover:text-gray-600 p-1"
+                  className="text-muted-foreground hover:text-gray-600 p-1 min-h-11 min-w-11"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -201,7 +201,7 @@ export function MobileBrowserBookmarksOverlay({
               <button
                 onClick={() => onRemoveBookmark(i)}
                 aria-label={t('mobileBrowser.removeBookmarkAria')}
-                className="text-red-500 p-1"
+                className="text-red-500 p-1 min-h-11 min-w-11"
               >
                 <X className="w-4 h-4" />
               </button>

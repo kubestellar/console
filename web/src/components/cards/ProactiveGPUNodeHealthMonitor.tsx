@@ -202,7 +202,7 @@ function ProactiveGPUNodeHealthMonitorInternal() {
             <button
               onClick={() => setShowCronJobPanel(prev => !prev)}
               className={cn(
-                'p-1 rounded transition-colors',
+                'p-1 rounded transition-colors min-h-11 min-w-11',
                 showCronJobPanel ? 'bg-blue-500/15 text-blue-400' : 'text-white/30 hover:text-white/50 hover:bg-secondary'
               )}
               title={t('cards:gpuNodeHealth.cronJobManagement')}

@@ -59,7 +59,7 @@ export function NotificationVerifyIndicator() {
         <button
           onClick={handleSendTestNotif}
           title={t('activeAlerts.notifNotVerified')}
-          className="relative flex items-center p-1 rounded hover:bg-secondary/60 transition-colors"
+          className="relative flex items-center p-1 rounded hover:bg-secondary/60 transition-colors min-h-11 min-w-11"
         >
           <Bell className="w-3.5 h-3.5 text-muted-foreground" />
           <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-400" />

@@ -91,7 +91,7 @@ export function MissionRow({ mission, isExpanded, onToggle, isActive, onDiagnose
           <button
             onClick={(e) => { e.stopPropagation(); setShowLogs(!showLogs) }}
             className={cn(
-              'p-0.5 rounded transition-colors',
+              'p-0.5 rounded transition-colors min-h-11 min-w-11',
               showLogs ? 'text-green-600 dark:text-green-400 bg-green-500/20' : 'text-muted-foreground hover:text-foreground',
             )}
             title={showLogs ? 'Hide events' : 'Show events'}
