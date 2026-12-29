@@ -15,7 +15,6 @@ import { clusterMetricsConfig } from '../cluster-metrics'
 import { clusterNetworkConfig } from '../cluster-network'
 import { clusterResourceTreeConfig } from '../cluster-resource-tree'
 import { clusterDeltaDetectorConfig } from '../cluster-delta-detector'
-import { kubeEdgeStatusConfig } from '../kubeedge-status'
 
 const clusterCards = [
   { name: 'clusterComparison', config: clusterComparisonConfig },
@@ -29,7 +28,6 @@ const clusterCards = [
   { name: 'clusterNetwork', config: clusterNetworkConfig },
   { name: 'clusterResourceTree', config: clusterResourceTreeConfig },
   { name: 'clusterDeltaDetector', config: clusterDeltaDetectorConfig },
-  { name: 'kubeEdgeStatus', config: kubeEdgeStatusConfig },
 ]
 
 describe('Cluster card configs', () => {

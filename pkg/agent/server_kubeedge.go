@@ -43,11 +43,11 @@ const (
 
 // kubeedgeStatusResponse is the JSON response shape for /kubeedge-status.
 type kubeedgeStatusResponse struct {
-	Status        string            `json:"status"`
-	CloudcorePods []kubeedgePod     `json:"cloudcorePods"`
-	Nodes         []kubeedgeNode    `json:"nodes"`
-	Devices       []kubeedgeDevice  `json:"devices"`
-	DeviceModels  int               `json:"deviceModels"`
+	Status        string           `json:"status"`
+	CloudcorePods []kubeedgePod    `json:"cloudcorePods"`
+	Nodes         []kubeedgeNode   `json:"nodes"`
+	Devices       []kubeedgeDevice `json:"devices"`
+	DeviceModels  int              `json:"deviceModels"`
 }
 
 // kubeedgePod represents one KubeEdge cloud component pod.
@@ -61,10 +61,10 @@ type kubeedgePod struct {
 // kubeedgeNode represents one node reported by the cloudcore controller,
 // with its edge autonomy state.
 type kubeedgeNode struct {
-	Name        string `json:"name"`
-	Status      string `json:"status"`
-	IsEdge      bool   `json:"isEdge"`
-	Cluster     string `json:"cluster,omitempty"`
+	Name    string `json:"name"`
+	Status  string `json:"status"`
+	IsEdge  bool   `json:"isEdge"`
+	Cluster string `json:"cluster,omitempty"`
 }
 
 // kubeedgeDevice represents one edge device twin.

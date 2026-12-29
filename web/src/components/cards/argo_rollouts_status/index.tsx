@@ -1,6 +1,6 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle, AlertTriangle, XCircle, Rocket, FlaskConical, Layers, ExternalLink } from 'lucide-react'
+import { CheckCircle, AlertTriangle, Rocket, FlaskConical, Layers, ExternalLink } from 'lucide-react'
 import { useCachedArgoRolloutsStatus } from '../../../hooks/useCachedArgoRolloutsStatus'
 import { useCardLoadingState } from '../CardDataContext'
 import { StatusBadge } from '../../ui/StatusBadge'
@@ -15,13 +15,6 @@ const STATUS_CONFIG = {
   Degraded: { color: 'text-yellow-400', bg: 'bg-yellow-500/15' },
   Unhealthy: { color: 'text-red-400', bg: 'bg-red-500/15' },
   NotInstalled: { color: 'text-muted-foreground', bg: 'bg-secondary/30' },
-}
-
-const ANALYSIS_STATUS_ICONS: Record<string, React.ReactNode> = {
-  Successful: <CheckCircle className="w-3.5 h-3.5 text-green-400" />,
-  Failed: <XCircle className="w-3.5 h-3.5 text-red-400" />,
-  Error: <XCircle className="w-3.5 h-3.5 text-red-400" />,
-  False: <XCircle className="w-3.5 h-3.5 text-red-400" />,
 }
 
 /**

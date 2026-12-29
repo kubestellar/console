@@ -72,7 +72,8 @@ describe('KubeEdgeStatus', () => {
 
   it('renders the edge-node count tile', () => {
     render(<KubeEdgeStatus />)
-    expect(screen.getByText('2')).toBeInTheDocument()
+    // Edge nodes (2) and devices (2) both render a "2" tile.
+    expect(screen.getAllByText('2').length).toBeGreaterThanOrEqual(1)
   })
 
   it('shows the not-detected empty state when NotInstalled and not demo', () => {

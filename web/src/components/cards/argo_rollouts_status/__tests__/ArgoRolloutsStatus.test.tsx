@@ -5,7 +5,10 @@ import { render, screen } from '@testing-library/react'
 vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
   useTranslation: () => ({
-    t: (key: string, fallback?: string) => fallback ?? key,
+    // Interpolation calls pass an options object as the second argument;
+    // returning it verbatim makes React choke on a non-child object.
+    t: (key: string, opts?: string | Record<string, unknown>) =>
+      typeof opts === 'string' ? opts : key,
   }),
 }))
 
@@ -72,7 +75,8 @@ describe('ArgoRolloutsStatus', () => {
 
   it('renders analysis run and experiment counts', () => {
     render(<ArgoRolloutsStatus />)
-    expect(screen.getByText('2')).toBeInTheDocument()
+    // Analysis runs (2) and experiments (2) both render a "2" tile.
+    expect(screen.getAllByText('2').length).toBeGreaterThanOrEqual(1)
   })
 
   it('shows the not-detected empty state when NotInstalled and not demo', () => {

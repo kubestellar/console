@@ -43,13 +43,13 @@ type argoRolloutsStatusResponse struct {
 
 // argoRolloutsRollout represents one Argo Rollouts Rollout.
 type argoRolloutsRollout struct {
-	Name            string `json:"name"`
-	Namespace       string `json:"namespace"`
-	Status          string `json:"status"`
-	Strategy        string `json:"strategy"`
-	CurrentStep     int    `json:"currentStep"`
-	TotalSteps      int    `json:"totalSteps"`
-	Cluster         string `json:"cluster,omitempty"`
+	Name        string `json:"name"`
+	Namespace   string `json:"namespace"`
+	Status      string `json:"status"`
+	Strategy    string `json:"strategy"`
+	CurrentStep int    `json:"currentStep"`
+	TotalSteps  int    `json:"totalSteps"`
+	Cluster     string `json:"cluster,omitempty"`
 }
 
 // argoRolloutsAnalysis represents one AnalysisRun verdict.

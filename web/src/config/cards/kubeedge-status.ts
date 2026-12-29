@@ -11,7 +11,9 @@ import type { UnifiedCardConfig } from '../../lib/unified/types'
 export const kubeEdgeStatusConfig: UnifiedCardConfig = {
   type: 'kubeedge_status',
   title: 'KubeEdge',
-  category: 'cluster-admin',
+  // 'cluster-admin' is a dashboard route name, not a CardCategory; the
+  // catalog already groups KubeEdge under "Runtime" (edge computing).
+  category: 'runtime',
   description: 'KubeEdge cloudcore/edgecore node status, device twins, and edge workload health.',
   icon: 'Cloud',
   iconColor: 'text-cyan-400',

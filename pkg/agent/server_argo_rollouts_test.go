@@ -57,10 +57,12 @@ func TestServer_HandleArgoRolloutsStatus(t *testing.T) {
 				},
 				"spec": map[string]interface{}{
 					"canary": map[string]interface{}{
+						// int64, not int: the fake dynamic client deep-copies
+						// fixtures and DeepCopyJSONValue panics on plain ints.
 						"steps": []interface{}{
-							map[string]interface{}{"setWeight": 20},
-							map[string]interface{}{"setWeight": 50},
-							map[string]interface{}{"setWeight": 80},
+							map[string]interface{}{"setWeight": int64(20)},
+							map[string]interface{}{"setWeight": int64(50)},
+							map[string]interface{}{"setWeight": int64(80)},
 						},
 					},
 				},

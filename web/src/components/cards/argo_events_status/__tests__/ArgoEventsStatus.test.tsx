@@ -68,7 +68,9 @@ describe('ArgoEventsStatus', () => {
   it('renders sensor and trigger counts', () => {
     render(<ArgoEventsStatus />)
     expect(screen.getByText('1')).toBeInTheDocument()
-    expect(screen.getByText('2')).toBeInTheDocument()
+    // Sensors (1) and triggers (2) tiles: the "2" appears once, but the
+    // sensor's trigger count also renders 2 in the sensor list row.
+    expect(screen.getAllByText('2').length).toBeGreaterThanOrEqual(1)
   })
 
   it('shows the not-detected empty state when NotInstalled and not demo', () => {
