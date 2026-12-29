@@ -11,6 +11,8 @@ import { appStatusConfig } from './app-status'
 import { argocdApplicationsConfig } from './argocd-applications'
 import { argocdHealthConfig } from './argocd-health'
 import { argocdSyncStatusConfig } from './argocd-sync-status'
+import { argoEventsStatusConfig } from './argo-events-status'
+import { argoRolloutsStatusConfig } from './argo-rollouts-status'
 import { certManagerConfig } from './cert-manager'
 import { chartVersionsConfig } from './chart-versions'
 import { checkersConfig } from './checkers'
@@ -124,6 +126,7 @@ import { kvcacheMonitorConfig } from './kvcache-monitor'
 import { llmInferenceConfig } from './llm-inference'
 import { llmModelsConfig } from './llm-models'
 import { llmdStackMonitorConfig } from './llmd-stack-monitor'
+import { kubeEdgeStatusConfig } from './kubeedge-status'
 import { kubeflowStatusConfig } from './kubeflow-status'
 import { modelEndpointHealthConfig } from './model-endpoint-health'
 import { matchGameConfig } from './match-game'
@@ -232,6 +235,8 @@ export const CARD_CONFIGS: CardConfigRegistry = {
   argocd_applications: argocdApplicationsConfig,
   argocd_health: argocdHealthConfig,
   argocd_sync_status: argocdSyncStatusConfig,
+  argo_events_status: argoEventsStatusConfig,
+  argo_rollouts_status: argoRolloutsStatusConfig,
   cert_manager: certManagerConfig,
   chart_versions: chartVersionsConfig,
   checkers: checkersConfig,
@@ -345,6 +350,7 @@ export const CARD_CONFIGS: CardConfigRegistry = {
   llm_inference: llmInferenceConfig,
   llm_models: llmModelsConfig,
   llmd_stack_monitor: llmdStackMonitorConfig,
+  kubeedge_status: kubeEdgeStatusConfig,
   kubeflow_status: kubeflowStatusConfig,
   match_game: matchGameConfig,
   ml_jobs: mlJobsConfig,

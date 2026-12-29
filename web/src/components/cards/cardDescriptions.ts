@@ -206,6 +206,9 @@ export const CARD_DESCRIPTIONS: Record<string, string> = {
   kubeflow_status: 'Kubeflow ML pipeline runs, notebook servers, and experiments.',
   metal3_status: 'Metal3 bare metal host provisioning state, BMC power, and pool health.',
   notary_status: 'Notary container image signing components and trust policy health.',
+  argo_events_status: 'Argo Events event sources, sensors, triggers, and EventBus topology.',
+  argo_rollouts_status: 'Argo Rollouts canary and blue-green rollout phases, analysis run verdicts, and revision history.',
+  kubeedge_status: 'KubeEdge cloudcore/edgecore node status, device twins, and edge workload health.',
   // OpenFeature feature-flag management
   openfeature_status: 'OpenFeature feature flags: provider status (flagd, LaunchDarkly, ...), flag definitions by type (boolean/string/number/json), and evaluation metrics.',
   // OpenKruise advanced workloads

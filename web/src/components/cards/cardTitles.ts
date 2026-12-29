@@ -328,6 +328,9 @@ export const CARD_TITLES: Record<string, string> = {
   kubeflow_status: 'Kubeflow',
   metal3_status: 'Metal3',
   notary_status: 'Notary',
+  argo_events_status: 'Argo Events',
+  argo_rollouts_status: 'Argo Rollouts',
+  kubeedge_status: 'KubeEdge',
   // OpenFeature feature-flag management
   openfeature_status: 'OpenFeature',
   // OpenKruise advanced workloads

@@ -16,6 +16,8 @@ import { operatorStatusConfig } from '../operator-status'
 import { operatorSubscriptionStatusConfig } from '../operator-subscription-status'
 import { certManagerConfig } from '../cert-manager'
 import { overlayComparisonConfig } from '../overlay-comparison'
+import { argoEventsStatusConfig } from '../argo-events-status'
+import { argoRolloutsStatusConfig } from '../argo-rollouts-status'
 
 const gitopsCards = [
   { name: 'argocdApplications', config: argocdApplicationsConfig },
@@ -32,6 +34,8 @@ const gitopsCards = [
   { name: 'operatorSubscriptionStatus', config: operatorSubscriptionStatusConfig },
   { name: 'certManager', config: certManagerConfig },
   { name: 'overlayComparison', config: overlayComparisonConfig },
+  { name: 'argoEventsStatus', config: argoEventsStatusConfig },
+  { name: 'argoRolloutsStatus', config: argoRolloutsStatusConfig },
 ]
 
 describe('GitOps & Helm card configs', () => {
