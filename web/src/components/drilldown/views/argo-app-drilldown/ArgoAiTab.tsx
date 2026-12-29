@@ -1,5 +1,6 @@
 import { Loader2, Stethoscope } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../../../ui/Button'
 import { ConsoleAIIcon } from '../../../ui/ConsoleAIIcon'
 import type { ArgoAiTabProps } from './types'
 
@@ -13,14 +14,17 @@ export function ArgoAiTab({ isAgentConnected, aiAnalysisLoading, aiAnalysis, onD
           <ConsoleAIIcon className="w-5 h-5" />
           AI Analysis
         </h4>
-        <button
+        <Button
+          type="button"
+          variant="secondary"
+          size="md"
           onClick={onDiagnose}
           disabled={!isAgentConnected}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-purple-500/20 text-purple-400 hover:bg-purple-500/30 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
+          icon={<Stethoscope className="w-4 h-4" aria-hidden="true" />}
+          className="gap-2 font-normal bg-purple-500/20 text-purple-400 hover:bg-purple-500/30"
         >
-          <Stethoscope className="w-4 h-4" />
           Analyze Application
-        </button>
+        </Button>
       </div>
 
       {!isAgentConnected ? (

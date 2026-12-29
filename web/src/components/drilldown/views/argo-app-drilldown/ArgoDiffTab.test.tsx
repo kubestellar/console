@@ -21,6 +21,7 @@ describe('ArgoDiffTab', () => {
     const onCopy = vi.fn()
     render(<ArgoDiffTab {...baseProps} onCopy={onCopy} />)
 
+    expect(screen.getByText('drilldown.argoApp.applicationManifest')).toBeInTheDocument()
     const copyButton = screen.getByRole('button', { name: 'drilldown.argoApp.copyButton' })
     expect(copyButton).toHaveAttribute('type', 'button')
 

@@ -1936,7 +1936,9 @@
       "gitopsBestPractices": "Melhores práticas GitOps",
       "defaultDeploymentName": "<nome-do-deployment>",
       "syncSuccessMessage": "Sincronização acionada para o aplicativo \"{{appName}}\" no namespace \"{{namespace}}\". O Argo CD reconciliará o estado desejado a partir do Git.",
-      "syncFailedMessage": "Falha ao acionar a sincronização: {{error}}"
+      "syncFailedMessage": "Falha ao acionar a sincronização: {{error}}",
+      "applicationManifest": "Manifesto do aplicativo",
+      "noManifest": "Nenhum manifesto disponível"
     }
   },
   "pagination": {

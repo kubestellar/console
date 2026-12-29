@@ -1936,7 +1936,9 @@
       "gitopsBestPractices": "GitOps 最佳实践",
       "defaultDeploymentName": "<deployment-name>",
       "syncSuccessMessage": "已为命名空间 \"{{namespace}}\" 中的应用程序 \"{{appName}}\" 触发同步。Argo CD 将从 Git 协调所需状态。",
-      "syncFailedMessage": "触发同步失败：{{error}}"
+      "syncFailedMessage": "触发同步失败：{{error}}",
+      "applicationManifest": "应用清单",
+      "noManifest": "暂无可用清单"
     }
   },
   "pagination": {

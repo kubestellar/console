@@ -9,7 +9,7 @@ export function ArgoDiffTab({ diffOutput, diffLoading, copiedField, onCopy }: Ar
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h4 className="text-sm font-medium text-foreground">Application Manifest</h4>
+        <h4 className="text-sm font-medium text-foreground">{t('drilldown.argoApp.applicationManifest')}</h4>
         {diffOutput && (
           <Button
             type="button"

@@ -1936,7 +1936,9 @@
       "gitopsBestPractices": "Meilleures pratiques GitOps",
       "defaultDeploymentName": "<nom-du-déploiement>",
       "syncSuccessMessage": "Synchronisation déclenchée pour l'application \"{{appName}}\" dans l'espace de noms \"{{namespace}}\". Argo CD réconciliera l'état souhaité depuis Git.",
-      "syncFailedMessage": "Échec du déclenchement de la synchronisation : {{error}}"
+      "syncFailedMessage": "Échec du déclenchement de la synchronisation : {{error}}",
+      "applicationManifest": "Manifeste d'application",
+      "noManifest": "Aucun manifeste disponible"
     }
   },
   "pagination": {
