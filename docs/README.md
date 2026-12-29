@@ -87,6 +87,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/NodeStatus.md](components/NodeStatus.md) | Component reference for the Node Status (Nodes) dashboard card. |
 | [components/NamespaceOverview.md](components/NamespaceOverview.md) | Component reference for the Namespace Overview (Pods suite) dashboard card. |
 | [components/NamespaceQuotas.md](components/NamespaceQuotas.md) | Component reference for the Namespace Quotas dashboard card, the quota family's write-back specimen with its phantom-hook config. |
+| [components/PDDisaggregation.md](components/PDDisaggregation.md) | Component reference for the Prefill/Decode Disaggregation (llm-d) dashboard card. |
 | [components/ParetoFrontier.md](components/ParetoFrontier.md) | Component reference for the Performance Explorer / Pareto Frontier (llm-d Benchmarks) dashboard card. |
 | [components/PerformanceTimeline.md](components/PerformanceTimeline.md) | Component reference for the Performance Timeline (llm-d Benchmarks) dashboard card. |
 | [components/PodHealthTrend.md](components/PodHealthTrend.md) | Component reference for the Pod Health Trend dashboard card (self-accumulating stacked area chart). |

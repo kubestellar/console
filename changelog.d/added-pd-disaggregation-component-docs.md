@@ -1,0 +1,1 @@
+- Added a reference for the Prefill/Decode Disaggregation card (`docs/components/PDDisaggregation.md`) covering both pod pools, demo behavior and the simulated KV transfer rate (#26668).
