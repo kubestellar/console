@@ -1,1 +1,0 @@
-- Added component reference documentation for the Kagenti Agent Fleet card (`docs/components/KagentiAgentFleet.md`) and indexed it in `docs/README.md` (#26497).
