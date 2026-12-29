@@ -34,35 +34,62 @@ const TOKEN_ALERT_BAR_STYLES: Record<TokenAlertLevel, string> = {
   stopped: 'bg-red-500',
 }
 
+/** Minimum allowable token limit (0 disables all AI operations). */
+const MIN_TOKEN_LIMIT = 0
+/** Token limit value that effectively disables all AI operations. */
+const DISABLED_TOKEN_LIMIT = 0
+/** Maximum allowable monthly token limit for spinbutton accessibility (aria-valuemax). */
+const MAX_MONTHLY_TOKEN_LIMIT = 1_000_000_000
+/** Percentage bounds for alert thresholds. */
+const MIN_THRESHOLD_PERCENT = 0
+const MAX_THRESHOLD_PERCENT = 100
+/** Integer step for numeric form inputs. */
+const INTEGER_INPUT_STEP = 1
+/** Base-10 radix for integer parsing. */
+const DECIMAL_RADIX = 10
+
+/** Clamp and sanitize a numeric input value to a non-negative integer within [0, max]. */
+function sanitizeNonNegativeInteger(value: string | number, max: number): number {
+  const parsed = typeof value === 'number' ? Math.trunc(value) : parseInt(value, DECIMAL_RADIX)
+  if (Number.isNaN(parsed)) return MIN_TOKEN_LIMIT
+  return Math.min(Math.max(MIN_TOKEN_LIMIT, parsed), max)
+}
+
 export function TokenUsageSection({ usage, updateSettings, resetUsage, isDemoData }: TokenUsageSectionProps) {
   const { t } = useTranslation()
-  const [tokenLimit, setTokenLimit] = useState(usage.limit)
-  const [warningThreshold, setWarningThreshold] = useState(usage.warningThreshold * 100)
-  const [criticalThreshold, setCriticalThreshold] = useState(usage.criticalThreshold * 100)
+  const [tokenLimit, setTokenLimit] = useState(() =>
+    sanitizeNonNegativeInteger(usage.limit, MAX_MONTHLY_TOKEN_LIMIT),
+  )
+  const [warningThreshold, setWarningThreshold] = useState(() =>
+    sanitizeNonNegativeInteger(Math.round(usage.warningThreshold * MAX_THRESHOLD_PERCENT), MAX_THRESHOLD_PERCENT),
+  )
+  const [criticalThreshold, setCriticalThreshold] = useState(() =>
+    sanitizeNonNegativeInteger(Math.round(usage.criticalThreshold * MAX_THRESHOLD_PERCENT), MAX_THRESHOLD_PERCENT),
+  )
   const [saved, setSaved] = useState(false)
   const [thresholdError, setThresholdError] = useState<string | null>(null)
   // Replaces window.confirm for zero-limit destructive action (#8870)
   const [showZeroLimitConfirm, setShowZeroLimitConfirm] = useState(false)
   const savedTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const usagePercent = usage.limit > 0 ? Math.min((usage.used / usage.limit) * 100, 100) : 0
+  const usagePercent = usage.limit > 0
+    ? Math.min((usage.used / usage.limit) * MAX_THRESHOLD_PERCENT, MAX_THRESHOLD_PERCENT)
+    : MIN_THRESHOLD_PERCENT
   const alertLevel = getTokenAlertLevel(usage)
   const usageBarClass = isDemoData ? STATUS_BAR_STYLES.demo : TOKEN_ALERT_BAR_STYLES[alertLevel]
   const usageTextClass = isDemoData ? STATUS_TEXT_STYLES.demo : TOKEN_ALERT_TEXT_STYLES[alertLevel]
-
-  // Token limit value that effectively disables all AI operations
-  const DISABLED_TOKEN_LIMIT = 0
-  // Maximum allowable monthly token limit for spinbutton accessibility (aria-valuemax)
-  const MAX_MONTHLY_TOKEN_LIMIT = 1000000000
 
   useEffect(() => {
     return () => clearTimeout(savedTimerRef.current)
   }, [])
 
   const commitSave = () => {
+    const sanitizedLimit = sanitizeNonNegativeInteger(tokenLimit, MAX_MONTHLY_TOKEN_LIMIT)
+    const sanitizedWarning = sanitizeNonNegativeInteger(warningThreshold, MAX_THRESHOLD_PERCENT)
+    const sanitizedCritical = sanitizeNonNegativeInteger(criticalThreshold, MAX_THRESHOLD_PERCENT)
     updateSettings({
-      limit: tokenLimit,
-      warningThreshold: warningThreshold / 100,
-      criticalThreshold: criticalThreshold / 100,
+      limit: sanitizedLimit,
+      warningThreshold: sanitizedWarning / MAX_THRESHOLD_PERCENT,
+      criticalThreshold: sanitizedCritical / MAX_THRESHOLD_PERCENT,
     })
     setSaved(true)
     clearTimeout(savedTimerRef.current)
@@ -70,8 +97,12 @@ export function TokenUsageSection({ usage, updateSettings, resetUsage, isDemoDat
   }
 
   const handleSaveTokenSettings = () => {
+    const sanitizedLimit = sanitizeNonNegativeInteger(tokenLimit, MAX_MONTHLY_TOKEN_LIMIT)
+    const sanitizedWarning = sanitizeNonNegativeInteger(warningThreshold, MAX_THRESHOLD_PERCENT)
+    const sanitizedCritical = sanitizeNonNegativeInteger(criticalThreshold, MAX_THRESHOLD_PERCENT)
+
     // #8869: warning must be strictly less than critical, otherwise alert semantics invert
-    if (warningThreshold >= criticalThreshold) {
+    if (sanitizedWarning >= sanitizedCritical) {
       setThresholdError(t('settings.tokens.validation.warningMustBeLower'))
       return
     }
@@ -79,7 +110,7 @@ export function TokenUsageSection({ usage, updateSettings, resetUsage, isDemoDat
 
     // #8870: a limit of 0 silently disables all AI operations; require explicit confirmation
     // Uses themed ConfirmDialog instead of window.confirm for accessibility.
-    if (tokenLimit === DISABLED_TOKEN_LIMIT) {
+    if (sanitizedLimit === DISABLED_TOKEN_LIMIT) {
       setShowZeroLimitConfirm(true)
       return
     }
@@ -159,9 +190,10 @@ export function TokenUsageSection({ usage, updateSettings, resetUsage, isDemoDat
               id="token-limit"
               type="number"
               value={tokenLimit}
-              onChange={(e) => setTokenLimit(parseInt(e.target.value) || 0)}
-              min="0"
+              onChange={(e) => setTokenLimit(sanitizeNonNegativeInteger(e.target.value, MAX_MONTHLY_TOKEN_LIMIT))}
+              min={MIN_TOKEN_LIMIT}
               max={MAX_MONTHLY_TOKEN_LIMIT}
+              step={INTEGER_INPUT_STEP}
               aria-label={t('settings.tokens.monthlyLimit')}
               className="w-full px-3 py-2 rounded-lg bg-secondary border border-border text-foreground text-sm"
             />
@@ -176,9 +208,10 @@ export function TokenUsageSection({ usage, updateSettings, resetUsage, isDemoDat
                 id="warning-threshold"
                 type="number"
                 value={warningThreshold}
-                onChange={(e) => setWarningThreshold(parseInt(e.target.value) || 0)}
-                min="0"
-                max="100"
+                onChange={(e) => setWarningThreshold(sanitizeNonNegativeInteger(e.target.value, MAX_THRESHOLD_PERCENT))}
+                min={MIN_THRESHOLD_PERCENT}
+                max={MAX_THRESHOLD_PERCENT}
+                step={INTEGER_INPUT_STEP}
                 aria-label="Warning threshold percentage"
                 className="w-full pl-3 pr-10 py-2 rounded-lg bg-secondary border border-border text-foreground text-sm"
               />
@@ -195,9 +228,10 @@ export function TokenUsageSection({ usage, updateSettings, resetUsage, isDemoDat
                 id="critical-threshold"
                 type="number"
                 value={criticalThreshold}
-                onChange={(e) => setCriticalThreshold(parseInt(e.target.value) || 0)}
-                min="0"
-                max="100"
+                onChange={(e) => setCriticalThreshold(sanitizeNonNegativeInteger(e.target.value, MAX_THRESHOLD_PERCENT))}
+                min={MIN_THRESHOLD_PERCENT}
+                max={MAX_THRESHOLD_PERCENT}
+                step={INTEGER_INPUT_STEP}
                 aria-label="Critical threshold percentage"
                 className="w-full pl-3 pr-10 py-2 rounded-lg bg-secondary border border-border text-foreground text-sm"
               />
