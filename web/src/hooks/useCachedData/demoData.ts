@@ -53,6 +53,9 @@ import type { Metal3Status } from '../../types/metal3'
 import type { NotaryStatus } from '../../types/notary'
 import type { CiliumStatus } from '../../types/cilium'
 import type { JaegerStatus } from '../../types/jaeger'
+import type { ArgoEventsStatus } from '../../types/argo_events'
+import type { ArgoRolloutsStatus } from '../../types/argo_rollouts'
+import type { KubeEdgeStatus } from '../../types/kubeedge'
 
 // ---------------------------------------------------------------------------
 // Local type stubs used only by demo data — avoid circular import with
@@ -629,4 +632,70 @@ export const getDemoNotaryStatus = (): NotaryStatus => ({
     { name: 'notary-server-xyz', namespace: 'notary', status: 'Running', ready: '1/1', component: 'server', cluster: 'cluster-1' },
   ],
   signerCount: 1,
+})
+
+// ============================================================================
+// Argo Events demo data
+// ============================================================================
+
+export const getDemoArgoEventsStatus = (): ArgoEventsStatus => ({
+  status: 'Degraded',
+  eventSources: [
+    // The backend reports the Ready condition's status string ("True"/
+    // "False") when a condition exists, so the demo data mirrors that
+    // vocabulary.
+    { name: 'webhook-source', namespace: 'argo-events', status: 'True', cluster: 'cluster-1' },
+    { name: 'calendar-source', namespace: 'argo-events', status: 'False', cluster: 'cluster-1' },
+    { name: 'git-source', namespace: 'argo-events', status: 'True', cluster: 'cluster-2' },
+  ],
+  sensors: [
+    { name: 'deploy-sensor', namespace: 'argo-events', status: 'True', triggers: 2, cluster: 'cluster-1' },
+    { name: 'notify-sensor', namespace: 'argo-events', status: 'True', triggers: 1, cluster: 'cluster-1' },
+  ],
+  eventBuses: [
+    { name: 'default', namespace: 'argo-events', status: 'True', cluster: 'cluster-1' },
+  ],
+  triggersCount: 3,
+})
+
+// ============================================================================
+// Argo Rollouts demo data
+// ============================================================================
+
+export const getDemoArgoRolloutsStatus = (): ArgoRolloutsStatus => ({
+  status: 'Degraded',
+  rollouts: [
+    { name: 'web-canary', namespace: 'rollouts', status: 'True', strategy: 'canary', currentStep: 1, totalSteps: 3, cluster: 'cluster-1' },
+    { name: 'api-bluegreen', namespace: 'rollouts', status: 'True', strategy: 'blueGreen', currentStep: 0, totalSteps: 0, cluster: 'cluster-1' },
+    { name: 'payments-canary', namespace: 'rollouts', status: 'Degraded', strategy: 'canary', currentStep: 0, totalSteps: 5, cluster: 'cluster-2' },
+  ],
+  analysisRuns: [
+    { name: 'success-rate-check', namespace: 'rollouts', status: 'Successful', cluster: 'cluster-1' },
+    { name: 'latency-check', namespace: 'rollouts', status: 'Running', cluster: 'cluster-1' },
+    { name: 'error-rate-check', namespace: 'rollouts', status: 'Inconclusive', cluster: 'cluster-2' },
+  ],
+  experiments: 2,
+})
+
+// ============================================================================
+// KubeEdge demo data
+// ============================================================================
+
+export const getDemoKubeEdgeStatus = (): KubeEdgeStatus => ({
+  status: 'Healthy',
+  cloudcorePods: [
+    { name: 'cloudcore-abc', status: 'Healthy', version: '1.17.0', cluster: 'cluster-1' },
+  ],
+  nodes: [
+    { name: 'cloud-node-1', status: 'Ready', isEdge: false, cluster: 'cluster-1' },
+    { name: 'edge-node-1', status: 'Ready', isEdge: true, cluster: 'cluster-1' },
+    { name: 'edge-node-2', status: 'Ready', isEdge: true, cluster: 'cluster-1' },
+    { name: 'edge-node-3', status: 'NotReady', isEdge: true, cluster: 'cluster-1' },
+  ],
+  devices: [
+    { name: 'edge-thermometer', namespace: 'default', status: 'Online', cluster: 'cluster-1' },
+    { name: 'edge-camera', namespace: 'default', status: 'Offline', cluster: 'cluster-1' },
+    { name: 'factory-sensor', namespace: 'factory', status: 'Online', cluster: 'cluster-1' },
+  ],
+  deviceModels: 4,
 })

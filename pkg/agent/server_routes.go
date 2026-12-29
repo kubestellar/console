@@ -99,6 +99,11 @@ func (s *Server) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/metal3-status", s.handleMetal3Status)
 	mux.HandleFunc("/notary-status", s.handleNotaryStatus)
 
+	// CNCF ecosystem card endpoints (argo events/argo rollouts/kubeedge)
+	mux.HandleFunc("/argo-events-status", s.handleArgoEventsStatus)
+	mux.HandleFunc("/argo-rollouts-status", s.handleArgoRolloutsStatus)
+	mux.HandleFunc("/kubeedge-status", s.handleKubeEdgeStatus)
+
 	// Jaeger status — distributed tracing health and metrics (#10243)
 	mux.HandleFunc("/jaeger-status", s.handleJaegerStatus)
 

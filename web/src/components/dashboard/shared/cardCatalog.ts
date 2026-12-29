@@ -436,6 +436,9 @@ export const CARD_CATALOG = {
   ],
   'Runtime': [
     { type: 'chaos_mesh_status', title: 'Chaos Mesh', description: 'Chaos Mesh experiment status and workflow progress', visualization: 'status' },
+    { type: 'argo_events_status', title: 'Argo Events', description: 'Argo Events event sources, sensors, triggers, and EventBus topology', visualization: 'status' },
+    { type: 'argo_rollouts_status', title: 'Argo Rollouts', description: 'Argo Rollouts canary and blue-green rollout phases, analysis run verdicts, and revision history', visualization: 'status' },
+    { type: 'kubeedge_status', title: 'KubeEdge', description: 'KubeEdge cloudcore/edgecore node status, device twins, and edge workload health', visualization: 'status' },
   ],
   'Drasi': [
     { type: 'drasi_pipeline_health', title: 'Pipeline Health', description: 'Aggregate health summary across all Drasi pipelines with uptime and component ratios', visualization: 'status' },

@@ -356,3 +356,99 @@ export async function fetchNotaryStatus(): Promise<unknown> {
     return null
   }
 }
+
+// ============================================================================
+// Argo Events status fetcher
+// ============================================================================
+
+/**
+ * Fetch aggregated Argo Events status from the local agent.
+ * Returns null when the agent is unavailable or the user is in demo mode,
+ * which causes the useCache layer to fall back to demo data.
+ */
+export async function fetchArgoEventsStatus(): Promise<unknown> {
+  if (isAgentUnavailable()) return null
+
+  const token = await getStoredAuthToken()
+  if (!token || token === 'demo-token') return null
+
+  try {
+    const res = await agentFetch(`${LOCAL_AGENT_HTTP_URL}/argo-events-status`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
+    })
+
+    if (!res.ok) return null
+    return await res.json().catch(() => null)
+  } catch {
+    // Suppress console noise on expected fetch timeouts
+    return null
+  }
+}
+
+// ============================================================================
+// Argo Rollouts status fetcher
+// ============================================================================
+
+/**
+ * Fetch aggregated Argo Rollouts status from the local agent.
+ * Returns null when the agent is unavailable or the user is in demo mode,
+ * which causes the useCache layer to fall back to demo data.
+ */
+export async function fetchArgoRolloutsStatus(): Promise<unknown> {
+  if (isAgentUnavailable()) return null
+
+  const token = await getStoredAuthToken()
+  if (!token || token === 'demo-token') return null
+
+  try {
+    const res = await agentFetch(`${LOCAL_AGENT_HTTP_URL}/argo-rollouts-status`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
+    })
+
+    if (!res.ok) return null
+    return await res.json().catch(() => null)
+  } catch {
+    // Suppress console noise on expected fetch timeouts
+    return null
+  }
+}
+
+// ============================================================================
+// KubeEdge status fetcher
+// ============================================================================
+
+/**
+ * Fetch aggregated KubeEdge status from the local agent.
+ * Returns null when the agent is unavailable or the user is in demo mode,
+ * which causes the useCache layer to fall back to demo data.
+ */
+export async function fetchKubeEdgeStatus(): Promise<unknown> {
+  if (isAgentUnavailable()) return null
+
+  const token = await getStoredAuthToken()
+  if (!token || token === 'demo-token') return null
+
+  try {
+    const res = await agentFetch(`${LOCAL_AGENT_HTTP_URL}/kubeedge-status`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
+    })
+
+    if (!res.ok) return null
+    return await res.json().catch(() => null)
+  } catch {
+    // Suppress console noise on expected fetch timeouts
+    return null
+  }
+}

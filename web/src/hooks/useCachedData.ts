@@ -190,6 +190,24 @@ export * from './useCachedMetal3Status'
 export * from './useCachedNotaryStatus'
 
 // ============================================================================
+// Argo Events — useCachedArgoEventsStatus.ts
+// ============================================================================
+
+export * from './useCachedArgoEventsStatus'
+
+// ============================================================================
+// Argo Rollouts — useCachedArgoRolloutsStatus.ts
+// ============================================================================
+
+export * from './useCachedArgoRolloutsStatus'
+
+// ============================================================================
+// KubeEdge Edge Computing — useCachedKubeEdgeStatus.ts
+// ============================================================================
+
+export * from './useCachedKubeEdgeStatus'
+
+// ============================================================================
 // Rook Cloud-Native Storage (Ceph) — useCachedRook.ts
 // ============================================================================
 // Named re-export (avoids `__testables` export-name collision with TiKV).

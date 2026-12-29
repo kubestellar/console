@@ -73,6 +73,9 @@ import { useCachedVolcano } from '../../../hooks/useCachedVolcano'
 import { useCachedKubeflowStatus } from '../../../hooks/useCachedKubeflowStatus'
 import { useCachedMetal3Status } from '../../../hooks/useCachedMetal3Status'
 import { useCachedNotaryStatus } from '../../../hooks/useCachedNotaryStatus'
+import { useCachedArgoEventsStatus } from '../../../hooks/useCachedArgoEventsStatus'
+import { useCachedArgoRolloutsStatus } from '../../../hooks/useCachedArgoRolloutsStatus'
+import { useCachedKubeEdgeStatus } from '../../../hooks/useCachedKubeEdgeStatus'
 
 export const RESOURCE_HOOKS: Array<ResourceHookConfig & { name: string }> = [
   { name: 'useCachedPodIssues', useHook: useCachedPodIssues, dataField: 'data', arity: 'cluster+namespace', wrapRefetch: true },
@@ -144,4 +147,7 @@ export const CACHED_STATUS_HOOKS: Array<CachedStatusHookConfig & { name: string 
   { name: 'useCachedKubeflowStatus', useCachedHook: useCachedKubeflowStatus, dataField: 'runs', loadingField: 'isLoading', errorMode: 'isFailed', errorMsg: 'Failed to fetch Kubeflow status', wrapRefetch: true },
   { name: 'useCachedMetal3Status', useCachedHook: useCachedMetal3Status, dataField: 'hosts', loadingField: 'isLoading', errorMode: 'isFailed', errorMsg: 'Failed to fetch Metal3 status', wrapRefetch: true },
   { name: 'useCachedNotaryStatus', useCachedHook: useCachedNotaryStatus, dataField: 'pods', loadingField: 'isLoading', errorMode: 'isFailed', errorMsg: 'Failed to fetch Notary status', wrapRefetch: true },
+  { name: 'useCachedArgoEventsStatus', useCachedHook: useCachedArgoEventsStatus, dataField: 'eventSources', loadingField: 'isLoading', errorMode: 'isFailed', errorMsg: 'Failed to fetch Argo Events status', wrapRefetch: true },
+  { name: 'useCachedArgoRolloutsStatus', useCachedHook: useCachedArgoRolloutsStatus, dataField: 'rollouts', loadingField: 'isLoading', errorMode: 'isFailed', errorMsg: 'Failed to fetch Argo Rollouts status', wrapRefetch: true },
+  { name: 'useCachedKubeEdgeStatus', useCachedHook: useCachedKubeEdgeStatus, dataField: 'nodes', loadingField: 'isLoading', errorMode: 'isFailed', errorMsg: 'Failed to fetch KubeEdge status', wrapRefetch: true },
 ]
