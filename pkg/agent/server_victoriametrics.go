@@ -192,7 +192,7 @@ func (s *Server) queryVictoriaMetricsCluster(ctx context.Context, contextName st
 				Name:      item.GetName(),
 				Namespace: item.GetNamespace(),
 				Status:    vmReplicaStatus(item.Object),
-				Replicas:  vmClusterReplicaCount(item.Object, "replicaCount"),
+				Replicas:  vmReplicaCount(item.Object),
 				Selects:   vmClusterReplicaCount(item.Object, "vmselect"),
 				Storages:  vmClusterReplicaCount(item.Object, "vmstorage"),
 				Inserts:   vmClusterReplicaCount(item.Object, "vminsert"),
