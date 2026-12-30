@@ -1,1 +1,0 @@
-- Ensured the 16 icon-only controls the Auto-QA touch-target scan flags in the Kyverno policies, missions, mobile browser, namespace quotas, notification verify, OPA policies, OpenCost, PodSweeper and proactive GPU node health cards meet the 44x44px minimum touch target (WCAG 2.5.5) by adding `min-h-11 min-w-11` to their own class list.

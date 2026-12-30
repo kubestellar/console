@@ -1,1 +1,0 @@
-- Migrated raw buttons in `ArgoGitOpsTab`, `ArgoDiffTab`, `ArgoHeader`, and `ArgoAiTab` to the shared design system `Button` component and localized Argo manifest labels across all locales.

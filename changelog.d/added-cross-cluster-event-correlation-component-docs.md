@@ -1,1 +1,0 @@
-- Documented the Cross-Cluster Event Correlation insights card (the 5-minute warning-event correlation detector and the stacked per-cluster timeline) in `docs/components/CrossClusterEventCorrelation.md`.
