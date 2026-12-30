@@ -74,6 +74,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/LatencyBreakdown.md](components/LatencyBreakdown.md) | Component reference for the Latency Breakdown (llm-d Benchmarks) dashboard card. |
 | [components/LLMdAIInsights.md](components/LLMdAIInsights.md) | Component reference for the llm-d AI Insights (llm-d Monitoring) dashboard card. |
 | [components/LLMdConfigurator.md](components/LLMdConfigurator.md) | Component reference for the llm-d Configurator (AI/ML Workloads) dashboard card. |
+| [components/MultiTenancyOverview.md](components/MultiTenancyOverview.md) | Component reference for the Multi-Tenancy Overview (Multi-Tenancy suite) dashboard card. |
 | [components/NightlyE2EStatus.md](components/NightlyE2EStatus.md) | Component reference for the Nightly E2E Status (llm-d Benchmarks) dashboard card. |
 | [components/NodeStatus.md](components/NodeStatus.md) | Component reference for the Node Status (Nodes) dashboard card. |
 | [components/NamespaceOverview.md](components/NamespaceOverview.md) | Component reference for the Namespace Overview (Pods suite) dashboard card. |
