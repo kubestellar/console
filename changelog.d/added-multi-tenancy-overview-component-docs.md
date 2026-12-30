@@ -1,1 +1,0 @@
-- Documented the aggregated tenant-isolation view of the Multi-Tenancy suite (four technology badges, three isolation levels, X/3 score, tenant count, detail modal) in `docs/components/MultiTenancyOverview.md`.

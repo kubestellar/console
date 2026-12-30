@@ -1,1 +1,0 @@
-- Documented the rule-based insight panel and chat simulation of the llm-d AI Insights card in `docs/components/LLMdAIInsights.md`.

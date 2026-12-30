@@ -1,1 +1,0 @@
-- Documented the Tenant Architecture SVG topology card (four technology hooks plus the realtime network-stats fetch, throughput-scaled particle animation) in `docs/components/TenantTopology.md`.

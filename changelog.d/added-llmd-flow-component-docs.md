@@ -1,1 +1,0 @@
-- Documented the animated request-path diagram of the llm-d Request Flow card (topology derivation, Prometheus-plus-simulation metrics, horseshoe view) in `docs/components/LLMdFlow.md`.
