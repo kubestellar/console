@@ -50,7 +50,11 @@ vi.mock('react-i18next', () => ({
 }))
 
 vi.mock('../../CardDataContext', () => ({
-  useCardDemoState: () => ({ shouldUseDemoData: null, showDemoBadge: null }),
+  // shouldUseDemoData must be truthy: PDDisaggregation only renders the
+  // disaggregated split view (and its metric summary grid) when demo data is
+  // in play; with a falsy value the "select a stack" empty state mounts and
+  // the grid under test never exists.
+  useCardDemoState: () => ({ shouldUseDemoData: true, showDemoBadge: true }),
   useReportCardDataState: () => ({ data: [], isLoading: false, error: false }),
   useReportCardDataState: () => {},
 }))
@@ -70,17 +74,25 @@ describe('PDDisaggregation throughput unit label', () => {
       throughput: 180, latencyMs: 42, gpuMemory: 55,
     }
     render(<ServerCard server={server} />)
-    const tile = screen.getByText('180')
-    // The unit sits in the same line as the value: "180 tokens/s".
-    expect(tile.textContent).toMatch(/tokens\/s/i)
-    expect(tile.textContent).not.toMatch(/rps/i)
+    // The tile renders the value and the unit as separate JSX children
+    // (`{server.throughput} {t('llmd.tokensPerSecond').toLowerCase()}`), so no
+    // single text node holds the whole "180 tokens/s" string — match on the
+    // container's normalized textContent instead of getByText('180').
+    const tile = screen.getByText((_, el) =>
+      el !== null && el.classList.contains('font-mono') && el.textContent === '180 tokens/s')
+    expect(tile).toBeTruthy()
+    expect(screen.queryAllByText(/^rps$/i)).toHaveLength(0)
   })
 
   it('labels the summary-grid throughput stats as tokens/s, not rps', () => {
     // Demo mode forces the disaggregation view with the metric summary grid.
     render(<PDDisaggregation />)
+    // SVG elements expose className as an SVGAnimatedString, not a string, so
+    // read the attribute rather than the property. Query the summary grid by
+    // its class, then assert on the units inside it.
     const rendered = screen.getByText((_, el) =>
-      el !== null && el.className.includes('grid-cols-5') && el.querySelectorAll('.text-xs.text-muted-foreground').length > 0)
+      el !== null && (el.getAttribute('class') ?? '').includes('grid-cols-5')
+      && el.querySelectorAll('.text-xs.text-muted-foreground').length > 0)
     const units = within(rendered).getAllByText(/tokens\/s/i)
     expect(units.length).toBeGreaterThanOrEqual(2)
     expect(within(rendered).queryAllByText(/^rps$/i)).toHaveLength(0)
