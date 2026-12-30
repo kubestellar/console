@@ -21,13 +21,20 @@ func scrapeStoreMetrics(t *testing.T) string {
 	return rec.Body.String()
 }
 
-// storeErrorCount parses the scraped output and returns the current value
-// of console_store_sql_errors_total for one error_type/operation pair, so
-// tests can assert on deltas rather than absolute counts (the registry is
-// process-global and earlier tests in the package also issue SQL).
-func storeErrorCount(t *testing.T, body, errorType, operation string) float64 {
+// storeSeriesCount parses the scraped output and returns the current
+// value of one console_store_* series line, so tests can assert on deltas
+// rather than absolute counts (the registry is process-global and earlier
+// tests in the package also issue SQL). Pass the full series name
+// including any _total / _count suffix and the exact label-value text
+// between the braces, e.g. storeSeriesCount(t, body,
+// "console_store_sql_errors_total", `error_type="busy",operation="exec"`).
+func storeSeriesCount(t *testing.T, body, name, labels string) float64 {
 	t.Helper()
-	prefix := `console_store_sql_errors_total{error_type="` + errorType + `",operation="` + operation + `"} `
+	prefix := name
+	if labels != "" {
+		prefix += "{" + labels + "}"
+	}
+	prefix += " "
 	for _, line := range strings.Split(body, "\n") {
 		if strings.HasPrefix(line, prefix) {
 			v, err := strconv.ParseFloat(strings.TrimSpace(line[len(prefix):]), 64)
@@ -48,8 +55,10 @@ func TestInstrumentedConnRecordsMetrics(t *testing.T) {
 	s := OpenTestDB(t)
 
 	before := scrapeStoreMetrics(t)
-	constraintBefore := storeErrorCount(t, before, "constraint", "exec")
-	otherBefore := storeErrorCount(t, before, "other", "exec")
+	constraintBefore := storeSeriesCount(t, before, "console_store_sql_errors_total", `error_type="constraint",operation="exec"`)
+	otherBefore := storeSeriesCount(t, before, "console_store_sql_errors_total", `error_type="other",operation="exec"`)
+	execCountBefore := storeSeriesCount(t, before, "console_store_sql_duration_seconds_count", `operation="exec"`)
+	queryCountBefore := storeSeriesCount(t, before, "console_store_sql_duration_seconds_count", `operation="query"`)
 
 	// A successful statement goes through ExecContext and lands in the
 	// duration histogram only.
@@ -78,17 +87,20 @@ func TestInstrumentedConnRecordsMetrics(t *testing.T) {
 	rows.Close()
 
 	after := scrapeStoreMetrics(t)
-	if got := storeErrorCount(t, after, "constraint", "exec") - constraintBefore; got < 1 {
+	if got := storeSeriesCount(t, after, "console_store_sql_errors_total", `error_type="constraint",operation="exec"`) - constraintBefore; got < 1 {
 		t.Errorf("expected the duplicate-insert constraint failure to add >=1 to console_store_sql_errors_total{error_type=\"constraint\"}, delta was %v", got)
 	}
-	if got := storeErrorCount(t, after, "other", "exec") - otherBefore; got < 1 {
+	if got := storeSeriesCount(t, after, "console_store_sql_errors_total", `error_type="other",operation="exec"`) - otherBefore; got < 1 {
 		t.Errorf("expected the missing-table failure to add >=1 to console_store_sql_errors_total{error_type=\"other\"}, delta was %v", got)
 	}
-	if !strings.Contains(after, `console_store_sql_duration_seconds{operation="exec"}`) {
-		t.Errorf("expected an exec operation duration series after a successful upsert:\n%s", after)
+	// The duration histogram exposes _bucket/_sum/_count series per
+	// operation, never a bare labeled line, so assert the observation
+	// count grew for each arm.
+	if got := storeSeriesCount(t, after, "console_store_sql_duration_seconds_count", `operation="exec"`) - execCountBefore; got < 1 {
+		t.Errorf("expected the successful upsert to add >=1 exec observation to console_store_sql_duration_seconds_count, delta was %v", got)
 	}
-	if !strings.Contains(after, `console_store_sql_duration_seconds{operation="query"}`) {
-		t.Errorf("expected a query operation duration series after a successful SELECT:\n%s", after)
+	if got := storeSeriesCount(t, after, "console_store_sql_duration_seconds_count", `operation="query"`) - queryCountBefore; got < 1 {
+		t.Errorf("expected the successful SELECT to add >=1 query observation to console_store_sql_duration_seconds_count, delta was %v", got)
 	}
 }
 
