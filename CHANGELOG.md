@@ -14,6 +14,46 @@
 - Documented the animated request-path diagram of the llm-d Request Flow card (topology derivation, Prometheus-plus-simulation metrics, horseshoe view) in `docs/components/LLMdFlow.md`.
 - Documented the aggregated tenant-isolation view of the Multi-Tenancy suite (four technology badges, three isolation levels, X/3 score, tenant count, detail modal) in `docs/components/MultiTenancyOverview.md`.
 - Documented the Tenant Architecture SVG topology card (four technology hooks plus the realtime network-stats fetch, throughput-scaled particle animation) in `docs/components/TenantTopology.md`.
+- Added `docs/components/ClusterDeltaDetector.md`, the reference page for
+  the `cluster_delta_detector` card of the Insights suite: purpose and
+  placement, the shared-engine data path
+  (`useMultiClusterInsights` → `detectClusterDeltas`), the numeric vs
+  non-numeric delta split (grouped ECharts bar chart for replica counts,
+  significance-graded list for image and status), the significance rules
+  (high at >= 50% replica difference, medium at >= 20%), the #6873
+  all-clusters legend, registration anchors, and the tests that pin the
+  detector. The component-doc coverage floors rise 61 → 62 (INVENTORY
+  join) and 71 → 72 (widened join), and the ROADMAP's coverage line is
+  re-measured in the same change.
+- Added `docs/components/ResourceImbalanceDetector.md`,
+  `docs/components/RestartCorrelationMatrix.md`,
+  `docs/components/CascadeImpactMap.md` and
+  `docs/components/DeploymentRolloutTracker.md`, the reference pages for
+  the four remaining undocumented Insights-suite cards: the fleet-skew bar
+  chart with its average markline and overload/underload coloring, the
+  horizontal-vs-vertical restart pattern split, the causal warning-event
+  chain view, and the per-cluster rollout progress tracker. Each page
+  documents the shared-engine data path, its detector's rule, UI states,
+  registration anchors and the tests that pin the detector. The
+  component-doc coverage floors rise 62 -> 65 (INVENTORY join) and
+  72 -> 75 (widened join), and the ROADMAP's coverage line is re-measured
+  in the same change.
+- The weekly adoption-metrics refresh gains the two mission-funnel
+  diagnosis rows the v0.4 exit box's action half needs (issue #26722):
+  "Mission errors by error code (top 5)" ranks `ksc_mission_error` by
+  its `error_code` parameter and "Mission starts by provider (top 5)"
+  ranks `ksc_mission_started` by `agent_provider`, both through the
+  same ranked-collector arm the GitOps failure-family/controller-kind
+  rows already use. The false-positive-completion error arm in
+  `useMissions.messages.ts` now emits the stable code
+  `false_positive_completion` (with the human-readable sentence in
+  `error_detail`) instead of passing free text where a code belongs, so
+  the ranked row is not polluted by one-off values. If either parameter
+  is rejected by the GA4 Data API as unregistered, the row keeps its
+  `_TBD_` placeholder and the run logs a warning instead of failing
+  (the same class the `card_count`/`title` registration caveat
+  documents, now extended to name the two new parameters).
+- Added three CNCF ecosystem monitoring cards (the fifth help-wanted generation, console-marketplace#1569): `velero_backup` shows Velero Backup CR phases with completion timestamps, failure counts, and BackupStorageLocation health; `karpenter_status` shows Karpenter NodePool readiness with disruption budgets and NodeClaim lifecycle phases (pending/initialized/launched/terminating); `victoriametrics_status` shows VMSingle, VMCluster (select/storage/insert replica topology), and VMAlert component health. Each follows the `createCachedHook` demo/live contract with a kc-agent endpoint, a demo-data fallback, and an empty state that names "not installed" as the common case.
 
 ### Changed
 - Moved the Sunday weekly stable tag from 08:00 UTC to 12:00 UTC (issue #26596): the 06:43 UTC changelog fold PR must merge before the tag window opens, and its measured merge latency (19-205 minutes across seven fold PRs; Dec-27 took 177 minutes) did not fit the 77-minute gap, so the Dec-27 weekly run refused on 27 unconsumed fragments and the stable channel skipped a window with v0.4.4's curated section already sitting on main. The 12:00 UTC slot gives the fold PR's worst observed latency roughly two hours of margin while keeping the nightly 05:00 UTC dedup offset intact; docs/RELEASING.md, docs/SUPPORT.md, and the fold runbook now carry the new time, and the release workflow's weekly type detection (`EVENT_SCHEDULE`) moved with the cron. Nightly timing is unchanged.
@@ -54,6 +94,13 @@
 - Cleared saving state, hardened JSON response parsing fallbacks, and surfaced an error toast when saving a mission resolution fails in `SaveResolutionDialog`.
 - Ensured the 16 icon-only controls the Auto-QA touch-target scan flags in the Kyverno policies, missions, mobile browser, namespace quotas, notification verify, OPA policies, OpenCost, PodSweeper and proactive GPU node health cards meet the 44x44px minimum touch target (WCAG 2.5.5) by adding `min-h-11 min-w-11` to their own class list.
 - Fixed a first-load crash on the 19 config-driven unified status cards (node, namespace, configmap, secret status and peers) where a card mounting before the background hook registration resolved grew its React hook count mid-render ("Rendered more hooks than during the previous render"): the `makeUnifiedEntry` adapters now carry the same registry-version remount key `UnifiedCardAdapter` uses, so registration remounts the card cleanly instead of crashing it.
+- fixed the console-live promote's deployer RBAC pre-flight sweep reading the
+  empty core apiGroup as its own tab-separated field: bash's `read` collapsed
+  it and asked `kubectl auth can-i` about ungrantable `.nodes`-style
+  resources, printing 36 phantom missing pairs that the owner grant could
+  never clear; the sweep now qualifies the resource in the python heredoc
+  (bare form for the core group) and reads two fields, so the missing list
+  is the real 94-pair set the Dec-19 escalation refusal named (issue #21087)
 
 ### Security
 - The masked YAML of Secrets and ConfigMaps now also hides the copy of the values that `kubectl apply` keeps in an annotation.
