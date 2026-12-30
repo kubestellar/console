@@ -219,19 +219,20 @@ New PRs may proceed. Thank you for your patience.
 
 ## Branch Protection Rules
 
-To prevent broken merges, configure these branch protection rules for `main`:
+To prevent broken merges, `main` carries these protections (live state;
+verify with `gh api repos/kubestellar/console/branches/main --jq
+.protection` before acting on this list):
 
 1. **Require status checks to pass before merging**
-   - Required checks (minimum):
-     - `build-frontend`
-     - `build-backend`
-     - `lint`
-     - `test-unit`
-     - `helm-test`
+   - Required check: `build-gate` (enforcement `non_admins` — admins can
+     still push past a red gate, which is the escape hatch a broken
+     `build-gate` itself needs)
+   - DCO is enforced by the `dco` bot check on every PR, not by branch
+     protection
 
-2. **Require signed commits** (DCO enforcement)
-3. **Require linear history** (no merge commits from contributors)
-4. **Restrict who can push** (maintainers only)
+2. **Blocked branch deletions and non-fast-forward pushes** (the active
+   "Copilot review for default branch" ruleset also requires a Copilot
+   code review on PRs)
 
 **Exception**: Automation bots (github-actions[bot], copilot-swe-agent[bot]) bypass restrictions when main is already green.
 

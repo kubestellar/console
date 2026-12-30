@@ -115,7 +115,10 @@ Starts backend on `:8080` and frontend on `:5174` with a mock `dev-user` account
    git push origin fix/issue-name
    ```
 6. **Open a PR** on GitHub targeting the `main` branch
-7. **Wait for CI** to run — all 9 quality gates must pass before merge
+7. **Wait for CI** to run — CI runs the full check suite (roughly 60
+   checks across 34 workflows on a typical PR) and `build-gate` is the
+   merge-blocking required check on `main`; see
+   `docs/AI-QUALITY-ASSURANCE.md` for the loop inventory
 8. **Address review feedback** if needed
 
 ### Code Standards

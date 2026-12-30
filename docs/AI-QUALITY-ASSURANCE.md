@@ -121,7 +121,11 @@ The check was added manually by a maintainer, not auto-generated. The pattern is
 ## What This Means
 
 - **AI doesn't get a free pass.** Every AI-generated PR triggers the same checks as human PRs. There is no bypass.
-- **Checks are advisory, not hard blocks.** There are no GitHub required status checks configured. Maintainers review check results and make the merge decision. This is intentional — some legitimate PRs touch areas not covered by existing tests.
+- **One check is a hard block; the rest are advisory.** `build-gate` is
+  configured as a required status check on `main`, so a PR cannot merge
+  while it is red. Every other check is advisory: maintainers review the
+  results and make the merge decision. This is intentional — some
+  legitimate PRs touch areas not covered by existing tests.
 - **The check suite grows from incidents.** When a regression class is identified, a new check is added. The 5 post-build safety checks, post-merge Playwright verification, and nil-safety ratcheting all exist because of specific past incidents.
 - **Monitoring catches what gates miss.** Hourly coverage, 4x daily QA, nightly E2E, and real-time GA4 error tracking provide continuous feedback on production quality — not just at PR time.
 
