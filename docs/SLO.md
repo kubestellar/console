@@ -170,11 +170,12 @@ release-channel outage.
 
 **Current state (known-red, recorded 2026-12-26; streak count and blocker
 set moved 2026-12-28, streak count moved 2026-12-29 and again 2026-12-29
-for the Dec-29 run):** the promote
-has failed 12 consecutive scheduled runs (Dec 18–29: runs 50294768415,
+for the Dec-29 run, sweep-artifact correction and the Dec-30 run added
+2026-12-30):** the promote
+has failed 13 consecutive scheduled runs (Dec 18–30: runs 50294768415,
 50486883293, 50624650811, 50800329902, 51057017190, 51331873928,
 51584668792, 51784733450, 51947265067, 52108216873, 52294784433,
-52520197129). The
+52520197129, 52749702978). The
 first eight failed at the
 `Pre-flight deployer RBAC escalation check` step (the Dec-19 run
 reached the deploy step and was refused there, same cause): the
@@ -231,7 +232,22 @@ the canary deployment out green (the canary port-forward reported
 healthy at 12:26:44 UTC), then failed only at the
 `Pre-flight deployer RBAC escalation check` with the same owner-only
 cause (the error block names the same 130 missing (verb, resource)
-pairs over 36 resources). One blocker now holds the channel: the
+pairs over 36 resources). **The Dec-30 run (52749702978) is the streak's
+13th run and exposed a repo-side parsing defect in the sweep itself
+(fixed the same day, #21087): the sweep's missing list carried 36
+phantom pairs** - the 12 core resources' get/list/watch sets printed as
+ungrantable `.nodes`-style resources because the sweep's bash read
+collapsed the empty core apiGroup field, so `kubectl auth can-i` was
+asked about a resource that cannot exist and always answered no. The
+real missing set every streak run carried is 94 pairs over 24 resources
+(exactly the Dec-19 mid-deploy refusal's rule list minus the six core
+rules the deployer already held); the printed 130 could never shrink to
+zero by granting, which is why the streak's missing list stayed
+byte-identical across every partial-grant reading. The parsing fix
+(qualify the resource in the python heredoc, read two fields) landed
+2026-12-30; from the next run the missing list is the real 94-pair set,
+and the owner grant above clears it entirely. One blocker now holds the
+channel: the
 owner-only RBAC grant above. The last green promote is run 50052130038
 (2026-12-17 12:24 UTC, which deployed `main-c40f6812` — its evidence
 artifact's `diagnostics/live-pod-logs.log` records the pod starting with

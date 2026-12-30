@@ -687,6 +687,33 @@ else
     "the sweep prints 'Grant the deployer SA every permission the chart ...' after the missing set (the only cause line that survives the kubeconfig sensitive-word filter); both the workflow's echo and RBAC_ESCALATION_CAUSE_PATTERN must keep it so the tracker excerpt carries the cause, see #26172"
 fi
 
+# The sweep's field parsing must not route the empty core apiGroup through a
+# tab-separated field (#21087, the run-52520197129 shape): bash treats a tab
+# as IFS whitespace, so `while IFS=$'\t' read -r verb api_group resource`
+# collapses the empty core-group field and shifts the resource into the
+# apiGroup position - the sweep then asks `kubectl auth can-i get .nodes`
+# (a resource that cannot exist) and prints 36 phantom missing pairs for
+# the 12 core resources even when the deployer holds every one of them
+# (the Dec-19 mid-deploy refusal names 30 rules; the sweep's list carried
+# 24 real + 6 core artifacts per day, 130 printed pairs of which 94 were
+# real). The fix qualified the resource in the python heredoc (bare `res`
+# for the core group, `res.group` otherwise) and reads TWO fields, so an
+# empty field can never shift. These pins fail the PR that reintroduces a
+# three-field read or moves the empty apiGroup back into its own field.
+if grep -q "read -r verb fq_resource" "$PROMOTE_YML" \
+  && ! grep -q "read -r verb api_group resource" "$PROMOTE_YML"; then
+  pass "sweep reads two fields with the resource pre-qualified"
+else
+  fail "sweep reads two fields with the resource pre-qualified" \
+    "the per-rule sweep must read 'verb fq_resource' (the python heredoc qualifies the core group into the bare resource form); a three-field 'verb api_group resource' read collapses the empty core apiGroup and asks can-i on '.nodes' - 36 phantom missing pairs the owner grant can never clear, see #21087"
+fi
+if grep -q 'f"{verb}\\t{res}.{ag}" if (ag := (r.get('"'"'apiGroups'"'"'' "$PROMOTE_YML"; then
+  pass "sweep python emits the core group as the bare resource form"
+else
+  fail "sweep python emits the core group as the bare resource form" \
+    "the sweep's python heredoc must keep the walrus-qualified emit (f\"{verb}\\t{res}.{ag}\" when the apiGroup is non-empty, the bare f\"{verb}\\t{res}\" for the core group); without it the empty group travels as its own tab field and the read collapses it, see #21087"
+fi
+
 # The classifier's own unit tests must exercise the arm, so the .cjs pin
 # above never guards a dead code path.
 if grep -q "classifies the deployer RBAC escalation pre-flight failure as production rollout" "$CLASSIFIER_TEST_CJS"; then

@@ -382,7 +382,8 @@ own list: `limitranges`, `namespaces`, `nodes`, `persistentvolumes`
 the rendered chart: the step renders the ClusterRole the release will
 apply (the same `rbac:` values the deploy step sets, via `helm template`),
 extracts each rule's `(apiGroup, resource, verbs)`, and issues one
-`kubectl auth can-i <verb> <resource>.<apiGroup>` per pair; any missing
+`kubectl auth can-i` per pair (the bare resource for the core group,
+`<resource>.<apiGroup>` otherwise); any missing
 pair fails fast with the missing list, which is exactly the refusal's own
 rule list and needs no cluster-side render to compare against. The patch
 verb survives as the fast path (no patch verb means certain refusal), and
@@ -392,6 +393,34 @@ replacement text's spec lives on the original tracking issue
 ([#26147](https://github.com/kubestellar/console/issues/26147)); the
 landing is tracked by
 [#26149](https://github.com/kubestellar/console/issues/26149).
+
+**The sweep's first parsing form printed phantom core-group pairs
+(#21087, fixed 2026-12-30).** The sweep originally emitted
+`verb<TAB>apiGroup<TAB>resource` and read it with
+`while IFS=$'\t' read -r verb api_group resource`; because bash treats a
+tab as IFS *whitespace*, the read collapses the empty core-apiGroup field
+away and shifts the resource into the apiGroup position, so every core
+pair was asked as `kubectl auth can-i <verb> .nodes` - a resource that
+cannot exist, which `can-i` always answers no. Every run from the
+sweep's landing through 2026-12-30 (52520197129, 52749702978) therefore
+printed **130 missing pairs of which 36 were phantom** (the
+get/list/watch sets over the 12 core resources nodes, pods, pods/log,
+services, events, configmaps, serviceaccounts,
+persistentvolumeclaims, persistentvolumes, limitranges, namespaces,
+resourcequotas): the deployer held those reads all along - the Dec-19
+mid-deploy refusal's own rule list is the ground truth, and the sweep's
+real missing set (94 pairs, 24 resources) is exactly that list minus the
+six core rules the refusal names and the sweep's artifacts re-add. The
+consequence for the owner grant: applying
+`deploy/live/console-live-deployer-grant.yaml` could never green the
+pre-flight while the artifact lived, because the 36 phantom pairs are
+ungrantable (no rule can match a resource named `.nodes`). The fix
+qualifies the resource inside the python heredoc (bare `res` for the
+core group, `res.group` otherwise) and reads two fields
+(`read -r verb fq_resource`), so an empty field can never shift; the
+drift suite pins both halves. Reading rule for the streak record below:
+every "130 missing (verb, resource) pairs" count before 2026-12-30
+includes the 36 artifacts; the real count those runs carried is 94.
 
 **How a pre-flight failure reaches the tracker (#26108).** The
 failure-issue classifier (`console-live-promote-failure-issue.cjs`) has a

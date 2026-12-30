@@ -581,17 +581,25 @@ jobs:
           docs = [d for d in yaml.safe_load_all(open(sys.argv[1]))
                   if d and d.get("kind") == "ClusterRole"]
           rules = [r for d in docs for r in d.get("rules", [])]
+          # Emit "verb<TAB>resource" with the resource already fully
+          # qualified the way kubectl parses it: "res.group" for a named
+          # apiGroup, the bare "res" for the core group. The empty core
+          # apiGroup must NOT travel as its own tab-separated field: bash
+          # treats a tab as IFS whitespace, so `read` collapses the empty
+          # field away and shifts the resource into the apiGroup position
+          # (run 52520197129 asked `can-i get .nodes` - a resource that
+          # cannot exist - and printed 36 phantom missing pairs over the
+          # 12 core resources the deployer held all along, #21087).
           print("\n".join(
-              f"{verb}\t{(r.get('apiGroups') or [''])[0]}\t{res}"
+              f"{verb}\t{res}.{ag}" if (ag := (r.get('apiGroups') or [''])[0]) else f"{verb}\t{res}"
               for r in rules for res in r.get("resources", [])
               for verb in r.get("verbs", [])), end="")
           PYEOF
           )"
           rm -rf "$render_dir"
           missing_pairs=""
-          while IFS=$'\t' read -r verb api_group resource; do
+          while IFS=$'\t' read -r verb fq_resource; do
             [ -n "$verb" ] || continue
-            fq_resource="${resource}.${api_group}"
             if ! kubectl auth can-i "$verb" "$fq_resource" >/dev/null 2>&1; then
               missing_pairs="${missing_pairs}${verb} ${fq_resource}\n"
             fi
