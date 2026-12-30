@@ -1,0 +1,1 @@
+- Removed the dead first `useReportCardDataState` entry from the `CardDataContext` mock in the PDDisaggregation throughput unit suite: the object literal carried the property twice and the second (the no-op matching the real hook's void shape) silently overwrote the first, so the `{ data: [], isLoading: false, error: false }` shape was unreachable dead code (#26682).
