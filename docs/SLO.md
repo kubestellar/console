@@ -235,19 +235,25 @@ appends the recurrence to the tracker, the #26336 label merge keeps park
 state stable across failures).
 
 **The serving image is NOT pinned to the last green promote (recorded
-2026-12-25; serving reading refreshed 2026-12-29).** While every helm
+2026-12-25; serving reading refreshed 2026-12-30).** While every helm
 upgrade was refused, the promote still deployed by mutable tag
 (`image.tag: main`, `pullPolicy: Always`), so a pod restart re-pulled
-whatever `:main` currently pointed at. That happened twice during this
-outage: the serving pod (started 2026-12-19 by the rolled-back Dec-19
+whatever `:main` currently pointed at. That happened three times during
+this outage: the serving pod (started 2026-12-19 by the rolled-back Dec-19
 upgrade attempt) was killed 2026-12-22 13:22:32 UTC (exit 137 under the 1Gi
 limit, `/health` green to 13:22:30) and its restart re-pulled the Dec-22
-build (`main-d324a2b1`, a build no green promote ever tested); and the
-restart chain has since advanced again - verified 2026-12-26 02:10 UTC
-and unchanged on re-read 2026-12-29 11:16 UTC,
-`GET https://console-live.kubestellar.io/api/version` returns
-`main-2472058e6` (the 2026-12-25 17:06 merge of #26496), the second build
-past the last green promote's `main-c40f6812`. Verify what production
+build (`main-d324a2b1`, a build no green promote ever tested); the restart
+chain then advanced twice more - verified 2026-12-26 02:10 UTC
+(`main-2472058e6`, the 2026-12-25 17:06 merge of #26496) and again on
+re-read 2026-12-30 02:35 UTC, `GET
+https://console-live.kubestellar.io/api/version` now returns
+`main-1c437a57` (the 2026-12-29 12:24 UTC merge of #26655), the third
+build past the last green promote's `main-c40f6812` - a restart that
+landed after the digest pin's Dec-25 landing, which is exactly the
+recorded limitation: the pin only reaches a deployment the channel
+actually deploys, and every upgrade is still refused, so the running
+pod's mutable-tag spec keeps re-pulling on every restart until the
+owner-only RBAC grant re-opens the channel. Verify what production
 runs against the last green run before acting on this row (the
 `/api/version` check above); the last green promote's own artifact names
 the tested one. **The structural fix is landed** (issue #26485, PR #26490,
