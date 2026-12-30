@@ -6,9 +6,11 @@ import (
 	"database/sql/driver"
 	"errors"
 	"net/http"
+	"sync"
 	"time"
 
 	consolemetrics "github.com/kubestellar/console/pkg/api/metrics"
+	"github.com/kubestellar/console/pkg/safego"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
@@ -43,6 +45,12 @@ func sqliteErrCode(err error) int {
 type instrumentedConn struct {
 	driver.Conn
 }
+
+// Unwrap returns the wrapped connection. modernc.org/sqlite's exported
+// helpers (e.g. sqlite.Limit) use it to see through wrappers, and fail on
+// one without it — the driver's connector docs name it as part of the
+// wrapper contract alongside the optional interfaces below.
+func (c *instrumentedConn) Unwrap() driver.Conn { return c.Conn }
 
 // instrument is the shared funnel for both statement entry points.
 func instrument(operation string, err error, start time.Time) {
@@ -87,7 +95,15 @@ func (c *instrumentedConn) BeginTx(ctx context.Context, opts driver.TxOptions) (
 	if b, ok := c.Conn.(driver.ConnBeginTx); ok {
 		return b.BeginTx(ctx, opts)
 	}
-	// Fall back to the legacy Begin the embedded interface promotes.
+	// Fall back exactly as database/sql's ctxDriverBegin would for a conn
+	// without ConnBeginTx: the context-free Begin for default options, and
+	// an error for options the legacy interface cannot express.
+	if opts.ReadOnly {
+		return nil, errors.New("sql: driver does not support read-only transactions")
+	}
+	if opts.Isolation != driver.IsolationLevel(sql.LevelDefault) {
+		return nil, errors.New("sql: driver does not support non-default isolation level")
+	}
 	return c.Conn.Begin()
 }
 
@@ -149,12 +165,19 @@ func poolStatsDelta(prevCount int64, prevDuration float64, stats sql.DBStats) (i
 // storePoolReflectorInterval and publishes the bounded pool gauges. The
 // wait counters are cumulative in db.Stats(), so the reflector publishes
 // per-interval deltas via poolStatsDelta. It stops when stop is closed
-// (server shutdown). Exported so pkg/api can run it on the server
-// lifecycle; tests that build stores directly do not call it and so
-// spawn no goroutine.
-func (s *SQLiteStore) StartPoolReflector(stop <-chan struct{}) {
+// (server shutdown), registering on wg when non-nil so Shutdown's
+// lifecycle.wg.Wait() drain covers it the same way it covers the KB-gap
+// sweeper. Exported so pkg/api can run it on the server lifecycle; tests
+// that build stores directly do not call it and so spawn no goroutine.
+func (s *SQLiteStore) StartPoolReflector(stop <-chan struct{}, wg *sync.WaitGroup) {
 	db := s.db
-	go func() {
+	if wg != nil {
+		wg.Add(1)
+	}
+	safego.GoWith("store/pool-reflector", func() {
+		if wg != nil {
+			defer wg.Done()
+		}
 		ticker := time.NewTicker(storePoolReflectorInterval)
 		defer ticker.Stop()
 		var lastWaitCount int64
@@ -174,7 +197,7 @@ func (s *SQLiteStore) StartPoolReflector(stop <-chan struct{}) {
 				)
 			}
 		}
-	}()
+	})
 }
 
 // MetricsHandler returns the Prometheus HTTP handler for the store's own

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -131,7 +132,7 @@ func TestStartPoolReflectorPublishesPoolStats(t *testing.T) {
 	t.Cleanup(func() { storePoolReflectorInterval = origInterval })
 
 	stop := make(chan struct{})
-	s.StartPoolReflector(stop)
+	s.StartPoolReflector(stop, nil)
 
 	// Issue one statement so the pool has at least one observation to
 	// report, then wait for at least one reflector tick.
@@ -363,5 +364,70 @@ func TestInstrumentedConnDelegatesOptionalInterfaces(t *testing.T) {
 	rej := &instrumentedConn{Conn: &rejectingPinger{}}
 	if err := rej.Ping(ctx); !errors.Is(err, errNoDriverProbe) {
 		t.Errorf("rejecting Ping: expected the wrapped conn's error, got %v", err)
+	}
+}
+
+// TestInstrumentedConnUnwrapAndBeginTxFallback pins the two parts of the
+// wrapper's delegation contract the delegation test above does not reach:
+// Unwrap must expose the wrapped conn itself (modernc.org/sqlite helpers
+// such as sqlite.Limit see through wrappers via it and fail on one without
+// it), and BeginTx's fallback must reject option sets the legacy
+// context-free Begin cannot express, exactly as database/sql's
+// ctxDriverBegin would for an unwrapped conn without ConnBeginTx.
+func TestInstrumentedConnUnwrapAndBeginTxFallback(t *testing.T) {
+	inner := &prepareOnlyConn{}
+	wrapped := &instrumentedConn{Conn: inner}
+	ctx := context.Background()
+
+	if wrapped.Unwrap() != inner {
+		t.Errorf("Unwrap returned %#v, want the wrapped conn %#v", wrapped.Unwrap(), inner)
+	}
+
+	// Default options take the legacy Begin path (prepareOnlyConn's Begin
+	// errors, proving the path was taken rather than the options being
+	// silently dropped).
+	if _, err := wrapped.BeginTx(ctx, driver.TxOptions{}); err == nil {
+		t.Error("BeginTx fallback with default options: expected the wrapped Begin error, got nil")
+	}
+	// A read-only request is rejected, not silently begun read-write.
+	if _, err := wrapped.BeginTx(ctx, driver.TxOptions{ReadOnly: true}); err == nil ||
+		!strings.Contains(err.Error(), "read-only") {
+		t.Errorf("BeginTx fallback with ReadOnly: expected read-only rejection, got %v", err)
+	}
+	// A non-default isolation level is rejected the same way.
+	if _, err := wrapped.BeginTx(ctx, driver.TxOptions{Isolation: driver.IsolationLevel(4)}); err == nil ||
+		!strings.Contains(err.Error(), "isolation") {
+		t.Errorf("BeginTx fallback with non-default isolation: expected isolation rejection, got %v", err)
+	}
+}
+
+// TestStartPoolReflectorRegistersOnWaitGroup verifies the reflector's
+// lifecycle integration: a non-nil WaitGroup is decremented once the stop
+// channel closes, so Shutdown's lifecycle.wg.Wait() drain covers the
+// reflector the same way it covers the KB-gap sweeper. A nil WaitGroup
+// must stay allowed (direct test callers).
+func TestStartPoolReflectorRegistersOnWaitGroup(t *testing.T) {
+	s := OpenTestDB(t)
+
+	origInterval := storePoolReflectorInterval
+	storePoolReflectorInterval = 5 * time.Millisecond
+	t.Cleanup(func() { storePoolReflectorInterval = origInterval })
+
+	var wg sync.WaitGroup
+	stop := make(chan struct{})
+	s.StartPoolReflector(stop, &wg)
+	close(stop)
+
+	// Done() fires within the drain timeout; WaitGroup misuse (Done more
+	// often than Add) would panic here.
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("reflector did not call wg.Done() after stop closed within 5s")
 	}
 }

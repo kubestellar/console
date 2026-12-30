@@ -108,3 +108,33 @@ Addressed all three review findings on head `e071262`:
 
 gofmt clean on all four changed files; go vet/test blocked in-pod per shim,
 CI is the verdict.
+
+## Review-fix round 1, second pass (attempt 1/6, on top of b1c28ef855)
+
+A first fix commit (mine) was built in parallel with the scanner's
+CI-repair pass and became a non-fast-forward at push time; the branch now
+carries the scanner's b1c28ef855, which already resolves findings 1-3
+(coverage test via a schema_migrations table missing applied_at; optional
+interface delegation; the failure counter kept at the runner and dropped
+from migrate()'s file-based arm — one increment per failure either way).
+This pass keeps every scanner resolution and adds only what was still
+missing:
+
+- **Finding 4 (style/info), previously untouched**: StartPoolReflector now
+  uses safego.GoWith("store/pool-reflector", ...) and takes
+  *sync.WaitGroup, registered by pkg/api against &server.lifecycle.wg so
+  Shutdown's lifecycle.wg.Wait() drain covers it exactly like the KB-gap
+  sweeper. Nil WaitGroup allowed for direct test callers.
+- **Unwrap()**: added to instrumentedConn — modernc.org/sqlite helpers
+  (sqlite.Limit) see through wrappers via it and fail on one without it;
+  the driver's connector docs name it as part of the wrapper contract.
+- **BeginTx fallback**: now rejects ReadOnly / non-default isolation
+  instead of silently calling the legacy Begin, mirroring database/sql's
+  ctxDriverBegin for an unwrapped conn without ConnBeginTx.
+- Tests added: TestInstrumentedConnUnwrapAndBeginTxFallback,
+  TestStartPoolReflectorRegistersOnWaitGroup; the reflector test's call
+  updated to the new signature. My duplicate coverage/forwarding tests
+  from the aborted first commit were dropped in favor of the scanner's.
+
+Type-checked in /tmp/cc (test files converted to internal package, go
+build ./... exit 0); gofmt clean. go test/go vet remain pod-blocked.

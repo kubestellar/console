@@ -299,7 +299,7 @@ func NewServer(cfg Config) (*Server, error) {
 	server.startKBGapsSweeper(db)
 	// Publish the store's SQLite pool gauges every 15s on the same
 	// lifecycle the sweeper uses (issue #26729).
-	db.StartPoolReflector(server.lifecycle.done)
+	db.StartPoolReflector(server.lifecycle.done, &server.lifecycle.wg)
 
 	slog.Info("Server initialization complete")
 
