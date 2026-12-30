@@ -140,6 +140,38 @@ else
     "an operator scanning the tracking issue must recognize the workflow's dated failure comments; keep the comment shape named"
 fi
 
+# --- 1b. The tracking-issue label list matches what the workflow applies ----------
+#
+# The runbook opened with "labelled console-app-roundtrip-failure /
+# priority/critical / ai-needs-human" from April 2026, but the owner
+# removed ai-needs-human from every automated failure issue on
+# 2026-04-25 (9ed489583, "Remove ai-needs-human label from automated
+# failure issues"); the workflow's create/update steps carry only the
+# two-label set. A triager routing by the runbook's label list would
+# expect a label the live tracker does not carry (the open #24337's
+# set is help wanted / triage/accepted / ai-fix-requested /
+# priority/critical / console-app-roundtrip-failure / hold /
+# approved-direction / stage/005-excluded - no ai-needs-human).
+if grep -q 'ai-needs-human`\. That issue is' "$RUNBOOK" 2>/dev/null; then
+  fail "runbook's tracking-issue label list matches the workflow's" \
+    "docs/runbooks/bot-roundtrip-failures.md still names ai-needs-human as a label the roundtrip failure issue carries - the workflow stopped applying it on 2026-04-25 (9ed489583); keep the label list at the two-label set the workflow actually applies, with the removal recorded"
+else
+  pass "runbook's tracking-issue label list matches the workflow's"
+fi
+if grep -Fq 'console-app-roundtrip-failure` / `priority/critical`.' "$RUNBOOK" \
+  && grep -q 'until 2026-04-25 (`9ed489583`)' "$RUNBOOK"; then
+  pass "runbook names the two-label set and records the ai-needs-human removal"
+else
+  fail "runbook names the two-label set and records the ai-needs-human removal" \
+    "the entry-point paragraph must name the two labels the workflow applies (console-app-roundtrip-failure / priority/critical) and carry the removal note (ai-needs-human dropped 2026-04-25, 9ed489583) so the next label-list question is answered by the record instead of re-derived"
+fi
+if grep -q "labels: \['console-app-roundtrip-failure', 'priority/critical'\]" "$WORKFLOW"; then
+  pass "workflow still applies exactly the two-label set the runbook names"
+else
+  fail "workflow still applies exactly the two-label set the runbook names" \
+    ".github/workflows/console-app-roundtrip.yml's create step must keep its labels array at the two-label set (or the runbook and this pin move together in the same change); a silent third-label add or drop re-opens the mismatch this arm closed"
+fi
+
 # --- 2. The run-history cross-check is documented ---------------------------------
 
 if grep -q "cross-check" "$RUNBOOK" && \

@@ -8,8 +8,11 @@ classifier can distinguish console-submitted issues from ones opened
 directly on github.com.
 
 When the workflow fails it opens a tracking issue labelled
-`console-app-roundtrip-failure` / `priority/critical` /
-`ai-needs-human`. That issue is the entry point for this runbook.
+`console-app-roundtrip-failure` / `priority/critical`. That issue is
+the entry point for this runbook. (The workflow applied a third label,
+`ai-needs-human`, until 2026-04-25 (`9ed489583`) removed it from every
+automated failure issue; a live roundtrip tracker that carries it
+today got it from a human or another workflow, not from this one.)
 
 **How the tracking issue stays current
 ([#25253](https://github.com/kubestellar/console/issues/25253)):** when
