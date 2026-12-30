@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Use **Multi-Tenancy Overview** to read the multi-tenancy architecture's isolation posture at a glance: a 2×2 grid of technology badges (OVN-K8s, KubeFlex, K3s, KubeVirt), three isolation-level rows (Control-plane, Data-plane, Network), an `X/3` isolation score, and the tenant count. It is the aggregation surface of the multi-tenancy suite: everything it renders is derived from the four sibling technology hooks, and the card itself **fetches nothing** - which makes it the cleanest first slice of the suite to read (the sibling [TenantTopology](TenantTopology.md) builds on the same hooks and adds its own network-stats fetch).
+Use **Multi-Tenancy Overview** to read the multi-tenancy architecture's isolation posture at a glance: a 2×2 grid of technology badges (OVN-K8s, KubeFlex, K3s, KubeVirt), three isolation-level rows (Control-plane, Data-plane, Network), an `X/3` isolation score, and the tenant count. It is the aggregation surface of the multi-tenancy suite: everything it renders is derived from the four sibling technology hooks, and the card itself **fetches nothing** - which makes it the cleanest first slice of the suite to read (the sibling Tenant Architecture card, `tenant_topology`, builds on the same hooks and adds its own network-stats fetch).
 
 One-line product description lives in [cardDescriptions.ts](../../web/src/components/cards/cardDescriptions.ts) (`multi_tenancy_overview` row, "Aggregated view of tenant isolation across OVN, KubeFlex, K3s, and KubeVirt.").
 
