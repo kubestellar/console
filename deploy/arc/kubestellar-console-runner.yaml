@@ -43,6 +43,17 @@ spec:
     spec:
       serviceAccountName: kc-deploy-runner
       repository: kubestellar/console
+      # Runner image with the OpenShift CLI (oc) installed (issue #26556,
+      # the #26088 owner-approved Option A): built from
+      # deploy/arc/Dockerfile.runner and published by
+      # .github/workflows/arc-runner-image.yml. The stock
+      # summerwind/actions-runner image ships kubectl but not oc, which is
+      # what darked the nightly llm-d Guide E2E since 2026-09-24 (every
+      # run's health check failed `command -v oc` and skipped all 8
+      # guides). `oc` needs no login here: the runner pod's SA token and
+      # the in-cluster API endpoint are what the guides' `oc`/`kubectl`
+      # calls already use on this fleet.
+      image: ghcr.io/kubestellar/console-arc-runner:stable
       githubAPICredentialsFrom:
         secretRef:
           name: arc-github-secret-kubestellar
