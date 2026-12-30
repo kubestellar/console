@@ -35,6 +35,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/ComplianceScore.md](components/ComplianceScore.md) | Component reference for the Compliance Score dashboard card (compliance surface). |
 | [components/ConfigDriftHeatmap.md](components/ConfigDriftHeatmap.md) | Component reference for the Config Drift Heatmap (Insights suite) dashboard card. |
 | [components/CronJobStatus.md](components/CronJobStatus.md) | Component reference for the CronJob Status dashboard card (Workloads suite, config-driven via UnifiedCard). |
+| [components/CrossClusterEventCorrelation.md](components/CrossClusterEventCorrelation.md) | Component reference for the Cross-Cluster Event Correlation (Insights suite, lead card) dashboard card. |
 | [components/DaemonSetStatus.md](components/DaemonSetStatus.md) | Component reference for the DaemonSet Status dashboard card (Workloads suite, config-driven via UnifiedCard). |
 | [components/DeploymentIssues.md](components/DeploymentIssues.md) | Component reference for the Deployment Issues dashboard card (Deployments suite). |
 | [components/DeploymentStatus.md](components/DeploymentStatus.md) | Component reference for the Deployment Status dashboard card (Deployments suite). |
@@ -75,6 +76,8 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/LatencyBreakdown.md](components/LatencyBreakdown.md) | Component reference for the Latency Breakdown (llm-d Benchmarks) dashboard card. |
 | [components/LLMdAIInsights.md](components/LLMdAIInsights.md) | Component reference for the llm-d AI Insights (llm-d Monitoring) dashboard card. |
 | [components/LLMdConfigurator.md](components/LLMdConfigurator.md) | Component reference for the llm-d Configurator (AI/ML Workloads) dashboard card. |
+| [components/LLMdFlow.md](components/LLMdFlow.md) | Component reference for the llm-d Request Flow (llm-d Monitoring) dashboard card. |
+| [components/MultiTenancyOverview.md](components/MultiTenancyOverview.md) | Component reference for the Multi-Tenancy Overview (Multi-Tenancy suite) dashboard card. |
 | [components/NightlyE2EStatus.md](components/NightlyE2EStatus.md) | Component reference for the Nightly E2E Status (llm-d Benchmarks) dashboard card. |
 | [components/NodeStatus.md](components/NodeStatus.md) | Component reference for the Node Status (Nodes) dashboard card. |
 | [components/NamespaceOverview.md](components/NamespaceOverview.md) | Component reference for the Namespace Overview (Pods suite) dashboard card. |
@@ -98,6 +101,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/ServiceTopology.md](components/ServiceTopology.md) | Component reference for the Service Topology (Services suite, SVG graph card) dashboard card. |
 | [components/StorageOverview.md](components/StorageOverview.md) | Component reference for the Storage Overview (Storage suite, lead card) dashboard card, hybrid config-plus-bespoke with a phantom `useStorageOverview` hook and a data-gated capacity tile. |
 | [components/TEMPLATE.md](components/TEMPLATE.md) | Template for writing new component documentation pages. |
+| [components/TenantTopology.md](components/TenantTopology.md) | Component reference for the Tenant Architecture (Multi-Tenancy suite) SVG topology dashboard card. |
 | [components/ThroughputComparison.md](components/ThroughputComparison.md) | Component reference for the Throughput Comparison (llm-d Benchmarks) dashboard card. |
 | [components/TopPods.md](components/TopPods.md) | Component reference for the Top Pods (Nodes suite) dashboard card. |
 | [components/UpgradeStatus.md](components/UpgradeStatus.md) | Component reference for the Cluster Upgrade Status (Nodes suite) dashboard card. |

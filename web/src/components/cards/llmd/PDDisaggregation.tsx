@@ -259,7 +259,7 @@ export function PDDisaggregation() {
                 <span className="text-xs">{t('llmd.prefill')}</span>
               </div>
               <div className="text-foreground font-mono text-sm">{metrics.prefillThroughput}</div>
-              <div className="text-xs text-muted-foreground">{t('llmd.rps').toLowerCase()}</div>
+              <div className="text-xs text-muted-foreground">{t('llmd.tokensPerSecond').toLowerCase()}</div>
             </div>
 
             <div className="bg-purple-500/10 rounded-lg p-2 text-center">
@@ -286,7 +286,7 @@ export function PDDisaggregation() {
             <span className="text-xs">{t('llmd.decode')}</span>
           </div>
           <div className="text-foreground font-mono text-sm">{metrics.decodeThroughput}</div>
-          <div className="text-xs text-muted-foreground">rps</div>
+          <div className="text-xs text-muted-foreground">{t('llmd.tokensPerSecond').toLowerCase()}</div>
         </div>
 
         <div className="bg-green-500/10 rounded-lg p-2 text-center">

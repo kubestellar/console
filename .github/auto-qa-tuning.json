@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "last_updated": "2026-12-29T03:05:07Z",
+  "last_updated": "2026-12-30T03:04:04Z",
   "rolling_window_days": 30,
   "categories": {
     "performance": {
@@ -11,32 +11,32 @@
       "last_evaluated": "2026-12-17T03:04:07Z"
     },
     "security": {
-      "merged": 152,
+      "merged": 154,
       "closed": 72,
       "acceptance_rate": 0.68,
       "status": "normal",
-      "last_evaluated": "2026-12-29T03:05:07Z"
+      "last_evaluated": "2026-12-30T03:04:03Z"
     },
     "a11y": {
-      "merged": 139,
+      "merged": 140,
       "closed": 30,
       "acceptance_rate": 0.82,
       "status": "boosted",
-      "last_evaluated": "2026-12-27T03:04:30Z"
+      "last_evaluated": "2026-12-30T03:04:03Z"
     },
     "operator": {
-      "merged": 1701,
-      "closed": 311,
+      "merged": 1714,
+      "closed": 313,
       "acceptance_rate": 0.85,
       "status": "boosted",
-      "last_evaluated": "2026-12-29T03:05:07Z"
+      "last_evaluated": "2026-12-30T03:04:04Z"
     },
     "sre": {
-      "merged": 783,
+      "merged": 788,
       "closed": 101,
       "acceptance_rate": 0.89,
       "status": "boosted",
-      "last_evaluated": "2026-12-29T03:05:07Z"
+      "last_evaluated": "2026-12-30T03:04:03Z"
     },
     "features": {
       "merged": 109,
@@ -46,11 +46,11 @@
       "last_evaluated": "2026-12-29T03:05:07Z"
     },
     "resilience": {
-      "merged": 204,
+      "merged": 205,
       "closed": 71,
       "acceptance_rate": 0.74,
       "status": "normal",
-      "last_evaluated": "2026-12-29T03:05:07Z"
+      "last_evaluated": "2026-12-30T03:04:03Z"
     },
     "consistency": {
       "merged": 53,
@@ -75,52 +75,17 @@
     "last_report_date": "2026-12-27"
   },
   "cncf_insights": {
-    "last_scan_date": "2026-12-23",
+    "last_scan_date": "2026-12-30",
     "suggested_checks": [
       {
-        "pattern": "accessibility",
-        "count": 9,
-        "added": "2026-12-23",
-        "priority": "medium"
-      },
-      {
-        "pattern": "navigation_ux",
-        "count": 24,
-        "added": "2026-12-23",
-        "priority": "medium"
-      },
-      {
-        "pattern": "data_viz",
-        "count": 11,
-        "added": "2026-12-23",
-        "priority": "medium"
-      },
-      {
         "pattern": "form_ux",
-        "count": 18,
-        "added": "2026-12-23",
-        "priority": "medium"
-      },
-      {
-        "pattern": "realtime_ux",
-        "count": 17,
-        "added": "2026-12-23",
+        "count": 6,
+        "added": "2026-12-30",
         "priority": "medium"
       }
     ]
   },
   "history": [
-    {
-      "date": "2026-11-10",
-      "total_merged": 2432,
-      "total_closed": 591,
-      "categories_blocked": [],
-      "categories_boosted": [
-        "operator",
-        "sre",
-        "features"
-      ]
-    },
     {
       "date": "2026-11-11",
       "total_merged": 2438,
@@ -452,6 +417,18 @@
       "date": "2026-12-29",
       "total_merged": 3176,
       "total_closed": 630,
+      "categories_blocked": [],
+      "categories_boosted": [
+        "a11y",
+        "operator",
+        "sre",
+        "features"
+      ]
+    },
+    {
+      "date": "2026-12-30",
+      "total_merged": 3198,
+      "total_closed": 632,
       "categories_blocked": [],
       "categories_boosted": [
         "a11y",

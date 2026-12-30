@@ -1,0 +1,253 @@
+# Owner-only grant for the console-live deployer ServiceAccount
+# (issue #26342, the #26085 Option A grant approved 2026-12-18).
+#
+# WHY THIS FILE EXISTS: the daily Console Live Promote has failed every
+# scheduled run since 2026-12-18 at the Pre-flight deployer RBAC
+# escalation check - the console-live-deployer ServiceAccount in
+# namespace kubestellar-console-live holds the patch verb on the chart's
+# ClusterRole (kc-live-kubestellar-console) but not every rule that
+# ClusterRole grants, so the Kubernetes RBAC escalation guard refuses
+# the helm upgrade and production keeps serving the previous image. The
+# missing set (128 (verb, resource) pairs at the 2026-12-29 run
+# 52520197129) is exactly this file's rules minus the rbac-inspection
+# reads the deployer already holds.
+#
+# WHAT THIS FILE IS: the ClusterRole the release applies, rendered from
+# the chart (deploy/helm/kubestellar-console/templates/clusterrole.yaml)
+# under the promote's rbac values - resourceQuotasReadOnly=true,
+# namespaceCreationEnabled=false, defaults otherwise - committed as a
+# standalone grant ClusterRole plus its binding, so the owner applies
+# ONE file instead of assembling commands. It intentionally duplicates
+# the chart's rules rather than binding the release's own ClusterRole:
+# the release object is owned by helm and re-templated every upgrade,
+# while this standalone grant survives releases and stays reviewable in
+# git. (A ClusterRoleBinding may bind either; the standalone object is
+# the one whose lifecycle this repository controls.)
+#
+# KEEP IN SYNC: this file must track the chart's ClusterRole under the
+# promote's rbac values. The pre-flight sweep is the drift detector: if
+# the chart gains a rule this file lacks, the next promote run fails
+# fast naming the missing pair, and this file gains it in the same PR.
+#
+# APPLY (owner-only; requires cluster-admin on the live cluster):
+#   kubectl apply -f deploy/live/console-live-deployer-grant.yaml
+# Verify with the same SSAR the pre-flight uses:
+#   kubectl auth can-i --as=system:serviceaccount:kubestellar-console-live:console-live-deployer list nodes
+# Then re-run the promote (either form works from any directory):
+#   gh workflow run console-live-promote.yml -R kubestellar/console --ref main
+#   (web path: Actions -> Console Live Promote -> Run workflow)
+# Done when one scheduled promote completes green end-to-end.
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kc-live-kubestellar-console-grant
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - nodes
+  - pods
+  - pods/log
+  - services
+  - events
+  - configmaps
+  - serviceaccounts
+  - persistentvolumeclaims
+  - persistentvolumes
+  - limitranges
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - ''
+  resources:
+  - namespaces
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - ''
+  resources:
+  - resourcequotas
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  - replicasets
+  - statefulsets
+  - daemonsets
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  - cronjobs
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - networking.k8s.io
+  resources:
+  - ingresses
+  - networkpolicies
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - autoscaling
+  resources:
+  - horizontalpodautoscalers
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - rbac.authorization.k8s.io
+  resources:
+  - roles
+  - clusterroles
+  - rolebindings
+  - clusterrolebindings
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - authorization.k8s.io
+  resources:
+  - selfsubjectaccessreviews
+  verbs:
+  - create
+- apiGroups:
+  - policy
+  resources:
+  - poddisruptionbudgets
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - apiextensions.k8s.io
+  resources:
+  - customresourcedefinitions
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - admissionregistration.k8s.io
+  resources:
+  - validatingwebhookconfigurations
+  - mutatingwebhookconfigurations
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - nvidia.com
+  resources:
+  - clusterpolicies
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - mellanox.com
+  resources:
+  - nicclusterpolicies
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - agent.kagenti.dev
+  resources:
+  - agents
+  - agentbuilds
+  - agentcards
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - mcp.kagenti.com
+  resources:
+  - mcpservers
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - console.kubestellar.io
+  resources:
+  - managedworkloads
+  - managedworkloads/status
+  - clustergroups
+  - clustergroups/status
+  - workloaddeployments
+  - workloaddeployments/status
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - console.kubestellar.io
+  resources:
+  - consoleconfigurations
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - console.kubestellar.io
+  resources:
+  - consoleconfigurations/status
+  verbs:
+  - update
+- apiGroups:
+  - gateway.networking.k8s.io
+  resources:
+  - gateways
+  - httproutes
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - multicluster.x-k8s.io
+  resources:
+  - serviceexports
+  - serviceimports
+  verbs:
+  - get
+  - list
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kc-live-deployer-grant
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kc-live-kubestellar-console-grant
+subjects:
+- kind: ServiceAccount
+  name: console-live-deployer
+  namespace: kubestellar-console-live

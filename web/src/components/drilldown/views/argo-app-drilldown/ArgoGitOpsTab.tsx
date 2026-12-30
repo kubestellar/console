@@ -1,6 +1,7 @@
-import { BookOpen, Check, CheckCircle, Copy, ExternalLink, GitBranch, Loader2, Play, RefreshCw, XCircle } from 'lucide-react'
+import { BookOpen, Check, CheckCircle, Copy, ExternalLink, GitBranch, Play, RefreshCw, XCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '../../../../lib/cn'
+import { Button } from '../../../ui/Button'
 import { buildRestartSnippet } from './helpers'
 import type { ArgoGitOpsTabProps } from './types'
 
@@ -47,18 +48,18 @@ export function ArgoGitOpsTab({
               )}
             </p>
           </div>
-          <button
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
             onClick={() => onTriggerSync(appName, namespace)}
             disabled={isSyncing}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500/20 text-orange-400 hover:bg-orange-500/30 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm font-medium"
+            loading={isSyncing}
+            icon={<Play className="w-4 h-4" aria-hidden="true" />}
+            className="bg-orange-500/20 text-orange-400 hover:bg-orange-500/30"
           >
-            {isSyncing ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Play className="w-4 h-4" />
-            )}
             {isSyncing ? t('drilldown.argoApp.syncing') : t('drilldown.argoApp.syncNow')}
-          </button>
+          </Button>
         </div>
         {syncResult && (
           <div className={cn(
@@ -98,17 +99,20 @@ export function ArgoGitOpsTab({
 {`${t('drilldown.argoApp.restartSnippetComment')}
 ${restartSnippet}`}
           </pre>
-          <button
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => onCopy('restart-snippet', restartSnippet)}
-            className="absolute top-2 right-2 flex items-center gap-1 px-2 py-1 rounded text-xs text-muted-foreground hover:text-foreground bg-secondary/80 hover:bg-secondary transition-colors opacity-0 group-hover:opacity-100"
-          >
-            {copiedField === 'restart-snippet' ? (
-              <Check className="w-3 h-3 text-green-400" />
+            icon={copiedField === 'restart-snippet' ? (
+              <Check className="w-3 h-3 text-green-400" aria-hidden="true" />
             ) : (
-              <Copy className="w-3 h-3" />
+              <Copy className="w-3 h-3" aria-hidden="true" />
             )}
+            className="absolute top-2 right-2 rounded text-muted-foreground hover:text-foreground bg-secondary/80 hover:bg-secondary opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          >
             {t('drilldown.argoApp.copyButton')}
-          </button>
+          </Button>
         </div>
         <p className="text-xs text-muted-foreground">
           {t('drilldown.argoApp.afterCommitHint')}

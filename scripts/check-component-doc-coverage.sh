@@ -27,6 +27,24 @@
 #     (the ratchet only tightens), as does an entry naming a row that
 #     no longer exists in INVENTORY.md.
 #
+# Widened arm (console#26687, sixth-generation carrier of the #26662
+# spec): the INVENTORY-only join above cannot see the config-driven
+# card universe - CARD_CONFIGS keys in
+# web/src/config/cards/cardConfigRegistry.ts with no INVENTORY row
+# (79 keys), and rows that join a key only by its snake id (37 more).
+# A second floor file, .github/component-doc-coverage-widened-floor.txt,
+# pins the count over the UNION of INVENTORY rows and CARD_CONFIGS
+# keys, joined four ways per surface: component name, file basename
+# (a directory index's parent directory when the basename is `index`),
+# the row's snake type id, and the Pascal form of the config key
+# (argo_events_status -> ArgoEventsStatus). A surface counts as
+# documented when any of its join keys names a docs/components/ page.
+# The INVENTORY-only floor above keeps working unchanged during the
+# transition; the widened floor ratchets the same way (fails in both
+# directions). card-registry-manifest.json is a cross-check (every
+# CARD_CONFIGS key must appear in its cardTypes), never a third
+# denominator.
+#
 # Usage:
 #   ./scripts/check-component-doc-coverage.sh
 #
@@ -42,11 +60,19 @@ FLOOR_FILE="$REPO_ROOT/.github/component-doc-coverage-floor.txt"
 FLOOR_DISPLAY=".github/component-doc-coverage-floor.txt"
 ALLOWLIST="$REPO_ROOT/.github/component-doc-coverage-allowlist.txt"
 ALLOWLIST_DISPLAY=".github/component-doc-coverage-allowlist.txt"
+WIDENED_FLOOR_FILE="$REPO_ROOT/.github/component-doc-coverage-widened-floor.txt"
+WIDENED_FLOOR_DISPLAY=".github/component-doc-coverage-widened-floor.txt"
+CONFIG_REGISTRY="$REPO_ROOT/web/src/config/cards/cardConfigRegistry.ts"
+CONFIG_REGISTRY_DISPLAY="web/src/config/cards/cardConfigRegistry.ts"
+MANIFEST="$REPO_ROOT/web/src/components/cards/card-registry-manifest.json"
+MANIFEST_DISPLAY="web/src/components/cards/card-registry-manifest.json"
 
 [ -f "$INVENTORY" ] || { echo "INVENTORY.md not found at $INVENTORY" >&2; exit 2; }
 [ -d "$PAGES_DIR" ] || { echo "docs/components/ not found at $PAGES_DIR" >&2; exit 2; }
 [ -f "$FLOOR_FILE" ] || { echo "Floor file not found: $FLOOR_FILE" >&2; exit 2; }
 [ -f "$ALLOWLIST" ] || { echo "Allowlist not found: $ALLOWLIST" >&2; exit 2; }
+[ -f "$WIDENED_FLOOR_FILE" ] || { echo "Widened floor file not found: $WIDENED_FLOOR_FILE" >&2; exit 2; }
+[ -f "$CONFIG_REGISTRY" ] || { echo "Card config registry not found: $CONFIG_REGISTRY" >&2; exit 2; }
 
 FLOOR="$(tr -d '[:space:]' < "$FLOOR_FILE")"
 if ! [[ "$FLOOR" =~ ^[0-9]+$ ]]; then
@@ -165,7 +191,162 @@ if [ -n "$STALE_ALLOWLIST" ]; then
   echo "  Remove the stale entries so the allowlist keeps tracking real deferrals." >&2
 fi
 
+# --- Widened arm (console#26687): union of INVENTORY rows and CARD_CONFIGS keys ---
+
+WIDENED_FLOOR="$(tr -d '[:space:]' < "$WIDENED_FLOOR_FILE")"
+if ! [[ "$WIDENED_FLOOR" =~ ^[0-9]+$ ]]; then
+  echo "component-doc-coverage: $WIDENED_FLOOR_DISPLAY does not contain a single integer (read: '$WIDENED_FLOOR')" >&2
+  exit 2
+fi
+
+# CARD_CONFIGS keys: the `key: value` lines of the registry object.
+CONFIG_KEYS="$(
+  awk '
+    /^export const CARD_CONFIGS/ { inreg = 1; next }
+    inreg && /^}/ { inreg = 0 }
+    inreg && /^  [a-z_0-9]+:/ {
+      key = $1
+      sub(/:$/, "", key)
+      print key
+    }
+  ' "$CONFIG_REGISTRY" | sort -u
+)"
+# Row surfaces with the four-way join keys: name, basename (parent dir
+# when the basename is `index` - the flat `cards/<id>/index.tsx` shape
+# shares the literal basename `index` across every such row), snake type
+# id, and the Pascal form of the type id. Emitted as
+# "surface-id<TAB>joinkey" pairs: the surface id is the component name
+# (stable per row), the join keys feed the page match.
+ROW_SURFACE_KEYS="$(
+  awk -F'|' '
+    NF >= 3 {
+      name = $2; file = $3; typ = $4
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", name)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", file)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", typ)
+      gsub(/`/, "", name); gsub(/`/, "", typ)
+      if (name ~ /^[A-Za-z0-9_]+$/ && file ~ /^web\//) {
+        n = split(file, seg, "/")
+        base = seg[n]
+        sub(/\.[^.]*$/, "", base)
+        if (base == "index") base = seg[n-1]
+        pascal = ""
+        m = split(typ, word, "_")
+        for (i = 1; i <= m; i++) pascal = pascal toupper(substr(word[i],1,1)) substr(word[i],2)
+        print name "\t" name
+        print name "\t" base
+        print name "\t" typ
+        print name "\t" pascal
+      }
+    }
+  ' "$INVENTORY" | sort -u
+)"
+
+# A key joins a row surface when the key itself or its Pascal form is
+# one of that surface's join keys. Keys matching no surface become
+# their own surface (id = the key).
+WIDENED_SURFACES="$(
+  {
+    printf '%s\n' "$ROW_SURFACE_KEYS"
+    while IFS= read -r key; do
+      [ -z "$key" ] && continue
+      pascal=""
+      rest="$key"
+      while [ -n "$rest" ]; do
+        word="${rest%%_*}"
+        if [ "$word" = "$rest" ]; then rest=""; else rest="${rest#*_}"; fi
+        pascal="${pascal}$(printf '%s' "$word" | cut -c1 | tr '[:lower:]' '[:upper:]')$(printf '%s' "$word" | cut -c2-)"
+      done
+      surface="$(printf '%s\n' "$ROW_SURFACE_KEYS" | awk -F'\t' -v k="$key" -v p="$pascal" '$2 == k || $2 == p { print $1; exit }')"
+      if [ -n "$surface" ]; then
+        printf '%s\t%s\n' "$surface" "$key"
+        printf '%s\t%s\n' "$surface" "$pascal"
+      else
+        printf '%s\t%s\n' "$key" "$key"
+        printf '%s\t%s\n' "$key" "$pascal"
+      fi
+    done <<< "$CONFIG_KEYS"
+  } | sort -u
+)"
+
+WIDENED_TOTAL="$(printf '%s\n' "$WIDENED_SURFACES" | awk -F'\t' '{ print $1 }' | sort -u | grep -c . || true)"
+
+WIDENED_DOCUMENTED="$(
+  while IFS=$'\t' read -r surface joinkey; do
+    [ -z "$surface" ] && continue
+    if printf '%s\n' "$PAGES" | grep -qxF -- "$joinkey"; then
+      printf '%s\n' "$surface"
+    fi
+  done <<< "$WIDENED_SURFACES" | sort -u
+)"
+WIDENED_DOCUMENTED_COUNT="$(printf '%s' "$WIDENED_DOCUMENTED" | grep -c . || true)"
+
+# Manifest cross-check (not a denominator): every CARD_CONFIGS key must
+# appear in card-registry-manifest.json cardTypes, so a registry edit
+# that forgets the manifest fails here instead of silently shrinking
+# the widened universe.
+if [ -f "$MANIFEST" ]; then
+  MANIFEST_KEYS="$(python3 -c "
+import json, sys
+try:
+    manifest = json.load(open('$MANIFEST'))
+    types = manifest.get('cardTypes', [])
+    if isinstance(types, dict):
+        for key in types: print(key)
+    else:
+        for key in types: print(key)
+except Exception as exc:
+    sys.exit(1)
+" 2>/dev/null || true)"
+  if [ -n "$MANIFEST_KEYS" ]; then
+    MISSING_FROM_MANIFEST="$(comm -23 <(printf '%s\n' "$CONFIG_KEYS") <(printf '%s\n' "$MANIFEST_KEYS" | sort -u))"
+    if [ -n "$MISSING_FROM_MANIFEST" ]; then
+      RC=1
+      echo "component-doc-coverage: CARD_CONFIGS keys missing from $MANIFEST_DISPLAY (cross-check):" >&2
+      printf '%s\n' "$MISSING_FROM_MANIFEST" | sed 's|^|  - |' >&2
+      echo "  The manifest is a cross-check, not a denominator; add the missing types or fix the registry." >&2
+    fi
+  fi
+fi
+
+if [ "$WIDENED_DOCUMENTED_COUNT" -lt "$WIDENED_FLOOR" ]; then
+  RC=1
+  cat >&2 <<EOF
+component-doc-coverage: documented card surfaces fell below the widened floor.
+
+  measured: $WIDENED_DOCUMENTED_COUNT of $WIDENED_TOTAL card surfaces (INVENTORY rows
+  union CARD_CONFIGS keys, joined by name, basename, snake id or Pascal
+  form) have a docs/components/ page
+  floor:    $WIDENED_FLOOR ($WIDENED_FLOOR_DISPLAY)
+
+  A docs/components/ page was deleted, renamed away from every join key
+  of its surface, or a surface's join keys moved (INVENTORY row renamed,
+  CARD_CONFIGS key renamed), without the widened floor being re-measured
+  and lowered - and the floor only rises by deliberate decision.
+  Restore the page, or re-measure and record the new floor in
+  $WIDENED_FLOOR_DISPLAY in the same PR.
+EOF
+fi
+
+if [ "$WIDENED_DOCUMENTED_COUNT" -gt "$WIDENED_FLOOR" ]; then
+  RC=1
+  cat >&2 <<EOF
+component-doc-coverage: widened coverage rose above the floor - raise the widened floor in the same PR.
+
+  measured: $WIDENED_DOCUMENTED_COUNT of $WIDENED_TOTAL card surfaces have a
+  docs/components/ page
+  floor:    $WIDENED_FLOOR ($WIDENED_FLOOR_DISPLAY)
+
+  Pages were added, or surfaces merged (a CARD_CONFIGS key gained an
+  INVENTORY row), without the widened floor moving. Update
+  $WIDENED_FLOOR_DISPLAY to $WIDENED_DOCUMENTED_COUNT and the ROADMAP
+  "Component reference coverage" line's widened numbers in this PR; the
+  floor only rises.
+EOF
+fi
+
 if [ "$RC" -eq 0 ]; then
   echo "component-doc-coverage: $DOCUMENTED_COUNT of $TOTAL_ROWS INVENTORY card components documented (floor $FLOOR)"
+  echo "component-doc-coverage: widened join $WIDENED_DOCUMENTED_COUNT of $WIDENED_TOTAL card surfaces documented (widened floor $WIDENED_FLOOR)"
 fi
 exit "$RC"

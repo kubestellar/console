@@ -1,0 +1,91 @@
+name: ARC Runner Image
+
+# Build and publish the self-hosted ARC runner image with the OpenShift CLI
+# (oc) installed (issue #26556, the #26088 owner-approved Option A).
+#
+# The runner fleet (`deploy/arc/kubestellar-console-runner.yaml`,
+# actions-runner-controller RunnerDeployment) previously used the stock
+# `summerwind/actions-runner` image, which ships kubectl but not `oc` - so
+# the nightly llm-d Guide E2E's runner-health step failed
+# `command -v oc` on every run since 2026-09-24 and all 8 guides skipped
+# (the #26088 outage on record, #26556 restoration). This workflow builds
+# `deploy/arc/Dockerfile.runner` (summerwind/actions-runner + oc) and pushes
+# it to GHCR under a stable tag the RunnerDeployment pins.
+#
+# Runs on pushes to main that touch the Dockerfile or this workflow (a PR
+# only verifies the build; it does not push, the same split
+# build-deploy.yml uses), plus manual dispatch for a forced rebuild when
+# the oc stable channel moves.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'deploy/arc/Dockerfile.runner'
+      - '.github/workflows/arc-runner-image.yml'
+  pull_request:
+    paths:
+      - 'deploy/arc/Dockerfile.runner'
+      - '.github/workflows/arc-runner-image.yml'
+  workflow_dispatch:
+
+permissions: read-all  # default read; writes scoped to the job below
+
+concurrency:
+  group: arc-runner-image-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  # Dedicated repository name: this is NOT the console app image
+  # (ghcr.io/kubestellar/console, owned by build-deploy.yml) - it is the
+  # CI runner fleet's own image, kept separate so runner-image rebuilds
+  # never move app-image tags.
+  IMAGE_NAME: kubestellar/console-arc-runner
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003 # v4
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            # stable tag the RunnerDeployment pins, moved by every main
+            # push of the Dockerfile - a runner rollout follows each
+            # rebuild, which is the point (oc refreshes ride it)
+            type=raw,value=stable
+            # commit-pinned tag for auditing which build a runner pod ran
+            type=sha,prefix=,format=long
+
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: deploy/arc
+          file: deploy/arc/Dockerfile.runner
+          platforms: linux/amd64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

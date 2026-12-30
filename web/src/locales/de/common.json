@@ -1936,7 +1936,9 @@
       "gitopsBestPractices": "GitOps Best Practices",
       "defaultDeploymentName": "<deployment-name>",
       "syncSuccessMessage": "Synchronisierung für Anwendung \"{{appName}}\" im Namespace \"{{namespace}}\" ausgelöst. Argo CD gleicht den gewünschten Zustand mit Git ab.",
-      "syncFailedMessage": "Synchronisierung konnte nicht ausgelöst werden: {{error}}"
+      "syncFailedMessage": "Synchronisierung konnte nicht ausgelöst werden: {{error}}",
+      "applicationManifest": "Anwendungsmanifest",
+      "noManifest": "Kein Manifest verfügbar"
     }
   },
   "pagination": {

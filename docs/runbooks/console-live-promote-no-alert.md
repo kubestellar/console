@@ -177,8 +177,8 @@ cluster autoscaler) re-pulled whatever `:main` pointed at *at that
 moment*, with no green gate and no record: production advanced to an
 untested build inside the outage the streak described as quiet.
 
-This happened twice during this dark channel (the second verified
-2026-12-26 02:10 UTC): the serving pod started
+This happened three times during this dark channel (the second verified
+2026-12-26 02:10 UTC, the third 2026-12-30 02:35 UTC): the serving pod started
 2026-12-19 12:24 UTC (rolled out by the Dec-19 upgrade attempt before the
 ClusterRole patch was refused; helm rolled the release back to revision
 1294, but the rolled-out pod kept running), was killed 2026-12-22 13:22:32
@@ -186,10 +186,16 @@ UTC (exit 137, `/health` returning 200 to 13:22:30), and its restart
 re-pulled the Dec-22 build — so the live environment served
 `main-d324a2b1` (the 2026-12-22 nightly-results commit, a build no green
 promote ever tested) from 2026-12-22 onward, and the restart chain has
-since advanced again: `/api/version` now returns `main-2472058e6` (the
-2026-12-25 17:06 merge of #26496), the second build past the last green
-promote (run 50052130038, 2026-12-17 12:24 UTC, which deployed
-`main-c40f6812`). The pod's template annotations still carried the
+since advanced twice more: `/api/version` returned `main-2472058e6` (the
+2026-12-25 17:06 merge of #26496) through the 2026-12-29 re-read, and now
+returns `main-1c437a57` (the 2026-12-29 12:24 UTC merge of #26655), the
+third build past the last green promote (run 50052130038, 2026-12-17 12:24
+UTC, which deployed `main-c40f6812`) - a restart that landed after the
+digest pin's 2026-12-25 landing, which is the pin's recorded limitation,
+not its failure: the pin only reaches a deployment the channel actually
+deploys, and while every upgrade is refused the running pod keeps its
+mutable-tag spec and re-pulls on every restart. The pod's template
+annotations still carried the
 September promote metadata of the rollback target the whole time
 (`promote-at: 2026-09-17`), so the annotations are NOT a serving-version
 signal either.
@@ -344,7 +350,16 @@ the cause in one line. The fix is owner-only: grant the
 `console-live-deployer` ServiceAccount every permission the chart's
 ClusterRole grants on the live cluster (the #6118 resolution shape); a
 namespace-scoped deployer can never satisfy the chart as it stands, because
-the release renders cluster-scoped objects.
+the release renders cluster-scoped objects. **The grant is committed as one
+applyable file** ([`deploy/live/console-live-deployer-grant.yaml`](../../deploy/live/console-live-deployer-grant.yaml),
+issue #26342): the rendered ClusterRole the release applies plus its
+binding, so the owner runs `kubectl apply -f
+deploy/live/console-live-deployer-grant.yaml` instead of assembling
+commands. The standalone grant ClusterRole deliberately duplicates the
+chart's rules rather than binding the release's own helm-owned object, and
+this pre-flight's sweep is the drift detector between the two: if the chart
+gains a rule the grant file lacks, the next run fails fast naming the
+missing pair, and the grant file gains it in the same PR.
 
 **The check's predicate sweeps every rendered rule (run 50486883293
 closed the pass-through shape, #26149).** The step now asks the admission

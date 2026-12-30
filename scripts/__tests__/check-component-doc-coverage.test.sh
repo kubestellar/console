@@ -25,6 +25,18 @@
 #   8. A malformed floor file (non-integer) exits 2, not 0.
 #   9. TEMPLATE.md and component-criteria.md do not count as pages
 #      (the ROADMAP line's stated exclusions).
+#  10. The widened arm (console#26687): a config-only card's page
+#      counts toward the widened numerator (a CARD_CONFIGS key with no
+#      INVENTORY row, documented by its Pascal form).
+#  11. A config-only card losing its page fails the widened floor
+#      (the below-widened-floor arm).
+#  12. A config key that joins an INVENTORY row by its snake id does
+#      not add a second surface (no double-counting: the widened
+#      denominator counts the union, not the sum).
+#  13. A page added for a config-only card without the widened floor
+#      moving fails the above-widened-floor arm (the drift class).
+#  14. A CARD_CONFIGS key missing from card-registry-manifest.json
+#      fails the cross-check.
 #
 # Usage:
 #   bash scripts/__tests__/check-component-doc-coverage.test.sh
@@ -120,6 +132,34 @@ INNER
 printf '2\n' > "$SANDBOX/.github/component-doc-coverage-floor.txt"
 : > "$SANDBOX/.github/component-doc-coverage-allowlist.txt"
 
+# Widened-arm sandbox inputs (console#26687): a minimal CARD_CONFIGS
+# registry with three keys - alpha_card and gamma_card join the
+# AlphaCard/GammaCard rows by their snake type ids (no new surfaces),
+# delta_widget matches no row (its own config-only surface), documented
+# by a DeltaWidget page in case 10. A manifest lists every key so the
+# cross-check passes until case 14.
+mkdir -p "$SANDBOX/web/src/config/cards" "$SANDBOX/web/src/components/cards"
+cat > "$SANDBOX/web/src/config/cards/cardConfigRegistry.ts" <<'INNER'
+import type { CardConfigRegistry } from '../../lib/unified/types'
+
+export const CARD_CONFIGS: CardConfigRegistry = {
+  alpha_card: alphaCardConfig,
+  gamma_card: gammaCardConfig,
+  delta_widget: deltaWidgetConfig,
+}
+INNER
+cat > "$SANDBOX/web/src/components/cards/card-registry-manifest.json" <<'INNER'
+{
+  "schemaVersion": 1,
+  "cardTypes": [
+    "alpha_card",
+    "gamma_card",
+    "delta_widget"
+  ]
+}
+INNER
+printf '2\n' > "$SANDBOX/.github/component-doc-coverage-widened-floor.txt"
+
 run_check() {
   ( cd "$SANDBOX" && ./scripts/check-component-doc-coverage.sh 2>&1 )
 }
@@ -159,6 +199,7 @@ else
   fail "added page fails above-floor" "exit $RC"
 fi
 printf '3\n' > "$SANDBOX/.github/component-doc-coverage-floor.txt"
+printf '3\n' > "$SANDBOX/.github/component-doc-coverage-widened-floor.txt"
 OUT="$(run_check)"
 RC=$?
 if [ "$RC" -eq 0 ]; then
@@ -168,6 +209,7 @@ else
 fi
 rm "$SANDBOX/docs/components/GammaCard.md"
 printf '2\n' > "$SANDBOX/.github/component-doc-coverage-floor.txt"
+printf '2\n' > "$SANDBOX/.github/component-doc-coverage-widened-floor.txt"
 
 # --- 4. Floor raised without a page (below-floor arm) -----------------------
 printf '4\n' > "$SANDBOX/.github/component-doc-coverage-floor.txt"
@@ -241,5 +283,95 @@ fi
 cat > "$SANDBOX/docs/components/AlphaCard.md" <<'INNER'
 # AlphaCard
 INNER
+
+# --- 10. Widened arm: a config-only card's page counts (console#26687) ------
+# delta_widget is a CARD_CONFIGS key with no INVENTORY row: its surface
+# is documented only through the Pascal-form join (DeltaWidget.md).
+# Rows: AlphaCard, BetaCard, GammaCard (+ their alpha_card/gamma_card
+# keys merging in, no new surfaces); config-only: delta_widget. Widened
+# universe = 4 surfaces (3 rows + 1 config-only); documented = AlphaCard,
+# BetaWidget-arm BetaCard, DeltaWidget = 3.
+cat > "$SANDBOX/docs/components/DeltaWidget.md" <<'INNER'
+# DeltaWidget
+INNER
+printf '3\n' > "$SANDBOX/.github/component-doc-coverage-widened-floor.txt"
+OUT="$(run_check)"
+RC=$?
+if [ "$RC" -eq 0 ] && printf '%s' "$OUT" | grep -q "widened join 3 of 4"; then
+  pass "config-only card page counts toward widened numerator"
+else
+  fail "config-only card page counts toward widened numerator" "exit $RC: $OUT"
+fi
+
+# --- 11. Config-only card losing its page fails the widened floor ------------
+rm "$SANDBOX/docs/components/DeltaWidget.md"
+OUT="$(run_check)"
+RC=$?
+if [ "$RC" -eq 1 ] && printf '%s' "$OUT" | grep -q "below the widened floor"; then
+  pass "config-only card losing its page fails widened floor"
+else
+  fail "config-only card losing its page fails widened floor" "exit $RC"
+fi
+printf '3\n' > "$SANDBOX/.github/component-doc-coverage-widened-floor.txt"
+# keep DeltaWidget.md absent: widened measured is now 2 (AlphaCard,
+# BetaCard), floor 3 -> also below-floor. Restore the page and the floor
+# so later cases run from the green state.
+cat > "$SANDBOX/docs/components/DeltaWidget.md" <<'INNER'
+# DeltaWidget
+INNER
+printf '2\n' > "$SANDBOX/.github/component-doc-coverage-widened-floor.txt"
+
+# --- 12. A snake-id-joined key adds no second surface (no double-count) -----
+# alpha_card and gamma_card join the AlphaCard/GammaCard rows by their
+# type cells: the widened universe must stay 4 surfaces, not 6. With the
+# floor at 2 and measured 3 this is the above-floor arm; assert the
+# denominator in the message instead of the exit.
+OUT="$(run_check)"
+RC=$?
+if printf '%s' "$OUT" | grep -q "widened coverage rose above"; then
+  if printf '%s' "$OUT" | grep -q "3 of 4 card surfaces"; then
+    pass "snake-id-joined key adds no second surface"
+  else
+    fail "snake-id-joined key adds no second surface" "denominator drifted: $OUT"
+  fi
+else
+  fail "snake-id-joined key adds no second surface" "exit $RC: $OUT"
+fi
+printf '3\n' > "$SANDBOX/.github/component-doc-coverage-widened-floor.txt"
+
+# --- 13. Page added for a config-only card without the floor moving ----------
+# (DeltaWidget.md re-added above with the floor at 3 already exercises
+# the green state; this case pins the drift direction by raising the
+# page count without the floor.)
+cat > "$SANDBOX/docs/components/GammaCard.md" <<'INNER'
+# GammaCard
+INNER
+OUT="$(run_check)"
+RC=$?
+if [ "$RC" -eq 1 ] && printf '%s' "$OUT" | grep -q "rose above the floor" && printf '%s' "$OUT" | grep -q "4 of 4 card surfaces"; then
+  pass "widened page drift fails above-widened-floor"
+else
+  fail "widened page drift fails above-widened-floor" "exit $RC: $OUT"
+fi
+rm "$SANDBOX/docs/components/GammaCard.md"
+
+# --- 14. CARD_CONFIGS key missing from the manifest fails the cross-check ----
+cat > "$SANDBOX/web/src/config/cards/cardConfigRegistry.ts" <<'INNER'
+import type { CardConfigRegistry } from '../../lib/unified/types'
+
+export const CARD_CONFIGS: CardConfigRegistry = {
+  alpha_card: alphaCardConfig,
+  gamma_card: gammaCardConfig,
+  delta_widget: deltaWidgetConfig,
+  orphan_widget: orphanWidgetConfig,
+}
+INNER
+OUT="$(run_check)"
+RC=$?
+if [ "$RC" -eq 1 ] && printf '%s' "$OUT" | grep -q "missing from" && printf '%s' "$OUT" | grep -q "orphan_widget"; then
+  pass "config key missing from manifest fails cross-check"
+else
+  fail "config key missing from manifest fails cross-check" "exit $RC: $OUT"
+fi
 
 summary
