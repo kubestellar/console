@@ -3313,6 +3313,7 @@
       "syncFailedMessage": "Failed to trigger sync: {{error}}",
       "noResourcesFound": "No resources found",
       "noSyncHistory": "No sync history available",
+      "applicationManifest": "Application Manifest",
       "noManifest": "No manifest available",
       "clickAnalyze": "Click \"Analyze Application\" to get AI-powered GitOps analysis",
       "analyzeHint": "AI will analyze sync status, health, and suggest improvements",

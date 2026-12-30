@@ -1936,7 +1936,9 @@
       "gitopsBestPractices": "GitOps सर्वोत्तम प्रथाएं",
       "defaultDeploymentName": "<deployment-name>",
       "syncSuccessMessage": "एप्लिकेशन \"{{appName}}\" नेमस्पेस \"{{namespace}}\" में सिंक ट्रिगर किया गया। Argo CD Git से वांछित स्थिति को सुलझाएगा।",
-      "syncFailedMessage": "सिंक ट्रिगर करने में विफल: {{error}}"
+      "syncFailedMessage": "सिंक ट्रिगर करने में विफल: {{error}}",
+      "applicationManifest": "एप्लिकेशन मैनिफ़ेस्ट",
+      "noManifest": "कोई मैनिफ़ेस्ट उपलब्ध नहीं है"
     }
   },
   "pagination": {

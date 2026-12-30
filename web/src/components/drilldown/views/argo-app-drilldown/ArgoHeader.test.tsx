@@ -44,6 +44,11 @@ describe('ArgoHeader', () => {
 
   it('drills to namespace and cluster on click', async () => {
     const { drillToNamespace, drillToCluster } = setup()
+    const namespaceButton = screen.getByText('argocd').closest('button')
+    const clusterButton = screen.getByTestId('cluster-badge').closest('button')
+    expect(namespaceButton).toHaveAttribute('type', 'button')
+    expect(clusterButton).toHaveAttribute('type', 'button')
+
     await userEvent.click(screen.getByText('argocd'))
     expect(drillToNamespace).toHaveBeenCalledWith('ctx/prod-cluster', 'argocd')
     await userEvent.click(screen.getByTestId('cluster-badge'))

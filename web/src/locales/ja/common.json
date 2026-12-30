@@ -1936,7 +1936,9 @@
       "gitopsBestPractices": "GitOpsベストプラクティス",
       "defaultDeploymentName": "<deployment-name>",
       "syncSuccessMessage": "アプリケーション \"{{appName}}\" (名前空間 \"{{namespace}}\") の同期がトリガーされました。Argo CD は Git から期待される状態を調整します。",
-      "syncFailedMessage": "同期のトリガーに失敗しました: {{error}}"
+      "syncFailedMessage": "同期のトリガーに失敗しました: {{error}}",
+      "applicationManifest": "アプリケーションマニフェスト",
+      "noManifest": "マニフェストがありません"
     }
   },
   "pagination": {
