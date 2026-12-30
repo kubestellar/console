@@ -557,6 +557,29 @@ if grep -q 'keeps serving the last green promote (`main-d324a2b1`' "$SLO_DOC" 2>
 else
   pass "SLO 7 serving-image rot removed"
 fi
+# The serving reading is itself a dated record the row hangs truth on
+# (issue #26610's class: the record said "second build past" while the
+# live environment had already advanced again). The 2026-12-30 movement
+# refreshed it to main-1c437a57, the third untested build past the last
+# green promote; these arms refuse the superseded reading so the row
+# cannot keep presenting a stale build as what production serves, and
+# pin the current one so the next advance fails here in the same way
+# (the movement the failure demands re-dates the reading, not the arm).
+if grep -q 'main-2472058e6` (the 2026-12-25 17:06 merge of #26496), the second build' "$SLO_DOC" 2>/dev/null \
+  || grep -q 'unchanged on re-read 2026-12-29' "$SLO_DOC" 2>/dev/null; then
+  fail "SLO 7 serving reading refreshed to the 2026-12-30 re-read" \
+    "docs/SLO.md's serving-image paragraph still carries the superseded 2026-12-29 reading (main-2472058e6 as what /api/version returns, 'unchanged on re-read 2026-12-29') - the live environment advanced to the third untested build past the last green promote (main-1c437a57, the 2026-12-29 12:24 UTC merge of #26655, verified 2026-12-30 02:35 UTC); re-read /api/version and move the record in the same change"
+else
+  pass "SLO 7 serving reading refreshed to the 2026-12-30 re-read"
+fi
+if grep -q 'main-1c437a57' "$SLO_DOC" \
+  && grep -q 'the third' "$SLO_DOC" \
+  && grep -q 're-read 2026-12-30' "$SLO_DOC"; then
+  pass "SLO 7 serving reading names the current serving build and its position past the last green promote"
+else
+  fail "SLO 7 serving reading names the current serving build and its position past the last green promote" \
+    "docs/SLO.md's serving-image paragraph must name the current serving build (main-1c437a57, the third build past the last green promote's main-c40f6812) with its re-read date (2026-12-30), so the next advance is comparable against a recorded one instead of re-derived from scratch"
+fi
 
 # ============================================================================
 summary
