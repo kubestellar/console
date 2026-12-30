@@ -1,0 +1,1 @@
+- Added component reference documentation for the Config Drift Heatmap card (`docs/components/ConfigDriftHeatmap.md`) and indexed it in `docs/README.md` (#26683).
