@@ -5,7 +5,8 @@ import { render, screen } from '@testing-library/react'
 vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
   useTranslation: () => ({
-    t: (key: string, fallback?: string) => fallback ?? key,
+    t: (key: string, fallback?: string | Record<string, unknown>) =>
+      typeof fallback === 'string' ? fallback : key,
   }),
 }))
 
@@ -83,7 +84,7 @@ describe('VeleroBackup', () => {
       lastRefresh: Date.now(),
     })
     render(<VeleroBackup />)
-    expect(screen.getByText('Velero Not Detected')).toBeInTheDocument()
+    expect(screen.getByText('veleroBackup.notDetected')).toBeInTheDocument()
   })
 
   it('renders the fetch-error state when the live fetch failed with no data', () => {
@@ -97,7 +98,7 @@ describe('VeleroBackup', () => {
       lastRefresh: Date.now(),
     })
     render(<VeleroBackup />)
-    expect(screen.getByText('Failed to fetch Velero backup status')).toBeInTheDocument()
+    expect(screen.getByText('veleroBackup.fetchError')).toBeInTheDocument()
   })
 
   it('marks the demo badge when serving demo data', () => {

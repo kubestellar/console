@@ -5,7 +5,8 @@ import { render, screen } from '@testing-library/react'
 vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
   useTranslation: () => ({
-    t: (key: string, fallback?: string) => fallback ?? key,
+    t: (key: string, fallback?: string | Record<string, unknown>) =>
+      typeof fallback === 'string' ? fallback : key,
   }),
 }))
 
@@ -84,7 +85,7 @@ describe('VictoriaMetricsStatus', () => {
       lastRefresh: Date.now(),
     })
     render(<VictoriaMetricsStatus />)
-    expect(screen.getByText('VictoriaMetrics Not Detected')).toBeInTheDocument()
+    expect(screen.getByText('victoriaMetrics.notDetected')).toBeInTheDocument()
   })
 
   it('renders the fetch-error state when the live fetch failed with no data', () => {
@@ -98,7 +99,7 @@ describe('VictoriaMetricsStatus', () => {
       lastRefresh: Date.now(),
     })
     render(<VictoriaMetricsStatus />)
-    expect(screen.getByText('Failed to fetch VictoriaMetrics status')).toBeInTheDocument()
+    expect(screen.getByText('victoriaMetrics.fetchError')).toBeInTheDocument()
   })
 
   it('marks the demo badge when serving demo data', () => {
