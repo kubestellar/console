@@ -1,6 +1,6 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle, AlertTriangle, XCircle, Database, Bell, Server, ExternalLink } from 'lucide-react'
+import { CheckCircle, AlertTriangle, Database, Bell, Server, ExternalLink } from 'lucide-react'
 import { useCachedVictoriaMetricsStatus } from '../../../hooks/useCachedVictoriaMetricsStatus'
 import { useCardLoadingState } from '../CardDataContext'
 import { StatusBadge } from '../../ui/StatusBadge'

@@ -11,7 +11,7 @@ import type { UnifiedCardConfig } from '../../lib/unified/types'
 export const victoriaMetricsStatusConfig: UnifiedCardConfig = {
   type: 'victoriametrics_status',
   title: 'VictoriaMetrics',
-  category: 'observability',
+  category: 'runtime',
   description: 'VictoriaMetrics VMSingle, VMCluster replica topology, and VMAlert component health.',
   icon: 'Database',
   iconColor: 'text-purple-400',
