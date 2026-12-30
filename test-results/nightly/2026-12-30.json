@@ -1,0 +1,172 @@
+{
+  "timestamp": "2026-12-30T07:11:29Z",
+  "fastMode": false,
+  "summary": {
+    "total": 32,
+    "passed": 32,
+    "failed": 0,
+    "skipped": 0
+  },
+  "results": [
+    {
+      "suite": "consistency-test",
+      "status": "pass",
+      "duration": 2
+    },
+    {
+      "suite": "helm-lint-test",
+      "status": "pass",
+      "duration": 0
+    },
+    {
+      "suite": "license-compliance-test",
+      "status": "pass",
+      "duration": 3
+    },
+    {
+      "suite": "mission-security-test",
+      "status": "pass",
+      "duration": 7
+    },
+    {
+      "suite": "card-registry-integrity-test",
+      "status": "pass",
+      "duration": 0
+    },
+    {
+      "suite": "unit-test",
+      "status": "pass",
+      "duration": 2012
+    },
+    {
+      "suite": "auth-lifecycle-test",
+      "status": "pass",
+      "duration": 99
+    },
+    {
+      "suite": "settings-migration-test",
+      "status": "pass",
+      "duration": 9
+    },
+    {
+      "suite": "update-lifecycle-test",
+      "status": "pass",
+      "duration": 76
+    },
+    {
+      "suite": "websocket-resilience-test",
+      "status": "pass",
+      "duration": 0
+    },
+    {
+      "suite": "gosec-test",
+      "status": "pass",
+      "duration": 60
+    },
+    {
+      "suite": "dependency-audit-test",
+      "status": "pass",
+      "duration": 11
+    },
+    {
+      "suite": "secret-scan-test",
+      "status": "pass",
+      "duration": 0
+    },
+    {
+      "suite": "ts-sast-test",
+      "status": "pass",
+      "duration": 11
+    },
+    {
+      "suite": "container-scan-test",
+      "status": "pass",
+      "duration": 13
+    },
+    {
+      "suite": "security-headers-test",
+      "status": "pass",
+      "duration": 1
+    },
+    {
+      "suite": "api-contract-test",
+      "status": "pass",
+      "duration": 0
+    },
+    {
+      "suite": "api-fuzz-test",
+      "status": "pass",
+      "duration": 149
+    },
+    {
+      "suite": "error-boundary-test",
+      "status": "pass",
+      "duration": 0
+    },
+    {
+      "suite": "console-error-scan",
+      "status": "pass",
+      "duration": 97
+    },
+    {
+      "suite": "cache-test",
+      "status": "pass",
+      "duration": 294
+    },
+    {
+      "suite": "nav-test",
+      "status": "pass",
+      "duration": 673
+    },
+    {
+      "suite": "perf-test",
+      "status": "pass",
+      "duration": 202
+    },
+    {
+      "suite": "ui-compliance-test",
+      "status": "pass",
+      "duration": 91
+    },
+    {
+      "suite": "deploy-test",
+      "status": "pass",
+      "duration": 69
+    },
+    {
+      "suite": "benchmark-test",
+      "status": "pass",
+      "duration": 3
+    },
+    {
+      "suite": "ai-ml-test",
+      "status": "pass",
+      "duration": 2
+    },
+    {
+      "suite": "a11y-test",
+      "status": "pass",
+      "duration": 69
+    },
+    {
+      "suite": "error-resilience-test",
+      "status": "pass",
+      "duration": 26
+    },
+    {
+      "suite": "i18n-test",
+      "status": "pass",
+      "duration": 25
+    },
+    {
+      "suite": "interaction-test",
+      "status": "pass",
+      "duration": 39
+    },
+    {
+      "suite": "security-e2e-test",
+      "status": "pass",
+      "duration": 16
+    }
+  ]
+}
