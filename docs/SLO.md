@@ -129,10 +129,11 @@ is set; before it, points are label-derived and unaffected).
 **Objective (proposed):** 100% of scheduled runs pass.
 
 **Current state (known-red, recorded 2026-12-25; streak count moved 2026-12-28
-and 2026-12-29, corrected and moved again 2026-12-29):** this SLO has been at 0%
-since 2026-10-15, 76 consecutive daily failures through 2026-12-29 (runs
-52462576232 on Dec-29, 52238375898 on Dec-28 and 52067222786 on Dec-27
-extend the 72-through-Dec-25 record), last
+and 2026-12-29, corrected and moved again 2026-12-29, moved 2026-12-30):** this
+SLO has been at 0%
+since 2026-10-15, 77 consecutive daily failures through 2026-12-30 (runs
+52692848340 on Dec-30, 52462576232 on Dec-29, 52238375898 on Dec-28 and
+52067222786 on Dec-27 extend the 72-through-Dec-25 record), last
 success 2026-10-14T06:22:39Z (run 38521844641). The cause is known,
 owner-parked, and **must not be retried from CI**: the
 `KUBESTELLAR_CONSOLE_APP_*` repo secrets point at the `hivecommons-hive`
