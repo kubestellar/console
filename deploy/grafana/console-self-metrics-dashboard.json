@@ -1,6 +1,6 @@
 {
   "title": "KubeStellar Console — Self Metrics",
-  "description": "Recommendation-only dashboard for the console backend's bounded self-metrics (console_http_requests_total, console_http_request_duration_seconds, console_k8s_client_requests_total, console_k8s_client_request_duration_seconds, console_stellar_*, console_gpu_util_*, console_notification_*, console_websocket_connections_active, console_websocket_connects_total, console_websocket_disconnects_total, console_websocket_rejected_total, console_auth_*, console_agent_provider_*, console_stellar_provider_*, console_kagent_*, console_kagenti_*, console_mcp_*, console_watcher_*, console_self_upgrade_trigger_total, console_csp_reports_total, console_timeline_*) exposed at /metrics (see pkg/api/metrics, pkg/api/middleware/metrics.go, pkg/agent/providers/metrics.go, and pkg/stellar/providers/metrics.go). Import this JSON into a Grafana instance already pointed at a Prometheus that scrapes this console deployment; nothing here configures a data source or exporter automatically. No backend is confirmed for this deployment, so this file is not wired into any deployment or CI step.",
+  "description": "Recommendation-only dashboard for the console backend's bounded self-metrics (console_http_requests_total, console_http_request_duration_seconds, console_k8s_client_requests_total, console_k8s_client_request_duration_seconds, console_stellar_*, console_gpu_util_*, console_notification_*, console_websocket_connections_active, console_websocket_connects_total, console_websocket_disconnects_total, console_websocket_rejected_total, console_auth_*, console_agent_provider_*, console_stellar_provider_*, console_kagent_*, console_kagenti_*, console_mcp_*, console_watcher_*, console_self_upgrade_trigger_total, console_csp_reports_total, console_timeline_*) exposed at /metrics (see pkg/api/metrics, pkg/api/middleware/metrics.go, pkg/agent/providers/metrics.go, and pkg/stellar/providers/metrics.go). Import this JSON into a Grafana instance already pointed at a Prometheus that scrapes this console deployment; nothing here configures a data source or exporter automatically. No backend is confirmed for this deployment, so this file is not wired into any deployment or CI step. The SQLite store layer families (console_store_sql_*, console_store_pool_*, console_store_migration_*, console_store_kb_gap_sweep_*, issue #26729) are included since the store gained coverage.",
   "schemaVersion": 39,
   "version": 1,
   "editable": true,
@@ -664,6 +664,108 @@
         {
           "expr": "sum(increase(console_timeline_sweep_deleted_total[15m]))",
           "legendFormat": "deleted events"
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "title": "SQLite pool: open / in-use / idle connections",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 184 },
+      "targets": [
+        {
+          "expr": "console_store_pool_open_connections",
+          "legendFormat": "open"
+        },
+        {
+          "expr": "console_store_pool_in_use",
+          "legendFormat": "in use"
+        },
+        {
+          "expr": "console_store_pool_idle",
+          "legendFormat": "idle"
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "title": "SQLite pool waits (15m): requests & seconds",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 184 },
+      "targets": [
+        {
+          "expr": "sum(increase(console_store_pool_wait_count_total[15m]))",
+          "legendFormat": "requests that waited"
+        },
+        {
+          "expr": "sum(increase(console_store_pool_wait_duration_seconds_total[15m]))",
+          "legendFormat": "wait seconds"
+        }
+      ]
+    },
+    {
+      "id": 47,
+      "title": "SQLite statement errors by classification (15m)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 192 },
+      "targets": [
+        {
+          "expr": "sum by (error_type) (increase(console_store_sql_errors_total[15m]))",
+          "legendFormat": "{{error_type}}"
+        }
+      ]
+    },
+    {
+      "id": 48,
+      "title": "SQLite statement duration (p95) by operation",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 192 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, operation) (rate(console_store_sql_duration_seconds_bucket[5m])))",
+          "legendFormat": "{{operation}}"
+        }
+      ]
+    },
+    {
+      "id": 49,
+      "title": "Store migrations: applied / failed / boot pass duration",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 200 },
+      "targets": [
+        {
+          "expr": "console_store_migrations_applied_total",
+          "legendFormat": "applied (cumulative)"
+        },
+        {
+          "expr": "console_store_migration_failures_total",
+          "legendFormat": "failed (cumulative)"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(console_store_migration_duration_seconds_bucket[5m])))",
+          "legendFormat": "boot pass p95 seconds"
+        }
+      ]
+    },
+    {
+      "id": 50,
+      "title": "KB query-gap retention sweeps: cycles & deletions (15m)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 200 },
+      "targets": [
+        {
+          "expr": "sum(increase(console_store_kb_gap_sweep_cycles_total[15m]))",
+          "legendFormat": "sweeps"
+        },
+        {
+          "expr": "sum(increase(console_store_kb_gap_sweep_deleted_total[15m]))",
+          "legendFormat": "deleted gap rows"
         }
       ]
     }

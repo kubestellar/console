@@ -425,6 +425,115 @@ var (
 		},
 	)
 
+	// storeSQLErrorsTotal and storeSQLDuration cover the SQLite
+	// persistence layer (pkg/store), which every console API route reads
+	// and writes through. The funnel is a driver.Conn wrapper installed at
+	// the fkConnector choke point (pkg/store/sqlite.go), so every
+	// ExecContext/QueryContext the connection pool makes is counted with
+	// one edit instead of ~260 call-site changes. error_type is a fixed,
+	// bounded enum (StoreError* constants below) classified from the
+	// modernc.org/sqlite Error code — never error text, SQL, or a table
+	// name. operation is exec or query, the two database/sql entry points
+	// the wrapper implements.
+	storeSQLErrorsTotal = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "console_store_sql_errors_total",
+			Help: "Total SQLite statement failures in the console store, by classified error type and operation.",
+		},
+		[]string{"error_type", "operation"},
+	)
+
+	storeSQLDuration = prometheus.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Name:    "console_store_sql_duration_seconds",
+			Help:    "Duration of SQLite statements executed by the console store, in seconds, by operation.",
+			Buckets: prometheus.DefBuckets,
+		},
+		[]string{"operation"},
+	)
+
+	// storePool* gauges publish database/sql pool stats for the store,
+	// refreshed by a background reflector (pkg/store/sqlite_metrics.go).
+	// All are single-series (no labels): bounded by construction, the same
+	// shape websocketConnectionsActive uses.
+	storePoolOpenConnections = prometheus.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "console_store_pool_open_connections",
+			Help: "Current number of open connections in the console store's SQLite pool.",
+		},
+	)
+	storePoolInUse = prometheus.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "console_store_pool_in_use",
+			Help: "Current number of busy connections in the console store's SQLite pool.",
+		},
+	)
+	storePoolIdle = prometheus.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "console_store_pool_idle",
+			Help: "Current number of idle connections in the console store's SQLite pool.",
+		},
+	)
+	storePoolWaitCount = prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Name: "console_store_pool_wait_count_total",
+			Help: "Total number of requests that had to wait for a free connection in the console store's SQLite pool.",
+		},
+	)
+	storePoolWaitDuration = prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Name: "console_store_pool_wait_duration_seconds_total",
+			Help: "Total time requests spent waiting for a free connection in the console store's SQLite pool, in seconds.",
+		},
+	)
+
+	// storeMigrationsAppliedTotal counts single migrations applied to
+	// existing databases at boot (applyColumnMigrations entries plus
+	// file-based migration runner entries).
+	storeMigrationsAppliedTotal = prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Name: "console_store_migrations_applied_total",
+			Help: "Total single migrations applied to the console store's database at boot (inline column migrations plus file-based).",
+		},
+	)
+
+	// storeMigrationFailuresTotal counts migrations that failed at boot.
+	// Startup aborts on the first failure, so any value above zero means
+	// the server refused to start against a partially-migrated schema.
+	storeMigrationFailuresTotal = prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Name: "console_store_migration_failures_total",
+			Help: "Total console store migrations that failed at boot (startup aborts on the first).",
+		},
+	)
+
+	// storeMigrationDuration measures the wall-clock time the full boot
+	// migration pass takes (createInitialSchema through the file-based
+	// runner), the length of the loading-screen window.
+	storeMigrationDuration = prometheus.NewHistogram(
+		prometheus.HistogramOpts{
+			Name:    "console_store_migration_duration_seconds",
+			Help:    "Wall-clock duration of the console store's full boot migration pass, in seconds.",
+			Buckets: prometheus.DefBuckets,
+		},
+	)
+
+	// storeKBGapSweepCyclesTotal and storeKBGapSweepDeletedTotal cover the
+	// 24h kb_query_gaps retention sweep (SweepOldKBGaps): liveness plus
+	// deletion volume, the timeline-sweep pattern of #26666.
+	storeKBGapSweepCyclesTotal = prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Name: "console_store_kb_gap_sweep_cycles_total",
+			Help: "Total number of completed console store KB query-gap retention sweep attempts.",
+		},
+	)
+	storeKBGapSweepDeletedTotal = prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Name: "console_store_kb_gap_sweep_deleted_total",
+			Help: "Total KB query-gap rows deleted by console store retention sweeps.",
+		},
+	)
+
 	initOnce sync.Once
 )
 
@@ -480,6 +589,18 @@ func Init() {
 		prometheus.MustRegister(timelinePollErrorsTotal)
 		prometheus.MustRegister(timelineSweepCyclesTotal)
 		prometheus.MustRegister(timelineSweepDeletedTotal)
+		prometheus.MustRegister(storeSQLErrorsTotal)
+		prometheus.MustRegister(storeSQLDuration)
+		prometheus.MustRegister(storePoolOpenConnections)
+		prometheus.MustRegister(storePoolInUse)
+		prometheus.MustRegister(storePoolIdle)
+		prometheus.MustRegister(storePoolWaitCount)
+		prometheus.MustRegister(storePoolWaitDuration)
+		prometheus.MustRegister(storeMigrationsAppliedTotal)
+		prometheus.MustRegister(storeMigrationFailuresTotal)
+		prometheus.MustRegister(storeMigrationDuration)
+		prometheus.MustRegister(storeKBGapSweepCyclesTotal)
+		prometheus.MustRegister(storeKBGapSweepDeletedTotal)
 	})
 }
 
@@ -858,4 +979,124 @@ func RecordTimelineSweep(deleted int64, sweepErr bool) {
 		return
 	}
 	timelineSweepDeletedTotal.Add(float64(deleted))
+}
+
+// Store SQL error classifications for RecordStoreSQLError. This is the
+// complete, fixed set of values the "error_type" label may take — derived
+// from modernc.org/sqlite result codes (Error.Code()), never from error
+// message text, SQL statements, or table names.
+const (
+	// StoreErrorBusy is SQLITE_BUSY (5) or SQLITE_LOCKED (6): the write
+	// lock was held past the 5s busy_timeout, or a shared-cache table lock
+	// collided. The write-contention signal.
+	StoreErrorBusy = "busy"
+	// StoreErrorConstraint is a UNIQUE/NOT NULL/FK violation (19).
+	StoreErrorConstraint = "constraint"
+	// StoreErrorCorrupt is SQLITE_CORRUPT (11): the database disk image
+	// is malformed.
+	StoreErrorCorrupt = "corrupt"
+	// StoreErrorIO is any SQLITE_IOERR (10) variant: disk-level failure.
+	StoreErrorIO = "io_error"
+	// StoreErrorOther is everything else (syntax errors, full disk,
+	// read-only database, interrupts).
+	StoreErrorOther = "other"
+)
+
+// Store SQL operations for RecordStoreSQLDuration. This is the complete,
+// fixed set of values the "operation" label may take: the two database/sql
+// entry points the pkg/store conn wrapper implements.
+const (
+	StoreOperationExec  = "exec"
+	StoreOperationQuery = "query"
+)
+
+// ClassifySQLiteCode maps a modernc.org/sqlite result code to the bounded
+// StoreError* label value. Exported so pkg/store's conn wrapper can
+// classify without importing the sqlite result-code constants twice.
+func ClassifySQLiteCode(code int) string {
+	switch code & 0xff {
+	case 5, 6: // SQLITE_BUSY, SQLITE_LOCKED
+		return StoreErrorBusy
+	case 19: // SQLITE_CONSTRAINT
+		return StoreErrorConstraint
+	case 11: // SQLITE_CORRUPT
+		return StoreErrorCorrupt
+	case 10: // SQLITE_IOERR
+		return StoreErrorIO
+	default:
+		return StoreErrorOther
+	}
+}
+
+// RecordStoreSQLError records one failed SQLite statement in the console
+// store, classified from the modernc.org/sqlite result code. operation
+// must be one of the StoreOperation* constants. Callers pass the raw error;
+// non-sqlite errors (context cancellation before the call reached the
+// driver) are classified StoreErrorOther.
+func RecordStoreSQLError(operation string, code int) {
+	Init()
+	storeSQLErrorsTotal.WithLabelValues(ClassifySQLiteCode(code), operation).Inc()
+}
+
+// RecordStoreSQLDuration records the wall-clock duration of one SQLite
+// statement executed by the console store. operation must be one of the
+// StoreOperation* constants.
+func RecordStoreSQLDuration(operation string, duration time.Duration) {
+	Init()
+	storeSQLDuration.WithLabelValues(operation).Observe(duration.Seconds())
+}
+
+// RecordStoreMigrationApplied records migrations newly applied to the
+// console store's database at boot (count may be zero for an up-to-date
+// schema).
+func RecordStoreMigrationApplied(count int) {
+	Init()
+	if count > 0 {
+		storeMigrationsAppliedTotal.Add(float64(count))
+	}
+}
+
+// RecordStoreMigrationFailure records one boot migration failure. Startup
+// aborts on the first failure, so this fires at most once per boot.
+func RecordStoreMigrationFailure() {
+	Init()
+	storeMigrationFailuresTotal.Inc()
+}
+
+// RecordStoreMigrationPass records one completed full boot migration pass
+// (schema creation, column migrations, file-based runner) and its
+// wall-clock duration.
+func RecordStoreMigrationPass(duration time.Duration) {
+	Init()
+	storeMigrationDuration.Observe(duration.Seconds())
+}
+
+// RecordStorePoolStats publishes a snapshot of the store's database/sql
+// pool stats, gathered by the reflector in pkg/store/sqlite_metrics.go.
+// waitCount/waitDurationSeconds are deltas since the previous call
+// (db.Stats() counters are cumulative since pool creation).
+func RecordStorePoolStats(open, inUse, idle int, waitCount int64, waitDurationSeconds float64) {
+	Init()
+	storePoolOpenConnections.Set(float64(open))
+	storePoolInUse.Set(float64(inUse))
+	storePoolIdle.Set(float64(idle))
+	if waitCount > 0 {
+		storePoolWaitCount.Add(float64(waitCount))
+	}
+	if waitDurationSeconds > 0 {
+		storePoolWaitDuration.Add(waitDurationSeconds)
+	}
+}
+
+// RecordStoreKBGapSweep records one completed kb_query_gaps retention sweep
+// attempt and the number of rows it deleted. sweepErr reports whether the
+// store call itself failed (a failed sweep still counts its cycle so the
+// liveness signal distinguishes "sweeping but failing" from "not running").
+func RecordStoreKBGapSweep(deleted int64, sweepErr bool) {
+	Init()
+	storeKBGapSweepCyclesTotal.Inc()
+	if sweepErr {
+		return
+	}
+	storeKBGapSweepDeletedTotal.Add(float64(deleted))
 }

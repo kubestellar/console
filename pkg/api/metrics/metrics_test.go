@@ -456,3 +456,82 @@ func TestTimelineCollectorMetrics(t *testing.T) {
 		}
 	}
 }
+
+// TestStoreLayerMetrics verifies the store-layer families record against
+// the bounded console_store_* series and appear on the scraped /metrics
+// output, and that ClassifySQLiteCode maps modernc.org/sqlite result codes
+// onto the closed StoreError* enum without leaking error text.
+func TestStoreLayerMetrics(t *testing.T) {
+	RecordStoreSQLDuration(StoreOperationExec, 5*time.Millisecond)
+	RecordStoreSQLDuration(StoreOperationQuery, 3*time.Millisecond)
+	RecordStoreSQLError(StoreOperationExec, 5)  // SQLITE_BUSY
+	RecordStoreSQLError(StoreOperationQuery, 6) // SQLITE_LOCKED
+	RecordStoreSQLError(StoreOperationExec, 19) // SQLITE_CONSTRAINT
+	RecordStoreSQLError(StoreOperationQuery, 11)
+	RecordStoreSQLError(StoreOperationExec, 10)
+	RecordStoreSQLError(StoreOperationQuery, 1) // generic -> other
+	RecordStoreSQLError(StoreOperationExec, -1) // non-driver -> other
+	RecordStoreMigrationApplied(4)
+	RecordStoreMigrationApplied(0)
+	RecordStoreMigrationFailure()
+	RecordStoreMigrationPass(150 * time.Millisecond)
+	RecordStorePoolStats(25, 3, 22, 7, 2.5)
+	RecordStorePoolStats(25, 3, 22, 0, 0)
+	RecordStoreKBGapSweep(12, false)
+	RecordStoreKBGapSweep(0, true)
+
+	app := fiber.New()
+	app.Get("/metrics", Handler())
+
+	req := httptest.NewRequest("GET", "/metrics", nil)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatalf("metrics scrape failed: %v", err)
+	}
+
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("failed to read metrics body: %v", err)
+	}
+	body := string(bodyBytes)
+
+	for _, want := range []string{
+		"console_store_sql_duration_seconds",
+		`console_store_sql_errors_total{error_type="busy",operation="exec"} 1`,
+		`console_store_sql_errors_total{error_type="busy",operation="query"} 1`,
+		`console_store_sql_errors_total{error_type="constraint",operation="exec"} 1`,
+		`console_store_sql_errors_total{error_type="corrupt",operation="query"} 1`,
+		`console_store_sql_errors_total{error_type="io_error",operation="exec"} 1`,
+		`console_store_sql_errors_total{error_type="other",operation="query"} 1`,
+		`console_store_sql_errors_total{error_type="other",operation="exec"} 1`,
+		"console_store_migrations_applied_total 4",
+		"console_store_migration_failures_total 1",
+		"console_store_migration_duration_seconds",
+		"console_store_pool_open_connections 25",
+		"console_store_pool_in_use 3",
+		"console_store_pool_idle 22",
+		"console_store_pool_wait_count_total 7",
+		"console_store_pool_wait_duration_seconds_total 2.5",
+		"console_store_kb_gap_sweep_cycles_total 2",
+		"console_store_kb_gap_sweep_deleted_total 12",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("expected metrics output to contain %q, got:\n%s", want, body)
+		}
+	}
+
+	// The classification map must be total over the enum: every code maps
+	// to exactly one declared constant.
+	classifications := map[string]bool{
+		StoreErrorBusy: false, StoreErrorConstraint: false,
+		StoreErrorCorrupt: false, StoreErrorIO: false, StoreErrorOther: false,
+	}
+	for _, code := range []int{5, 6, 19, 11, 10, 10 | (1 << 8), 1, 7, -1, 0} {
+		classifications[ClassifySQLiteCode(code)] = true
+	}
+	for label, seen := range classifications {
+		if !seen {
+			t.Errorf("ClassifySQLiteCode never produced declared label %q in the sample set", label)
+		}
+	}
+}

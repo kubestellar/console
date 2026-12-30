@@ -177,6 +177,11 @@ metrics:
     selfUpgradeFailureSeverity: warning
     timelineStallFor: 15m
     timelineStallSeverity: warning
+    sqliteBusyFor: 15m
+    sqliteBusySeverity: warning
+    sqlitePoolWaitFor: 15m
+    sqlitePoolWaitSecondsThreshold: "5"
+    sqlitePoolWaitSeverity: warning
 
 ingress:
   enabled: false

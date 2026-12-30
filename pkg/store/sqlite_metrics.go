@@ -1,0 +1,126 @@
+package store
+
+import (
+	"context"
+	"database/sql/driver"
+	"errors"
+	"net/http"
+	"time"
+
+	consolemetrics "github.com/kubestellar/console/pkg/api/metrics"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+)
+
+// This file is the store layer's half of issue #26729: pkg/store was the
+// only always-on console-server package with zero Prometheus coverage.
+// The conn wrapper below is a single choke point (installed by
+// fkConnector.Connect, through which every physical connection passes) that
+// counts and times every SQL statement the pool makes, so ~260 call sites
+// across 26 store files are covered without editing any of them.
+//
+// No exporter or external data flow is added: series land on the default
+// registry the console's existing /metrics endpoint already serves.
+
+// sqliteErrCode extracts the modernc.org/sqlite result code from an error
+// returned by the driver, via its exported sqlite.Error type. Returns -1
+// for errors that are not driver errors (context cancellation, pool-level
+// failures), which the metrics layer classifies as "other".
+func sqliteErrCode(err error) int {
+	var codeErr interface{ Code() int }
+	if errors.As(err, &codeErr) {
+		return codeErr.Code()
+	}
+	return -1
+}
+
+// instrumentedConn wraps a driver.Conn so every statement the connection
+// pool routes through ExecContext/QueryContext is counted and timed, and
+// every failure classified into the bounded StoreError* enum. It embeds the
+// wrapped conn so PrepareContext, Begin, Close, CheckNamedValue and any
+// other modernc-specific interfaces pass through unchanged.
+type instrumentedConn struct {
+	driver.Conn
+}
+
+// instrument is the shared funnel for both statement entry points.
+func instrument(operation string, err error, start time.Time) {
+	consolemetrics.RecordStoreSQLDuration(operation, time.Since(start))
+	if err != nil {
+		consolemetrics.RecordStoreSQLError(operation, sqliteErrCode(err))
+	}
+}
+
+func (c *instrumentedConn) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
+	start := time.Now()
+	execer, ok := c.Conn.(driver.ExecerContext)
+	if !ok {
+		// The wrapped conn wants the Prepare path; skip instrumentation
+		// rather than panic. modernc.org/sqlite implements ExecerContext,
+		// so this arm is unreachable with the current driver.
+		return nil, driver.ErrSkip
+	}
+	res, err := execer.ExecContext(ctx, query, args)
+	instrument(consolemetrics.StoreOperationExec, err, start)
+	return res, err
+}
+
+func (c *instrumentedConn) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
+	start := time.Now()
+	queryer, ok := c.Conn.(driver.QueryerContext)
+	if !ok {
+		return nil, driver.ErrSkip
+	}
+	rows, err := queryer.QueryContext(ctx, query, args)
+	instrument(consolemetrics.StoreOperationQuery, err, start)
+	return rows, err
+}
+
+// storePoolReflectorInterval is how often pool stats are sampled from
+// db.Stats() onto the console_store_pool_* gauges.
+const storePoolReflectorInterval = 15 * time.Second
+
+// StartPoolReflector samples db.Stats() every
+// storePoolReflectorInterval and publishes the bounded pool gauges. The
+// wait counters are cumulative in db.Stats(), so the reflector publishes
+// per-interval deltas. It stops when stop is closed (server shutdown).
+// Exported so pkg/api can run it on the server lifecycle; tests that build
+// stores directly do not call it and so spawn no goroutine.
+func (s *SQLiteStore) StartPoolReflector(stop <-chan struct{}) {
+	db := s.db
+	go func() {
+		ticker := time.NewTicker(storePoolReflectorInterval)
+		defer ticker.Stop()
+		var lastWaitCount int64
+		var lastWaitDuration float64
+		for {
+			select {
+			case <-stop:
+				return
+			case <-ticker.C:
+				stats := db.Stats()
+				waitCount := stats.WaitCount - lastWaitCount
+				waitDuration := stats.WaitDuration.Seconds() - lastWaitDuration
+				if waitCount < 0 {
+					waitCount = stats.WaitCount
+				}
+				if waitDuration < 0 {
+					waitDuration = stats.WaitDuration.Seconds()
+				}
+				lastWaitCount = stats.WaitCount
+				lastWaitDuration = stats.WaitDuration.Seconds()
+				consolemetrics.RecordStorePoolStats(
+					stats.OpenConnections, stats.InUse, stats.Idle,
+					waitCount, waitDuration,
+				)
+			}
+		}
+	}()
+}
+
+// MetricsHandler returns the Prometheus HTTP handler for the store's own
+// metrics endpoint, served by kc-agent-style sidecars that want store
+// series without the full console app. The console server itself serves
+// these series on its existing /metrics route via pkg/api/metrics.Handler.
+func MetricsHandler() http.Handler {
+	return promhttp.Handler()
+}

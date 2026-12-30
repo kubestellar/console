@@ -5,7 +5,9 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"log/slog"
+	"time"
 
+	consolemetrics "github.com/kubestellar/console/pkg/api/metrics"
 	migrationrunner "github.com/kubestellar/console/pkg/store/migrations"
 )
 
@@ -27,20 +29,25 @@ func migrationLogID(version int, migration string) string {
 // pkg/store/migrations/ instead of extending the slices in this package.
 func (s *SQLiteStore) migrate() error {
 	ctx := context.Background()
+	migrateStart := time.Now()
 
 	if err := s.createInitialSchema(ctx); err != nil {
+		consolemetrics.RecordStoreMigrationFailure()
 		return err
 	}
 
 	// Run column migrations for existing databases
 	if err := s.applyColumnMigrations(ctx); err != nil {
+		consolemetrics.RecordStoreMigrationFailure()
 		return err
 	}
 
 	if err := s.ensureStellarMemoryFTS(ctx); err != nil {
+		consolemetrics.RecordStoreMigrationFailure()
 		return fmt.Errorf("ensure stellar memory fts: %w", err)
 	}
 	if err := s.migrateKBGapsSchema(ctx); err != nil {
+		consolemetrics.RecordStoreMigrationFailure()
 		return fmt.Errorf("migrate kb_query_gaps schema: %w", err)
 	}
 
@@ -50,8 +57,10 @@ func (s *SQLiteStore) migrate() error {
 	// as numbered .sql files in pkg/store/migrations/ instead of appending
 	// to the inline slice above.
 	if err := migrationrunner.Run(ctx, s.db); err != nil {
+		consolemetrics.RecordStoreMigrationFailure()
 		return fmt.Errorf("file-based migrations: %w", err)
 	}
+	consolemetrics.RecordStoreMigrationPass(time.Since(migrateStart))
 
 	// Data migration: "pending" status is eliminated — reservations are now
 	// provisioned synchronously and go straight to "active". Flip any

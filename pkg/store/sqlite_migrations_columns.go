@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+
+	consolemetrics "github.com/kubestellar/console/pkg/api/metrics"
 )
 
 // columnMigrations run against existing databases: ALTER TABLE ADD COLUMN,
@@ -306,6 +308,7 @@ func (s *SQLiteStore) applyColumnMigrations(ctx context.Context) error {
 			return fmt.Errorf("migration %s failed: %w", migrationID, err)
 		}
 		slog.Debug("[SQLite] migration applied", "migration_id", migrationID, "version", version)
+		consolemetrics.RecordStoreMigrationApplied(1)
 	}
 	return nil
 }

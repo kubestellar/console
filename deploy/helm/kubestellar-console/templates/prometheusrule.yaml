@@ -205,4 +205,40 @@ spec:
               in-console upgrade path is broken and operators are silently
               staying on an old version; check the outcome breakdown on the
               dashboard (console_self_upgrade_trigger_total by outcome).
+        - alert: ConsoleSQLiteBusyErrors
+          expr: >-
+            increase(console_store_sql_errors_total{error_type="busy"}[{{ .Values.metrics.prometheusRule.sqliteBusyFor }}]) > 0
+          for: {{ .Values.metrics.prometheusRule.sqliteBusyFor }}
+          labels:
+            severity: {{ .Values.metrics.prometheusRule.sqliteBusySeverity }}
+          annotations:
+            summary: "Console SQLite statements are failing on lock contention"
+            description: >-
+              console_store_sql_errors_total{error_type="busy"} has increased
+              over the last {{ .Values.metrics.prometheusRule.sqliteBusyFor }},
+              meaning SQLite write contention exhausted the 5s busy_timeout:
+              statements failed with SQLITE_BUSY or SQLITE_LOCKED instead of
+              queueing. Each failure is a store-layer error that surfaces to
+              users as a 500 with no store-specific signal. Check the SQLite
+              pool panels (in-use vs open) and the statement-duration p95 to
+              see whether a slow query is holding the write lock
+              (issue #26729).
+        - alert: ConsoleSQLitePoolSaturated
+          expr: >-
+            sum(rate(console_store_pool_wait_duration_seconds_total[{{ .Values.metrics.prometheusRule.sqlitePoolWaitFor }}]))
+            > {{ .Values.metrics.prometheusRule.sqlitePoolWaitSecondsThreshold }}
+          for: {{ .Values.metrics.prometheusRule.sqlitePoolWaitFor }}
+          labels:
+            severity: {{ .Values.metrics.prometheusRule.sqlitePoolWaitSeverity }}
+          annotations:
+            summary: "Console SQLite pool is saturated"
+            description: >-
+              Requests are waiting more than
+              {{ .Values.metrics.prometheusRule.sqlitePoolWaitSecondsThreshold }}
+              seconds per {{ .Values.metrics.prometheusRule.sqlitePoolWaitFor }}
+              for a free SQLite connection (console_store_pool_wait_duration_seconds_total).
+              Either the pool cap (KC_SQLITE_MAX_OPEN_CONNS, default 25) is
+              too small for the load, or statements are slow enough to hold
+              all connections; the statement-duration p95 panel tells the two
+              apart (issue #26729).
 {{- end }}
