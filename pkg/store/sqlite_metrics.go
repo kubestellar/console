@@ -77,8 +77,9 @@ func (c *instrumentedConn) QueryContext(ctx context.Context, query string, args 
 }
 
 // storePoolReflectorInterval is how often pool stats are sampled from
-// db.Stats() onto the console_store_pool_* gauges.
-const storePoolReflectorInterval = 15 * time.Second
+// db.Stats() onto the console_store_pool_* gauges. A var (not a const) so
+// tests can shorten it instead of waiting a real 15s per tick.
+var storePoolReflectorInterval = 15 * time.Second
 
 // poolStatsDelta computes the per-interval wait deltas from the
 // cumulative db.Stats() counters, guarding against a counter reset (a
