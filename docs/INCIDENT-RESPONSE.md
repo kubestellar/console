@@ -219,21 +219,16 @@ New PRs may proceed. Thank you for your patience.
 
 ## Branch Protection Rules
 
-To prevent broken merges, configure these branch protection rules for `main`:
+Branch protection is **configured** on `main` (a direct push is rejected with `GH006` — see the [changelog-fragment-fold runbook](runbooks/changelog-fragment-fold.md) for a recorded instance). The rules live on `main` today:
 
 1. **Require status checks to pass before merging**
-   - Required checks (minimum):
-     - `build-frontend`
-     - `build-backend`
-     - `lint`
-     - `test-unit`
-     - `helm-test`
+   - Required check: `build-gate` (the merge-blocking pre-merge gate; see [`.github/workflows/pre-merge-gate.yml`](../.github/workflows/pre-merge-gate.yml))
+2. **Require a Copilot code review** before merging (the active `Copilot review for default branch` ruleset)
+3. **Block deletions and non-fast-forward pushes** to `main`
 
-2. **Require signed commits** (DCO enforcement)
-3. **Require linear history** (no merge commits from contributors)
-4. **Restrict who can push** (maintainers only)
+DCO is enforced separately by the `dco` bot check on every PR, not by branch protection. Every other PR check is advisory: maintainers review the results and make the merge decision.
 
-**Exception**: Automation bots (github-actions[bot], copilot-swe-agent[bot]) bypass restrictions when main is already green.
+**Exception**: enforcement is `non_admins` — repository admins can still bypass the required check, so an admin merge of a red `build-gate` is possible and is itself an incident to record here.
 
 ---
 
