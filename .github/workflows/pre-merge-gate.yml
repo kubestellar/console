@@ -202,6 +202,7 @@ jobs:
           bash scripts/__tests__/agent-route-parity-drift.test.sh
           bash scripts/__tests__/aw-noop-tool-wiring.test.sh
           bash scripts/__tests__/bot-roundtrip-failure-issue-drift.test.sh
+          bash scripts/__tests__/backend-health-runbook-drift.test.sh
           bash scripts/__tests__/console-live-promote-runbook-drift.test.sh
           bash scripts/__tests__/dashboard-alert-coverage-drift.test.sh
           bash scripts/__tests__/coverage-suite-failure-routing-drift.test.sh
