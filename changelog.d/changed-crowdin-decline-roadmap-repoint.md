@@ -1,0 +1,1 @@
+- Re-pointed the four `docs/components/` pages (NamespaceQuotas, PVCStatus, PVStatus, StorageOverview) whose i18n notes cited the Crowdin revival tracker #26642 as the live carrier: the follow-up was declined not-planned on 2026-12-29, and each note now records the decline and its named re-proposal bar (an incident or repeated instances the revival would have prevented).
