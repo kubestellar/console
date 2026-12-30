@@ -17,6 +17,19 @@ bug this runbook was originally written for is fixed (see
 remaining gap is detection-only: a real failure is correctly shown in the
 tracking-issue comment but does not yet open an automated alert issue.
 
+**Runner-unavailable (2026-09-24 outage) remediation:** the runner-unavailable
+case itself is now fixed in-repo. The runner fleet's image
+(`ghcr.io/kubestellar/console-arc-runner:stable`, built from
+`deploy/arc/Dockerfile.runner` by `.github/workflows/arc-runner-image.yml`)
+installs the OpenShift CLI (`oc`) that the stock `summerwind/actions-runner`
+image lacks — the lack of `oc` is what darked every nightly run from
+2026-09-24 through the fix ([#26556](https://github.com/kubestellar/console/issues/26556),
+the [#26088](https://github.com/kubestellar/console/issues/26088) approved
+option A). If the tracker shows `⚠️ RUNNER N/A` again, check that the
+RunnerDeployment in `deploy/arc/kubestellar-console-runner.yaml` still pins
+that image and that `arc-runner-image.yml`'s latest run pushed it; the
+`runner-dark` streak label on the tracking issue is the escalation signal.
+
 ## Current Status
 
 **Fixed.** [#23545](https://github.com/kubestellar/console/issues/23545) documented

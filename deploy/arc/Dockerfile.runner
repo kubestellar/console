@@ -1,0 +1,39 @@
+# Self-hosted ARC runner image with the OpenShift CLI (oc) installed.
+#
+# Why this image exists (issue #26556, the #26088 owner-approved Option A):
+# the nightly llm-d Guide E2E (`.github/workflows/nightly-llmd-guides.yml`)
+# and the vllm-d deploy job run on `[self-hosted, kc, openshift]` runners
+# managed by actions-runner-controller. The runner pods use the stock
+# `summerwind/actions-runner` image, which ships kubectl but NOT `oc`, so
+# the nightly's "Verify runner health" step has fired
+# `OpenShift CLI (oc) not available` on every run since 2026-09-24 at the
+# latest - all 8 guides skipped nightly while the tracker reported
+# 100% (the #26088 outage on record).
+#
+# The fix is the ARC-supported route: a custom image layered on
+# `summerwind/actions-runner` with the OpenShift client installed, and the
+# RunnerDeployment in `kubestellar-console-runner.yaml` pointing at it via
+# `spec.template.spec.image:`. The image is built and pushed to GHCR by
+# `.github/workflows/arc-runner-image.yml` whenever this file changes.
+#
+# The base tag is pinned (not `latest`) so a rebuild of this image is
+# reproducible; bump it deliberately, the same way the console Dockerfile's
+# base images are pinned.
+FROM summerwind/actions-runner:v2.327.1-ubuntu-22.04
+
+USER root
+
+# Install the OpenShift client (oc). The stable channel mirror hosts the
+# current 4.x client bundle; the tarball is extracted into /usr/local/bin
+# so both the runner user's PATH and the Actions job shell find it
+# (job shells run as the `runner` user, whose default PATH includes
+# /usr/local/bin). `oc` embeds kubectl, so this also refreshes the
+# cluster CLI without touching the base image's copy.
+RUN set -eux; \
+    curl -fsSL -o /tmp/openshift-client.tar.gz \
+      https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable/openshift-client-linux.tar.gz; \
+    tar -C /usr/local/bin -xzf /tmp/openshift-client.tar.gz oc kubectl; \
+    rm -f /tmp/openshift-client.tar.gz; \
+    oc version --client || true
+
+USER runner
