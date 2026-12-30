@@ -35,12 +35,14 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/ClusterHealth.md](components/ClusterHealth.md) | Component reference for the Cluster Health dashboard card. |
 | [components/ComplianceScore.md](components/ComplianceScore.md) | Component reference for the Compliance Score dashboard card (compliance surface). |
 | [components/ConfigDriftHeatmap.md](components/ConfigDriftHeatmap.md) | Component reference for the Config Drift Heatmap (Insights suite) dashboard card. |
+| [components/CascadeImpactMap.md](components/CascadeImpactMap.md) | Component reference for the Cascade Impact Map (Insights suite) dashboard card. |
 | [components/CronJobStatus.md](components/CronJobStatus.md) | Component reference for the CronJob Status dashboard card (Workloads suite, config-driven via UnifiedCard). |
 | [components/CrossClusterEventCorrelation.md](components/CrossClusterEventCorrelation.md) | Component reference for the Cross-Cluster Event Correlation (Insights suite, lead card) dashboard card. |
 | [components/DaemonSetStatus.md](components/DaemonSetStatus.md) | Component reference for the DaemonSet Status dashboard card (Workloads suite, config-driven via UnifiedCard). |
 | [components/DeploymentIssues.md](components/DeploymentIssues.md) | Component reference for the Deployment Issues dashboard card (Deployments suite). |
 | [components/DeploymentStatus.md](components/DeploymentStatus.md) | Component reference for the Deployment Status dashboard card (Deployments suite). |
 | [components/DeploymentProgress.md](components/DeploymentProgress.md) | Component reference for the Deployment Progress dashboard card (Deployments suite). |
+| [components/DeploymentRolloutTracker.md](components/DeploymentRolloutTracker.md) | Component reference for the Deployment Rollout Tracker (Insights suite) dashboard card. |
 | [components/DrasiReactiveGraph.md](components/DrasiReactiveGraph.md) | Component reference for the Drasi Reactive Graph (Drasi suite) dashboard card. |
 | [components/EPPRouting.md](components/EPPRouting.md) | Component reference for the EPP Routing card. |
 | [components/EventsTimeline.md](components/EventsTimeline.md) | Component reference for the Events Timeline (Events suite) dashboard card, hybrid config-plus-bespoke with a ghost data hook. |
@@ -93,9 +95,11 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/ReplicaSetStatus.md](components/ReplicaSetStatus.md) | Component reference for the ReplicaSet Status dashboard card (Deployments suite, config-driven via UnifiedCard). |
 | [components/StatefulSetStatus.md](components/StatefulSetStatus.md) | Component reference for the StatefulSet Status dashboard card (Workloads suite, config-driven via UnifiedCard). |
 | [components/ResourceQuotaStatus.md](components/ResourceQuotaStatus.md) | Component reference for the Resource Quotas (Storage suite) dashboard card. |
+| [components/ResourceImbalanceDetector.md](components/ResourceImbalanceDetector.md) | Component reference for the Resource Imbalance Detector (Insights suite) dashboard card. |
 | [components/ResourceCapacity.md](components/ResourceCapacity.md) | Component reference for the Resource Capacity (Nodes suite) dashboard card. |
 | [components/ResourceUtilization.md](components/ResourceUtilization.md) | Component reference for the Resource Utilization (llm-d Benchmarks) dashboard card. |
 | [components/ResourceUsage.md](components/ResourceUsage.md) | Component reference for the Resource Usage (Resource Allocation) dashboard card. |
+| [components/RestartCorrelationMatrix.md](components/RestartCorrelationMatrix.md) | Component reference for the Restart Correlation Matrix (Insights suite) dashboard card. |
 | [components/ServiceExports.md](components/ServiceExports.md) | Component reference for the Service Exports (Services suite, MCS export card) dashboard card. |
 | [components/ServiceImports.md](components/ServiceImports.md) | Component reference for the Service Imports (Services suite, MCS import card) dashboard card. |
 | [components/ServiceStatus.md](components/ServiceStatus.md) | Component reference for the Service Status (Services suite, lead card) dashboard card, hybrid config-plus-bespoke with centralized derived health and hard-TTL freshness. |
