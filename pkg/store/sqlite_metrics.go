@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"database/sql/driver"
 	"errors"
 	"net/http"
@@ -79,12 +80,29 @@ func (c *instrumentedConn) QueryContext(ctx context.Context, query string, args 
 // db.Stats() onto the console_store_pool_* gauges.
 const storePoolReflectorInterval = 15 * time.Second
 
+// poolStatsDelta computes the per-interval wait deltas from the
+// cumulative db.Stats() counters, guarding against a counter reset (a
+// recreated pool) that would make the raw difference negative: in that
+// case the current cumulative value is published as the interval's delta.
+func poolStatsDelta(prevCount int64, prevDuration float64, stats sql.DBStats) (int64, float64) {
+	waitCount := stats.WaitCount - prevCount
+	waitDuration := stats.WaitDuration.Seconds() - prevDuration
+	if waitCount < 0 {
+		waitCount = stats.WaitCount
+	}
+	if waitDuration < 0 {
+		waitDuration = stats.WaitDuration.Seconds()
+	}
+	return waitCount, waitDuration
+}
+
 // StartPoolReflector samples db.Stats() every
 // storePoolReflectorInterval and publishes the bounded pool gauges. The
 // wait counters are cumulative in db.Stats(), so the reflector publishes
-// per-interval deltas. It stops when stop is closed (server shutdown).
-// Exported so pkg/api can run it on the server lifecycle; tests that build
-// stores directly do not call it and so spawn no goroutine.
+// per-interval deltas via poolStatsDelta. It stops when stop is closed
+// (server shutdown). Exported so pkg/api can run it on the server
+// lifecycle; tests that build stores directly do not call it and so
+// spawn no goroutine.
 func (s *SQLiteStore) StartPoolReflector(stop <-chan struct{}) {
 	db := s.db
 	go func() {
@@ -98,14 +116,7 @@ func (s *SQLiteStore) StartPoolReflector(stop <-chan struct{}) {
 				return
 			case <-ticker.C:
 				stats := db.Stats()
-				waitCount := stats.WaitCount - lastWaitCount
-				waitDuration := stats.WaitDuration.Seconds() - lastWaitDuration
-				if waitCount < 0 {
-					waitCount = stats.WaitCount
-				}
-				if waitDuration < 0 {
-					waitDuration = stats.WaitDuration.Seconds()
-				}
+				waitCount, waitDuration := poolStatsDelta(lastWaitCount, lastWaitDuration, stats)
 				lastWaitCount = stats.WaitCount
 				lastWaitDuration = stats.WaitDuration.Seconds()
 				consolemetrics.RecordStorePoolStats(

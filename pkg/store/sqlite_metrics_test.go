@@ -1,12 +1,16 @@
 package store
 
 import (
+	"context"
+	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // scrapeStoreMetrics serves the store's metrics handler once and returns
@@ -114,3 +118,149 @@ func TestSQLiteErrCode(t *testing.T) {
 
 // errNoDriverProbe is a non-driver error for the extractor test.
 var errNoDriverProbe = errors.New("probe: not a driver error")
+
+// TestStartPoolReflectorPublishesPoolStats verifies the 15s reflector
+// samples db.Stats() onto the pool gauges and exits when stop closes.
+// The interval is shortened via the package-level variable so the test
+// does not wait a real 15s.
+func TestStartPoolReflectorPublishesPoolStats(t *testing.T) {
+	s := OpenTestDB(t)
+
+	origInterval := storePoolReflectorInterval
+	storePoolReflectorInterval = 20 * time.Millisecond
+	t.Cleanup(func() { storePoolReflectorInterval = origInterval })
+
+	stop := make(chan struct{})
+	s.StartPoolReflector(stop)
+
+	// Issue one statement so the pool has at least one observation to
+	// report, then wait for at least one reflector tick.
+	if err := s.SaveClusterGroup(ctx, "pool-probe", []byte(`{}`)); err != nil {
+		t.Fatalf("save cluster group: %v", err)
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+	sawGauge := false
+	for !sawGauge && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+		for _, line := range strings.Split(scrapeStoreMetrics(t), "\n") {
+			if strings.HasPrefix(line, "console_store_pool_open_connections ") {
+				sawGauge = true
+				break
+			}
+		}
+	}
+	if !sawGauge {
+		close(stop)
+		t.Fatal("reflector never published console_store_pool_open_connections within 5s")
+	}
+
+	// Snapshot the gauge value, close stop, and confirm the series stops
+	// moving: the strongest signal available that the reflector exited
+	// instead of leaking a goroutine that holds the test DB open past
+	// t.Cleanup's Close.
+	gaugeValue := func() string {
+		for _, line := range strings.Split(scrapeStoreMetrics(t), "\n") {
+			if strings.HasPrefix(line, "console_store_pool_open_connections ") {
+				return line
+			}
+		}
+		return ""
+	}
+	first := gaugeValue()
+	close(stop)
+	// Wait long enough for two would-be ticks at the shortened interval,
+	// then assert the gauge is unchanged.
+	time.Sleep(3 * storePoolReflectorInterval)
+	if second := gaugeValue(); second != first {
+		t.Errorf("pool gauge kept changing after stop closed (before %q, after %q); reflector did not exit", first, second)
+	}
+}
+
+// TestInstrumentedConnSkipsWithoutContextExecer verifies the wrapper's
+// driver.ErrSkip arms: a conn that does not implement ExecerContext or
+// QueryerContext is passed through without panicking.
+func TestInstrumentedConnSkipsWithoutContextExecer(t *testing.T) {
+	wrapped := &instrumentedConn{Conn: &prepareOnlyConn{}}
+
+	if _, err := wrapped.ExecContext(context.Background(), "SELECT 1", nil); !errors.Is(err, driver.ErrSkip) {
+		t.Errorf("ExecContext on a prepare-only conn: expected driver.ErrSkip, got %v", err)
+	}
+	if _, err := wrapped.QueryContext(context.Background(), "SELECT 1", nil); !errors.Is(err, driver.ErrSkip) {
+		t.Errorf("QueryContext on a prepare-only conn: expected driver.ErrSkip, got %v", err)
+	}
+}
+
+// prepareOnlyConn implements only the base driver.Conn interface, so the
+// wrapper's optional-interface arms must take their ErrSkip path.
+type prepareOnlyConn struct{}
+
+func (c *prepareOnlyConn) Prepare(query string) (driver.Stmt, error) {
+	return nil, errors.New("not implemented")
+}
+func (c *prepareOnlyConn) Close() error              { return nil }
+func (c *prepareOnlyConn) Begin() (driver.Tx, error) { return nil, errors.New("not implemented") }
+
+// TestPoolStatsDelta covers the reflector's delta computation, including
+// both counter-reset guard arms: a reset pool reports its current
+// cumulative value as the interval delta rather than a negative one.
+func TestPoolStatsDelta(t *testing.T) {
+	cases := []struct {
+		name         string
+		prevCount    int64
+		prevDuration float64
+		waitCount    int64
+		waitDuration time.Duration
+		wantCount    int64
+		wantDuration float64
+	}{
+		{
+			name:         "normal interval delta",
+			prevCount:    10,
+			prevDuration: 4.0,
+			waitCount:    17,
+			waitDuration: 9 * time.Second,
+			wantCount:    7,
+			wantDuration: 5.0,
+		},
+		{
+			name:         "zero activity",
+			prevCount:    10,
+			prevDuration: 4.0,
+			waitCount:    10,
+			waitDuration: 4 * time.Second,
+			wantCount:    0,
+			wantDuration: 0,
+		},
+		{
+			// prevCount 50 > current 3: the raw delta would be -47, the
+			// guard publishes the current cumulative 3 instead.
+			name:      "count reset clamps to current cumulative",
+			prevCount: 50,
+			waitCount: 3,
+			wantCount: 3,
+		},
+		{
+			// prevCount 5 > current 0 and prevDuration 99 > current 2s:
+			// both arms clamp.
+			name:         "both counters reset clamp to current cumulative",
+			prevCount:    5,
+			prevDuration: 99.0,
+			waitDuration: 2 * time.Second,
+			wantCount:    0,
+			wantDuration: 2.0,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stats := sql.DBStats{WaitCount: tc.waitCount, WaitDuration: tc.waitDuration}
+			gotCount, gotDuration := poolStatsDelta(tc.prevCount, tc.prevDuration, stats)
+			if gotCount != tc.wantCount {
+				t.Errorf("count delta = %d, want %d", gotCount, tc.wantCount)
+			}
+			if gotDuration != tc.wantDuration {
+				t.Errorf("duration delta = %v, want %v", gotDuration, tc.wantDuration)
+			}
+		})
+	}
+}
