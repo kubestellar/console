@@ -264,3 +264,104 @@ func TestPoolStatsDelta(t *testing.T) {
 		})
 	}
 }
+
+// fullOptionalConn implements every optional interface database/sql probes
+// for (Pinger, Validator, SessionResetter, ConnBeginTx, ConnPrepareContext)
+// with observable behaviour, so the wrapper's delegation methods can be
+// verified to forward to the wrapped conn instead of hiding it.
+type fullOptionalConn struct {
+	prepareOnlyConn
+	pinged    bool
+	reset     bool
+	beginTx   bool
+	prepCtx   bool
+	lastQuery string
+}
+
+func (c *fullOptionalConn) Ping(ctx context.Context) error {
+	c.pinged = true
+	return nil
+}
+func (c *fullOptionalConn) IsValid() bool { return true }
+func (c *fullOptionalConn) ResetSession(ctx context.Context) error {
+	c.reset = true
+	return nil
+}
+func (c *fullOptionalConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx, error) {
+	c.beginTx = true
+	return nil, nil
+}
+func (c *fullOptionalConn) PrepareContext(ctx context.Context, query string) (driver.Stmt, error) {
+	c.prepCtx = true
+	c.lastQuery = query
+	return nil, nil
+}
+
+// rejectingPinger pairs the base interface with a Pinger that fails, so
+// the delegation's error path is exercised too.
+type rejectingPinger struct {
+	prepareOnlyConn
+}
+
+func (c *rejectingPinger) Ping(ctx context.Context) error { return errNoDriverProbe }
+
+// TestInstrumentedConnDelegatesOptionalInterfaces verifies the wrapper
+// forwards database/sql's optional interfaces (Ping, IsValid, ResetSession,
+// BeginTx, PrepareContext) to the wrapped conn. Without these delegation
+// methods, embedding driver.Conn promotes only Prepare/Close/Begin, so a
+// wrapped modernc conn would lose SessionResetter and Validator —
+// database/sql would discard rolled-back connections and skip pool
+// validation — and db.Ping would succeed without touching the driver.
+func TestInstrumentedConnDelegatesOptionalInterfaces(t *testing.T) {
+	inner := &fullOptionalConn{}
+	wrapped := &instrumentedConn{Conn: inner}
+	ctx := context.Background()
+
+	if err := wrapped.Ping(ctx); err != nil {
+		t.Errorf("Ping: expected nil, got %v", err)
+	}
+	if !inner.pinged {
+		t.Error("Ping was not delegated to the wrapped conn")
+	}
+	if !wrapped.IsValid() {
+		t.Error("IsValid: expected the wrapped conn's true")
+	}
+	if err := wrapped.ResetSession(ctx); err != nil {
+		t.Errorf("ResetSession: expected nil, got %v", err)
+	}
+	if !inner.reset {
+		t.Error("ResetSession was not delegated to the wrapped conn")
+	}
+	if _, err := wrapped.BeginTx(ctx, driver.TxOptions{}); err != nil {
+		t.Errorf("BeginTx: expected nil, got %v", err)
+	}
+	if !inner.beginTx {
+		t.Error("BeginTx was not delegated to the wrapped conn")
+	}
+	if _, err := wrapped.PrepareContext(ctx, "SELECT 1"); err != nil {
+		t.Errorf("PrepareContext: expected nil, got %v", err)
+	}
+	if !inner.prepCtx || inner.lastQuery != "SELECT 1" {
+		t.Error("PrepareContext was not delegated to the wrapped conn")
+	}
+
+	// A conn with no optional interfaces takes the fallback arms instead
+	// of panicking: Ping and ResetSession report success, IsValid reports
+	// true, BeginTx and PrepareContext fall back to the legacy methods.
+	bare := &instrumentedConn{Conn: &prepareOnlyConn{}}
+	if err := bare.Ping(ctx); err != nil {
+		t.Errorf("bare Ping: expected nil fallback, got %v", err)
+	}
+	if err := bare.ResetSession(ctx); err != nil {
+		t.Errorf("bare ResetSession: expected nil fallback, got %v", err)
+	}
+	if !bare.IsValid() {
+		t.Error("bare IsValid: expected true fallback")
+	}
+
+	// The delegating Ping forwards the wrapped conn's error unchanged.
+	rej := &instrumentedConn{Conn: &rejectingPinger{}}
+	if err := rej.Ping(ctx); !errors.Is(err, errNoDriverProbe) {
+		t.Errorf("rejecting Ping: expected the wrapped conn's error, got %v", err)
+	}
+}

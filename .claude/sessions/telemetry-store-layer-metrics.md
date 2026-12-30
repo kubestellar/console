@@ -77,3 +77,34 @@ was signalled with a comment instead).
 - Web ESLint lint-warning-gate is unaffected (no web/ files touched).
 - jscpd threshold 5.5 with minTokens 50 ignores *_test.go; the wrapper is
   small enough to stay clear of clone detection.
+
+## Scanner CI-repair pass (Dec-30 evening, after the reviewer's changes_requested at 18:58Z)
+
+Addressed all three review findings on head `e071262`:
+
+1. **Coverage ratchet (blocking)**: `go test ./...` failed with "Go coverage
+   for pkg/store/migrations is 88.2% which is below ratchet floor 89.8%"
+   because `RecordStoreMigrationFailure()` at runner.go:74 sits in the
+   applyMigration-failure arm of Run's loop and no test reached it. Added
+   `TestRun_ApplyMigrationFailureDrivesFailureCounter` in
+   runner_errors_test.go: pre-creates `schema_migrations` WITHOUT the
+   `applied_at` column, so ensureTrackingTable's CREATE IF NOT EXISTS is a
+   no-op, appliedVersions' SELECT still works, the seed migration is seen as
+   unapplied, its `SELECT 1` succeeds, and the tracking-row INSERT fails —
+   driving Run through the exact arm. Realistic shape too: a hand-edited or
+   partially-migrated tracking table.
+2. **Wrapper hides optional interfaces (medium)**: added delegation methods
+   (Ping, IsValid, ResetSession, BeginTx, PrepareContext) on
+   instrumentedConn, each with a fallback arm for a conn that lacks the
+   interface. Fixes the SessionResetter/Validator loss that made rolled-back
+   transactions discard physical connections, plus the Validator skip on
+   pool return. Test: `TestInstrumentedConnDelegatesOptionalInterfaces` with
+   a `fullOptionalConn` recording each delegation, the bare fallbacks, and a
+   rejecting pinger's error forwarding.
+3. **Double count (low)**: removed the wrapper-level
+   `RecordStoreMigrationFailure()` in sqlite_migrations.go's
+   file-based-migrations arm (the runner records it internally), so one
+   failed file-based migration counts once like every other failure arm.
+
+gofmt clean on all four changed files; go vet/test blocked in-pod per shim,
+CI is the verdict.

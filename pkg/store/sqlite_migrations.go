@@ -55,9 +55,12 @@ func (s *SQLiteStore) migrate() error {
 
 	// Run file-based migrations (158+). New schema changes should be added
 	// as numbered .sql files in pkg/store/migrations/ instead of appending
-	// to the inline slice above.
+	// to the inline slice above. The runner records its own failures
+	// (RecordStoreMigrationFailure in migrations/runner.go), so this arm
+	// must not record a second one: the family's help text says startup
+	// aborts on the first failure, so one failed file-based migration
+	// counts once, like every other failure arm below.
 	if err := migrationrunner.Run(ctx, s.db); err != nil {
-		consolemetrics.RecordStoreMigrationFailure()
 		return fmt.Errorf("file-based migrations: %w", err)
 	}
 	consolemetrics.RecordStoreMigrationPass(time.Since(migrateStart))

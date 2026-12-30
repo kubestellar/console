@@ -37,8 +37,9 @@ func sqliteErrCode(err error) int {
 // instrumentedConn wraps a driver.Conn so every statement the connection
 // pool routes through ExecContext/QueryContext is counted and timed, and
 // every failure classified into the bounded StoreError* enum. It embeds the
-// wrapped conn so PrepareContext, Begin, Close, CheckNamedValue and any
-// other modernc-specific interfaces pass through unchanged.
+// wrapped conn and delegates the driver's optional interfaces (Ping,
+// IsValid, ResetSession, BeginTx, PrepareContext) so wrapping does not
+// hide them from database/sql; see the delegation methods below.
 type instrumentedConn struct {
 	driver.Conn
 }
@@ -49,6 +50,53 @@ func instrument(operation string, err error, start time.Time) {
 	if err != nil {
 		consolemetrics.RecordStoreSQLError(operation, sqliteErrCode(err))
 	}
+}
+
+// Optional-interface delegation. Embedding driver.Conn promotes only that
+// interface's own methods (Prepare, Close, Begin), so the modernc conn's
+// Pinger, Validator, SessionResetter, ConnBeginTx and ConnPrepareContext
+// implementations would be hidden by the wrap: database/sql would then
+// discard rolled-back connections instead of resetting them (it derives
+// keepConnOnRollback from SessionResetter && Validator), skip validation
+// when returning connections to the pool, and fall back to
+// context.Background() Prepare. Delegating each optional interface with a
+// fallback preserves the unwrapped driver's behaviour for every conn that
+// implements it while keeping the wrapper safe for one that does not.
+func (c *instrumentedConn) Ping(ctx context.Context) error {
+	if p, ok := c.Conn.(driver.Pinger); ok {
+		return p.Ping(ctx)
+	}
+	return nil
+}
+
+func (c *instrumentedConn) IsValid() bool {
+	if v, ok := c.Conn.(driver.Validator); ok {
+		return v.IsValid()
+	}
+	return true
+}
+
+func (c *instrumentedConn) ResetSession(ctx context.Context) error {
+	if s, ok := c.Conn.(driver.SessionResetter); ok {
+		return s.ResetSession(ctx)
+	}
+	return nil
+}
+
+func (c *instrumentedConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx, error) {
+	if b, ok := c.Conn.(driver.ConnBeginTx); ok {
+		return b.BeginTx(ctx, opts)
+	}
+	// Fall back to the legacy Begin the embedded interface promotes.
+	return c.Conn.Begin()
+}
+
+func (c *instrumentedConn) PrepareContext(ctx context.Context, query string) (driver.Stmt, error) {
+	if p, ok := c.Conn.(driver.ConnPrepareContext); ok {
+		return p.PrepareContext(ctx, query)
+	}
+	// Fall back to the legacy Prepare the embedded interface promotes.
+	return c.Conn.Prepare(query)
 }
 
 func (c *instrumentedConn) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
