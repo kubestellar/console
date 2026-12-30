@@ -1,6 +1,7 @@
 import type { CardComponent } from './cardRegistry.types'
 import { createElement } from 'react'
 import { safeLazy } from '../../lib/safeLazy'
+import { useDataHookRegistryVersion } from '../../lib/unified/card/hooks/useDataSource'
 // Unified status-card entry configs (issue #25883): imported directly rather
 // than via the ../../config/cards barrel, whose 220 re-exports would land in
 // this eagerly-loaded module's chunk.
@@ -104,7 +105,20 @@ function makeUnifiedEntry(cardType: string): CardComponent | undefined {
   if (!config?.dataSource || !config?.content || !UNIFIED_CONTENT_TYPES.includes(config.content.type)) {
     return undefined
   }
-  const Adapter: CardComponent = () => createElement(LazyUnifiedCard, { config, className: 'h-full' })
+  // Subscribe to the data-hook registry version and remount the lazy card
+  // when it changes, the same mechanism UnifiedCardAdapter uses. Without
+  // this key, a card that mounts before the background `registerHooks`
+  // import resolves grows its hook count mid-instance when registration
+  // lands ("Rendered more hooks than during the previous render", React
+  // error #311). See issue #26161 (folded finding).
+  const Adapter: CardComponent = () => {
+    const registryVersion = useDataHookRegistryVersion()
+    return createElement(LazyUnifiedCard, {
+      config,
+      className: 'h-full',
+      key: `unified-${cardType}-rv${registryVersion}`,
+    })
+  }
   Adapter.displayName = `Unified(${cardType})`
   return Adapter
 }
