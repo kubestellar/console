@@ -187,7 +187,14 @@ tracker for the grant is
 [#26342](https://github.com/kubestellar/console/issues/26342), which also
 carries the exact `kubectl` commands and took over the carrier role after
 #26336 closed #21087 on its own repo-side deliverable (label preservation
-on recurrence updates). **The Dec-26 run (51947265067) failed at a
+on recurrence updates). **The grant itself is committed as one applyable
+file** (2026-12-30, the #26342 ci-maintainer direction):
+`deploy/live/console-live-deployer-grant.yaml` carries the rendered
+ClusterRole (the same render the pre-flight sweeps) plus its binding, so
+the owner's whole step is `kubectl apply -f
+deploy/live/console-live-deployer-grant.yaml` and the SSAR verify; the
+pre-flight sweep is the drift detector that fails a run if the chart
+gains a rule the file lacks. **The Dec-26 run (51947265067) failed at a
 different, repo-side step**: the digest-pinning fix #26490 set
 `image.tag` to the candidate digest while the chart's template joined it
 with a colon, rendering `repository:sha256:<hash>` — an invalid image

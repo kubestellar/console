@@ -350,7 +350,16 @@ the cause in one line. The fix is owner-only: grant the
 `console-live-deployer` ServiceAccount every permission the chart's
 ClusterRole grants on the live cluster (the #6118 resolution shape); a
 namespace-scoped deployer can never satisfy the chart as it stands, because
-the release renders cluster-scoped objects.
+the release renders cluster-scoped objects. **The grant is committed as one
+applyable file** ([`deploy/live/console-live-deployer-grant.yaml`](../../deploy/live/console-live-deployer-grant.yaml),
+issue #26342): the rendered ClusterRole the release applies plus its
+binding, so the owner runs `kubectl apply -f
+deploy/live/console-live-deployer-grant.yaml` instead of assembling
+commands. The standalone grant ClusterRole deliberately duplicates the
+chart's rules rather than binding the release's own helm-owned object, and
+this pre-flight's sweep is the drift detector between the two: if the chart
+gains a rule the grant file lacks, the next run fails fast naming the
+missing pair, and the grant file gains it in the same PR.
 
 **The check's predicate sweeps every rendered rule (run 50486883293
 closed the pass-through shape, #26149).** The step now asks the admission
