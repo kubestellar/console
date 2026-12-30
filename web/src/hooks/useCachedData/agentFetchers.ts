@@ -422,6 +422,102 @@ export async function fetchArgoRolloutsStatus(): Promise<unknown> {
 }
 
 // ============================================================================
+// Velero backup status fetcher
+// ============================================================================
+
+/**
+ * Fetch aggregated Velero backup status from the local agent.
+ * Returns null when the agent is unavailable or the user is in demo mode,
+ * which causes the useCache layer to fall back to demo data.
+ */
+export async function fetchVeleroBackupStatus(): Promise<unknown> {
+  if (isAgentUnavailable()) return null
+
+  const token = await getStoredAuthToken()
+  if (!token || token === 'demo-token') return null
+
+  try {
+    const res = await agentFetch(`${LOCAL_AGENT_HTTP_URL}/velero-backup-status`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
+    })
+
+    if (!res.ok) return null
+    return await res.json().catch(() => null)
+  } catch {
+    // Suppress console noise on expected fetch timeouts
+    return null
+  }
+}
+
+// ============================================================================
+// Karpenter status fetcher
+// ============================================================================
+
+/**
+ * Fetch aggregated Karpenter node autoscaling status from the local agent.
+ * Returns null when the agent is unavailable or the user is in demo mode,
+ * which causes the useCache layer to fall back to demo data.
+ */
+export async function fetchKarpenterStatus(): Promise<unknown> {
+  if (isAgentUnavailable()) return null
+
+  const token = await getStoredAuthToken()
+  if (!token || token === 'demo-token') return null
+
+  try {
+    const res = await agentFetch(`${LOCAL_AGENT_HTTP_URL}/karpenter-status`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
+    })
+
+    if (!res.ok) return null
+    return await res.json().catch(() => null)
+  } catch {
+    // Suppress console noise on expected fetch timeouts
+    return null
+  }
+}
+
+// ============================================================================
+// VictoriaMetrics status fetcher
+// ============================================================================
+
+/**
+ * Fetch aggregated VictoriaMetrics operator status from the local agent.
+ * Returns null when the agent is unavailable or the user is in demo mode,
+ * which causes the useCache layer to fall back to demo data.
+ */
+export async function fetchVictoriaMetricsStatus(): Promise<unknown> {
+  if (isAgentUnavailable()) return null
+
+  const token = await getStoredAuthToken()
+  if (!token || token === 'demo-token') return null
+
+  try {
+    const res = await agentFetch(`${LOCAL_AGENT_HTTP_URL}/victoriametrics-status`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
+    })
+
+    if (!res.ok) return null
+    return await res.json().catch(() => null)
+  } catch {
+    // Suppress console noise on expected fetch timeouts
+    return null
+  }
+}
+
+// ============================================================================
 // KubeEdge status fetcher
 // ============================================================================
 

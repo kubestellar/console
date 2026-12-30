@@ -13,6 +13,9 @@ import { argocdHealthConfig } from './argocd-health'
 import { argocdSyncStatusConfig } from './argocd-sync-status'
 import { argoEventsStatusConfig } from './argo-events-status'
 import { argoRolloutsStatusConfig } from './argo-rollouts-status'
+import { veleroBackupConfig } from './velero-backup'
+import { karpenterStatusConfig } from './karpenter-status'
+import { victoriaMetricsStatusConfig } from './victoriametrics-status'
 import { certManagerConfig } from './cert-manager'
 import { chartVersionsConfig } from './chart-versions'
 import { checkersConfig } from './checkers'
@@ -237,6 +240,7 @@ export const CARD_CONFIGS: CardConfigRegistry = {
   argocd_sync_status: argocdSyncStatusConfig,
   argo_events_status: argoEventsStatusConfig,
   argo_rollouts_status: argoRolloutsStatusConfig,
+  karpenter_status: karpenterStatusConfig,
   cert_manager: certManagerConfig,
   chart_versions: chartVersionsConfig,
   checkers: checkersConfig,
@@ -304,6 +308,8 @@ export const CARD_CONFIGS: CardConfigRegistry = {
   tuf_status: tufStatusConfig,
   metal3_status: metal3StatusConfig,
   notary_status: notaryStatusConfig,
+  velero_backup: veleroBackupConfig,
+  victoriametrics_status: victoriaMetricsStatusConfig,
   vitess_status: vitessStatusConfig,
   nightly_release_pulse: nightlyReleasePulseConfig,
   workflow_matrix: workflowMatrixConfig,

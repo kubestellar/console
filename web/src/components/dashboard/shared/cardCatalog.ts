@@ -439,6 +439,9 @@ export const CARD_CATALOG = {
     { type: 'argo_events_status', title: 'Argo Events', description: 'Argo Events event sources, sensors, triggers, and EventBus topology', visualization: 'status' },
     { type: 'argo_rollouts_status', title: 'Argo Rollouts', description: 'Argo Rollouts canary and blue-green rollout phases, analysis run verdicts, and revision history', visualization: 'status' },
     { type: 'kubeedge_status', title: 'KubeEdge', description: 'KubeEdge cloudcore/edgecore node status, device twins, and edge workload health', visualization: 'status' },
+    { type: 'velero_backup', title: 'Velero Backup', description: 'Velero backup phases, completion timestamps, failure reasons, and BackupStorageLocation health', visualization: 'status' },
+    { type: 'karpenter_status', title: 'Karpenter', description: 'Karpenter NodePool readiness, disruption budgets, and NodeClaim lifecycle phases', visualization: 'status' },
+    { type: 'victoriametrics_status', title: 'VictoriaMetrics', description: 'VictoriaMetrics VMSingle, VMCluster replica topology, and VMAlert component health', visualization: 'status' },
   ],
   'Drasi': [
     { type: 'drasi_pipeline_health', title: 'Pipeline Health', description: 'Aggregate health summary across all Drasi pipelines with uptime and component ratios', visualization: 'status' },

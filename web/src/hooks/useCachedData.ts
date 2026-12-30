@@ -208,6 +208,24 @@ export * from './useCachedArgoRolloutsStatus'
 export * from './useCachedKubeEdgeStatus'
 
 // ============================================================================
+// Velero Backup & DR — useCachedVeleroBackupStatus.ts
+// ============================================================================
+
+export * from './useCachedVeleroBackupStatus'
+
+// ============================================================================
+// Karpenter Node Autoscaling — useCachedKarpenterStatus.ts
+// ============================================================================
+
+export * from './useCachedKarpenterStatus'
+
+// ============================================================================
+// VictoriaMetrics — useCachedVictoriaMetricsStatus.ts
+// ============================================================================
+
+export * from './useCachedVictoriaMetricsStatus'
+
+// ============================================================================
 // Rook Cloud-Native Storage (Ceph) — useCachedRook.ts
 // ============================================================================
 // Named re-export (avoids `__testables` export-name collision with TiKV).

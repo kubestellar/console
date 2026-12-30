@@ -56,6 +56,9 @@ import type { JaegerStatus } from '../../types/jaeger'
 import type { ArgoEventsStatus } from '../../types/argo_events'
 import type { ArgoRolloutsStatus } from '../../types/argo_rollouts'
 import type { KubeEdgeStatus } from '../../types/kubeedge'
+import type { VeleroBackupStatus } from '../../types/velero'
+import type { KarpenterStatus } from '../../types/karpenter'
+import type { VictoriaMetricsStatus } from '../../types/victoriametrics'
 
 // ---------------------------------------------------------------------------
 // Local type stubs used only by demo data — avoid circular import with
@@ -698,4 +701,60 @@ export const getDemoKubeEdgeStatus = (): KubeEdgeStatus => ({
     { name: 'factory-sensor', namespace: 'factory', status: 'Online', cluster: 'cluster-1' },
   ],
   deviceModels: 4,
+})
+
+// ============================================================================
+// Velero backup demo data
+// ============================================================================
+
+export const getDemoVeleroBackupStatus = (): VeleroBackupStatus => ({
+  status: 'Degraded',
+  backups: [
+    { name: 'daily-20261230', namespace: 'velero', phase: 'Failed', completedAt: '2026-12-30T02:10:00Z', createdAt: '2026-12-30T02:00:00Z', errors: 3, warnings: 0, location: 'default', cluster: 'cluster-1' },
+    { name: 'daily-20261229', namespace: 'velero', phase: 'Completed', completedAt: '2026-12-29T02:15:30Z', createdAt: '2026-12-29T02:00:00Z', errors: 0, warnings: 2, location: 'default', cluster: 'cluster-1' },
+    { name: 'daily-20261228', namespace: 'velero', phase: 'Completed', completedAt: '2026-12-28T02:14:00Z', createdAt: '2026-12-28T02:00:00Z', errors: 0, warnings: 0, location: 'default', cluster: 'cluster-1' },
+  ],
+  locations: [
+    { name: 'default', namespace: 'velero', phase: 'Available', lastSynced: '2026-12-30T02:09:00Z', cluster: 'cluster-1' },
+  ],
+  completedCount: 2,
+  failedCount: 1,
+  lastCompletedAt: '2026-12-29T02:15:30Z',
+})
+
+// ============================================================================
+// Karpenter demo data
+// ============================================================================
+
+export const getDemoKarpenterStatus = (): KarpenterStatus => ({
+  status: 'Degraded',
+  nodePools: [
+    { name: 'default', status: 'True', nodeClaims: 2, disruptionBudget: '10%', cluster: 'cluster-1' },
+    { name: 'gpu', status: 'True', nodeClaims: 1, disruptionBudget: '20%', cluster: 'cluster-1' },
+  ],
+  nodeClaims: [
+    { name: 'default-abc12', nodeName: 'ip-10-0-1-42', status: 'Launched', pool: 'default', zone: 'us-east-1a', instanceType: 'm5.large', cluster: 'cluster-1' },
+    { name: 'default-def34', status: 'Pending', pool: 'default', zone: 'us-east-1b', cluster: 'cluster-1' },
+    { name: 'gpu-xyz98', nodeName: 'ip-10-0-2-17', status: 'Launched', pool: 'gpu', zone: 'us-east-1a', instanceType: 'g5.xlarge', cluster: 'cluster-2' },
+  ],
+  pendingCount: 1,
+  launchedCount: 2,
+})
+
+// ============================================================================
+// VictoriaMetrics demo data
+// ============================================================================
+
+export const getDemoVictoriaMetricsStatus = (): VictoriaMetricsStatus => ({
+  status: 'Healthy',
+  singles: [
+    { name: 'vmsingle-demo', namespace: 'monitoring', status: 'operational', replicas: 1, storage: '/storage', cluster: 'cluster-1' },
+  ],
+  clusters: [
+    { name: 'vmcluster-demo', namespace: 'monitoring', status: 'operational', replicas: 2, selects: 2, storages: 3, inserts: 2, cluster: 'cluster-1' },
+  ],
+  alerts: [
+    { name: 'vmalert-demo', namespace: 'monitoring', status: 'operational', replicas: 2, cluster: 'cluster-1' },
+  ],
+  replicas: 2,
 })

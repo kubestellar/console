@@ -5,7 +5,7 @@ import {
   FileCode, Gauge, AlertCircle, Layers, HardDrive, Globe, Users, Terminal, TrendingUp,
   Gamepad2, Puzzle, Target, Zap, Crown, Ghost, Bird, Rocket, Wand2, Stethoscope,
   MonitorCheck, Monitor, Workflow, Split, Router, BookOpen, Cloudy, Rss, Frame, Wrench, Phone,
-  Clock, Settings, BarChart3, Grid3x3, BrainCircuit
+  Clock, Settings, BarChart3, Grid3x3, BrainCircuit, ShieldCheck
 } from 'lucide-react'
 
 export const CARD_ICONS: Record<string, { icon: ComponentType<{ className?: string }>, color: string }> = {
@@ -247,6 +247,9 @@ export const CARD_ICONS: Record<string, { icon: ComponentType<{ className?: stri
   argo_events_status: { icon: Zap, color: 'text-blue-400' },
   argo_rollouts_status: { icon: Rocket, color: 'text-purple-400' },
   kubeedge_status: { icon: Cloudy, color: 'text-cyan-400' },
+  velero_backup: { icon: ShieldCheck, color: 'text-green-400' },
+  karpenter_status: { icon: Server, color: 'text-blue-400' },
+  victoriametrics_status: { icon: Database, color: 'text-purple-400' },
   kserve_status: { icon: BrainCircuit, color: 'text-purple-400' },
   fluid_status: { icon: Database, color: 'text-blue-400' },
   harbor_status: { icon: Package, color: 'text-blue-400' },

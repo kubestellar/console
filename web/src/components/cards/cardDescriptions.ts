@@ -209,6 +209,9 @@ export const CARD_DESCRIPTIONS: Record<string, string> = {
   argo_events_status: 'Argo Events event sources, sensors, triggers, and EventBus topology.',
   argo_rollouts_status: 'Argo Rollouts canary and blue-green rollout phases, analysis run verdicts, and revision history.',
   kubeedge_status: 'KubeEdge cloudcore/edgecore node status, device twins, and edge workload health.',
+  velero_backup: 'Velero backup phases, completion timestamps, failure reasons, and BackupStorageLocation health.',
+  karpenter_status: 'Karpenter NodePool readiness, disruption budgets, and NodeClaim lifecycle phases.',
+  victoriametrics_status: 'VictoriaMetrics VMSingle, VMCluster replica topology, and VMAlert component health.',
   // OpenFeature feature-flag management
   openfeature_status: 'OpenFeature feature flags: provider status (flagd, LaunchDarkly, ...), flag definitions by type (boolean/string/number/json), and evaluation metrics.',
   // OpenKruise advanced workloads

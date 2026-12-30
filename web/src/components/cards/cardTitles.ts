@@ -331,6 +331,9 @@ export const CARD_TITLES: Record<string, string> = {
   argo_events_status: 'Argo Events',
   argo_rollouts_status: 'Argo Rollouts',
   kubeedge_status: 'KubeEdge',
+  velero_backup: 'Velero Backup',
+  karpenter_status: 'Karpenter',
+  victoriametrics_status: 'VictoriaMetrics',
   // OpenFeature feature-flag management
   openfeature_status: 'OpenFeature',
   // OpenKruise advanced workloads

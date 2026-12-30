@@ -104,6 +104,11 @@ func (s *Server) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/argo-rollouts-status", s.handleArgoRolloutsStatus)
 	mux.HandleFunc("/kubeedge-status", s.handleKubeEdgeStatus)
 
+	// CNCF ecosystem card endpoints (velero/karpenter/victoriametrics)
+	mux.HandleFunc("/velero-backup-status", s.handleVeleroBackupStatus)
+	mux.HandleFunc("/karpenter-status", s.handleKarpenterStatus)
+	mux.HandleFunc("/victoriametrics-status", s.handleVictoriaMetricsStatus)
+
 	// Jaeger status — distributed tracing health and metrics (#10243)
 	mux.HandleFunc("/jaeger-status", s.handleJaegerStatus)
 

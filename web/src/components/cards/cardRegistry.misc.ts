@@ -63,6 +63,9 @@ const NotaryStatus = safeLazy(() => import('./notary_status'), 'NotaryStatus')
 const ArgoEventsStatus = safeLazy(() => import('./argo_events_status'), 'ArgoEventsStatus')
 const ArgoRolloutsStatus = safeLazy(() => import('./argo_rollouts_status'), 'ArgoRolloutsStatus')
 const KubeEdgeStatus = safeLazy(() => import('./kubeedge_status'), 'KubeEdgeStatus')
+const VeleroBackup = safeLazy(() => import('./velero_backup'), 'VeleroBackup')
+const KarpenterStatus = safeLazy(() => import('./karpenter_status'), 'KarpenterStatus')
+const VictoriaMetricsStatus = safeLazy(() => import('./victoriametrics_status'), 'VictoriaMetricsStatus')
 const MaintenanceWindows = safeLazy(() => _clusterAdminBundle, 'MaintenanceWindows')
 const MatchGame = safeLazy(() => _arcadeBundle, 'MatchGame')
 const MissileCommand = safeLazy(() => _arcadeBundle, 'MissileCommand')
@@ -109,7 +112,7 @@ const WasmcloudStatus = safeLazy(() => import('./wasmcloud_status'), 'WasmcloudS
  * etcd_status, failover_timeline, flappy_pod, flatcar_status, fluid_status, game_2048, gateway_status,
  * github_activity, iframe_embed, issue_activity_chart, karmada_status, keda_status,
  * knative_status, kserve_status, kube_bert, kube_chess, kube_doom, kube_galaga, kube_kart,
- * kube_kong, kube_man, kube_pong, kube_snake, kubectl, kubedle, kubeedge_status, kuberay_fleet, kubevela_status,
+ * kube_kong, kube_man, kube_pong, kube_snake, kubectl, kubedle, kubeedge_status, kuberay_fleet, kubevela_status, karpenter_status,
  * kubeflow_status, lima_status, maintenance_windows, match_game, metal3_status, missile_command, mobile_browser, network_utils,
  * notary_status,
  * node_conditions, node_debug, node_invaders, openfeature_status, openkruise_status,
@@ -117,7 +120,7 @@ const WasmcloudStatus = safeLazy(() => import('./wasmcloud_status'), 'WasmcloudS
  * quota_heatmap, rbac_explorer, resource_imbalance_detector, restart_correlation_matrix,
  * right_size_advisor, rss_feed, service_exports, service_imports, service_topology,
  * slo_compliance, solitaire, strimzi_status, sudoku_game, trino_gateway, user_management,
- * volcano_status, wasmcloud_status
+ * volcano_status, wasmcloud_status, velero_backup, victoriametrics_status
  */
 export interface CardRegistryDomain {
   components: Record<string, CardComponent>
@@ -186,6 +189,9 @@ const components: Record<string, CardComponent> = {
   argo_events_status: ArgoEventsStatus,
   argo_rollouts_status: ArgoRolloutsStatus,
   kubeedge_status: KubeEdgeStatus,
+  velero_backup: VeleroBackup,
+  karpenter_status: KarpenterStatus,
+  victoriametrics_status: VictoriaMetricsStatus,
   maintenance_windows: MaintenanceWindows,
   match_game: MatchGame,
   missile_command: MissileCommand,
@@ -247,6 +253,9 @@ export const miscCardRegistry: CardRegistryDomain = {
     'argo_events_status',
     'argo_rollouts_status',
     'kubeedge_status',
+    'velero_backup',
+    'karpenter_status',
+    'victoriametrics_status',
     'change_timeline',
     'chaos_mesh_status',
     'cluster_changelog',
@@ -325,6 +334,9 @@ export const miscCardRegistry: CardRegistryDomain = {
     argo_events_status: () => import('./argo_events_status'),
     argo_rollouts_status: () => import('./argo_rollouts_status'),
     kubeedge_status: () => import('./kubeedge_status'),
+    velero_backup: () => import('./velero_backup'),
+    karpenter_status: () => import('./karpenter_status'),
+    victoriametrics_status: () => import('./victoriametrics_status'),
     maintenance_windows: () => import('./cluster-admin-bundle'),
     match_game: () => import('./arcade-bundle'),
     missile_command: () => import('./arcade-bundle'),
@@ -409,6 +421,7 @@ export const miscCardRegistry: CardRegistryDomain = {
     kuberay_fleet: 6,
     kubevela_status: 6,
     lima_status: 6, kubeflow_status: 6, metal3_status: 6, notary_status: 6, argo_events_status: 6, argo_rollouts_status: 6, kubeedge_status: 6,
+    velero_backup: 6, karpenter_status: 6, victoriametrics_status: 6,
     maintenance_windows: 6,
     match_game: 6,
     missile_command: 6,
