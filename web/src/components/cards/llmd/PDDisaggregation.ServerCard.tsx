@@ -57,7 +57,7 @@ export function ServerCard({ server, isHighlighted }: ServerCardProps) {
 
         <div>
           <span className="text-muted-foreground">{t('llmd.throughput')}</span>
-          <div className="text-foreground font-mono mt-0.5">{server.throughput} {t('llmd.rps').toLowerCase()}</div>
+          <div className="text-foreground font-mono mt-0.5">{server.throughput} {t('llmd.tokensPerSecond').toLowerCase()}</div>
         </div>
 
         <div>
