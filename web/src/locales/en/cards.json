@@ -422,7 +422,10 @@
     "recent_failures": "Recent Failures",
     "thanos_status": "Thanos",
     "jaeger_status": "Jaeger Tracing",
-    "harbor_status": "Harbor Registry"
+    "harbor_status": "Harbor Registry",
+    "velero_backup": "Velero Backup",
+    "karpenter_status": "Karpenter",
+    "victoriametrics_status": "VictoriaMetrics"
   },
   "descriptions": {
     "cluster_health": "Overall health status of all connected Kubernetes clusters.",
@@ -5176,5 +5179,60 @@
     "moreDevices": "+{{count}} more",
     "openDocs": "KubeEdge Docs",
     "fetchError": "Failed to fetch KubeEdge status"
+  },
+  "veleroBackup": {
+    "demo": "Demo",
+    "status_Healthy": "Healthy",
+    "status_Degraded": "Degraded",
+    "status_Unhealthy": "Unhealthy",
+    "status_NotInstalled": "Velero Not Detected",
+    "notDetected": "Velero Not Detected",
+    "notDetectedHint": "No Velero Backup or BackupStorageLocation CRDs found on connected clusters. Install Velero to monitor backup health.",
+    "completed": "Completed",
+    "failed": "Failed",
+    "locations": "Storage Locations",
+    "recentBackups": "Recent Backups",
+    "noBackups": "No backups found",
+    "noLocations": "No backup storage locations found",
+    "errorsCount": "{{count}} errors",
+    "openDocs": "Open Velero documentation",
+    "fetchError": "Failed to fetch Velero backup status"
+  },
+  "karpenter": {
+    "demo": "Demo",
+    "status_Healthy": "Healthy",
+    "status_Degraded": "Degraded",
+    "status_Unhealthy": "Unhealthy",
+    "status_NotInstalled": "Karpenter Not Detected",
+    "notDetected": "Karpenter Not Detected",
+    "notDetectedHint": "No Karpenter NodePool or NodeClaim CRDs found on connected clusters. Install Karpenter to monitor node autoscaling.",
+    "nodePools": "Node Pools",
+    "nodeClaims": "Node Claims",
+    "launched": "Launched",
+    "pending": "Pending",
+    "claimsCount": "{{count}} claims",
+    "noPools": "No node pools found",
+    "noClaims": "No node claims found",
+    "openDocs": "Open Karpenter documentation",
+    "fetchError": "Failed to fetch Karpenter status"
+  },
+  "victoriaMetrics": {
+    "demo": "Demo",
+    "status_Healthy": "Healthy",
+    "status_Degraded": "Degraded",
+    "status_Unhealthy": "Unhealthy",
+    "status_NotInstalled": "VictoriaMetrics Not Detected",
+    "notDetected": "VictoriaMetrics Not Detected",
+    "notDetectedHint": "No VictoriaMetrics operator CRDs (VMSingle, VMCluster, VMAlert) found on connected clusters. Install the VictoriaMetrics operator to monitor it.",
+    "singles": "Single Nodes",
+    "clusters": "Clusters",
+    "alerts": "Alert Components",
+    "storage": "Storage",
+    "noStorage": "No VictoriaMetrics storage components found",
+    "noAlerts": "No VMAlert components found",
+    "replicaSplit": "select {{selects}} / storage {{storages}} / insert {{inserts}}",
+    "replicasCount": "{{count}} replicas",
+    "openDocs": "Open VictoriaMetrics documentation",
+    "fetchError": "Failed to fetch VictoriaMetrics status"
   }
 }

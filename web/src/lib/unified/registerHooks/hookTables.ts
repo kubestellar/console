@@ -76,6 +76,9 @@ import { useCachedNotaryStatus } from '../../../hooks/useCachedNotaryStatus'
 import { useCachedArgoEventsStatus } from '../../../hooks/useCachedArgoEventsStatus'
 import { useCachedArgoRolloutsStatus } from '../../../hooks/useCachedArgoRolloutsStatus'
 import { useCachedKubeEdgeStatus } from '../../../hooks/useCachedKubeEdgeStatus'
+import { useCachedVeleroBackupStatus } from '../../../hooks/useCachedVeleroBackupStatus'
+import { useCachedKarpenterStatus } from '../../../hooks/useCachedKarpenterStatus'
+import { useCachedVictoriaMetricsStatus } from '../../../hooks/useCachedVictoriaMetricsStatus'
 
 export const RESOURCE_HOOKS: Array<ResourceHookConfig & { name: string }> = [
   { name: 'useCachedPodIssues', useHook: useCachedPodIssues, dataField: 'data', arity: 'cluster+namespace', wrapRefetch: true },
@@ -150,4 +153,7 @@ export const CACHED_STATUS_HOOKS: Array<CachedStatusHookConfig & { name: string 
   { name: 'useCachedArgoEventsStatus', useCachedHook: useCachedArgoEventsStatus, dataField: 'eventSources', loadingField: 'isLoading', errorMode: 'isFailed', errorMsg: 'Failed to fetch Argo Events status', wrapRefetch: true },
   { name: 'useCachedArgoRolloutsStatus', useCachedHook: useCachedArgoRolloutsStatus, dataField: 'rollouts', loadingField: 'isLoading', errorMode: 'isFailed', errorMsg: 'Failed to fetch Argo Rollouts status', wrapRefetch: true },
   { name: 'useCachedKubeEdgeStatus', useCachedHook: useCachedKubeEdgeStatus, dataField: 'nodes', loadingField: 'isLoading', errorMode: 'isFailed', errorMsg: 'Failed to fetch KubeEdge status', wrapRefetch: true },
+  { name: 'useCachedVeleroBackupStatus', useCachedHook: useCachedVeleroBackupStatus, dataField: 'backups', loadingField: 'isLoading', errorMode: 'isFailed', errorMsg: 'Failed to fetch Velero backup status', wrapRefetch: true },
+  { name: 'useCachedKarpenterStatus', useCachedHook: useCachedKarpenterStatus, dataField: 'nodeClaims', loadingField: 'isLoading', errorMode: 'isFailed', errorMsg: 'Failed to fetch Karpenter status', wrapRefetch: true },
+  { name: 'useCachedVictoriaMetricsStatus', useCachedHook: useCachedVictoriaMetricsStatus, dataField: 'clusters', loadingField: 'isLoading', errorMode: 'isFailed', errorMsg: 'Failed to fetch VictoriaMetrics status', wrapRefetch: true },
 ]
