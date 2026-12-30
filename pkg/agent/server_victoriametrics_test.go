@@ -102,6 +102,7 @@ func TestServer_HandleVictoriaMetricsStatus(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/victoriametrics-status", nil)
+	req.Header.Set("Authorization", "Bearer test-token")
 	server.handleVictoriaMetricsStatus(rec, req)
 
 	if rec.Code != http.StatusOK {
@@ -152,6 +153,7 @@ func TestServer_HandleVictoriaMetricsStatusNotInstalled(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/victoriametrics-status", nil)
+	req.Header.Set("Authorization", "Bearer test-token")
 	server.handleVictoriaMetricsStatus(rec, req)
 
 	if rec.Code != http.StatusOK {

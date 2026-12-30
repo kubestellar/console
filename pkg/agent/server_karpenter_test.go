@@ -104,6 +104,7 @@ func TestServer_HandleKarpenterStatus(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/karpenter-status", nil)
+	req.Header.Set("Authorization", "Bearer test-token")
 	server.handleKarpenterStatus(rec, req)
 
 	if rec.Code != http.StatusOK {
@@ -160,6 +161,7 @@ func TestServer_HandleKarpenterStatusNotInstalled(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/karpenter-status", nil)
+	req.Header.Set("Authorization", "Bearer test-token")
 	server.handleKarpenterStatus(rec, req)
 
 	if rec.Code != http.StatusOK {

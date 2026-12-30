@@ -102,6 +102,7 @@ func TestServer_HandleVeleroBackupStatus(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/velero-backup-status", nil)
+	req.Header.Set("Authorization", "Bearer test-token")
 	server.handleVeleroBackupStatus(rec, req)
 
 	if rec.Code != http.StatusOK {
@@ -153,6 +154,7 @@ func TestServer_HandleVeleroBackupStatusNotInstalled(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/velero-backup-status", nil)
+	req.Header.Set("Authorization", "Bearer test-token")
 	server.handleVeleroBackupStatus(rec, req)
 
 	if rec.Code != http.StatusOK {
