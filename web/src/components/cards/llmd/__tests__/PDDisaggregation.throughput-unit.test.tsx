@@ -55,7 +55,10 @@ vi.mock('../../CardDataContext', () => ({
   // in play; with a falsy value the "select a stack" empty state mounts and
   // the grid under test never exists.
   useCardDemoState: () => ({ shouldUseDemoData: true, showDemoBadge: true }),
-  useReportCardDataState: () => ({ data: [], isLoading: false, error: false }),
+  // The real hook returns void (it only reports state upward via context);
+  // the no-op mock is the correct shape. The historical `{ data: ... }`
+  // entry copied from the sibling suites was dead code silently overwritten
+  // by this one.
   useReportCardDataState: () => {},
 }))
 
