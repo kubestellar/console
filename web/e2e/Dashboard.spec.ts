@@ -649,6 +649,26 @@ test.describe('Dashboard Live Data Loading', () => {
 test.describe('Dashboard Live Card Data Validation', () => {
   test.beforeEach(async ({ page }) => {
     await setupLiveDashboardMode(page)
+
+    // #26694 — no_local_agent:true (setupLiveDashboardMode's /health mock)
+    // routes per-cluster health through the backend, where the mockApiFallback
+    // catch-all answers 200 {} for /api/mcp/clusters/<name>/health. That
+    // empty object parses as a reachable health response with no
+    // errorMessage, firing the cluster-mode distribution walk
+    // (detectClusterDistribution), whose /api/mcp/namespaces?cluster=...
+    // request also answers 200 {} via the catch-all — and
+    // normalizeNamespaceListResponse reads that as [], overwriting the mocked
+    // payload's namespaces with an empty array (the #25970 merge shape).
+    // Serve 404 for both routes so the catch branches keep the cached mock
+    // values, the same pattern the Dashboard Data Accuracy describe carries
+    // for exactly this class (#10433, #24457): a 404 is never parsed as
+    // health and never parsed as a namespace list.
+    await page.route(/\/api\/mcp\/clusters\/[^/?]+\/health/, (route) =>
+      route.fulfill({ status: 404, contentType: 'application/json', body: '{}' })
+    )
+    await page.route(/\/api\/mcp\/namespaces\?cluster=/, (route) =>
+      route.fulfill({ status: 404, contentType: 'application/json', body: '{}' })
+    )
   })
 
   test('renders pod count from mocked API data', async ({ page }) => {
