@@ -496,6 +496,15 @@ describe('createMissionMessageHandler', () => {
       const updated = applySetMissions(state, [mission])
       expect(updated.find(m => m.id === 'm1')?.status).toBe('failed')
       expect(emitMissionError).toHaveBeenCalled()
+      // A stable error_code, not free text (issue #26722): the weekly
+      // collector ranks ksc_mission_error by error_code, and this arm
+      // once passed the human-readable sentence where a code belongs,
+      // polluting the ranked row with a one-off value.
+      expect(emitMissionError).toHaveBeenCalledWith(
+        'deploy',
+        'false_positive_completion',
+        'Agent claimed completion without executing tools',
+      )
     })
 
     it('cleans up tracking state on result', () => {

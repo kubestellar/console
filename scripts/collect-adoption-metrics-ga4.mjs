@@ -369,6 +369,14 @@ export function applyGa4Snapshot(docText, snapshot) {
   write('Total missions completed', snapshot.missions?.completed, 3, (v) => Number(v).toLocaleString('en-US'))
   write('Completion rate (%)', snapshot.missions?.completionRatePct, 3, (v) => `${v}%`)
   write('Most popular missions (top 5)', snapshot.missions?.topMissions, 3, renderRankedList)
+  // The diagnosis rows write before the bare 'Mission errors' total:
+  // replaceTableRowValue's label match is a row-prefix match
+  // (`| Mission errors `), so the plain total's write would also
+  // consume the longer row's placeholder first and the ranked write
+  // would then find no `_TBD_` left (issue #26722, caught red by this
+  // suite's fixture).
+  write('Mission errors by error code (top 5)', snapshot.missions?.errorsByCode, 3, renderRankedList)
+  write('Mission starts by provider (top 5)', snapshot.missions?.startsByProvider, 3, renderRankedList)
   write('Mission errors', snapshot.missions?.errors, 3, (v) => Number(v).toLocaleString('en-US'))
 
   // GitOps Guided Missions (issue #26059): same four-column shape.
@@ -673,6 +681,29 @@ export async function collectGa4Snapshot(runReport, logger = console, sleepMs) {
       sleepMs,
     ),
     errors: await collectSum(runReport, eventCountBody('ksc_mission_error'), logger, 'Mission errors', sleepMs),
+    // The diagnosis arms (issue #26722): the drop-off behind "0 of 4
+    // completed" is undiagnosed while the error total carries no code
+    // breakdown, and whether the hosted starts ran against a provider
+    // that can complete there is unrecorded. Both are the
+    // byFailureFamily/byControllerKind shape (ranked customEvent
+    // parameter). If GA4 rejects the dimension as unregistered (the
+    // card_count/title class in the doc's registration caveat), the
+    // row keeps its `_TBD_` placeholder and the run logs the warning;
+    // the run does not fail.
+    errorsByCode: await collectRanked(
+      runReport,
+      eventParamBody('ksc_mission_error', 'error_code'),
+      logger,
+      'Mission errors by error code',
+      sleepMs,
+    ),
+    startsByProvider: await collectRanked(
+      runReport,
+      eventParamBody('ksc_mission_started', 'agent_provider'),
+      logger,
+      'Mission starts by provider',
+      sleepMs,
+    ),
   }
 
   // GitOps guided missions (issue #26059, Phase 4 adoption reporting).

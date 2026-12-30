@@ -363,6 +363,8 @@ const metricsDoc = [
   '| Completion rate (%) | Last 30 days | _TBD_ | derived |',
   '| Most popular missions (top 5) | Last 30 days | _TBD_ | `ksc_mission_started` |',
   '| Mission errors | Last 30 days | _TBD_ | `ksc_mission_error` |',
+  '| Mission errors by error code (top 5) | Last 30 days | _TBD_ | `ksc_mission_error` by `error_code` |',
+  '| Mission starts by provider (top 5) | Last 30 days | _TBD_ | `ksc_mission_started` by `agent_provider` |',
   '',
   '| Metric | Period | Value | GA4 event |',
   '|--------|--------|-------|-----------|',
@@ -438,6 +440,9 @@ const fullSnapshot = {
     completionRatePct: 55,
     topMissions: [{ key: 'install-cncf', count: 120 }],
     errors: 17,
+    // The #26722 diagnosis arms: ranked the same way topMissions is.
+    errorsByCode: [{ key: 'kagenti_provider_unavailable', count: 9 }, { key: 'false_positive_completion', count: 8 }],
+    startsByProvider: [{ key: 'claude-code', count: 3 }, { key: 'kagenti', count: 1 }],
   },
   kb: {
     viewed: 300,
@@ -483,6 +488,8 @@ test('applyGa4Snapshot writes every GA4-defined field', () => {
     'Total missions completed',
     'Completion rate (%)',
     'Most popular missions (top 5)',
+    'Mission errors by error code (top 5)',
+    'Mission starts by provider (top 5)',
     'Mission errors',
     'GitOps missions launched',
     'By failure family',
@@ -506,6 +513,8 @@ test('applyGa4Snapshot writes every GA4-defined field', () => {
   assert.ok(text.includes('| Adopter nudge actioned (add org) | Last 30 days | 6 |'))
   assert.ok(text.includes('| Nudge conversion rate (%) | Last 30 days | 7.5% |'))
   assert.ok(text.includes('| Most popular missions (top 5) | Last 30 days | install-cncf (120) |'))
+  assert.ok(text.includes('| Mission errors by error code (top 5) | Last 30 days | kagenti_provider_unavailable (9), false_positive_completion (8) |'))
+  assert.ok(text.includes('| Mission starts by provider (top 5) | Last 30 days | claude-code (3), kagenti (1) |'))
   assert.ok(text.includes('| GitOps missions launched | Last 30 days | 42 |'))
   assert.ok(text.includes('| By failure family | Last 30 days | blocked-reconciliation (25), dependency-failure (17) |'))
 })
@@ -885,12 +894,17 @@ test('collectGa4Snapshot queries the GitOps mission rows from ksc_gitops_mission
   assert.equal(snapshot.gitops.launched, 42)
   assert.ok('byFailureFamily' in snapshot.gitops, 'byFailureFamily is collected')
   assert.ok('byControllerKind' in snapshot.gitops, 'byControllerKind is collected')
+  // The #26722 diagnosis arms collect with the same ranked shape.
+  assert.ok('errorsByCode' in snapshot.missions, 'errorsByCode is collected')
+  assert.ok('startsByProvider' in snapshot.missions, 'startsByProvider is collected')
   const paramBodies = bodies.filter((body) =>
     (body.dimensions ?? []).some((d) => d.name?.startsWith('customEvent:')),
   )
   const params = paramBodies.flatMap((body) => body.dimensions.map((d) => d.name))
   assert.ok(params.includes('customEvent:failure_family'), 'the failure-family row breaks out by failure_family')
   assert.ok(params.includes('customEvent:controller_kind'), 'the controller-kind row breaks out by controller_kind')
+  assert.ok(params.includes('customEvent:error_code'), 'the error-code diagnosis row breaks out ksc_mission_error by error_code')
+  assert.ok(params.includes('customEvent:agent_provider'), 'the provider diagnosis row breaks out ksc_mission_started by agent_provider')
 })
 
 test('collectGa4Snapshot collects the adopter-nudge rows without the hostname filter and derives the rate', async () => {

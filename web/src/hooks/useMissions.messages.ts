@@ -384,10 +384,14 @@ export function createMissionMessageHandler(
             detail: { missionId, missionType: mission.type },
           }))
         } else if (!resultIsInteractive && mission.status === 'running' && (resultIsError || falsePositiveCompletion)) {
+          // A stable error_code (not free text) so the weekly collector's
+          // error-code ranking stays a closed enum; the human-readable
+          // sentence rides error_detail (issue #26722).
           const errorMessage = falsePositiveCompletion
             ? 'Agent claimed completion without executing tools'
             : (chatPayload.content || 'Mission failed')
-          emitMissionError(mission.type, errorMessage)
+          const errorCode = falsePositiveCompletion ? 'false_positive_completion' : 'chat_error'
+          emitMissionError(mission.type, errorCode, errorMessage)
         }
 
         const missionMessages = getMissionMessages(mission.messages)
