@@ -1,0 +1,1 @@
+- Handled persistence and async dispatch failures cleanly in `useInsightActions` with typed `InsightActionResult` returns, `error` / `clearError` state, safe storage access, and side effects moved outside React state updaters.
