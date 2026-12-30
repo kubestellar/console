@@ -134,3 +134,36 @@ func TestApplyMigration_DuplicateVersionInsertError(t *testing.T) {
 		t.Fatal("expected PRIMARY KEY error on duplicate version insert, got nil")
 	}
 }
+
+// TestRun_ApplyMigrationFailureDrivesFailureCounter drives the loop's
+// applyMigration-failure arm inside Run (runner.go): the seed migration's
+// SQL succeeds, but the tracking-row INSERT fails because the pre-existing
+// schema_migrations table lacks the applied_at column — the shape a
+// hand-edited or partially-migrated tracking table has. This is the arm
+// RecordStoreMigrationFailure lives in, so it is also the coverage the
+// go-package coverage ratchet needs: no other test in the package reaches
+// it (TestApplyMigration_* calls applyMigration directly, below Run).
+func TestRun_ApplyMigrationFailureDrivesFailureCounter(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+
+	// Pre-create the tracking table without the applied_at column. The
+	// runner's CREATE TABLE IF NOT EXISTS is then a no-op, its SELECT
+	// version still works, and the seed migration is seen as unapplied.
+	if _, err := db.ExecContext(ctx,
+		`CREATE TABLE schema_migrations (version TEXT PRIMARY KEY)`); err != nil {
+		t.Fatalf("pre-create tracking table: %v", err)
+	}
+
+	err = Run(ctx, db)
+	if err == nil {
+		t.Fatal("expected Run to fail when the tracking-row insert fails, got nil")
+	}
+	if !strings.Contains(err.Error(), "migration 158_create_schema_migrations_seed.sql failed") {
+		t.Fatalf("expected the failure to name the seed migration, got %v", err)
+	}
+}

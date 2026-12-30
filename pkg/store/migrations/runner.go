@@ -25,6 +25,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	consolemetrics "github.com/kubestellar/console/pkg/api/metrics"
 )
 
 //go:embed *.sql
@@ -69,11 +71,13 @@ func Run(ctx context.Context, db *sql.DB) error {
 		}
 
 		if err := applyMigration(ctx, db, version, string(content)); err != nil {
+			consolemetrics.RecordStoreMigrationFailure()
 			return fmt.Errorf("migration %s failed: %w", name, err)
 		}
 		newCount++
 	}
 
+	consolemetrics.RecordStoreMigrationApplied(newCount)
 	if newCount > 0 {
 		slog.Info("[migrations] applied new migrations", "count", newCount)
 	}

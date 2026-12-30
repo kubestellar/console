@@ -46,7 +46,7 @@ func (c *fkConnector) Connect(_ context.Context) (driver.Conn, error) {
 		return nil, fmt.Errorf("exec FK pragma: %w", err)
 	}
 	stmt.Close()
-	return conn, nil
+	return &instrumentedConn{Conn: conn}, nil
 }
 
 func (c *fkConnector) Driver() driver.Driver { return c.driver }

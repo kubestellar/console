@@ -297,6 +297,9 @@ func NewServer(cfg Config) (*Server, error) {
 		slog.Info("[Server] ConsoleConfiguration controller skipped — no Kubernetes client available")
 	}
 	server.startKBGapsSweeper(db)
+	// Publish the store's SQLite pool gauges every 15s on the same
+	// lifecycle the sweeper uses (issue #26729).
+	db.StartPoolReflector(server.lifecycle.done, &server.lifecycle.wg)
 
 	slog.Info("Server initialization complete")
 
@@ -333,11 +336,10 @@ func (s *Server) startKBGapsSweeper(gapStore kbGapSweeper) {
 			deleted, err := gapStore.SweepOldKBGaps(context.Background())
 			if err != nil {
 				slog.Warn("[Server] failed to sweep KB query gaps", "error", err)
-				return
 			}
-			if deleted > 0 {
-				slog.Info("[Server] swept old KB query gaps", "deleted", deleted)
-			}
+			// Record the cycle either way so liveness distinguishes a
+			// failing sweep from one that stopped running (#26729).
+			metrics.RecordStoreKBGapSweep(deleted, err != nil)
 		}
 
 		runSweep()
