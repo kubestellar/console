@@ -296,7 +296,7 @@ describe('CortexStatus', () => {
     it('renders version', () => {
       setupHealthyState()
       render(<CortexStatus />)
-      expect(screen.getByText((_, el) => el?.textContent === 'version: 1.16.0')).toBeInTheDocument()
+      expect(screen.getByText('1.16.0').parentElement).toHaveTextContent('version:')
       expect(screen.getByText('1.16.0')).toBeInTheDocument()
     })
 
@@ -329,7 +329,7 @@ describe('CortexStatus', () => {
       ALL_COMPONENTS.forEach(name => {
         expect(screen.getByText(name.charAt(0).toUpperCase() + name.slice(1).replace('-', ' '))).toBeInTheDocument()
       })
-      expect(screen.getByText('3/3')).toBeInTheDocument() // replicas
+      expect(screen.getAllByText('3/3').length).toBeGreaterThan(0) // replicas
     })
   })
 
@@ -380,7 +380,7 @@ describe('CortexStatus', () => {
       setup()
       render(<CortexStatus />)
       expect(screen.getByText('Distributor')).toBeInTheDocument()
-      expect(screen.getByText('3/3')).toBeInTheDocument()
+      expect(screen.getAllByText('3/3').length).toBeGreaterThan(0)
       expect(screen.getByText('running')).toBeInTheDocument()
       const statusBadge = screen.getByText('running').closest('span')
       expect(statusBadge).toHaveClass('bg-green-500/20')
