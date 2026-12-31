@@ -59,6 +59,10 @@
 #      and give the manual command; the moment a workflow references
 #      the script, that paragraph must flip (the gap note in the
 #      runbook then describes landed wiring instead of a spec).
+#  16b. INVERSION (runbook count): the runbook states the
+#      watched-workflow count as bare integers in two places; both
+#      must equal the WATCHED_SCHED table's own line count, so the
+#      prose cannot fall behind the table (the #25983/#26816 class).
 #  17. INVERSION (failure-alert coverage): every watch-table workflow
 #      must have a detector for its own SCHEDULED FAILURE - an entry in
 #      workflow-failure-issue.yml's workflow_run catch-all (or
@@ -681,6 +685,32 @@ else
   else
     fail "wired state runbook claim" "a workflow now references the script (${WIRED}); flip the runbook's not-landed paragraph in the same PR"
   fi
+fi
+
+# --- 16b. INVERSION: the runbook's stated count matches the watch table ------------------
+
+# The runbook states the watched-workflow count as a bare integer in
+# two places (its "Applies to" line and the gh-query paragraph). The
+# integer is hand-maintained, so it drifts the moment a scheduled
+# workflow lands with its watch-table line but no runbook edit - the
+# #25983 shape (fixed then by #25984) and again by #26816: the count
+# read 48 for nine days while the table held 49. This arm derives the
+# count from the WATCHED_SCHED table itself and asserts every stated
+# integer in the runbook matches it, so the prose cannot fall behind
+# the table again.
+TABLE_COUNT="$(sed -n '/^[[:space:]]*WATCHED_SCHED=/,/^EOF$/p' "$CHECK" \
+  | grep -cE '^[a-z0-9][a-z0-9-]*\.yml:' || true)"
+RUNBOOK_TODAY="$(grep -oE '[0-9]+ today' "$RUNBOOK" 2>/dev/null | head -1 | grep -oE '^[0-9]+' || true)"
+if [ -n "$RUNBOOK_TODAY" ] && [ "$RUNBOOK_TODAY" = "$TABLE_COUNT" ]; then
+  pass "runbook 'Applies to' count ($RUNBOOK_TODAY) matches the watch table"
+else
+  fail "runbook 'Applies to' count" "docs/runbooks/scheduled-workflow-liveness.md states the watched-workflow count as ${RUNBOOK_TODAY:-none} while the WATCHED_SCHED table holds $TABLE_COUNT - update the runbook's integers in the same PR that adds a scheduled workflow's watch-table line (the #26816 drift class)"
+fi
+RUNBOOK_QUERIED="$(grep -oE 'each of the [0-9]+ watched workflows' "$RUNBOOK" 2>/dev/null | head -1 | grep -oE '[0-9]+' || true)"
+if [ -n "$RUNBOOK_QUERIED" ] && [ "$RUNBOOK_QUERIED" = "$TABLE_COUNT" ]; then
+  pass "runbook query-paragraph count ($RUNBOOK_QUERIED) matches the watch table"
+else
+  fail "runbook query-paragraph count" "docs/runbooks/scheduled-workflow-liveness.md says the check queries 'each of the ${RUNBOOK_QUERIED:-no} watched workflows' while the WATCHED_SCHED table holds $TABLE_COUNT - both stated integers must move with the table"
 fi
 
 # --- 17. INVERSION: every watched workflow has a failure-alert detector ----------------

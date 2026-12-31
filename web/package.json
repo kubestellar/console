@@ -145,7 +145,7 @@
     "storybook": "^11.0.7",
     "tailwindcss": "^4.3.3",
     "typescript": "npm:@typescript/typescript6@~6.0.2",
-    "typescript-eslint": "^8.76.0",
+    "typescript-eslint": "^8.77.0",
     "vite": "^8.4.6",
     "vite-plugin-compression2": "^2.5.4",
     "vite-plugin-istanbul": "^9.0.1",
@@ -160,7 +160,7 @@
   },
   "overrides": {
     "sucrase": {
-      "glob": "^14.0.6"
+      "glob": "^15.0.14"
     },
     "@react-three/drei": {
       "three-mesh-bvh": "^0.8.0"
@@ -180,6 +180,7 @@
     "react-router": "^8.5.3",
     "brace-expansion": "^5.0.12",
     "@netlify/dev-utils": "3.1.1",
-    "glob": "^14.0.6"
+    "glob": "^15.0.14",
+    "semver": "^7.8.6"
   }
 }

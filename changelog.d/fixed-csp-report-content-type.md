@@ -1,0 +1,1 @@
+- Fixed CSP violation-report collectors (`web/netlify/functions/csp-report.mts` and `pkg/api/handlers/ops/csp_report.go`) to accept the W3C Reporting API `application/reports+json` content type instead of `application/reports`, which previously caused `Report-To` payloads to be silently dropped (#26810).

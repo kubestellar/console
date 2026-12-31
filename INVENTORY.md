@@ -193,6 +193,15 @@ The Auto-QA workflow uses this file to verify component consistency.
 | PerformanceTimeline | web/src/components/cards/llmd/PerformanceTimeline.tsx | `performance_timeline` |
 | ResourceUtilization | web/src/components/cards/llmd/ResourceUtilization.tsx | `resource_utilization` |
 
+## Drasi Cards
+
+| Component | File | Type |
+|-----------|------|------|
+| DrasiPipelineHealth | web/src/components/cards/DrasiPipelineHealth.tsx | `drasi_pipeline_health` |
+| DrasiPipelines | web/src/components/cards/DrasiPipelines.tsx | `drasi_pipelines` |
+| DrasiReactiveGraph | web/src/components/cards/drasi/DrasiReactiveGraph.tsx | `drasi_reactive_graph` |
+| DrasiTopology | web/src/components/cards/DrasiTopology.tsx | `drasi_topology` |
+
 ## Multi-Cluster Insights Cards
 
 | Component | File | Type |

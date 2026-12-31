@@ -7,7 +7,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kubestellar/console/pkg/k8s"
+	"github.com/kubestellar/console/pkg/stellar/providers"
 	"github.com/kubestellar/console/pkg/store"
+
+	appsv1 "k8s.io/api/apps/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes/fake"
 )
 
 // --- Additional mock implementations ---
@@ -482,5 +488,160 @@ func TestSensitiveURLPatternMatches(t *testing.T) {
 		if got != tt.matches {
 			t.Fatalf("pattern match %q = %v, want %v", tt.input, got, tt.matches)
 		}
+	}
+}
+
+// --- Mock provider for LLM enrichment tests ---
+
+type mockLLMProvider struct {
+	name         string
+	generateFunc func(ctx context.Context, req providers.GenerateRequest) (*providers.GenerateResponse, error)
+}
+
+func (m *mockLLMProvider) Generate(ctx context.Context, req providers.GenerateRequest) (*providers.GenerateResponse, error) {
+	if m.generateFunc != nil {
+		return m.generateFunc(ctx, req)
+	}
+	return &providers.GenerateResponse{Content: "mock digest", Model: "mock", Provider: m.name}, nil
+}
+
+func (m *mockLLMProvider) Name() string { return m.name }
+func (m *mockLLMProvider) Health(ctx context.Context) providers.HealthResult {
+	return providers.HealthResult{Available: true}
+}
+func (m *mockLLMProvider) SupportsStreaming() bool { return false }
+
+// --- executeAction success path test ---
+
+// TestExecuteActionSuccess covers the executeAction branch where Dispatch
+// returns a successful outcome (no error). Previously this path was untested
+// because existing tests used unknown action types that always error.
+func TestExecuteActionSuccess(t *testing.T) {
+	// Create a fake k8s client with a deployment to scale
+	fakeClient := fake.NewSimpleClientset(&appsv1.Deployment{
+		ObjectMeta: metav1.ObjectMeta{Name: "web", Namespace: "default"},
+		Spec: appsv1.DeploymentSpec{
+			Replicas: int32Ptr(1),
+			Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": "web"}},
+		},
+	})
+	mc := &k8s.MultiClusterClient{}
+	mc.SetClient("test-cluster", fakeClient)
+
+	st := &dispatchTestStore{}
+	s := New(st, mc)
+
+	action := store.StellarAction{
+		ID:         "action-success",
+		ActionType: "ScaleDeployment",
+		Parameters: `{"name":"web","replicas":3}`,
+		Cluster:    "test-cluster",
+		Namespace:  "default",
+		UserID:     "user-1",
+	}
+
+	s.executeAction(context.Background(), action)
+
+	// Should mark as completed with the outcome
+	found := false
+	for i, status := range st.actionStatuses {
+		if status == "completed" {
+			found = true
+			if !strings.Contains(st.actionOutcomes[i], "Scaled") {
+				t.Errorf("expected outcome to contain 'Scaled', got %q", st.actionOutcomes[i])
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("expected 'completed' status, got %v", st.actionStatuses)
+	}
+	// Should create notification and memory entry
+	if len(st.notifications) != 1 {
+		t.Fatalf("notifications = %d, want 1", len(st.notifications))
+	}
+	if len(st.memoryEntries) != 1 {
+		t.Fatalf("memoryEntries = %d, want 1", len(st.memoryEntries))
+	}
+}
+
+// --- pushScheduledDigest LLM enrichment tests ---
+
+// TestPushScheduledDigestWithLLMEnrichment covers the branch where the
+// registry resolves a provider and the LLM Generate call succeeds.
+func TestPushScheduledDigestWithLLMEnrichment(t *testing.T) {
+	st := &schedulerTestStore{}
+	broadcaster := &schedulerTestBroadcaster{}
+	s := New(st, nil)
+
+	// Register a mock provider that returns a successful response
+	mockProvider := &mockLLMProvider{
+		name: "mock-llm",
+		generateFunc: func(ctx context.Context, req providers.GenerateRequest) (*providers.GenerateResponse, error) {
+			return &providers.GenerateResponse{
+				Content:  "LLM enriched digest content",
+				Model:    "mock-model",
+				Provider: "mock-llm",
+			}, nil
+		},
+	}
+	s.registry = providers.NewRegistry()
+	s.registry.Register(mockProvider, []string{"mock-model"}, true)
+	s.SetBroadcaster(broadcaster)
+
+	s.pushScheduledDigest(context.Background())
+
+	if len(st.memoryEntries) != 1 {
+		t.Fatalf("memoryEntries = %d, want 1", len(st.memoryEntries))
+	}
+	entry := st.memoryEntries[0]
+	if !strings.Contains(entry.Summary, "LLM enriched digest content") {
+		t.Errorf("summary = %q, want LLM enriched content", entry.Summary)
+	}
+
+	// Should broadcast the digest
+	if len(broadcaster.events) != 1 {
+		t.Fatalf("Broadcast called %d times, want 1", len(broadcaster.events))
+	}
+	payload, ok := broadcaster.events[0].Data.(map[string]string)
+	if !ok {
+		t.Fatalf("broadcast payload type = %T, want map[string]string", broadcaster.events[0].Data)
+	}
+	if !strings.Contains(payload["content"], "LLM enriched digest content") {
+		t.Errorf("broadcast content = %q, want LLM enriched content", payload["content"])
+	}
+}
+
+// TestPushScheduledDigestWithLLMFailure covers the branch where the
+// registry resolves a provider but the LLM Generate call fails.
+func TestPushScheduledDigestWithLLMFailure(t *testing.T) {
+	st := &schedulerTestStore{}
+	broadcaster := &schedulerTestBroadcaster{}
+	s := New(st, nil)
+
+	// Register a mock provider that returns an error
+	mockProvider := &mockLLMProvider{
+		name: "mock-llm-fail",
+		generateFunc: func(ctx context.Context, req providers.GenerateRequest) (*providers.GenerateResponse, error) {
+			return nil, errors.New("LLM unavailable")
+		},
+	}
+	s.registry = providers.NewRegistry()
+	s.registry.Register(mockProvider, []string{"mock-model"}, true)
+	s.SetBroadcaster(broadcaster)
+
+	s.pushScheduledDigest(context.Background())
+
+	if len(st.memoryEntries) != 1 {
+		t.Fatalf("memoryEntries = %d, want 1", len(st.memoryEntries))
+	}
+	entry := st.memoryEntries[0]
+	// Should fall back to the non-LLM digest content
+	if !strings.Contains(entry.Summary, "No notable events logged.") {
+		t.Errorf("summary = %q, want fallback content", entry.Summary)
+	}
+
+	// Should still broadcast the fallback digest
+	if len(broadcaster.events) != 1 {
+		t.Fatalf("Broadcast called %d times, want 1", len(broadcaster.events))
 	}
 }

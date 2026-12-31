@@ -44,7 +44,9 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/DeploymentProgress.md](components/DeploymentProgress.md) | Component reference for the Deployment Progress dashboard card (Deployments suite). |
 | [components/DeploymentRolloutTracker.md](components/DeploymentRolloutTracker.md) | Component reference for the Deployment Rollout Tracker (Insights suite) dashboard card. |
 | [components/DrasiPipelineHealth.md](components/DrasiPipelineHealth.md) | Component reference for the Drasi Pipeline Health (Drasi suite, agent-served read path) dashboard card. |
+| [components/DrasiPipelines.md](components/DrasiPipelines.md) | Component reference for the Drasi Pipelines (Drasi suite, Pipeline Status) dashboard card. |
 | [components/DrasiReactiveGraph.md](components/DrasiReactiveGraph.md) | Component reference for the Drasi Reactive Graph (Drasi suite) dashboard card. |
+| [components/DrasiTopology.md](components/DrasiTopology.md) | Component reference for the Drasi Topology (Drasi suite, server-side graph aggregation) dashboard card. |
 | [components/EPPRouting.md](components/EPPRouting.md) | Component reference for the EPP Routing card. |
 | [components/EventsTimeline.md](components/EventsTimeline.md) | Component reference for the Events Timeline (Events suite) dashboard card, hybrid config-plus-bespoke with a ghost data hook. |
 | [components/EventSummary.md](components/EventSummary.md) | Component reference for the Event Summary (Alerts suite) dashboard card, hybrid config-plus-bespoke with a ghost `useEventSummary` hook. |
@@ -87,6 +89,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/NodeStatus.md](components/NodeStatus.md) | Component reference for the Node Status (Nodes) dashboard card. |
 | [components/NamespaceOverview.md](components/NamespaceOverview.md) | Component reference for the Namespace Overview (Pods suite) dashboard card. |
 | [components/NamespaceQuotas.md](components/NamespaceQuotas.md) | Component reference for the Namespace Quotas dashboard card, the quota family's write-back specimen with its phantom-hook config. |
+| [components/PDDisaggregation.md](components/PDDisaggregation.md) | Component reference for the Prefill/Decode Disaggregation (llm-d) dashboard card. |
 | [components/ParetoFrontier.md](components/ParetoFrontier.md) | Component reference for the Performance Explorer / Pareto Frontier (llm-d Benchmarks) dashboard card. |
 | [components/PerformanceTimeline.md](components/PerformanceTimeline.md) | Component reference for the Performance Timeline (llm-d Benchmarks) dashboard card. |
 | [components/PodHealthTrend.md](components/PodHealthTrend.md) | Component reference for the Pod Health Trend dashboard card (self-accumulating stacked area chart). |

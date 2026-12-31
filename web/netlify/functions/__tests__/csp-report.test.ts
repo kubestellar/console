@@ -105,8 +105,15 @@ describe("csp-report", () => {
           },
         },
       ]);
-      const res = await handler(reportRequest(body, "application/reports"));
+      const res = await handler(
+        reportRequest(body, "application/reports+json"),
+      );
       expect(res.status).toBe(HTTP_STATUS_NO_CONTENT);
+      expect(mockWarn).toHaveBeenCalledTimes(1);
+      const fields = JSON.parse(violationLineJSON(mockWarn));
+      expect(fields.documentOrigin).toBe("https://console.kubestellar.io");
+      expect(fields.directive).toBe("style-src-elem");
+      expect(fields.blockedScheme).toBe("opaque");
     });
 
     it("answers 204 for GET (no SPA catch-all HTML, no JSON error)", async () => {

@@ -53,9 +53,9 @@ export function SidebarActiveUsersFooter({
             : `Behind main — latest: ${latestMainSHA?.substring(0, 7) ?? 'unknown'}`}
         >
           {isUpgrading ? (
-            <Loader2 className="w-3 h-3 animate-spin" />
+            <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
           ) : (
-            <AlertTriangle className="w-3 h-3" />
+            <AlertTriangle className="w-3 h-3" aria-hidden="true" />
           )}
           <span>
             {isUpgrading

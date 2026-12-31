@@ -1,8 +1,9 @@
 import React from 'react'
-import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Marketplace } from './Marketplace'
+import { NAV_AFTER_ANIMATION_MS } from '../../lib/constants/network'
 
 describe('Marketplace Component', () => {
   it('exports Marketplace component', () => {
@@ -17,6 +18,10 @@ import type { MarketplaceItem } from '../../hooks/useMarketplace'
 // installed; the remove must go through a confirm dialog before any deletion.
 
 const mockRemoveItem = vi.fn(async () => {})
+const mockNavigate = vi.fn()
+const mockInstallItem = vi.fn(
+  async (): Promise<{ type?: string; data?: { id: string; cards?: unknown[] } }> => ({}),
+)
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, opts?: Record<string, unknown>) =>
@@ -26,7 +31,7 @@ vi.mock('react-i18next', () => ({
 }))
 
 vi.mock('react-router-dom', () => ({
-  useNavigate: () => vi.fn(),
+  useNavigate: () => mockNavigate,
 }))
 
 vi.mock('../../hooks/useMarketplace', () => ({
@@ -46,7 +51,7 @@ vi.mock('../../hooks/useMarketplace', () => ({
     setSelectedType: vi.fn(),
     showHelpWanted: false,
     setShowHelpWanted: vi.fn(),
-    installItem: vi.fn(async () => ({})),
+    installItem: mockInstallItem,
     removeItem: mockRemoveItem,
     isInstalled: () => true,
     refresh: vi.fn(async () => {}),
@@ -71,8 +76,19 @@ vi.mock('./CNCFProgressBanner', () => ({ CNCFProgressBanner: () => null }))
 vi.mock('../../lib/iconSuggester', () => ({ suggestIconSync: () => 'Sparkles' }))
 vi.mock('./Marketplace.parts', () => ({
   MarketplaceViewControls: () => null,
-  MarketplaceItemCollection: ({ items, onRemove }: { items: MarketplaceItem[]; onRemove: (i: MarketplaceItem) => void }) => (
-    <button type="button" data-testid="remove-btn" onClick={() => onRemove(items[0])}>remove</button>
+  MarketplaceItemCollection: ({
+    items,
+    onInstall,
+    onRemove,
+  }: {
+    items: MarketplaceItem[]
+    onInstall: (i: MarketplaceItem) => void
+    onRemove: (i: MarketplaceItem) => void
+  }) => (
+    <>
+      <button type="button" data-testid="install-btn" onClick={() => onInstall(items[0])}>install</button>
+      <button type="button" data-testid="remove-btn" onClick={() => onRemove(items[0])}>remove</button>
+    </>
   ),
   MarketplaceErrorState: () => null,
   MarketplaceEmptyState: () => null,
@@ -112,5 +128,60 @@ describe('Marketplace remove confirmation (#25717)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }))
 
     expect(mockRemoveItem).not.toHaveBeenCalled()
+  })
+})
+
+describe('Marketplace redirect timeout cleanup (#26815)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    mockNavigate.mockClear()
+    mockInstallItem.mockReset()
+    mockInstallItem.mockResolvedValue({ type: 'dashboard', data: { id: 'test-1', cards: [] } })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('navigates after the animation delay when still mounted', async () => {
+    render(<Marketplace />)
+
+    fireEvent.click(screen.getByTestId('install-btn'))
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    vi.advanceTimersByTime(NAV_AFTER_ANIMATION_MS)
+    expect(mockNavigate).toHaveBeenCalledWith('/custom-dashboard/test-1')
+  })
+
+  it('clears the pending redirect timeout on unmount', async () => {
+    const { unmount } = render(<Marketplace />)
+
+    fireEvent.click(screen.getByTestId('install-btn'))
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    unmount()
+    vi.advanceTimersByTime(NAV_AFTER_ANIMATION_MS)
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it('does not schedule redirect when unmounted while install is pending', async () => {
+    let resolveInstall!: (value: { type: string; data: { id: string; cards: unknown[] } }) => void
+    mockInstallItem.mockReturnValueOnce(new Promise(resolve => { resolveInstall = resolve }))
+
+    const { unmount } = render(<Marketplace />)
+    fireEvent.click(screen.getByTestId('install-btn'))
+    unmount()
+
+    await act(async () => {
+      resolveInstall({ type: 'dashboard', data: { id: 'test-1', cards: [] } })
+      await Promise.resolve()
+    })
+
+    vi.advanceTimersByTime(NAV_AFTER_ANIMATION_MS)
+    expect(mockNavigate).not.toHaveBeenCalled()
   })
 })

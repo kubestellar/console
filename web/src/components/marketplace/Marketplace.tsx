@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Store, Loader2 } from 'lucide-react'
 import { useMarketplace, MarketplaceItem } from '../../hooks/useMarketplace'
@@ -46,6 +46,19 @@ export function Marketplace() {
   const { showToast } = useToast()
 
   const navigate = useNavigate()
+  const redirectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const isMountedRef = useRef(true)
+
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+      if (redirectTimeoutRef.current !== null) {
+        clearTimeout(redirectTimeoutRef.current)
+        redirectTimeoutRef.current = null
+      }
+    }
+  }, [])
 
   const {
     viewMode,
@@ -86,7 +99,15 @@ export function Marketplace() {
             description: item.description }, 'primary')
         }
         showToast(`Installed "${item.name}" — redirecting to dashboard...`, 'success')
-        setTimeout(() => navigate(href), NAV_AFTER_ANIMATION_MS)
+        if (redirectTimeoutRef.current !== null) {
+          clearTimeout(redirectTimeoutRef.current)
+        }
+        if (isMountedRef.current) {
+          redirectTimeoutRef.current = setTimeout(() => {
+            redirectTimeoutRef.current = null
+            navigate(href)
+          }, NAV_AFTER_ANIMATION_MS)
+        }
       } else {
         showToast(`Installed "${item.name}"`, 'success')
       }

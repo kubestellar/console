@@ -374,4 +374,41 @@ else
   fail "config key missing from manifest fails cross-check" "exit $RC: $OUT"
 fi
 
+# --- 15. Strict arm: a Pascal-only page counts (type-id join) ---------------
+# Isolated mini-tree (the sandbox above is mutated by earlier cases). One
+# INVENTORY row whose component (GammaCard) and file basename (GammaCard)
+# have no page; its snake type id gamma_status has the Pascal-form page
+# GammaStatus.md. Before the strict join gained the Pascal key the strict
+# count is 0 against floor 1 (fell below the floor); after, it is 1.
+PASCAL_SANDBOX="$(mktemp -d)"
+mkdir -p "$PASCAL_SANDBOX/scripts" "$PASCAL_SANDBOX/docs/components" "$PASCAL_SANDBOX/.github" "$PASCAL_SANDBOX/web/src/config/cards"
+cp "$CHECKER" "$PASCAL_SANDBOX/scripts/check-component-doc-coverage.sh"
+cat > "$PASCAL_SANDBOX/INVENTORY.md" <<'INNER'
+# Sandbox Inventory
+
+## Dashboard Card Components
+
+| Component | File | Type |
+|-----------|------|------|
+| GammaCard | web/src/components/cards/GammaCard.tsx | `gamma_status` |
+INNER
+cat > "$PASCAL_SANDBOX/docs/components/GammaStatus.md" <<'INNER'
+# GammaStatus
+INNER
+printf '1\n' > "$PASCAL_SANDBOX/.github/component-doc-coverage-floor.txt"
+printf '1\n' > "$PASCAL_SANDBOX/.github/component-doc-coverage-widened-floor.txt"
+: > "$PASCAL_SANDBOX/.github/component-doc-coverage-allowlist.txt"
+cat > "$PASCAL_SANDBOX/web/src/config/cards/cardConfigRegistry.ts" <<'INNER'
+export const CARD_CONFIGS: CardConfigRegistry = {
+}
+INNER
+PASCAL_OUT="$( cd "$PASCAL_SANDBOX" && ./scripts/check-component-doc-coverage.sh 2>&1 )"
+PASCAL_RC=$?
+rm -rf "$PASCAL_SANDBOX"
+if [ "$PASCAL_RC" -eq 0 ] && printf '%s' "$PASCAL_OUT" | grep -q "1 of 1 INVENTORY card components documented"; then
+  pass "Pascal-only page counts toward the strict join"
+else
+  fail "Pascal-only page counts toward the strict join" "exit $PASCAL_RC: $PASCAL_OUT"
+fi
+
 summary

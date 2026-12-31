@@ -1,0 +1,1 @@
+- Fixed keyboard interaction for ReplicaSetDrillDown: replica pod items, tabs, and copy controls are now keyboard-operable with Enter/Space and display visible focus rings (contributed by @Lakshya-2440 in #26760).

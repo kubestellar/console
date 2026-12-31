@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, type KeyboardEventHandler } from 'react'
 import { useDrillDownActions, useDrillDown } from '../../../hooks/useDrillDown'
 import { ClusterBadge } from '../../ui/ClusterBadge'
 import { FileText, Code, Info, Tag, Zap, Loader2, Copy, Check, ChevronLeft, Layers, Server, Box, AlertCircle, RefreshCw } from 'lucide-react'
@@ -15,6 +15,15 @@ interface Props {
 }
 
 type TabType = 'overview' | 'pods' | 'events' | 'describe' | 'yaml'
+
+const FOCUS_RING_CLASS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+
+const handleButtonKeyDown: KeyboardEventHandler<HTMLButtonElement> = (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault()
+    e.currentTarget.click()
+  }
+}
 
 export function ReplicaSetDrillDown({ data }: Props) {
   const { t } = useTranslation()
@@ -65,35 +74,47 @@ export function ReplicaSetDrillDown({ data }: Props) {
             <button
               type="button"
               onClick={pop}
-              className="flex items-center gap-2 hover:bg-secondary/50 border border-transparent hover:border-border px-3 py-1.5 rounded-lg transition-all text-muted-foreground hover:text-foreground"
+              onKeyDown={handleButtonKeyDown}
+              className={cn(
+                'flex items-center gap-2 hover:bg-secondary/50 border border-transparent hover:border-border px-3 py-1.5 rounded-lg transition-all text-muted-foreground hover:text-foreground',
+                FOCUS_RING_CLASS
+              )}
               aria-label={t('drilldown.goBack')}
               title={t('drilldown.goBack')}
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               <span>{t('common.back')}</span>
             </button>
           )}
           <button
             type="button"
             onClick={() => drillToNamespace(cluster, namespace)}
-            className="flex items-center gap-2 hover:bg-purple-500/10 border border-transparent hover:border-purple-500/30 px-3 py-1.5 rounded-lg transition-all group cursor-pointer"
+            onKeyDown={handleButtonKeyDown}
+            className={cn(
+              'flex items-center gap-2 hover:bg-purple-500/10 border border-transparent hover:border-purple-500/30 px-3 py-1.5 rounded-lg transition-all group cursor-pointer',
+              FOCUS_RING_CLASS
+            )}
           >
-            <Layers className="w-4 h-4 text-purple-400" />
+            <Layers className="w-4 h-4 text-purple-400" aria-hidden="true" />
             <span className="text-muted-foreground">{t('drilldown.fields.namespace')}</span>
             <span className="font-mono text-purple-400 group-hover:text-purple-300 transition-colors">{namespace}</span>
-            <svg className="w-3 h-3 text-purple-400/70 group-hover:text-purple-400 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="w-3 h-3 text-purple-400/70 group-hover:text-purple-400 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
           </button>
           <button
             type="button"
             onClick={() => drillToCluster(cluster)}
-            className="flex items-center gap-2 hover:bg-blue-500/10 border border-transparent hover:border-blue-500/30 px-3 py-1.5 rounded-lg transition-all group cursor-pointer"
+            onKeyDown={handleButtonKeyDown}
+            className={cn(
+              'flex items-center gap-2 hover:bg-blue-500/10 border border-transparent hover:border-blue-500/30 px-3 py-1.5 rounded-lg transition-all group cursor-pointer',
+              FOCUS_RING_CLASS
+            )}
           >
-            <Server className="w-4 h-4 text-blue-400" />
+            <Server className="w-4 h-4 text-blue-400" aria-hidden="true" />
             <span className="text-muted-foreground">{t('drilldown.fields.cluster')}</span>
             <ClusterBadge cluster={cluster.split('/').pop() || cluster} size="sm" />
-            <svg className="w-3 h-3 text-blue-400/70 group-hover:text-blue-400 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="w-3 h-3 text-blue-400/70 group-hover:text-blue-400 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
           </button>
@@ -102,21 +123,26 @@ export function ReplicaSetDrillDown({ data }: Props) {
 
       {/* Tabs */}
       <div className="border-b border-border px-6">
-        <div className="flex gap-1">
+        <div className="flex gap-1" role="tablist">
           {TABS.map((tab) => {
             const Icon = tab.icon
             return (
               <button
                 key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id)}
+                onKeyDown={handleButtonKeyDown}
                 className={cn(
                   'px-4 py-2 text-sm font-medium flex items-center gap-2 border-b-2 transition-colors',
+                  FOCUS_RING_CLASS,
                   activeTab === tab.id
                     ? 'text-primary border-primary'
                     : 'text-muted-foreground border-transparent hover:text-foreground hover:border-border'
                 )}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-4 h-4" aria-hidden="true" />
                 {tab.label}
               </button>
             )
@@ -131,15 +157,19 @@ export function ReplicaSetDrillDown({ data }: Props) {
             role="alert"
             className="flex items-center gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
           >
-            <AlertCircle className="w-4 h-4 shrink-0" />
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="flex-1">{error}</span>
             <button
               type="button"
               onClick={retry}
+              onKeyDown={handleButtonKeyDown}
               disabled={isLoading}
-              className="flex items-center gap-1.5 rounded-md bg-red-500/20 px-3 py-1.5 text-xs font-medium text-red-200 transition-colors hover:bg-red-500/30 disabled:opacity-50"
+              className={cn(
+                'flex items-center gap-1.5 rounded-md bg-red-500/20 px-3 py-1.5 text-xs font-medium text-red-200 transition-colors hover:bg-red-500/30 disabled:opacity-50',
+                FOCUS_RING_CLASS
+              )}
             >
-              <RefreshCw className={cn('w-3 h-3', isLoading && 'animate-spin')} />
+              <RefreshCw className={cn('w-3 h-3', isLoading && 'animate-spin')} aria-hidden="true" />
               {t('common.retry', 'Retry')}
             </button>
           </div>
@@ -178,14 +208,19 @@ export function ReplicaSetDrillDown({ data }: Props) {
               <div>
                 <h3 className="text-sm font-semibold text-foreground mb-2">Owner Deployment</h3>
                 <button
+                  type="button"
                   onClick={() => drillToDeployment(cluster, namespace, ownerDeployment)}
-                  className="px-3 py-2 rounded-lg bg-green-500/10 border border-green-500/30 text-green-400 hover:bg-green-500/20 flex items-center gap-2 text-sm group"
+                  onKeyDown={handleButtonKeyDown}
+                  className={cn(
+                    'px-3 py-2 rounded-lg bg-green-500/10 border border-green-500/30 text-green-400 hover:bg-green-500/20 flex items-center gap-2 text-sm group',
+                    FOCUS_RING_CLASS
+                  )}
                 >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                   </svg>
                   <span className="font-mono">{ownerDeployment}</span>
-                  <svg className="w-3 h-3 text-green-400/75 group-hover:text-green-400 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-3 h-3 text-green-400/75 group-hover:text-green-400 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                   </svg>
                 </button>
@@ -196,7 +231,7 @@ export function ReplicaSetDrillDown({ data }: Props) {
             {labels && Object.keys(labels).length > 0 && (
               <div>
                 <h3 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-2">
-                  <Tag className="w-4 h-4 text-blue-400" />
+                  <Tag className="w-4 h-4 text-blue-400" aria-hidden="true" />
                   Labels
                 </h3>
                 <div className="flex flex-wrap gap-2">
@@ -216,15 +251,20 @@ export function ReplicaSetDrillDown({ data }: Props) {
 
         {activeTab === 'pods' && (
           <div className="space-y-3">
-            {pods.length > 0 ? (
-              pods.map((pod) => (
+            {(pods || []).length > 0 ? (
+              (pods || []).map((pod) => (
                 <button
                   key={pod.name}
+                  type="button"
                   onClick={() => drillToPod(cluster, namespace, pod.name, { status: pod.status, restarts: pod.restarts })}
-                  className="w-full p-3 rounded-lg bg-card/50 border border-border hover:bg-card/80 flex items-center justify-between group transition-colors"
+                  onKeyDown={handleButtonKeyDown}
+                  className={cn(
+                    'w-full p-3 rounded-lg bg-card/50 border border-border hover:bg-card/80 flex items-center justify-between group transition-colors',
+                    FOCUS_RING_CLASS
+                  )}
                 >
                   <div className="flex items-center gap-3">
-                    <Box className="w-5 h-5 text-cyan-400" />
+                    <Box className="w-5 h-5 text-cyan-400" aria-hidden="true" />
                     <span className="font-mono text-foreground">{pod.name}</span>
                   </div>
                   <div className="flex items-center gap-3">
@@ -239,7 +279,7 @@ export function ReplicaSetDrillDown({ data }: Props) {
                     {pod.restarts > 0 && (
                       <span className="text-xs text-yellow-400">{pod.restarts} restarts</span>
                     )}
-                    <svg className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                     </svg>
                   </div>
@@ -282,10 +322,15 @@ export function ReplicaSetDrillDown({ data }: Props) {
             ) : describeOutput ? (
               <div className="relative">
                 <button
+                  type="button"
                   onClick={() => handleCopy('describe', describeOutput)}
-                  className="absolute top-2 right-2 px-2 py-1 rounded bg-secondary/50 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
+                  onKeyDown={handleButtonKeyDown}
+                  className={cn(
+                    'absolute top-2 right-2 px-2 py-1 rounded bg-secondary/50 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1',
+                    FOCUS_RING_CLASS
+                  )}
                 >
-                  {copiedField === 'describe' ? <><Check className="w-3 h-3 text-green-400" /> Copied</> : <><Copy className="w-3 h-3" /> Copy</>}
+                  {copiedField === 'describe' ? <><Check className="w-3 h-3 text-green-400" aria-hidden="true" /> Copied</> : <><Copy className="w-3 h-3" aria-hidden="true" /> Copy</>}
                 </button>
                 <pre className="p-4 rounded-lg bg-black/50 border border-border overflow-auto max-h-[60vh] text-xs text-foreground font-mono whitespace-pre-wrap">
                   {describeOutput}
@@ -309,10 +354,15 @@ export function ReplicaSetDrillDown({ data }: Props) {
             ) : yamlOutput ? (
               <div className="relative">
                 <button
+                  type="button"
                   onClick={() => handleCopy('yaml', yamlOutput)}
-                  className="absolute top-2 right-2 px-2 py-1 rounded bg-secondary/50 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
+                  onKeyDown={handleButtonKeyDown}
+                  className={cn(
+                    'absolute top-2 right-2 px-2 py-1 rounded bg-secondary/50 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1',
+                    FOCUS_RING_CLASS
+                  )}
                 >
-                  {copiedField === 'yaml' ? <><Check className="w-3 h-3 text-green-400" /> Copied</> : <><Copy className="w-3 h-3" /> Copy</>}
+                  {copiedField === 'yaml' ? <><Check className="w-3 h-3 text-green-400" aria-hidden="true" /> Copied</> : <><Copy className="w-3 h-3" aria-hidden="true" /> Copy</>}
                 </button>
                 <pre className="p-4 rounded-lg bg-black/50 border border-border overflow-auto max-h-[60vh] text-xs text-foreground font-mono whitespace-pre-wrap">
                   {yamlOutput}

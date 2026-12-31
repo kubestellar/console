@@ -6,6 +6,7 @@
 import type { MissionExport, MissionMatch } from './types'
 import type { ClusterContext } from './clusterContext'
 import { MS_PER_HOUR, MS_PER_MINUTE } from '../constants/time'
+import { logger } from '../logger'
 
 /** Cache time-to-live: 6 hours */
 const MISSION_CACHE_TTL_MS = 6 * MS_PER_HOUR
@@ -25,6 +26,20 @@ const MIN_EVICT_COUNT = 1
 const MAX_QUOTA_EVICTION_RETRIES = 5
 /** Fallback timestamp when a mission entry has no recorded access or metadata timestamp */
 const DEFAULT_ENTRY_TIMESTAMP = 0
+
+/** Most recent persistence error (if any) — for callers to surface non-critical degradation */
+const lastPersistErrorHolder = { current: null as Error | DOMException | null }
+export const lastPersistError = {
+  get value(): Error | DOMException | null {
+    return lastPersistErrorHolder.current
+  },
+  set value(err: Error | DOMException | null) {
+    lastPersistErrorHolder.current = err
+  },
+  reset(): void {
+    lastPersistErrorHolder.current = null
+  },
+}
 
 export interface MissionCache {
   installers: MissionExport[]
@@ -257,7 +272,7 @@ export function persistCacheToStorage(protectedMissionKey?: string): boolean {
   let installersToPersist = [...(missionCache.installers || [])]
   let fixesToPersist = [...(missionCache.fixes || [])]
 
-  const writePayload = (installers: MissionExport[], fixes: MissionExport[]) => {
+  const writePayload = (installers: MissionExport[], fixes: MissionExport[]): boolean => {
     const payload: StoredMissionCache = {
       installers,
       fixes,
@@ -267,15 +282,27 @@ export function persistCacheToStorage(protectedMissionKey?: string): boolean {
     if (accessTimestamps) {
       payload.accessTimestamps = accessTimestamps
     }
-    localStorage.setItem(MISSION_CACHE_STORAGE_KEY, JSON.stringify(payload))
+    try {
+      localStorage.setItem(MISSION_CACHE_STORAGE_KEY, JSON.stringify(payload))
+      return true
+    } catch (err) {
+      lastPersistError.value = err instanceof Error || err instanceof DOMException ? err : new Error(String(err))
+      throw err
+    }
   }
 
+  // Clear any previous error on new attempt
+  lastPersistError.reset()
+
   try {
-    writePayload(installersToPersist, fixesToPersist)
-    return true
+    if (writePayload(installersToPersist, fixesToPersist)) {
+      lastPersistError.reset()
+      return true
+    }
+    return false
   } catch (initialErr: unknown) {
     if (!isQuotaExceededError(initialErr)) {
-      console.warn('[MissionBrowser] Failed to persist mission cache to localStorage:', initialErr)
+      logger.error('[MissionBrowser] Failed to persist mission cache to localStorage:', initialErr)
       return false
     }
 
@@ -295,20 +322,23 @@ export function persistCacheToStorage(protectedMissionKey?: string): boolean {
       }
 
       try {
-        writePayload(installersToPersist, fixesToPersist)
-        console.warn(
-          `[MissionBrowser] localStorage quota exceeded; pruned ${totalEvicted} oldest cached mission entries and persisted remaining cache`,
-        )
-        return true
+        if (writePayload(installersToPersist, fixesToPersist)) {
+          logger.error(
+            `[MissionBrowser] localStorage quota exceeded; pruned ${totalEvicted} oldest cached mission entries and persisted remaining cache`,
+          )
+          lastPersistError.reset()
+          return true
+        }
+        return false
       } catch (retryErr: unknown) {
         if (!isQuotaExceededError(retryErr)) {
-          console.warn('[MissionBrowser] Failed to persist mission cache after eviction:', retryErr)
+          logger.error('[MissionBrowser] Failed to persist mission cache after eviction:', retryErr)
           return false
         }
       }
     }
 
-    console.error(
+    logger.error(
       `[MissionBrowser] localStorage quota still exceeded after pruning ${totalEvicted} cached mission entries; clearing persisted cache`,
     )
     try {
@@ -570,6 +600,7 @@ export function resetMissionCache() {
   missionCache.fetchedAt = 0
   missionCache.fetchError = null
   missionAccessTimestamps.clear()
+  lastPersistError.reset()
   // Also invalidate recommendation cache when mission data is refreshed
   resetRecommendationCache()
   try { localStorage.removeItem(MISSION_CACHE_STORAGE_KEY) } catch { /* ok */ }

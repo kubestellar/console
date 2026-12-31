@@ -19,6 +19,30 @@
 import { test, expect, type Page } from '@playwright/test'
 
 // ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Check if the Go backend is running and healthy on port 8080.
+ * Returns false if backend is unreachable or unhealthy.
+ * Used to skip tests gracefully in CI PR-gate path where only the
+ * Vite preview server runs (no Go backend) — see #26821.
+ */
+async function isBackendAvailable(): Promise<boolean> {
+  try {
+    const baseUrl = 'http://127.0.0.1:8080'
+    const response = await fetch(`${baseUrl}/api/health`, { signal: AbortSignal.timeout(5_000) })
+    return response.ok
+  } catch {
+    return false
+  }
+}
+
+// Skip reason for PR-gate path (no Go backend) — references #26821
+const SKIP_REASON_NO_BACKEND =
+  'Go backend not running on :8080 (PR-gate path); fullstack-e2e covers backend-backed flows (#26821)'
+
+// ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
 
@@ -130,24 +154,13 @@ async function waitForStackDiscovery(page: Page): Promise<unknown[]> {
 // ---------------------------------------------------------------------------
 
 test.describe('AI/ML Dashboard — page structure', () => {
+  test.skip(async () => !(await isBackendAvailable()), SKIP_REASON_NO_BACKEND)
 
-  test('page loads with all 13 AI/ML cards', async ({ page, request }) => {
+  test('page loads with all 13 AI/ML cards', async ({ page }) => {
     // These page-structure tests require a live backend with llm-d stacks to
     // render all 13 cards. In CI (no backend), demo mode renders a subset of
     // cards which doesn't meet the 13-card threshold, causing 50s+ timeouts.
     // Skip gracefully when the backend is unreachable (#nightly-fix).
-    try {
-      const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
-      if (!healthCheck.ok()) {
-        test.skip(true, 'Backend not reachable — skipping AI/ML page structure tests')
-        return
-      }
-    } catch (error) {
-      console.error('Backend health check failed:', error)
-      test.skip(true, 'Backend not reachable — skipping AI/ML page structure tests')
-      return
-    }
-
     await setupAndNavigate(page, AI_ML_ROUTE)
 
     // Wait for card elements to appear in the DOM (lazy-loaded via safeLazy).
@@ -172,20 +185,8 @@ test.describe('AI/ML Dashboard — page structure', () => {
     console.log(`  Cards rendered: ${cardCount}`)
   })
 
-  test('hero row has LLM-d visualization cards', async ({ page, request }) => {
-    // Same skip logic — hero card labels rely on live Prometheus data rendering.
-    try {
-      const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
-      if (!healthCheck.ok()) {
-        test.skip(true, 'Backend not reachable — skipping AI/ML page structure tests')
-        return
-      }
-    } catch (error) {
-      console.error('Backend health check failed:', error)
-      test.skip(true, 'Backend not reachable — skipping AI/ML page structure tests')
-      return
-    }
-
+  test('hero row has LLM-d visualization cards', async ({ page }) => {
+    // Hero card labels rely on live Prometheus data rendering.
     await setupAndNavigate(page, AI_ML_ROUTE)
     try {
       await page.waitForFunction(
@@ -222,21 +223,10 @@ test.describe('AI/ML Dashboard — page structure', () => {
 // ---------------------------------------------------------------------------
 
 test.describe('AI/ML Dashboard — stack discovery', () => {
+  test.skip(async () => !(await isBackendAvailable()), SKIP_REASON_NO_BACKEND)
 
-  test('stack dropdown discovers stacks across all clusters', async ({ page, request }) => {
+  test('stack dropdown discovers stacks across all clusters', async ({ page }) => {
     // Stack discovery requires the Go backend + kc-agent with real clusters
-    try {
-      const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
-      if (!healthCheck.ok()) {
-        test.skip(true, 'Backend not reachable — skipping stack discovery tests')
-        return
-      }
-    } catch (error) {
-      console.error('Backend health check failed:', error)
-      test.skip(true, 'Backend not reachable — skipping stack discovery tests')
-      return
-    }
-
     const agentCalls: string[] = []
     page.on('request', (req) => {
       const url = req.url()
@@ -258,12 +248,7 @@ test.describe('AI/ML Dashboard — stack discovery', () => {
     }
   })
 
-  test('stacks include Prefill and Decode components (disaggregated)', async ({ page, request }) => {
-    try {
-      const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
-      if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
-
+  test('stacks include Prefill and Decode components (disaggregated)', async ({ page }) => {
     await setupAndNavigate(page, AI_ML_ROUTE)
     const stacks = await waitForStackDiscovery(page)
 
@@ -302,12 +287,7 @@ test.describe('AI/ML Dashboard — stack discovery', () => {
     expect(stacksWithPods.length).toBeGreaterThan(0)
   })
 
-  test('stacks include WVA autoscaler where configured', async ({ page, request }) => {
-    try {
-      const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
-      if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
-
+  test('stacks include WVA autoscaler where configured', async ({ page }) => {
     await setupAndNavigate(page, AI_ML_ROUTE)
     const stacks = await waitForStackDiscovery(page)
 
@@ -341,12 +321,7 @@ test.describe('AI/ML Dashboard — stack discovery', () => {
     expect(stacks.length).toBeGreaterThan(0)
   })
 
-  test('stacks span multiple clusters', async ({ page, request }) => {
-    try {
-      const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
-      if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
-
+  test('stacks span multiple clusters', async ({ page }) => {
     await setupAndNavigate(page, AI_ML_ROUTE)
     const stacks = await waitForStackDiscovery(page)
 
@@ -369,12 +344,7 @@ test.describe('AI/ML Dashboard — stack discovery', () => {
     expect(clusters.size).toBeGreaterThanOrEqual(1)
   })
 
-  test('stack dropdown UI is present and populated', async ({ page, request }) => {
-    try {
-      const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
-      if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
-
+  test('stack dropdown UI is present and populated', async ({ page }) => {
     await setupAndNavigate(page, AI_ML_ROUTE)
     await waitForStackDiscovery(page)
 
@@ -403,13 +373,9 @@ test.describe('AI/ML Dashboard — stack discovery', () => {
 // ---------------------------------------------------------------------------
 
 test.describe('AI/ML Dashboard — complete stack coverage', () => {
+  test.skip(async () => !(await isBackendAvailable()), SKIP_REASON_NO_BACKEND)
 
-  test('all stacks across all clusters are enumerated', async ({ page, request }) => {
-    try {
-      const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
-      if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
-
+  test('all stacks across all clusters are enumerated', async ({ page }) => {
     await setupAndNavigate(page, AI_ML_ROUTE)
     const stacks = await waitForStackDiscovery(page)
 
@@ -485,13 +451,9 @@ test.describe('AI/ML Dashboard — complete stack coverage', () => {
 // ---------------------------------------------------------------------------
 
 test.describe('AI/ML Dashboard — live Prometheus data', () => {
+  test.skip(async () => !(await isBackendAvailable()), SKIP_REASON_NO_BACKEND)
 
-  test('cards show live Prometheus metrics from vLLM', async ({ page, request }) => {
-    try {
-      const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
-      if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable — no Prometheus without backend'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable — no Prometheus without backend'); return }
-
+  test('cards show live Prometheus metrics from vLLM', async ({ page }) => {
     const promCalls: string[] = []
     page.on('request', (req) => {
       const url = req.url()
@@ -531,12 +493,7 @@ test.describe('AI/ML Dashboard — live Prometheus data', () => {
     expect(metricCount).toBeGreaterThanOrEqual(1)
   })
 
-  test('KV Cache Monitor shows real cache utilization', async ({ page, request }) => {
-    try {
-      const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
-      if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
-
+  test('KV Cache Monitor shows real cache utilization', async ({ page }) => {
     await setupAndNavigate(page, AI_ML_ROUTE)
     await waitForStackDiscovery(page)
     await page.waitForFunction(
@@ -560,12 +517,7 @@ test.describe('AI/ML Dashboard — live Prometheus data', () => {
     expect(kvCacheData.hasKVLabel).toBe(true)
   })
 
-  test('EPP Routing card shows endpoint picker activity', async ({ page, request }) => {
-    try {
-      const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
-      if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
-
+  test('EPP Routing card shows endpoint picker activity', async ({ page }) => {
     await setupAndNavigate(page, AI_ML_ROUTE)
     await waitForStackDiscovery(page)
     await page.waitForFunction(
@@ -587,12 +539,7 @@ test.describe('AI/ML Dashboard — live Prometheus data', () => {
     expect(eppContent.hasEPP).toBe(true)
   })
 
-  test('P/D Disaggregation card shows architecture visualization', async ({ page, request }) => {
-    try {
-      const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
-      if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
-
+  test('P/D Disaggregation card shows architecture visualization', async ({ page }) => {
     await setupAndNavigate(page, AI_ML_ROUTE)
     await waitForStackDiscovery(page)
     await page.waitForFunction(
@@ -625,13 +572,9 @@ test.describe('AI/ML Dashboard — live Prometheus data', () => {
 // ---------------------------------------------------------------------------
 
 test.describe('AI/ML Dashboard — component health', () => {
+  test.skip(async () => !(await isBackendAvailable()), SKIP_REASON_NO_BACKEND)
 
-  test('Stack Monitor shows component health status', async ({ page, request }) => {
-    try {
-      const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
-      if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
-
+  test('Stack Monitor shows component health status', async ({ page }) => {
     await setupAndNavigate(page, AI_ML_ROUTE)
     await waitForStackDiscovery(page)
     await page.waitForFunction(
@@ -661,12 +604,7 @@ test.describe('AI/ML Dashboard — component health', () => {
     expect(stackMonitorContent.hasStack || stackMonitorContent.hasHealthy).toBe(true)
   })
 
-  test('GPU Overview shows GPU utilization data', async ({ page, request }) => {
-    try {
-      const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
-      if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
-
+  test('GPU Overview shows GPU utilization data', async ({ page }) => {
     await setupAndNavigate(page, AI_ML_ROUTE)
     await page.waitForFunction(
       () => document.body.innerText.toLowerCase().includes('gpu'),
@@ -690,12 +628,7 @@ test.describe('AI/ML Dashboard — component health', () => {
     expect(gpuContent.hasGPU).toBe(true)
   })
 
-  test('no cards show demo badge when live data is available', async ({ page, request }) => {
-    try {
-      const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
-      if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
-
+  test('no cards show demo badge when live data is available', async ({ page }) => {
     await setupAndNavigate(page, AI_ML_ROUTE)
     await waitForStackDiscovery(page)
     await page.waitForFunction(

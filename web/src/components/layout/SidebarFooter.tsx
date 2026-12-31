@@ -70,6 +70,7 @@ export function SidebarFooter({
       {features.addCard && !isCollapsed && (
         <div className="mt-6">
           <button
+            type="button"
             data-testid="sidebar-add-card"
             onClick={onAddCard}
             className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-dashed border-border text-muted-foreground hover:text-foreground hover:border-purple-500/50 hover:bg-purple-500/10 transition-all duration-200"
