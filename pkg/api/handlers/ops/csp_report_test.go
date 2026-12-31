@@ -80,7 +80,7 @@ func TestCSPReportHandler_AlwaysAnswers204(t *testing.T) {
 		contentType string
 	}{
 		{"valid legacy report", `{"csp-report":{"document-uri":"https://console.kubestellar.io/","violated-directive":"script-src","blocked-uri":"https://evil.example.com/x.js"}}`, "application/csp-report"},
-		{"valid report-to array", `[{"type":"csp-violation","body":{"document-uri":"https://console.kubestellar.io/","effective-directive":"style-src-elem","blocked-uri":"inline"}}]`, "application/reports"},
+		{"valid report-to array", `[{"type":"csp-violation","body":{"document-uri":"https://console.kubestellar.io/","effective-directive":"style-src-elem","blocked-uri":"inline"}}]`, "application/reports+json"},
 		{"unparseable body", "this is not json", "application/csp-report"},
 		{"empty body", "", "application/csp-report"},
 		{"wrong content type", `{"not":"a report"}`, "application/json"},
@@ -110,6 +110,19 @@ func TestCSPReportHandler_RecordsAcceptedOutcome(t *testing.T) {
 
 	scraped := scrapeMetrics(t, app)
 	assert.Contains(t, scraped, `outcome="accepted"`)
+}
+
+func TestCSPReportHandler_RecordsAcceptedReportToOutcome(t *testing.T) {
+	app := newCSPReportApp()
+	before := cspReportOutcomeCounts(t, app)
+	_, err := cspReportRequest(
+		`[{"type":"csp-violation","body":{"document-uri":"https://console.kubestellar.io/","effective-directive":"style-src-elem","blocked-uri":"inline"}}]`,
+		"application/reports+json",
+	).do(t, app)
+	require.NoError(t, err)
+	after := cspReportOutcomeCounts(t, app)
+
+	assert.Equal(t, before["accepted"]+1, after["accepted"])
 }
 
 func TestCSPReportHandler_RecordsRejectedParseOutcome(t *testing.T) {
