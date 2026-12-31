@@ -39,8 +39,6 @@ import { parseK8sQuantity } from '../../lib/k8s'
 export function NamespaceQuotas({ config }: NamespaceQuotasProps) {
   const { t } = useTranslation(['cards', 'common'])
   const { deduplicatedClusters: allClusters, isLoading: clustersLoading, isRefreshing: clustersRefreshing, isFailed: clustersFailed, consecutiveFailures: clustersFailures, lastRefresh: clustersLastRefresh } = useClusters()
-  const { namespaces, isDemoFallback, isRefreshing: namespacesRefreshing, lastRefresh: namespacesLastRefresh } = useCachedNamespaces(selectedCluster !== 'all' ? selectedCluster : undefined)
-  const { showDemoBadge } = useCardDemoState({ requires: 'agent', hasCachedData: clustersLastRefresh !== null || namespacesLastRefresh !== null })
   const [selectedCluster, setSelectedCluster] = useState<string>(config?.cluster || 'all')
   const [selectedNamespace, setSelectedNamespace] = useState<string>(config?.namespace || 'all')
   const [activeTab, setActiveTab] = useState<TabKey>('quotas')
@@ -53,6 +51,7 @@ export function NamespaceQuotas({ config }: NamespaceQuotasProps) {
 
   // Fetch namespaces for the selected cluster (only when specific cluster selected)
   const { namespaces, isDemoFallback, isRefreshing: namespacesRefreshing, lastRefresh: namespacesLastRefresh } = useCachedNamespaces(selectedCluster !== 'all' ? selectedCluster : undefined)
+  const { showDemoBadge } = useCardDemoState({ requires: 'agent', hasCachedData: clustersLastRefresh !== null || namespacesLastRefresh !== null })
 
   // Filter clusters based on global filter (useCardData handles global filtering internally)
   const clusters = allClusters
