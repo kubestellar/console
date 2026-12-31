@@ -329,6 +329,12 @@ jobs:
           # JSON report the parse and upload steps below read. The -o
           # path must stay exactly nuclei-results.json at the workspace
           # root - both downstream steps expect it there.
+          #
+          # #26776: Pin nuclei version to v3.10.0 (last known-good release)
+          # because nuclei v3.11.1 removed the -json flag used in args.
+          # Future version bumps must verify flag compatibility before
+          # updating this value.
+          version: v3.10.0
           args: >-
             -u ${{ env.TARGET_URL }}
             -tags cves,vulnerabilities,misconfiguration,exposures
