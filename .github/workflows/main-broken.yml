@@ -99,17 +99,34 @@ jobs:
       # Optional; empty unless a maintainer configures the secret.
       SLACK_CI_WEBHOOK_URL: ${{ secrets.SLACK_CI_WEBHOOK_URL }}
     steps:
-      - name: Checkout (schedule + resolver only)
+      - name: Checkout (schedule + resolver + startup-failure-patrol closure)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The hashed-requirements file rides the sparse checkout so
           # the PyYAML fallback below can install from it (issue
           # #25920): without it the fallback path would fail on a
           # runner whose image lacks the preinstalled module.
+          # The startup-failure-patrol script and its full import
+          # closure are also checked out so the "Check for existing
+          # open incident" step (which runs `node
+          # scripts/startup-failure-patrol.mjs select-tracker`) does
+          # not fail with MODULE_NOT_FOUND.
           sparse-checkout: |
             .github/on-call-schedule.yml
             .github/requirements-main-broken.txt
             scripts/resolve-build-sheriff.py
+            scripts/startup-failure-patrol.mjs
+            scripts/lib/startup-failure-patrol-modes/modes.mjs
+            scripts/lib/startup-failure-patrol-modes/burst.mjs
+            scripts/lib/startup-failure-patrol-modes/dedup.mjs
+            scripts/lib/startup-failure-patrol-modes/stuck.mjs
+            scripts/lib/startup-failure-patrol-modes/stdio.mjs
+            scripts/lib/startup-failure-patrol-modes/env.mjs
+            scripts/lib/startup-failure-patrol.mjs
+            scripts/lib/startup-failure-patrol-bodies.mjs
+            scripts/lib/startup-failure-patrol-constants.mjs
+            scripts/lib/startup-failure-patrol-windows.mjs
+            scripts/lib/startup-failure-patrol-pages.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
