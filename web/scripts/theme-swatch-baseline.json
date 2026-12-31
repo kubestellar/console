@@ -1,0 +1,430 @@
+{
+  "count": 85,
+  "findings": [
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:114:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, color: ps.colors.purple }}>16</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:118:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, color: ps.colors.info }}>8</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:123:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div style={{ fontSize: PREV_FS_MICRO, fontWeight: 600, color: PREV_CLR_MUTED, textTransform: 'uppercase', letterSpacing"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:124:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div className=\"px-2 py-1\" style={{ ...ps.row, backgroundColor: PREV_BG_ERROR, borderRadius: PREV_XS, borderLeft: `${PRE"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:125:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ fontSize: PREV_FS_CAPTION, color: ps.colors.error, fontWeight: 600 }}>GPU</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:126:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ fontSize: PREV_FS_MICRO, color: PREV_CLR_MUTED, marginLeft: PREV_XS }}>worker-3 (-2)</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:128:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div className=\"px-2 py-1\" style={{ ...ps.row, backgroundColor: PREV_BG_WARNING, borderRadius: PREV_XS, borderLeft: `${P"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:129:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ fontSize: PREV_FS_CAPTION, color: ps.colors.warning, fontWeight: 600 }}>NIC</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:130:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ fontSize: PREV_FS_MICRO, color: PREV_CLR_MUTED, marginLeft: PREV_XS }}>worker-1 (-1)</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:149:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div key={item.label} className=\"px-2 py-1\" style={{ ...ps.row, backgroundColor: item.color === ps.colors.error ? PREV_B"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:150:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ color: item.color, fontWeight: 600, fontSize: PREV_FS_BODY, minWidth: '16px' }}>{item.count}</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:168:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div key={a.name} className=\"px-2 py-1\" style={{ ...ps.row, backgroundColor: a.severity === 'critical' ? PREV_BG_ERROR :"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:169:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ fontSize: PREV_FS_CAPTION, color: a.severity === 'critical' ? ps.colors.error : ps.colors.warning, fontWe"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:170:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ fontSize: PREV_FS_MICRO, color: PREV_CLR_MUTED, marginLeft: 'auto' }}>{a.ns}</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:190:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ fontSize: PREV_FS_MICRO, color: r.status === 'deployed' ? ps.colors.healthy : ps.colors.error }}>{r.statu"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:191:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ fontSize: PREV_FS_MICRO, color: PREV_CLR_MUTED }}>{r.ver}</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:210:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ color: PREV_CLR_CPU }}>{p.cpu}</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:211:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ color: PREV_CLR_MEM }}>{p.mem}</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:230:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ color: e.type === 'Warning' ? ps.colors.warning : ps.colors.healthy, fontWeight: 600, minWidth: '18px' }}"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:231:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ color: PREV_CLR_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.msg}<"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:265:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, fontSize: PREV_FS_STAT, color: ps.colors.info }}>24</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:269:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, fontSize: PREV_FS_STAT, color: ps.colors.healthy }}>22</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:273:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, fontSize: PREV_FS_STAT, color: ps.colors.warning }}>2</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:291:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, fontSize: PREV_FS_STAT, color: ps.colors.info }}>6</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:297:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div key={s} style={{ fontSize: PREV_FS_CAPTION, color: PREV_CLR_MUTED }}>{s}</div>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:308:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div style={{ fontSize: PREV_FS_HEADLINE, fontWeight: 700, color: ps.colors.healthy }}>$1,247</div>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:313:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, fontSize: PREV_FS_STAT_SM, color: PREV_CLR_CPU }}>$482</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:317:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, fontSize: PREV_FS_STAT_SM, color: PREV_CLR_MEM }}>$635</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:321:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, fontSize: PREV_FS_STAT_SM, color: ps.colors.info }}>$130</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:341:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ color: p.color }}>{p.status}</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:353:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div style={{ fontSize: PREV_FS_FEATURED, fontWeight: 700, color: ps.colors.healthy }}>v0.3.22</div>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:358:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, fontSize: PREV_FS_STAT_SM, color: ps.colors.healthy }}>12</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:362:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, fontSize: PREV_FS_STAT_SM, color: ps.colors.info }}>93%</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:50:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, color: ps.colors.healthy }}>3</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:54:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, color: ps.colors.error }}>1</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:67:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div className=\"px-2 py-1\" style={{ ...ps.row, backgroundColor: PREV_BG_ERROR, borderRadius: PREV_XS }}>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:68:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ color: ps.colors.error, fontWeight: 600, fontSize: PREV_FS_BODY }}>2</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:71:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div className=\"px-2 py-1\" style={{ ...ps.row, backgroundColor: PREV_BG_WARNING, borderRadius: PREV_XS }}>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:72:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ color: ps.colors.warning, fontWeight: 600, fontSize: PREV_FS_BODY }}>1</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:75:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div className=\"px-2 py-1\" style={{ ...ps.row, backgroundColor: PREV_BG_INFO, borderRadius: PREV_XS }}>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:76:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ color: ps.colors.info, fontWeight: 600, fontSize: PREV_FS_BODY }}>1</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:88:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div style={{ fontSize: PREV_FS_HERO, fontWeight: 700, color: ps.colors.purple }}>72%</div>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewA.tsx:97:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, color: ps.colors.purple }}>23</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:103:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div key={f.wf} className=\"px-2 py-1\" style={{ ...ps.row, backgroundColor: PREV_BG_ERROR, borderRadius: PREV_XS, borderL"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:105:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div style={{ fontSize: PREV_FS_CAPTION, fontWeight: 600, color: ps.colors.error }}>{f.wf}</div>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:106:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div style={{ fontSize: PREV_FS_MICRO, color: PREV_CLR_MUTED }}>Failed at: {f.step}</div>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:108:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ fontSize: PREV_FS_MICRO, color: PREV_CLR_MUTED }}>{f.ago}</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:122:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div style={{ height: `${v * PREV_BAR_OPENED_SCALE}px`, backgroundColor: ps.colors.info, borderRadius: '1px', opacity: 0"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:123:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div style={{ height: `${Math.max(0, (PREV_BAR_CLOSED_BASE - v) * PREV_BAR_CLOSED_SCALE)}px`, backgroundColor: ps.colors"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:128:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div style={ps.statBlock}><span style={{ ...ps.statVal, fontSize: PREV_FS_BODY, color: ps.colors.info }}>23</span><span "
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:129:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div style={ps.statBlock}><span style={{ ...ps.statVal, fontSize: PREV_FS_BODY, color: ps.colors.healthy }}>18</span><sp"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:130:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div style={ps.statBlock}><span style={{ ...ps.statVal, fontSize: PREV_FS_BODY, color: ps.colors.purple }}>12</span><spa"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:140:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div style={{ fontSize: PREV_FS_HEADLINE, fontWeight: 700, color: ps.colors.healthy }}>94%</div>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:145:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div style={ps.statBlock}><span style={{ ...ps.statVal, fontSize: PREV_FS_BODY, color: ps.colors.healthy }}>147</span><s"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:146:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div style={ps.statBlock}><span style={{ ...ps.statVal, fontSize: PREV_FS_BODY, color: ps.colors.error }}>9</span><span "
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:163:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ color: PREV_CLR_MUTED }}>{item.label}</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:164:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ fontWeight: 600, color: item.color }}>{item.value}</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:177:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, fontSize: PREV_FS_STAT_SM, color: PREV_CLR_CPU }}>62%</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:181:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, fontSize: PREV_FS_STAT_SM, color: PREV_CLR_MEM }}>78%</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:185:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, fontSize: PREV_FS_STAT_SM, color: ps.colors.healthy }}>45</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:191:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div key={i} style={{ flex: 1, height: `${v * 0.55}px`, backgroundColor: ps.colors.info, borderRadius: '1px', opacity: 0"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:209:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ color: w.running === w.total ? ps.colors.healthy : ps.colors.warning }}>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:231:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ color: PREV_CLR_MUTED, fontSize: PREV_FS_MICRO }}>{a.clusters} clusters</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:251:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ fontWeight: 500, color: PREV_CLR_CPU }}>{n.ns}</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:252:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ color: PREV_CLR_MUTED }}>{n.pods} pods</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:253:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ color: PREV_CLR_MUTED }}>{n.deploys} deploys</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:265:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div style={{ fontSize: PREV_FS_FEATURED, fontWeight: 700, color: ps.colors.healthy }}>Healthy</div>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:276:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ color: f.severity === 'ok' ? PREV_CLR_SECONDARY : ps.colors.warning }}>{f.finding}</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:289:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, fontSize: PREV_FS_STAT, color: ps.colors.healthy }}>11</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:293:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, fontSize: PREV_FS_STAT, color: ps.colors.error }}>1</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:297:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ ...ps.statVal, fontSize: PREV_FS_STAT, color: ps.colors.warning }}>2</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:301:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div className=\"px-2 py-1\" style={{ ...ps.row, backgroundColor: PREV_BG_ERROR, borderRadius: PREV_XS, borderLeft: `${PRE"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:302:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ fontSize: PREV_FS_CAPTION, color: ps.colors.error, fontWeight: 600 }}>worker-4</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:303:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ fontSize: PREV_FS_MICRO, color: PREV_CLR_MUTED, marginLeft: 'auto' }}>unreachable 12m</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:370:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div><span style={{ fontSize: PREV_FS_STAT, fontWeight: 700, color: PREV_COLOR_PURPLE }}>87%</span><div style={ps.muted}"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:372:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div><span style={{ fontSize: PREV_FS_STAT, fontWeight: 700, color: PREV_COLOR_RED }}>3</span><div style={ps.muted}>Fail"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:376:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div className=\"mb-1\" style={{ color: p.color, fontWeight: 600, fontSize: PREV_FS_MICRO }}>{p.name}</div>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:382:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span key={i} style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: dotColor[d], display: 'inline-block', "
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:384:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ color: PREV_CLR_MUTED, fontSize: PREV_FS_LABEL }}>no runs</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:65:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div key={i} style={{ width: '8px', height: '8px', borderRadius: '2px', backgroundColor: i === 3 && wf === 'deploy' ? ps"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:84:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div key={r.name} className=\"px-2 py-1\" style={{ ...ps.row, justifyContent: 'space-between', fontSize: PREV_FS_CAPTION, "
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/CardPreviewB.tsx:87:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<span style={{ color: PREV_CLR_MUTED, fontSize: PREV_FS_MICRO }}>{r.time}</span>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/WidgetExportModalPreview.tsx:150:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div style={{ fontSize: PREV_FS_MICRO, fontWeight: 600, color: PREV_CLR_DIM, marginBottom: PREV_XS }}>{c?.displayName ||"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/WidgetExportModalPreview.tsx:151:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div style={{ fontSize: PREV_FS_STAT_SM, fontWeight: 700, color: ps.colors.purple }}>"
+    },
+    {
+      "finding": "src/components/widgets/widget-export-modal/WidgetExportModalSelectionItems.tsx:99:inline-color",
+      "reason": "grandfathered by the #26533 ratchet; remove this row when fixed",
+      "snippet": "<div"
+    }
+  ]
+}

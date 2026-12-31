@@ -181,6 +181,23 @@ jobs:
           node web/scripts/aria-name-ratchet.mjs
           bash scripts/__tests__/aria-name-ratchet.test.sh
 
+      - name: Theme-swatch ratchet (inline colors)
+        # Gate for #26533 (owner-approved option A): the repo's own
+        # tag-aware scanner (scripts/theme-swatch-scan.mjs, the same
+        # detector Auto-QA's Wednesday ui-design focus runs post-merge)
+        # now blocks PRs at review time. Inline style color properties
+        # on non-theme-aware tags (no bg-current / CSS-var class, no
+        # var(--...) style value) shipped in 30-instance batches since
+        # mid-2026, each caught after merge; no lint rule covers the
+        # class. The gate fails on findings not in
+        # web/scripts/theme-swatch-baseline.json (85 grandfathered at
+        # landing, concentrated in the widget-export-modal previews)
+        # and on stale baseline entries, so the ratchet only tightens.
+        # node only, no web/ install needed.
+        run: |
+          node web/scripts/theme-swatch-ratchet.mjs
+          bash scripts/__tests__/theme-swatch-ratchet.test.sh
+
       - name: Run repo-script test suites (wiring backlog)
         # The scripts/__tests__ suites the wiring ratchet allowlisted
         # before this step landed (console#25292 option A), run here so
