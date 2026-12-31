@@ -91,6 +91,12 @@ export function SidebarNav({
     const hidesActiveItem = section.collapsible && !isOpen && section.items.some(item =>
       isNavHrefActive(pathname, item.href, nestedParentItemIds.has(item.id)),
     )
+    const navAriaLabel = section.label
+      || (section.id === 'primary'
+        ? t('sidebar.customizer.primaryNavigation', 'Primary Navigation')
+        : section.id === 'secondary'
+          ? t('sidebar.customizer.secondaryNavigation', 'Secondary Navigation')
+          : t('sidebar.navigation', 'Navigation'))
 
     return (
       <div key={section.id}>
@@ -98,7 +104,9 @@ export function SidebarNav({
 
         {section.label && !isCollapsed && (
           <button
+            type="button"
             onClick={() => section.collapsible && toggleSection(section.id)}
+            aria-expanded={section.collapsible ? isOpen : undefined}
             data-testid={`sidebar-${section.id}-header`}
             data-active={hidesActiveItem || undefined}
             className={cn(
@@ -113,8 +121,8 @@ export function SidebarNav({
             <span className="flex-1 text-left">{section.label}</span>
             {section.collapsible && (
               isOpen
-                ? <span className="text-xs">▾</span>
-                : <span className="text-xs">▸</span>
+                ? <span className="text-xs" aria-hidden="true">▾</span>
+                : <span className="text-xs" aria-hidden="true">▸</span>
             )}
           </button>
         )}
@@ -122,6 +130,7 @@ export function SidebarNav({
         {(isOpen || !section.collapsible) && (
           <nav
             data-testid={`sidebar-${section.id}-nav`}
+            aria-label={navAriaLabel}
             className="space-y-1"
             onKeyDown={(event) => {
               moveFocusByKey(event, { selector: 'a[data-testid="sidebar-item"]', orientation: 'vertical' })
@@ -170,7 +179,7 @@ export function SidebarNav({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('sidebar.searchNavPlaceholder', 'Search navigation…')}
             aria-label={t('sidebar.searchNav', 'Search navigation')}
-            leadingIcon={<Search className="w-3.5 h-3.5" />}
+            leadingIcon={<Search className="w-3.5 h-3.5" aria-hidden="true" />}
             trailingIcon={searchQuery ? (
               <button
                 type="button"
@@ -179,7 +188,7 @@ export function SidebarNav({
                 className="pointer-events-auto text-muted-foreground hover:text-foreground min-h-11 min-w-11"
                 aria-label={t('common.clearSearch')}
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             ) : undefined}
           />
@@ -202,11 +211,12 @@ export function SidebarNav({
 
             {index === PRIMARY_SECTION_INDEX && showAddMore && !isCollapsed && !isSearching && (
               <button
+                type="button"
                 data-testid="sidebar-customize"
                 onClick={onAddMore}
                 className="w-full flex items-center gap-3 px-3 py-1.5 mt-1 text-xs text-muted-foreground/60 hover:text-muted-foreground hover:bg-secondary/30 rounded-lg transition-colors"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{t('sidebar.addMore', 'Add dashboard cards…')}</span>
               </button>
             )}

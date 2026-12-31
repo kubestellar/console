@@ -30,6 +30,7 @@ export function SidebarCollapseControls({
       style={{ left: sidebarWidth + SIDEBAR_CONTROLS_LEFT_OFFSET_PX }}
     >
       <button
+        type="button"
         data-testid="sidebar-collapse-toggle"
         onClick={onToggleCollapse}
         aria-expanded={!isCollapsed}
@@ -42,6 +43,7 @@ export function SidebarCollapseControls({
           : <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />}
       </button>
       <button
+        type="button"
         onClick={onTogglePin}
         aria-pressed={isPinned}
         className={cn(

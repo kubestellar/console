@@ -46,8 +46,11 @@ function isGroundControlItem(href: string): boolean {
 }
 
 function renderIcon(iconName: string, className?: string) {
-  const IconComponent = iconRegistry[iconName] as import('react').ComponentType<{ className?: string }> | undefined
-  return IconComponent ? <IconComponent className={className} /> : null
+  const IconComponent = iconRegistry[iconName] as import('react').ComponentType<{
+    className?: string
+    'aria-hidden'?: boolean | 'true' | 'false'
+  }> | undefined
+  return IconComponent ? <IconComponent className={className} aria-hidden="true" /> : null
 }
 
 function getCompactBadgeLabel(badgeValue: string): string {
@@ -190,13 +193,15 @@ export function SidebarNavItemRow({
                 className="w-[150px] md:w-full md:flex-1 shrink bg-transparent border-b border-purple-500 outline-hidden text-foreground text-sm min-w-0"
               />
             )}
-            {!isCollapsed && <GripVertical className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0" />}
+            {!isCollapsed && <GripVertical className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0" aria-hidden="true" />}
           </div>
         ) : (
           <>
             <NavLink
               to={item.href}
               end={matchExact}
+              aria-current="page"
+              aria-label={isCollapsed ? item.label : undefined}
               data-testid="sidebar-item"
               data-test-label={item.label}
               onClick={() => emitSidebarNavigated(item.href)}

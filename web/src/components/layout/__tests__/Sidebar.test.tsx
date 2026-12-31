@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { Sidebar } from '../Sidebar'
+import { SidebarCollapseControls } from '../sidebar/SidebarCollapseControls'
 import type { SidebarShellProps } from '../SidebarShell'
 
 vi.mock('react-i18next', () => ({
@@ -99,5 +100,43 @@ describe('Sidebar', () => {
 
     await user.click(screen.getByTestId('add-card-btn'))
     expect(mockOpenAddCardModal).toHaveBeenCalledTimes(1)
+  })
+})
+
+const EXPANDED_SIDEBAR_WIDTH_PX = 256
+const COLLAPSED_SIDEBAR_WIDTH_PX = 80
+
+describe('SidebarCollapseControls ARIA state', () => {
+  it('reflects expanded and collapsed states with aria-expanded and decorative icons hidden', () => {
+    const { rerender } = render(
+      <SidebarCollapseControls
+        isCollapsed={false}
+        isPinned={true}
+        sidebarWidth={EXPANDED_SIDEBAR_WIDTH_PX}
+        isMissionFullScreen={false}
+        onToggleCollapse={vi.fn()}
+        onTogglePin={vi.fn()}
+      />,
+    )
+
+    const toggle = screen.getByTestId('sidebar-collapse-toggle')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle).toHaveAttribute('aria-label', 'layout.sidebar.collapseSidebar')
+    expect(toggle.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+
+    rerender(
+      <SidebarCollapseControls
+        isCollapsed={true}
+        isPinned={false}
+        sidebarWidth={COLLAPSED_SIDEBAR_WIDTH_PX}
+        isMissionFullScreen={false}
+        onToggleCollapse={vi.fn()}
+        onTogglePin={vi.fn()}
+      />,
+    )
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveAttribute('aria-label', 'layout.sidebar.expandSidebar')
+    expect(toggle.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   })
 })
