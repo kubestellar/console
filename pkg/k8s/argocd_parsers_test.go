@@ -40,7 +40,7 @@ func TestParseGeneratorTypes_Matrix(t *testing.T) {
 }
 
 func TestParseGeneratorTypes_AllKnownTypes(t *testing.T) {
-	knownTypes := []string{"list", "clusters", "cluster", "git", "matrix", "merge", "scmProvider", "pullRequest", "clusterDecisionResource"}
+	knownTypes := []string{"list", "clusters", "cluster", "git", "matrix", "merge", "scmProvider", "pullRequest", "clusterDecisionResource", "plugin"}
 	for _, typ := range knownTypes {
 		generators := []interface{}{
 			map[string]interface{}{typ: map[string]interface{}{}},
@@ -205,6 +205,55 @@ func TestParseArgoApplicationsFromList_FullApp(t *testing.T) {
 	assert.Equal(t, "charts/my-app", app.Source.Path)
 	assert.Equal(t, "main", app.Source.TargetRevision)
 	assert.NotEmpty(t, app.LastSynced)
+}
+
+func TestParseArgoApplicationsFromList_MultipleSources(t *testing.T) {
+	m := &MultiClusterClient{}
+	list := &unstructured.UnstructuredList{
+		Items: []unstructured.Unstructured{{
+			Object: map[string]interface{}{
+				"metadata": map[string]interface{}{"name": "my-app", "namespace": "argocd"},
+				"spec": map[string]interface{}{
+					"sources": []interface{}{
+						map[string]interface{}{
+							"repoURL":        "https://github.com/org/charts",
+							"path":           "charts/my-app",
+							"targetRevision": "v1.2.3",
+						},
+						map[string]interface{}{"repoURL": "https://github.com/org/values", "ref": "values"},
+					},
+				},
+			},
+		}},
+	}
+
+	apps, err := m.parseArgoApplicationsFromList(list, "prod-cluster")
+	require.NoError(t, err)
+	require.Len(t, apps, 1)
+	assert.Equal(t, v1alpha1.ArgoApplicationSource{
+		RepoURL:        "https://github.com/org/charts",
+		Path:           "charts/my-app",
+		TargetRevision: "v1.2.3",
+	}, apps[0].Source)
+}
+
+func TestArgoAppSetAppCount(t *testing.T) {
+	twoApps := []interface{}{map[string]interface{}{"name": "a"}, map[string]interface{}{"name": "b"}}
+	tests := []struct {
+		name   string
+		status map[string]interface{}
+		want   int
+	}{
+		{"resources", map[string]interface{}{"resources": twoApps}, 2},
+		{"count of a cut-off list", map[string]interface{}{"resources": twoApps, "resourcesCount": int64(6000)}, 6000},
+		{"rollout status only", map[string]interface{}{"applicationStatus": twoApps}, 2},
+		{"nothing", map[string]interface{}{}, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, argoAppSetAppCount(tt.status))
+		})
+	}
 }
 
 func TestParseArgoApplicationsFromList_FallbackReconciledAt(t *testing.T) {

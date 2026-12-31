@@ -134,9 +134,9 @@ func (m *MultiClusterClient) parseArgoApplicationsFromList(list interface{}, con
 			AppSet:       item.GetLabels()[argoAppSetNameLabel],
 		}
 
-		// Parse spec.source
+		// Parse spec.source or spec.sources
 		if spec, found, _ := unstructuredNestedMap(content, "spec"); found {
-			if source, sourceFound, _ := unstructuredNestedMap(spec, "source"); sourceFound {
+			if source := argoAppSource(spec); source != nil {
 				if repoURL, ok := source["repoURL"].(string); ok {
 					app.Source.RepoURL = repoURL
 				}
@@ -182,6 +182,17 @@ func (m *MultiClusterClient) parseArgoApplicationsFromList(list interface{}, con
 	}
 
 	return apps, nil
+}
+
+// argoAppSource returns the source of an Application spec. An Application with
+// several sources is represented by the first one, as ArgoCD does itself.
+func argoAppSource(spec map[string]interface{}) map[string]interface{} {
+	if sources, ok := spec["sources"].([]interface{}); ok && len(sources) > 0 {
+		first, _ := sources[0].(map[string]interface{})
+		return first
+	}
+	source, _, _ := unstructuredNestedMap(spec, "source")
+	return source
 }
 
 // parseArgoTimeAgo converts an ISO 8601 timestamp string to a human-readable "X ago" format
@@ -319,10 +330,7 @@ func (m *MultiClusterClient) parseArgoApplicationSetsFromList(list interface{}, 
 			if conditions, ok := status["conditions"].([]interface{}); ok {
 				appSet.Status = parseAppSetConditionStatus(conditions)
 			}
-			// Parse status.applicationStatus for app count
-			if appStatuses, ok := status["applicationStatus"].([]interface{}); ok {
-				appSet.AppCount = len(appStatuses)
-			}
+			appSet.AppCount = argoAppSetAppCount(status)
 		}
 
 		appSets = append(appSets, appSet)
@@ -331,10 +339,28 @@ func (m *MultiClusterClient) parseArgoApplicationSetsFromList(list interface{}, 
 	return appSets
 }
 
+// argoAppSetAppCount returns how many Applications an ApplicationSet manages.
+// status.resourcesCount is the full number, because status.resources is cut off
+// for very large sets. status.applicationStatus is filled in only for sets with
+// a progressive rollout, so it is the fallback for versions without resources.
+func argoAppSetAppCount(status map[string]interface{}) int {
+	switch count := status["resourcesCount"].(type) {
+	case int64:
+		return int(count)
+	case float64:
+		return int(count)
+	}
+	if resources, ok := status["resources"].([]interface{}); ok {
+		return len(resources)
+	}
+	appStatuses, _ := status["applicationStatus"].([]interface{})
+	return len(appStatuses)
+}
+
 // parseGeneratorTypes extracts generator type names from the generators array
 func parseGeneratorTypes(generators []interface{}) []string {
 	types := make([]string, 0, len(generators))
-	knownTypes := []string{"list", "clusters", "cluster", "git", "matrix", "merge", "scmProvider", "pullRequest", "clusterDecisionResource"}
+	knownTypes := []string{"list", "clusters", "cluster", "git", "matrix", "merge", "scmProvider", "pullRequest", "clusterDecisionResource", "plugin"}
 
 	for _, gen := range generators {
 		genMap, ok := gen.(map[string]interface{})
