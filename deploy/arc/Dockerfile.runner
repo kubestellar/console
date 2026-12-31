@@ -23,17 +23,31 @@ FROM summerwind/actions-runner:v2.327.1-ubuntu-22.04
 
 USER root
 
-# Install the OpenShift client (oc). The stable channel mirror hosts the
-# current 4.x client bundle; the tarball is extracted into /usr/local/bin
-# so both the runner user's PATH and the Actions job shell find it
-# (job shells run as the `runner` user, whose default PATH includes
+# Install the OpenShift client (oc). The versioned mirror directory hosts
+# the client bundle for one exact release; the tarball is extracted into
+# /usr/local/bin so both the runner user's PATH and the Actions job shell
+# find it (job shells run as the `runner` user, whose default PATH includes
 # /usr/local/bin). `oc` embeds kubectl, so this also refreshes the
 # cluster CLI without touching the base image's copy.
+#
+# The version is pinned and the tarball digest verified (#26746): `stable`
+# is a floating channel the mirror republishes on every OpenShift release,
+# so an unpinned fetch ships whatever bytes it serves that day into the
+# runner fleet with no tamper evidence. Bump OC_VERSION deliberately and
+# update OC_SHA256 from the mirror's published sha256sum.txt for that
+# version (https://mirror.openshift.com/pub/openshift-v4/clients/ocp/<version>/sha256sum.txt),
+# the same discipline the console Dockerfile's mcp-binaries stage and the
+# CI tool installs (#20490) already follow. `oc version --client` is the
+# post-install soundness check: a verified install must pass it, so the
+# failure is not masked.
+ARG OC_VERSION=5.0.6
+ARG OC_SHA256=8dbbf30d026c1cb2d927d1c01b28df1d1e331570701158856ca75a7782edd1f1
 RUN set -eux; \
     curl -fsSL -o /tmp/openshift-client.tar.gz \
-      https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable/openshift-client-linux.tar.gz; \
+      "https://mirror.openshift.com/pub/openshift-v4/clients/ocp/${OC_VERSION}/openshift-client-linux.tar.gz"; \
+    echo "${OC_SHA256}  /tmp/openshift-client.tar.gz" | sha256sum -c -; \
     tar -C /usr/local/bin -xzf /tmp/openshift-client.tar.gz oc kubectl; \
     rm -f /tmp/openshift-client.tar.gz; \
-    oc version --client || true
+    oc version --client
 
 USER runner
