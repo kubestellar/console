@@ -42,9 +42,11 @@
 #      the workflow ever pins a literal name, the doc's derivation
 #      sentence must move in the same change (INVERSION: both halves
 #      move together).
-#   5. The version-tag example in the block names a real stable tag
-#      that exists on the registry (the example is a pull string; an
-#      invented version teaches a pull that fails).
+#   5. The version-tag example in the block names a real released
+#      version, proven by the CHANGELOG.md "## [vX.Y.Z]" heading the
+#      release workflow's own pre-tag gate requires (checkout-
+#      independent: holds in the tagless shallow checkout CI uses);
+#      where the local clone has tags, the git tag is reported too.
 #   6. The doc's channel-tag claims (latest/weekly/nightly) match the
 #      tags the workflow's manifest step actually creates (TAG_ARGS).
 #
@@ -99,8 +101,9 @@ summary() {
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 RELEASING_DOC="${REPO_ROOT}/docs/RELEASING.md"
 RELEASE_WORKFLOW="${REPO_ROOT}/.github/workflows/release.yml"
+CHANGELOG="${REPO_ROOT}/CHANGELOG.md"
 
-for f in "$RELEASING_DOC" "$RELEASE_WORKFLOW"; do
+for f in "$RELEASING_DOC" "$RELEASE_WORKFLOW" "$CHANGELOG"; do
   if [ ! -f "$f" ]; then
     echo "release-docs-image-name-drift: missing file under test: $f" >&2
     exit 1
@@ -166,21 +169,39 @@ fi
 
 # --- 5. The version-tag example names a tag the pipeline can produce --------------
 
-# The example version tag must exist as a git tag (the pipeline tags the
-# image with the version it releases; a git tag is the strongest
-# no-network proof the version was ever released). Accept any vX.Y.Z
-# string in the block's example lines.
+# The example version tag must name a version the pipeline actually
+# released. Two proofs, in the order the release itself produces them:
+#
+#   a. CHANGELOG.md carries the "## [vX.Y.Z]" heading. The release
+#      workflow's own "Changelog pre-flight" step
+#      (scripts/check-release-changelog.sh, run before "Create and push
+#      tag") refuses to cut a stable tag whose heading is missing, so a
+#      heading in the tree is the checkout-independent record that the
+#      version shipped. This is the proof the suite asserts: it reads a
+#      tracked file, so it holds in any checkout, including the
+#      tagless shallow checkout actions/checkout produces in build-gate
+#      (fetch-depth 1, no tags fetched - `git tag -l` is empty there,
+#      which is exactly how this arm first went red in CI while passing
+#      in a full clone).
+#   b. Where the local clone did fetch tags, `git rev-parse
+#      refs/tags/<TAG>` is checked as well and reported, never as the
+#      sole gate: a local clone with a stale tag namespace must not be
+#      able to make the arm pass without the changelog heading.
 EXAMPLE_TAG="$(printf '%s\n' "$IMAGE_SECTION" | grep -oE 'ghcr\.io/kubestellar/console:v[0-9]+\.[0-9]+\.[0-9]+' | head -1 | sed 's/.*://')"
 
 if [ -z "$EXAMPLE_TAG" ]; then
   fail "the block's version-tag example names a released version" \
     "docs/RELEASING.md's Docker Images block carries no ghcr.io/kubestellar/console:vX.Y.Z example; a version-less image block teaches pulls the reader cannot complete for a pinned install (the chart README's own example is image.tag pinned to a released version)"
 else
-  if git -C "$REPO_ROOT" rev-parse -q --verify "refs/tags/${EXAMPLE_TAG}" >/dev/null 2>&1; then
-    pass "the block's version-tag example (${EXAMPLE_TAG}) is a released git tag"
+  if grep -Fq "## [${EXAMPLE_TAG}]" "$CHANGELOG"; then
+    if git -C "$REPO_ROOT" rev-parse -q --verify "refs/tags/${EXAMPLE_TAG}" >/dev/null 2>&1; then
+      pass "the block's version-tag example (${EXAMPLE_TAG}) is a released version (changelog heading + git tag)"
+    else
+      pass "the block's version-tag example (${EXAMPLE_TAG}) is a released version (changelog heading; shallow checkout carries no tags)"
+    fi
   else
-    fail "the block's version-tag example (${EXAMPLE_TAG}) is a released git tag" \
-      "docs/RELEASING.md's Docker Images block uses ${EXAMPLE_TAG} as its versioned pull example, but no such git tag exists (git tag -l '${EXAMPLE_TAG}' is empty) - the pipeline tags the image with versions it releases, so the example teaches a pull that fails"
+    fail "the block's version-tag example (${EXAMPLE_TAG}) is a released version" \
+      "docs/RELEASING.md's Docker Images block uses ${EXAMPLE_TAG} as its versioned pull example, but CHANGELOG.md carries no '## [${EXAMPLE_TAG}]' heading - the release workflow's changelog pre-flight refuses to cut a stable tag without one, so the example names a version that was never released and the pull it teaches fails"
   fi
 fi
 
