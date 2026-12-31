@@ -312,7 +312,8 @@ describe('NamespaceAccessPanel', () => {
     expect(authFetch).not.toHaveBeenCalled()
   })
 
-  it('handles fetch access error gracefully', async () => {
+  it('displays an inline alert banner with retry when fetching access fails with 403', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(api.get).mockRejectedValue(new Error('403 Forbidden'))
 
     render(
@@ -324,8 +325,114 @@ describe('NamespaceAccessPanel', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText(/No role bindings found/i)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent(/Admin access required to view namespace details/i)
     })
+    expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument()
+    expect(screen.queryByText(/No role bindings found/i)).not.toBeInTheDocument()
+    expect(mockShowToast).toHaveBeenCalledWith('Admin access required to view namespace details', 'error')
+  })
+
+  it('retries fetching namespace access when the Retry button is clicked', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(api.get)
+      .mockRejectedValueOnce(new Error('Network unavailable'))
+      .mockResolvedValueOnce({ data: { bindings: mockAccessEntries } })
+
+    render(
+      <NamespaceAccessPanel
+        namespace={mockNamespace}
+        isAdmin={true}
+        onGrantAccess={mockOnGrantAccess}
+      />
+    )
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Failed to fetch namespace access/i)
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: /Retry/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText('alice')).toBeInTheDocument()
+    })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('displays a translated inline alert when revoking access fails without leaking raw server error text', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(api.get).mockResolvedValue({ data: { bindings: mockAccessEntries } })
+    vi.mocked(authFetch).mockResolvedValue({
+      ok: false,
+      json: async () => ({ error: 'RBAC delete denied' }),
+    } as Response)
+
+    render(
+      <NamespaceAccessPanel
+        namespace={mockNamespace}
+        isAdmin={true}
+        onGrantAccess={mockOnGrantAccess}
+      />
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('alice')).toBeInTheDocument()
+    })
+
+    const revokeButtons = screen.getAllByTitle(/Revoke access/i)
+    await userEvent.click(revokeButtons[0])
+    await userEvent.click(screen.getByRole('button', { name: /^Revoke$/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Failed to revoke access')
+    })
+    expect(screen.getByRole('alert')).not.toHaveTextContent('RBAC delete denied')
+    expect(mockShowToast).toHaveBeenCalledWith('Failed to revoke access', 'error')
+  })
+
+  it('does not render overlapping alert banners when a fetch error occurs after a revoke error', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(api.get)
+      .mockResolvedValueOnce({ data: { bindings: mockAccessEntries } })
+      .mockRejectedValueOnce(new Error('Network unavailable'))
+    vi.mocked(authFetch).mockResolvedValue({
+      ok: false,
+      json: async () => ({ error: 'RBAC delete denied' }),
+    } as Response)
+
+    const { rerender } = render(
+      <NamespaceAccessPanel
+        namespace={mockNamespace}
+        isAdmin={true}
+        onGrantAccess={mockOnGrantAccess}
+      />
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('alice')).toBeInTheDocument()
+    })
+
+    const revokeButtons = screen.getAllByTitle(/Revoke access/i)
+    await userEvent.click(revokeButtons[0])
+    await userEvent.click(screen.getByRole('button', { name: /^Revoke$/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Failed to revoke access')
+    })
+
+    rerender(
+      <NamespaceAccessPanel
+        namespace={{ ...mockNamespace }}
+        isAdmin={true}
+        onGrantAccess={mockOnGrantAccess}
+      />
+    )
+
+    await waitFor(() => {
+      const alerts = screen.getAllByRole('alert')
+      expect(alerts).toHaveLength(1)
+      expect(alerts[0]).toHaveTextContent(/Failed to fetch namespace access/i)
+    })
+    expect(screen.queryByText('Failed to revoke access')).not.toBeInTheDocument()
   })
 
   it('refetches access entries after namespace changes', async () => {
