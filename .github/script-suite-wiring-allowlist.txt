@@ -56,3 +56,11 @@
 # entry carried while its build-gate ran --strict on the still-unwired suite;
 # dropped here rather than carried, the same move the entries above made.
 
+
+release-docs-image-name-drift.test.sh
+# (the release-docs image-name drift suite): wired by this PR adding its
+# run line to pre-merge-gate.yml's "Run repo-script test suites (wiring
+# backlog)" step - the one-line workflow wiring this lane's token cannot
+# push (.github/workflows/ is protected at this tier), so the run line is
+# recorded here for a workflows-capable lane to land; the same shape the
+# arc-runner-oc-pin entry above carried.
