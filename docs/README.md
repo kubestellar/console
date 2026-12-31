@@ -45,6 +45,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/DeploymentRolloutTracker.md](components/DeploymentRolloutTracker.md) | Component reference for the Deployment Rollout Tracker (Insights suite) dashboard card. |
 | [components/DrasiPipelineHealth.md](components/DrasiPipelineHealth.md) | Component reference for the Drasi Pipeline Health (Drasi suite, agent-served read path) dashboard card. |
 | [components/DrasiReactiveGraph.md](components/DrasiReactiveGraph.md) | Component reference for the Drasi Reactive Graph (Drasi suite) dashboard card. |
+| [components/DrasiTopology.md](components/DrasiTopology.md) | Component reference for the Drasi Topology (Drasi suite, server-side graph aggregation) dashboard card. |
 | [components/EPPRouting.md](components/EPPRouting.md) | Component reference for the EPP Routing card. |
 | [components/EventsTimeline.md](components/EventsTimeline.md) | Component reference for the Events Timeline (Events suite) dashboard card, hybrid config-plus-bespoke with a ghost data hook. |
 | [components/EventSummary.md](components/EventSummary.md) | Component reference for the Event Summary (Alerts suite) dashboard card, hybrid config-plus-bespoke with a ghost `useEventSummary` hook. |
