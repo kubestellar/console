@@ -41,8 +41,6 @@
 
 import { createContext, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useDemoMode } from '../../hooks/useDemoMode'
-import { isAgentUnavailable, wasAgentEverConnected } from '../../hooks/useLocalAgent'
-import { isInClusterMode } from '../../hooks/useBackendHealth'
 import { useOptionalStack } from '../../contexts/StackContext'
 import { CARD_LOADING_TIMEOUT_MS } from '../../lib/constants/network'
 import type { DemoReason, CardDemoStateOptions, CardDemoStateResult } from './CardDataContext.types'
@@ -303,15 +301,11 @@ export function useCardDemoState(options: CardDemoStateOptions = {}): CardDemoSt
       return { shouldUseDemoData: true, reason: 'global-demo-mode' as DemoReason, showDemoBadge: true }
     }
 
-    // 4. Agent-dependent card but agent is offline AND backend is also unavailable
-    //    When backend is connected (cluster mode), allow live data via backend API.
-    //    If the agent was previously connected this session, cached data is still
-    //    available — don't force demo mode, let cards show stale cached data (#10470).
-    if (requires === 'agent' && isAgentUnavailable() && !isInClusterMode() && !wasAgentEverConnected()) {
-      return { shouldUseDemoData: true, reason: 'agent-offline' as DemoReason, showDemoBadge: true }
-    }
-
-    // 5. Specific endpoint returned 404/error
+    // 4. Specific endpoint returned 404/error (card explicitly signals live data unavailable)
+    //    Agent-offline fallback removed: the cache layer (useCache) correctly serves
+    //    stale cached data when the agent is offline. Only explicit endpoint failures
+    //    (isLiveDataAvailable=false) should trigger demo fallback. This preserves the
+    //    CACHE-FIRST contract: cached data always wins over demo fallback (#26822).
     if (!isLiveDataAvailable) {
       return { shouldUseDemoData: true, reason: 'endpoint-missing' as DemoReason, showDemoBadge: true }
     }

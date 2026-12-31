@@ -4,7 +4,6 @@ export type CardRequirement = 'agent' | 'backend' | 'stack' | 'none'
 /** Why the card is using demo data */
 export type DemoReason =
   | 'global-demo-mode'      // User has demo mode enabled
-  | 'agent-offline'         // Agent is not connected
   | 'endpoint-missing'      // Specific endpoint returned 404/error
   | 'stack-not-selected'    // Card requires a stack but none selected
   | 'demo-only-card'        // Card is demo-only (requires: 'none')

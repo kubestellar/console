@@ -108,7 +108,8 @@ describe('ClusterGroups', () => {
   })
 
   it('renders demo data when shouldUseDemoData is true', () => {
-    mockCardDemoState.mockReturnValue({ shouldUseDemoData: true, reason: 'agent-offline', showDemoBadge: true })
+    // agent-offline reason removed per CACHE-FIRST contract (#26822); use endpoint-missing instead
+    mockCardDemoState.mockReturnValue({ shouldUseDemoData: true, reason: 'endpoint-missing', showDemoBadge: true })
     render(<ClusterGroups />)
     // Demo groups include 'all-healthy-clusters'
     expect(screen.getByText('all-healthy-clusters')).toBeInTheDocument()
