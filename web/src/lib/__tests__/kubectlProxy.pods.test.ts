@@ -331,5 +331,43 @@ describe('KubectlProxy — pod resource transformations', () => {
       mockExec(proxy, podWith(status))
       expect(await proxy.getPodIssues('ctx')).toEqual([])
     })
+
+    describe('stuck pods', () => {
+      const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+      const running = (minutes: number, extra: object = {}) => ({
+        phase: 'Running',
+        containerStatuses: [{ state: { running: { startedAt: minutesAgo(minutes) } }, ...extra }],
+      })
+      const issuesOf = async (status: object, metadata: object = {}) => {
+        const pod = { metadata: { name: 'p', namespace: 'default', ...metadata }, status }
+        mockExec(proxy, JSON.stringify({ items: [pod] }))
+        return (await proxy.getPodIssues('ctx')).map(issue => issue.issues)
+      }
+
+      it('reports a container that is still not ready after 5 minutes', async () => {
+        expect(await issuesOf(running(6, { ready: false }))).toEqual([['Not ready']])
+        expect(await issuesOf(running(4, { ready: false }))).toEqual([])
+        expect(await issuesOf(running(60, { ready: true }))).toEqual([])
+      })
+
+      it('says how often a container restarted', async () => {
+        expect(await issuesOf(running(1, { ready: true, restartCount: 8 }))).toEqual([['High restarts (8)']])
+        expect(await issuesOf(running(1, { ready: true, restartCount: 5 }))).toEqual([])
+      })
+
+      it('reports a pod that is pending for over 2 minutes, unless the cause is known', async () => {
+        const pending = { phase: 'Pending', containerStatuses: [{ state: { waiting: { reason: 'ContainerCreating' } } }] }
+        const badImage = { phase: 'Pending', containerStatuses: [{ state: { waiting: { reason: 'ImagePullBackOff' } } }] }
+        expect(await issuesOf(pending, { creationTimestamp: minutesAgo(3) })).toEqual([['Pending']])
+        expect(await issuesOf(pending, { creationTimestamp: minutesAgo(1) })).toEqual([])
+        expect(await issuesOf(badImage, { creationTimestamp: minutesAgo(3) })).toEqual([['ImagePullBackOff']])
+      })
+
+      it('reports a pod that is terminating for over 5 minutes', async () => {
+        const status = running(60, { ready: true })
+        expect(await issuesOf(status, { deletionTimestamp: minutesAgo(12) })).toEqual([['Stuck terminating (12m)']])
+        expect(await issuesOf(status, { deletionTimestamp: minutesAgo(1) })).toEqual([])
+      })
+    })
   })
 })
