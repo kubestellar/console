@@ -9,7 +9,7 @@
  *
  * POST bodies arrive in two shapes (Content-Type decides):
  *   - application/csp-report  → { "csp-report": { ... } }   (report-uri)
- *   - application/reports     → [ { "type": "csp-violation", "body": {...} } ]
+ *   - application/reports+json → [ { "type": "csp-violation", "body": {...} } ]
  *                                                               (Report-To)
  *
  * Bounded by design (issue #25824):
@@ -39,7 +39,7 @@ const ALLOWED_METHODS = "POST, OPTIONS"
 
 /** Content types the two CSP reporting mechanisms use. */
 const CSP_REPORT_CONTENT_TYPE = "application/csp-report"
-const REPORT_TO_CONTENT_TYPE = "application/reports"
+const REPORT_TO_CONTENT_TYPE = "application/reports+json"
 
 /** FNV-1a 32-bit hash of the bounded log line, so duplicate reports (a
  * violated directive firing per-request) can be counted by log tooling

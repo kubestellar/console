@@ -33,10 +33,10 @@ const cspReportMaxBodyBytes = 64 * 1024
 
 // cspReportContentTypes are the two content types browsers use: the legacy
 // report-uri mechanism (application/csp-report) and the Report-To mechanism
-// (application/reports).
+// (application/reports+json).
 var cspReportContentTypes = map[string]bool{
-	"application/csp-report": true,
-	"application/reports":    true,
+	"application/csp-report":   true,
+	"application/reports+json": true,
 }
 
 // cspReportBody is the legacy report-uri shape: {"csp-report": {...}}.
@@ -125,7 +125,7 @@ func CSPReportHandler(c *fiber.Ctx) error {
 
 	var fields cspReportFields
 	body := c.Body()
-	if strings.EqualFold(contentType, "application/reports") {
+	if strings.EqualFold(contentType, "application/reports+json") {
 		var entries []cspReportToEntry
 		if err := json.Unmarshal(body, &entries); err != nil {
 			slog.Warn("[CSPReport] rejected unparseable body", "bytes", len(body))
