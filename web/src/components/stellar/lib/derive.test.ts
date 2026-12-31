@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterAll } from 'vitest';
 import * as derive from './derive';
 
-const { describePhase, workloadFromPodName } = derive.__testables;
+const { describePhase } = derive.__testables;
 const now = Date.now();
 vi.useFakeTimers();
 vi.setSystemTime(now);
@@ -20,13 +20,6 @@ describe('derivePhase', () => {
     expect(describePhase('escalated', '')).toMatchObject({ phase: 'escalated' });
     expect(describePhase('exhausted', '')).toMatchObject({ phase: 'exhausted' });
     expect(describePhase('unknown', 'custom')).toMatchObject({ label: 'custom', phase: 'unknown' });
-  });
-});
-
-describe('workloadFromPodName', () => {
-  it('parses deployment name from pod name', () => {
-    expect(workloadFromPodName('foo-bar-12345-abcde')).toBe('foo-bar');
-    expect(workloadFromPodName('foo-bar')).toBe('foo-bar');
   });
 });
 

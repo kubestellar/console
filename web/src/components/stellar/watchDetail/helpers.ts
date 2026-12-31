@@ -3,6 +3,7 @@ import type { StellarNotification, StellarWatch } from '../../../types/stellar'
 // severityColor used to be redefined here identically to lib/derive.ts and
 // EventModal.utils.ts; re-export the shared implementation instead.
 export { severityColor } from '../lib/derive'
+export { deploymentNameFromPodName } from '../lib/podName'
 
 export const EVENT_TIMELINE_LIMIT = 10
 export const STALE_THRESHOLD_MS = 10 * 60 * 1000
@@ -14,17 +15,6 @@ export const WATCH_TIMELINE_TIMESTAMP_STYLE = {
   color: 'var(--s-text-muted)',
   minWidth: 70,
 } as const
-
-export function deploymentNameFromPodName(podName: string): string {
-  const parts = podName.split('-')
-  if (parts.length < 3) return podName
-  const last = parts[parts.length - 1]
-  const prev = parts[parts.length - 2]
-  const looksLikeRS = /^[a-z0-9]{5,10}$/.test(prev)
-  const looksLikePodSuffix = last.length >= 4 && last.length <= 6 && /^[a-z0-9]+$/.test(last)
-  if (looksLikeRS && looksLikePodSuffix) return parts.slice(0, -2).join('-')
-  return podName
-}
 
 export function formatRelative(iso: string): string {
   const ms = Date.now() - new Date(iso).getTime()

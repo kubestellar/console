@@ -30,13 +30,13 @@ function makeNotif(overrides: Partial<StellarNotification> = {}): StellarNotific
     id: 'n1',
     type: 'event',
     severity: 'warning',
-    title: 'BackOff — production/api-server-abc12-xyz56',
+    title: 'BackOff — production/api-server-7d4c5b9f4-x2k9p',
     body: 'Container keeps restarting',
     read: false,
     createdAt: new Date(Date.now() - 5 * 60_000).toISOString(),
     cluster: 'prod',
     namespace: 'production',
-    dedupeKey: 'ev:prod:production:api-server-abc12-xyz56:BackOff',
+    dedupeKey: 'ev:prod:production:api-server-7d4c5b9f4-x2k9p:BackOff',
     ...overrides,
   }
 }

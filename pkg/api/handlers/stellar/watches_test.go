@@ -145,35 +145,15 @@ func TestDeploymentNameFromPodName(t *testing.T) {
 		{"short pod name (no stripping)", "my-app", "my-app"},
 		{"two-part name", "app-suffix", "app-suffix"},
 		{"pod name without RS hash pattern", "app-ABC-xz9k2", "app-ABC-xz9k2"},
+		{"daemonset pod", "node-exporter-x7k2p", "node-exporter-x7k2p"},
+		{"daemonset pod, short word", "kube-proxy-x7k2p", "kube-proxy-x7k2p"},
+		{"plain workload name", "web-cache-redis", "web-cache-redis"},
+		{"statefulset pod", "postgres-0", "postgres-0"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := deploymentNameFromPodName(tt.podName)
 			assert.Equal(t, tt.expected, got)
-		})
-	}
-}
-
-// ---------- looksLikeRSHash ----------
-
-func TestLooksLikeRSHash(t *testing.T) {
-	tests := []struct {
-		input    string
-		expected bool
-	}{
-		{"7f8b9c6d4", true},  // typical 9-char RS hash
-		{"abcde", true},      // minimum 5 chars
-		{"abcdefghij", true}, // maximum 10 chars
-		{"abc", false},       // too short
-		{"abcdefghijk", false}, // too long (11 chars)
-		{"ABC123", false},      // uppercase not allowed
-		{"abc-de", false},      // hyphens not allowed
-		{"12345", true},        // all digits valid
-		{"a1b2c", true},        // mix of lowercase and digits
-	}
-	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
-			assert.Equal(t, tt.expected, looksLikeRSHash(tt.input))
 		})
 	}
 }

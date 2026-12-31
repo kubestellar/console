@@ -133,6 +133,24 @@ describe('WatchCard', () => {
     expect(screen.getByText('↻ Restart now')).toBeInTheDocument()
   })
 
+  it.each([
+    ['api-server-7d4c5b9f4-x2k9p', 'production/api-server on'],
+    ['node-exporter-x7k2p', 'production/node-exporter-x7k2p on'],
+  ])('asks to restart the right workload for pod %s', (resourceName, target) => {
+    const onAction = vi.fn()
+    render(
+      <WatchCard
+        watch={{ ...baseWatch, namespace: 'production', resourceKind: 'Pod', resourceName }}
+        onResolve={vi.fn()}
+        onDismiss={vi.fn()}
+        onSnooze={vi.fn()}
+        onAction={onAction}
+      />
+    )
+    fireEvent.click(screen.getByText('↻ Restart now'))
+    expect(onAction.mock.calls[0][0]).toContain(target)
+  })
+
   it('calls onAction with investigate prompt when Investigate is clicked', () => {
     const onAction = vi.fn()
     render(

@@ -99,7 +99,7 @@ func TestDeploymentNameFromPodNameWorkers(t *testing.T) {
 	}{
 		{
 			name:           "pod with replica hash",
-			podName:        "nginx-deployment-66b6c48dd5-abcde",
+			podName:        "nginx-deployment-66b6c48dd5-xz9k2",
 			expectedResult: "nginx-deployment",
 		},
 		{

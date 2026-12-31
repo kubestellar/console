@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -573,21 +574,20 @@ func (h *Handler) queueAutoTendAction(ctx context.Context, e IncomingEvent, rec 
 		"cluster", e.Cluster, "ns", e.Namespace, "name", e.Name)
 }
 
+// deploymentPodSuffix matches what a ReplicaSet adds to its Deployment's name:
+// "-<pod-template-hash>-<suffix>". Both parts only use the letters and digits of
+// k8s.io/apimachinery/pkg/util/rand, which leaves out vowels and look-alikes, so
+// "exporter" or "proxy" is part of the name, not a hash.
+var deploymentPodSuffix = regexp.MustCompile(
+	`-[bcdfghjklmnpqrstvwxz2456789]{6,10}-[bcdfghjklmnpqrstvwxz2456789]{5}$`)
+
 // deploymentNameFromPodName strips the ReplicaSet+Pod suffixes from a pod name to
-// derive the parent Deployment name. E.g. "api-server-7d4c5b9f4-abc12" → "api-server".
-// If no suffix pattern is detected, returns the input unchanged.
+// derive the parent Deployment name. E.g. "api-server-7d4c5b9f4-x2k9p" → "api-server".
+// Any other name is returned unchanged, so that a DaemonSet pod is never taken for
+// a Deployment and the wrong one restarted. Keep in step with
+// web/src/components/stellar/lib/podName.ts.
 func deploymentNameFromPodName(podName string) string {
-	parts := strings.Split(podName, "-")
-	if len(parts) < 3 {
-		return podName
-	}
-	// Last two segments are usually <replicaset-hash>-<pod-suffix>
-	last := parts[len(parts)-1]
-	prev := parts[len(parts)-2]
-	if looksLikeRSHash(prev) && len(last) >= 4 && len(last) <= 6 {
-		return strings.Join(parts[:len(parts)-2], "-")
-	}
-	return podName
+	return deploymentPodSuffix.ReplaceAllString(podName, "")
 }
 
 // deriveDiagnosisHeadline produces a short, human-friendly diagnosis line for
@@ -619,20 +619,6 @@ func deriveDiagnosisHeadline(event IncomingEvent, severity string, recurring boo
 		}
 		return event.Reason + " — noted for context"
 	}
-}
-
-// looksLikeRSHash returns true if s looks like a Kubernetes ReplicaSet hash
-// (5–10 lowercase alphanumerics).
-func looksLikeRSHash(s string) bool {
-	if len(s) < 5 || len(s) > 10 {
-		return false
-	}
-	for _, c := range s {
-		if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
-			return false
-		}
-	}
-	return true
 }
 
 // autoCreateWatch creates a standing watch for a resource that has critical or
