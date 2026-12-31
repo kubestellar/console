@@ -93,6 +93,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/PodHealthTrend.md](components/PodHealthTrend.md) | Component reference for the Pod Health Trend dashboard card (self-accumulating stacked area chart). |
 | [components/PodIssues.md](components/PodIssues.md) | Component reference for the Pod Issues dashboard card, including filters, status indicators and pod drill-down. |
 | [components/PVStatus.md](components/PVStatus.md) | Component reference for the Persistent Volumes (Storage suite) dashboard card, the pure config-driven unified-entry specimen. |
+| [components/ProviderHealth.md](components/ProviderHealth.md) | Component reference for the Provider Health (Clusters / Cluster Admin) dashboard card. |
 | [components/PVCStatus.md](components/PVCStatus.md) | Component reference for the PVC Status (Storage suite) dashboard card, the live-hook-bypassed list card with the broad failure bucket. |
 | [components/RecentEvents.md](components/RecentEvents.md) | Component reference for the Recent Events (Events suite) dashboard card, hybrid config-plus-bespoke with two one-hour cutoffs. |
 | [components/ReplicaSetStatus.md](components/ReplicaSetStatus.md) | Component reference for the ReplicaSet Status dashboard card (Deployments suite, config-driven via UnifiedCard). |
