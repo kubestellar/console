@@ -6,6 +6,7 @@ import (
 	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
+	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -268,6 +269,28 @@ func (m *MultiClusterClient) GetDeployments(ctx context.Context, contextName, na
 	return result, nil
 }
 
+// jobStatus returns Complete, Failed or Running. The conditions decide, not the
+// pod counts: a job with several completions has succeeded pods while it still
+// runs, and a job that retries has failed pods until it reaches its backoff limit.
+func jobStatus(job *batchv1.Job) string {
+	for _, condition := range job.Status.Conditions {
+		if condition.Status != corev1.ConditionTrue {
+			continue
+		}
+		switch condition.Type {
+		case batchv1.JobComplete:
+			return "Complete"
+		case batchv1.JobFailed:
+			return "Failed"
+		}
+	}
+	// CompletionTime is only set when the job finished successfully
+	if job.Status.CompletionTime != nil {
+		return "Complete"
+	}
+	return "Running"
+}
+
 // GetJobs returns all jobs in a namespace or all namespaces if namespace is empty
 func (m *MultiClusterClient) GetJobs(ctx context.Context, contextName, namespace string) ([]Job, error) {
 	client, err := m.GetClient(contextName)
@@ -282,13 +305,7 @@ func (m *MultiClusterClient) GetJobs(ctx context.Context, contextName, namespace
 
 	var result []Job
 	for _, job := range jobs.Items {
-		// Determine status
-		status := "Running"
-		if job.Status.Succeeded > 0 {
-			status = "Complete"
-		} else if job.Status.Failed > 0 {
-			status = "Failed"
-		}
+		status := jobStatus(&job)
 
 		// Completions
 		completions := "0/1"

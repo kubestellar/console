@@ -521,10 +521,49 @@ func TestMultiClusterClient_GetJobs(t *testing.T) {
 			job: &batchv1.Job{
 				ObjectMeta: metav1.ObjectMeta{Name: "failed", Namespace: "default", CreationTimestamp: metav1.NewTime(now.Add(-50 * time.Minute))},
 				Spec:       batchv1.JobSpec{Completions: int32Ptr(2)},
-				Status:     batchv1.JobStatus{Failed: 1, StartTime: &start},
+				Status: batchv1.JobStatus{
+					Failed:     1,
+					StartTime:  &start,
+					Conditions: []batchv1.JobCondition{{Type: batchv1.JobFailed, Status: corev1.ConditionTrue}},
+				},
 			},
 			wantStatus:      "Failed",
 			wantCompletions: "0/2",
+		},
+		{
+			name: "job that failed after some pods succeeded",
+			job: &batchv1.Job{
+				ObjectMeta: metav1.ObjectMeta{Name: "partly-failed", Namespace: "default"},
+				Spec:       batchv1.JobSpec{Completions: int32Ptr(5)},
+				Status: batchv1.JobStatus{
+					Succeeded:  2,
+					Failed:     7,
+					StartTime:  &start,
+					Conditions: []batchv1.JobCondition{{Type: batchv1.JobFailed, Status: corev1.ConditionTrue}},
+				},
+			},
+			wantStatus:      "Failed",
+			wantCompletions: "2/5",
+		},
+		{
+			name: "job with some completions still runs",
+			job: &batchv1.Job{
+				ObjectMeta: metav1.ObjectMeta{Name: "in-progress", Namespace: "default"},
+				Spec:       batchv1.JobSpec{Completions: int32Ptr(5)},
+				Status:     batchv1.JobStatus{Active: 1, Succeeded: 1, StartTime: &start},
+			},
+			wantStatus:      "Running",
+			wantCompletions: "1/5",
+		},
+		{
+			name: "job that retries after a failed pod still runs",
+			job: &batchv1.Job{
+				ObjectMeta: metav1.ObjectMeta{Name: "retrying", Namespace: "default"},
+				Spec:       batchv1.JobSpec{Completions: int32Ptr(1)},
+				Status:     batchv1.JobStatus{Active: 1, Failed: 1, StartTime: &start},
+			},
+			wantStatus:      "Running",
+			wantCompletions: "0/1",
 		},
 		{
 			name: "nil completions defaults to zero of one",
