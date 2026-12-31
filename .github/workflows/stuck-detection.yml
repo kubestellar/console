@@ -45,6 +45,14 @@ jobs:
             # Output URLs for manual review
             echo "Review these runs:"
             echo "$STUCK_RUNS" | jq -r '.[] | .html_url'
+
+            # Alarm half (#26612 option a): a warning annotation is not a
+            # durable signal - no issue, no red run, nothing a responder
+            # reads. Exit 1 so the workflow-failure-issue.yml catch-all
+            # (which already lists "Stuck Detection Workflow") files a
+            # tracker on this run's own red conclusion. The Summary step
+            # below runs on if: always(), so the report still lands.
+            exit 1
           else
             echo "✅ No stuck workflow runs found"
           fi
