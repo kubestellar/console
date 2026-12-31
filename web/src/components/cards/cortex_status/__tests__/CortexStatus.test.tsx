@@ -183,7 +183,7 @@ function setupEmptyState(health: 'not-installed' | 'unknown' = 'not-installed') 
     isDemoData: true,
     isFailed: false,
     consecutiveFailures: 0,
-    error: new Error('fetch failed'),
+    error: null,
     showSkeleton: false,
     showEmptyState: true,
     lastRefresh: null,
@@ -296,7 +296,7 @@ describe('CortexStatus', () => {
     it('renders version', () => {
       setupHealthyState()
       render(<CortexStatus />)
-      expect(screen.getByText('version')).toBeInTheDocument()
+      expect(screen.getByText((_, el) => el?.textContent === 'version: 1.16.0')).toBeInTheDocument()
       expect(screen.getByText('1.16.0')).toBeInTheDocument()
     })
 
