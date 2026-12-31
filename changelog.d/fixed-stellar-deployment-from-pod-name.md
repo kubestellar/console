@@ -1,0 +1,1 @@
+- Fixed Stellar mistaking part of a pod's name for a generated hash, so `node-exporter-x7k2p` was read as a deployment named `node`, and restarts and event matching could hit the wrong workload.

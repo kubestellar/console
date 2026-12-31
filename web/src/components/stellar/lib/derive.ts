@@ -1,4 +1,5 @@
 import type { StellarNotification, StellarSolve, StellarSolveProgress, StellarWatch } from '../../../types/stellar'
+import { deploymentNameFromPodName } from './podName'
 
 // Hours of attempt history to surface on watch cards. Anything older is past
 // the user's attention window — keep the row terse.
@@ -52,22 +53,8 @@ function describePhase(step: string, message: string): {
   }
 }
 
-/** Parse pod-name → deployment-name. Same heuristic the backend uses
- *  (strip ReplicaSet hash + pod suffix). */
-function workloadFromPodName(podName: string): string {
-  const parts = podName.split('-')
-  if (parts.length < 3) return podName
-  const last = parts[parts.length - 1]
-  const prev = parts[parts.length - 2]
-  const looksLikeRS = /^[a-z0-9]{5,10}$/.test(prev)
-  const looksLikePodSuffix = last.length >= 4 && last.length <= 6 && /^[a-z0-9]+$/.test(last)
-  if (looksLikeRS && looksLikePodSuffix) return parts.slice(0, -2).join('-')
-  return podName
-}
-
 export const __testables = {
   describePhase,
-  workloadFromPodName,
 }
 
 /** Best-effort extraction of (cluster, namespace, workload) from a
@@ -97,7 +84,7 @@ function workloadKeyForNotification(n: StellarNotification): {
     }
   }
   if (!cluster || !namespace || !podOrWorkload) return null
-  return { cluster, namespace, workload: workloadFromPodName(podOrWorkload) }
+  return { cluster, namespace, workload: deploymentNameFromPodName(podOrWorkload) }
 }
 
 /** How long a terminal solve (escalated/exhausted/resolved) stays sticky
@@ -483,17 +470,6 @@ export function trendColor(trend: Trend): string {
 }
 
 // --- internal helpers ---
-
-function deploymentNameFromPodName(podName: string): string {
-  const parts = podName.split('-')
-  if (parts.length < 3) return podName
-  const last = parts[parts.length - 1]
-  const prev = parts[parts.length - 2]
-  const looksLikeRS = /^[a-z0-9]{5,10}$/.test(prev)
-  const looksLikePodSuffix = last.length >= 4 && last.length <= 6 && /^[a-z0-9]+$/.test(last)
-  if (looksLikeRS && looksLikePodSuffix) return parts.slice(0, -2).join('-')
-  return podName
-}
 
 function eventMatchesWatch(
   n: StellarNotification,

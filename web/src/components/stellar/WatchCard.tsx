@@ -2,6 +2,7 @@ import type { StellarNotification, StellarSolve, StellarWatch } from '../../type
 import { Button } from '../ui/Button'
 import type { PendingAction } from './EventCard'
 import { deriveWatchTrend, getWatchAttemptSummary, renderSparkline, trendColor, trendIcon } from './lib/derive'
+import { deploymentNameFromPodName } from './lib/podName'
 
 const WARNING_TEXT_STYLE = { color: 'var(--s-warning)' } as const
 const SPARKLINE_STYLE = { letterSpacing: '-1px', opacity: 0.8 } as const
@@ -65,21 +66,6 @@ function actionTypeForKind(kind: string): string | null {
   // so for a watched pod we still suggest RestartDeployment.
   if (kind === 'Pod') return 'RestartDeployment'
   return null
-}
-
-// Strip ReplicaSet+pod suffixes from a pod name to derive parent Deployment name.
-// e.g. "api-server-7d4c5b9f4-abc12" → "api-server"
-function deploymentNameFromPodName(podName: string): string {
-  const parts = podName.split('-')
-  if (parts.length < 3) return podName
-  const last = parts[parts.length - 1]
-  const prev = parts[parts.length - 2]
-  const looksLikeRS = /^[a-z0-9]{5,10}$/.test(prev)
-  const looksLikePodSuffix = last.length >= 4 && last.length <= 6 && /^[a-z0-9]+$/.test(last)
-  if (looksLikeRS && looksLikePodSuffix) {
-    return parts.slice(0, -2).join('-')
-  }
-  return podName
 }
 
 export function WatchCard({ watch, allNotifications, solves, onResolve, onDismiss, onSnooze, onAction, onOpenDetail }: Props) {

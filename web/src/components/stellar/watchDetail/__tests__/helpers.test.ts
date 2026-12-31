@@ -7,7 +7,6 @@ import {
   FREQUENCY_WINDOW_HOURS,
   WATCH_TIMELINE_TIMESTAMP_STYLE,
   severityColor,
-  deploymentNameFromPodName,
   formatRelative,
   formatDuration,
   matchesWatch,
@@ -48,40 +47,6 @@ describe('watchDetail/helpers — severityColor', () => {
     expect(severityColor('unknown')).toBe('var(--s-info)')
     expect(severityColor('')).toBe('var(--s-info)')
     expect(severityColor('CRITICAL')).toBe('var(--s-info)')
-  })
-})
-
-describe('watchDetail/helpers — deploymentNameFromPodName', () => {
-  it('strips the ReplicaSet hash and pod suffix from a standard Deployment pod name', () => {
-    expect(deploymentNameFromPodName('my-app-7d9c8b8f4d-abcde')).toBe('my-app')
-  })
-
-  it('handles multi-segment deployment names', () => {
-    expect(deploymentNameFromPodName('my-cool-service-abc12-xyz45')).toBe('my-cool-service')
-  })
-
-  it('returns the original name when it has fewer than three dash-separated parts', () => {
-    expect(deploymentNameFromPodName('foo')).toBe('foo')
-    expect(deploymentNameFromPodName('foo-bar')).toBe('foo-bar')
-  })
-
-  it('returns the original name when the previous segment does not look like a ReplicaSet hash', () => {
-    // "ab" is too short to be a ReplicaSet hash (5-10 lowercase alnum chars)
-    expect(deploymentNameFromPodName('my-app-ab-abcde')).toBe('my-app-ab-abcde')
-  })
-
-  it('returns the original name when the last segment does not look like a pod suffix', () => {
-    // "toolongsuffix" exceeds pod suffix length bounds (4-6)
-    expect(deploymentNameFromPodName('my-app-abcdefg12-toolongsuffix')).toBe(
-      'my-app-abcdefg12-toolongsuffix',
-    )
-    // Too short (< 4)
-    expect(deploymentNameFromPodName('my-app-abcdefg12-abc')).toBe('my-app-abcdefg12-abc')
-  })
-
-  it('returns the original name when segments contain uppercase or invalid chars', () => {
-    expect(deploymentNameFromPodName('my-app-ABCDE12345-abcde')).toBe('my-app-ABCDE12345-abcde')
-    expect(deploymentNameFromPodName('my-app-abcde12345-ABCDE')).toBe('my-app-abcde12345-ABCDE')
   })
 })
 
