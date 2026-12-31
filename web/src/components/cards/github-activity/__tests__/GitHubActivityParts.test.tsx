@@ -1,5 +1,5 @@
 import React from 'react'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import {
   GitHubActivitySkeleton,
@@ -29,8 +29,8 @@ vi.mock('../../../ui/Skeleton', () => ({
 }))
 
 vi.mock('../../ui/Input', () => ({
-  Input: ({ value, onChange, onKeyDown, placeholder, className, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { onKeyDown?: (e: React.KeyboardEvent) => void }) => (
-    <input value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={onKeyDown} placeholder={placeholder} className={className} {...props} />
+  Input: ({ placeholder, className }: { placeholder?: string; className?: string }) => (
+    <div role="textbox" aria-label={placeholder} className={className} />
   ),
 }))
 
@@ -39,8 +39,6 @@ vi.mock('../../../lib/cn', () => ({
 }))
 
 /* ---------- Fixtures ---------- */
-
-const FIXED_NOW = new Date('2026-06-01T12:00:00Z').getTime()
 
 const MOCK_T: ReturnType<typeof vi.fn> = vi.fn((key: string) => {
   const translations: Record<string, string> = {

@@ -2,7 +2,6 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { CortexStatus } from '../index'
-import { CORTEX_DEMO_DATA } from '../../../lib/demo/cortex'
 import type { CortexStatusData, CortexComponentName } from '../../../lib/demo/cortex'
 
 /* ---------- Mocks ---------- */

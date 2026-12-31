@@ -2,9 +2,7 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { KnativeStatus } from '../KnativeStatus'
-import { KNATIVE_DEMO_DATA } from '../demoData'
 import type { KnativeDemoData, KnativeServingService, KnativeEventingBroker } from '../demoData'
-import { SERVING_TAB, EVENTING_TAB } from '../KnativeStatus.rows'
 
 /* ---------- Mocks ---------- */
 
