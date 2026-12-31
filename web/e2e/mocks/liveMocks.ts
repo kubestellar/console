@@ -623,6 +623,18 @@ export async function setupLiveMocks(page: Page, options?: LiveMockOptions): Pro
       })
     }
 
+    // Agent providers health probe — used by agentManager to verify auth.
+    // Must respond immediately (no delay) so the agent stays "connected" during
+    // cache-compliance test's 30s data-API delay phase. If this is delayed,
+    // the agent appears offline and cards fall back to demo data.
+    if (pathParts.length === 2 && pathParts[0] === 'providers' && pathParts[1] === 'health') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ providers: [], source: 'mock' }),
+      })
+    }
+
     // SSE streaming endpoints (e.g., /configmaps/stream, /kagent-crds/agents/stream)
     if (pathParts[pathParts.length - 1] === 'stream' && pathParts.length >= 2) {
       const streamParts = pathParts.slice(0, -1)
