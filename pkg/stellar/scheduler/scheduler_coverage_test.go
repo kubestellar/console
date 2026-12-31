@@ -505,9 +505,11 @@ func (m *mockLLMProvider) Generate(ctx context.Context, req providers.GenerateRe
 	return &providers.GenerateResponse{Content: "mock digest", Model: "mock", Provider: m.name}, nil
 }
 
-func (m *mockLLMProvider) Name() string                 { return m.name }
-func (m *mockLLMProvider) Health(ctx context.Context) providers.HealthResult { return providers.HealthResult{Available: true} }
-func (m *mockLLMProvider) SupportsStreaming() bool       { return false }
+func (m *mockLLMProvider) Name() string { return m.name }
+func (m *mockLLMProvider) Health(ctx context.Context) providers.HealthResult {
+	return providers.HealthResult{Available: true}
+}
+func (m *mockLLMProvider) SupportsStreaming() bool { return false }
 
 // --- executeAction success path test ---
 
@@ -576,8 +578,8 @@ func TestPushScheduledDigestWithLLMEnrichment(t *testing.T) {
 		name: "mock-llm",
 		generateFunc: func(ctx context.Context, req providers.GenerateRequest) (*providers.GenerateResponse, error) {
 			return &providers.GenerateResponse{
-				Content: "LLM enriched digest content",
-				Model:   "mock-model",
+				Content:  "LLM enriched digest content",
+				Model:    "mock-model",
 				Provider: "mock-llm",
 			}, nil
 		},
@@ -643,4 +645,3 @@ func TestPushScheduledDigestWithLLMFailure(t *testing.T) {
 		t.Fatalf("Broadcast called %d times, want 1", len(broadcaster.events))
 	}
 }
-
