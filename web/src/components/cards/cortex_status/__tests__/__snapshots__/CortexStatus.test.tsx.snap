@@ -1,0 +1,1453 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`CortexStatus > Snapshot > matches snapshot in demo degraded state 1`] = `
+<DocumentFragment>
+  <div
+    class="h-full flex flex-col min-h-card content-loaded gap-4 overflow-hidden"
+  >
+    <div
+      class="flex flex-wrap items-center justify-between gap-2"
+    >
+      <div
+        class="flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium bg-yellow-500/15 text-yellow-400"
+      >
+        <svg
+          aria-hidden="true"
+          class="lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert w-4 h-4"
+          fill="none"
+          height="24"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          viewBox="0 0 24 24"
+          width="24"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+          />
+          <path
+            d="M12 9v4"
+          />
+          <path
+            d="M12 17h.01"
+          />
+        </svg>
+        degraded
+      </div>
+      <div
+        class="flex items-center gap-1.5 text-xs text-muted-foreground"
+      >
+        <span>
+          version: 
+          <span
+            class="text-foreground font-mono"
+          >
+            1.16.0
+          </span>
+        </span>
+      </div>
+    </div>
+    <div
+      class="grid grid-cols-2 @md:grid-cols-4 gap-2"
+    >
+      <div
+        class="flex-1 p-3 rounded-lg bg-secondary/30 text-center"
+      >
+        <div
+          class="flex items-center justify-center gap-1.5 mb-1"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-server w-4 h-4 text-blue-400"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <rect
+              height="8"
+              rx="2"
+              ry="2"
+              width="20"
+              x="2"
+              y="2"
+            />
+            <rect
+              height="8"
+              rx="2"
+              ry="2"
+              width="20"
+              x="2"
+              y="14"
+            />
+            <line
+              x1="6"
+              x2="6.01"
+              y1="6"
+              y2="6"
+            />
+            <line
+              x1="6"
+              x2="6.01"
+              y1="18"
+              y2="18"
+            />
+          </svg>
+        </div>
+        <span
+          class="text-2xl font-bold text-yellow-400"
+        >
+          20/21
+        </span>
+        <p
+          class="text-xs text-muted-foreground mt-0.5"
+        >
+          pods
+        </p>
+      </div>
+      <div
+        class="flex-1 p-3 rounded-lg bg-secondary/30 text-center"
+      >
+        <div
+          class="flex items-center justify-center gap-1.5 mb-1"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-activity w-4 h-4 text-emerald-400"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
+            />
+          </svg>
+        </div>
+        <span
+          class="text-2xl font-bold text-emerald-400"
+        >
+          4.25M
+        </span>
+        <p
+          class="text-xs text-muted-foreground mt-0.5"
+        >
+          activeSeries
+        </p>
+      </div>
+      <div
+        class="flex-1 p-3 rounded-lg bg-secondary/30 text-center"
+      >
+        <div
+          class="flex items-center justify-center gap-1.5 mb-1"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-chart-column lucide-bar-chart-3 w-4 h-4 text-purple-400"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M3 3v16a2 2 0 0 0 2 2h16"
+            />
+            <path
+              d="M18 17V9"
+            />
+            <path
+              d="M13 17V5"
+            />
+            <path
+              d="M8 17v-3"
+            />
+          </svg>
+        </div>
+        <span
+          class="text-2xl font-bold text-purple-400"
+        >
+          125.0K
+        </span>
+        <p
+          class="text-xs text-muted-foreground mt-0.5"
+        >
+          ingestionRate
+        </p>
+      </div>
+      <div
+        class="flex-1 p-3 rounded-lg bg-secondary/30 text-center"
+      >
+        <div
+          class="flex items-center justify-center gap-1.5 mb-1"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-users w-4 h-4 text-cyan-400"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"
+            />
+            <path
+              d="M16 3.128a4 4 0 0 1 0 7.744"
+            />
+            <path
+              d="M22 21v-2a4 4 0 0 0-3-3.87"
+            />
+            <circle
+              cx="9"
+              cy="7"
+              r="4"
+            />
+          </svg>
+        </div>
+        <span
+          class="text-2xl font-bold text-cyan-400"
+        >
+          27
+        </span>
+        <p
+          class="text-xs text-muted-foreground mt-0.5"
+        >
+          tenants
+        </p>
+      </div>
+    </div>
+    <div
+      class="grid grid-cols-2 gap-2"
+    >
+      <div
+        class="rounded-md bg-secondary/30 px-3 py-2 flex items-center gap-2"
+      >
+        <svg
+          aria-hidden="true"
+          class="lucide lucide-chart-column lucide-bar-chart-3 w-4 h-4 text-amber-400 shrink-0"
+          fill="none"
+          height="24"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          viewBox="0 0 24 24"
+          width="24"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M3 3v16a2 2 0 0 0 2 2h16"
+          />
+          <path
+            d="M18 17V9"
+          />
+          <path
+            d="M13 17V5"
+          />
+          <path
+            d="M8 17v-3"
+          />
+        </svg>
+        <div
+          class="min-w-0"
+        >
+          <div
+            class="text-xs text-muted-foreground uppercase tracking-wide"
+          >
+            queryRate
+          </div>
+          <div
+            class="text-sm font-semibold text-foreground"
+          >
+            420
+          </div>
+        </div>
+      </div>
+      <div
+        class="rounded-md bg-secondary/30 px-3 py-2 flex items-center gap-2"
+      >
+        <svg
+          aria-hidden="true"
+          class="lucide lucide-layers lucide-layers-3 w-4 h-4 text-rose-400 shrink-0"
+          fill="none"
+          height="24"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          viewBox="0 0 24 24"
+          width="24"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+          />
+          <path
+            d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+          />
+          <path
+            d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
+          />
+        </svg>
+        <div
+          class="min-w-0"
+        >
+          <div
+            class="text-xs text-muted-foreground uppercase tracking-wide"
+          >
+            componentsHealthy
+          </div>
+          <div
+            class="text-sm font-semibold text-foreground"
+          >
+            5/6
+          </div>
+        </div>
+      </div>
+    </div>
+    <div
+      class="space-y-3 overflow-y-auto scrollbar-thin pr-0.5"
+    >
+      <section
+        class="space-y-2"
+      >
+        <div
+          class="flex items-center gap-2"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-server w-4 h-4 text-blue-400"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <rect
+              height="8"
+              rx="2"
+              ry="2"
+              width="20"
+              x="2"
+              y="2"
+            />
+            <rect
+              height="8"
+              rx="2"
+              ry="2"
+              width="20"
+              x="2"
+              y="14"
+            />
+            <line
+              x1="6"
+              x2="6.01"
+              y1="6"
+              y2="6"
+            />
+            <line
+              x1="6"
+              x2="6.01"
+              y1="18"
+              y2="18"
+            />
+          </svg>
+          <h3
+            class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+          >
+            sectionComponents
+          </h3>
+        </div>
+        <div
+          class="space-y-1.5"
+        >
+          <div
+            class="rounded-md bg-secondary/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div
+              class="min-w-0 flex items-center gap-1.5"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-circle-check-big lucide-check-circle w-3.5 h-3.5 text-green-400 shrink-0"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M21.801 10A10 10 0 1 1 17 3.335"
+                />
+                <path
+                  d="m9 11 3 3L22 4"
+                />
+              </svg>
+              <span
+                class="text-xs font-medium truncate text-blue-400"
+              >
+                componentDistributor
+              </span>
+              <span
+                class="text-xs text-muted-foreground shrink-0 truncate"
+              >
+                cortex
+              </span>
+            </div>
+            <div
+              class="flex items-center gap-2 shrink-0"
+            >
+              <span
+                class="text-xs font-mono text-muted-foreground"
+              >
+                3/3
+              </span>
+              <span
+                class="text-xs px-1.5 py-0.5 rounded-full bg-green-500/20 text-green-400"
+              >
+                running
+              </span>
+            </div>
+          </div>
+          <div
+            class="rounded-md bg-secondary/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div
+              class="min-w-0 flex items-center gap-1.5"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert w-3.5 h-3.5 text-yellow-400 shrink-0"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+                />
+                <path
+                  d="M12 9v4"
+                />
+                <path
+                  d="M12 17h.01"
+                />
+              </svg>
+              <span
+                class="text-xs font-medium truncate text-emerald-400"
+              >
+                componentIngester
+              </span>
+              <span
+                class="text-xs text-muted-foreground shrink-0 truncate"
+              >
+                cortex
+              </span>
+            </div>
+            <div
+              class="flex items-center gap-2 shrink-0"
+            >
+              <span
+                class="text-xs font-mono text-muted-foreground"
+              >
+                5/6
+              </span>
+              <span
+                class="text-xs px-1.5 py-0.5 rounded-full bg-yellow-500/20 text-yellow-400"
+              >
+                pending
+              </span>
+            </div>
+          </div>
+          <div
+            class="rounded-md bg-secondary/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div
+              class="min-w-0 flex items-center gap-1.5"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert w-3.5 h-3.5 text-yellow-400 shrink-0"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+                />
+                <path
+                  d="M12 9v4"
+                />
+                <path
+                  d="M12 17h.01"
+                />
+              </svg>
+              <span
+                class="text-xs font-medium truncate text-purple-400"
+              >
+                componentQuerier
+              </span>
+              <span
+                class="text-xs text-muted-foreground shrink-0 truncate"
+              >
+                cortex
+              </span>
+            </div>
+            <div
+              class="flex items-center gap-2 shrink-0"
+            >
+              <span
+                class="text-xs font-mono text-muted-foreground"
+              >
+                3/4
+              </span>
+              <span
+                class="text-xs px-1.5 py-0.5 rounded-full bg-red-500/20 text-red-400"
+              >
+                running
+              </span>
+            </div>
+          </div>
+          <div
+            class="rounded-md bg-secondary/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div
+              class="min-w-0 flex items-center gap-1.5"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-circle-check-big lucide-check-circle w-3.5 h-3.5 text-green-400 shrink-0"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M21.801 10A10 10 0 1 1 17 3.335"
+                />
+                <path
+                  d="m9 11 3 3L22 4"
+                />
+              </svg>
+              <span
+                class="text-xs font-medium truncate text-cyan-400"
+              >
+                componentStoreGateway
+              </span>
+              <span
+                class="text-xs text-muted-foreground shrink-0 truncate"
+              >
+                cortex
+              </span>
+            </div>
+            <div
+              class="flex items-center gap-2 shrink-0"
+            >
+              <span
+                class="text-xs font-mono text-muted-foreground"
+              >
+                3/3
+              </span>
+              <span
+                class="text-xs px-1.5 py-0.5 rounded-full bg-green-500/20 text-green-400"
+              >
+                running
+              </span>
+            </div>
+          </div>
+          <div
+            class="rounded-md bg-secondary/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div
+              class="min-w-0 flex items-center gap-1.5"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-circle-check-big lucide-check-circle w-3.5 h-3.5 text-green-400 shrink-0"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M21.801 10A10 10 0 1 1 17 3.335"
+                />
+                <path
+                  d="m9 11 3 3L22 4"
+                />
+              </svg>
+              <span
+                class="text-xs font-medium truncate text-amber-400"
+              >
+                componentRuler
+              </span>
+              <span
+                class="text-xs text-muted-foreground shrink-0 truncate"
+              >
+                cortex
+              </span>
+            </div>
+            <div
+              class="flex items-center gap-2 shrink-0"
+            >
+              <span
+                class="text-xs font-mono text-muted-foreground"
+              >
+                3/3
+              </span>
+              <span
+                class="text-xs px-1.5 py-0.5 rounded-full bg-green-500/20 text-green-400"
+              >
+                running
+              </span>
+            </div>
+          </div>
+          <div
+            class="rounded-md bg-secondary/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div
+              class="min-w-0 flex items-center gap-1.5"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-circle-check-big lucide-check-circle w-3.5 h-3.5 text-green-400 shrink-0"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M21.801 10A10 10 0 1 1 17 3.335"
+                />
+                <path
+                  d="m9 11 3 3L22 4"
+                />
+              </svg>
+              <span
+                class="text-xs font-medium truncate text-rose-400"
+              >
+                componentAlertmanager
+              </span>
+              <span
+                class="text-xs text-muted-foreground shrink-0 truncate"
+              >
+                cortex
+              </span>
+            </div>
+            <div
+              class="flex items-center gap-2 shrink-0"
+            >
+              <span
+                class="text-xs font-mono text-muted-foreground"
+              >
+                3/3
+              </span>
+              <span
+                class="text-xs px-1.5 py-0.5 rounded-full bg-green-500/20 text-green-400"
+              >
+                running
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</DocumentFragment>
+`;
+
+exports[`CortexStatus > Snapshot > matches snapshot in healthy state 1`] = `
+<DocumentFragment>
+  <div
+    class="h-full flex flex-col min-h-card content-loaded gap-4 overflow-hidden"
+  >
+    <div
+      class="flex flex-wrap items-center justify-between gap-2"
+    >
+      <div
+        class="flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium bg-green-500/15 text-green-400"
+      >
+        <svg
+          aria-hidden="true"
+          class="lucide lucide-circle-check-big lucide-check-circle w-4 h-4"
+          fill="none"
+          height="24"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          viewBox="0 0 24 24"
+          width="24"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M21.801 10A10 10 0 1 1 17 3.335"
+          />
+          <path
+            d="m9 11 3 3L22 4"
+          />
+        </svg>
+        healthy
+      </div>
+      <div
+        class="flex items-center gap-1.5 text-xs text-muted-foreground"
+      >
+        <span>
+          version: 
+          <span
+            class="text-foreground font-mono"
+          >
+            1.16.0
+          </span>
+        </span>
+      </div>
+    </div>
+    <div
+      class="grid grid-cols-2 @md:grid-cols-4 gap-2"
+    >
+      <div
+        class="flex-1 p-3 rounded-lg bg-secondary/30 text-center"
+      >
+        <div
+          class="flex items-center justify-center gap-1.5 mb-1"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-server w-4 h-4 text-blue-400"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <rect
+              height="8"
+              rx="2"
+              ry="2"
+              width="20"
+              x="2"
+              y="2"
+            />
+            <rect
+              height="8"
+              rx="2"
+              ry="2"
+              width="20"
+              x="2"
+              y="14"
+            />
+            <line
+              x1="6"
+              x2="6.01"
+              y1="6"
+              y2="6"
+            />
+            <line
+              x1="6"
+              x2="6.01"
+              y1="18"
+              y2="18"
+            />
+          </svg>
+        </div>
+        <span
+          class="text-2xl font-bold text-green-400"
+        >
+          18/18
+        </span>
+        <p
+          class="text-xs text-muted-foreground mt-0.5"
+        >
+          pods
+        </p>
+      </div>
+      <div
+        class="flex-1 p-3 rounded-lg bg-secondary/30 text-center"
+      >
+        <div
+          class="flex items-center justify-center gap-1.5 mb-1"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-activity w-4 h-4 text-emerald-400"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
+            />
+          </svg>
+        </div>
+        <span
+          class="text-2xl font-bold text-emerald-400"
+        >
+          4.25M
+        </span>
+        <p
+          class="text-xs text-muted-foreground mt-0.5"
+        >
+          activeSeries
+        </p>
+      </div>
+      <div
+        class="flex-1 p-3 rounded-lg bg-secondary/30 text-center"
+      >
+        <div
+          class="flex items-center justify-center gap-1.5 mb-1"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-chart-column lucide-bar-chart-3 w-4 h-4 text-purple-400"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M3 3v16a2 2 0 0 0 2 2h16"
+            />
+            <path
+              d="M18 17V9"
+            />
+            <path
+              d="M13 17V5"
+            />
+            <path
+              d="M8 17v-3"
+            />
+          </svg>
+        </div>
+        <span
+          class="text-2xl font-bold text-purple-400"
+        >
+          125.0K
+        </span>
+        <p
+          class="text-xs text-muted-foreground mt-0.5"
+        >
+          ingestionRate
+        </p>
+      </div>
+      <div
+        class="flex-1 p-3 rounded-lg bg-secondary/30 text-center"
+      >
+        <div
+          class="flex items-center justify-center gap-1.5 mb-1"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-users w-4 h-4 text-cyan-400"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"
+            />
+            <path
+              d="M16 3.128a4 4 0 0 1 0 7.744"
+            />
+            <path
+              d="M22 21v-2a4 4 0 0 0-3-3.87"
+            />
+            <circle
+              cx="9"
+              cy="7"
+              r="4"
+            />
+          </svg>
+        </div>
+        <span
+          class="text-2xl font-bold text-cyan-400"
+        >
+          27
+        </span>
+        <p
+          class="text-xs text-muted-foreground mt-0.5"
+        >
+          tenants
+        </p>
+      </div>
+    </div>
+    <div
+      class="grid grid-cols-2 gap-2"
+    >
+      <div
+        class="rounded-md bg-secondary/30 px-3 py-2 flex items-center gap-2"
+      >
+        <svg
+          aria-hidden="true"
+          class="lucide lucide-chart-column lucide-bar-chart-3 w-4 h-4 text-amber-400 shrink-0"
+          fill="none"
+          height="24"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          viewBox="0 0 24 24"
+          width="24"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M3 3v16a2 2 0 0 0 2 2h16"
+          />
+          <path
+            d="M18 17V9"
+          />
+          <path
+            d="M13 17V5"
+          />
+          <path
+            d="M8 17v-3"
+          />
+        </svg>
+        <div
+          class="min-w-0"
+        >
+          <div
+            class="text-xs text-muted-foreground uppercase tracking-wide"
+          >
+            queryRate
+          </div>
+          <div
+            class="text-sm font-semibold text-foreground"
+          >
+            420
+          </div>
+        </div>
+      </div>
+      <div
+        class="rounded-md bg-secondary/30 px-3 py-2 flex items-center gap-2"
+      >
+        <svg
+          aria-hidden="true"
+          class="lucide lucide-layers lucide-layers-3 w-4 h-4 text-rose-400 shrink-0"
+          fill="none"
+          height="24"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          viewBox="0 0 24 24"
+          width="24"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+          />
+          <path
+            d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+          />
+          <path
+            d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
+          />
+        </svg>
+        <div
+          class="min-w-0"
+        >
+          <div
+            class="text-xs text-muted-foreground uppercase tracking-wide"
+          >
+            componentsHealthy
+          </div>
+          <div
+            class="text-sm font-semibold text-foreground"
+          >
+            6/6
+          </div>
+        </div>
+      </div>
+    </div>
+    <div
+      class="space-y-3 overflow-y-auto scrollbar-thin pr-0.5"
+    >
+      <section
+        class="space-y-2"
+      >
+        <div
+          class="flex items-center gap-2"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-server w-4 h-4 text-blue-400"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <rect
+              height="8"
+              rx="2"
+              ry="2"
+              width="20"
+              x="2"
+              y="2"
+            />
+            <rect
+              height="8"
+              rx="2"
+              ry="2"
+              width="20"
+              x="2"
+              y="14"
+            />
+            <line
+              x1="6"
+              x2="6.01"
+              y1="6"
+              y2="6"
+            />
+            <line
+              x1="6"
+              x2="6.01"
+              y1="18"
+              y2="18"
+            />
+          </svg>
+          <h3
+            class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+          >
+            sectionComponents
+          </h3>
+        </div>
+        <div
+          class="space-y-1.5"
+        >
+          <div
+            class="rounded-md bg-secondary/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div
+              class="min-w-0 flex items-center gap-1.5"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-circle-check-big lucide-check-circle w-3.5 h-3.5 text-green-400 shrink-0"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M21.801 10A10 10 0 1 1 17 3.335"
+                />
+                <path
+                  d="m9 11 3 3L22 4"
+                />
+              </svg>
+              <span
+                class="text-xs font-medium truncate text-blue-400"
+              >
+                componentDistributor
+              </span>
+              <span
+                class="text-xs text-muted-foreground shrink-0 truncate"
+              >
+                cortex
+              </span>
+            </div>
+            <div
+              class="flex items-center gap-2 shrink-0"
+            >
+              <span
+                class="text-xs font-mono text-muted-foreground"
+              >
+                3/3
+              </span>
+              <span
+                class="text-xs px-1.5 py-0.5 rounded-full bg-green-500/20 text-green-400"
+              >
+                running
+              </span>
+            </div>
+          </div>
+          <div
+            class="rounded-md bg-secondary/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div
+              class="min-w-0 flex items-center gap-1.5"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-circle-check-big lucide-check-circle w-3.5 h-3.5 text-green-400 shrink-0"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M21.801 10A10 10 0 1 1 17 3.335"
+                />
+                <path
+                  d="m9 11 3 3L22 4"
+                />
+              </svg>
+              <span
+                class="text-xs font-medium truncate text-emerald-400"
+              >
+                componentIngester
+              </span>
+              <span
+                class="text-xs text-muted-foreground shrink-0 truncate"
+              >
+                cortex
+              </span>
+            </div>
+            <div
+              class="flex items-center gap-2 shrink-0"
+            >
+              <span
+                class="text-xs font-mono text-muted-foreground"
+              >
+                3/3
+              </span>
+              <span
+                class="text-xs px-1.5 py-0.5 rounded-full bg-green-500/20 text-green-400"
+              >
+                running
+              </span>
+            </div>
+          </div>
+          <div
+            class="rounded-md bg-secondary/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div
+              class="min-w-0 flex items-center gap-1.5"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-circle-check-big lucide-check-circle w-3.5 h-3.5 text-green-400 shrink-0"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M21.801 10A10 10 0 1 1 17 3.335"
+                />
+                <path
+                  d="m9 11 3 3L22 4"
+                />
+              </svg>
+              <span
+                class="text-xs font-medium truncate text-purple-400"
+              >
+                componentQuerier
+              </span>
+              <span
+                class="text-xs text-muted-foreground shrink-0 truncate"
+              >
+                cortex
+              </span>
+            </div>
+            <div
+              class="flex items-center gap-2 shrink-0"
+            >
+              <span
+                class="text-xs font-mono text-muted-foreground"
+              >
+                3/3
+              </span>
+              <span
+                class="text-xs px-1.5 py-0.5 rounded-full bg-green-500/20 text-green-400"
+              >
+                running
+              </span>
+            </div>
+          </div>
+          <div
+            class="rounded-md bg-secondary/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div
+              class="min-w-0 flex items-center gap-1.5"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-circle-check-big lucide-check-circle w-3.5 h-3.5 text-green-400 shrink-0"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M21.801 10A10 10 0 1 1 17 3.335"
+                />
+                <path
+                  d="m9 11 3 3L22 4"
+                />
+              </svg>
+              <span
+                class="text-xs font-medium truncate text-cyan-400"
+              >
+                componentStoreGateway
+              </span>
+              <span
+                class="text-xs text-muted-foreground shrink-0 truncate"
+              >
+                cortex
+              </span>
+            </div>
+            <div
+              class="flex items-center gap-2 shrink-0"
+            >
+              <span
+                class="text-xs font-mono text-muted-foreground"
+              >
+                3/3
+              </span>
+              <span
+                class="text-xs px-1.5 py-0.5 rounded-full bg-green-500/20 text-green-400"
+              >
+                running
+              </span>
+            </div>
+          </div>
+          <div
+            class="rounded-md bg-secondary/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div
+              class="min-w-0 flex items-center gap-1.5"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-circle-check-big lucide-check-circle w-3.5 h-3.5 text-green-400 shrink-0"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M21.801 10A10 10 0 1 1 17 3.335"
+                />
+                <path
+                  d="m9 11 3 3L22 4"
+                />
+              </svg>
+              <span
+                class="text-xs font-medium truncate text-amber-400"
+              >
+                componentRuler
+              </span>
+              <span
+                class="text-xs text-muted-foreground shrink-0 truncate"
+              >
+                cortex
+              </span>
+            </div>
+            <div
+              class="flex items-center gap-2 shrink-0"
+            >
+              <span
+                class="text-xs font-mono text-muted-foreground"
+              >
+                3/3
+              </span>
+              <span
+                class="text-xs px-1.5 py-0.5 rounded-full bg-green-500/20 text-green-400"
+              >
+                running
+              </span>
+            </div>
+          </div>
+          <div
+            class="rounded-md bg-secondary/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div
+              class="min-w-0 flex items-center gap-1.5"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-circle-check-big lucide-check-circle w-3.5 h-3.5 text-green-400 shrink-0"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M21.801 10A10 10 0 1 1 17 3.335"
+                />
+                <path
+                  d="m9 11 3 3L22 4"
+                />
+              </svg>
+              <span
+                class="text-xs font-medium truncate text-rose-400"
+              >
+                componentAlertmanager
+              </span>
+              <span
+                class="text-xs text-muted-foreground shrink-0 truncate"
+              >
+                cortex
+              </span>
+            </div>
+            <div
+              class="flex items-center gap-2 shrink-0"
+            >
+              <span
+                class="text-xs font-mono text-muted-foreground"
+              >
+                3/3
+              </span>
+              <span
+                class="text-xs px-1.5 py-0.5 rounded-full bg-green-500/20 text-green-400"
+              >
+                running
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</DocumentFragment>
+`;
+
+exports[`CortexStatus > Snapshot > matches snapshot in not-installed state 1`] = `
+<DocumentFragment>
+  <div
+    class="h-full flex flex-col items-center justify-center min-h-card text-muted-foreground gap-2"
+  >
+    <svg
+      aria-hidden="true"
+      class="lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert w-6 h-6 text-red-400"
+      fill="none"
+      height="24"
+      stroke="currentColor"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-width="2"
+      viewBox="0 0 24 24"
+      width="24"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+      />
+      <path
+        d="M12 9v4"
+      />
+      <path
+        d="M12 17h.01"
+      />
+    </svg>
+    <p
+      class="text-sm text-red-400"
+    >
+      fetchError
+    </p>
+  </div>
+</DocumentFragment>
+`;
