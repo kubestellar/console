@@ -1,0 +1,1 @@
+- Added a reference for the Cluster Groups card (`docs/components/ClusterGroups.md`) covering drag-to-deploy, federation groups, dual persistence, AI query generation, and the unwired declarative config (#26796).
