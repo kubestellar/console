@@ -90,8 +90,8 @@ vi.mock('../../ui/RefreshIndicator', () => ({
 }))
 
 vi.mock('../../../lib/cards/CardComponents', () => ({
-  CardSearchInput: ({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) => (
-    <input data-testid="card-search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+  CardSearchInput: ({ placeholder }: { placeholder: string }) => (
+    <div role="searchbox" aria-label={placeholder} data-testid="card-search" />
   ),
 }))
 

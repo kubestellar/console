@@ -2,7 +2,6 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { OpenFeatureStatus } from '../OpenFeatureStatus'
-import { OPENFEATURE_DEMO_DATA } from '../demoData'
 import type { OpenFeatureStatusData } from '../demoData'
 
 /* ---------- Mocks ---------- */

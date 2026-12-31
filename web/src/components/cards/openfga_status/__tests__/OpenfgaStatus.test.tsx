@@ -2,7 +2,6 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { OpenfgaStatus } from '../index'
-import { OPENFGA_DEMO_DATA } from '../demoData'
 import type { OpenfgaStatusData } from '../demoData'
 
 /* ---------- Mocks ---------- */
