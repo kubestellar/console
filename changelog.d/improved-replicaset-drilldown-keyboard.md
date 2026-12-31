@@ -1,0 +1,1 @@
+- Improved keyboard navigation and focus indicators in ReplicaSetDrillDown so replica pod items, tabs, and copy controls are keyboard-operable with Enter/Space and display visible focus rings.

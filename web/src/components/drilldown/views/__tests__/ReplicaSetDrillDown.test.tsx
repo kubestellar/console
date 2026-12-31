@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi } from 'vitest'
-import { render } from '@testing-library/react'
+import { createEvent, fireEvent, render, screen } from '@testing-library/react'
 
 vi.mock('../../../../lib/demoMode', () => ({
   isDemoMode: () => true, getDemoMode: () => true, isNetlifyDeployment: false,
@@ -41,13 +41,41 @@ vi.mock('../../../../hooks/useLocalAgent', () => ({
   useLocalAgent: () => ({ isConnected: false }),
 }))
 
+const mockDrillToPod = vi.fn()
+const mockDrillToDeployment = vi.fn()
+
 vi.mock('../../../../hooks/useDrillDown', () => ({
-  useDrillDownActions: () => ({ drillToNamespace: vi.fn(), drillToCluster: vi.fn(), drillToPod: vi.fn(), drillToDeployment: vi.fn() }),
+  useDrillDownActions: () => ({
+    drillToNamespace: vi.fn(),
+    drillToCluster: vi.fn(),
+    drillToPod: mockDrillToPod,
+    drillToDeployment: mockDrillToDeployment,
+  }),
   useDrillDown: vi.fn(() => ({ state: { stack: [] }, pop: vi.fn() })),
 }))
 
+vi.mock('../useReplicaSetDrillDown', () => ({
+  useReplicaSetDrillDown: vi.fn(() => ({
+    replicas: 2,
+    readyReplicas: 2,
+    pods: [{ name: 'rs1-pod-1', status: 'Running', restarts: 0 }],
+    ownerDeployment: 'web-deploy',
+    labels: { app: 'web' },
+    eventsOutput: null,
+    eventsLoading: false,
+    describeOutput: null,
+    describeLoading: false,
+    yamlOutput: null,
+    yamlLoading: false,
+    copiedField: null,
+    handleCopy: vi.fn(),
+    error: null,
+    retry: vi.fn(),
+  })),
+}))
+
 vi.mock('../../../../lib/cn', () => ({
-  cn: vi.fn(),
+  cn: (...args: unknown[]) => args.filter(Boolean).join(' '),
 }))
 
 vi.mock('../../../../lib/clipboard', () => ({
@@ -73,5 +101,29 @@ describe('ReplicaSetDrillDown', () => {
     const { container } = render(<ReplicaSetDrillDown data={{ cluster: 'c1', namespace: 'ns1', replicaset: 'rs1' }} />)
     const backButton = container.querySelector('button[aria-label="drilldown.goBack"]')
     expect(backButton).toBeTruthy()
+  })
+
+  it('supports keyboard activation and focus-visible rings on tabs and pod items', () => {
+    mockDrillToPod.mockClear()
+    render(<ReplicaSetDrillDown data={{ cluster: 'c1', namespace: 'ns1', replicaset: 'rs1' }} />)
+
+    const podsTab = screen.getByRole('tab', { name: /drilldown\.tabs\.pods/ })
+    expect(podsTab.tabIndex).toBe(0)
+    expect(podsTab.className).toContain('focus-visible:ring-2')
+
+    fireEvent.keyDown(podsTab, { key: 'Enter' })
+
+    const podButton = screen.getByRole('button', { name: /rs1-pod-1/ })
+    expect(podButton).toHaveAttribute('type', 'button')
+    expect(podButton.tabIndex).toBe(0)
+    expect(podButton.className).toContain('focus-visible:ring-2')
+
+    fireEvent.keyDown(podButton, { key: 'Enter' })
+    expect(mockDrillToPod).toHaveBeenCalledWith('c1', 'ns1', 'rs1-pod-1', { status: 'Running', restarts: 0 })
+
+    const spaceEvent = createEvent.keyDown(podButton, { key: ' ' })
+    fireEvent(podButton, spaceEvent)
+    expect(spaceEvent.defaultPrevented).toBe(true)
+    expect(mockDrillToPod).toHaveBeenCalledTimes(2)
   })
 })
