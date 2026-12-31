@@ -1,2 +1,0 @@
-- ArgoCD ApplicationSets now show how many applications they manage. Before, the number was 0 unless the set used a progressive rollout.
-- ArgoCD applications with several sources now show their first source instead of none, and the `plugin` generator is no longer shown as unknown.
