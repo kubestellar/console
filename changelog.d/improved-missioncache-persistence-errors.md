@@ -1,0 +1,1 @@
+Improved mission-cache persistence resilience: all localStorage writes are now guarded (quota, serialization, private-browsing failures), persistence failures are logged as errors, and a lastPersistError signal lets the mission browser observe degraded cache persistence without user-facing toasts.

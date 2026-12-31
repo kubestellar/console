@@ -13,7 +13,9 @@ import {
   persistCacheToStorage,
   restoreCacheFromStorage,
   fetchMissionContent,
+  lastPersistError,
 } from '../missionCache'
+import { logger } from '../../logger'
 import type { ClusterContext } from '../clusterContext'
 import type { MissionExport, MissionMatch } from '../types'
 
@@ -140,6 +142,7 @@ const EXPECTED_AFTER_MIN_PRUNE_OF_3 = 2
 const EXPECTED_SINGLE_RETRY_CALLS = 2
 const EXPECTED_TWO_RETRY_CALLS = 3
 const EXPECTED_PERSISTENT_QUOTA_CALLS = 6
+const PRIVATE_BROWSING_QUOTA_NAME = 'QuotaExceededError'
 
 function createMission(
   name: string,
@@ -171,6 +174,7 @@ function resetCacheStateOnly(): void {
   missionCache.fixesFetching = false
   missionCache.fetchedAt = Date.now()
   missionCache.fetchError = null
+  lastPersistError.reset()
   localStorage.clear()
 }
 
@@ -225,7 +229,7 @@ describe('persistCacheToStorage quota-exceeded LRU eviction', () => {
     missionCache.fixes = fixes
     missionCache.fetchedAt = Date.now()
 
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {})
     const originalSetItem = localStorage.setItem.bind(localStorage)
     let failRemaining = SINGLE_QUOTA_FAIL_COUNT
     const setItemSpy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
@@ -240,7 +244,7 @@ describe('persistCacheToStorage quota-exceeded LRU eviction', () => {
 
     expect(persisted).toBe(true)
     expect(setItemSpy).toHaveBeenCalledTimes(EXPECTED_SINGLE_RETRY_CALLS)
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('pruned 2 oldest cached mission entries'))
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('pruned 2 oldest cached mission entries'))
 
     const stored = JSON.parse(localStorage.getItem(MISSION_CACHE_STORAGE_KEY) || '{}') as {
       installers: MissionExport[]
@@ -345,7 +349,7 @@ describe('persistCacheToStorage quota-exceeded LRU eviction', () => {
     })
     missionCache.fetchedAt = Date.now()
 
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(logger, 'error').mockImplementation(() => {})
     const originalSetItem = localStorage.setItem.bind(localStorage)
     let failRemaining = DOUBLE_QUOTA_FAIL_COUNT
     const setItemSpy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
@@ -374,7 +378,7 @@ describe('persistCacheToStorage quota-exceeded LRU eviction', () => {
     })
     missionCache.fetchedAt = Date.now()
 
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {})
     const setItemSpy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new DOMException('Quota permanently full', 'QuotaExceededError')
     })
@@ -387,11 +391,11 @@ describe('persistCacheToStorage quota-exceeded LRU eviction', () => {
     expect(localStorage.getItem(MISSION_CACHE_STORAGE_KEY)).toBeNull()
   })
 
-  it('does not evict or throw on non-quota storage errors and logs a warning', () => {
+  it('does not evict or throw on non-quota storage errors and logs an error', () => {
     missionCache.fixes = [createMission('fix-1', 'fixer', '2026-01-01T00:00:00Z')]
     missionCache.fetchedAt = Date.now()
 
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {})
     const setItemSpy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new DOMException('Access denied', 'SecurityError')
     })
@@ -399,9 +403,145 @@ describe('persistCacheToStorage quota-exceeded LRU eviction', () => {
     const result = persistCacheToStorage()
     expect(result).toBe(false)
     expect(setItemSpy).toHaveBeenCalledTimes(SINGLE_QUOTA_FAIL_COUNT)
-    expect(warnSpy).toHaveBeenCalledWith(
+    expect(errorSpy).toHaveBeenCalledWith(
       '[MissionBrowser] Failed to persist mission cache to localStorage:',
       expect.any(DOMException),
+    )
+  })
+})
+
+describe('persistCacheToStorage lastPersistError tracking', () => {
+  beforeEach(() => {
+    resetCacheStateOnly()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    localStorage.clear()
+  })
+
+  it('sets lastPersistError on quota-exceeded initial write', () => {
+    // Need multiple entries so pruning doesn't empty the cache
+    missionCache.fixes = Array.from({ length: 10 }, (_, idx) =>
+      createMission(`fix-${idx}`, 'fixer', `2026-01-${String(idx + 1).padStart(2, '0')}T00:00:00Z`),
+    )
+    missionCache.fetchedAt = Date.now()
+
+    vi.spyOn(logger, 'error').mockImplementation(() => {})
+    const originalSetItem = localStorage.setItem.bind(localStorage)
+    let failRemaining = SINGLE_QUOTA_FAIL_COUNT
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === MISSION_CACHE_STORAGE_KEY && failRemaining > 0) {
+        failRemaining--
+        throw new DOMException('Quota exceeded', 'QuotaExceededError')
+      }
+      return originalSetItem(key, value)
+    })
+
+    expect(lastPersistError.value).toBeNull()
+    expect(persistCacheToStorage()).toBe(true)
+    // After successful retry, lastPersistError should be cleared (set to null at start of new attempt)
+    expect(lastPersistError.value).toBeNull()
+  })
+
+  it('sets lastPersistError on non-quota storage error', () => {
+    missionCache.fixes = [createMission('fix-1', 'fixer', '2026-01-01T00:00:00Z')]
+    missionCache.fetchedAt = Date.now()
+
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {})
+    const setItemSpy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('Access denied', 'SecurityError')
+    })
+
+    expect(lastPersistError.value).toBeNull()
+    expect(persistCacheToStorage()).toBe(false)
+    expect(lastPersistError.value).toBeInstanceOf(DOMException)
+    expect((lastPersistError.value as DOMException).name).toBe('SecurityError')
+    expect(setItemSpy).toHaveBeenCalledTimes(SINGLE_QUOTA_FAIL_COUNT)
+    expect(errorSpy).toHaveBeenCalled()
+  })
+
+  it('sets lastPersistError on quota-exceeded after all retries exhausted', () => {
+    localStorage.setItem(MISSION_CACHE_STORAGE_KEY, JSON.stringify({ stale: true }))
+    missionCache.fixes = Array.from({ length: TEN_ENTRIES_HALF * 2 }, (_, idx) => {
+      const day = String(idx + 1).padStart(2, '0')
+      return createMission(`fix-${idx}`, 'fixer', `2026-01-${day}T00:00:00Z`)
+    })
+    missionCache.fetchedAt = Date.now()
+
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {})
+    const setItemSpy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('Quota permanently full', 'QuotaExceededError')
+    })
+
+    expect(lastPersistError.value).toBeNull()
+    expect(persistCacheToStorage()).toBe(false)
+    expect(lastPersistError.value).toBeInstanceOf(DOMException)
+    expect((lastPersistError.value as DOMException).name).toBe('QuotaExceededError')
+    expect(setItemSpy).toHaveBeenCalledTimes(EXPECTED_PERSISTENT_QUOTA_CALLS)
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('localStorage quota still exceeded'))
+    expect(localStorage.getItem(MISSION_CACHE_STORAGE_KEY)).toBeNull()
+  })
+
+  it('clears lastPersistError on successful persist without quota issues', () => {
+    missionCache.fixes = [createMission('fix-1', 'fixer', '2026-01-01T00:00:00Z')]
+    missionCache.fetchedAt = Date.now()
+
+    // Pre-set an error to verify it gets cleared
+    lastPersistError.value = new Error('previous error')
+
+    expect(persistCacheToStorage()).toBe(true)
+    expect(lastPersistError.value).toBeNull()
+    expect(localStorage.getItem(MISSION_CACHE_STORAGE_KEY)).not.toBeNull()
+  })
+
+  it('handles private-browsing/Safari quota mode throwing synchronously on setItem', () => {
+    // Use multiple entries so pruning doesn't immediately empty the cache
+    missionCache.fixes = Array.from({ length: 10 }, (_, idx) =>
+      createMission(`fix-${idx}`, 'fixer', `2026-01-${String(idx + 1).padStart(2, '0')}T00:00:00Z`),
+    )
+    missionCache.fetchedAt = Date.now()
+
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {})
+    const setItemSpy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      // Simulate private browsing mode where quota is exceeded immediately
+      // DOMException code must be set via constructor options
+      throw new DOMException('Quota exceeded in private browsing', PRIVATE_BROWSING_QUOTA_NAME, { code: LEGACY_QUOTA_CODE })
+    })
+
+    expect(lastPersistError.value).toBeNull()
+    const result = persistCacheToStorage()
+    expect(result).toBe(false)
+    expect(lastPersistError.value).toBeInstanceOf(DOMException)
+    expect((lastPersistError.value as DOMException).name).toBe(PRIVATE_BROWSING_QUOTA_NAME)
+    // Initial attempt + 5 retries = 6 calls
+    expect(setItemSpy).toHaveBeenCalledTimes(EXPECTED_PERSISTENT_QUOTA_CALLS)
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('localStorage quota still exceeded'),
+    )
+  })
+
+  it('handles JSON.stringify throwing (circular reference or other serialization error)', () => {
+    missionCache.fixes = [createMission('fix-1', 'fixer', '2026-01-01T00:00:00Z')]
+    missionCache.fetchedAt = Date.now()
+
+    // Create a circular reference in the mission metadata to force JSON.stringify to throw
+    const circularMission = createMission('fix-circular', 'fixer', '2026-01-01T00:00:00Z')
+    ;(circularMission.metadata as Record<string, unknown>).circularRef = circularMission
+    missionCache.fixes = [circularMission]
+
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {})
+    const setItemSpy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {})
+
+    expect(lastPersistError.value).toBeNull()
+    const result = persistCacheToStorage()
+    expect(result).toBe(false)
+    expect(lastPersistError.value).toBeInstanceOf(Error)
+    // JSON.stringify throws before setItem is called, so setItem is not invoked
+    expect(setItemSpy).toHaveBeenCalledTimes(0)
+    expect(errorSpy).toHaveBeenCalledWith(
+      '[MissionBrowser] Failed to persist mission cache to localStorage:',
+      expect.any(Error),
     )
   })
 })
