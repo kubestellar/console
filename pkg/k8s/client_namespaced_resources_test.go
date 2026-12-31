@@ -314,6 +314,48 @@ func TestGetIngressesAndNetworkPolicies(t *testing.T) {
 	}
 }
 
+func TestGetNetworkPolicies_PodSelector(t *testing.T) {
+	tests := []struct {
+		name     string
+		selector metav1.LabelSelector
+		want     string
+	}{
+		{"empty", metav1.LabelSelector{}, "(all pods)"},
+		{"labels in a fixed order", metav1.LabelSelector{MatchLabels: map[string]string{"tier": "web", "app": "shop"}}, "app=shop,tier=web"},
+		{
+			"match expressions only",
+			metav1.LabelSelector{MatchExpressions: []metav1.LabelSelectorRequirement{
+				{Key: "app", Operator: metav1.LabelSelectorOpIn, Values: []string{"api", "web"}},
+			}},
+			"app in (api,web)",
+		},
+		{
+			"labels and match expressions",
+			metav1.LabelSelector{
+				MatchLabels:      map[string]string{"app": "shop"},
+				MatchExpressions: []metav1.LabelSelectorRequirement{{Key: "legacy", Operator: metav1.LabelSelectorOpDoesNotExist}},
+			},
+			"app=shop,!legacy",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m, _ := NewMultiClusterClient("")
+			m.clients["c1"] = k8sfake.NewSimpleClientset(&networkingv1.NetworkPolicy{
+				ObjectMeta: metav1.ObjectMeta{Name: "np1", Namespace: "default"},
+				Spec:       networkingv1.NetworkPolicySpec{PodSelector: tt.selector},
+			})
+			policies, err := m.GetNetworkPolicies(context.Background(), "c1", "default")
+			if err != nil {
+				t.Fatalf("GetNetworkPolicies failed: %v", err)
+			}
+			if len(policies) != 1 || policies[0].PodSelector != tt.want {
+				t.Fatalf("got %+v, want pod selector %q", policies, tt.want)
+			}
+		})
+	}
+}
+
 func TestGetServiceAccounts(t *testing.T) {
 	m, _ := NewMultiClusterClient("")
 	sa := &corev1.ServiceAccount{

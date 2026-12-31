@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"strings"
 
 	"github.com/kubestellar/console/pkg/sanitize"
 	corev1 "k8s.io/api/core/v1"
@@ -273,14 +272,9 @@ func (m *MultiClusterClient) GetNetworkPolicies(ctx context.Context, contextName
 		for _, pt := range np.Spec.PolicyTypes {
 			policyTypes = append(policyTypes, string(pt))
 		}
-		podSelector := ""
-		if len(np.Spec.PodSelector.MatchLabels) > 0 {
-			var parts []string
-			for k, v := range np.Spec.PodSelector.MatchLabels {
-				parts = append(parts, k+"="+v)
-			}
-			podSelector = strings.Join(parts, ",")
-		} else {
+		// Covers matchLabels and matchExpressions, always in the same order
+		podSelector := metav1.FormatLabelSelector(&np.Spec.PodSelector)
+		if len(np.Spec.PodSelector.MatchLabels) == 0 && len(np.Spec.PodSelector.MatchExpressions) == 0 {
 			podSelector = "(all pods)"
 		}
 		result = append(result, NetworkPolicy{
