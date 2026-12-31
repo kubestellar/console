@@ -25,12 +25,29 @@ const NAV_SECTIONS: NavSection[] = [
   },
 ]
 
-function renderNav(pathname: string) {
+const PRIMARY_AND_SECONDARY_SECTIONS: NavSection[] = [
+  {
+    id: 'primary',
+    items: [
+      { id: 'dashboard', label: 'Dashboard', href: '/', icon: 'LayoutDashboard' },
+      { id: 'workloads', label: 'Workloads', href: '/workloads', icon: 'Box' },
+    ],
+  },
+  {
+    id: 'secondary',
+    items: [
+      { id: 'settings', label: 'Settings', href: '/settings', icon: 'Settings' },
+    ],
+  },
+]
+
+function renderNav(pathname: string, options: { isCollapsed?: boolean; sections?: NavSection[] } = {}) {
+  const { isCollapsed = false, sections = NAV_SECTIONS } = options
   return render(
     <MemoryRouter initialEntries={[pathname]}>
       <SidebarNav
-        navSections={NAV_SECTIONS}
-        isCollapsed={false}
+        navSections={sections}
+        isCollapsed={isCollapsed}
         canDrag={false}
         editingItemId={null}
         editingName=""
@@ -92,5 +109,74 @@ describe('SidebarNav active state', () => {
     await user.click(healthcare)
     expect(healthcare).not.toHaveAttribute('data-active')
     expect(navLink('HIPAA Compliance')).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('sets aria-expanded on collapsible section headers', async () => {
+    const user = userEvent.setup()
+    renderNav('/enterprise/hipaa')
+
+    const healthcare = screen.getByTestId('sidebar-healthcare-header')
+    expect(healthcare).toHaveAttribute('aria-expanded', 'true')
+
+    await user.click(healthcare)
+    expect(healthcare).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(healthcare)
+    expect(healthcare).toHaveAttribute('aria-expanded', 'true')
+  })
+})
+
+describe('SidebarNav collapsed state ARIA attributes', () => {
+  it('exposes aria-label matching each route title and hides decorative icons when collapsed', () => {
+    renderNav('/workloads', { isCollapsed: true, sections: PRIMARY_AND_SECONDARY_SECTIONS })
+
+    const dashboardLink = screen.getByRole('link', { name: 'Dashboard' })
+    const workloadsLink = screen.getByRole('link', { name: 'Workloads' })
+    const settingsLink = screen.getByRole('link', { name: 'Settings' })
+
+    expect(dashboardLink).toHaveAttribute('aria-label', 'Dashboard')
+    expect(workloadsLink).toHaveAttribute('aria-label', 'Workloads')
+    expect(settingsLink).toHaveAttribute('aria-label', 'Settings')
+
+    for (const link of [dashboardLink, workloadsLink, settingsLink]) {
+      const icon = link.querySelector('svg')
+      expect(icon).toHaveAttribute('aria-hidden', 'true')
+    }
+  })
+
+  it('sets aria-current="page" only on the active link in collapsed mode', () => {
+    renderNav('/workloads', { isCollapsed: true, sections: PRIMARY_AND_SECONDARY_SECTIONS })
+
+    expect(screen.getByRole('link', { name: 'Workloads' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('link', { name: 'Settings' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('marks the root dashboard link active on "/" and omits aria-label when expanded', () => {
+    renderNav('/', { isCollapsed: false, sections: PRIMARY_AND_SECONDARY_SECTIONS })
+
+    const dashboardLink = navLink('Dashboard')
+    const workloadsLink = navLink('Workloads')
+    const settingsLink = navLink('Settings')
+
+    expect(dashboardLink).toHaveAttribute('aria-current', 'page')
+    expect(workloadsLink).not.toHaveAttribute('aria-current')
+    expect(settingsLink).not.toHaveAttribute('aria-current')
+
+    expect(dashboardLink).not.toHaveAttribute('aria-label')
+    expect(workloadsLink).not.toHaveAttribute('aria-label')
+    expect(settingsLink).not.toHaveAttribute('aria-label')
+
+    for (const link of [dashboardLink, workloadsLink, settingsLink]) {
+      const icon = link.querySelector('svg')
+      expect(icon).toHaveAttribute('aria-hidden', 'true')
+    }
+  })
+
+  it('assigns distinct aria-labels to primary and secondary nav landmarks', () => {
+    renderNav('/', { isCollapsed: true, sections: PRIMARY_AND_SECONDARY_SECTIONS })
+
+    expect(screen.getByTestId('sidebar-primary-nav')).toHaveAttribute('aria-label', 'Primary Navigation')
+    expect(screen.getByTestId('sidebar-secondary-nav')).toHaveAttribute('aria-label', 'Secondary Navigation')
   })
 })

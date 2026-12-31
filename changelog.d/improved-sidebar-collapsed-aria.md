@@ -1,0 +1,1 @@
+- improved sidebar accessibility in collapsed icon-only navigation mode by adding `aria-label` attributes from route titles, marking decorative navigation icons `aria-hidden="true"`, setting explicit `aria-current="page"` on active navigation links, adding `aria-expanded` to collapsible section headers, and labeling primary/secondary navigation landmarks.
