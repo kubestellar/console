@@ -90,17 +90,15 @@ export function NamespaceAccessPanel({
       })
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({ error: 'unknown error' }))
-        throw new Error(errorData.error || t('namespaces.revokeAccessFailed'))
+        throw new Error(errorData.error || t('namespaces.revokeAccessFailed', 'Failed to revoke access'))
       }
       setRevokeState({ bindingName: null, error: null, scopeKey })
       await fetchAccess(namespace)
     } catch (err: unknown) {
       console.error('Failed to revoke access:', err)
-      const message = err instanceof Error && err.message.trim()
-        ? err.message
-        : t('namespaces.revokeAccessFailed', 'Failed to revoke access')
+      const message = t('namespaces.revokeAccessFailed', 'Failed to revoke access')
       setRevokeState({ bindingName: null, error: message, scopeKey })
-      showToast(t('namespaces.revokeAccessFailed', 'Failed to revoke access'), 'error')
+      showToast(message, 'error')
     }
   }
 
@@ -139,7 +137,7 @@ export function NamespaceAccessPanel({
 
       <ClusterBadge cluster={namespace.cluster} size="sm" className="mb-4" />
 
-      {activeRevokeError && (
+      {activeRevokeError && !accessState.error && (
         <div
           role="alert"
           className="mb-4 flex items-start gap-2 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-400"
