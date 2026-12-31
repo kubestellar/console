@@ -1,1 +1,0 @@
-- Displayed a retryable inline alert banner in `NamespaceAccessPanel` when fetching namespace role bindings fails, and surfaced inline alerts when revoking access fails.
