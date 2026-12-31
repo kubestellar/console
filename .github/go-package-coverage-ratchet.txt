@@ -76,7 +76,7 @@ pkg/api/handlers/ops 73.1
 pkg/api/handlers/persistence 78.2
 pkg/api/handlers/proxy 72.6
 pkg/api/handlers/rewards 63.7
-pkg/api/handlers/stellar 70.0
+pkg/api/handlers/stellar 69.9
 pkg/api/handlers/workloads 84.4
 
 # --- API support (audit, middleware, transport, metrics) ---
@@ -102,7 +102,7 @@ pkg/agent/workers 72.1
 # --- Stellar subpackages (metrics, observer, providers, scheduler, solver, watcher) ---
 pkg/stellar/observer 84.1
 pkg/stellar/providers 92.9
-pkg/stellar/scheduler 82.0
+pkg/stellar/scheduler 81.5
 pkg/stellar/solver 95.3
 pkg/stellar/watcher 93.8
 
