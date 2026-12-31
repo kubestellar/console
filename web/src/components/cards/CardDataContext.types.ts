@@ -25,6 +25,14 @@ export interface CardDemoStateOptions {
    * When undefined, assumed true (agent/backend handles the error).
    */
   isLiveDataAvailable?: boolean
+
+  /**
+   * Whether the card has usable cached data from a previous successful fetch.
+   * When true, the CACHE-FIRST contract requires rendering the cache instead of
+   * falling back to demo data, even if the live endpoint is currently failing.
+   * Cards should pass `lastRefresh !== null` from their useCached* hook.
+   */
+  hasCachedData?: boolean
 }
 
 export interface CardDemoStateResult {

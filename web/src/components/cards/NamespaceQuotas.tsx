@@ -38,8 +38,9 @@ import { parseK8sQuantity } from '../../lib/k8s'
 
 export function NamespaceQuotas({ config }: NamespaceQuotasProps) {
   const { t } = useTranslation(['cards', 'common'])
-  const { showDemoBadge } = useCardDemoState({ requires: 'agent' })
-  const { deduplicatedClusters: allClusters, isLoading: clustersLoading, isRefreshing: clustersRefreshing, isFailed: clustersFailed, consecutiveFailures: clustersFailures } = useClusters()
+  const { deduplicatedClusters: allClusters, isLoading: clustersLoading, isRefreshing: clustersRefreshing, isFailed: clustersFailed, consecutiveFailures: clustersFailures, lastRefresh: clustersLastRefresh } = useClusters()
+  const { namespaces, isDemoFallback, isRefreshing: namespacesRefreshing, lastRefresh: namespacesLastRefresh } = useCachedNamespaces(selectedCluster !== 'all' ? selectedCluster : undefined)
+  const { showDemoBadge } = useCardDemoState({ requires: 'agent', hasCachedData: clustersLastRefresh !== null || namespacesLastRefresh !== null })
   const [selectedCluster, setSelectedCluster] = useState<string>(config?.cluster || 'all')
   const [selectedNamespace, setSelectedNamespace] = useState<string>(config?.namespace || 'all')
   const [activeTab, setActiveTab] = useState<TabKey>('quotas')

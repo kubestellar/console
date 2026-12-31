@@ -96,11 +96,8 @@ function SecurityIssuesInternal({ config }: SecurityIssuesProps) {
   const { t } = useTranslation(['cards', 'common'])
   const clusterConfig = config?.cluster as string | undefined
   const namespaceConfig = config?.namespace as string | undefined
-  const { shouldUseDemoData: isDemoMode } = useCardDemoState({ requires: 'agent' })
-
-  // Fetch data with caching (stale-while-revalidate pattern)
-  // Cache persists to IndexedDB so data shows immediately on navigation/reload
   const { issues: cachedIssues, isLoading: cachedLoading, isRefreshing: cachedRefreshing, isDemoFallback, error: cachedError, isFailed: cachedFailed, consecutiveFailures: cachedFailures, lastRefresh } = useCachedSecurityIssues(clusterConfig, namespaceConfig)
+  const { shouldUseDemoData: isDemoMode } = useCardDemoState({ requires: 'agent', hasCachedData: lastRefresh !== null })
 
   // Use demo data when in demo mode, otherwise use cached/agent data
   const rawIssues = isDemoMode ? getDemoSecurityIssues() : cachedIssues

@@ -34,7 +34,7 @@ const GPUUsageTrend = memo(function GPUUsageTrend() {
     consecutiveFailures,
     lastRefresh } = useCachedGPUNodes()
   const { deduplicatedClusters: clusters } = useClusters()
-  const { shouldUseDemoData: isDemoMode } = useCardDemoState({ requires: 'agent' })
+  const { shouldUseDemoData: isDemoMode } = useCardDemoState({ requires: 'agent', hasCachedData: lastRefresh !== null })
   const effectiveGPUNodes = useEffectiveGPUNodes({ gpuNodes, hookLoading, isFailed, consecutiveFailures })
 
   // Only show skeleton when no cached data exists (live OR snapshot fallback)

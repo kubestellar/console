@@ -48,7 +48,7 @@ const GPUUtilization = memo(function GPUUtilization() {
     consecutiveFailures,
     lastRefresh: gpuLastRefresh } = useCachedGPUNodes()
   const { deduplicatedClusters: clusters } = useClusters()
-    const { shouldUseDemoData: isDemoMode } = useCardDemoState({ requires: 'agent' })
+  const { shouldUseDemoData: isDemoMode } = useCardDemoState({ requires: 'agent', hasCachedData: gpuLastRefresh !== null })
 
   const hasData = gpuNodes.length > 0
   const isLoading = hookLoading && !hasData

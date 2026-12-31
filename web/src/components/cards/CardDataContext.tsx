@@ -269,7 +269,7 @@ export function useCardLoadingState(options: CardLoadingStateOptions) {
  * ```
  */
 export function useCardDemoState(options: CardDemoStateOptions = {}): CardDemoStateResult {
-  const { requires = 'agent', isLiveDataAvailable = true } = options
+  const { requires = 'agent', isLiveDataAvailable = true, hasCachedData = false } = options
   const { isDemoMode } = useDemoMode()
   const stackContext = useOptionalStack()
 
@@ -292,7 +292,7 @@ export function useCardDemoState(options: CardDemoStateOptions = {}): CardDemoSt
         // But still show demo badge if global demo mode is on
         return { shouldUseDemoData: false, reason: null, showDemoBadge: isDemoMode }
       }
-      // No stack selected - use demo data
+      // No stack selected - use demo data (no cache possible without stack)
       return { shouldUseDemoData: true, reason: 'stack-not-selected' as DemoReason, showDemoBadge: true }
     }
 
@@ -301,18 +301,17 @@ export function useCardDemoState(options: CardDemoStateOptions = {}): CardDemoSt
       return { shouldUseDemoData: true, reason: 'global-demo-mode' as DemoReason, showDemoBadge: true }
     }
 
-    // 4. Specific endpoint returned 404/error (card explicitly signals live data unavailable)
-    //    Agent-offline fallback removed: the cache layer (useCache) correctly serves
-    //    stale cached data when the agent is offline. Only explicit endpoint failures
-    //    (isLiveDataAvailable=false) should trigger demo fallback. This preserves the
-    //    CACHE-FIRST contract: cached data always wins over demo fallback (#26822).
-    if (!isLiveDataAvailable) {
+    // 4. Specific endpoint returned 404/error — CACHE-FIRST: only fall back to demo
+    //    when NO usable cached data exists. If cache exists (hasCachedData=true),
+    //    render stale cache instead of demo. This preserves the card-cache-compliance
+    //    contract: cached data always wins over demo fallback during API delays (#26822).
+    if (!isLiveDataAvailable && !hasCachedData) {
       return { shouldUseDemoData: true, reason: 'endpoint-missing' as DemoReason, showDemoBadge: true }
     }
 
-    // All checks passed - use live data
+    // All checks passed - use live data (or cached data if endpoint failed but cache exists)
     return { shouldUseDemoData: false, reason: null, showDemoBadge: false }
-  }, [isDemoMode, requires, isLiveDataAvailable, stackContext?.selectedStack])
+  }, [isDemoMode, requires, isLiveDataAvailable, hasCachedData, stackContext?.selectedStack])
 }
 
 /**

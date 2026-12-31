@@ -23,9 +23,9 @@ import { buildCreatePolicyMission, buildInstallOPAMission } from './OPAPolicies.
 
 function OPAPoliciesInternal({ config: _config }: OPAPoliciesProps) {
   const { isDemoMode } = useDemoMode()
-  const { deduplicatedClusters: clusters, isLoading, isFailed, consecutiveFailures } = useClusters()
+  const { deduplicatedClusters: clusters, isLoading, isFailed, consecutiveFailures, lastRefresh } = useClusters()
   const { startMission } = useMissions()
-  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent' })
+  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent', hasCachedData: lastRefresh !== null })
 
   // NOTE: useCardLoadingState is called below after statuses and reachableClusters are defined
 

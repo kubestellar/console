@@ -36,10 +36,9 @@ const STATE_ORDER: Record<string, number> = {
 
 export function ProwHistory({ config: _config }: ProwHistoryProps) {
   const { t } = useTranslation(['common', 'cards'])
-  // Check if we should use demo data
-  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent' })
-
-  const { jobs, isLoading, isRefreshing, isFailed, consecutiveFailures, formatTimeAgo } = useCachedProwJobs('prow', 'prow')
+  const { jobs, isLoading, isRefreshing, isFailed, consecutiveFailures, lastRefresh, formatTimeAgo } = useCachedProwJobs('prow', 'prow')
+  // Check if we should use demo data — cache-first: only fall back when NO cached data
+  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent', hasCachedData: lastRefresh !== null })
 
   // Report loading state to CardWrapper for skeleton/refresh behavior
   const hasData = jobs.length > 0
