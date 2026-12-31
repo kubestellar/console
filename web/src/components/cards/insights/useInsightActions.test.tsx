@@ -216,7 +216,7 @@ describe('useInsightActions / typed error handling and async dispatch', () => {
       '[useInsightActions] Failed to execute insight action:',
       expect.any(Error),
     )
-    expect(mockShowToast).toHaveBeenCalledWith('insights.failedToSave', 'error')
+    expect(mockShowToast).toHaveBeenCalledWith('insights.failedToRunAction', 'error')
 
     act(() => {
       result.current.clearError()

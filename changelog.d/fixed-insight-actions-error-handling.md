@@ -1,1 +1,1 @@
-- Handled persistence and async dispatch failures cleanly in `useInsightActions` with typed `InsightActionResult` returns, `error` / `clearError` state, safe storage access, and side effects moved outside React state updaters.
+- Handled persistence and async dispatch failures cleanly in `useInsightActions` with typed `InsightActionResult` returns, `error` / `clearError` state, safe storage access, a dedicated `insights.failedToRunAction` error toast, and wired `runInsightAction` into `InsightDetailModal` mission dispatch.

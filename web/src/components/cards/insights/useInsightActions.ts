@@ -134,7 +134,7 @@ export function useInsightActions() {
       const errorMessage = toErrorMessage(err)
       console.error('[useInsightActions] Failed to execute insight action:', err)
       setError(errorMessage)
-      showToast(t('insights.failedToSave'), 'error')
+      showToast(t('insights.failedToRunAction'), 'error')
       return { ok: false, error: errorMessage }
     }
   }, [showToast, t])
