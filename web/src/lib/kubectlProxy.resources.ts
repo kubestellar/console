@@ -29,6 +29,18 @@ import {
   sortEventsNewestFirst,
 } from './kubectlProxy.utils'
 
+const MS_PER_MINUTE = 60_000
+/** How long a container may run without being ready, or a pod may take to terminate,
+ *  before it is a problem. Same as podIssueAgeThreshold in the Go backend. */
+const POD_ISSUE_AGE_MS = 5 * MS_PER_MINUTE
+/** How long a pod may stay pending. Same as podPendingAgeThreshold in the Go backend. */
+const POD_PENDING_AGE_MS = 2 * MS_PER_MINUTE
+
+/** Milliseconds since a Kubernetes timestamp, or 0 when it is missing or invalid. */
+function ageMs(timestamp: string | undefined): number {
+  return timestamp ? Date.now() - Date.parse(timestamp) || 0 : 0
+}
+
 /** Waiting reasons that mean a problem. Same list as FindPodIssues in the Go backend. */
 const PROBLEM_WAITING_REASONS = new Set([
   'CrashLoopBackOff',
@@ -392,15 +404,22 @@ export class KubectlProxy extends KubectlProxyConnection {
     }
 
     interface RawContainerStatus {
+      ready?: boolean
       restartCount?: number
       state?: {
         waiting?: { reason?: string }
+        running?: { startedAt?: string }
         terminated?: { reason?: string; exitCode?: number }
       }
       lastState?: { terminated?: { reason?: string } }
     }
     interface RawPodItem {
-      metadata: { name: string; namespace: string }
+      metadata: {
+        name: string
+        namespace: string
+        creationTimestamp?: string
+        deletionTimestamp?: string
+      }
       status: {
         phase?: string
         reason?: string
@@ -462,6 +481,14 @@ export class KubectlProxy extends KubectlProxyConnection {
           appendUniqueProblem(problems, `Exit code ${exitCode}`)
           terminatedReason = terminatedReason || cs.state?.terminated?.reason || ''
         }
+
+        if (!cs.ready && ageMs(cs.state?.running?.startedAt) > POD_ISSUE_AGE_MS) {
+          appendUniqueProblem(problems, 'Not ready')
+        }
+
+        if ((cs.restartCount || 0) > POD_RESTART_ISSUE_THRESHOLD) {
+          appendUniqueProblem(problems, `High restarts (${cs.restartCount})`)
+        }
       }
 
       if (phase === 'Pending' && status.conditions) {
@@ -474,8 +501,21 @@ export class KubectlProxy extends KubectlProxyConnection {
         }
       }
 
+      if (
+        phase === 'Pending' &&
+        problems.length === 0 &&
+        ageMs(pod.metadata.creationTimestamp) > POD_PENDING_AGE_MS
+      ) {
+        appendUniqueProblem(problems, 'Pending')
+      }
+
       if (phase === 'Failed') {
         appendUniqueProblem(problems, status.reason || 'Failed')
+      }
+
+      const terminatingMs = ageMs(pod.metadata.deletionTimestamp)
+      if (terminatingMs > POD_ISSUE_AGE_MS) {
+        appendUniqueProblem(problems, `Stuck terminating (${Math.floor(terminatingMs / MS_PER_MINUTE)}m)`)
       }
 
       const normalizedProblems = normalizePodProblems(problems)
