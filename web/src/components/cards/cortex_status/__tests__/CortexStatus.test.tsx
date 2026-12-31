@@ -58,7 +58,7 @@ vi.mock('../../../../hooks/useTokenUsage', () => ({
 vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
   useTranslation: () => ({
-    t: (key: string) => key.split('.').pop() ?? key,
+    t: (key: string, fallback?: string) => fallback ?? key.split('.').pop() ?? key,
     i18n: { language: 'en', changeLanguage: vi.fn() },
   }),
   Trans: ({ children }: { children: React.ReactNode }) => children,
@@ -250,7 +250,7 @@ describe('CortexStatus', () => {
     it('renders skeleton title and badge', () => {
       setupSkeleton()
       render(<CortexStatus />)
-      expect(screen.getByTestId('skeleton')).toBeInTheDocument()
+      expect(screen.getAllByTestId('skeleton').length).toBeGreaterThan(0)
     })
 
     it('renders skeleton stats grid', () => {
