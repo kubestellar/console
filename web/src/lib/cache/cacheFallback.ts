@@ -67,18 +67,21 @@ export function resolveDemoDisplayState<T>({
   // demoWhenEmpty: fall back to demoData when live fetch returned empty results.
   // This handles "demo until X is installed" cards (e.g., Kagenti) that are in DEMO_DATA_CARDS
   // but fetch live data that returns empty when the feature isn't installed.
+  // IMPORTANT: Never fall back during a background refresh (isRefreshing=true) —
+  // the presence of isRefreshing means we have cached data from a prior successful
+  // fetch, so we must keep showing that cached data rather than flashing demo content.
   const shouldFallbackToDemo = effectiveEnabled && demoWhenEmpty && stableDemoData !== undefined
-    && !state.isLoading && dataIsEmpty
+    && !state.isLoading && !state.isRefreshing && dataIsEmpty
 
   // Optimistic demo: for demoWhenEmpty hooks, show demoData immediately while
   // the live fetch runs in the background.  This avoids skeleton flicker for
   // "demo until X is installed" cards — they render demo content instantly and
   // swap to real data only if the fetch returns non-empty results.
-  // IMPORTANT: Only apply when current data is empty — if the store already has
-  // real cached data (e.g. from initialData populated via localStorage), showing
-  // demo data would discard that warm cache (#3397).
+  // IMPORTANT: Only apply on INITIAL load (isLoading && !isRefreshing) — if the store
+  // already has real cached data (isRefreshing=true), showing demo data would
+  // discard that warm cache (#3397, #26786).
   const showOptimisticDemo = effectiveEnabled && demoWhenEmpty && stableDemoData !== undefined
-    && state.isLoading && dataIsEmpty
+    && state.isLoading && !state.isRefreshing && dataIsEmpty
 
   return {
     data: !effectiveEnabled ? demoDisplayData

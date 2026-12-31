@@ -95,9 +95,6 @@ export function ISO27001Audit({ config }: ISO27001AuditProps) {
   const { t } = useTranslation(['common', 'cards'])
   const clusterConfig = config?.cluster as string | undefined
 
-  // 1. Demo mode detection
-  const { shouldUseDemoData: isDemoMode } = useCardDemoState({ requires: 'agent' })
-
   // 2. Fetch live data from agent (runs kubectl checks against clusters)
   const {
     findings: cachedFindings,
@@ -107,6 +104,9 @@ export function ISO27001Audit({ config }: ISO27001AuditProps) {
     isFailed: cachedFailed,
     consecutiveFailures: cachedFailures,
     lastRefresh: cachedLastRefresh } = useCachedISO27001Audit(clusterConfig)
+
+  // 1. Demo mode detection — cache-first: only fall back to demo when NO cached data exists
+  const { shouldUseDemoData: isDemoMode } = useCardDemoState({ requires: 'agent', hasCachedData: cachedLastRefresh !== null })
 
   // 3. Switch between demo and live data (fall back to demo if fetch failed with no cache)
   const useDemoData = isDemoMode || isDemoFallback

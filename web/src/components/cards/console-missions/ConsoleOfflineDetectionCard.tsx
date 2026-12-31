@@ -66,7 +66,7 @@ export function ConsoleOfflineDetectionCard(_props: ConsoleMissionCardProps) {
   } = useGlobalFilters()
   const { drillToCluster, drillToNode } = useDrillDownActions()
   const { showKeyPrompt, checkKeyAndRun, goToSettings, dismissPrompt } = useApiKeyCheck()
-  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent' })
+  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent', hasCachedData: gpuLastRefresh !== null || podsLastRefresh !== null })
   const { isDemoMode } = useDemoMode()
 
   // Prediction hooks

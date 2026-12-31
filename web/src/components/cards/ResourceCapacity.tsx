@@ -40,9 +40,9 @@ const SORT_OPTIONS = [
 export function ResourceCapacity({ config: _config }: ResourceCapacityProps) {
   const { t } = useTranslation(['cards', 'common'])
   const { deduplicatedClusters: allClusters, isLoading, isRefreshing, lastRefresh, isFailed, consecutiveFailures, error } = useClusters()
-  const { nodes: gpuNodes, isRefreshing: gpuRefreshing, isDemoFallback } = useCachedGPUNodes()
+  const { nodes: gpuNodes, isRefreshing: gpuRefreshing, isDemoFallback, lastRefresh: gpuLastRefresh } = useCachedGPUNodes()
   const { drillToResources } = useDrillDownActions()
-  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent' })
+  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent', hasCachedData: lastRefresh !== null || gpuLastRefresh !== null })
   const {
     selectedClusters: globalSelectedClusters,
     isAllClustersSelected } = useGlobalFilters()

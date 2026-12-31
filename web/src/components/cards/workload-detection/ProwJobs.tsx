@@ -24,9 +24,6 @@ interface ProwJobsProps {
 
 export function ProwJobs({ config: _config }: ProwJobsProps) {
   const { t } = useTranslation('common')
-  // Check if we should use demo data
-  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent' })
-
   // Fetch ProwJobs from the prow cluster with caching (returns demo data in demo mode)
   const {
     jobs,
@@ -36,6 +33,8 @@ export function ProwJobs({ config: _config }: ProwJobsProps) {
     isFailed,
     consecutiveFailures,
     formatTimeAgo } = useCachedProwJobs('prow', 'prow')
+  // Check if we should use demo data — cache-first: only fall back when NO cached data
+  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent', hasCachedData: lastRefresh !== null })
 
   // Report loading state to CardWrapper for skeleton/refresh behavior
   const hasData = jobs.length > 0

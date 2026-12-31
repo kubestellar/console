@@ -905,7 +905,9 @@
     "exampleGetPods": "get pods",
     "exampleGetDeployments": "get deployments",
     "exampleDescribePod": "describe pod <name>",
-    "exampleLogs": "logs <pod-name>"
+    "exampleLogs": "logs <pod-name>",
+    "demoOutputHint": "Showing demo output",
+    "aiDemoPlaceholder": "e.g., Scale the llm-inference deployment to 5 replicas"
   },
   "clusterGroups": {
     "createGroup": "Create Group",
@@ -4071,7 +4073,8 @@
   "kubeKart": {
     "boost": "Boost",
     "shield": "Shield",
-    "slowOthers": "Slow Others"
+    "slowOthers": "Slow Others",
+    "demoModeHint": "Demo mode - no cluster data required"
   },
   "containerTetris": {
     "moveControl": "← → Move",
@@ -4361,7 +4364,8 @@
     "viewOtherProfileControls": "View other controls for {{name}}",
     "pass": "pass",
     "fail": "fail",
-    "perClusterCompliance": "Per-cluster compliance"
+    "perClusterCompliance": "Per-cluster compliance",
+    "demoProfilesHint": "Showing demo profiles"
   },
   "gpuNodeHealth": {
     "sortStatus": "Status",

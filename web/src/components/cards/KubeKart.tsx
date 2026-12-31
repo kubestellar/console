@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 
 import { useCardExpanded } from './CardWrapper'
 import { useReportCardDataState } from './CardDataContext'
+import { useDemoMode } from '../../hooks/useDemoMode'
 import { emitGameStarted, emitGameEnded } from '../../lib/analytics'
 import { useGameKeyTracking } from '../../hooks/useGameKeys'
 
@@ -27,7 +28,8 @@ import { renderKubeKartFrame } from './KubeKart.canvas'
 import { KubeKartView } from './KubeKart.ViewPanel'
 
 export function KubeKart() {
-  useReportCardDataState({ hasData: true, isFailed: false, consecutiveFailures: 0, isDemoData: false })
+  const { isDemoMode } = useDemoMode()
+  useReportCardDataState({ hasData: true, isFailed: false, consecutiveFailures: 0, isDemoData: isDemoMode })
   const { isExpanded } = useCardExpanded()
   const gameContainerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -389,6 +391,7 @@ export function KubeKart() {
       startGame={startGame}
       togglePause={togglePause}
       formatTime={formatTime}
+      isDemoData={isDemoMode}
     />
   )
 

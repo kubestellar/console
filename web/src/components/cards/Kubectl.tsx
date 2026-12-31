@@ -308,6 +308,7 @@ export function Kubectl() {
           onGenerateCommand={handleGenerateCommand}
           onGenerateYAML={handleGenerateYAML}
           isExecuting={isExecuting}
+          isDemoData={isDemoMode}
         />
       )}
 
@@ -343,7 +344,7 @@ export function Kubectl() {
       )}
 
       {/* Terminal Output */}
-      <KubectlTerminalOutput outputRef={outputRef} output={output} />
+      <KubectlTerminalOutput outputRef={outputRef} output={output} isDemoData={isDemoMode} />
 
       {/* Command Input */}
       <KubectlCommandInput

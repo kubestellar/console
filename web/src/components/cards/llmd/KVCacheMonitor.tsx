@@ -44,11 +44,11 @@ export function KVCacheMonitor() {
   const generateStatsRef = useRef<() => KVCacheStats[]>(() => [])
 
   const selectedStack = stackContext?.selectedStack ?? null
-  const { shouldUseDemoData: isDemoMode, showDemoBadge } = useCardDemoState({ requires: 'stack' })
   const { metrics: prometheusMetrics, isRefreshing: metricsRefreshing, lastRefresh: metricsLastRefresh } = usePrometheusMetrics(
     selectedStack?.cluster,
     selectedStack?.namespace,
   )
+  const { shouldUseDemoData: isDemoMode, showDemoBadge } = useCardDemoState({ requires: 'stack', hasCachedData: metricsLastRefresh !== null })
 
   const lastUpdated = useMemo(() => {
     const stackLastRefresh = stackContext?.lastRefresh ?? null

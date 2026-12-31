@@ -27,8 +27,8 @@ const DEMO_VAULT: VaultStatus = {
 
 export function VaultSecrets({ config: _config }: CardConfig) {
   const { t } = useTranslation()
-  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent' })
-  const { deduplicatedClusters: allClusters } = useClusters()
+  const { deduplicatedClusters: allClusters, lastRefresh } = useClusters()
+  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent', hasCachedData: lastRefresh !== null })
   const [vaultStatus, setVaultStatus] = useState<VaultStatus>(DEMO_VAULT)
   const [isLoading, setIsLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)

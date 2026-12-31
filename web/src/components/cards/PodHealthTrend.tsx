@@ -21,11 +21,11 @@ const TIME_RANGE_OPTIONS: { value: TrendTimeRange; label: string }[] = [
 ]
 const PodHealthTrend = memo(function PodHealthTrend() {
   const { t } = useTranslation(['common', 'cards'])
-  const { deduplicatedClusters: clusters, isLoading: clustersLoading, isRefreshing: clustersRefreshing, isFailed: clustersFailed, consecutiveFailures: clustersFailures } = useClusters()
-  const { issues, isLoading: issuesLoading, isRefreshing: issuesRefreshing, isDemoFallback, isFailed: issuesFailed, consecutiveFailures: issuesFailures } = useCachedPodIssues()
+  const { deduplicatedClusters: clusters, isLoading: clustersLoading, isRefreshing: clustersRefreshing, isFailed: clustersFailed, consecutiveFailures: clustersFailures, lastRefresh: clustersLastRefresh } = useClusters()
+  const { issues, isLoading: issuesLoading, isRefreshing: issuesRefreshing, isDemoFallback, isFailed: issuesFailed, consecutiveFailures: issuesFailures, lastRefresh: issuesLastRefresh } = useCachedPodIssues()
 
   const { selectedClusters, isAllClustersSelected } = useGlobalFilters()
-  const { shouldUseDemoData, showDemoBadge } = useCardDemoState({ requires: 'agent' })
+  const { shouldUseDemoData, showDemoBadge } = useCardDemoState({ requires: 'agent', hasCachedData: clustersLastRefresh !== null || issuesLastRefresh !== null })
 
   // hasData should be true once loading completes (even with empty data)
   const hasData = clusters.length > 0 || issues.length > 0

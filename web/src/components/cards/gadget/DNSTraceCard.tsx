@@ -10,9 +10,8 @@ interface DNSTraceCardProps {
 export function DNSTraceCard({ config }: DNSTraceCardProps) {
   const cluster = config?.cluster as string | undefined
   const namespace = config?.namespace as string | undefined
-  const { shouldUseDemoData: isDemoMode } = useCardDemoState({ requires: 'agent' })
-
   const { data, isLoading, isRefreshing, isDemoData, isFailed, consecutiveFailures, lastRefresh } = useCachedDNSTraces(cluster, namespace)
+  const { shouldUseDemoData: isDemoMode } = useCardDemoState({ requires: 'agent', hasCachedData: lastRefresh !== null })
 
   const safeData = Array.isArray(data) ? data : []
   const hasData = safeData.length > 0

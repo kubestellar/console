@@ -43,9 +43,9 @@ const RESOURCE_TREND_CHART_STYLE = { height: CHART_HEIGHT_STANDARD, width: '100%
 
 export const ResourceTrend = memo(function ResourceTrend() {
   const { t } = useTranslation()
-  const { deduplicatedClusters: clusters, isLoading, isRefreshing, isFailed, consecutiveFailures } = useClusters()
+  const { deduplicatedClusters: clusters, isLoading, isRefreshing, isFailed, consecutiveFailures, lastRefresh } = useClusters()
   const { selectedClusters, isAllClustersSelected } = useGlobalFilters()
-  const { shouldUseDemoData: isDemoMode } = useCardDemoState({ requires: 'agent' })
+  const { shouldUseDemoData: isDemoMode } = useCardDemoState({ requires: 'agent', hasCachedData: lastRefresh !== null })
   const [view, setView] = useState<MetricView>('all')
   const [timeRange, setTimeRange] = useState<TrendTimeRange>('1h')
   const {

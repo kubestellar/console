@@ -9,10 +9,9 @@ interface ProwStatusProps {
 }
 
 export function ProwStatus({ config: _config }: ProwStatusProps) {
-  // Check if we should use demo data
-  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent' })
-
   const { status, jobs, isLoading, isRefreshing, lastRefresh, isFailed, consecutiveFailures } = useCachedProwJobs('prow', 'prow')
+  // Check if we should use demo data — cache-first: only fall back when NO cached data
+  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent', hasCachedData: lastRefresh !== null })
 
   // Report loading state to CardWrapper
   const hasData = jobs.length > 0

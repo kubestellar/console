@@ -31,8 +31,8 @@ const DEMO_ESO: ESOStatus = {
 
 export function ExternalSecrets({ config: _config }: CardConfig) {
   const { t } = useTranslation()
-  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent' })
-  const { deduplicatedClusters: allClusters } = useClusters()
+  const { deduplicatedClusters: allClusters, lastRefresh } = useClusters()
+  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent', hasCachedData: lastRefresh !== null })
   const [esoStatus, setEsoStatus] = useState<ESOStatus>(DEMO_ESO)
   const [isLoading, setIsLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)

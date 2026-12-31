@@ -109,13 +109,14 @@ test('card cache compliance — storage and retrieval', async ({ page }, testInf
 
   // ── Phase 3: Cold load all batches ─────────────────────────────────────
   console.log('[CacheTest] Phase 3: Cold load — loading all batches with network')
+  // Note: clearColdBatchStorage is intentionally NOT called before each batch.
+  // Phase 2 warmup already triggered a cold start via setLiveColdMode.
+  // Accumulating cache across batches ensures Phase 6 warm-return test has
+  // a fully populated cache. Each batch navigation is a full page load (page.goto)
+  // which resets in-memory cacheRegistry; only IndexedDB persists. Clearing
+  // IndexedDB between batches would leave only the last batch's data cached.
 
   for (let batch = 0; batch < totalBatches; batch++) {
-    // Clear caches before each batch — allowlist keeps only essential settings
-    // so card-specific localStorage backup keys (e.g. nightly-e2e-cache) and
-    // IndexedDB cache state from previous retries are cleared too.
-    await clearColdBatchStorage(page)
-
     const manifest = await navigateToBatch(page, batch, BATCH_NAV_TIMEOUT_MS)
     const selected = manifest.selected || []
     if (selected.length === 0) continue

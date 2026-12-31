@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import { Skeleton } from '../../ui/Skeleton'
 import { Input } from '../../ui/Input'
 import { cn } from '../../../lib/cn'
+import { StatusBadge } from '../../ui/StatusBadge'
 import type { ViewMode } from '../GitHubActivity.types'
 import { TIME_RANGES, type TimeRange, type GitHubActivityStats } from '../GitHubActivity.sorting'
 
@@ -158,13 +159,14 @@ export function GitHubStatsPlaceholder({ t }: { t: TFunction<['cards', 'common']
   )
 }
 
-export function GitHubStatsGrid({ stats, t }: { stats: GitHubActivityStats; t: TFunction<['cards', 'common']> }) {
+export function GitHubStatsGrid({ stats, t, isDemoData }: { stats: GitHubActivityStats; t: TFunction<['cards', 'common']>; isDemoData?: boolean }) {
   return (
-    <div className="grid grid-cols-2 @md:grid-cols-4 gap-2 mb-3 shrink-0">
+    <div className="grid grid-cols-2 @md:grid-cols-4 gap-2 mb-3 shrink-0" data-demo={isDemoData || undefined}>
       <div className="bg-secondary/30 rounded-lg p-3 border border-border/50">
         <div className="flex items-center gap-2 mb-1">
           <GitPullRequest className="w-4 h-4 text-blue-400" />
           <span className="text-xs text-muted-foreground">{t('cards:github.openPRs')}</span>
+          {isDemoData && <StatusBadge color="yellow" size="xs" className="ml-auto">{t('common:common.demo')}</StatusBadge>}
         </div>
         <div className="text-lg font-bold">{stats.openPRs}</div>
         {stats.stalePRs > 0 && (

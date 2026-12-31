@@ -57,11 +57,11 @@ export function LLMdFlow() {
   const uniqueId = `flow-${Math.random().toString(36).substr(2, 9)}`
   const { isExpanded } = useCardExpanded()
   const selectedStack = stackContext?.selectedStack
-  const { shouldUseDemoData: isDemoMode, showDemoBadge } = useCardDemoState({ requires: 'stack' })
   const { metrics: prometheusMetrics, isRefreshing: metricsRefreshing, lastRefresh: metricsLastRefresh } = usePrometheusMetrics(
     selectedStack?.cluster,
     selectedStack?.namespace,
   )
+  const { shouldUseDemoData: isDemoMode, showDemoBadge } = useCardDemoState({ requires: 'stack', hasCachedData: metricsLastRefresh !== null })
   const lastUpdated = useMemo(() => {
     const stackLastRefresh = stackContext?.lastRefresh ?? null
     if (stackLastRefresh && metricsLastRefresh) {

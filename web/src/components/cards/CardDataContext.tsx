@@ -41,8 +41,6 @@
 
 import { createContext, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useDemoMode } from '../../hooks/useDemoMode'
-import { isAgentUnavailable, wasAgentEverConnected } from '../../hooks/useLocalAgent'
-import { isInClusterMode } from '../../hooks/useBackendHealth'
 import { useOptionalStack } from '../../contexts/StackContext'
 import { CARD_LOADING_TIMEOUT_MS } from '../../lib/constants/network'
 import type { DemoReason, CardDemoStateOptions, CardDemoStateResult } from './CardDataContext.types'
@@ -271,7 +269,7 @@ export function useCardLoadingState(options: CardLoadingStateOptions) {
  * ```
  */
 export function useCardDemoState(options: CardDemoStateOptions = {}): CardDemoStateResult {
-  const { requires = 'agent', isLiveDataAvailable = true } = options
+  const { requires = 'agent', isLiveDataAvailable = true, hasCachedData = false } = options
   const { isDemoMode } = useDemoMode()
   const stackContext = useOptionalStack()
 
@@ -294,7 +292,7 @@ export function useCardDemoState(options: CardDemoStateOptions = {}): CardDemoSt
         // But still show demo badge if global demo mode is on
         return { shouldUseDemoData: false, reason: null, showDemoBadge: isDemoMode }
       }
-      // No stack selected - use demo data
+      // No stack selected - use demo data (no cache possible without stack)
       return { shouldUseDemoData: true, reason: 'stack-not-selected' as DemoReason, showDemoBadge: true }
     }
 
@@ -303,22 +301,17 @@ export function useCardDemoState(options: CardDemoStateOptions = {}): CardDemoSt
       return { shouldUseDemoData: true, reason: 'global-demo-mode' as DemoReason, showDemoBadge: true }
     }
 
-    // 4. Agent-dependent card but agent is offline AND backend is also unavailable
-    //    When backend is connected (cluster mode), allow live data via backend API.
-    //    If the agent was previously connected this session, cached data is still
-    //    available — don't force demo mode, let cards show stale cached data (#10470).
-    if (requires === 'agent' && isAgentUnavailable() && !isInClusterMode() && !wasAgentEverConnected()) {
-      return { shouldUseDemoData: true, reason: 'agent-offline' as DemoReason, showDemoBadge: true }
-    }
-
-    // 5. Specific endpoint returned 404/error
-    if (!isLiveDataAvailable) {
+    // 4. Specific endpoint returned 404/error — CACHE-FIRST: only fall back to demo
+    //    when NO usable cached data exists. If cache exists (hasCachedData=true),
+    //    render stale cache instead of demo. This preserves the card-cache-compliance
+    //    contract: cached data always wins over demo fallback during API delays (#26822).
+    if (!isLiveDataAvailable && !hasCachedData) {
       return { shouldUseDemoData: true, reason: 'endpoint-missing' as DemoReason, showDemoBadge: true }
     }
 
-    // All checks passed - use live data
+    // All checks passed - use live data (or cached data if endpoint failed but cache exists)
     return { shouldUseDemoData: false, reason: null, showDemoBadge: false }
-  }, [isDemoMode, requires, isLiveDataAvailable, stackContext?.selectedStack])
+  }, [isDemoMode, requires, isLiveDataAvailable, hasCachedData, stackContext?.selectedStack])
 }
 
 /**

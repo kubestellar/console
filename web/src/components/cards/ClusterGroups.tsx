@@ -48,8 +48,8 @@ export function ClusterGroups(_props: ClusterGroupsProps) {
   const { t } = useTranslation(['cards', 'common'])
   const { showToast } = useToast()
   const { groups: liveGroups, createGroup, updateGroup, deleteGroup, isPersisted } = useClusterGroups()
-  const { deduplicatedClusters: clusters, isLoading, isRefreshing, isFailed, consecutiveFailures } = useClusters()
-  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent' })
+  const { deduplicatedClusters: clusters, isLoading, isRefreshing, isFailed, consecutiveFailures, lastRefresh } = useClusters()
+  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent', hasCachedData: lastRefresh !== null })
   const federation = useFederationAwareness()
 
   // Build the built-in "all-healthy-clusters" group from current cluster state for live mode

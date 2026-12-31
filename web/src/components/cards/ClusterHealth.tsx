@@ -56,7 +56,7 @@ export function ClusterHealth() {
   const { selectedClusters, isAllClustersSelected } = useGlobalFilters()
   const { isMobile } = useMobile()
   const { isDemoMode } = useDemoMode()
-  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent' })
+  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent', hasCachedData: lastRefresh !== null })
   const [selectedCluster, setSelectedCluster] = useState<string | null>(null)
   const federation = useFederationAwareness()
   const demoClusters = useMemo(() => getDemoClusters(), [])
