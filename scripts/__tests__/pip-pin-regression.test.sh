@@ -90,6 +90,26 @@ else
   fail "requirements file missing from sparse checkout" "the incident job's sparse-checkout must list .github/requirements-main-broken.txt or the hashed fallback cannot run"
 fi
 
+# Extract the incident job's sparse-checkout pattern list so a future
+# edit that drops a file a later step executes fails CI instead of
+# crashing at MODULE_NOT_FOUND during an outage (issue #26807).
+SPARSE_PATHS="$(awk '
+  /^          sparse-checkout: \|$/ { in_block=1; next }
+  in_block && /^            / { sub(/^            /, ""); print; next }
+  in_block { exit }
+' "$MAIN_BROKEN" | tr -d '\r')"
+
+for needed in \
+  "scripts/startup-failure-patrol.mjs" \
+  "scripts/lib/startup-failure-patrol*.mjs" \
+  "scripts/lib/startup-failure-patrol-modes/*.mjs"; do
+  if printf '%s\n' "$SPARSE_PATHS" | grep -qxF "$needed"; then
+    pass "incident job's sparse checkout includes $needed"
+  else
+    fail "patrol file missing from sparse checkout" "the incident job's sparse-checkout must list $needed or 'node scripts/startup-failure-patrol.mjs select-tracker' crashes at MODULE_NOT_FOUND (issue #26807)"
+  fi
+done
+
 # ── The requirements file itself ───────────────────────────────────
 
 if [ -f "$REQS" ]; then

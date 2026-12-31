@@ -99,17 +99,24 @@ jobs:
       # Optional; empty unless a maintainer configures the secret.
       SLACK_CI_WEBHOOK_URL: ${{ secrets.SLACK_CI_WEBHOOK_URL }}
     steps:
-      - name: Checkout (schedule + resolver only)
+      - name: Checkout (schedule + resolver + patrol)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The hashed-requirements file rides the sparse checkout so
           # the PyYAML fallback below can install from it (issue
           # #25920): without it the fallback path would fail on a
           # runner whose image lacks the preinstalled module.
+          # The patrol entry script and its lib closure ride it so the
+          # "Check for existing open incident" step can run
+          # `node scripts/startup-failure-patrol.mjs select-tracker`
+          # (issue #26807): omitting them crashes at MODULE_NOT_FOUND.
           sparse-checkout: |
             .github/on-call-schedule.yml
             .github/requirements-main-broken.txt
             scripts/resolve-build-sheriff.py
+            scripts/startup-failure-patrol.mjs
+            scripts/lib/startup-failure-patrol*.mjs
+            scripts/lib/startup-failure-patrol-modes/*.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
