@@ -22,8 +22,9 @@ export function HIPAACard() {
     isFailed,
     consecutiveFailures,
   })
+  const isDemoData = isDemoFallback
   return (
-    <CardShell title="HIPAA Compliance" icon={Shield} onClick={() => nav('/hipaa')}>
+    <CardShell title="HIPAA Compliance" icon={Shield} onClick={() => nav('/hipaa')} isDemoData={isDemoData}>
       {error ? (
         <p className="text-red-400 text-sm">{error}</p>
       ) : showSkeleton ? (
@@ -32,12 +33,12 @@ export function HIPAACard() {
         <p className="text-muted-foreground text-sm">No data</p>
       ) : (
         <div className="flex items-center gap-4">
-          <ScoreRing score={data.overall_score ?? 0} />
+          <ScoreRing score={data.overall_score ?? 0} isDemoData={isDemoData} />
           <div className="grid grid-cols-2 gap-2 flex-1">
-            <MiniStat label="Passed" value={data.safeguards_passed ?? 0} color="text-green-400" />
-            <MiniStat label="Failed" value={data.safeguards_failed ?? 0} color="text-red-400" />
-            <MiniStat label="PHI Namespaces" value={data.phi_namespaces ?? 0} />
-            <MiniStat label="Encrypted Flows" value={data.encrypted_flows ?? 0} color="text-blue-400" />
+            <MiniStat label="Passed" value={data.safeguards_passed ?? 0} color="text-green-400" isDemoData={isDemoData} />
+            <MiniStat label="Failed" value={data.safeguards_failed ?? 0} color="text-red-400" isDemoData={isDemoData} />
+            <MiniStat label="PHI Namespaces" value={data.phi_namespaces ?? 0} isDemoData={isDemoData} />
+            <MiniStat label="Encrypted Flows" value={data.encrypted_flows ?? 0} color="text-blue-400" isDemoData={isDemoData} />
           </div>
         </div>
       )}
@@ -58,8 +59,9 @@ export function GxPCard() {
     isFailed,
     consecutiveFailures,
   })
+  const isDemoData = isDemoFallback
   return (
-    <CardShell title="GxP Validation (21 CFR 11)" icon={FileText} onClick={() => nav('/gxp')}>
+    <CardShell title="GxP Validation (21 CFR 11)" icon={FileText} onClick={() => nav('/gxp')} isDemoData={isDemoData}>
       {error ? (
         <p className="text-red-400 text-sm">{error}</p>
       ) : showSkeleton ? (
@@ -75,9 +77,9 @@ export function GxPCard() {
             <span className="text-sm text-muted-foreground">Hash Chain {data.chain_integrity ? 'Intact' : 'Broken'}</span>
           </div>
           <StatGrid cols={3} gap={2}>
-            <MiniStat label="Records" value={Number(data.total_records ?? 0)} />
-            <MiniStat label="Signatures" value={Number(data.total_signatures ?? 0)} />
-            <MiniStat label="Pending" value={Number(data.pending_signatures ?? 0)} color="text-yellow-400" />
+            <MiniStat label="Records" value={Number(data.total_records ?? 0)} isDemoData={isDemoData} />
+            <MiniStat label="Signatures" value={Number(data.total_signatures ?? 0)} isDemoData={isDemoData} />
+            <MiniStat label="Pending" value={Number(data.pending_signatures ?? 0)} color="text-yellow-400" isDemoData={isDemoData} />
           </StatGrid>
         </div>
       )}
@@ -98,8 +100,9 @@ export function BAACard() {
     isFailed,
     consecutiveFailures,
   })
+  const isDemoData = isDemoFallback
   return (
-    <CardShell title="BAA Tracker" icon={FileText} onClick={() => nav('/baa')}>
+    <CardShell title="BAA Tracker" icon={FileText} onClick={() => nav('/baa')} isDemoData={isDemoData}>
       {error ? (
         <p className="text-red-400 text-sm">{error}</p>
       ) : showSkeleton ? (
@@ -108,10 +111,10 @@ export function BAACard() {
         <p className="text-muted-foreground text-sm">No data</p>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          <MiniStat label="Total" value={data.total_agreements ?? 0} />
-          <MiniStat label="Active" value={data.active_agreements ?? 0} color="text-green-400" />
-          <MiniStat label="Expiring" value={data.expiring_soon ?? 0} color="text-yellow-400" />
-          <MiniStat label="Expired" value={data.expired ?? 0} color="text-red-400" />
+          <MiniStat label="Total" value={data.total_agreements ?? 0} isDemoData={isDemoData} />
+          <MiniStat label="Active" value={data.active_agreements ?? 0} color="text-green-400" isDemoData={isDemoData} />
+          <MiniStat label="Expiring" value={data.expiring_soon ?? 0} color="text-yellow-400" isDemoData={isDemoData} />
+          <MiniStat label="Expired" value={data.expired ?? 0} color="text-red-400" isDemoData={isDemoData} />
         </div>
       )}
     </CardShell>

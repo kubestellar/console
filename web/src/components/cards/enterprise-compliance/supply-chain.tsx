@@ -20,8 +20,9 @@ export function SBOMManagerCard() {
     isFailed,
     consecutiveFailures,
   })
+  const isDemoData = isDemoFallback
   return (
-    <CardShell title="SBOM Manager" icon={Package} onClick={() => nav('/enterprise/sbom')}>
+    <CardShell title="SBOM Manager" icon={Package} onClick={() => nav('/enterprise/sbom')} isDemoData={isDemoData}>
       {error ? (
         <p className="text-red-400 text-sm">{error}</p>
       ) : showSkeleton ? (
@@ -30,10 +31,10 @@ export function SBOMManagerCard() {
         <p className="text-muted-foreground text-sm">No data</p>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          <MiniStat label="Components" value={data.total_components ?? 0} />
-          <MiniStat label="Vulnerable" value={data.vulnerable_components ?? 0} color="text-red-400" />
-          <MiniStat label="Critical" value={data.critical_count ?? 0} color="text-red-500" />
-          <MiniStat label="Coverage" value={`${data.sbom_coverage ?? 0}%`} color="text-green-400" />
+          <MiniStat label="Components" value={data.total_components ?? 0} isDemoData={isDemoData} />
+          <MiniStat label="Vulnerable" value={data.vulnerable_components ?? 0} color="text-red-400" isDemoData={isDemoData} />
+          <MiniStat label="Critical" value={data.critical_count ?? 0} color="text-red-500" isDemoData={isDemoData} />
+          <MiniStat label="Coverage" value={`${data.sbom_coverage ?? 0}%`} color="text-green-400" isDemoData={isDemoData} />
         </div>
       )}
     </CardShell>
@@ -53,8 +54,9 @@ export function SigstoreVerifyCard() {
     isFailed,
     consecutiveFailures,
   })
+  const isDemoData = isDemoFallback
   return (
-    <CardShell title="Sigstore Verify" icon={Shield} onClick={() => nav('/enterprise/sigstore')}>
+    <CardShell title="Sigstore Verify" icon={Shield} onClick={() => nav('/enterprise/sigstore')} isDemoData={isDemoData}>
       {error ? (
         <p className="text-red-400 text-sm">{error}</p>
       ) : showSkeleton ? (
@@ -63,10 +65,10 @@ export function SigstoreVerifyCard() {
         <p className="text-muted-foreground text-sm">No data</p>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          <MiniStat label="Images" value={data.total_images ?? 0} />
-          <MiniStat label="Signed" value={data.signed_images ?? 0} color="text-green-400" />
-          <MiniStat label="Verified" value={data.verified_images ?? 0} color="text-green-400" />
-          <MiniStat label="Violations" value={data.policy_violations ?? 0} color="text-red-400" />
+          <MiniStat label="Images" value={data.total_images ?? 0} isDemoData={isDemoData} />
+          <MiniStat label="Signed" value={data.signed_images ?? 0} color="text-green-400" isDemoData={isDemoData} />
+          <MiniStat label="Verified" value={data.verified_images ?? 0} color="text-green-400" isDemoData={isDemoData} />
+          <MiniStat label="Violations" value={data.policy_violations ?? 0} color="text-red-400" isDemoData={isDemoData} />
         </div>
       )}
     </CardShell>
@@ -86,9 +88,10 @@ export function SLSAProvenanceCard() {
     isFailed,
     consecutiveFailures,
   })
+  const isDemoData = isDemoFallback
   const levelDistribution = (data?.level_distribution as Record<string, number> | undefined) ?? {}
   return (
-    <CardShell title="SLSA Provenance" icon={Lock} onClick={() => nav('/enterprise/slsa')}>
+    <CardShell title="SLSA Provenance" icon={Lock} onClick={() => nav('/enterprise/slsa')} isDemoData={isDemoData}>
       {error ? (
         <p className="text-red-400 text-sm">{error}</p>
       ) : showSkeleton ? (
@@ -97,10 +100,10 @@ export function SLSAProvenanceCard() {
         <p className="text-muted-foreground text-sm">No data</p>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          <MiniStat label="Workloads" value={Number(data.total_workloads ?? 0)} />
-          <MiniStat label="Attested" value={Number(data.attested_workloads ?? 0)} color="text-green-400" />
-          <MiniStat label="L3+" value={(levelDistribution['3'] ?? 0) + (levelDistribution['4'] ?? 0)} color="text-emerald-400" />
-          <MiniStat label="Verified" value={Number(data.verified_workloads ?? 0)} color="text-green-400" />
+          <MiniStat label="Workloads" value={Number(data.total_workloads ?? 0)} isDemoData={isDemoData} />
+          <MiniStat label="Attested" value={Number(data.attested_workloads ?? 0)} color="text-green-400" isDemoData={isDemoData} />
+          <MiniStat label="L3+" value={(levelDistribution['3'] ?? 0) + (levelDistribution['4'] ?? 0)} color="text-emerald-400" isDemoData={isDemoData} />
+          <MiniStat label="Verified" value={Number(data.verified_workloads ?? 0)} color="text-green-400" isDemoData={isDemoData} />
         </div>
       )}
     </CardShell>

@@ -6,17 +6,24 @@ import type { OscalProfile } from '../../../hooks/useTrestle'
 import type { useDrillDownActions } from '../../../hooks/useDrillDown'
 import { SCORE_GOOD_THRESHOLD, SCORE_WARNING_THRESHOLD } from '../TrestleScan.constants'
 
-export function TrestleScanProfiles({ allProfiles, expandedProfile, setExpandedProfile, drillToCompliance }: {
+export function TrestleScanProfiles({ allProfiles, expandedProfile, setExpandedProfile, drillToCompliance, isDemoData }: {
   allProfiles: OscalProfile[]
   expandedProfile: string | null
   setExpandedProfile: (profile: string | null) => void
   drillToCompliance: ReturnType<typeof useDrillDownActions>['drillToCompliance']
+  isDemoData?: boolean
 }) {
   const { t } = useTranslation(['common', 'cards'])
   return (
-    <div className="flex-1 overflow-y-auto space-y-2">
+    <div className="flex-1 overflow-y-auto space-y-2" data-demo={isDemoData || undefined}>
       {allProfiles.length === 0 && (
         <p className="text-xs text-muted-foreground text-center py-2">{t('cards:trestleScan.noProfilesAssessed')}</p>
+      )}
+      {isDemoData && (
+        <div className="flex items-center gap-1 mb-2 text-xs text-yellow-400">
+          <StatusBadge color="yellow" size="xs">{t('common:common.demo')}</StatusBadge>
+          <span>{t('cards:trestleScan.demoProfilesHint', 'Showing demo profiles')}</span>
+        </div>
       )}
       {(allProfiles || []).map((profile) => {
         const profileScore = profile.totalControls > 0

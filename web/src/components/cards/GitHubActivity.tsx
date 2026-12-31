@@ -239,7 +239,7 @@ export function GitHubActivity({ config, ref }: { config?: GitHubActivityConfig;
 
       <GitHubViewModeTabs viewMode={viewMode} setViewMode={setViewMode} t={t} />
 
-      <GitHubStatsGrid stats={stats} t={t} />
+      <GitHubStatsGrid stats={stats} t={t} isDemoData={isDemoMode || isDemoData} />
 
       <GitHubTimeRangeControls timeRange={timeRange} setTimeRange={setTimeRange} t={t} />
 

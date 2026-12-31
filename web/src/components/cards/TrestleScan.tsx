@@ -303,6 +303,7 @@ Please proceed step by step. Start with verifying prerequisites (Python 3.9+, ku
         expandedProfile={expandedProfile}
         setExpandedProfile={setExpandedProfile}
         drillToCompliance={drillToCompliance}
+        isDemoData={isDemoData}
       />
 
       {/* Per-cluster status (if multiple clusters) */}

@@ -19,6 +19,7 @@ interface KubeKartViewProps {
   startGame: () => void
   togglePause: () => void
   formatTime: (seconds: number) => string
+  isDemoData?: boolean
 }
 
 export function KubeKartView({
@@ -36,11 +37,12 @@ export function KubeKartView({
   startGame,
   togglePause,
   formatTime,
+  isDemoData,
 }: KubeKartViewProps) {
   const { t } = useTranslation('cards')
 
   return (
-    <div ref={gameContainerRef} className="h-full flex flex-col">
+    <div ref={gameContainerRef} className="h-full flex flex-col" data-demo={isDemoData || undefined}>
       <div className={`flex flex-col items-center gap-3 ${isExpanded ? 'flex-1 min-h-0' : ''}`}>
         {/* Stats bar */}
         <div className="flex flex-wrap items-center justify-between gap-y-2 w-full max-w-[400px] text-sm">
@@ -67,6 +69,14 @@ export function KubeKartView({
             )}
           </div>
         </div>
+
+        {/* Demo badge */}
+        {isDemoData && (
+          <div className="flex items-center gap-1 text-xs text-yellow-400 mb-2">
+            <StatusBadge color="yellow" size="xs">{t('common:common.demo')}</StatusBadge>
+            <span>{t('kubeKart.demoModeHint', 'Demo mode - no cluster data required')}</span>
+          </div>
+        )}
 
         {/* Game canvas */}
         <div className={`relative ${isExpanded ? 'flex-1 min-h-0' : ''}`}>

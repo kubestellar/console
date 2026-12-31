@@ -20,8 +20,9 @@ export function RiskMatrixCard() {
     isFailed,
     consecutiveFailures,
   })
+  const isDemoData = isDemoFallback
   return (
-    <CardShell title="Risk Matrix" icon={Scale} onClick={() => nav('/enterprise/risk-matrix')}>
+    <CardShell title="Risk Matrix" icon={Scale} onClick={() => nav('/enterprise/risk-matrix')} isDemoData={isDemoData}>
       {error ? (
         <p className="text-red-400 text-sm">{error}</p>
       ) : showSkeleton ? (
@@ -30,10 +31,10 @@ export function RiskMatrixCard() {
         <p className="text-muted-foreground text-sm">No data</p>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          <MiniStat label="Total Risks" value={data.total_risks ?? 0} />
-          <MiniStat label="Critical" value={data.critical ?? 0} color="text-red-400" />
-          <MiniStat label="High" value={data.high ?? 0} color="text-red-300" />
-          <MiniStat label="Medium" value={data.medium ?? 0} color="text-orange-400" />
+          <MiniStat label="Total Risks" value={data.total_risks ?? 0} isDemoData={isDemoData} />
+          <MiniStat label="Critical" value={data.critical ?? 0} color="text-red-400" isDemoData={isDemoData} />
+          <MiniStat label="High" value={data.high ?? 0} color="text-red-300" isDemoData={isDemoData} />
+          <MiniStat label="Medium" value={data.medium ?? 0} color="text-orange-400" isDemoData={isDemoData} />
         </div>
       )}
     </CardShell>
@@ -53,8 +54,9 @@ export function RiskRegisterCard() {
     isFailed,
     consecutiveFailures,
   })
+  const isDemoData = isDemoFallback
   return (
-    <CardShell title="Risk Register" icon={Scale} onClick={() => nav('/enterprise/risk-register')}>
+    <CardShell title="Risk Register" icon={Scale} onClick={() => nav('/enterprise/risk-register')} isDemoData={isDemoData}>
       {error ? (
         <p className="text-red-400 text-sm">{error}</p>
       ) : showSkeleton ? (
@@ -63,10 +65,10 @@ export function RiskRegisterCard() {
         <p className="text-muted-foreground text-sm">No data</p>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          <MiniStat label="Open Risks" value={data.open_risks ?? 0} color="text-yellow-400" />
-          <MiniStat label="Overdue" value={data.overdue_reviews ?? 0} color="text-red-400" />
-          <MiniStat label="Total" value={data.total_risks ?? 0} />
-          <MiniStat label="Avg Score" value={Number(data.avg_risk_score ?? 0).toFixed(1)} color="text-orange-400" />
+          <MiniStat label="Open Risks" value={data.open_risks ?? 0} color="text-yellow-400" isDemoData={isDemoData} />
+          <MiniStat label="Overdue" value={data.overdue_reviews ?? 0} color="text-red-400" isDemoData={isDemoData} />
+          <MiniStat label="Total" value={data.total_risks ?? 0} isDemoData={isDemoData} />
+          <MiniStat label="Avg Score" value={Number(data.avg_risk_score ?? 0).toFixed(1)} color="text-orange-400" isDemoData={isDemoData} />
         </div>
       )}
     </CardShell>
@@ -86,8 +88,9 @@ export function RiskAppetiteCard() {
     isFailed,
     consecutiveFailures,
   })
+  const isDemoData = isDemoFallback
   return (
-    <CardShell title="Risk Appetite" icon={Scale} onClick={() => nav('/enterprise/risk-appetite')}>
+    <CardShell title="Risk Appetite" icon={Scale} onClick={() => nav('/enterprise/risk-appetite')} isDemoData={isDemoData}>
       {error ? (
         <p className="text-red-400 text-sm">{error}</p>
       ) : showSkeleton ? (
@@ -96,10 +99,10 @@ export function RiskAppetiteCard() {
         <p className="text-muted-foreground text-sm">No data</p>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          <MiniStat label="Breaches" value={data.breaches ?? 0} color="text-red-400" />
-          <MiniStat label="KRIs" value={data.total_kris ?? 0} />
-          <MiniStat label="Within" value={data.within_appetite ?? 0} color="text-green-400" />
-          <MiniStat label="KRI Breach" value={data.kri_breaches ?? 0} color="text-red-400" />
+          <MiniStat label="Breaches" value={data.breaches ?? 0} color="text-red-400" isDemoData={isDemoData} />
+          <MiniStat label="KRIs" value={data.total_kris ?? 0} isDemoData={isDemoData} />
+          <MiniStat label="Within" value={data.within_appetite ?? 0} color="text-green-400" isDemoData={isDemoData} />
+          <MiniStat label="KRI Breach" value={data.kri_breaches ?? 0} color="text-red-400" isDemoData={isDemoData} />
         </div>
       )}
     </CardShell>
