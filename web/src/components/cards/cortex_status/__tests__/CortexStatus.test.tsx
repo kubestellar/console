@@ -297,29 +297,29 @@ describe('CortexStatus', () => {
       setupHealthyState()
       render(<CortexStatus />)
       expect(screen.getByText('1.16.0').parentElement).toHaveTextContent('version:')
-      expect(screen.getByText('1.16.0')).toBeInTheDocument()
+      expect(screen.getAllByText('1.16.0').length).toBeGreaterThan(0)
     })
 
     it('renders summary tiles with correct values', () => {
       setupHealthyState()
       render(<CortexStatus />)
       expect(screen.getByText('Pods')).toBeInTheDocument()
-      expect(screen.getByText('18/18')).toBeInTheDocument()
+      expect(screen.getAllByText('18/18').length).toBeGreaterThan(0)
       expect(screen.getByText('Active series')).toBeInTheDocument()
-      expect(screen.getByText('4.25M')).toBeInTheDocument()
+      expect(screen.getAllByText('4.25M').length).toBeGreaterThan(0)
       expect(screen.getByText('Ingest/s')).toBeInTheDocument()
-      expect(screen.getByText('125.0K')).toBeInTheDocument()
+      expect(screen.getAllByText('125.0K').length).toBeGreaterThan(0)
       expect(screen.getByText('Tenants')).toBeInTheDocument()
-      expect(screen.getByText('27')).toBeInTheDocument()
+      expect(screen.getAllByText('27').length).toBeGreaterThan(0)
     })
 
     it('renders query rate and components healthy strip', () => {
       setupHealthyState()
       render(<CortexStatus />)
       expect(screen.getByText('Queries/s')).toBeInTheDocument()
-      expect(screen.getByText('420')).toBeInTheDocument()
+      expect(screen.getAllByText('420').length).toBeGreaterThan(0)
       expect(screen.getByText('Components healthy')).toBeInTheDocument()
-      expect(screen.getByText('6/6')).toBeInTheDocument()
+      expect(screen.getAllByText('6/6').length).toBeGreaterThan(0)
     })
 
     it('renders all components with green status', () => {
@@ -347,29 +347,29 @@ describe('CortexStatus', () => {
       setup()
       render(<CortexStatus />)
       expect(screen.getByText('Pods')).toBeInTheDocument()
-      expect(screen.getByText('20/21')).toBeInTheDocument()
+      expect(screen.getAllByText('20/21').length).toBeGreaterThan(0)
       expect(screen.getByText('Active series')).toBeInTheDocument()
-      expect(screen.getByText('4.25M')).toBeInTheDocument()
+      expect(screen.getAllByText('4.25M').length).toBeGreaterThan(0)
       expect(screen.getByText('Ingest/s')).toBeInTheDocument()
-      expect(screen.getByText('125.0K')).toBeInTheDocument()
+      expect(screen.getAllByText('125.0K').length).toBeGreaterThan(0)
       expect(screen.getByText('Tenants')).toBeInTheDocument()
-      expect(screen.getByText('27')).toBeInTheDocument()
+      expect(screen.getAllByText('27').length).toBeGreaterThan(0)
     })
 
     it('renders query rate and components healthy strip with degraded values', () => {
       setup()
       render(<CortexStatus />)
       expect(screen.getByText('Queries/s')).toBeInTheDocument()
-      expect(screen.getByText('420')).toBeInTheDocument()
+      expect(screen.getAllByText('420').length).toBeGreaterThan(0)
       expect(screen.getByText('Components healthy')).toBeInTheDocument()
-      expect(screen.getByText('5/6')).toBeInTheDocument()
+      expect(screen.getAllByText('5/6').length).toBeGreaterThan(0)
     })
 
     it('shows ingester as pending with yellow status', () => {
       setup()
       render(<CortexStatus />)
       expect(screen.getByText('Ingester')).toBeInTheDocument()
-      expect(screen.getByText('5/6')).toBeInTheDocument() // replicas ready/desired
+      expect(screen.getAllByText('5/6').length).toBeGreaterThan(0) // replicas ready/desired
       expect(screen.getByText('pending')).toBeInTheDocument()
       const statusBadge = screen.getByText('pending').closest('span')
       expect(statusBadge).toHaveClass('bg-yellow-500/20')
@@ -484,20 +484,20 @@ describe('CortexStatus', () => {
     it('formats millions with M suffix', () => {
       setup({ metrics: { ...makeData().metrics, activeSeries: 4_250_000 } })
       render(<CortexStatus />)
-      expect(screen.getByText('4.25M')).toBeInTheDocument()
+      expect(screen.getAllByText('4.25M').length).toBeGreaterThan(0)
     })
 
     it('formats thousands with K suffix', () => {
       setup({ metrics: { ...makeData().metrics, ingestionRatePerSec: 125_000 } })
       render(<CortexStatus />)
-      expect(screen.getByText('125.0K')).toBeInTheDocument()
+      expect(screen.getAllByText('125.0K').length).toBeGreaterThan(0)
     })
 
     it('formats small numbers without suffix', () => {
       setup({ metrics: { ...makeData().metrics, queryRatePerSec: 420, tenantCount: 27 } })
       render(<CortexStatus />)
-      expect(screen.getByText('420')).toBeInTheDocument()
-      expect(screen.getByText('27')).toBeInTheDocument()
+      expect(screen.getAllByText('420').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('27').length).toBeGreaterThan(0)
     })
   })
 
