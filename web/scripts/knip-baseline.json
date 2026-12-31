@@ -1,5 +1,5 @@
 {
-  "count": 30,
+  "count": 29,
   "findings": [
     {
       "finding": "file:src/components/agent/index.ts",
@@ -28,10 +28,6 @@
     {
       "finding": "file:src/components/cards/quantum/quantum-bundle.ts",
       "reason": "unused since its landing/refactor — no importer anywhere in the project globs; carried with disposition pending the follow-up removal decision on #25539"
-    },
-    {
-      "finding": "file:src/components/drilldown/views/ReplicaSetDrillDown.parts.tsx",
-      "reason": "orphaned '.parts' extraction: the sibling that imported it was itself removed or reworked; no importer remains"
     },
     {
       "finding": "file:src/components/drilldown/views/cluster-drilldown/index.ts",
