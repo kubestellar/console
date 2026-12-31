@@ -254,6 +254,7 @@ jobs:
           python3 scripts/__tests__/check-workflow-action-pins.test.py
           python3 scripts/__tests__/check-workflow-inline-drift.test.py
           python3 scripts/__tests__/stuck-detection-status-filter.test.py
+          python3 scripts/__tests__/nightly-dast-nuclei-v3-args.test.py
           python3 scripts/check_workflow_inline_drift.py
 
       - name: Check every action is pinned to one SHA per version

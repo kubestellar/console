@@ -59,6 +59,20 @@ Two compounding effects (both now closed by the `scan_outcome` gate above):
    the scanner crashed instead of passing, this auto-closes a genuine open
    security-finding issue with a false "resolved" message.
 
+A third silent-failure shape existed beside these for 8.5 months and was invisible to
+both: the **v3 no-op** (issue
+[#26745](https://github.com/kubestellar/console/issues/26745), fixed 2026-12-31). The
+`nuclei-action` was bumped to v3 on 2026-04-13 while the step kept passing the v2-era
+named inputs (`target`, `templates`, `severity`, `output`, `json`); v3 accepts only
+`[version, install-only, args, config, config-path, cache, token]`, so the runner
+silently dropped every input and the binary ran with no arguments — an 89ms "scan" of
+12024 templates that produced no report file and reported zero findings green every
+night. The action exits 0, so the `#23085` `scan_outcome` guard read it as success.
+The fix migrated the invocation to the `args:` input and added the file-existence-on-
+success guards to both parse steps (the Detecting table row above); the regression
+suite `scripts/__tests__/nightly-dast-nuclei-v3-args.test.py` pins all three legs in
+build-gate.
+
 ## Detecting a Pipeline Failure
 
 | Signal | Where to look | Status |
@@ -66,6 +80,7 @@ Two compounding effects (both now closed by the `scan_outcome` gate above):
 | Automated failure issue | `workflow-failure-issue.yml`'s catch-all opens/updates an issue whenever `Nightly DAST Security Scan` completes with a non-success conclusion | Works today — no manual polling required |
 | Workflow run log | Actions → `Nightly DAST Security Scan` → the `Run ZAP Baseline Scan` / `Run Nuclei Scan` step logs | Still useful for root-causing a reported failure |
 | Missing findings pattern | No new `[nightly:dast-zap]` / `[nightly:dast-nuclei]` activity, or a previously-open finding issue closing with a "scan itself failed" warning comment instead of a false "resolved" auto-close | Secondary corroboration only — the automated failure issue above is now primary |
+| No-op scanner guard (issue [#26745](https://github.com/kubestellar/console/issues/26745), 2026-12-31) | The `Parse Nuclei Results` / `Parse ZAP Results` steps fail (`::error::` + exit 1) when the report file (`nuclei-results.json` / `report_json.json`) is absent while the scan step's outcome was `success` | Works today — a completed scan always writes its report file, so its absence on success is the ignored-inputs signature (the v3 no-op class that ran argumentless and reported zero findings green for 8.5 months) |
 
 ## Triage
 

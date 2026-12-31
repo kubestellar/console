@@ -132,6 +132,17 @@ jobs:
           # mistaken for a clean scan and auto-close a real finding.
           echo "scan_outcome=${{ steps.zap-scan.outcome }}" >> "$GITHUB_OUTPUT"
 
+          # #26745: the mirror of the nuclei guard above. zap-baseline is
+          # invoked with -J report_json.json (the action's own docker run
+          # line), so a completed scan always leaves the JSON report at the
+          # workspace root; its absence on a SUCCESS outcome means the
+          # action ran without scanning (the ignored-inputs class), not
+          # that the target is clean.
+          if [ ! -f report_json.json ] && [ "${{ steps.zap-scan.outcome }}" = "success" ]; then
+            echo "::error::zap-scan reported success but produced no report_json.json - the action's inputs are being ignored (the no-op scanner class, issue #26745)"
+            exit 1
+          fi
+
       - name: Generate Alert Summary
         if: always() && steps.zap-results.outputs.has_findings == 'true'
         id: zap-summary
@@ -306,11 +317,23 @@ jobs:
         id: nuclei-scan
         uses: projectdiscovery/nuclei-action@cc153d0541e1adf8a42bbe31c0a4fb2376147538 # v3
         with:
-          target: ${{ env.TARGET_URL }}
-          templates: 'cves/,vulnerabilities/,misconfiguration/,exposures/'
-          severity: 'medium,high,critical'
-          output: nuclei-results.json
-          json: true
+          # #26745: the v3 action's input surface is only [version,
+          # install-only, args, config, config-path, cache, token] - the
+          # v2-era named inputs (target/templates/severity/output/json)
+          # this step passed until 2026-12-30 were silently ignored, so
+          # the binary ran with no arguments (an 89ms "scan" of 12024
+          # templates, no report file, zero findings reported green
+          # every night since 2026-04-13). Everything runs through args
+          # now: the target, the template selection (-tags replaces the
+          # v2 templates: directory form), the severity floor, and the
+          # JSON report the parse and upload steps below read. The -o
+          # path must stay exactly nuclei-results.json at the workspace
+          # root - both downstream steps expect it there.
+          args: >-
+            -u ${{ env.TARGET_URL }}
+            -tags cves,vulnerabilities,misconfiguration,exposures
+            -severity medium,high,critical
+            -json -o nuclei-results.json
         # NOTE: continue-on-error intentionally removed (#23085) — see the
         # ZAP scan step above for rationale.
 
@@ -352,6 +375,18 @@ jobs:
           # #23085: same distinction as the ZAP job — a crashed/timed-out
           # scan step must never be mistaken for "zero findings".
           echo "scan_outcome=${{ steps.nuclei-scan.outcome }}" >> "$GITHUB_OUTPUT"
+
+          # #26745: the v3 no-op class the #23085 guard cannot see. A
+          # completed nuclei run always writes its -o file, so the
+          # report's absence on a SUCCESS outcome is precisely the
+          # ignored-inputs signature (the action green, the binary run
+          # argumentless, zero findings reported for 8.5 months). A
+          # failed scan step already reds the job above; this arm
+          # catches the "succeeded at scanning nothing" shape.
+          if [ ! -f nuclei-results.json ] && [ "${{ steps.nuclei-scan.outcome }}" = "success" ]; then
+            echo "::error::nuclei-scan reported success but produced no nuclei-results.json - the action's inputs are being ignored (the v3 no-op class, issue #26745)"
+            exit 1
+          fi
 
       - name: Generate Nuclei Summary
         if: always() && steps.nuclei-results.outputs.has_findings == 'true'
