@@ -18,9 +18,9 @@
 #   - The floor only rises: a PR that raises the floor above the
 #     measured count fails until the floor matches a real re-measure.
 #   - An INVENTORY row is "documented" when a docs/components/ page
-#     exists whose name equals the row's component name or file
-#     basename (the ROADMAP-stated join: TEMPLATE.md and
-#     component-criteria.md are not pages).
+#     exists whose name equals the row's component name, its file
+#     basename, or the Pascal form of its snake type id (the join:
+#     TEMPLATE.md and component-criteria.md are not pages).
 #   - An INVENTORY row deliberately not slated for a page lives in
 #     .github/component-doc-coverage-allowlist.txt with a reason; an
 #     allowlisted row that gains a page becomes a stale entry and FAILS
@@ -112,19 +112,46 @@ ROWS="$(
 
 TOTAL_ROWS="$(printf '%s\n' "$ROWS" | grep -c . || true)"
 
-# A row is documented when either its component name or its file
-# basename equals a page name.
+# The same rows with a third join key: the Pascal form of the row's snake
+# type id (kagenti_status -> KagentiStatus). Page names follow the card's
+# Pascal name whenever it differs from the component file's name, so this
+# arm is what lets those pages count here (the widened arm already joins
+# on the same form).
+ROWS_JOIN="$(
+  awk -F'|' '
+    NF >= 4 {
+      name = $2; file = $3; typ = $4
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", name)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", file)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", typ)
+      gsub(/`/, "", name); gsub(/`/, "", typ)
+      if (name ~ /^[A-Za-z0-9_]+$/ && file ~ /^web\//) {
+        n = split(file, seg, "/")
+        base = seg[n]
+        sub(/\.[^.]*$/, "", base)
+        pascal = ""
+        m = split(typ, word, "_")
+        for (i = 1; i <= m; i++) pascal = pascal toupper(substr(word[i],1,1)) substr(word[i],2)
+        print name "\t" base "\t" pascal
+      }
+    }
+  ' "$INVENTORY" | sort -u
+)"
+
+# A row is documented when its component name, its file basename, or the
+# Pascal form of its type id equals a page name.
 DOCUMENTED=""
 UNDOCUMENTED=""
-while IFS=$'\t' read -r name base; do
+while IFS=$'\t' read -r name base pascal; do
   [ -z "$name" ] && continue
   if printf '%s\n' "$PAGES" | grep -qxF -- "$name" \
-     || printf '%s\n' "$PAGES" | grep -qxF -- "$base"; then
+     || printf '%s\n' "$PAGES" | grep -qxF -- "$base" \
+     || { [ -n "$pascal" ] && printf '%s\n' "$PAGES" | grep -qxF -- "$pascal"; }; then
     DOCUMENTED="${DOCUMENTED}${name}"$'\n'
   else
     UNDOCUMENTED="${UNDOCUMENTED}${name}"$'\n'
   fi
-done <<< "$ROWS"
+done <<< "$ROWS_JOIN"
 
 DOCUMENTED_COUNT="$(printf '%s' "$DOCUMENTED" | grep -c . || true)"
 
