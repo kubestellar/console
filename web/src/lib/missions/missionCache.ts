@@ -12,7 +12,19 @@ const MISSION_CACHE_TTL_MS = 6 * MS_PER_HOUR
 /** Recommendation cache TTL: 10 minutes (shorter since it depends on cluster context) */
 const RECOMMENDATION_CACHE_TTL_MS = 10 * MS_PER_MINUTE
 /** localStorage key for persisted mission cache */
-const MISSION_CACHE_STORAGE_KEY = 'kc-mission-cache'
+export const MISSION_CACHE_STORAGE_KEY = 'kc-mission-cache'
+/** Legacy DOMException error code for QuotaExceededError (WebKit / older browsers) */
+const QUOTA_EXCEEDED_ERR_CODE = 22
+/** Legacy Firefox DOMException error code for NS_ERROR_DOM_QUOTA_REACHED */
+const FIREFOX_QUOTA_EXCEEDED_ERR_CODE = 1014
+/** Fraction of oldest cached mission entries to prune per quota-overflow pass (20%) */
+const QUOTA_EVICTION_RATIO = 0.2
+/** Minimum number of cached mission entries to evict per quota-overflow pass */
+const MIN_EVICT_COUNT = 1
+/** Maximum eviction-and-retry attempts when localStorage quota is exceeded */
+const MAX_QUOTA_EVICTION_RETRIES = 5
+/** Fallback timestamp when a mission entry has no recorded access or metadata timestamp */
+const DEFAULT_ENTRY_TIMESTAMP = 0
 
 export interface MissionCache {
   installers: MissionExport[]
@@ -40,34 +52,271 @@ export const missionCache: MissionCache = {
   fetchError: null,
 }
 
+interface StoredMissionCache {
+  installers: MissionExport[]
+  fixes: MissionExport[]
+  fetchedAt: number
+  /** LRU access timestamps (ms) keyed by mission cache key */
+  accessTimestamps?: Record<string, number>
+}
+
+interface TaggedMissionEntry {
+  bucket: 'installers' | 'fixes'
+  bucketIndex: number
+  order: number
+  key: string
+  timestamp: number
+}
+
+/** Tracks most recent access timestamp (ms) per mission key for LRU eviction */
+const missionAccessTimestamps = new Map<string, number>()
+
+/** Derive a stable cache key for a mission entry */
+export function getMissionCacheKey(mission: MissionExport): string {
+  return mission.metadata?.source || mission.name || mission.title
+}
+
+/** Record an access timestamp so recently used missions are retained during LRU eviction */
+export function recordMissionAccess(mission: MissionExport, timestamp: number = Date.now()): void {
+  const key = getMissionCacheKey(mission)
+  if (key) {
+    missionAccessTimestamps.set(key, timestamp)
+  }
+}
+
+/**
+ * Detect localStorage quota-exceeded errors across modern and legacy browsers
+ * (DOMException name/code variants and Error instances named QuotaExceededError).
+ */
+export function isQuotaExceededError(err: unknown): boolean {
+  if (err instanceof DOMException) {
+    return (
+      err.name === 'QuotaExceededError' ||
+      err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+      err.code === QUOTA_EXCEEDED_ERR_CODE ||
+      err.code === FIREFOX_QUOTA_EXCEEDED_ERR_CODE
+    )
+  }
+  if (err instanceof Error) {
+    return err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED'
+  }
+  if (typeof err === 'object' && err !== null) {
+    const candidate = err as { name?: unknown; code?: unknown }
+    return (
+      candidate.name === 'QuotaExceededError' ||
+      candidate.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+      candidate.code === QUOTA_EXCEEDED_ERR_CODE ||
+      candidate.code === FIREFOX_QUOTA_EXCEEDED_ERR_CODE
+    )
+  }
+  return false
+}
+
+function parseMetadataTimestamp(value?: string): number {
+  if (!value) return DEFAULT_ENTRY_TIMESTAMP
+  const parsed = Date.parse(value)
+  return Number.isNaN(parsed) ? DEFAULT_ENTRY_TIMESTAMP : parsed
+}
+
+function getMissionTimestamp(mission: MissionExport): number {
+  const key = getMissionCacheKey(mission)
+  const accessTs = key ? missionAccessTimestamps.get(key) : undefined
+  const updatedTs = parseMetadataTimestamp(mission.metadata?.updatedAt)
+  const createdTs = parseMetadataTimestamp(mission.metadata?.createdAt)
+  return Math.max(accessTs ?? DEFAULT_ENTRY_TIMESTAMP, updatedTs, createdTs)
+}
+
+function buildPersistedAccessTimestamps(
+  installers: MissionExport[],
+  fixes: MissionExport[],
+): Record<string, number> | undefined {
+  const result: Record<string, number> = {}
+  let hasEntries = false
+  for (const mission of [...(installers || []), ...(fixes || [])]) {
+    const key = getMissionCacheKey(mission)
+    const ts = key ? missionAccessTimestamps.get(key) : undefined
+    if (key && ts !== undefined) {
+      result[key] = ts
+      hasEntries = true
+    }
+  }
+  return hasEntries ? result : undefined
+}
+
+/**
+ * Prune the oldest 20% (at least 1) cached mission entries by LRU/metadata timestamp,
+ * preserving the optional protected entry currently being saved.
+ */
+function pruneOldestEntries(
+  installers: MissionExport[],
+  fixes: MissionExport[],
+  protectedKey?: string,
+): { pruned: boolean; installers: MissionExport[]; fixes: MissionExport[]; evictedCount: number } {
+  const safeInstallers = installers || []
+  const safeFixes = fixes || []
+  const entries: TaggedMissionEntry[] = []
+  let order = 0
+
+  for (let i = 0; i < safeInstallers.length; i++) {
+    const mission = safeInstallers[i]
+    entries.push({
+      bucket: 'installers',
+      bucketIndex: i,
+      order: order++,
+      key: getMissionCacheKey(mission),
+      timestamp: getMissionTimestamp(mission),
+    })
+  }
+  for (let i = 0; i < safeFixes.length; i++) {
+    const mission = safeFixes[i]
+    entries.push({
+      bucket: 'fixes',
+      bucketIndex: i,
+      order: order++,
+      key: getMissionCacheKey(mission),
+      timestamp: getMissionTimestamp(mission),
+    })
+  }
+
+  if (entries.length === 0) {
+    return { pruned: false, installers: safeInstallers, fixes: safeFixes, evictedCount: 0 }
+  }
+
+  const candidates = protectedKey
+    ? entries.filter(entry => entry.key !== protectedKey)
+    : entries
+
+  if (candidates.length === 0) {
+    return { pruned: false, installers: safeInstallers, fixes: safeFixes, evictedCount: 0 }
+  }
+
+  const evictCount = Math.min(
+    candidates.length,
+    Math.max(MIN_EVICT_COUNT, Math.ceil(entries.length * QUOTA_EVICTION_RATIO)),
+  )
+
+  const sorted = [...candidates].sort((a, b) => {
+    if (a.timestamp !== b.timestamp) return a.timestamp - b.timestamp
+    return a.order - b.order
+  })
+  const toEvict = sorted.slice(0, evictCount)
+
+  const evictedInstallerIndices = new Set<number>()
+  const evictedFixIndices = new Set<number>()
+  for (const entry of toEvict) {
+    if (entry.bucket === 'installers') {
+      evictedInstallerIndices.add(entry.bucketIndex)
+    } else {
+      evictedFixIndices.add(entry.bucketIndex)
+    }
+  }
+
+  return {
+    pruned: toEvict.length > 0,
+    installers: safeInstallers.filter((_, idx) => !evictedInstallerIndices.has(idx)),
+    fixes: safeFixes.filter((_, idx) => !evictedFixIndices.has(idx)),
+    evictedCount: toEvict.length,
+  }
+}
+
 /** Try to restore mission cache from localStorage on module load */
-function restoreCacheFromStorage() {
+export function restoreCacheFromStorage(): boolean {
   try {
     const raw = localStorage.getItem(MISSION_CACHE_STORAGE_KEY)
     if (!raw) return false
-    const stored = JSON.parse(raw) as { installers: MissionExport[]; fixes: MissionExport[]; fetchedAt: number }
-    if (Date.now() - stored.fetchedAt > MISSION_CACHE_TTL_MS) return false
-    missionCache.installers = stored.installers || []
-    missionCache.fixes = stored.fixes || []
+    const stored = JSON.parse(raw) as StoredMissionCache
+    if (typeof stored.fetchedAt !== 'number' || Date.now() - stored.fetchedAt > MISSION_CACHE_TTL_MS) {
+      return false
+    }
+    missionCache.installers = Array.isArray(stored.installers) ? stored.installers : []
+    missionCache.fixes = Array.isArray(stored.fixes) ? stored.fixes : []
     missionCache.installersDone = true
     missionCache.fixesDone = true
     missionCache.fetchedAt = stored.fetchedAt
+    missionAccessTimestamps.clear()
+    if (stored.accessTimestamps && typeof stored.accessTimestamps === 'object') {
+      for (const [key, ts] of Object.entries(stored.accessTimestamps)) {
+        if (typeof ts === 'number' && Number.isFinite(ts)) {
+          missionAccessTimestamps.set(key, ts)
+        }
+      }
+    }
     return true
   } catch {
     return false
   }
 }
 
-/** Persist current mission cache to localStorage */
-function persistCacheToStorage() {
-  try {
-    localStorage.setItem(MISSION_CACHE_STORAGE_KEY, JSON.stringify({
-      installers: missionCache.installers,
-      fixes: missionCache.fixes,
+/**
+ * Persist current mission cache to localStorage.
+ * On QuotaExceededError, prunes the oldest 20% (at least 1) cached entries by
+ * LRU/timestamp and retries up to MAX_QUOTA_EVICTION_RETRIES times.
+ * Clears stale storage and logs cleanly if quota remains exceeded after eviction.
+ */
+export function persistCacheToStorage(protectedMissionKey?: string): boolean {
+  let installersToPersist = [...(missionCache.installers || [])]
+  let fixesToPersist = [...(missionCache.fixes || [])]
+
+  const writePayload = (installers: MissionExport[], fixes: MissionExport[]) => {
+    const payload: StoredMissionCache = {
+      installers,
+      fixes,
       fetchedAt: missionCache.fetchedAt,
-    }))
-  } catch {
-    // Storage full or unavailable — non-critical
+    }
+    const accessTimestamps = buildPersistedAccessTimestamps(installers, fixes)
+    if (accessTimestamps) {
+      payload.accessTimestamps = accessTimestamps
+    }
+    localStorage.setItem(MISSION_CACHE_STORAGE_KEY, JSON.stringify(payload))
+  }
+
+  try {
+    writePayload(installersToPersist, fixesToPersist)
+    return true
+  } catch (initialErr: unknown) {
+    if (!isQuotaExceededError(initialErr)) {
+      console.warn('[MissionBrowser] Failed to persist mission cache to localStorage:', initialErr)
+      return false
+    }
+
+    let totalEvicted = 0
+    for (let attempt = 0; attempt < MAX_QUOTA_EVICTION_RETRIES; attempt++) {
+      const pruned = pruneOldestEntries(installersToPersist, fixesToPersist, protectedMissionKey)
+      if (!pruned.pruned) {
+        break
+      }
+      installersToPersist = pruned.installers
+      fixesToPersist = pruned.fixes
+      totalEvicted += pruned.evictedCount
+
+      // Do not persist an empty cache snapshot, which would mask an empty store as fresh on reload
+      if (installersToPersist.length === 0 && fixesToPersist.length === 0) {
+        break
+      }
+
+      try {
+        writePayload(installersToPersist, fixesToPersist)
+        console.warn(
+          `[MissionBrowser] localStorage quota exceeded; pruned ${totalEvicted} oldest cached mission entries and persisted remaining cache`,
+        )
+        return true
+      } catch (retryErr: unknown) {
+        if (!isQuotaExceededError(retryErr)) {
+          console.warn('[MissionBrowser] Failed to persist mission cache after eviction:', retryErr)
+          return false
+        }
+      }
+    }
+
+    console.error(
+      `[MissionBrowser] localStorage quota still exceeded after pruning ${totalEvicted} cached mission entries; clearing persisted cache`,
+    )
+    try {
+      localStorage.removeItem(MISSION_CACHE_STORAGE_KEY)
+    } catch {
+      // Ignore cleanup failure when storage is unavailable
+    }
+    return false
   }
 }
 
@@ -107,6 +356,8 @@ interface IndexEntry {
   maturity?: string
   /** Auto-generated quality score (0-100) */
   qualityScore?: number
+  createdAt?: string
+  updatedAt?: string
 }
 
 /** File format version used by console-kb mission files */
@@ -135,6 +386,8 @@ function indexEntryToMission(entry: IndexEntry): MissionExport {
     steps: [], // loaded on demand when user selects a mission
     metadata: {
       source: entry.path,
+      createdAt: entry.createdAt,
+      updatedAt: entry.updatedAt,
       projectVersion: entry.projectVersion,
       maturity: entry.maturity,
       qualityScore: entry.qualityScore,
@@ -158,6 +411,7 @@ export const MISSION_FILE_FETCH_TIMEOUT_MS = 15_000
 export async function fetchMissionContent(
   indexMission: MissionExport,
 ): Promise<{ mission: MissionExport; raw: string }> {
+  recordMissionAccess(indexMission)
   const sourcePath = indexMission.metadata?.source
   if (!sourcePath) return { mission: indexMission, raw: JSON.stringify(indexMission, null, 2) }
 
@@ -315,6 +569,7 @@ export function resetMissionCache() {
   missionCache.fixesFetching = false
   missionCache.fetchedAt = 0
   missionCache.fetchError = null
+  missionAccessTimestamps.clear()
   // Also invalidate recommendation cache when mission data is refreshed
   resetRecommendationCache()
   try { localStorage.removeItem(MISSION_CACHE_STORAGE_KEY) } catch { /* ok */ }

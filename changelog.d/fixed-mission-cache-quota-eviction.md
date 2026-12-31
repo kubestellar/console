@@ -1,0 +1,1 @@
+- Added LRU quota-exceeded eviction fallback to `missionCache` persistence so `localStorage` writes prune the oldest 20% (at least 1) cached mission entries by access/metadata timestamp and retry before clearing stale persisted data.
