@@ -1,6 +1,6 @@
 # GitOps Integration RFC
 
-> Status: accepted-delivered (Track 1 by #25340/#25272; Track 2 complete — Phase 0 schema and contract by #25370, Phase 2 reconciler by #25989 and read API by #25990, both closing tracker #25377; Track 3 complete — Flux deep links by #25988, guided missions by #25992 closing #25987, grouped-rollout views by #25998 closing #25986, all under tracker #25379; Phase 4 GA hardening remains open scope)
+> Status: accepted-delivered (Track 1 by #25340/#25272; Track 2 complete — Phase 0 schema and contract by #25370, Phase 2 reconciler by #25989 and read API by #25990, both closing tracker #25377; Track 3 complete — Flux deep links by #25988, guided missions by #25992 closing #25987, grouped-rollout views by #25998 closing #25986, all under tracker #25379; Phase 4 GA hardening remains open scope — its security-review deliverable is delivered: the GitOps Phase 4 security review now lives in [docs/security/SELF-ASSESSMENT.md](../security/SELF-ASSESSMENT.md), issue #26748)
 > Horizon: Mid-term (Q3–Q4 2026)
 > Related issue: #16437
 > Delivery tracking: #25272 (Track 1 — Flux Sources completion + default GitOps dashboard preset)

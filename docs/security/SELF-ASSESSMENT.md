@@ -6,6 +6,8 @@ This document follows the [CNCF TAG-Security self-assessment template](https://g
 
 > **Assessment scope refresh (2026-12):** this document was reviewed by TAG-Security in April 2026, before the v0.4 "AI-Native Observability" surface landed. The December 2026 refresh adds the v0.4 actors and trust boundaries (Drasi connections, the kagenti A2A client, llm-d EPP cards) and the Google Analytics 4 data flow to the Data Storage Summary, so the assessment covers the feature set a third-party audit would examine today. The TAG-Security review predates this scope; its structural findings still apply.
 
+> **GitOps Phase 4 security review (2026-12-31, closing the RFC's security-review deliverable):** the GitOps integration milestone's RFC names "Security review" as a Phase 4 (GA hardening) deliverable. This review adds the GitOps surfaces to the assessment: the `ConsoleConfiguration` reconciler's controller-triggered ingestion path (the Actors, Actions, Deployment Architecture, and Security Functions tables below), the Flux/Argo CD control planes as read-only data sources, and the precedence and read-only contracts the declarative-config surface enforces. It closes what the Phase 4 tracker left untracked (the tracker #26059 closed on its four delivered boxes; this review is the fifth deliverable's record).
+
 ## Table of Contents
 
 - [Metadata](#metadata)
@@ -51,6 +53,8 @@ KubeStellar Console is an AI-powered multi-cluster Kubernetes dashboard that pro
 | **Drasi Server (user-configured)** | External Drasi change-feed server the user connects to through the Drasi card suite's connections modal (a user-entered `(name, mode, url)` tuple); Console reads query, source, and reaction state from it and never writes |
 | **kagent/kagenti Controller (user-configured)** | External agent controller the kagenti card suite connects to (`status`, `list_agents`, `discover`, `invoke` operations through the A2A client); reached only when the user configures the endpoint |
 | **Google Analytics 4** | Third-party analytics property for the hosted console.kubestellar.io deployment; receives the `ksc_*` UI events and coarse session metrics described in the Data Storage Summary |
+| **`ConsoleConfiguration` author** | Whoever holds create/update on the `ConsoleConfiguration` CR in the cluster that hosts the console deployment (the Helm chart's RBAC grants the read verbs plus status update to the console's ServiceAccount, never authoring verbs). A declaration changes the stock defaults every fresh browser of that console instance sees; the declaration is defaults-only, never an override of a per-user setting (the reconciliation contract's rule 1, [`GITOPS-TRACK2-CONSOLECONFIG-CONTRACT.md`](../plans/GITOPS-TRACK2-CONSOLECONFIG-CONTRACT.md)) |
+| **Flux / Argo CD control planes** | The GitOps operators running in the connected clusters, read as data sources: the console's GitOps cards List and aggregate their CRDs (`Application`, `ApplicationSet`, `Kustomization`, `HelmRelease`) and watch their controller status fields; the console never writes to them. The guided-mission launcher on a degraded rollout is a read-only `troubleshoot` mission, not a GitOps write |
 
 ### Actions
 
@@ -64,6 +68,9 @@ KubeStellar Console is an AI-powered multi-cluster Kubernetes dashboard that pro
 | Connect a Drasi server | Console User → Drasi Server | Enter an external Drasi endpoint in the connections modal and read its change-feed state (read-only; the connection tuple persists to localStorage) |
 | Invoke a kagenti agent | Console User → kagent/kagenti Controller | Discover, list, and invoke agents on a user-configured controller through the A2A client |
 | Browse llm-d routing state | Console User | View EPP routing, model endpoint health, and autoscaler cards sourced from the connected cluster's llm-d resources |
+| Declare console defaults | `ConsoleConfiguration` author → Console backend | Author a `ConsoleConfiguration` CR in the hosting cluster; the console's in-process reconciler watches it and applies the declaration as the stock defaults served to fresh browsers (defaults-only; a per-user setting is never overwritten, per the contract's rule 1) |
+| Read GitOps state | Console User → Flux / Argo CD control planes | View drift, sync, and health cards sourced from the connected clusters' Flux and Argo CD CRDs (read-only List/Watch through the console's Kubernetes clients; the console holds no write verbs against those CRDs) |
+| Launch a guided GitOps mission | Console User | Launch a read-only `troubleshoot` mission from a degraded rollout row (names the resource, controller kind, and failure family for the AI assistant; no GitOps write is performed) |
 
 ### Goals
 
@@ -105,6 +112,8 @@ This self-assessment is created by the KubeStellar Console maintainers to perfor
 | **Input sanitization** | User inputs (search queries, mission parameters) sanitized before rendering |
 | **Dependency scanning** | Dependabot, npm audit, and CodeQL identify vulnerable dependencies |
 | **Post-build safety checks** | Automated post-build verification scans production bundles for Vite define corruption, missing critical chunks, MSW leakage, and bundle size regressions |
+| **`ConsoleConfiguration` ingestion (read-only reconciler)** | The declarative-config surface enforces the RFC's security section structurally. **Write separation:** the console's in-process controller uses the dynamic client for List/Watch on `ConsoleConfiguration` objects and `UpdateStatus` on its own object's status subresource only; there is no Create/Update/Patch/Delete of the declaration or of any workload object ([`pkg/consoleconfig/controller.go`](https://github.com/kubestellar/console/blob/main/pkg/consoleconfig/controller.go)); the reconciler itself is pure, touching no cluster and no per-user store ([`pkg/consoleconfig/reconcile.go`](https://github.com/kubestellar/console/blob/main/pkg/consoleconfig/reconcile.go), contract rule 1). **Read API:** `GET /api/console-configuration` serves the resolved snapshot; the handler never writes ([`pkg/api/handlers/consoleconfig/consoleconfig.go`](https://github.com/kubestellar/console/blob/main/pkg/api/handlers/consoleconfig/consoleconfig.go)). **Precedence:** browser-local-over-declaration, enforced client-side in the frontend merge, so a declaration only ever changes what a fresh browser sees. **Secrets excluded:** `spec.settings` is a closed schema (`x-kubernetes-preserve-unknown-fields: false`) listing only non-sensitive fields; secret-shaped fields are rejected with a visible status condition, and a failed resolution leaves the previous snapshot standing (all-or-nothing). **Fail-open default:** a cluster without the CRD keeps compiled-in defaults; controller failures are logged, never fatal. |
+| **GitOps card reads (read-only CRD aggregation)** | The Flux and Argo CD surfaces List and aggregate the operators' CRDs through the console's existing Kubernetes clients within a bounded query timeout (15s); the console holds no write verbs against them. The guided-mission launcher from a degraded rollout is a read-only `troubleshoot` mission (controller-neutral status aggregation, per the RFC's own security review item); no reconcile/sync/rollback action is exposed. |
 
 ## Project Compliance
 
@@ -206,6 +215,13 @@ graph TB
     Browser -- reads state --> Drasi
     Browser -- A2A calls --> Kagenti
     Browser -- "ksc_* events via first-party proxy" --> GA4
+    ConsoleConfigAuthor["ConsoleConfiguration author (hosting-cluster RBAC)"]
+    HostCluster["Hosting cluster (console CRDs)"]
+    FluxArgo["Flux / Argo CD control planes (connected clusters)"]
+
+    ConsoleConfigAuthor -- authors CR --> HostCluster
+    Backend -- "List/Watch (read verbs) + UpdateStatus" --> HostCluster
+    Backend -- "reads CRDs (List only)" --> FluxArgo
 ```
 
 KubeStellar Console supports two deployment modes with different security boundaries:
@@ -259,6 +275,8 @@ Self-Hosted Mode (localhost:8080)
 - **In hosted mode**, the WebSocket tunnel between kc-agent and the Console backend carries only JSON-serialized Kubernetes resource data (pod specs, deployment status, event lists, etc.). Kubeconfig file contents — including certificates, bearer tokens, and private keys — are never transmitted.
 - **In self-hosted mode**, the Go backend and kc-agent run on the same machine. The backend reads kubeconfig via the standard `client-go` library (`clientcmd.LoadFromFile`). No credentials leave the host.
 - **kc-agent does expose localhost-only endpoints** (`/kubeconfig/import`, `/kubeconfig/preview`) that accept kubeconfig YAML for importing new cluster contexts. These are bound to `127.0.0.1:8585` and are not reachable from the hosted Console or any external network.
+- **The `ConsoleConfiguration` reconciler reads the hosting cluster, never writes workload objects**: the in-process controller's dynamic-client use is List/Watch on `ConsoleConfiguration` objects plus `UpdateStatus` on its own object's status subresource ([`pkg/consoleconfig/controller.go`](https://github.com/kubestellar/console/blob/main/pkg/consoleconfig/controller.go)); there is no Create/Update/Patch/Delete of the declaration or of any workload object. The trust boundary this creates is hosting-cluster RBAC: whoever can create or update a `ConsoleConfiguration` in the console's namespace changes the stock defaults every fresh browser of that instance sees. What that author **cannot** do is equally structural: a declaration only ever seeds defaults (a per-user setting is never overwritten, per the reconciliation contract's rule 1, enforced by the pure reconciler touching no per-user store), the settings schema is closed and secret-free (secret-shaped fields are rejected with a visible status condition), a failed resolution leaves the previous snapshot standing, and a cluster without the CRD keeps the compiled-in defaults (controller failures are logged, never fatal). The write-path separation the GitOps RFC's exit criterion names is the read API's own contract: `GET /api/console-configuration` serves the resolved snapshot and never writes ([`pkg/api/handlers/consoleconfig/consoleconfig.go`](https://github.com/kubestellar/console/blob/main/pkg/api/handlers/consoleconfig/consoleconfig.go)); the frontend merge enforces browser-local-over-declaration precedence client-side.
+- **The GitOps card surface reads Flux and Argo CD CRDs through the console's existing Kubernetes clients**: List and aggregate within a bounded 15s query timeout, no write verbs, no reconcile/sync/rollback action exposed. The guided-mission launcher on a degraded rollout is a read-only `troubleshoot` mission.
 
 ### Data Storage Summary
 
@@ -287,6 +305,7 @@ The following table details all data persisted by KubeStellar Console, server-si
 2. **Demo mode** — Unauthenticated demo mode uses synthetic data only; no cluster access is possible without authentication.
 3. **v0.4 external card connections** — The Drasi connections modal and the kagenti A2A client connect to user-configured external endpoints. Those endpoints receive only the requests the user initiates through the cards (read-only Drasi state queries; agent discover/list/invoke), and the connection tuples (name, mode, URL) persist to the browser's localStorage, never to the server. A user-entered URL is user trust, not project infrastructure: the endpoints' own security posture is outside this assessment's scope, the same way AI provider endpoints are (see item 1).
 4. **kc-agent trust model** — The kc-agent runs with the user's local permissions. A compromised kc-agent could access any cluster the user has kubeconfig access to. This is mitigated by the agent binding to `127.0.0.1` only (not accessible from the network) and running as a user-space process (not a privileged daemon).
+5. **Hosting-cluster RBAC scope for `ConsoleConfiguration`** The declarative-config surface's trust boundary is whoever holds create/update on the CR in the hosting cluster. The console's own ServiceAccount is read-plus-status only (the Helm chart's RBAC), so the console never authors a declaration; but an operator who grants broader RBAC than the chart ships, or who lets an untrusted party create objects in the console's namespace, has handed that party the ability to change the stock defaults for every fresh browser of the instance. The blast radius is bounded by the contract (defaults-only, closed secret-free settings schema, all-or-nothing resolution), but namespace RBAC hygiene in the hosting cluster is an operator responsibility this assessment names rather than enforces.
 
 ### Related Security Documentation
 
