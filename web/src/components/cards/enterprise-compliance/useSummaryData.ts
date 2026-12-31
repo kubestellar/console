@@ -4,7 +4,7 @@
 import { authFetch, safeJson } from '../../../lib/api'
 import { useCache } from '../../../lib/cache'
 import { ENTERPRISE_SUMMARY_CACHE_PREFIX } from '../EnterpriseComplianceCards.constants'
-import { ENTERPRISE_COMPLIANCE_DEMO_DATA } from './shared'
+import { ENTERPRISE_COMPLIANCE_DEMO_DATA } from './demoData'
 
 function getDemoDataForEndpoint(endpoint: string): Record<string, unknown> | null {
   const key = endpoint.split('/').pop()?.replace('/summary', '') || ''
