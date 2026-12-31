@@ -36,7 +36,7 @@ function BootstrapLoadingScreen() {
 const CHUNK_RELOAD_KEY = 'chunk-reload-ts'
 /** Cooldown between auto-reloads to prevent infinite reload loops on persistent errors */
 const CHUNK_RELOAD_COOLDOWN_MS = 5_000
-window.addEventListener('vite:preloadError', (event) => {
+const handlePreloadError = (event: Event) => {
   // A denied storage read degrades to "no cooldown recorded" (the cooldown
   // branch then never triggers) instead of throwing inside the listener.
   const lastReload = safeSessionGet(CHUNK_RELOAD_KEY)
@@ -47,7 +47,8 @@ window.addEventListener('vite:preloadError', (event) => {
     event.preventDefault()
     window.location.reload()
   }
-})
+}
+window.addEventListener('vite:preloadError', handlePreloadError)
 
 // ── Proactive stale-HTML detection ───────────────────────────────────────
 // On visibility change (user returns to tab) or periodic interval, fetch
@@ -94,11 +95,12 @@ async function checkForStaleHtml(): Promise<void> {
 }
 
 // Check when user returns to the tab (common scenario: deploy happened while tab was backgrounded)
-document.addEventListener('visibilitychange', () => {
+const handleVisibilityChange = () => {
   if (document.visibilityState === 'visible') {
     checkForStaleHtml()
   }
-})
+}
+document.addEventListener('visibilitychange', handleVisibilityChange)
 
 // Also check on a periodic interval for long-lived tabs
 // Store interval ID so the timer is trackable (avoids orphaned-timer lint warnings)
@@ -106,10 +108,14 @@ const _staleCheckInterval = setInterval(checkForStaleHtml, STALE_CHECK_INTERVAL_
 // Suppress unused-variable warning — the interval intentionally runs for the app lifetime
 void _staleCheckInterval
 
-// Clean up the stale-check interval during Vite HMR so hot reloads
-// don't accumulate orphaned timers (#12589).
+// Clean up the stale-check interval and global listeners during Vite HMR
+// so hot reloads don't accumulate orphaned timers or listeners (#12589, #26815).
 if (import.meta.hot) {
-  import.meta.hot.dispose(() => clearInterval(_staleCheckInterval))
+  import.meta.hot.dispose(() => {
+    clearInterval(_staleCheckInterval)
+    window.removeEventListener('vite:preloadError', handlePreloadError)
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
+  })
 }
 
 // Enable MSW mock service worker in demo mode (Netlify previews)
