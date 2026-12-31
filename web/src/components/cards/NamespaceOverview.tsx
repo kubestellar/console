@@ -28,9 +28,6 @@ export function NamespaceOverview({ config }: NamespaceOverviewProps) {
   const { t } = useTranslation(['common', 'cards'])
   const { deduplicatedClusters: allClusters, isLoading: clustersLoading, isRefreshing: clustersRefreshing, isFailed: clustersFailed, consecutiveFailures: clustersConsecutiveFailures, lastRefresh: clustersLastRefresh } = useClusters()
   const safeAllClusters = useMemo(() => allClusters || [], [allClusters])
-  const { namespaces, lastRefresh: namespacesLastRefresh } = useCachedNamespaces(selectedCluster || undefined)
-  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent', hasCachedData: clustersLastRefresh !== null || namespacesLastRefresh !== null })
-
   // Initialize from config prop (card-level override) or persisted localStorage value (#3115)
   const [selectedCluster, setSelectedCluster] = useState<string>(
     () => config?.cluster || safeGetItem(STORAGE_KEY_NS_OVERVIEW_CLUSTER) || ''
@@ -86,8 +83,9 @@ export function NamespaceOverview({ config }: NamespaceOverviewProps) {
   const { issues: allDeploymentIssues, isDemoFallback: deploymentIssuesDemoFallback, isRefreshing: isDeploymentIssuesRefreshing, isFailed: deploymentIssuesFailed, consecutiveFailures: deploymentIssuesConsecutiveFailures, lastRefresh: deploymentIssuesLastRefresh } = useCachedDeploymentIssues(selectedCluster)
 
   // Fetch namespaces for the selected cluster
-  const { namespaces, isRefreshing: isNamespacesRefreshing, isFailed: namespacesFailed, consecutiveFailures: namespacesConsecutiveFailures, isDemoFallback: namespacesDemoFallback } = useCachedNamespaces(selectedCluster || undefined)
+  const { namespaces, lastRefresh: namespacesLastRefresh, isRefreshing: isNamespacesRefreshing, isFailed: namespacesFailed, consecutiveFailures: namespacesConsecutiveFailures, isDemoFallback: namespacesDemoFallback } = useCachedNamespaces(selectedCluster || undefined)
   const safeNamespaces = useMemo(() => namespaces || [], [namespaces])
+  const { shouldUseDemoData } = useCardDemoState({ requires: 'agent', hasCachedData: clustersLastRefresh !== null || namespacesLastRefresh !== null })
 
   // Auto-select first namespace when cluster is selected and no valid namespace is chosen (#3113)
   useEffect(() => {
