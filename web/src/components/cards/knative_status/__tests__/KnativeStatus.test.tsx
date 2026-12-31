@@ -58,7 +58,34 @@ vi.mock('../../../../hooks/useTokenUsage', () => ({
 vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
   useTranslation: () => ({
-    t: (key: string) => key.split('.').pop() ?? key,
+    t: (key: string) => {
+      const translations: Record<string, string> = {
+        'knative.serving': 'Serving',
+        'knative.eventing': 'Eventing',
+        'knative.healthy': 'Healthy',
+        'knative.degraded': 'Degraded',
+        'knative.servingPods': 'serving',
+        'knative.eventingPods': 'eventing',
+        'knative.services': 'Services',
+        'knative.revisions': 'Revisions',
+        'knative.brokers': 'Brokers',
+        'knative.issues': 'Issues',
+        'knative.searchServicesPlaceholder': 'Search services…',
+        'knative.searchBrokersPlaceholder': 'Search brokers…',
+        'knative.fetchError': 'Failed to fetch Knative status',
+        'knative.notInstalled': 'Knative not detected',
+        'knative.notInstalledHint': 'No Knative controller pods found. Deploy Knative to enable serverless workloads.',
+        'knative.noServices': 'No services found',
+        'knative.noServicesHint': 'Knative Serving data requires the serving.knative.dev CRD API.',
+        'knative.noBrokers': 'No brokers found',
+        'knative.noBrokersHint': 'Knative Eventing data requires the eventing.knative.dev CRD API.',
+        'knative.noSearchResults': 'No results match your search.',
+        'knative.triggers': 'triggers',
+        'knative.deadLetterSink': 'DLS',
+        'knative.noRevision': 'none',
+      }
+      return translations[key] ?? key.split('.').pop() ?? key
+    },
     i18n: { language: 'en', changeLanguage: vi.fn() },
   }),
   Trans: ({ children }: { children: React.ReactNode }) => children,
@@ -90,8 +117,15 @@ vi.mock('../../ui/RefreshIndicator', () => ({
 }))
 
 vi.mock('../../../lib/cards/CardComponents', () => ({
-  CardSearchInput: ({ placeholder }: { placeholder: string }) => (
-    <div role="searchbox" aria-label={placeholder} data-testid="card-search" />
+  CardSearchInput: ({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) => (
+    <input
+      role="searchbox"
+      aria-label={placeholder}
+      data-testid="card-search"
+      placeholder={placeholder}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
   ),
 }))
 
@@ -290,8 +324,8 @@ describe('KnativeStatus', () => {
     it('renders degraded badge with AlertTriangle icon', () => {
       setup()
       render(<KnativeStatus />)
-      expect(screen.getByText('Degraded')).toBeInTheDocument()
-      const badge = screen.getByText('Degraded').closest('div')
+      expect(screen.getByText(/degraded/i)).toBeInTheDocument()
+      const badge = screen.getByText(/degraded/i).closest('div')
       expect(badge).toHaveClass('bg-yellow-500/15')
       expect(badge).toHaveClass('text-yellow-400')
     })
@@ -324,15 +358,15 @@ describe('KnativeStatus', () => {
       expect(screen.getByText('Revisions')).toBeInTheDocument()
       expect(screen.getByText('Brokers')).toBeInTheDocument()
       expect(screen.getByText('3')).toBeInTheDocument()
-      expect(screen.getByText('Issues')).toBeInTheDocument()
+      expect(screen.getByText(/issues/i)).toBeInTheDocument()
       expect(screen.getByText('1')).toBeInTheDocument() // 1 not-ready service + 1 not-ready broker
     })
 
     it('renders tab bar with Serving and Eventing tabs', () => {
       setup()
       render(<KnativeStatus />)
-      expect(screen.getByText('Serving')).toBeInTheDocument()
-      expect(screen.getByText('Eventing')).toBeInTheDocument()
+      expect(screen.getByText(/serving/i)).toBeInTheDocument()
+      expect(screen.getByText(/eventing/i)).toBeInTheDocument()
       expect(screen.getByText('4')).toBeInTheDocument() // serving count
       expect(screen.getByText('3')).toBeInTheDocument() // eventing count
     })
@@ -340,9 +374,9 @@ describe('KnativeStatus', () => {
     it('shows Serving tab as active by default', () => {
       setup()
       render(<KnativeStatus />)
-      const servingTab = screen.getByText('Serving').closest('button')
-      expect(servingTab).toHaveClass('bg-purple-500/20')
-      expect(servingTab).toHaveClass('text-purple-400')
+      const servingTab = screen.getByRole('button', { name: /serving/i })
+      expect(servingTab).toHaveClass('bg-primary/20')
+      expect(servingTab).toHaveClass('text-primary')
     })
 
     it('renders search input with Serving placeholder', () => {
@@ -382,13 +416,13 @@ describe('KnativeStatus', () => {
       setup()
       render(<KnativeStatus />)
 
-      fireEvent.click(screen.getByText('Eventing'))
+      fireEvent.click(screen.getByRole('button', { name: /eventing/i }))
 
-      const eventingTab = screen.getByText('Eventing').closest('button')
+      const eventingTab = screen.getByRole('button', { name: /eventing/i })
       expect(eventingTab).toHaveClass('bg-purple-500/20')
       expect(eventingTab).toHaveClass('text-purple-400')
 
-      const servingTab = screen.getByText('Serving').closest('button')
+      const servingTab = screen.getByRole('button', { name: /serving/i })
       expect(servingTab).not.toHaveClass('bg-purple-500/20')
     })
 
@@ -396,7 +430,7 @@ describe('KnativeStatus', () => {
       setup()
       render(<KnativeStatus />)
 
-      fireEvent.click(screen.getByText('Eventing'))
+      fireEvent.click(screen.getByRole('button', { name: /eventing/i }))
 
       expect(screen.getByText('default')).toBeInTheDocument()
       expect(screen.getByText('orders-broker')).toBeInTheDocument()
@@ -407,7 +441,7 @@ describe('KnativeStatus', () => {
       setup()
       render(<KnativeStatus />)
 
-      fireEvent.click(screen.getByText('Eventing'))
+      fireEvent.click(screen.getByRole('button', { name: /eventing/i }))
 
       expect(screen.getByText('not-ready')).toBeInTheDocument()
     })
@@ -416,7 +450,7 @@ describe('KnativeStatus', () => {
       setup()
       render(<KnativeStatus />)
 
-      fireEvent.click(screen.getByText('Eventing'))
+      fireEvent.click(screen.getByRole('button', { name: /eventing/i }))
 
       expect(screen.getByText('MTChannelBasedBroker')).toBeInTheDocument()
       expect(screen.getByText('Kafka')).toBeInTheDocument()
@@ -429,7 +463,7 @@ describe('KnativeStatus', () => {
       setup()
       render(<KnativeStatus />)
 
-      fireEvent.click(screen.getByText('Eventing'))
+      fireEvent.click(screen.getByRole('button', { name: /eventing/i }))
 
       // default broker has hasDeadLetterSink: true
       expect(screen.getByText('default').closest('div')?.textContent).toContain('DLQ')
@@ -439,7 +473,7 @@ describe('KnativeStatus', () => {
       setup()
       render(<KnativeStatus />)
 
-      fireEvent.click(screen.getByText('Eventing'))
+      fireEvent.click(screen.getByRole('button', { name: /eventing/i }))
 
       const searchInput = screen.getByTestId('card-search')
       expect(searchInput).toHaveAttribute('placeholder', 'Search brokers…')
@@ -477,7 +511,7 @@ describe('KnativeStatus', () => {
       setup()
       render(<KnativeStatus />)
 
-      fireEvent.click(screen.getByText('Eventing'))
+      fireEvent.click(screen.getByRole('button', { name: /eventing/i }))
 
       const searchInput = screen.getByTestId('card-search')
       fireEvent.change(searchInput, { target: { value: 'orders' } })
@@ -502,8 +536,8 @@ describe('KnativeStatus', () => {
     it('renders healthy badge with CheckCircle icon', () => {
       setupHealthyState()
       render(<KnativeStatus />)
-      expect(screen.getByText('Healthy')).toBeInTheDocument()
-      const badge = screen.getByText('Healthy').closest('div')
+      expect(screen.getByText(/healthy/i)).toBeInTheDocument()
+      const badge = screen.getByText(/healthy/i).closest('div')
       expect(badge).toHaveClass('bg-green-500/15')
       expect(badge).toHaveClass('text-green-400')
     })
@@ -511,8 +545,12 @@ describe('KnativeStatus', () => {
     it('shows Issues count as 0 when all services and brokers are ready', () => {
       setupHealthyState()
       render(<KnativeStatus />)
-      expect(screen.getByText('Issues')).toBeInTheDocument()
-      expect(screen.getByText('0')).toBeInTheDocument()
+      expect(screen.getByText(/issues/i)).toBeInTheDocument()
+      // Find the '0' in the Issues stat tile (not latency percentiles)
+      const issuesLabel = screen.getByText(/issues/i)
+      const statTile = issuesLabel.closest('[class*="bg-secondary"]')
+      expect(statTile).toBeInTheDocument()
+      expect(statTile?.textContent).toContain('0')
     })
   })
 
@@ -526,7 +564,7 @@ describe('KnativeStatus', () => {
     it('shows "No brokers found" when brokers array is empty and Eventing tab selected', () => {
       setup({ brokers: [] })
       render(<KnativeStatus />)
-      fireEvent.click(screen.getByText('Eventing'))
+      fireEvent.click(screen.getByRole('button', { name: /eventing/i }))
       expect(screen.getByText('No brokers found')).toBeInTheDocument()
     })
   })
@@ -541,7 +579,7 @@ describe('KnativeStatus', () => {
     it('matches snapshot in demo degraded state (Eventing tab)', () => {
       setup()
       render(<KnativeStatus />)
-      fireEvent.click(screen.getByText('Eventing'))
+      fireEvent.click(screen.getByRole('button', { name: /eventing/i }))
       const { asFragment } = render(<KnativeStatus />)
       expect(asFragment()).toMatchSnapshot()
     })

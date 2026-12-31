@@ -429,46 +429,54 @@ describe('CortexStatus', () => {
   })
 
   describe('Component icon colors', () => {
+    // The component color is applied to the span containing the component name,
+    // not the outer row div. Use closest('span') to find the colored element.
     it('uses blue for distributor', () => {
       setup()
       render(<CortexStatus />)
-      const distributorRow = screen.getByText('Distributor').closest('div')
-      expect(distributorRow).toHaveClass('text-blue-400')
+      const distributorName = screen.getByText('Distributor')
+      const coloredSpan = distributorName.closest('span')
+      expect(coloredSpan).toHaveClass('text-blue-400')
     })
 
     it('uses emerald for ingester', () => {
       setup()
       render(<CortexStatus />)
-      const ingesterRow = screen.getByText('Ingester').closest('div')
-      expect(ingesterRow).toHaveClass('text-emerald-400')
+      const ingesterName = screen.getByText('Ingester')
+      const coloredSpan = ingesterName.closest('span')
+      expect(coloredSpan).toHaveClass('text-emerald-400')
     })
 
     it('uses purple for querier', () => {
       setup()
       render(<CortexStatus />)
-      const querierRow = screen.getByText('Querier').closest('div')
-      expect(querierRow).toHaveClass('text-purple-400')
+      const querierName = screen.getByText('Querier')
+      const coloredSpan = querierName.closest('span')
+      expect(coloredSpan).toHaveClass('text-purple-400')
     })
 
     it('uses cyan for store-gateway', () => {
       setup()
       render(<CortexStatus />)
-      const storeGatewayRow = screen.getByText('Store gateway').closest('div')
-      expect(storeGatewayRow).toHaveClass('text-cyan-400')
+      const storeGatewayName = screen.getByText('Store gateway')
+      const coloredSpan = storeGatewayName.closest('span')
+      expect(coloredSpan).toHaveClass('text-cyan-400')
     })
 
     it('uses amber for ruler', () => {
       setup()
       render(<CortexStatus />)
-      const rulerRow = screen.getByText('Ruler').closest('div')
-      expect(rulerRow).toHaveClass('text-amber-400')
+      const rulerName = screen.getByText('Ruler')
+      const coloredSpan = rulerName.closest('span')
+      expect(coloredSpan).toHaveClass('text-amber-400')
     })
 
     it('uses rose for alertmanager', () => {
       setup()
       render(<CortexStatus />)
-      const alertmanagerRow = screen.getByText('Alertmanager').closest('div')
-      expect(alertmanagerRow).toHaveClass('text-rose-400')
+      const alertmanagerName = screen.getByText('Alertmanager')
+      const coloredSpan = alertmanagerName.closest('span')
+      expect(coloredSpan).toHaveClass('text-rose-400')
     })
   })
 

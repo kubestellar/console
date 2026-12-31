@@ -404,7 +404,7 @@ describe('OpenfgaStatus', () => {
       const activeBadges = screen.getAllByText('active')
       const storeBadge = activeBadges.find(b => b.closest('span[class*="bg-green-500/20"]'))
       expect(storeBadge).toBeDefined()
-      expect(storeBadge!.closest('span')).toHaveClass('text-green-400')
+      expect(storeBadge).toHaveClass('text-green-400')
     })
 
     it('shows yellow badge for paused stores', () => {
@@ -413,7 +413,7 @@ describe('OpenfgaStatus', () => {
       const pausedBadges = screen.getAllByText('paused')
       const storeBadge = pausedBadges.find(b => b.closest('span[class*="bg-yellow-500/20"]'))
       expect(storeBadge).toBeDefined()
-      expect(storeBadge!.closest('span')).toHaveClass('text-yellow-400')
+      expect(storeBadge).toHaveClass('text-yellow-400')
     })
   })
 

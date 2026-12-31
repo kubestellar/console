@@ -34,7 +34,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in demo degraded state 1`] =
             d="M12 17h.01"
           />
         </svg>
-        degraded
+        Degraded
       </div>
       <div
         class="flex items-center gap-1.5 text-xs text-muted-foreground"
@@ -109,7 +109,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in demo degraded state 1`] =
         <p
           class="text-xs text-muted-foreground mt-0.5"
         >
-          pods
+          Pods
         </p>
       </div>
       <div
@@ -144,7 +144,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in demo degraded state 1`] =
         <p
           class="text-xs text-muted-foreground mt-0.5"
         >
-          activeSeries
+          Active series
         </p>
       </div>
       <div
@@ -188,7 +188,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in demo degraded state 1`] =
         <p
           class="text-xs text-muted-foreground mt-0.5"
         >
-          ingestionRate
+          Ingest/s
         </p>
       </div>
       <div
@@ -234,7 +234,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in demo degraded state 1`] =
         <p
           class="text-xs text-muted-foreground mt-0.5"
         >
-          tenants
+          Tenants
         </p>
       </div>
     </div>
@@ -276,7 +276,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in demo degraded state 1`] =
           <div
             class="text-xs text-muted-foreground uppercase tracking-wide"
           >
-            queryRate
+            Queries/s
           </div>
           <div
             class="text-sm font-semibold text-foreground"
@@ -317,7 +317,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in demo degraded state 1`] =
           <div
             class="text-xs text-muted-foreground uppercase tracking-wide"
           >
-            componentsHealthy
+            Components healthy
           </div>
           <div
             class="text-sm font-semibold text-foreground"
@@ -381,7 +381,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in demo degraded state 1`] =
           <h3
             class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
           >
-            sectionComponents
+            Microservices
           </h3>
         </div>
         <div
@@ -416,7 +416,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in demo degraded state 1`] =
               <span
                 class="text-xs font-medium truncate text-blue-400"
               >
-                componentDistributor
+                Distributor
               </span>
               <span
                 class="text-xs text-muted-foreground shrink-0 truncate"
@@ -471,7 +471,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in demo degraded state 1`] =
               <span
                 class="text-xs font-medium truncate text-emerald-400"
               >
-                componentIngester
+                Ingester
               </span>
               <span
                 class="text-xs text-muted-foreground shrink-0 truncate"
@@ -526,7 +526,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in demo degraded state 1`] =
               <span
                 class="text-xs font-medium truncate text-purple-400"
               >
-                componentQuerier
+                Querier
               </span>
               <span
                 class="text-xs text-muted-foreground shrink-0 truncate"
@@ -578,7 +578,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in demo degraded state 1`] =
               <span
                 class="text-xs font-medium truncate text-cyan-400"
               >
-                componentStoreGateway
+                Store gateway
               </span>
               <span
                 class="text-xs text-muted-foreground shrink-0 truncate"
@@ -630,7 +630,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in demo degraded state 1`] =
               <span
                 class="text-xs font-medium truncate text-amber-400"
               >
-                componentRuler
+                Ruler
               </span>
               <span
                 class="text-xs text-muted-foreground shrink-0 truncate"
@@ -682,7 +682,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in demo degraded state 1`] =
               <span
                 class="text-xs font-medium truncate text-rose-400"
               >
-                componentAlertmanager
+                Alertmanager
               </span>
               <span
                 class="text-xs text-muted-foreground shrink-0 truncate"
@@ -743,7 +743,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in healthy state 1`] = `
             d="m9 11 3 3L22 4"
           />
         </svg>
-        healthy
+        Healthy
       </div>
       <div
         class="flex items-center gap-1.5 text-xs text-muted-foreground"
@@ -818,7 +818,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in healthy state 1`] = `
         <p
           class="text-xs text-muted-foreground mt-0.5"
         >
-          pods
+          Pods
         </p>
       </div>
       <div
@@ -853,7 +853,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in healthy state 1`] = `
         <p
           class="text-xs text-muted-foreground mt-0.5"
         >
-          activeSeries
+          Active series
         </p>
       </div>
       <div
@@ -897,7 +897,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in healthy state 1`] = `
         <p
           class="text-xs text-muted-foreground mt-0.5"
         >
-          ingestionRate
+          Ingest/s
         </p>
       </div>
       <div
@@ -943,7 +943,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in healthy state 1`] = `
         <p
           class="text-xs text-muted-foreground mt-0.5"
         >
-          tenants
+          Tenants
         </p>
       </div>
     </div>
@@ -985,7 +985,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in healthy state 1`] = `
           <div
             class="text-xs text-muted-foreground uppercase tracking-wide"
           >
-            queryRate
+            Queries/s
           </div>
           <div
             class="text-sm font-semibold text-foreground"
@@ -1026,7 +1026,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in healthy state 1`] = `
           <div
             class="text-xs text-muted-foreground uppercase tracking-wide"
           >
-            componentsHealthy
+            Components healthy
           </div>
           <div
             class="text-sm font-semibold text-foreground"
@@ -1090,7 +1090,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in healthy state 1`] = `
           <h3
             class="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
           >
-            sectionComponents
+            Microservices
           </h3>
         </div>
         <div
@@ -1125,7 +1125,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in healthy state 1`] = `
               <span
                 class="text-xs font-medium truncate text-blue-400"
               >
-                componentDistributor
+                Distributor
               </span>
               <span
                 class="text-xs text-muted-foreground shrink-0 truncate"
@@ -1177,7 +1177,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in healthy state 1`] = `
               <span
                 class="text-xs font-medium truncate text-emerald-400"
               >
-                componentIngester
+                Ingester
               </span>
               <span
                 class="text-xs text-muted-foreground shrink-0 truncate"
@@ -1229,7 +1229,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in healthy state 1`] = `
               <span
                 class="text-xs font-medium truncate text-purple-400"
               >
-                componentQuerier
+                Querier
               </span>
               <span
                 class="text-xs text-muted-foreground shrink-0 truncate"
@@ -1281,7 +1281,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in healthy state 1`] = `
               <span
                 class="text-xs font-medium truncate text-cyan-400"
               >
-                componentStoreGateway
+                Store gateway
               </span>
               <span
                 class="text-xs text-muted-foreground shrink-0 truncate"
@@ -1333,7 +1333,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in healthy state 1`] = `
               <span
                 class="text-xs font-medium truncate text-amber-400"
               >
-                componentRuler
+                Ruler
               </span>
               <span
                 class="text-xs text-muted-foreground shrink-0 truncate"
@@ -1385,7 +1385,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in healthy state 1`] = `
               <span
                 class="text-xs font-medium truncate text-rose-400"
               >
-                componentAlertmanager
+                Alertmanager
               </span>
               <span
                 class="text-xs text-muted-foreground shrink-0 truncate"
@@ -1422,7 +1422,7 @@ exports[`CortexStatus > Snapshot > matches snapshot in not-installed state 1`] =
   >
     <svg
       aria-hidden="true"
-      class="lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert w-6 h-6 text-red-400"
+      class="lucide lucide-database w-6 h-6 text-muted-foreground/50"
       fill="none"
       height="24"
       stroke="currentColor"
@@ -1433,20 +1433,28 @@ exports[`CortexStatus > Snapshot > matches snapshot in not-installed state 1`] =
       width="24"
       xmlns="http://www.w3.org/2000/svg"
     >
-      <path
-        d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+      <ellipse
+        cx="12"
+        cy="5"
+        rx="9"
+        ry="3"
       />
       <path
-        d="M12 9v4"
+        d="M3 5v14a9 3 0 0 0 18 0V5"
       />
       <path
-        d="M12 17h.01"
+        d="M3 12a9 3 0 0 0 18 0"
       />
     </svg>
     <p
-      class="text-sm text-red-400"
+      class="text-sm font-medium"
     >
-      fetchError
+      Cortex not detected
+    </p>
+    <p
+      class="text-xs text-center max-w-xs"
+    >
+      No Cortex services reachable from the connected clusters. Deploy Cortex to store long-term Prometheus data.
     </p>
   </div>
 </DocumentFragment>
