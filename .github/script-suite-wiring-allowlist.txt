@@ -50,12 +50,9 @@
 # allowlist entry the doc-truth half carried while it waited is dropped,
 # the same move the nightly-tool-pin-drift entry above made.
 
-# arc-runner-oc-pin-drift.test.sh (#26746): landed with the Dockerfile.runner
-# oc pin fix in the same PR; the wiring half (a run line in pre-merge-gate.yml's
-# "Run repo-script test suites" step, beside nightly-tool-pin-drift.test.sh)
-# is a workflows-lane change this PR cannot carry - .github/workflows/** is
-# outside this lane's push scope. The allowlist entry holds the suite until
-# that one-line wiring lands, the same move #26106's entry made for the
-# nightly-tool-pin-drift suite; drop it in the wiring PR.
-arc-runner-oc-pin-drift.test.sh  # #26746: wiring (one run line in pre-merge-gate.yml) is a workflows-lane change; drop this entry in the wiring PR
+# (empty): the arc-runner-oc-pin-drift suite (#26746) is wired by this PR
+# adding its run line to pre-merge-gate.yml's "Run repo-script test suites
+# (wiring backlog)" step - the same one-line wiring the fix PR's allowlist
+# entry carried while its build-gate ran --strict on the still-unwired suite;
+# dropped here rather than carried, the same move the entries above made.
 
