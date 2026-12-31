@@ -2692,5 +2692,8 @@
     "healthStatusCritical": "yanzhong",
     "efficiencyLabel": "{{efficiency}}% xiaolv",
     "recommendationsCount": "{{count}} youhua"
+  },
+  "insights": {
+    "failedToRunAction": "执行洞察操作失败，请重试。"
   }
 }

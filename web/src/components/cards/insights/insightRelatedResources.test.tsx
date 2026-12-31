@@ -77,6 +77,10 @@ vi.mock('./useInsightActions', () => ({
   useInsightActions: () => ({
     acknowledgeInsight: vi.fn(),
     dismissInsight: vi.fn(),
+    runInsightAction: vi.fn(async (action: () => unknown) => {
+      await Promise.resolve().then(action)
+      return { ok: true, error: null }
+    }),
     isAcknowledged: () => false,
     isDismissed: () => false,
   }),

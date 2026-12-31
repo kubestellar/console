@@ -2692,5 +2692,8 @@
     "healthStatusCritical": "Critique",
     "efficiencyLabel": "{{efficiency}}% efficace",
     "recommendationsCount": "{{count}} optimisations"
+  },
+  "insights": {
+    "failedToRunAction": "Échec de l'exécution de l'action d'insight. Veuillez réessayer."
   }
 }

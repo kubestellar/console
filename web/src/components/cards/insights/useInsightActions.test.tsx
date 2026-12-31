@@ -172,3 +172,68 @@ describe('useInsightActions / acknowledgedCount', () => {
     expect(result.current.acknowledgedCount).toBe(2)
   })
 })
+
+describe('useInsightActions / typed error handling and async dispatch', () => {
+  it('returns typed error result and sets error state when persistence fails, then clears on success', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const setItemSpy = vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => {
+      throw new Error('QuotaExceededError')
+    })
+
+    const { result } = renderHook(() => useInsightActions())
+    let actionResult = { ok: true, error: null as string | null }
+    act(() => {
+      actionResult = result.current.acknowledgeInsight('id-fail')
+    })
+
+    expect(actionResult).toEqual({ ok: false, error: 'QuotaExceededError' })
+    expect(result.current.error).toBe('QuotaExceededError')
+    expect(mockShowToast).toHaveBeenCalledWith('insights.failedToSave', 'error')
+
+    setItemSpy.mockRestore()
+
+    act(() => {
+      actionResult = result.current.acknowledgeInsight('id-ok')
+    })
+    expect(actionResult).toEqual({ ok: true, error: null })
+    expect(result.current.error).toBeNull()
+  })
+
+  it('catches async rejections in runInsightAction without unhandled rejections', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { result } = renderHook(() => useInsightActions())
+
+    let actionResult = { ok: true, error: null as string | null }
+    await act(async () => {
+      actionResult = await result.current.runInsightAction(async () => {
+        throw new Error('Agent offline')
+      })
+    })
+
+    expect(actionResult).toEqual({ ok: false, error: 'Agent offline' })
+    expect(result.current.error).toBe('Agent offline')
+    expect(errSpy).toHaveBeenCalledWith(
+      '[useInsightActions] Failed to execute insight action:',
+      expect.any(Error),
+    )
+    expect(mockShowToast).toHaveBeenCalledWith('insights.failedToRunAction', 'error')
+
+    act(() => {
+      result.current.clearError()
+    })
+    expect(result.current.error).toBeNull()
+  })
+
+  it('returns ok result from runInsightAction when async action resolves', async () => {
+    const { result } = renderHook(() => useInsightActions())
+
+    let actionResult = { ok: false, error: 'stale' as string | null }
+    await act(async () => {
+      actionResult = await result.current.runInsightAction(async () => 'done')
+    })
+
+    expect(actionResult).toEqual({ ok: true, error: null })
+    expect(result.current.error).toBeNull()
+    expect(mockShowToast).not.toHaveBeenCalled()
+  })
+})

@@ -2692,5 +2692,8 @@
     "healthStatusCritical": "gambhir",
     "efficiencyLabel": "{{efficiency}}% kushalta",
     "recommendationsCount": "{{count}} anukulan"
+  },
+  "insights": {
+    "failedToRunAction": "इनसाइट क्रिया निष्पादित करने में विफल। कृपया पुनः प्रयास करें।"
   }
 }

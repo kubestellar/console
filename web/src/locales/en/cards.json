@@ -4992,7 +4992,8 @@
   "failedToLoad": "Failed to load",
   "insights": {
     "failedToLoadPreferences": "Failed to load insight preferences. Previously acknowledged insights may reappear.",
-    "failedToSave": "Failed to save insight preference. Your browser storage may be full."
+    "failedToSave": "Failed to save insight preference. Your browser storage may be full.",
+    "failedToRunAction": "Failed to execute insight action. Please try again."
   },
   "common": {
     "retry": "Retry"

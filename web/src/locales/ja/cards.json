@@ -2692,5 +2692,8 @@
     "healthStatusCritical": "juudai",
     "efficiencyLabel": "{{efficiency}}% kouritsu",
     "recommendationsCount": "{{count}} saiteki"
+  },
+  "insights": {
+    "failedToRunAction": "インサイトアクションの実行に失敗しました。もう一度お試しください。"
   }
 }

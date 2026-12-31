@@ -42,7 +42,7 @@ type TabId = 'overview' | 'evidence' | 'remediation'
 export function InsightDetailModal({ isOpen, onClose, insight }: InsightDetailModalProps) {
   const [activeTab, setActiveTab] = useState<TabId>('overview')
   const openTimeRef = useRef<number>(0)
-  const { acknowledgeInsight, dismissInsight, isAcknowledged } = useInsightActions()
+  const { acknowledgeInsight, dismissInsight, runInsightAction, isAcknowledged } = useInsightActions()
   const { startMission, openSidebar } = useMissions()
 
   // Track open time for analytics
@@ -87,22 +87,24 @@ export function InsightDetailModal({ isOpen, onClose, insight }: InsightDetailMo
   const handleCreateMission = () => {
     if (!insight) return
     emitActionClicked('create_mission', insight.category, 'insights')
-    handleClose() // Close modal so mission sidebar is visible
-    startMission({
-      title: `Fix: ${insight.title}`,
-      description: insight.description,
-      type: 'troubleshoot',
-      cluster: (insight.affectedClusters || [])[0],
-      initialPrompt: `I have a ${insight.category} insight: "${insight.title}".
+    void runInsightAction(async () => {
+      await startMission({
+        title: `Fix: ${insight.title}`,
+        description: insight.description,
+        type: 'troubleshoot',
+        cluster: (insight.affectedClusters || [])[0],
+        initialPrompt: `I have a ${insight.category} insight: "${insight.title}".
 Affected clusters: ${(insight.affectedClusters || []).join(', ')}.
 ${insight.description}
 ${insight.remediation ? `AI suggests: ${insight.remediation}` : ''}
 Help me investigate and resolve this.`,
-      context: {
-        insightCategory: insight.category,
-        severity: insight.severity,
-        affectedClusters: insight.affectedClusters } })
-    openSidebar()
+        context: {
+          insightCategory: insight.category,
+          severity: insight.severity,
+          affectedClusters: insight.affectedClusters } })
+      handleClose() // Close modal so mission sidebar is visible
+      openSidebar()
+    })
   }
 
   if (!insight) return null
