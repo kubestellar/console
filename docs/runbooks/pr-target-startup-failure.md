@@ -403,6 +403,35 @@ run's failure conclusion. The worst case is a PR-gating workflow stuck
 this way: the check sits `queued` on the PR forever with no failure to
 alert on, silently blocking the merge.
 
+**The sibling class: an `in_progress` run whose jobs all completed but
+whose run record never concluded.** A run can also hang the other way:
+its jobs finish (each `status: completed`) but the run record itself
+stays `in_progress` forever — GitHub never emits the concluding
+`workflow_run` event. The proven instance is the Label Helper zombie
+[run 30165202220](https://github.com/kubestellar/console/actions/runs/30165202220):
+`in_progress` since 2026-07-25T16:13:43Z while its only job
+(`label-helper / label-helper`) completed `success` at 16:13:50Z the same
+day. A zombie of this class never heals on its own, so the hourly
+`stuck-detection.yml` patrol exits 1 on it every run and the
+`workflow-failure-issue.yml` catch-all files a "Still failing" comment
+per hour (tracker
+[#26752](https://github.com/kubestellar/console/issues/26752)). Since
+issue #26752's accepted direction, `stuck-detection.yml` self-heals this
+class before alarming: for each stuck `in_progress` run it queries
+`GET .../runs/<id>/jobs` and requires **every** job `status ==
+"completed"` (the #25788 class guard inverted for this family — a run
+with any job still pending or in_progress is a genuinely running run and
+is reported, never cancelled), then cancels the zombie through the job's
+own `GITHUB_TOKEN` (`actions: write` on the job, the scope agent tokens
+are denied — the same #25755 shape the stuck-queued-cancel sweep uses:
+the automation that detects the zombie is the one identity that can
+clear it). After the sweep it re-measures and the re-measure, not the
+cancel outcome, decides the exit: an accepted-but-asynchronous cancel or
+a refused one (the 409 terminal-residue class, #25804) still alarms when
+the run remains `in_progress`, so the alarm contract is unchanged. A
+zombie the endpoint refuses to move still needs the owner-only manual
+cancel: `gh run cancel <run-id> -R kubestellar/console`.
+
 This repository carries **35 such runs** (issue
 [#25720](https://github.com/kubestellar/console/issues/25720); measured
 live 2026-12-11): 3 from 2026-03-05, 20 from a single 2026-05-15

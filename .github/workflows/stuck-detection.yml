@@ -14,6 +14,18 @@ permissions: read-all  # default read; writes scoped to job below
 
 jobs:
   detect-stuck:
+    # The job needs actions:write for the self-heal half this issue's
+    # accepted direction asked for: an in_progress run whose jobs have
+    # ALL completed while the run record itself never concluded (the
+    # Label Helper zombie run 30165202220, in_progress since
+    # 2026-07-25 while its only job completed at 16:13:50Z the same
+    # day) is cancelled by this workflow's own GITHUB_TOKEN - the same
+    # #25755 shape the startup-failure patrol's stuck-queued-cancel
+    # sweep uses (agent tokens are denied the cancel endpoint, so the
+    # detecting automation is the one identity that can clear what it
+    # detects). Reads stay covered by the actions:write grant.
+    permissions:
+      actions: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -22,10 +34,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "Checking for stuck workflow runs..."
-          
+
           TIMEOUT_HOURS=6
           CUTOFF=$(date -u -d "${TIMEOUT_HOURS} hours ago" +%Y-%m-%dT%H:%M:%SZ)
-          
+
           # Find in_progress runs older than timeout. The status filter must be
           # server-side: the default page (newest 30 runs) is all completed runs
           # when a run is stuck, so client-side filtering never sees it.
@@ -33,15 +45,67 @@ jobs:
             "repos/${{ github.repository }}/actions/runs?status=in_progress&per_page=100" \
             --jq ".workflow_runs[] | select(.status == \"in_progress\" and .created_at < \"${CUTOFF}\") | {id: .id, name: .name, created_at: .created_at, html_url: .html_url}" \
             | jq -s '.')
-          
+
           STUCK_COUNT=$(echo "$STUCK_RUNS" | jq 'length')
-          
+
+          # Self-heal half (issue #26752, the accepted direction's
+          # optional follow-up made real): an in_progress zombie whose
+          # jobs have ALL completed while the run record never
+          # concluded can never conclude on its own, so every hourly
+          # patrol below would exit 1 on it forever and the catch-all
+          # would file one "Still failing" comment per hour. The class
+          # signature is the #25788 zero-jobs guard inverted for this
+          # family: EVERY job of the run must be status=completed (a
+          # run with any job still pending/in_progress is a genuinely
+          # running run, not this class - it must be reported, never
+          # cancelled). Only a run whose every job completed AND that
+          # has been in_progress past the threshold is cancelled; the
+          # cancel uses this job's own GITHUB_TOKEN (actions:write),
+          # the identity agent tokens are denied, so the automation
+          # that detects the zombie is the one that clears it. A 404
+          # cancel answer is already-gone (idempotent re-run); a 409
+          # is terminal residue the endpoint refuses to move (the
+          # #25804 class) - both leave the alarm branch below to
+          # report what remains, so the alarm contract is unchanged.
+          CANCELLED_COUNT=0
+          SKIPPED_COUNT=0
+          for RUN_ID in $(echo "$STUCK_RUNS" | jq -r '.[] | .id'); do
+            JOBS_JSON=$(gh api "repos/${{ github.repository }}/actions/runs/${RUN_ID}/jobs?per_page=100" 2>/dev/null) || {
+              echo "::warning::jobs query failed for run ${RUN_ID}; reporting it without cancelling"
+              continue
+            }
+            INCOMPLETE_JOBS=$(echo "$JOBS_JSON" | jq '[.jobs[] | select(.status != "completed")] | length')
+            if [ "${INCOMPLETE_JOBS:-1}" -ne 0 ]; then
+              echo "skipped=${RUN_ID} (has ${INCOMPLETE_JOBS} job(s) not completed: a genuinely running run, not a zombie)"
+              SKIPPED_COUNT=$((SKIPPED_COUNT + 1))
+              continue
+            fi
+            if gh api -X POST "repos/${{ github.repository }}/actions/runs/${RUN_ID}/cancel" >/dev/null 2>&1; then
+              echo "cancelled=${RUN_ID} (all jobs completed; run record never concluded)"
+              CANCELLED_COUNT=$((CANCELLED_COUNT + 1))
+            else
+              echo "::warning::cancel refused or failed for run ${RUN_ID} (terminal residue, the #25804 class, or a permission change); reporting it"
+            fi
+          done
+          echo "Self-heal sweep: cancelled ${CANCELLED_COUNT} in_progress zombie run(s), skipped ${SKIPPED_COUNT} genuinely-running run(s)"
+          # Re-measure after the sweep: a run the platform keeps
+          # listing in_progress after an accepted cancel (the cancel
+          # POST is asynchronous) or a refused cancel still needs the
+          # alarm below, so the re-measure - not the cancel outcome -
+          # decides the exit, exactly like the patrol's
+          # stuck-queued-residue-count re-measure (#25756).
+          STUCK_RUNS=$(gh api \
+            "repos/${{ github.repository }}/actions/runs?status=in_progress&per_page=100" \
+            --jq ".workflow_runs[] | select(.status == \"in_progress\" and .created_at < \"${CUTOFF}\") | {id: .id, name: .name, created_at: .created_at, html_url: .html_url}" \
+            | jq -s '.')
+          STUCK_COUNT=$(echo "$STUCK_RUNS" | jq 'length')
+
           if [ "$STUCK_COUNT" -gt 0 ]; then
             echo "Found ${STUCK_COUNT} stuck workflow run(s):"
             echo "$STUCK_RUNS" | jq -r '.[] | "- \(.name) (ID: \(.id), created: \(.created_at))"'
             echo ""
             echo "::warning::Found ${STUCK_COUNT} workflow runs in 'in_progress' state for more than ${TIMEOUT_HOURS} hours"
-            
+
             # Output URLs for manual review
             echo "Review these runs:"
             echo "$STUCK_RUNS" | jq -r '.[] | .html_url'
@@ -56,7 +120,7 @@ jobs:
           else
             echo "✅ No stuck workflow runs found"
           fi
-          
+
           echo "stuck_count=${STUCK_COUNT}" >> $GITHUB_OUTPUT
           echo "stuck_runs<<EOF" >> $GITHUB_OUTPUT
           echo "$STUCK_RUNS" | jq -c '.' >> $GITHUB_OUTPUT
