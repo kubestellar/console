@@ -143,7 +143,7 @@ test.describe('AI/ML Dashboard — page structure', () => {
         return
       }
     } catch (error) {
-      console.error('Backend health check failed:', error)
+      console.log('Backend health check failed (expected in PR CI - preview server only, no Go backend):', error?.message ?? error)
       test.skip(true, 'Backend not reachable — skipping AI/ML page structure tests')
       return
     }
@@ -181,7 +181,7 @@ test.describe('AI/ML Dashboard — page structure', () => {
         return
       }
     } catch (error) {
-      console.error('Backend health check failed:', error)
+      console.log('Backend health check failed (expected in PR CI - preview server only, no Go backend):', error?.message ?? error)
       test.skip(true, 'Backend not reachable — skipping AI/ML page structure tests')
       return
     }
@@ -232,7 +232,7 @@ test.describe('AI/ML Dashboard — stack discovery', () => {
         return
       }
     } catch (error) {
-      console.error('Backend health check failed:', error)
+      console.log('Backend health check failed (expected in PR CI - preview server only, no Go backend):', error?.message ?? error)
       test.skip(true, 'Backend not reachable — skipping stack discovery tests')
       return
     }
@@ -262,7 +262,7 @@ test.describe('AI/ML Dashboard — stack discovery', () => {
     try {
       const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
       if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
+    } catch (error) { console.log('Backend health check failed (expected in PR CI - preview server only, no Go backend):', error?.message ?? error); test.skip(true, 'Backend not reachable'); return }
 
     await setupAndNavigate(page, AI_ML_ROUTE)
     const stacks = await waitForStackDiscovery(page)
@@ -306,7 +306,7 @@ test.describe('AI/ML Dashboard — stack discovery', () => {
     try {
       const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
       if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
+    } catch (error) { console.log('Backend health check failed (expected in PR CI - preview server only, no Go backend):', error?.message ?? error); test.skip(true, 'Backend not reachable'); return }
 
     await setupAndNavigate(page, AI_ML_ROUTE)
     const stacks = await waitForStackDiscovery(page)
@@ -345,7 +345,7 @@ test.describe('AI/ML Dashboard — stack discovery', () => {
     try {
       const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
       if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
+    } catch (error) { console.log('Backend health check failed (expected in PR CI - preview server only, no Go backend):', error?.message ?? error); test.skip(true, 'Backend not reachable'); return }
 
     await setupAndNavigate(page, AI_ML_ROUTE)
     const stacks = await waitForStackDiscovery(page)
@@ -373,7 +373,7 @@ test.describe('AI/ML Dashboard — stack discovery', () => {
     try {
       const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
       if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
+    } catch (error) { console.log('Backend health check failed (expected in PR CI - preview server only, no Go backend):', error?.message ?? error); test.skip(true, 'Backend not reachable'); return }
 
     await setupAndNavigate(page, AI_ML_ROUTE)
     await waitForStackDiscovery(page)
@@ -408,7 +408,7 @@ test.describe('AI/ML Dashboard — complete stack coverage', () => {
     try {
       const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
       if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
+    } catch (error) { console.log('Backend health check failed (expected in PR CI - preview server only, no Go backend):', error?.message ?? error); test.skip(true, 'Backend not reachable'); return }
 
     await setupAndNavigate(page, AI_ML_ROUTE)
     const stacks = await waitForStackDiscovery(page)
@@ -490,7 +490,7 @@ test.describe('AI/ML Dashboard — live Prometheus data', () => {
     try {
       const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
       if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable — no Prometheus without backend'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable — no Prometheus without backend'); return }
+    } catch (error) { console.log('Backend health check failed (expected in PR CI - preview server only, no Go backend):', error?.message ?? error); test.skip(true, 'Backend not reachable — no Prometheus without backend'); return }
 
     const promCalls: string[] = []
     page.on('request', (req) => {
@@ -535,7 +535,7 @@ test.describe('AI/ML Dashboard — live Prometheus data', () => {
     try {
       const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
       if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
+    } catch (error) { console.log('Backend health check failed (expected in PR CI - preview server only, no Go backend):', error?.message ?? error); test.skip(true, 'Backend not reachable'); return }
 
     await setupAndNavigate(page, AI_ML_ROUTE)
     await waitForStackDiscovery(page)
@@ -564,7 +564,7 @@ test.describe('AI/ML Dashboard — live Prometheus data', () => {
     try {
       const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
       if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
+    } catch (error) { console.log('Backend health check failed (expected in PR CI - preview server only, no Go backend):', error?.message ?? error); test.skip(true, 'Backend not reachable'); return }
 
     await setupAndNavigate(page, AI_ML_ROUTE)
     await waitForStackDiscovery(page)
@@ -591,7 +591,7 @@ test.describe('AI/ML Dashboard — live Prometheus data', () => {
     try {
       const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
       if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
+    } catch (error) { console.log('Backend health check failed (expected in PR CI - preview server only, no Go backend):', error?.message ?? error); test.skip(true, 'Backend not reachable'); return }
 
     await setupAndNavigate(page, AI_ML_ROUTE)
     await waitForStackDiscovery(page)
@@ -630,7 +630,7 @@ test.describe('AI/ML Dashboard — component health', () => {
     try {
       const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
       if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
+    } catch (error) { console.log('Backend health check failed (expected in PR CI - preview server only, no Go backend):', error?.message ?? error); test.skip(true, 'Backend not reachable'); return }
 
     await setupAndNavigate(page, AI_ML_ROUTE)
     await waitForStackDiscovery(page)
@@ -665,7 +665,7 @@ test.describe('AI/ML Dashboard — component health', () => {
     try {
       const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
       if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
+    } catch (error) { console.log('Backend health check failed (expected in PR CI - preview server only, no Go backend):', error?.message ?? error); test.skip(true, 'Backend not reachable'); return }
 
     await setupAndNavigate(page, AI_ML_ROUTE)
     await page.waitForFunction(
@@ -694,7 +694,7 @@ test.describe('AI/ML Dashboard — component health', () => {
     try {
       const healthCheck = await request.get('http://127.0.0.1:8080/api/health', { timeout: 5_000 })
       if (!healthCheck.ok()) { test.skip(true, 'Backend not reachable'); return }
-    } catch (error) { console.error('Backend health check failed:', error); test.skip(true, 'Backend not reachable'); return }
+    } catch (error) { console.log('Backend health check failed (expected in PR CI - preview server only, no Go backend):', error?.message ?? error); test.skip(true, 'Backend not reachable'); return }
 
     await setupAndNavigate(page, AI_ML_ROUTE)
     await waitForStackDiscovery(page)
