@@ -18,9 +18,9 @@
 #   - The floor only rises: a PR that raises the floor above the
 #     measured count fails until the floor matches a real re-measure.
 #   - An INVENTORY row is "documented" when a docs/components/ page
-#     exists whose name equals the row's component name or file
-#     basename (the ROADMAP-stated join: TEMPLATE.md and
-#     component-criteria.md are not pages).
+#     exists whose name equals the row's component name, its file
+#     basename, or the Pascal form of its snake type id (the join:
+#     TEMPLATE.md and component-criteria.md are not pages).
 #   - An INVENTORY row deliberately not slated for a page lives in
 #     .github/component-doc-coverage-allowlist.txt with a reason; an
 #     allowlisted row that gains a page becomes a stale entry and FAILS
@@ -89,42 +89,47 @@ PAGES="$(
     | sort -u
 )"
 
-# INVENTORY card rows: first cell (component name) and the basename of
-# the second cell (source file). Only rows whose File cell names a path
-# under web/ are card rows; the header and separator lines have no such
-# cell.
-ROWS="$(
+# INVENTORY card rows: first cell (component name), basename of the
+# second cell (source file), and the third cell (snake type id). Only
+# rows whose File cell names a path under web/ are card rows; the header
+# and separator lines have no such cell.
+ROWS_JOIN="$(
   awk -F'|' '
-    NF >= 3 {
-      name = $2; file = $3
+    NF >= 4 {
+      name = $2; file = $3; typ = $4
       gsub(/^[[:space:]]+|[[:space:]]+$/, "", name)
       gsub(/^[[:space:]]+|[[:space:]]+$/, "", file)
-      gsub(/`/, "", name)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", typ)
+      gsub(/`/, "", name); gsub(/`/, "", typ)
       if (name ~ /^[A-Za-z0-9_]+$/ && file ~ /^web\//) {
         n = split(file, seg, "/")
         base = seg[n]
         sub(/\.[^.]*$/, "", base)
-        print name "\t" base
+        pascal = ""
+        m = split(typ, word, "_")
+        for (i = 1; i <= m; i++) pascal = pascal toupper(substr(word[i],1,1)) substr(word[i],2)
+        print name "\t" base "\t" pascal
       }
     }
   ' "$INVENTORY" | sort -u
 )"
 
-TOTAL_ROWS="$(printf '%s\n' "$ROWS" | grep -c . || true)"
+TOTAL_ROWS="$(printf '%s\n' "$ROWS_JOIN" | grep -c . || true)"
 
-# A row is documented when either its component name or its file
-# basename equals a page name.
+# A row is documented when its component name, its file basename, or the
+# Pascal form of its type id equals a page name.
 DOCUMENTED=""
 UNDOCUMENTED=""
-while IFS=$'\t' read -r name base; do
+while IFS=$'\t' read -r name base pascal; do
   [ -z "$name" ] && continue
   if printf '%s\n' "$PAGES" | grep -qxF -- "$name" \
-     || printf '%s\n' "$PAGES" | grep -qxF -- "$base"; then
+     || printf '%s\n' "$PAGES" | grep -qxF -- "$base" \
+     || { [ -n "$pascal" ] && printf '%s\n' "$PAGES" | grep -qxF -- "$pascal"; }; then
     DOCUMENTED="${DOCUMENTED}${name}"$'\n'
   else
     UNDOCUMENTED="${UNDOCUMENTED}${name}"$'\n'
   fi
-done <<< "$ROWS"
+done <<< "$ROWS_JOIN"
 
 DOCUMENTED_COUNT="$(printf '%s' "$DOCUMENTED" | grep -c . || true)"
 
@@ -137,7 +142,7 @@ ALLOWED="$(awk '/^[[:space:]]*($|#)/ { next } { print $1 }' "$ALLOWLIST" | sort 
 STALE_ALLOWLIST=""
 while IFS= read -r entry; do
   [ -z "$entry" ] && continue
-  if ! printf '%s\n' "$ROWS" | grep -q -- "$entry"; then
+  if ! printf '%s\n' "$ROWS_JOIN" | grep -q -- "$entry"; then
     STALE_ALLOWLIST="${STALE_ALLOWLIST}${entry} (no such INVENTORY row)"$'\n'
     continue
   fi
