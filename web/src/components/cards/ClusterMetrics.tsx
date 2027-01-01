@@ -1,13 +1,13 @@
 import { useState, useMemo, useEffect, useRef, Suspense, memo } from 'react'
 import { safeLazy } from '../../lib/safeLazy'
 import { useClusters } from '../../hooks/useMCP'
-import { Server, Clock, Layers, TrendingUp } from 'lucide-react'
-import { CardClusterFilter } from '../../lib/cards/CardComponents'
+import { Clock } from 'lucide-react'
 import { useChartFilters } from '../../lib/cards/cardHooks'
 import { useCardLoadingState } from './CardDataContext'
 import { useTranslation } from 'react-i18next'
 import { useDemoMode } from '../../hooks/useDemoMode'
 import { safeGetJSON, safeSetJSON } from '../../lib/utils/localStorage'
+import { ClusterMetricsControlsBar } from './ClusterMetrics.ControlsBar'
 import { ClusterMetricsSummary } from './ClusterMetrics.SummaryPanel'
 import {
   CHART_AREA_MIN_HEIGHT,
@@ -299,73 +299,21 @@ export const ClusterMetrics = memo(function ClusterMetrics() {
 
       {/* Controls - single row at wide widths, wraps at narrow.
            Uses @container queries to respond to card width */}
-      <div className="flex flex-wrap @lg:flex-nowrap items-center gap-2 mb-3">
-        {/* Cluster count indicator */}
-        {localClusterFilter.length > 0 && (
-          <span className="flex items-center gap-1 text-xs text-muted-foreground bg-secondary/50 px-1.5 py-0.5 rounded">
-            <Server className="w-3 h-3" />
-            {clusters.length}/{availableClustersForFilter.length}
-          </span>
-        )}
-
-        {/* Time Range Filter */}
-        <div className="flex items-center gap-1">
-          <Clock className="w-3 h-3 text-muted-foreground" />
-          <select
-            value={timeRange}
-            onChange={(e) => setTimeRange(e.target.value as TimeRange)}
-            className="px-2 py-1 text-xs rounded-lg bg-secondary border border-border text-foreground cursor-pointer"
-            title={t('cards:clusterMetrics.selectTimeRange')}
-          >
-            {TIME_RANGE_OPTIONS.map(opt => (
-              <option key={opt.value} value={opt.value}>{opt.label}</option>
-            ))}
-          </select>
-        </div>
-
-        {/* Cluster Filter */}
-        <CardClusterFilter
-          availableClusters={availableClustersForFilter}
-          selectedClusters={localClusterFilter}
-          onToggle={toggleClusterFilter}
-          onClear={clearClusterFilter}
-          isOpen={showClusterFilter}
-          setIsOpen={setShowClusterFilter}
-          containerRef={clusterFilterRef}
-          minClusters={1}
-        />
-
-        {/* Chart Mode Toggle */}
-        {clusters.length >= 1 && (
-          <div className="flex items-center gap-1 ml-auto">
-            <button
-              onClick={() => setChartMode('total')}
-              className={`flex items-center gap-1 px-2 py-1 text-xs rounded-lg transition-colors ${
-                chartMode === 'total'
-                  ? 'bg-purple-500/20 text-purple-400'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50'
-              }`}
-              title={t('cards:clusterMetrics.showTotal')}
-            >
-              <TrendingUp className="w-3 h-3" />
-              {t('cards:clusterMetrics.total')}
-            </button>
-            <button
-              onClick={() => setChartMode('per-cluster')}
-              className={`flex items-center gap-1 px-2 py-1 text-xs rounded-lg transition-colors ${
-                chartMode === 'per-cluster'
-                  ? 'bg-purple-500/20 text-purple-400'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50'
-              }`}
-              title={t('cards:clusterMetrics.showPerCluster')}
-            >
-              <Layers className="w-3 h-3" />
-              {t('cards:clusterMetrics.perCluster')}
-            </button>
-          </div>
-        )}
-
-      </div>
+      <ClusterMetricsControlsBar
+        localClusterFilter={localClusterFilter}
+        filteredClusterCount={clusters.length}
+        availableClusters={availableClustersForFilter}
+        onToggleCluster={toggleClusterFilter}
+        onClearCluster={clearClusterFilter}
+        showClusterFilter={showClusterFilter}
+        setShowClusterFilter={setShowClusterFilter}
+        clusterFilterRef={clusterFilterRef}
+        timeRange={timeRange}
+        timeRangeOptions={TIME_RANGE_OPTIONS}
+        onTimeRangeChange={setTimeRange}
+        chartMode={chartMode}
+        onChartModeChange={setChartMode}
+      />
 
       {/* Chart */}
       <div className="flex-1" style={CHART_AREA_STYLE}>

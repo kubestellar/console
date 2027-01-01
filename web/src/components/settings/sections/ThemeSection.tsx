@@ -1,16 +1,16 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Moon, Sun, Check, Palette, ChevronDown, Trash2 } from 'lucide-react'
+import { Moon, Sun, Check, Palette, Trash2 } from 'lucide-react'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import type { Theme } from '../../../lib/themes'
-import { themeGroups, getCustomThemes, removeCustomTheme } from '../../../lib/themes'
+import { getCustomThemes, removeCustomTheme } from '../../../lib/themes'
 import { ConfirmDialog } from '../../../lib/modals'
 import { useToast } from '../../ui/Toast'
 import type { CSSProperties } from 'react'
+import { ThemeDropdown } from './ThemeDropdown'
 
 // Inline style constants
 const THEME_SECTION_DIV_STYLE_1: CSSProperties = { isolation: 'isolate' }
-const THEME_SECTION_DIV_STYLE_2: CSSProperties = { transform: 'translateZ(0)' }
 
 
 interface ThemeSectionProps {
@@ -109,178 +109,17 @@ export function ThemeSection({ themeId, setTheme, themes, currentTheme }: ThemeS
         </div>
 
         {/* Theme Selector Dropdown */}
-        <div className="relative z-20" ref={dropdownRef}>
-          <label id="theme-dropdown-label" className="block text-sm text-muted-foreground mb-2">{t('settings.theme.selectTheme')}</label>
-          <button
-            onClick={() => setThemeDropdownOpen(!themeDropdownOpen)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && themeDropdownOpen) {
-                e.stopPropagation()
-                setThemeDropdownOpen(false)
-              }
-            }}
-            aria-haspopup="listbox"
-            aria-expanded={themeDropdownOpen}
-            aria-labelledby="theme-dropdown-label"
-            className="w-full flex items-center justify-between px-4 py-3 rounded-lg bg-secondary border border-border text-foreground hover:bg-secondary/80 transition-colors"
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex gap-1">
-                {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
-                <div
-                  className="w-3 h-3 rounded-full"
-                  style={{ backgroundColor: currentTheme.colors.brandPrimary }}
-                />
-                {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
-                <div
-                  className="w-3 h-3 rounded-full"
-                  style={{ backgroundColor: currentTheme.colors.brandSecondary }}
-                />
-              </div>
-              <span>{currentTheme.name}</span>
-              {currentTheme.author && (
-                <span className="text-xs text-muted-foreground">{t('settings.theme.byAuthor', { author: currentTheme.author })}</span>
-              )}
-            </div>
-            <ChevronDown className={`w-4 h-4 transition-transform ${themeDropdownOpen ? 'rotate-180' : ''}`} />
-          </button>
-
-          {/* Dropdown Menu */}
-          {themeDropdownOpen && (
-            <div role="listbox" aria-labelledby="theme-dropdown-label" className="absolute z-dropdown mt-2 w-full max-h-[400px] overflow-y-auto rounded-lg bg-card border border-border shadow-xl" style={THEME_SECTION_DIV_STYLE_2}>
-              {themeGroups.map((group) => (
-                <div key={group.name}>
-                  <div className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider bg-secondary/50 sticky top-0">
-                    {group.name}
-                  </div>
-                  {group.themes.map((tid) => {
-                    const t = themes.find((th) => th.id === tid)
-                    if (!t) return null
-                    const isSelected = themeId === tid
-                    return (
-                      <button
-                        key={tid}
-                        role="option"
-                        aria-selected={isSelected}
-                        onClick={() => {
-                          setTheme(tid)
-                          setThemeDropdownOpen(false)
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Escape') {
-                            e.stopPropagation()
-                            setThemeDropdownOpen(false)
-                          }
-                        }}
-                        className={`w-full flex items-center justify-between px-4 py-3 hover:bg-secondary/50 transition-colors ${
-                          isSelected ? 'bg-primary/10' : ''
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="flex gap-1">
-                            {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
-                            <div
-                              className="w-3 h-3 rounded-full border border-border/50"
-                              style={{ backgroundColor: t.colors.brandPrimary }}
-                            />
-                            {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
-                            <div
-                              className="w-3 h-3 rounded-full border border-border/50"
-                              style={{ backgroundColor: t.colors.brandSecondary }}
-                            />
-                            {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
-                            <div
-                              className="w-3 h-3 rounded-full border border-border/50"
-                              style={{ backgroundColor: t.colors.brandTertiary }}
-                            />
-                          </div>
-                          <div className="text-left">
-                            <p className={`text-sm ${isSelected ? 'text-primary font-medium' : 'text-foreground'}`}>
-                              {t.name}
-                            </p>
-                            <p className="text-xs text-muted-foreground">{t.description}</p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {t.dark ? (
-                            <Moon className="w-3 h-3 text-muted-foreground" />
-                          ) : (
-                            <Sun className="w-3 h-3 text-yellow-400" />
-                          )}
-                          {isSelected && <Check className="w-4 h-4 text-primary" />}
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
-              ))}
-              {customThemes.length > 0 && (
-                <div>
-                  <div className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider bg-secondary/50 sticky top-0">
-                    {t('settings.theme.marketplaceThemes')}
-                  </div>
-                  {customThemes.map((ct) => {
-                    const isSelected = themeId === ct.id
-                    return (
-                      <button
-                        key={ct.id}
-                        role="option"
-                        aria-selected={isSelected}
-                        onClick={() => {
-                          setTheme(ct.id)
-                          setThemeDropdownOpen(false)
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Escape') {
-                            e.stopPropagation()
-                            setThemeDropdownOpen(false)
-                          }
-                        }}
-                        className={`w-full flex items-center justify-between px-4 py-3 hover:bg-secondary/50 transition-colors ${
-                          isSelected ? 'bg-primary/10' : ''
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="flex gap-1">
-                            {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
-                            <div
-                              className="w-3 h-3 rounded-full border border-border/50"
-                              style={{ backgroundColor: ct.colors?.brandPrimary || '#666' }}
-                            />
-                            {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
-                            <div
-                              className="w-3 h-3 rounded-full border border-border/50"
-                              style={{ backgroundColor: ct.colors?.brandSecondary || '#666' }}
-                            />
-                            {/* ai-quality-ignore: theme-preview swatch shows the theme's own brand color */}
-                            <div
-                              className="w-3 h-3 rounded-full border border-border/50"
-                              style={{ backgroundColor: ct.colors?.brandTertiary || '#666' }}
-                            />
-                          </div>
-                          <div className="text-left">
-                            <p className={`text-sm ${isSelected ? 'text-primary font-medium' : 'text-foreground'}`}>
-                              {ct.name}
-                            </p>
-                            <p className="text-xs text-muted-foreground">{ct.description}</p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {ct.dark ? (
-                            <Moon className="w-3 h-3 text-muted-foreground" />
-                          ) : (
-                            <Sun className="w-3 h-3 text-yellow-400" />
-                          )}
-                          {isSelected && <Check className="w-4 h-4 text-primary" />}
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+        <ThemeDropdown
+          themeId={themeId}
+          themes={themes}
+          customThemes={customThemes}
+          currentTheme={currentTheme}
+          isOpen={themeDropdownOpen}
+          dropdownRef={dropdownRef}
+          onToggle={() => setThemeDropdownOpen(!themeDropdownOpen)}
+          onClose={() => setThemeDropdownOpen(false)}
+          onSelectTheme={setTheme}
+        />
 
         {/* Quick Theme Buttons */}
         <div>
