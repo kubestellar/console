@@ -101,15 +101,22 @@ Binaries are distributed as:
 
 ### Docker Images
 
-Images are pushed to GitHub Container Registry (`ghcr.io`). The `latest` tag
+Images are pushed to GitHub Container Registry (`ghcr.io`) under the
+repository's own name: the workflow tags `ghcr.io/${{ github.repository }}`
+(`release.yml`'s `IMAGE_NAME`), which resolves to `kubestellar/console`, not
+`kubestellar/kubestellar-console` (the pre-rebrand `klaude-console` form this
+section carried from 2026-01-28 to 2026-12-31; that repository does not exist
+on the registry, so `docker pull ghcr.io/kubestellar/kubestellar-console:latest`
+fails with `pull access denied`, while the same string under the real name
+serves the image). The `latest` tag
 follows weekly and manual stable releases. The `weekly` and `nightly` tags track
 their respective channels:
 
 ```
-ghcr.io/kubestellar/kubestellar-console:latest
-ghcr.io/kubestellar/kubestellar-console:v0.1.0
-ghcr.io/kubestellar/kubestellar-console:nightly
-ghcr.io/kubestellar/kubestellar-console:weekly
+ghcr.io/kubestellar/console:latest
+ghcr.io/kubestellar/console:v0.4.3
+ghcr.io/kubestellar/console:nightly
+ghcr.io/kubestellar/console:weekly
 ```
 
 ### Homebrew Tap
