@@ -203,4 +203,76 @@ describe('DynamicCardErrorBoundary', () => {
       }),
     )
   })
+
+  it('renders a Reset Card button when onReset is provided and resets retry budget', () => {
+    let shouldThrow = true
+    function ToggleCrashComponent() {
+      if (shouldThrow) {
+        throw new Error('Malformed payload crash')
+      }
+      return <div data-testid="recovered">Recovered card</div>
+    }
+
+    const onReset = vi.fn(() => {
+      shouldThrow = false
+    })
+
+    render(
+      <DynamicCardErrorBoundary
+        cardId="reset-card"
+        fallbackResetLabel="Reset Card"
+        onReset={onReset}
+      >
+        <ToggleCrashComponent />
+      </DynamicCardErrorBoundary>,
+    )
+
+    expect(screen.getByRole('alert')).toBeTruthy()
+    const resetButton = screen.getByRole('button', { name: 'Reset Card' })
+    expect(resetButton).toBeTruthy()
+    expect(resetButton.getAttribute('type')).toBe('button')
+
+    fireEvent.click(resetButton)
+
+    expect(onReset).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('recovered')).toBeTruthy()
+  })
+
+  it('keeps Reset Card available after retries are exhausted and restores full retries', () => {
+    let shouldThrow = true
+    function ToggleCrashComponent() {
+      if (shouldThrow) {
+        throw new Error('Deterministic crash')
+      }
+      return <div data-testid="recovered-after-exhaust">Recovered</div>
+    }
+
+    const onReset = vi.fn()
+    render(
+      <DynamicCardErrorBoundary
+        cardId="exhaust-reset-card"
+        onReset={onReset}
+      >
+        <ToggleCrashComponent />
+      </DynamicCardErrorBoundary>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }))
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }))
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }))
+
+    expect(screen.queryByRole('button', { name: /retry/i })).toBeNull()
+    expect(screen.getByText('Reload the page to try again.')).toBeTruthy()
+
+    // Reset while still throwing restores full retry budget (3 left)
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Card' }))
+    expect(onReset).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(/3 left/)).toBeTruthy()
+
+    // Reset after fixing payload recovers cleanly
+    shouldThrow = false
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Card' }))
+    expect(onReset).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('recovered-after-exhaust')).toBeTruthy()
+  })
 })

@@ -7,16 +7,48 @@ import { useCardData } from '../../lib/cards/cardHooks'
 import { useReportCardDataState } from './CardDataContext'
 import { cn } from '../../lib/cn'
 import { useCache } from '../../lib/cache'
-import type { DynamicCardDefinition, DynamicCardDefinition_T1 } from '../../lib/dynamic-cards/types'
+import type { DynamicCardColumn, DynamicCardDefinition, DynamicCardDefinition_T1, DynamicCardStat } from '../../lib/dynamic-cards/types'
 import { useTranslation } from 'react-i18next'
 
 const MAX_AUTO_GRID_COLS = 3
+const DEFAULT_DYNAMIC_CARD_LIMIT = 5
 const DEFAULT_DYNAMIC_CARD_EXPANDABLE_COLUMN_WIDTH = 'minmax(0, 1fr)'
 const DEFAULT_DYNAMIC_CARD_BADGE_COLUMN_WIDTH = 'fit-content(8rem)'
 const DEFAULT_DYNAMIC_CARD_COMPACT_COLUMN_WIDTH = 'fit-content(10rem)'
 
-function getDynamicCardColumnWidth(column: NonNullable<DynamicCardDefinition_T1['columns']>[number]): string {
-  const explicitWidth = column.width?.trim()
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function normalizeRecordArray(value: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(value)) return []
+  return value.filter(isPlainRecord)
+}
+
+function normalizeApiPayload(json: unknown): Record<string, unknown>[] {
+  if (Array.isArray(json)) return json.filter(isPlainRecord)
+  if (isPlainRecord(json)) {
+    if (Array.isArray(json.items)) return json.items.filter(isPlainRecord)
+    if (Array.isArray(json.data)) return json.data.filter(isPlainRecord)
+    return [json]
+  }
+  return []
+}
+
+function formatDynamicValue(value: unknown): string {
+  if (value === null || value === undefined) return '-'
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return String(value)
+  }
+  try {
+    return JSON.stringify(value)
+  } catch {
+    return '-'
+  }
+}
+
+function getDynamicCardColumnWidth(column: DynamicCardColumn): string {
+  const explicitWidth = typeof column.width === 'string' ? column.width.trim() : ''
   if (explicitWidth) return explicitWidth
 
   switch (column.format) {
@@ -30,8 +62,8 @@ function getDynamicCardColumnWidth(column: NonNullable<DynamicCardDefinition_T1[
   }
 }
 
-function buildDynamicCardColumnTemplate(columns: DynamicCardDefinition_T1['columns'] | undefined): string | undefined {
-  if (!columns || columns.length === 0) return undefined
+function buildDynamicCardColumnTemplate(columns: DynamicCardColumn[]): string | undefined {
+  if (columns.length === 0) return undefined
 
   return columns
     .map(getDynamicCardColumnWidth)
@@ -51,11 +83,11 @@ export function Tier1CardRuntime({ cardDefinition }: Tier1Props) {
   const { t } = useTranslation(['cards', 'common'])
 
   // Compute validation flags up front (before hooks) to keep hook call order stable (#4910)
-  const isInvalidConfig = !cardDefinition || typeof cardDefinition !== 'object'
+  const isInvalidConfig = !isPlainRecord(cardDefinition)
   const isMissingEndpoint = !isInvalidConfig && cardDefinition?.dataSource === 'api' && !cardDefinition?.apiEndpoint
 
   const isApiSource = !isInvalidConfig && cardDefinition?.dataSource === 'api'
-  const apiEndpoint = cardDefinition?.apiEndpoint || ''
+  const apiEndpoint = typeof cardDefinition?.apiEndpoint === 'string' ? cardDefinition.apiEndpoint : ''
 
   // #16506: Restrict apiEndpoint to same-origin URLs only to prevent
   // session token exfiltration to attacker-controlled servers.
@@ -97,16 +129,17 @@ export function Tier1CardRuntime({ cardDefinition }: Tier1Props) {
         signal: AbortSignal.timeout(FETCH_DEFAULT_TIMEOUT_MS),
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const json = await res.json()
-      return Array.isArray(json) ? json : (json.items || json.data || [json])
+      const json: unknown = await res.json()
+      return normalizeApiPayload(json)
     },
   })
 
+  const safeApiData = normalizeRecordArray(apiData)
   const data = isInvalidConfig
     ? []
     : (cardDefinition?.dataSource === 'static'
-        ? (cardDefinition?.staticData || [])
-        : apiData)
+        ? normalizeRecordArray(cardDefinition?.staticData)
+        : safeApiData)
 
   // Report loading state to CardWrapper so header stays in sync with body (#5208)
   useReportCardDataState({
@@ -115,15 +148,22 @@ export function Tier1CardRuntime({ cardDefinition }: Tier1Props) {
     errorMessage: apiError ?? undefined,
     isLoading: isApiSource ? apiLoading : false,
     isRefreshing: isApiSource ? apiRefreshing : false,
-    hasData: isApiSource ? apiData.length > 0 : true,
+    hasData: isApiSource ? safeApiData.length > 0 : true,
     isDemoData: isDemoFallback && !apiLoading,
     // Static data has no fetch time, so only API-sourced cards show "Updated Xm ago".
     lastUpdated: isApiSource && lastRefresh ? new Date(lastRefresh) : null,
   })
 
-  // useCardData for search/pagination — guard against undefined cardDefinition
-  const searchFields = ((cardDefinition?.searchFields || []) as (keyof Record<string, unknown>)[])
-  const defaultSortField = searchFields.length > 0 ? (searchFields[0] as string) : 'name'
+  // useCardData for search/pagination — guard against undefined or malformed cardDefinition fields
+  const rawSearchFields = Array.isArray(cardDefinition?.searchFields)
+    ? cardDefinition.searchFields.filter((field): field is string => typeof field === 'string')
+    : []
+  const searchFields = rawSearchFields as (keyof Record<string, unknown>)[]
+  const defaultSortField = rawSearchFields.length > 0 ? rawSearchFields[0] : 'name'
+  const safeDefaultLimit =
+    typeof cardDefinition?.defaultLimit === 'number' && cardDefinition.defaultLimit > 0
+      ? cardDefinition.defaultLimit
+      : DEFAULT_DYNAMIC_CARD_LIMIT
   const {
     items,
     totalItems,
@@ -135,7 +175,7 @@ export function Tier1CardRuntime({ cardDefinition }: Tier1Props) {
     filters,
     containerRef,
     containerStyle,
-  } = useCardData(data ?? [], {
+  } = useCardData(data, {
     filter: {
       searchFields,
     },
@@ -144,7 +184,7 @@ export function Tier1CardRuntime({ cardDefinition }: Tier1Props) {
       defaultDirection: 'asc' as const,
       comparators: {},
     },
-    defaultLimit: cardDefinition?.defaultLimit ?? 5,
+    defaultLimit: safeDefaultLimit,
   })
 
   // Validation-based early returns — placed after all hooks to respect Rules of Hooks (#4910)
@@ -192,7 +232,15 @@ export function Tier1CardRuntime({ cardDefinition }: Tier1Props) {
 
   const showStats = cardDefinition.layout === 'stats' || cardDefinition.layout === 'stats-and-list'
   const showList = cardDefinition.layout === 'list' || cardDefinition.layout === 'stats-and-list'
-  const columnTemplate = buildDynamicCardColumnTemplate(cardDefinition.columns)
+  const safeColumns = Array.isArray(cardDefinition.columns)
+    ? cardDefinition.columns.filter(
+        (col): col is DynamicCardColumn => isPlainRecord(col) && typeof col.field === 'string',
+      )
+    : []
+  const safeStats = Array.isArray(cardDefinition.stats)
+    ? cardDefinition.stats.filter((stat): stat is DynamicCardStat => isPlainRecord(stat))
+    : []
+  const columnTemplate = buildDynamicCardColumnTemplate(safeColumns)
   const columnLayoutStyle = columnTemplate ? { gridTemplateColumns: columnTemplate } : undefined
 
   return (
@@ -203,27 +251,30 @@ export function Tier1CardRuntime({ cardDefinition }: Tier1Props) {
         </div>
       )}
       {/* Stats */}
-      {showStats && cardDefinition.stats && cardDefinition.stats.length > 0 && (
+      {showStats && safeStats.length > 0 && (
         <div className={cn(
           'grid gap-2 mb-3',
-          cardDefinition.stats.length <= MAX_AUTO_GRID_COLS ? `grid-cols-${cardDefinition.stats.length}` : 'grid-cols-4',
+          safeStats.length <= MAX_AUTO_GRID_COLS ? `grid-cols-${safeStats.length}` : 'grid-cols-4',
         )}>
-          {cardDefinition.stats.map((stat, idx) => {
-            // Resolve stat value from data
-            let value: string | number = stat.value
-            if (stat.value.startsWith('count:')) {
+          {safeStats.map((stat, idx) => {
+            // Resolve stat value from data safely against non-string/nested payloads
+            const rawStatValue = typeof stat.value === 'string' ? stat.value : formatDynamicValue(stat.value)
+            let value: string | number = rawStatValue
+            if (rawStatValue.startsWith('count:')) {
               value = data.length
-            } else if (stat.value.startsWith('field:') && data.length > 0) {
-              const field = stat.value.replace('field:', '')
-              value = String(data[0]?.[field] ?? '-')
+            } else if (rawStatValue.startsWith('field:') && data.length > 0) {
+              const field = rawStatValue.replace('field:', '')
+              value = formatDynamicValue(data[0]?.[field])
             }
+            const statColor = typeof stat.color === 'string' && stat.color ? stat.color : 'text-foreground'
+            const statLabel = typeof stat.label === 'string' ? stat.label : formatDynamicValue(stat.label)
 
             return (
               <div key={idx} className="rounded-md bg-card/50 border border-border p-2 text-center">
-                <p className={cn('text-lg font-semibold', stat.color || 'text-foreground')}>
+                <p className={cn('text-lg font-semibold', statColor)}>
                   {value}
                 </p>
-                <p className="text-2xs text-muted-foreground">{stat.label}</p>
+                <p className="text-2xs text-muted-foreground">{statLabel}</p>
               </div>
             )
           })}
@@ -261,22 +312,25 @@ export function Tier1CardRuntime({ cardDefinition }: Tier1Props) {
               data-testid="dynamic-card-list-grid"
             >
               {/* Column headers */}
-              {(cardDefinition.columns || []).map(col => (
+              {safeColumns.map(col => (
                 <span
                   key={`header-${col.field}`}
                   className="min-w-0 border-b border-border/50 px-1.5 py-1 text-2xs font-medium text-muted-foreground uppercase truncate"
                 >
-                  {col.label}
+                  {typeof col.label === 'string' ? col.label : col.field}
                 </span>
               ))}
               {/* Rows */}
               {items.flatMap((item, idx) =>
-                (cardDefinition.columns || []).map(col => {
-                  const val = String((item as Record<string, unknown>)[col.field] ?? '-')
+                safeColumns.map(col => {
+                  const val = isPlainRecord(item) ? formatDynamicValue(item[col.field]) : '-'
                   const cellKey = `${idx}-${col.field}`
                   if (col.format === 'badge') {
                     // Semantic badge color — adapts to both light and dark themes.
-                    const badgeColor = col.badgeColors?.[val] || 'bg-muted text-muted-foreground'
+                    const badgeColor =
+                      isPlainRecord(col.badgeColors) && typeof col.badgeColors[val] === 'string'
+                        ? col.badgeColors[val]
+                        : 'bg-muted text-muted-foreground'
                     return (
                       <div
                         key={cellKey}

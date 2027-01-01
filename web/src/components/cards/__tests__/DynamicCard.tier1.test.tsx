@@ -30,6 +30,43 @@ describe('Tier1CardRuntime', () => {
       expect(screen.getByText('dynamicCard.invalidCardConfig')).toBeInTheDocument()
     })
 
+    it('shows invalid-config when cardDefinition is an array instead of a plain object', () => {
+      // @ts-expect-error intentional malformed payload
+      render(<Tier1CardRuntime definition={definition} cardDefinition={[]} />)
+      expect(screen.getByText('dynamicCard.invalidCardConfig')).toBeInTheDocument()
+    })
+
+    it('handles malformed nested JSON fields in static cardDefinition without crashing', () => {
+      const malformedDef = {
+        layout: 'stats-and-list',
+        dataSource: 'static',
+        staticData: [null, 'bad-row', { name: 'SafeRow', details: { nested: true } }],
+        columns: [
+          null,
+          { field: 'name', label: 'Name', width: 123 },
+          { field: 'details', label: 'Details' },
+          { field: 'status', label: 'Status', format: 'badge', badgeColors: 'not-a-map' },
+        ],
+        stats: [
+          null,
+          { label: 'Total', value: 'count:' },
+          { label: 'Numeric', value: 42 },
+          { label: 'Nested', value: 'field:details' },
+        ],
+        searchFields: 'not-an-array',
+        defaultLimit: -3,
+      } as unknown as DynamicCardDefinition_T1
+
+      mockUseCardData.mockImplementation((rows: unknown[]) =>
+        makeUseCardDataReturn(rows as Record<string, unknown>[]),
+      )
+
+      render(<Tier1CardRuntime definition={definition} cardDefinition={malformedDef} />)
+      expect(screen.getByText('SafeRow')).toBeInTheDocument()
+      expect(screen.getByText('42')).toBeInTheDocument()
+      expect(screen.getAllByText('{"nested":true}').length).toBeGreaterThanOrEqual(1)
+    })
+
     it('shows missing-endpoint error when dataSource=api and apiEndpoint is absent', () => {
       const def: DynamicCardDefinition_T1 = {
         ...BASE_T1_DEF,
@@ -304,6 +341,43 @@ describe('Tier1CardRuntime', () => {
       await waitFor(() => {
         const callArgs = mockUseCardData.mock.calls.at(-1)?.[0]
         expect(callArgs).toEqual([{ name: 'FromItems' }])
+      })
+    })
+
+    it('normalises null and malformed nested API payloads to safe record arrays', async () => {
+      global.fetch = vi.fn().mockResolvedValue(new Response('null', { status: 200 })) as unknown as typeof fetch
+      mockUseCardData.mockImplementation((data: unknown[]) => makeUseCardDataReturn(data as Record<string, unknown>[]))
+
+      const def: DynamicCardDefinition_T1 = {
+        ...BASE_T1_DEF,
+        dataSource: 'api',
+        apiEndpoint: '/api/null-payload',
+      }
+      await act(async () => {
+        render(<Tier1CardRuntime definition={definition} cardDefinition={def} />)
+      })
+      await waitFor(() => {
+        const callArgs = mockUseCardData.mock.calls.at(-1)?.[0]
+        expect(callArgs).toEqual([])
+      })
+    })
+
+    it('normalises data-keyed API payload and filters out non-object items', async () => {
+      const payload = { data: [null, 'corrupt', { name: 'ValidFromData' }] }
+      global.fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(payload), { status: 200 })) as unknown as typeof fetch
+      mockUseCardData.mockImplementation((data: unknown[]) => makeUseCardDataReturn(data as Record<string, unknown>[]))
+
+      const def: DynamicCardDefinition_T1 = {
+        ...BASE_T1_DEF,
+        dataSource: 'api',
+        apiEndpoint: '/api/data-payload',
+      }
+      await act(async () => {
+        render(<Tier1CardRuntime definition={definition} cardDefinition={def} />)
+      })
+      await waitFor(() => {
+        const callArgs = mockUseCardData.mock.calls.at(-1)?.[0]
+        expect(callArgs).toEqual([{ name: 'ValidFromData' }])
       })
     })
 

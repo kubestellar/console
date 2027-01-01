@@ -4560,7 +4560,14 @@
     "fetchFailed": "Failed to fetch data",
     "compiling": "Compiling card...",
     "compilationError": "Compilation Error",
-    "noComponent": "No component produced."
+    "noComponent": "No component produced.",
+    "renderErrorTitle": "Card render error",
+    "renderErrorMessage": "This card could not be rendered due to an invalid or corrupted payload.",
+    "renderRetryLeft": "Retry ({{count}} left)",
+    "renderRetryLeft_one": "Retry ({{count}} left)",
+    "renderRetryLeft_other": "Retry ({{count}} left)",
+    "renderReloadMessage": "Reset the card or reload the page to try again.",
+    "resetCard": "Reset Card"
   },
   "issueActivityChart": {
     "title": "Daily Issues & PRs",
