@@ -314,7 +314,7 @@ describe('KubectlProxy — pod resource transformations', () => {
       {
         name: 'an invalid image name',
         status: { phase: 'Pending', containerStatuses: [{ state: { waiting: { reason: 'InvalidImageName' } } }] },
-        expected: { issues: ['InvalidImageName'] },
+        expected: { issues: ['InvalidImageName'], reason: 'InvalidImageName', status: 'InvalidImageName' },
       },
     ])('reports $name', async ({ status, expected }) => {
       mockExec(proxy, podWith(status))

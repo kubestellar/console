@@ -6,6 +6,7 @@ const POD_PRIMARY_REASON_PRIORITY = [
   'ImagePullBackOff',
   'ErrImagePull',
   'CreateContainerConfigError',
+  'InvalidImageName',
   'CreateContainerError',
   'RunContainerError',
   'PostStartHookError',
