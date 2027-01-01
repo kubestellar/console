@@ -1,8 +1,20 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"os"
+	"os/signal"
+	"sync"
+	"sync/atomic"
+	"syscall"
 	"testing"
+	"time"
+)
+
+const (
+	testShutdownWorkDelay = 50 * time.Millisecond
+	testSignalWaitTimeout = 2 * time.Second
 )
 
 func TestFlags_ParsedWithoutPanic(t *testing.T) {
@@ -144,4 +156,177 @@ func TestVersionFlag_DoesNotPanic(t *testing.T) {
 		// If main.go compiles, the version flag is correctly defined
 		// Actual behavior testing would require integration tests
 	})
+}
+
+type mockManagedServer struct {
+	startStarted    chan struct{}
+	unblockStart    chan struct{}
+	unblockOnce     sync.Once
+	startErr        error
+	shutdownErr     error
+	shutdownDelay   time.Duration
+	shutdownCalls   atomic.Int32
+	shutdownDone    atomic.Bool
+	startErrOnEntry bool
+}
+
+func newMockManagedServer() *mockManagedServer {
+	return &mockManagedServer{
+		startStarted: make(chan struct{}),
+		unblockStart: make(chan struct{}),
+	}
+}
+
+func (m *mockManagedServer) Start() error {
+	close(m.startStarted)
+	if m.startErrOnEntry {
+		return m.startErr
+	}
+	<-m.unblockStart
+	return m.startErr
+}
+
+func (m *mockManagedServer) Shutdown() error {
+	m.shutdownCalls.Add(1)
+	// Simulate Fiber's app.Shutdown unblocking Start() BEFORE SQLite finishes closing.
+	m.unblockOnce.Do(func() {
+		close(m.unblockStart)
+	})
+	if m.shutdownDelay > 0 {
+		time.Sleep(m.shutdownDelay)
+	}
+	m.shutdownDone.Store(true)
+	return m.shutdownErr
+}
+
+func TestRunServer_WaitsForShutdownCompletionOnSignal(t *testing.T) {
+	srv := newMockManagedServer()
+	srv.shutdownDelay = testShutdownWorkDelay
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	runErrCh := make(chan error, 1)
+	go func() {
+		runErrCh <- runServer(ctx, srv)
+	}()
+
+	select {
+	case <-srv.startStarted:
+	case <-time.After(testSignalWaitTimeout):
+		t.Fatal("timed out waiting for server.Start to begin")
+	}
+
+	cancel()
+
+	select {
+	case err := <-runErrCh:
+		if err != nil {
+			t.Fatalf("runServer returned unexpected error: %v", err)
+		}
+	case <-time.After(testSignalWaitTimeout):
+		t.Fatal("timed out waiting for runServer to exit after signal")
+	}
+
+	if !srv.shutdownDone.Load() {
+		t.Fatal("runServer returned before Shutdown finished closing resources")
+	}
+	if got := srv.shutdownCalls.Load(); got != 1 {
+		t.Fatalf("expected Shutdown to be called once, got %d", got)
+	}
+}
+
+func TestRunServer_CallsShutdownOnStartError(t *testing.T) {
+	wantErr := errors.New("address already in use")
+	srv := newMockManagedServer()
+	srv.startErrOnEntry = true
+	srv.startErr = wantErr
+
+	err := runServer(context.Background(), srv)
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("expected start error %v, got %v", wantErr, err)
+	}
+	if got := srv.shutdownCalls.Load(); got != 1 {
+		t.Fatalf("expected Shutdown to be called on Start failure, got %d", got)
+	}
+}
+
+func TestRunServer_PropagatesShutdownErrorOnSignal(t *testing.T) {
+	wantErr := errors.New("sqlite close failed")
+	srv := newMockManagedServer()
+	srv.shutdownErr = wantErr
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	runErrCh := make(chan error, 1)
+	go func() {
+		runErrCh <- runServer(ctx, srv)
+	}()
+
+	<-srv.startStarted
+	cancel()
+
+	select {
+	case err := <-runErrCh:
+		if !errors.Is(err, wantErr) {
+			t.Fatalf("expected shutdown error %v, got %v", wantErr, err)
+		}
+	case <-time.After(testSignalWaitTimeout):
+		t.Fatal("timed out waiting for runServer to return shutdown error")
+	}
+}
+
+func TestRunServer_JoinsStartAndShutdownErrors(t *testing.T) {
+	startErr := errors.New("bind failed")
+	shutdownErr := errors.New("close failed")
+	srv := newMockManagedServer()
+	srv.startErrOnEntry = true
+	srv.startErr = startErr
+	srv.shutdownErr = shutdownErr
+
+	err := runServer(context.Background(), srv)
+	if !errors.Is(err, startErr) || !errors.Is(err, shutdownErr) {
+		t.Fatalf("expected joined errors (%v, %v), got %v", startErr, shutdownErr, err)
+	}
+}
+
+func TestRunServer_HandlesRealSIGTERM(t *testing.T) {
+	srv := newMockManagedServer()
+	srv.shutdownDelay = testShutdownWorkDelay
+
+	sigCtx, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopSignals()
+
+	runErrCh := make(chan error, 1)
+	go func() {
+		runErrCh <- runServer(sigCtx, srv)
+	}()
+
+	select {
+	case <-srv.startStarted:
+	case <-time.After(testSignalWaitTimeout):
+		t.Fatal("timed out waiting for server.Start to begin")
+	}
+
+	proc, err := os.FindProcess(os.Getpid())
+	if err != nil {
+		t.Fatalf("FindProcess: %v", err)
+	}
+	if err := proc.Signal(syscall.SIGTERM); err != nil {
+		t.Fatalf("sending SIGTERM: %v", err)
+	}
+
+	select {
+	case err := <-runErrCh:
+		if err != nil {
+			t.Fatalf("runServer returned unexpected error on SIGTERM: %v", err)
+		}
+	case <-time.After(testSignalWaitTimeout):
+		t.Fatal("timed out waiting for runServer to handle SIGTERM")
+	}
+
+	if !srv.shutdownDone.Load() {
+		t.Fatal("Shutdown did not finish before runServer returned on SIGTERM")
+	}
 }

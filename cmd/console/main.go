@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"github.com/joho/godotenv"
 
@@ -77,23 +79,60 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Handle graceful shutdown
-	safego.GoWith("signal-handler", func() {
-		sigCh := make(chan os.Signal, 1)
-		signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
-		<-sigCh
+	// Handle graceful shutdown synchronously so main never exits before
+	// Server.Shutdown finishes draining HTTP requests, stopping background
+	// workers, and closing the SQLite connection pool.
+	sigCtx, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopSignals()
 
-		slog.Info("Shutting down...")
-		if err := server.Shutdown(); err != nil {
-			slog.Error("shutdown error", "error", err)
-		}
-		os.Exit(0)
-	})
-
-	// Block until shutdown (HTTP listener runs in background from NewServer)
-	if err := server.Start(); err != nil {
+	if err := runServer(sigCtx, server); err != nil {
 		slog.Error("server error", "error", err)
 		os.Exit(1)
+	}
+}
+
+type managedServer interface {
+	Start() error
+	Shutdown() error
+}
+
+const serverStartExitTimeout = 5 * time.Second
+
+// runServer runs srv.Start in a managed goroutine and coordinates graceful
+// shutdown on context cancellation (SIGINT/SIGTERM) or unexpected Start exit.
+// It always waits for srv.Shutdown to complete before returning so SQLite
+// WAL checkpointing and pool closure finish before process exit.
+func runServer(ctx context.Context, srv managedServer) error {
+	startErrCh := make(chan error, 1)
+	safego.GoWith("server-start", func() {
+		startErrCh <- srv.Start()
+	})
+
+	select {
+	case err := <-startErrCh:
+		if shutdownErr := srv.Shutdown(); shutdownErr != nil {
+			slog.Error("shutdown error after server exit", "error", shutdownErr)
+			return errors.Join(err, shutdownErr)
+		}
+		return err
+
+	case <-ctx.Done():
+		slog.Info("Shutting down...")
+		shutdownErr := srv.Shutdown()
+		if shutdownErr != nil {
+			slog.Error("shutdown error", "error", shutdownErr)
+		}
+
+		select {
+		case startErr := <-startErrCh:
+			if shutdownErr != nil {
+				return shutdownErr
+			}
+			return startErr
+		case <-time.After(serverStartExitTimeout):
+			slog.Warn("timed out waiting for server listener goroutine to exit after shutdown")
+			return shutdownErr
+		}
 	}
 }
 

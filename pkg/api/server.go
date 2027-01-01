@@ -117,6 +117,11 @@ func NewServer(cfg Config) (*Server, error) {
 	// Initialize store
 	db, err := store.NewSQLiteStore(cfg.DatabasePath)
 	if err != nil {
+		if loadingSrv != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), serverHealthTimeout)
+			defer cancel()
+			_ = loadingSrv.Shutdown(ctx)
+		}
 		return nil, fmt.Errorf("failed to initialize store: %w", err)
 	}
 

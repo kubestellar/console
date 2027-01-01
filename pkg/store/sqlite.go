@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -116,6 +117,9 @@ const (
 	// pinned connection so concurrent goroutines can wait for the lock
 	// rather than fail.
 	sqliteBusyTimeoutMs = 5000
+	// sqliteCloseCheckpointTimeout bounds the final WAL checkpoint executed
+	// before closing the connection pool on shutdown.
+	sqliteCloseCheckpointTimeout = 5 * time.Second
 )
 
 // parseUUID parses a UUID string from a DB column, logging a warning on
@@ -259,7 +263,9 @@ type sqlContextExecer interface {
 
 // SQLiteStore implements Store using SQLite
 type SQLiteStore struct {
-	db *sql.DB
+	db        *sql.DB
+	closeOnce sync.Once
+	closeErr  error
 }
 
 func (s *SQLiteStore) WithTransaction(ctx context.Context, fn func(tx *sql.Tx) error) error {
@@ -420,9 +426,43 @@ func isSQLiteFilePath(dbPath string) bool {
 	return filepath.Clean(cleanPath) != "."
 }
 
-// Close closes the database connection
+// Close flushes pending WAL frames into the main database file and closes the
+// underlying SQLite connection pool. It is safe to call multiple times or
+// concurrently; subsequent calls return the result of the first close.
 func (s *SQLiteStore) Close() error {
-	return s.db.Close()
+	if s == nil || s.db == nil {
+		return nil
+	}
+	s.closeOnce.Do(func() {
+		s.checkpointBeforeClose()
+		if err := s.db.Close(); err != nil {
+			slog.Error("[SQLite] failed to close connection pool", "error", err)
+			s.closeErr = err
+			return
+		}
+		slog.Info("[SQLite] connection pool closed")
+	})
+	return s.closeErr
+}
+
+// checkpointBeforeClose runs a best-effort bounded WAL checkpoint so committed
+// writes in the -wal sidecar are flushed to the main database file before the
+// connection pool is closed. Checkpoint failures are logged and never prevent
+// db.Close() from releasing pool connections.
+func (s *SQLiteStore) checkpointBeforeClose() {
+	ctx, cancel := context.WithTimeout(context.Background(), sqliteCloseCheckpointTimeout)
+	defer cancel()
+
+	var busy, logFrames, checkpointed int
+	err := s.db.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &logFrames, &checkpointed)
+	if err != nil {
+		slog.Warn("[SQLite] WAL checkpoint before close failed", "error", err)
+		return
+	}
+	if busy != 0 {
+		slog.Warn("[SQLite] WAL checkpoint before close left busy frames",
+			"busy", busy, "log_frames", logFrames, "checkpointed_frames", checkpointed)
+	}
 }
 
 // Shared helper functions

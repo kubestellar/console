@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
+	"github.com/kubestellar/console/pkg/api/audit"
 	ghhandlers "github.com/kubestellar/console/pkg/api/handlers/github"
 	"github.com/kubestellar/console/pkg/api/handlers/gitops"
 	"github.com/kubestellar/console/pkg/api/middleware"
@@ -190,12 +192,7 @@ func (s *Server) Start() error {
 	addr := fmt.Sprintf(":%d", listenPort)
 
 	// Shut down the temporary loading page server to free the port
-	if s.lifecycle != nil && s.lifecycle.loadingSrv != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), serverHealthTimeout)
-		defer cancel()
-		s.lifecycle.loadingSrv.Shutdown(ctx)
-		s.lifecycle.loadingSrv = nil
-
+	if s.lifecycle != nil && s.lifecycle.shutdownLoadingServer() {
 		// Wait for the OS to fully release the port instead of a fixed sleep.
 		// The previous 50ms sleep was insufficient on some systems.
 		if err := waitForPortRelease(listenPort, portReleaseTimeout); err != nil {
@@ -241,30 +238,44 @@ func waitForPortRelease(port int, timeout time.Duration) error {
 
 // Shutdown gracefully shuts down the server.
 // Sets shuttingDown flag first so /health returns "shutting_down"
-// before services are torn down, giving the frontend time to notice.
+// before services are torn down, drains in-flight HTTP requests and
+// background workers, clears global store references, and finally closes
+// the SQLite connection pool.
 //
-// Shutdown is idempotent (#6478): subsequent calls are no-ops. Previously a
-// second call panicked with "close of closed channel" when the lifecycle done
-// channel was closed a second time.
+// Shutdown is idempotent (#6478): subsequent calls are no-ops and return the
+// result of the first shutdown attempt.
 func (s *Server) Shutdown() error {
-	if s.lifecycle == nil {
+	if s == nil || s.lifecycle == nil {
 		return nil
 	}
 
-	var shutdownErr error
 	s.lifecycle.shutdownOnce.Do(func() {
-		atomic.StoreInt32(&s.lifecycle.shuttingDown, 1)
+		var errs []error
 
-		// Signal background goroutines (orbit scheduler, etc.) to stop.
-		close(s.lifecycle.done)
+		atomic.StoreInt32(&s.lifecycle.shuttingDown, 1)
 
 		// If Shutdown is called before Start, the temporary loading server
 		// is still running and holding the port. Shut it down first.
-		if s.lifecycle.loadingSrv != nil {
-			ctx, cancel := context.WithTimeout(context.Background(), serverHealthTimeout)
-			defer cancel()
-			s.lifecycle.loadingSrv.Shutdown(ctx)
-			s.lifecycle.loadingSrv = nil
+		s.lifecycle.shutdownLoadingServer()
+
+		// Signal background goroutines (orbit scheduler, sweepers, SSE streams)
+		// to stop and close WebSocket client channels so active connections do
+		// not stall HTTP server drain.
+		if s.lifecycle.done != nil {
+			close(s.lifecycle.done)
+		}
+		if s.hub != nil {
+			s.hub.Close()
+		}
+
+		// Drain in-flight HTTP requests before tearing down middleware/audit
+		// store references or closing the SQLite connection pool so active
+		// handlers can complete their database operations cleanly.
+		if s.app != nil {
+			if err := s.app.ShutdownWithTimeout(serverShutdownTimeout); err != nil {
+				slog.Error("[Server] HTTP server shutdown error", "error", err)
+				errs = append(errs, fmt.Errorf("http server shutdown: %w", err))
+			}
 		}
 
 		if s.background != nil && s.background.gpuUtilWorker != nil {
@@ -274,11 +285,9 @@ func (s *Server) Shutdown() error {
 		if s.background != nil && s.background.consoleConfigController != nil {
 			s.background.consoleConfigController.Stop()
 		}
-		// Wait for background goroutines tracked by lifecycle.wg (e.g. KB gap sweeper)
-		// to finish any in-flight writes before we close the store and allow
-		// t.TempDir / os.RemoveAll to remove the data directory. Without this wait
-		// the sweeper's eager first runSweep() can race with RemoveAll and produce
-		// "unlinkat .../001: directory not empty" failures in tests (#21198).
+		// Wait for background goroutines tracked by lifecycle.wg (e.g. KB gap sweeper,
+		// SQLite pool reflector) to finish any in-flight writes before we close the
+		// store and allow t.TempDir / os.RemoveAll to remove the data directory (#21198).
 		bgDrained := make(chan struct{})
 		safego.GoWith("startup/bg-drain-waiter", func() {
 			s.lifecycle.wg.Wait()
@@ -290,7 +299,6 @@ func (s *Server) Shutdown() error {
 		case <-time.After(bgDrainTimeout):
 			slog.Warn("[Server] timed out waiting for background goroutines to drain")
 		}
-		s.hub.Close()
 		// #10007 — stop the periodic cluster group cache refresh goroutine.
 		if s.background != nil && s.background.workloadHandlers != nil {
 			s.background.workloadHandlers.StopCacheRefresh()
@@ -306,12 +314,12 @@ func (s *Server) Shutdown() error {
 		// lazily by sseCacheSet. Without this the goroutine leaks after
 		// server shutdown.
 		transport.StopSSECacheEvictor()
-		// #6578 — stop the token revocation cleanup goroutine so tests
-		// and embedded usage don't leak it across Server lifecycles.
+		// #6578 — stop the token revocation cleanup goroutine and clear global
+		// store references after HTTP and background workers have drained so
+		// no post-shutdown code queries a closed DB (#20857).
 		middleware.ShutdownTokenRevocation()
-		// Nil the user-validation store reference before store.Close() so that
-		// concurrent or subsequent requests do not query a closed DB (#20857).
 		middleware.ShutdownUserValidation()
+		audit.SetStore(nil)
 		if s.k8sClient != nil {
 			s.k8sClient.StopWatching()
 		}
@@ -320,10 +328,6 @@ func (s *Server) Shutdown() error {
 				slog.Error("[Server] MCP bridge shutdown error", "error", err)
 			}
 		}
-		if err := s.store.Close(); err != nil {
-			shutdownErr = err
-			return
-		}
 		if s.tracingShutdown != nil {
 			shutdownCtx, cancel := context.WithTimeout(context.Background(), serverHealthTimeout)
 			defer cancel()
@@ -331,9 +335,16 @@ func (s *Server) Shutdown() error {
 				slog.Warn("[Server] tracing shutdown error", "error", err)
 			}
 		}
-		shutdownErr = s.app.Shutdown()
+		if s.store != nil {
+			if err := s.store.Close(); err != nil {
+				slog.Error("[Server] store shutdown error", "error", err)
+				errs = append(errs, fmt.Errorf("store close: %w", err))
+			}
+		}
+
+		s.lifecycle.shutdownErr = errors.Join(errs...)
 	})
-	return shutdownErr
+	return s.lifecycle.shutdownErr
 }
 
 func customErrorHandler(c *fiber.Ctx, err error) error {
