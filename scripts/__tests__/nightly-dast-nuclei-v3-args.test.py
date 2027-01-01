@@ -78,7 +78,14 @@ class NightlyDastNucleiV3ArgsTest(unittest.TestCase):
             "args must select the template sets the v2 templates: input chose",
         )
         self.assertIn("-severity medium,high,critical", args, "args must keep the severity floor")
-        self.assertIn("-json", args, "args must emit JSON")
+        # #26851: the v3 CLI has no -json flag (the v2-era `-json` became
+        # `-jsonl`/`-j` at the v3 module rewrite; verified in cmd/nuclei/main.go
+        # at v3.2.0 through v3.11.1). assertNotIn first so the substring match
+        # below can never be satisfied by a stale `-json` token riding ahead
+        # of `-jsonl` in the same args string (which the #26776 pin proved
+        # red at run 53104348948 with `flag provided but not defined: -json`).
+        self.assertNotIn("-json ", args + " ", "args must not carry the v2-era -json flag: no v3 release defines it")
+        self.assertIn("-jsonl", args, "args must emit JSONL (the v3 name of the v2 -json flag)")
         self.assertIn("-o nuclei-results.json", args, "args must write the report the parse/upload steps read")
 
     def test_parse_step_fails_on_missing_report_after_success(self):
