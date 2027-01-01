@@ -139,6 +139,42 @@ describe('KubectlProxy — cluster health and usage transformations', () => {
 
       expect(usage.cpuUsageMillicores).toBe(100)
     })
+
+    it('skips nodes with <unknown> metrics instead of returning NaN', async () => {
+      const output = [
+        'node-1   <unknown>   <unknown>   <unknown>   <unknown>',
+        'node-2   250m        12%         512Mi       25%',
+      ].join('\n')
+      mockExec(proxy, output)
+      const usage = await proxy.getClusterUsage('ctx')
+
+      expect(usage.metricsAvailable).toBe(true)
+      expect(usage.cpuUsageMillicores).toBe(250)
+      expect(usage.memoryUsageBytes).toBe(512 * 1024 * 1024)
+    })
+
+    it('returns metricsAvailable=false when every node reports <unknown>', async () => {
+      const output = [
+        'node-1   <unknown>   <unknown>   <unknown>   <unknown>',
+        'node-2   <unknown>   <unknown>   <unknown>   <unknown>',
+      ].join('\n')
+      mockExec(proxy, output)
+      const usage = await proxy.getClusterUsage('ctx')
+
+      expect(usage.metricsAvailable).toBe(false)
+      expect(usage.cpuUsageMillicores).toBe(0)
+      expect(usage.memoryUsageBytes).toBe(0)
+    })
+
+    it('keeps valid memory when only CPU is <unknown>', async () => {
+      const output = 'node-1   <unknown>   <unknown>   256Mi   10%'
+      mockExec(proxy, output)
+      const usage = await proxy.getClusterUsage('ctx')
+
+      expect(usage.metricsAvailable).toBe(true)
+      expect(usage.cpuUsageMillicores).toBe(0)
+      expect(usage.memoryUsageBytes).toBe(256 * 1024 * 1024)
+    })
   })
 
   describe('getClusterHealth', () => {

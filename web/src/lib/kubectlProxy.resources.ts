@@ -281,26 +281,34 @@ export class KubectlProxy extends KubectlProxyConnection {
         .filter((l) => l.trim())
       let totalCpuMillicores = 0
       let totalMemoryBytes = 0
+      let validNodes = 0
 
       for (const line of lines) {
         const parts = line.trim().split(/\s+/)
         if (parts.length >= 4) {
           const cpuStr = parts[1]
-          if (cpuStr.endsWith('m')) {
-            totalCpuMillicores += parseInt(cpuStr.slice(0, -1), 10)
-          } else {
-            totalCpuMillicores += parseFloat(cpuStr) * 1000
-          }
-
           const memStr = parts[3]
-          totalMemoryBytes += parseResourceQuantity(memStr)
+          const hasCpu =
+            cpuStr !== '<unknown>' && !Number.isNaN(parseFloat(cpuStr))
+          const hasMem =
+            memStr !== '<unknown>' && !Number.isNaN(parseFloat(memStr))
+
+          if (hasCpu) {
+            totalCpuMillicores += parseResourceQuantityMillicores(cpuStr)
+          }
+          if (hasMem) {
+            totalMemoryBytes += parseResourceQuantity(memStr)
+          }
+          if (hasCpu || hasMem) {
+            validNodes += 1
+          }
         }
       }
 
       return {
         cpuUsageMillicores: totalCpuMillicores,
         memoryUsageBytes: totalMemoryBytes,
-        metricsAvailable: true,
+        metricsAvailable: validNodes > 0,
       }
     } catch (err: unknown) {
       console.error(`[ClusterUsage] ${context}: error getting usage -`, err)
