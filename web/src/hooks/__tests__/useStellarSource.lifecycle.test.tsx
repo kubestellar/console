@@ -299,6 +299,19 @@ describe('useStellarSource — Initial state and SSE messages', () => {
     expect(result.current.activity[0].id).toBe(`act-${STELLAR_ACTIVITY_LIMIT + 4}`)
   })
   it('does not open EventSource if unmounted while initial refreshState is pending', async () => {
+    vi.useFakeTimers()
+    // Clear token so waitForToken() polls asynchronously, letting us reach refreshState()
+    localStorage.clear()
+    let tokenResolve!: (value: string) => void
+    mockLocalStorage.safeGetItem.mockImplementation((key) => {
+      if (key === 'token') {
+        return new Promise((resolve) => {
+          tokenResolve = resolve
+        })
+      }
+      return localStorage.getItem(key)
+    })
+
     let resolveState!: (value: {
       clustersWatching: string[]
       unreadCount: number
@@ -312,10 +325,23 @@ describe('useStellarSource — Initial state and SSE messages', () => {
     )
 
     const { unmount } = renderHook(() => useStellarSource())
+
+    // Advance timers to let waitForToken() poll a few times
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STELLAR_TOKEN_POLL_INTERVAL_MS * 3)
+    })
+    // Now provide the token so waitForToken() resolves
+    await act(async () => {
+      tokenResolve!('test-token')
+      await Promise.resolve()
+    })
+    // At this point waitForToken() has resolved, refreshState() is pending on getState()
+    // Unmount now - this should set cancelled = true before refreshState() completes
     unmount()
 
+    // Resolve the getState promise
     await act(async () => {
-      resolveState({
+      resolveState!({
         clustersWatching: [],
         unreadCount: 0,
         pendingActionCount: 0,
