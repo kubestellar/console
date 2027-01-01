@@ -78,8 +78,40 @@ class NightlyDastNucleiV3ArgsTest(unittest.TestCase):
             "args must select the template sets the v2 templates: input chose",
         )
         self.assertIn("-severity medium,high,critical", args, "args must keep the severity floor")
-        self.assertIn("-json", args, "args must emit JSON")
+        # #26851: the v3 CLI has no -json flag (the v2-era `-json` became
+        # `-jsonl`/`-j` at the v3 module rewrite; verified in cmd/nuclei/main.go
+        # at v3.2.0 through v3.11.1). assertNotIn first so the substring match
+        # below can never be satisfied by a stale `-json` token riding ahead
+        # of `-jsonl` in the same args string (which the #26776 pin proved
+        # red at run 53104348948 with `flag provided but not defined: -json`).
+        self.assertNotIn("-json ", args + " ", "args must not carry the v2-era -json flag: no v3 release defines it")
+        self.assertIn("-jsonl", args, "args must emit JSONL (the v3 name of the v2 -json flag)")
         self.assertIn("-o nuclei-results.json", args, "args must write the report the parse/upload steps read")
+
+    def test_findings_issue_repro_command_uses_jsonl(self):
+        # The auto-filed findings issue embeds a "Reproduce Locally" command in
+        # its body; an operator copying it must hit the same v3 CLI the scan
+        # used. The v2-era `-json` there fails with the identical
+        # `flag provided but not defined: -json` this suite guards the scan
+        # step against (the reviewer's leftover finding on PR #26856).
+        m = re.search(
+            r"`### Reproduce Locally`,\s*'```bash',\s*`nuclei -u \$\{process\.env\.TARGET_URL\}([^`]+)`",
+            self.text,
+        )
+        self.assertIsNotNone(
+            m,
+            "the findings-issue body must carry the Reproduce Locally command",
+        )
+        self.assertNotIn(
+            "-json ",
+            m.group(1) + " ",
+            "the embedded repro command must not carry the v2-era -json flag",
+        )
+        self.assertIn(
+            "-jsonl",
+            m.group(1),
+            "the embedded repro command must emit JSONL like the scan step",
+        )
 
     def test_parse_step_fails_on_missing_report_after_success(self):
         step_m = re.search(
