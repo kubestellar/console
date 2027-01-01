@@ -34,6 +34,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/ClusterDeltaDetector.md](components/ClusterDeltaDetector.md) | Component reference for the Cluster Delta Detector (Insights suite) dashboard card. |
 | [components/ClusterGroups.md](components/ClusterGroups.md) | Component reference for the Cluster Groups dashboard card (drag-to-deploy, federation groups, and AI query builder). |
 | [components/ClusterHealth.md](components/ClusterHealth.md) | Component reference for the Cluster Health dashboard card. |
+| [components/ClusterMetrics.md](components/ClusterMetrics.md) | Component reference for the Cluster Metrics dashboard card (Clusters suite time-series specimen with ghost config). |
 | [components/ComplianceScore.md](components/ComplianceScore.md) | Component reference for the Compliance Score dashboard card (compliance surface). |
 | [components/ConfigDriftHeatmap.md](components/ConfigDriftHeatmap.md) | Component reference for the Config Drift Heatmap (Insights suite) dashboard card. |
 | [components/CascadeImpactMap.md](components/CascadeImpactMap.md) | Component reference for the Cascade Impact Map (Insights suite) dashboard card. |
