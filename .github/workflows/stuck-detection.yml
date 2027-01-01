@@ -83,8 +83,25 @@ jobs:
               SKIPPED_COUNT=$((SKIPPED_COUNT + 1))
               continue
             fi
-            CANCEL_OUTPUT=$(gh api -X POST "repos/${{ github.repository }}/actions/runs/${RUN_ID}/cancel" 2>&1) || {
-              CANCEL_EXIT=$?
+            CANCEL_EXIT=0
+            CANCEL_OUTPUT=""
+            for ATTEMPT in 1 2 3; do
+              if CANCEL_OUTPUT=$(gh api -X POST "repos/${{ github.repository }}/actions/runs/${RUN_ID}/cancel" 2>&1); then
+                CANCEL_EXIT=0
+                break
+              else
+                CANCEL_EXIT=$?
+              fi
+              # Retry transient GitHub 5xx responses (e.g. HTTP 502 on a known
+              # terminal-residue run) before treating the error as non-residue.
+              if [ "$ATTEMPT" -lt 3 ] && echo "$CANCEL_OUTPUT" | grep -qE "HTTP 50[0234]"; then
+                echo "::warning::cancel attempt ${ATTEMPT}/3 failed with transient 5xx for run ${RUN_ID}; retrying in $((ATTEMPT * 2))s"
+                sleep $((ATTEMPT * 2))
+                continue
+              fi
+              break
+            done
+            if [ "$CANCEL_EXIT" -ne 0 ]; then
               CANCEL_STDERR="$CANCEL_OUTPUT"
               # Check for terminal residue: 409 with "completed" or "not in progress"
               # (GitHub API says the run concluded while the record shows in_progress;
@@ -100,7 +117,7 @@ jobs:
                 echo "::warning::cancel refused or failed for run ${RUN_ID} (non-residue error: ${CANCEL_STDERR}); reporting it"
               fi
               continue
-            }
+            fi
             echo "cancelled=${RUN_ID} (all jobs completed; run record never concluded)"
             CANCELLED_COUNT=$((CANCELLED_COUNT + 1))
           done
