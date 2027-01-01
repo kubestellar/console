@@ -1,0 +1,1 @@
+- Fix race in `useStellarSource.lifecycle.test.tsx` unmount test by waiting for `mockStellarApi.getState` to start before unmounting and resolving the pending promise.
