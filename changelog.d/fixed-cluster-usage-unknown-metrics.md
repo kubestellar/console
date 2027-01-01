@@ -1,0 +1,1 @@
+- Fixed cluster CPU usage read through the local agent turning into `NaN` when any node reports `<unknown>` in `kubectl top nodes`, and returning `metricsAvailable: true` when no node reports usable metrics.
