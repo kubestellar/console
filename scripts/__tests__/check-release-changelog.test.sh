@@ -28,6 +28,13 @@
 #   9.  A channel-suffixed tag (nightly) checks its own bracket,
 #       not the bare version.
 #   10. README.md in changelog.d/ does not count as a fragment.
+#   13. Class S2: a section that exists while [Unreleased] below it
+#       still holds bullets fails as stale, naming the bullet count
+#       (the lost-window shape, console#26866).
+#   14. Class S2 resolution: emptying [Unreleased] clears it.
+#   15. Class S2 counts bullets only, not prose or headings.
+#   16. Class S2 stays silent for a sectionless tag (class S owns
+#       that verdict).
 #
 # Requirements: bash 4+, find, grep, mktemp. No network, no test
 # framework - same minimal built-in harness as the neighboring
@@ -90,17 +97,16 @@ fresh_sandbox() {
   mkdir -p "$SANDBOX/scripts" "$SANDBOX/changelog.d"
   cp "$CHECKER" "$SANDBOX/scripts/check-release-changelog.sh"
 
-  # Clean baseline: an [Unreleased] section, a released section the
-  # clean tag matches, and an empty fragment directory.
+  # Clean baseline: an EMPTY [Unreleased] section (the post-promotion
+  # shape classes F and S2 assume - the S2 arm's whole subject is a
+  # [Unreleased] that is NOT empty), a released section the clean tag
+  # matches, and an empty fragment directory.
   cat > "$SANDBOX/CHANGELOG.md" << 'INNER'
 # Changelog
 
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
-
-### Added
-- Unreleased bullet.
 
 ## [v0.4.2] - 2026-12-07
 
@@ -263,6 +269,89 @@ if [ "$RC" -eq 1 ] && echo "$OUT" | grep -Fq "## [v0.4.3]"; then
   pass "a missing changelog.d/ still fails a sectionless tag and names it"
 else
   fail "missing changelog.d/ keeps class S working" "rc=$RC; output: $(echo "$OUT" | head -3 | tr '\n' ' ')"
+fi
+
+# --- 13. Class S2: a present-but-stale section fails and names the bullet count --
+# The lost-window shape (#26866, the #26602 Dec-27 instance): the
+# promotion PR merged, the section exists, the tag never cut, and the
+# next weekly re-uses the version number against a tree that moved
+# past the promotion. The section passes classes F and S while
+# [Unreleased] below it still holds bullets the tag's section does
+# not carry - the release under-reports everything since the
+# promotion. Red-first: pristine check-release-changelog.sh exits 0
+# on this sandbox (both existing classes pass).
+
+fresh_sandbox
+python3 - "$SANDBOX/CHANGELOG.md" << 'INNER'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+s = s.replace(
+  "## [Unreleased]\n\n",
+  "## [Unreleased]\n\n### Fixed\n- Post-promotion fix that the v0.4.2 section does not carry.\n\n",
+  1,
+)
+open(p, "w").write(s)
+INNER
+OUT="$(run_checker 'v0.4.2')"; RC=$?
+if [ "$RC" -eq 1 ] \
+  && echo "$OUT" | grep -q "stale" \
+  && echo "$OUT" | grep -q "1 bullet"; then
+  pass "class S2: a present section with [Unreleased] bullets fails as stale, count named"
+else
+  fail "class S2: stale section fails" "rc=$RC; output: $(echo "$OUT" | head -5 | tr '\n' ' ')"
+fi
+
+# --- 14. Class S2 resolution: emptying [Unreleased] clears it --------------------
+
+python3 - "$SANDBOX/CHANGELOG.md" << 'INNER'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+i = s.find("## [Unreleased]")
+j = s.find("## [", i + 5)
+s = s[:i] + "## [Unreleased]\n\n" + s[j:]
+open(p, "w").write(s)
+INNER
+OUT="$(run_checker 'v0.4.2')"; RC=$?
+if [ "$RC" -eq 0 ] && echo "$OUT" | grep -q "release-ready"; then
+  pass "class S2 resolution: an emptied [Unreleased] below the promoted section passes"
+else
+  fail "class S2 resolution: emptied [Unreleased] passes" "rc=$RC; output: $(echo "$OUT" | head -3 | tr '\n' ' ')"
+fi
+
+# --- 15. Class S2 counts bullets, not prose or headings --------------------------
+
+fresh_sandbox
+python3 - "$SANDBOX/CHANGELOG.md" << 'INNER'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+s = s.replace(
+  "## [Unreleased]\n",
+  "## [Unreleased]\n\nProse paragraph that is not a bullet.\n### Added\n",
+  1,
+)
+open(p, "w").write(s)
+INNER
+OUT="$(run_checker 'v0.4.2')"; RC=$?
+if [ "$RC" -eq 0 ]; then
+  pass "class S2 ignores prose and subsection headings under [Unreleased] (bullets only)"
+else
+  fail "class S2 counts bullets only" "rc=$RC; output: $(echo "$OUT" | head -3 | tr '\n' ' ')"
+fi
+
+# --- 16. Class S2 does not fire when the tag has no section (class S owns that) ---
+
+fresh_sandbox
+echo "-   Unreleased bullet." >> "$SANDBOX/CHANGELOG.md"
+OUT="$(run_checker 'v0.9.9')"; RC=$?
+if [ "$RC" -eq 1 ] \
+  && echo "$OUT" | grep -q "no '## \[v0.9.9\]' section" \
+  && ! echo "$OUT" | grep -q "stale"; then
+  pass "class S2 stays silent for a sectionless tag (class S reports that)"
+else
+  fail "class S2 silent on sectionless tag" "rc=$RC; output: $(echo "$OUT" | head -5 | tr '\n' ' ')"
 fi
 
 # ============================================================================
