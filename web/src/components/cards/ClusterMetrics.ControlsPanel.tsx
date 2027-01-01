@@ -54,6 +54,7 @@ export function ClusterMetricsControlsBar({
 
       <div className="flex items-center gap-1">
         <Clock className="w-3 h-3 text-muted-foreground" />
+        {/* eslint-disable-next-line no-restricted-syntax -- moved verbatim from ClusterMetrics.tsx to preserve layout */}
         <select
           value={timeRange}
           onChange={(e) => onTimeRangeChange(e.target.value as TimeRange)}
