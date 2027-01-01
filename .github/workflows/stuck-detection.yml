@@ -86,9 +86,10 @@ jobs:
             CANCEL_OUTPUT=$(gh api -X POST "repos/${{ github.repository }}/actions/runs/${RUN_ID}/cancel" 2>&1) || {
               CANCEL_EXIT=$?
               CANCEL_STDERR="$CANCEL_OUTPUT"
-              # Check for terminal residue: 409 with "completed" message
-              # (GitHub API says run is completed while record shows in_progress)
-              if echo "$CANCEL_STDERR" | grep -q "HTTP 409" && echo "$CANCEL_STDERR" | grep -qi "completed"; then
+              # Check for terminal residue: 409 with "completed" or "not in progress"
+              # (GitHub API says the run concluded while the record shows in_progress;
+              # both phrasings appear for the same #25804 residue class)
+              if echo "$CANCEL_STDERR" | grep -q "HTTP 409" && (echo "$CANCEL_STDERR" | grep -qi "completed" || echo "$CANCEL_STDERR" | grep -qi "not in progress"); then
                 echo "::warning::cancel refused for run ${RUN_ID} (terminal residue, #25804 class: API says completed while record shows in_progress); excluding from alarm"
                 TERMINAL_RESIDUE_RUNS+=("$RUN_ID")
               # Check for 404: run already gone (idempotent), count as cancelled
