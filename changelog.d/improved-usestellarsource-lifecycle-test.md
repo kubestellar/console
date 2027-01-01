@@ -1,1 +1,0 @@
-Improved the useStellarSource lifecycle test coverage: the unmount-during-pending-refreshState test now genuinely exercises the race (fake timers plus a controllable token promise) instead of firing unmount during the synchronous waitForToken microtask.

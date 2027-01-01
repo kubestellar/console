@@ -1,2 +1,0 @@
-- Add `docs/components/DrasiPipelines.md`, the component reference for the Drasi Pipelines card (dashboard title "Pipeline Status"): the `/drasi/pipelines` agent-served read path, the per-continuous-query aggregation behind each row, the status vocabulary the backend must stay inside, and the card's search, sort and pagination contract.
-- Index the page in `docs/README.md`.

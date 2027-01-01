@@ -1,1 +1,0 @@
-Improved test coverage for the five largest previously-untested card components (openfeature, openfga, cortex, knative, github-activity): 152 new tests covering loading, error, empty, healthy/degraded states, key interactions, and snapshots.

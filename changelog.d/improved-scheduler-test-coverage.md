@@ -1,1 +1,0 @@
-Improved scheduler test coverage: added tests for the executeAction success path and the scheduled-digest LLM enrichment success and failure fallback paths, keeping pkg/stellar/scheduler above the coverage ratchet floor across the prometheus/common v0.75.0 bump.

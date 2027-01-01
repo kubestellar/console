@@ -1,1 +1,0 @@
-- Split four oversized UI components into smaller, focused modules: extracted `ThemeDropdown.tsx` from `ThemeSection.tsx`, `ArgoCDApplicationSets.RowPanel.tsx` from `ArgoCDApplicationSets.tsx`, `MissileCommand.simulation.ts` from `MissileCommand.tsx`, and `ClusterMetrics.ControlsPanel.tsx` from `ClusterMetrics.tsx` (#26831).

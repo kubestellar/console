@@ -1,1 +1,0 @@
-- Fixed potential memory leaks by clearing Marketplace's post-install redirect timer on unmount (and guarding against scheduling after unmount) and removing global `vite:preloadError` and `visibilitychange` listeners on Vite HMR disposal in `main.tsx` (#26815).
