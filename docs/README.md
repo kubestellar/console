@@ -107,6 +107,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/ResourceImbalanceDetector.md](components/ResourceImbalanceDetector.md) | Component reference for the Resource Imbalance Detector (Insights suite) dashboard card. |
 | [components/ResourceCapacity.md](components/ResourceCapacity.md) | Component reference for the Resource Capacity (Nodes suite) dashboard card. |
 | [components/ResourceUtilization.md](components/ResourceUtilization.md) | Component reference for the Resource Utilization (llm-d Benchmarks) dashboard card. |
+| [components/SecurityIssues.md](components/SecurityIssues.md) | Component reference for the Security Issues (Security suite, agent-served pod misconfiguration scanner) dashboard card. |
 | [components/ResourceUsage.md](components/ResourceUsage.md) | Component reference for the Resource Usage (Resource Allocation) dashboard card. |
 | [components/RestartCorrelationMatrix.md](components/RestartCorrelationMatrix.md) | Component reference for the Restart Correlation Matrix (Insights suite) dashboard card. |
 | [components/ServiceExports.md](components/ServiceExports.md) | Component reference for the Service Exports (Services suite, MCS export card) dashboard card. |
