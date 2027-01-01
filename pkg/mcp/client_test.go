@@ -228,6 +228,47 @@ func TestClient_ReadResponses_TooLong(t *testing.T) {
 	c.Stop()
 }
 
+func TestClient_ReadResponses_EOF_MarksNotReadyAndFailsPending(t *testing.T) {
+	outReader, outWriter := io.Pipe()
+	c := &Client{
+		name:    "test",
+		stdout:  bufio.NewReader(outReader),
+		pending: make(map[string]chan *Response),
+		done:    make(chan struct{}),
+	}
+	c.ready.Store(true)
+
+	ch := make(chan *Response, 1)
+	c.mu.Lock()
+	c.pending["1"] = ch
+	c.mu.Unlock()
+
+	exited := make(chan struct{})
+	go func() {
+		defer close(exited)
+		c.readResponses()
+	}()
+
+	require.NoError(t, outWriter.Close())
+
+	select {
+	case <-exited:
+	case <-time.After(2 * time.Second):
+		t.Fatal("readResponses did not exit after EOF")
+	}
+
+	assert.False(t, c.IsReady(), "client must not report ready after readResponses exits")
+
+	select {
+	case resp := <-ch:
+		require.NotNil(t, resp.Error)
+		assert.Equal(t, -32000, resp.Error.Code)
+		assert.Equal(t, "mcp response stream closed", resp.Error.Message)
+	default:
+		t.Fatal("pending caller was not failed after readResponses exited")
+	}
+}
+
 type blockWriter struct {
 	blocked chan struct{}
 }

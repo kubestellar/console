@@ -1,0 +1,1 @@
+- Fixed `pkg/mcp` client hanging in-flight RPC callers and staying marked ready when `readResponses()` exits (child crash, EOF, or oversized response line): `readResponses()` now sets `ready` to `false` and drains `pending` via a shared `failPending()` helper.
