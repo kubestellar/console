@@ -61,6 +61,13 @@
 #  18. The workflow half is wired: scheduled-workflow-liveness.yml
 #      runs this script, and SLO.md's alerting guidance no longer
 #      says no automation reads the streak.
+#  19. The SLO 7 known-red record names the true last green promote
+#      and the mutable-tag serving caveat, and the serving reading is
+#      the current one (the record-currency arms of case 19).
+#  20. The SLO 7 streak count is the current one (record-currency):
+#      the superseded count is refused and the current count, end
+#      date and newest run id are required - the same pair of arms
+#      SLO 6's row has in bot-roundtrip-failure-issue-drift.test.sh.
 #
 # Usage:
 #   bash scripts/__tests__/promote-failure-streak.test.sh
@@ -579,6 +586,35 @@ if grep -q 'main-1c437a57' "$SLO_DOC" \
 else
   fail "SLO 7 serving reading names the current serving build and its position past the last green promote" \
     "docs/SLO.md's serving-image paragraph must name the current serving build (main-1c437a57, the third build past the last green promote's main-c40f6812) with its re-read date (2026-12-30), so the next advance is comparable against a recorded one instead of re-derived from scratch"
+fi
+
+# --- 20. The SLO 7 streak count stays current (record-currency arms) -----------------------
+#
+# The streak count in the SLO 7 current state is a dated record the row
+# hangs truth on, exactly like SLO 6's count (whose arms live in
+# bot-roundtrip-failure-issue-drift.test.sh) and like the serving-image
+# reading above. Until these arms landed nothing in this suite pinned the
+# count: #26610, #26512 and #26650 all filed a record one failure behind
+# the run history, and after the #26721 movement the row fell two behind
+# (13 recorded through Dec-30 while the Dec-31 and Jan-1 runs failed at
+# the same owner-only pre-flight step, runs 52964316084 and 53138199314)
+# with this suite green, because its case-19 arms pin the last-green
+# promote and the serving caveat, never the count. These arms refuse the
+# superseded count so the row cannot present a stale streak as current,
+# and pin the current one so the next failure demands the movement here
+# in the same way (the movement re-dates the record, not the arm).
+if grep -q '13 consecutive scheduled runs (Dec 18–30' "$SLO_DOC" 2>/dev/null; then
+  fail "SLO 7 streak count moved to the 2027-01-01 run" \
+    "docs/SLO.md's SLO 7 current state still carries the superseded 13-through-Dec-30 count - the Dec-31 scheduled run (52964316084) and the Jan-1 scheduled run (53138199314) both failed at the same pre-flight deployer RBAC escalation check (the streak-check tracker #26716 appends both), making it 15 consecutive; move the record in the same change"
+else
+  pass "SLO 7 streak count moved to the 2027-01-01 run"
+fi
+if grep -q '15 consecutive scheduled runs (Dec 18–Jan-1' "$SLO_DOC" \
+  && grep -q '53138199314' "$SLO_DOC"; then
+  pass "SLO 7 streak count names the current count, end date and newest run"
+else
+  fail "SLO 7 streak count names the current count, end date and newest run" \
+    "the SLO 7 current state must name the current streak (15 consecutive scheduled runs through 2027-01-01, newest run 53138199314) so the next advance is comparable against a recorded one instead of re-derived from scratch"
 fi
 
 # ============================================================================
