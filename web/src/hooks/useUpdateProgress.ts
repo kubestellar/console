@@ -221,8 +221,10 @@ export function useUpdateProgress() {
     }
 
     async function connect(attemptNumber = 0) {
+      if (!isMountedRef.current) return
       try {
         const { url, protocols } = await getWsAuthParams(LOCAL_AGENT_WS_URL)
+        if (!isMountedRef.current) return
         const ws = new WebSocket(url, protocols)
         wsRef.current = ws
         reconnectAttemptsRef.current = attemptNumber
@@ -266,6 +268,7 @@ export function useUpdateProgress() {
 
         ws.onclose = () => {
           wsRef.current = null
+          if (!isMountedRef.current) return
 
           // Check if we've exceeded max reconnect attempts
           if (reconnectAttemptsRef.current >= MAX_WS_RECONNECT_ATTEMPTS) {
@@ -287,6 +290,7 @@ export function useUpdateProgress() {
           ws.close()
         }
       } catch {
+        if (!isMountedRef.current) return
         // Agent not available, retry later with exponential backoff
         if (reconnectAttemptsRef.current >= MAX_WS_RECONNECT_ATTEMPTS) {
           console.error('[UpdateProgress] Max reconnect attempts exceeded, giving up')

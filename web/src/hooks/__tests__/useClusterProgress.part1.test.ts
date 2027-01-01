@@ -388,6 +388,31 @@ describe('useClusterProgress', () => {
     expect(result.current.progress!.progress).toBe(25)
   })
 
+  // ── Regression: unmount while auth params are pending ─────────────────
+
+  it('does not open a WebSocket if unmounted while getWsAuthParams is pending', async () => {
+    let resolveAuth!: (value: { url: string; protocols: string[] }) => void
+    mockGetWsAuthParams.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveAuth = resolve
+        }),
+    )
+
+    const { renderHook } = await import('@testing-library/react')
+    const { useClusterProgress } = await import('../useClusterProgress')
+    const { unmount } = renderHook(() => useClusterProgress())
+
+    unmount()
+
+    await act(async () => {
+      resolveAuth({ url: 'ws://127.0.0.1:8585/ws', protocols: [] })
+      await Promise.resolve()
+    })
+
+    expect(wsInstances).toHaveLength(0)
+  })
+
   // ── Regression: dismiss returns a stable callback reference ───────────
 
 })

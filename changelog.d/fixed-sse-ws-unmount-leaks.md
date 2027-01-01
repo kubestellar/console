@@ -1,0 +1,1 @@
+- Fixed SSE and WebSocket unmount/race leaks in `useStellarSource`, `useClusterProgress`, `useUpdateProgress`, and `useAIPredictions.store` by re-checking mount/cancellation and in-flight connection state after async token/init awaits, clearing superseded reconnect timers in `useStellarSource`, and guarding WebSocket handler identity in `useAIPredictions.store` (#26837).

@@ -73,6 +73,7 @@ export function useClusterProgress() {
 
       try {
         const { url, protocols } = await getWsAuthParams(LOCAL_AGENT_WS_URL)
+        if (unmounted) return
         const ws = new WebSocket(url, protocols)
         wsRef.current = ws
         reconnectAttemptsRef.current = attemptNumber
