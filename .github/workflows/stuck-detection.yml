@@ -64,11 +64,14 @@ jobs:
           # the identity agent tokens are denied, so the automation
           # that detects the zombie is the one that clears it. A 404
           # cancel answer is already-gone (idempotent re-run); a 409
-          # is terminal residue the endpoint refuses to move (the
-          # #25804 class) - both leave the alarm branch below to
-          # report what remains, so the alarm contract is unchanged.
+          # with "completed" is terminal residue the endpoint refuses
+          # to move (the #25804 class) - these are reported but
+          # excluded from the final alarm count, since they cannot be
+          # cleared by any automation. Other 409/errors still count as
+          # stuck (e.g. permission change).
           CANCELLED_COUNT=0
           SKIPPED_COUNT=0
+          TERMINAL_RESIDUE_RUNS=()
           for RUN_ID in $(echo "$STUCK_RUNS" | jq -r '.[] | .id'); do
             JOBS_JSON=$(gh api "repos/${{ github.repository }}/actions/runs/${RUN_ID}/jobs?per_page=100" 2>/dev/null) || {
               echo "::warning::jobs query failed for run ${RUN_ID}; reporting it without cancelling"
@@ -80,14 +83,27 @@ jobs:
               SKIPPED_COUNT=$((SKIPPED_COUNT + 1))
               continue
             fi
-            if gh api -X POST "repos/${{ github.repository }}/actions/runs/${RUN_ID}/cancel" >/dev/null 2>&1; then
-              echo "cancelled=${RUN_ID} (all jobs completed; run record never concluded)"
-              CANCELLED_COUNT=$((CANCELLED_COUNT + 1))
-            else
-              echo "::warning::cancel refused or failed for run ${RUN_ID} (terminal residue, the #25804 class, or a permission change); reporting it"
-            fi
+            CANCEL_OUTPUT=$(gh api -X POST "repos/${{ github.repository }}/actions/runs/${RUN_ID}/cancel" 2>&1) || {
+              CANCEL_EXIT=$?
+              CANCEL_STDERR="$CANCEL_OUTPUT"
+              # Check for terminal residue: 409 with "completed" message
+              # (GitHub API says run is completed while record shows in_progress)
+              if echo "$CANCEL_STDERR" | grep -q "HTTP 409" && echo "$CANCEL_STDERR" | grep -qi "completed"; then
+                echo "::warning::cancel refused for run ${RUN_ID} (terminal residue, #25804 class: API says completed while record shows in_progress); excluding from alarm"
+                TERMINAL_RESIDUE_RUNS+=("$RUN_ID")
+              # Check for 404: run already gone (idempotent), count as cancelled
+              elif echo "$CANCEL_STDERR" | grep -q "HTTP 404"; then
+                echo "cancelled=${RUN_ID} (already gone, 404)"
+                CANCELLED_COUNT=$((CANCELLED_COUNT + 1))
+              else
+                echo "::warning::cancel refused or failed for run ${RUN_ID} (non-residue error: ${CANCEL_STDERR}); reporting it"
+              fi
+              continue
+            }
+            echo "cancelled=${RUN_ID} (all jobs completed; run record never concluded)"
+            CANCELLED_COUNT=$((CANCELLED_COUNT + 1))
           done
-          echo "Self-heal sweep: cancelled ${CANCELLED_COUNT} in_progress zombie run(s), skipped ${SKIPPED_COUNT} genuinely-running run(s)"
+          echo "Self-heal sweep: cancelled ${CANCELLED_COUNT} in_progress zombie run(s), skipped ${SKIPPED_COUNT} genuinely-running run(s), terminal residue ${#TERMINAL_RESIDUE_RUNS[@]} run(s)"
           # Re-measure after the sweep: a run the platform keeps
           # listing in_progress after an accepted cancel (the cancel
           # POST is asynchronous) or a refused cancel still needs the
@@ -98,6 +114,11 @@ jobs:
             "repos/${{ github.repository }}/actions/runs?status=in_progress&per_page=100" \
             --jq ".workflow_runs[] | select(.status == \"in_progress\" and .created_at < \"${CUTOFF}\") | {id: .id, name: .name, created_at: .created_at, html_url: .html_url}" \
             | jq -s '.')
+          # Filter out terminal residue runs from the alarm count
+          if [ ${#TERMINAL_RESIDUE_RUNS[@]} -gt 0 ]; then
+            # Convert residue IDs to JSON array of numbers (API returns numbers)
+            STUCK_RUNS=$(echo "$STUCK_RUNS" | jq --argjson residue_ids "$(printf '%s\n' "${TERMINAL_RESIDUE_RUNS[@]}" | jq -R 'tonumber' | jq -s .)" 'map(select(.id | IN($residue_ids[]) | not))')
+          fi
           STUCK_COUNT=$(echo "$STUCK_RUNS" | jq 'length')
 
           if [ "$STUCK_COUNT" -gt 0 ]; then
