@@ -298,4 +298,31 @@ describe('useStellarSource — Initial state and SSE messages', () => {
     expect(result.current.activity).toHaveLength(STELLAR_ACTIVITY_LIMIT)
     expect(result.current.activity[0].id).toBe(`act-${STELLAR_ACTIVITY_LIMIT + 4}`)
   })
+  it('does not open EventSource if unmounted while initial refreshState is pending', async () => {
+    let resolveState!: (value: {
+      clustersWatching: string[]
+      unreadCount: number
+      pendingActionCount: number
+    }) => void
+    mockStellarApi.getState.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveState = resolve
+        }),
+    )
+
+    const { unmount } = renderHook(() => useStellarSource())
+    unmount()
+
+    await act(async () => {
+      resolveState({
+        clustersWatching: [],
+        unreadCount: 0,
+        pendingActionCount: 0,
+      })
+      await Promise.resolve()
+    })
+
+    expect(eventSourceInstances).toHaveLength(0)
+  })
 })

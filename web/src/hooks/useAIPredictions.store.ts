@@ -32,6 +32,7 @@ export const aiPredictionsState: {
 let isStale = false
 let wsConnectionIsStale = false
 let wsConnected = false
+let wsConnecting = false
 let ws: WebSocket | null = null
 let singletonPollInterval: ReturnType<typeof setInterval> | null = null
 let wsReconnectTimeout: ReturnType<typeof setTimeout> | null = null
@@ -223,13 +224,18 @@ export async function fetchAIPredictions(signal?: AbortSignal): Promise<void> {
  * Connect to WebSocket for real-time prediction updates
  */
 export async function connectWebSocket(): Promise<void> {
-  if (getDemoMode() || ws || isLocalAgentSuppressed() || areOptionalPollersSuppressed()) return
+  if (getDemoMode() || ws || wsConnecting || isLocalAgentSuppressed() || areOptionalPollersSuppressed()) return
 
+  wsConnecting = true
   try {
     const { url, protocols } = await getWsAuthParams(LOCAL_AGENT_WS_URL)
-    ws = new WebSocket(url, protocols)
+    if (ws || subscribers.size === 0 || getDemoMode() || isLocalAgentSuppressed() || areOptionalPollersSuppressed()) return
 
-    ws.onopen = () => {
+    const socket = new WebSocket(url, protocols)
+    ws = socket
+
+    socket.onopen = () => {
+      if (ws !== socket) return
       wsConnected = true
       wsConnectionIsStale = false
       getPredictionStaleDetection().markMessageReceived()
@@ -238,15 +244,16 @@ export async function connectWebSocket(): Promise<void> {
       // Reset reconnect attempts and degraded mode on successful connection
       resetWsReconnect()
       // Send current settings to backend
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({
           type: 'prediction_settings',
           payload: getSettingsForBackend()
         }))
       }
     }
 
-    ws.onmessage = (event) => {
+    socket.onmessage = (event) => {
+      if (ws !== socket) return
       wsConnectionIsStale = false
       getPredictionStaleDetection().markMessageReceived()
 
@@ -281,7 +288,8 @@ export async function connectWebSocket(): Promise<void> {
       }
     }
 
-    ws.onclose = () => {
+    socket.onclose = () => {
+      if (ws !== socket) return
       wsConnected = false
       ws = null
 
@@ -305,13 +313,15 @@ export async function connectWebSocket(): Promise<void> {
       }
     }
 
-    ws.onerror = () => {
+    socket.onerror = () => {
+      if (ws !== socket) return
       wsConnected = false
-      ws?.close()
-      ws = null
+      socket.close()
     }
   } catch {
     // WebSocket not supported or connection failed
+  } finally {
+    wsConnecting = false
   }
 }
 

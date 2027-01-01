@@ -219,6 +219,9 @@ export function useStellarSource() {
       es.close()
       const delay = Math.min(reconnectDelay.current, STELLAR_RECONNECT_MAX_MS)
       reconnectDelay.current = Math.min(delay * 2, STELLAR_RECONNECT_MAX_MS)
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current)
+      }
       reconnectTimerRef.current = setTimeout(() => reconnectRef.current(), delay)
     }
     on<StellarNotification>('notification', notif => {
@@ -345,22 +348,26 @@ export function useStellarSource() {
         resolve()
       }, STELLAR_TOKEN_POLL_INTERVAL_MS)
     })
+    let cancelled = false
     const initialize = async () => {
       await waitForToken()
-      if (!hasStellarAuthCredentials()) {
+      if (cancelled || !hasStellarAuthCredentials()) {
         return
       }
       try {
         await refreshState()
       } catch (err) {
+        if (cancelled) return
         console.error('stellar: init failed:', err)
         setOperationalError(err, 'Failed to initialize Stellar state')
       }
+      if (cancelled) return
       scheduleNextBatch()
       connectSSE()
     }
     void initialize()
     return () => {
+      cancelled = true
       if (reconnectTimerRef.current) {
         clearTimeout(reconnectTimerRef.current)
         reconnectTimerRef.current = null
