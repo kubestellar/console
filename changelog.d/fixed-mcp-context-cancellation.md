@@ -1,0 +1,1 @@
+- Propagated request context cancellation and a configurable default per-request timeout (`MCP_K8S_TIMEOUT_SECONDS`, defaulting to 15s) across MCP Kubernetes API handlers and the MCP stdio RPC client, including adding a missing timeout on single-cluster custom resource queries and honoring context cancellation in multi-cluster fan-out loops.

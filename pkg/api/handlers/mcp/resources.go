@@ -33,7 +33,7 @@ func (h *MCPHandlers) GetConfigMaps(c *fiber.Ctx) error {
 	}
 
 	return h.withDemoFallback(c, "configmaps", GetDemoConfigMaps(), func(client mcpClient) error {
-		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.ConfigMap, error) {
+		items, errTracker, err := listClusterResourcesWithTimeout(h.requestContext(c), client, cluster, h.defaultTimeout(), func(ctx context.Context, clusterName string) ([]k8s.ConfigMap, error) {
 			return client.GetConfigMaps(ctx, clusterName, namespace)
 		})
 		if err != nil {
@@ -58,7 +58,7 @@ func (h *MCPHandlers) GetSecrets(c *fiber.Ctx) error {
 	}
 
 	return h.withDemoFallback(c, "secrets", GetDemoSecrets(), func(client mcpClient) error {
-		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.Secret, error) {
+		items, errTracker, err := listClusterResourcesWithTimeout(h.requestContext(c), client, cluster, h.defaultTimeout(), func(ctx context.Context, clusterName string) ([]k8s.Secret, error) {
 			return client.GetSecrets(ctx, clusterName, namespace)
 		})
 		if err != nil {
@@ -78,7 +78,7 @@ func (h *MCPHandlers) GetServiceAccounts(c *fiber.Ctx) error {
 	}
 
 	return h.withDemoFallback(c, "serviceAccounts", GetDemoServiceAccounts(), func(client mcpClient) error {
-		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.ServiceAccount, error) {
+		items, errTracker, err := listClusterResourcesWithTimeout(h.requestContext(c), client, cluster, h.defaultTimeout(), func(ctx context.Context, clusterName string) ([]k8s.ServiceAccount, error) {
 			return client.GetServiceAccounts(ctx, clusterName, namespace)
 		})
 		if err != nil {
@@ -98,7 +98,7 @@ func (h *MCPHandlers) GetPVCs(c *fiber.Ctx) error {
 	}
 
 	return h.withDemoFallback(c, "pvcs", GetDemoPVCs(), func(client mcpClient) error {
-		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.PVC, error) {
+		items, errTracker, err := listClusterResourcesWithTimeout(h.requestContext(c), client, cluster, h.defaultTimeout(), func(ctx context.Context, clusterName string) ([]k8s.PVC, error) {
 			return client.GetPVCs(ctx, clusterName, namespace)
 		})
 		if err != nil {
@@ -116,7 +116,7 @@ func (h *MCPHandlers) GetPVs(c *fiber.Ctx) error {
 	}
 
 	return h.withDemoFallback(c, "pvs", GetDemoPVs(), func(client mcpClient) error {
-		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.PV, error) {
+		items, errTracker, err := listClusterResourcesWithTimeout(h.requestContext(c), client, cluster, h.defaultTimeout(), func(ctx context.Context, clusterName string) ([]k8s.PV, error) {
 			return client.GetPVs(ctx, clusterName)
 		})
 		if err != nil {
@@ -136,7 +136,7 @@ func (h *MCPHandlers) GetResourceQuotas(c *fiber.Ctx) error {
 	}
 
 	return h.withDemoFallback(c, "resourceQuotas", GetDemoResourceQuotas(), func(client mcpClient) error {
-		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.ResourceQuota, error) {
+		items, errTracker, err := listClusterResourcesWithTimeout(h.requestContext(c), client, cluster, h.defaultTimeout(), func(ctx context.Context, clusterName string) ([]k8s.ResourceQuota, error) {
 			return client.GetResourceQuotas(ctx, clusterName, namespace)
 		})
 		if err != nil {
@@ -156,7 +156,7 @@ func (h *MCPHandlers) GetLimitRanges(c *fiber.Ctx) error {
 	}
 
 	return h.withDemoFallback(c, "limitRanges", GetDemoLimitRanges(), func(client mcpClient) error {
-		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.LimitRange, error) {
+		items, errTracker, err := listClusterResourcesWithTimeout(h.requestContext(c), client, cluster, h.defaultTimeout(), func(ctx context.Context, clusterName string) ([]k8s.LimitRange, error) {
 			return client.GetLimitRanges(ctx, clusterName, namespace)
 		})
 		if err != nil {
@@ -204,7 +204,7 @@ func (h *MCPHandlers) CreateOrUpdateResourceQuota(c *fiber.Ctx) error {
 	}
 
 	if h.k8sClient != nil {
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		// Auto-create namespace if requested (used by GPU reservation flow)
@@ -259,7 +259,7 @@ func (h *MCPHandlers) DeleteResourceQuota(c *fiber.Ctx) error {
 	}
 
 	if h.k8sClient != nil {
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		err := h.k8sClient.DeleteResourceQuota(ctx, cluster, namespace, name)
@@ -310,7 +310,7 @@ func (h *MCPHandlers) GetPodLogs(c *fiber.Ctx) error {
 	}
 
 	if h.k8sClient != nil {
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		logs, err := h.k8sClient.GetPodLogs(ctx, cluster, namespace, pod, container, int64(tailLines))
@@ -460,7 +460,7 @@ func (h *MCPHandlers) CallOpsTool(c *fiber.Ctx) error {
 		return err
 	}
 
-	ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+	ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 	defer cancel()
 
 	result, err := h.bridge.CallOpsTool(ctx, req.Name, req.Arguments)
@@ -493,7 +493,7 @@ func (h *MCPHandlers) CallDeployTool(c *fiber.Ctx) error {
 		return err
 	}
 
-	ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+	ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 	defer cancel()
 
 	result, err := h.bridge.CallDeployTool(ctx, req.Name, req.Arguments)
@@ -514,7 +514,7 @@ func (h *MCPHandlers) GetFlatcarNodes(c *fiber.Ctx) error {
 	}
 
 	return h.withDemoFallback(c, "nodes", GetDemoFlatcarNodes(), func(client mcpClient) error {
-		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.FlatcarNodeInfo, error) {
+		items, errTracker, err := listClusterResourcesWithTimeout(h.requestContext(c), client, cluster, h.defaultTimeout(), func(ctx context.Context, clusterName string) ([]k8s.FlatcarNodeInfo, error) {
 			return client.GetFlatcarNodes(ctx, clusterName)
 		})
 		if err != nil {
@@ -534,7 +534,7 @@ func (h *MCPHandlers) GetIngresses(c *fiber.Ctx) error {
 	}
 
 	return h.withDemoFallback(c, "ingresses", GetDemoIngresses(), func(client mcpClient) error {
-		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.Ingress, error) {
+		items, errTracker, err := listClusterResourcesWithTimeout(h.requestContext(c), client, cluster, h.defaultTimeout(), func(ctx context.Context, clusterName string) ([]k8s.Ingress, error) {
 			return client.GetIngresses(ctx, clusterName, namespace)
 		})
 		if err != nil {
@@ -554,7 +554,7 @@ func (h *MCPHandlers) GetNetworkPolicies(c *fiber.Ctx) error {
 	}
 
 	return h.withDemoFallback(c, "networkpolicies", GetDemoNetworkPolicies(), func(client mcpClient) error {
-		items, errTracker, err := listClusterResources(c.Context(), client, cluster, func(ctx context.Context, clusterName string) ([]k8s.NetworkPolicy, error) {
+		items, errTracker, err := listClusterResourcesWithTimeout(h.requestContext(c), client, cluster, h.defaultTimeout(), func(ctx context.Context, clusterName string) ([]k8s.NetworkPolicy, error) {
 			return client.GetNetworkPolicies(ctx, clusterName, namespace)
 		})
 		if err != nil {
@@ -605,7 +605,9 @@ func (h *MCPHandlers) GetPodNetworkStats(c *fiber.Ctx) error {
 		return httputil.ErrNoClusterAccess(c)
 	}
 
-	clusters, _, err := h.k8sClient.HealthyClusters(c.Context())
+	hcCtx, hcCancel := h.withRequestTimeout(c, h.defaultTimeout())
+	clusters, _, err := h.k8sClient.HealthyClusters(hcCtx)
+	hcCancel()
 	if err != nil {
 		slog.Error("[MCP] internal error listing healthy clusters for network stats", "error", err)
 		return c.Status(500).JSON(fiber.Map{"error": "internal server error"})
@@ -616,14 +618,26 @@ func (h *MCPHandlers) GetPodNetworkStats(c *fiber.Ctx) error {
 	allStats := make([]PodNetworkStats, 0, len(clusters)*8)
 	var errTracker clusterErrorTracker
 
-	clusterCtx, clusterCancel := context.WithCancel(c.Context())
+	clusterCtx, clusterCancel := context.WithCancel(h.requestContext(c))
 	defer clusterCancel()
 
 	sem := make(chan struct{}, maxConcurrentClusterQueries)
+loop:
 	for _, cl := range clusters {
+		if clusterCtx.Err() != nil {
+			break
+		}
+		select {
+		case <-clusterCtx.Done():
+			break loop
+		case sem <- struct{}{}:
+		}
+		if clusterCtx.Err() != nil {
+			<-sem
+			break
+		}
 		wg.Add(1)
 		clusterName := cl.Name
-		sem <- struct{}{}
 		safego.GoWith("mcp-resources/"+clusterName, func() {
 			defer func() { <-sem }()
 			defer wg.Done()
@@ -639,6 +653,9 @@ func (h *MCPHandlers) GetPodNetworkStats(c *fiber.Ctx) error {
 
 			// Query pods matching each multi-tenancy label in all namespaces
 			for _, label := range multiTenancyLabels {
+				if ctx.Err() != nil {
+					return
+				}
 				pods, listErr := client.CoreV1().Pods("").List(ctx, metav1.ListOptions{
 					LabelSelector: fmt.Sprintf("app=%s", label),
 				})
@@ -655,6 +672,9 @@ func (h *MCPHandlers) GetPodNetworkStats(c *fiber.Ctx) error {
 				}
 
 				for _, pod := range pods.Items {
+					if ctx.Err() != nil {
+						return
+					}
 					component := classifyComponent(pod.Labels)
 					if component == "" {
 						continue
@@ -686,8 +706,12 @@ func (h *MCPHandlers) GetPodNetworkStats(c *fiber.Ctx) error {
 		})
 	}
 
-	waitWithDeadline(&wg, clusterCancel, maxResponseDeadline)
-	return c.JSON(errTracker.annotate(fiber.Map{"stats": allStats, "source": "k8s"}))
+	waitWithContextDeadline(clusterCtx, &wg, clusterCancel, MaxResponseDeadline)
+	mu.Lock()
+	statsSnapshot := make([]PodNetworkStats, len(allStats))
+	copy(statsSnapshot, allStats)
+	mu.Unlock()
+	return c.JSON(errTracker.annotate(fiber.Map{"stats": statsSnapshot, "source": "k8s"}))
 }
 
 // kubeletStatsSummary is a minimal representation of the kubelet /stats/summary response.

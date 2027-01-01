@@ -104,7 +104,10 @@ func (h *MCPHandlers) GetCustomResources(c *fiber.Ctx) error {
 
 	// Single-cluster path
 	if cluster != "" {
-		items, nextContinue, err := h.listCR(c.Context(), cluster, namespace, gvr, int64(limit), continueToken)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
+		defer cancel()
+
+		items, nextContinue, err := h.listCR(ctx, cluster, namespace, gvr, int64(limit), continueToken)
 		if err != nil {
 			slog.Warn("custom-resources: cluster error", "cluster", cluster, "error", err)
 			// #7973: distinguish RBAC 403 (caller has no permission) from
@@ -132,7 +135,10 @@ func (h *MCPHandlers) GetCustomResources(c *fiber.Ctx) error {
 	}
 
 	// Fan-out across all healthy clusters
-	clusters, _, err := h.k8sClient.HealthyClusters(c.Context())
+	perClusterTimeout := h.defaultTimeout()
+	hcCtx, hcCancel := h.withRequestTimeout(c, perClusterTimeout)
+	clusters, _, err := h.k8sClient.HealthyClusters(hcCtx)
+	hcCancel()
 	if err != nil {
 		slog.Warn("custom-resources: HealthyClusters failed", "error", err)
 		return c.Status(500).JSON(fiber.Map{"error": "internal server error"})
@@ -148,22 +154,34 @@ func (h *MCPHandlers) GetCustomResources(c *fiber.Ctx) error {
 	allItems := make([]CustomResourceItem, 0, minCustomResourceInt(targetResultCount, limit))
 	clusterErrors := make(map[string]string)
 
-	clusterCtx, clusterCancel := context.WithCancel(c.Context())
+	clusterCtx, clusterCancel := context.WithCancel(h.requestContext(c))
 	defer clusterCancel()
 
 	// Bound concurrency to avoid spawning unbounded goroutines for large fleets.
 	const crFetchConcurrency = 10
 	sem := make(chan struct{}, crFetchConcurrency)
 
+loop:
 	for _, cl := range clusters {
+		if clusterCtx.Err() != nil {
+			break
+		}
+		select {
+		case <-clusterCtx.Done():
+			break loop
+		case sem <- struct{}{}:
+		}
+		if clusterCtx.Err() != nil {
+			<-sem
+			break
+		}
 		clusterName := cl.Name
 		wg.Add(1)
 		safego.GoWith("custom-resources/"+clusterName, func() {
-			defer wg.Done()
-			sem <- struct{}{}
 			defer func() { <-sem }()
+			defer wg.Done()
 
-			ctx, cancel := context.WithTimeout(clusterCtx, mcpDefaultTimeout)
+			ctx, cancel := context.WithTimeout(clusterCtx, perClusterTimeout)
 			defer cancel()
 
 			items, _, err := h.listCR(ctx, clusterName, namespace, gvr, int64(targetResultCount), "")
@@ -201,16 +219,27 @@ func (h *MCPHandlers) GetCustomResources(c *fiber.Ctx) error {
 		})
 	}
 
-	WaitWithDeadline(&wg, clusterCancel, MaxResponseDeadline)
-	pageItems, nextContinue := paginateCustomResourceItems(allItems, continueOffset, limit)
+	waitWithContextDeadline(clusterCtx, &wg, clusterCancel, MaxResponseDeadline)
+	mu.Lock()
+	itemsSnapshot := make([]CustomResourceItem, len(allItems))
+	copy(itemsSnapshot, allItems)
+	var errorsSnapshot map[string]string
+	if len(clusterErrors) > 0 {
+		errorsSnapshot = make(map[string]string, len(clusterErrors))
+		for k, v := range clusterErrors {
+			errorsSnapshot[k] = v
+		}
+	}
+	mu.Unlock()
+	pageItems, nextContinue := paginateCustomResourceItems(itemsSnapshot, continueOffset, limit)
 	resp := CustomResourceResponse{
 		Items:        pageItems,
 		IsDemoData:   false,
 		Limit:        limit,
 		NextContinue: nextContinue,
 	}
-	if len(clusterErrors) > 0 {
-		resp.Errors = clusterErrors
+	if len(errorsSnapshot) > 0 {
+		resp.Errors = errorsSnapshot
 	}
 	return c.JSON(resp)
 }
