@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { getDynamicCard } from '../../lib/dynamic-cards/dynamicCardRegistry'
 import { DynamicCardErrorBoundary } from './DynamicCardErrorBoundary'
@@ -10,6 +11,53 @@ import { Tier2CardRuntime } from './DynamicCardTier2Runtime'
 export { Tier1CardRuntime, type Tier1Props } from './DynamicCardTier1Runtime'
 export { Tier2CardRuntime, type Tier2Props } from './DynamicCardTier2Runtime'
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+interface DynamicCardContentProps {
+  dynamicCardId: string
+  safeConfig: Record<string, unknown>
+}
+
+function DynamicCardContent({ dynamicCardId, safeConfig }: DynamicCardContentProps) {
+  const { t } = useTranslation('cards')
+  const definition = getDynamicCard(dynamicCardId)
+
+  if (!definition || !isPlainRecord(definition)) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center p-4 text-center">
+        <AlertTriangle className="w-8 h-8 text-yellow-400 mb-2" aria-hidden="true" />
+        <p className="text-sm text-muted-foreground">
+          {t('dynamicCard.notFound', { id: dynamicCardId })}
+        </p>
+        <p className="text-xs text-muted-foreground/70 mt-1">
+          {t('dynamicCard.notFoundHint')}
+        </p>
+      </div>
+    )
+  }
+
+  if (definition.tier === 'tier1' && isPlainRecord(definition.cardDefinition)) {
+    return <Tier1CardRuntime definition={definition} cardDefinition={definition.cardDefinition} />
+  }
+
+  if (definition.tier === 'tier2' && typeof definition.sourceCode === 'string' && definition.sourceCode.length > 0) {
+    return <Tier2CardRuntime definition={definition} config={safeConfig} />
+  }
+
+  return (
+    <div className="h-full flex flex-col items-center justify-center p-4 text-center">
+      <AlertTriangle className="w-8 h-8 text-yellow-400 mb-2" aria-hidden="true" />
+      <p className="text-sm text-muted-foreground">
+        {t('dynamicCard.invalidDefinition', {
+          missing: definition.tier === 'tier1' ? t('dynamicCard.cardDefinition') : t('dynamicCard.sourceCode'),
+        })}
+      </p>
+    </div>
+  )
+}
+
 /**
  * DynamicCard: Meta-component that renders dynamic card definitions.
  *
@@ -21,10 +69,20 @@ export { Tier2CardRuntime, type Tier2Props } from './DynamicCardTier2Runtime'
  */
 export function DynamicCard({ config }: CardComponentProps) {
   const { t } = useTranslation('cards')
-  // Guard against undefined/null config to prevent crashes (#4910)
-  const safeConfig = config ?? {}
+  const [resetKey, setResetKey] = useState(0)
+
+  // Guard against undefined/null/non-object config to prevent crashes (#4910)
+  const safeConfig = isPlainRecord(config) ? config : {}
   const dynamicCardId = (typeof safeConfig.dynamicCardId === 'string' ? safeConfig.dynamicCardId : '') || ''
-  const definition = getDynamicCard(dynamicCardId)
+
+  const handleResetCard = useCallback(() => {
+    setResetKey((prev) => prev + 1)
+  }, [])
+
+  const formatRetryLabel = useCallback(
+    (retriesLeft: number) => t('dynamicCard.renderRetryLeft', { count: retriesLeft }),
+    [t],
+  )
 
   // Report demo state: dynamic cards depend on the agent for live API data.
   //
@@ -59,7 +117,7 @@ export function DynamicCard({ config }: CardComponentProps) {
   if (!dynamicCardId) {
     return (
       <div className="h-full flex flex-col items-center justify-center p-4 text-center">
-        <AlertTriangle className="w-8 h-8 text-yellow-400 mb-2" />
+        <AlertTriangle className="w-8 h-8 text-yellow-400 mb-2" aria-hidden="true" />
         <p className="text-sm text-muted-foreground">
           {t('dynamicCard.missingConfig')}
         </p>
@@ -70,34 +128,21 @@ export function DynamicCard({ config }: CardComponentProps) {
     )
   }
 
-  if (!definition) {
-    return (
-      <div className="h-full flex flex-col items-center justify-center p-4 text-center">
-        <AlertTriangle className="w-8 h-8 text-yellow-400 mb-2" />
-        <p className="text-sm text-muted-foreground">
-          {t('dynamicCard.notFound', { id: dynamicCardId })}
-        </p>
-        <p className="text-xs text-muted-foreground/70 mt-1">
-          {t('dynamicCard.notFoundHint')}
-        </p>
-      </div>
-    )
-  }
-
   return (
-    <DynamicCardErrorBoundary cardId={dynamicCardId}>
-      {definition.tier === 'tier1' && definition.cardDefinition ? (
-        <Tier1CardRuntime definition={definition} cardDefinition={definition.cardDefinition} />
-      ) : definition.tier === 'tier2' && definition.sourceCode ? (
-        <Tier2CardRuntime definition={definition} config={safeConfig} />
-      ) : (
-        <div className="h-full flex flex-col items-center justify-center p-4 text-center">
-          <AlertTriangle className="w-8 h-8 text-yellow-400 mb-2" />
-          <p className="text-sm text-muted-foreground">
-            {t('dynamicCard.invalidDefinition', { missing: definition.tier === 'tier1' ? t('dynamicCard.cardDefinition') : t('dynamicCard.sourceCode') })}
-          </p>
-        </div>
-      )}
+    <DynamicCardErrorBoundary
+      cardId={dynamicCardId}
+      fallbackTitle={t('dynamicCard.renderErrorTitle')}
+      fallbackMessage={t('dynamicCard.renderErrorMessage')}
+      fallbackRetryLabel={formatRetryLabel}
+      fallbackReloadMessage={t('dynamicCard.renderReloadMessage')}
+      fallbackResetLabel={t('dynamicCard.resetCard')}
+      onReset={handleResetCard}
+    >
+      <DynamicCardContent
+        key={resetKey}
+        dynamicCardId={dynamicCardId}
+        safeConfig={safeConfig}
+      />
     </DynamicCardErrorBoundary>
   )
 }
