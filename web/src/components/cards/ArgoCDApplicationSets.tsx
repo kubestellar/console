@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { useDrillDownActions } from '../../hooks/useDrillDown'
 import { ArgoCDApplicationSetsGroups } from './ArgoCDApplicationSets.GroupsPanel'
 import { deriveAppSetRolloutGroups } from './ArgoCDApplicationSets.GroupsPanel.helpers'
-import { ArgoCDApplicationSetRow } from './ArgoCDApplicationSets.Row'
+import { ArgoCDApplicationSetRow } from './ArgoCDApplicationSets.RowPanel'
 import { useAppSetGroupMission } from './useAppSetGroupMission'
 import {
   SORT_OPTIONS_KEYS,

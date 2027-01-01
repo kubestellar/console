@@ -2,6 +2,7 @@ import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Server, Clock, Layers, TrendingUp } from 'lucide-react'
 import { CardClusterFilter } from '../../lib/cards/CardComponents'
+import type { ClusterWithHealth } from '../../lib/cards/cardHooks'
 import type { ChartMode, TimeRange } from './ClusterMetrics.data'
 
 interface TimeRangeOption {
@@ -12,7 +13,7 @@ interface TimeRangeOption {
 interface ClusterMetricsControlsBarProps {
   localClusterFilter: string[]
   filteredClusterCount: number
-  availableClusters: string[]
+  availableClusters: ClusterWithHealth[]
   onToggleCluster: (cluster: string) => void
   onClearCluster: () => void
   showClusterFilter: boolean
