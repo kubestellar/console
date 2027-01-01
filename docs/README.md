@@ -68,6 +68,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [components/GPUUtilization.md](components/GPUUtilization.md) | Component reference for the GPU Utilization (GPU Reservations suite) dashboard card. |
 | [components/GPUWorkloads.md](components/GPUWorkloads.md) | Component reference for the GPU Workloads (GPU Reservations suite) dashboard card. |
 | [components/GatewayStatus.md](components/GatewayStatus.md) | Component reference for the Gateway Status (Services suite, demo-first bespoke card) dashboard card. |
+| [components/GitOpsDrift.md](components/GitOpsDrift.md) | Component reference for the GitOps Drift (Deploy suite, modal-carrying drift detection card) dashboard card. |
 | [components/HPAStatus.md](components/HPAStatus.md) | Component reference for the HPA Status dashboard card (Deployments suite, config-driven via UnifiedCard). |
 | [components/HardwareHealth.md](components/HardwareHealth.md) | Component reference for the Hardware Health dashboard card. |
 | [components/HardwareLeaderboard.md](components/HardwareLeaderboard.md) | Component reference for the Hardware Leaderboard (llm-d Benchmarks) dashboard card. |
