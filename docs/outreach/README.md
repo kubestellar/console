@@ -43,7 +43,17 @@ Filing checklist for the next series:
    line, manifest index, dashboard placements, tests), and a three-file
    deliverable shape (page + README row + changelog fragment in the same
    PR).
-3. After filing, count the open labeled issues: if fewer than 3 remain
+3. Pass `--no-consolidate --override-reason "<why this is a standalone
+   per-card issue>"` on every create: the fold machinery consolidates
+   issues that cite a shared file, and every correctly-written series
+   issue cites one (the template, `INVENTORY.md`, the coverage gate, or
+   the docs-index gate). Without the flag the second filing onwards folds
+   onto the first (seven occurrences recorded on the advisory report
+   #25468: TEMPLATE.md, shared component paths, `check-docs-index-drift.sh`,
+   `INVENTORY.md`, `check-component-doc-coverage.sh`); with it the issue
+   opens standalone and the reason is recorded in the relay's request
+   log.
+4. After filing, count the open labeled issues: if fewer than 3 remain
    open (conversion is the funnel working, not the floor failing), file
    the next series before closing the tracker.
 
