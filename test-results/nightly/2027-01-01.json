@@ -1,0 +1,173 @@
+{
+  "timestamp": "2027-01-01T07:35:16Z",
+  "fastMode": false,
+  "summary": {
+    "total": 32,
+    "passed": 31,
+    "failed": 1,
+    "skipped": 0
+  },
+  "results": [
+    {
+      "suite": "consistency-test",
+      "status": "pass",
+      "duration": 3
+    },
+    {
+      "suite": "helm-lint-test",
+      "status": "pass",
+      "duration": 0
+    },
+    {
+      "suite": "license-compliance-test",
+      "status": "pass",
+      "duration": 4
+    },
+    {
+      "suite": "mission-security-test",
+      "status": "pass",
+      "duration": 12
+    },
+    {
+      "suite": "card-registry-integrity-test",
+      "status": "pass",
+      "duration": 0
+    },
+    {
+      "suite": "unit-test",
+      "status": "fail",
+      "duration": 3226,
+      "failure_reason": " ✓ src/config/cards/__tests__/card-configs-observability.test.ts > Observability card configs > Basic structure validation > podLogs has emptyState configuration 0ms\n ✓ src/config/cards/__tests__/card-configs-observability.test.ts > Observability card configs > Basic structure validation > recentEvents has emptyState configuration 0ms\n ✓ src/config/cards/__tests__/card-configs-observability.test.ts > Observability card configs > Basic structure validation > recentFailures has emptyState co"
+    },
+    {
+      "suite": "auth-lifecycle-test",
+      "status": "pass",
+      "duration": 144
+    },
+    {
+      "suite": "settings-migration-test",
+      "status": "pass",
+      "duration": 11
+    },
+    {
+      "suite": "update-lifecycle-test",
+      "status": "pass",
+      "duration": 82
+    },
+    {
+      "suite": "websocket-resilience-test",
+      "status": "pass",
+      "duration": 0
+    },
+    {
+      "suite": "gosec-test",
+      "status": "pass",
+      "duration": 1
+    },
+    {
+      "suite": "dependency-audit-test",
+      "status": "pass",
+      "duration": 14
+    },
+    {
+      "suite": "secret-scan-test",
+      "status": "pass",
+      "duration": 0
+    },
+    {
+      "suite": "ts-sast-test",
+      "status": "pass",
+      "duration": 14
+    },
+    {
+      "suite": "container-scan-test",
+      "status": "pass",
+      "duration": 21
+    },
+    {
+      "suite": "security-headers-test",
+      "status": "pass",
+      "duration": 2
+    },
+    {
+      "suite": "api-contract-test",
+      "status": "pass",
+      "duration": 0
+    },
+    {
+      "suite": "api-fuzz-test",
+      "status": "pass",
+      "duration": 178
+    },
+    {
+      "suite": "error-boundary-test",
+      "status": "pass",
+      "duration": 0
+    },
+    {
+      "suite": "console-error-scan",
+      "status": "pass",
+      "duration": 113
+    },
+    {
+      "suite": "cache-test",
+      "status": "pass",
+      "duration": 182
+    },
+    {
+      "suite": "nav-test",
+      "status": "pass",
+      "duration": 764
+    },
+    {
+      "suite": "perf-test",
+      "status": "pass",
+      "duration": 256
+    },
+    {
+      "suite": "ui-compliance-test",
+      "status": "pass",
+      "duration": 124
+    },
+    {
+      "suite": "deploy-test",
+      "status": "pass",
+      "duration": 81
+    },
+    {
+      "suite": "benchmark-test",
+      "status": "pass",
+      "duration": 2
+    },
+    {
+      "suite": "ai-ml-test",
+      "status": "pass",
+      "duration": 2
+    },
+    {
+      "suite": "a11y-test",
+      "status": "pass",
+      "duration": 82
+    },
+    {
+      "suite": "error-resilience-test",
+      "status": "pass",
+      "duration": 32
+    },
+    {
+      "suite": "i18n-test",
+      "status": "pass",
+      "duration": 40
+    },
+    {
+      "suite": "interaction-test",
+      "status": "pass",
+      "duration": 43
+    },
+    {
+      "suite": "security-e2e-test",
+      "status": "pass",
+      "duration": 23
+    }
+  ]
+}
