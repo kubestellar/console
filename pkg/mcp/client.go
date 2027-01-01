@@ -263,21 +263,7 @@ func (c *Client) Stop() error {
 
 		// #7398 — Actively fail all in-flight RPC calls so callers unblock
 		// immediately instead of waiting for context timeout.
-		c.mu.Lock()
-		for key, ch := range c.pending {
-			select {
-			case ch <- &Response{
-				JSONRPC: "2.0",
-				Error: &Error{
-					Code:    -32000,
-					Message: "client stopped",
-				},
-			}:
-			default:
-			}
-			delete(c.pending, key)
-		}
-		c.mu.Unlock()
+		c.failPending("client stopped")
 
 		// Close stdin pipe to send EOF to the server process
 		c.closeStdin()
@@ -541,7 +527,34 @@ func (c *Client) sendWithContext(ctx context.Context, req Request) error {
 	}
 }
 
+// failPending actively fails all in-flight RPC calls waiting in c.pending so
+// callers unblock immediately instead of waiting for context timeout.
+func (c *Client) failPending(message string) {
+	c.mu.Lock()
+	for key, ch := range c.pending {
+		select {
+		case ch <- &Response{
+			JSONRPC: "2.0",
+			Error: &Error{
+				Code:    -32000,
+				Message: message,
+			},
+		}:
+		default:
+		}
+		delete(c.pending, key)
+	}
+	c.mu.Unlock()
+}
+
 func (c *Client) readResponses() {
+	// Mark client unavailable and fail any in-flight callers whenever the
+	// reader exits (child crash, EOF, or bufio.ErrTooLong).
+	defer func() {
+		c.ready.Store(false)
+		c.failPending("mcp response stream closed")
+	}()
+
 	// #7959 — Use bufio.Scanner with a bounded buffer so a child that writes
 	// an unterminated line cannot force unbounded growth. The initial buffer
 	// is small; Scanner will grow it up to mcpMaxResponseBytes on demand and
