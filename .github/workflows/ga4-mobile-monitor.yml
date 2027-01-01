@@ -8,6 +8,17 @@ name: GA4 Mobile Traffic Monitor
 # detected for 19 days because the crash prevented analytics from loading.
 # This monitor catches that pattern early.
 #
+# Fixed 2027-01-01 (issue #26882): from 2026-04-15 the sample-size floor
+# (MIN_DAILY_SESSIONS: 200) sat above the site's traffic (79-107
+# sessions/day), so every day in every window was skipped and every run
+# printed "Mobile traffic healthy - no action needed" about a window it
+# never measured; the alert could not fire and a repeat of the March 2026
+# collapse would have been invisible. The floor is now 50 with a
+# noise-robust absolute mobile-session criterion covering the 50-199 band
+# (the percentage arm keeps its own 200-session sample-size floor), every
+# exit path emits a GA4_MOBILE_SUMMARY record, and a fully skipped window
+# files a [GA4-Mobile-Skipped] tracker instead of a healthy message.
+#
 # Secrets required:
 #   GA4_SERVICE_ACCOUNT_KEY  — Google service account JSON with GA4 Data API access
 #   GA4_PROPERTY_ID          — GA4 property ID
@@ -27,19 +38,48 @@ on:
         required: false
         default: '5'
         type: string
+      min_daily_sessions:
+        description: 'Minimum total sessions/day for a day to be measured (default: 50)'
+        required: false
+        default: ''
+        type: string
 
 env:
   ISSUE_TAG: "[GA4-Mobile]"
-  # Minimum mobile traffic percentage expected (below this = potential crash)
+  SKIPPED_TAG: "[GA4-Mobile-Skipped]"
+  # Minimum mobile traffic percentage expected (below this = potential crash).
+  # Only evaluated on days at or above PCT_SAMPLE_FLOOR sessions: at fewer,
+  # the 5% threshold is dominated by sample-size noise — 1-2 users moves the
+  # percentage by 1-2 points, so the monitor flaps open/close daily (issue
+  # #8136's five-issue flap is the recorded case).
   MIN_MOBILE_PCT: 5
   # Number of consecutive low-mobile days before alerting
   CONSECUTIVE_DAYS_THRESHOLD: 3
-  # Minimum total sessions/day to consider (skip very low-traffic days).
-  # At <200 sessions/day, the 5% mobile threshold is dominated by sample-size
-  # noise — 1-2 users moves the percentage by 1-2 points, so the monitor flaps
-  # open/close daily. See issue #8136 for the data that motivated raising this
-  # floor from 10 to 200.
-  MIN_DAILY_SESSIONS: 200
+  # Sessions/day at or above which the percentage arm may run. Kept from the
+  # 2026-04-15 raise (PR #8138 over #8136): April traffic was 49-106
+  # sessions/day and one mobile user was 1-2% of the daily total, so a
+  # percentage threshold below 200 flapped. Traffic has stayed in that band
+  # since (79-107 in the 2027-01-01 window), which is why the band 50-199 is
+  # served by the absolute-session arm below instead of no arm at all
+  # (issue #26882: the 200 floor made every day skipped and the monitor
+  # inert for 8+ months).
+  PCT_SAMPLE_FLOOR: 200
+  # Sessions/day at or above which ANY arm may run. Below 50 total
+  # sessions/day a mobile-share reading carries no information (a single
+  # visitor is 2% of the total), so days stay skipped — but unlike the
+  # #8136 state, a fully skipped window now files the SKIPPED_TAG tracker
+  # instead of reading healthy (issue #26882).
+  MIN_DAILY_SESSIONS: 50
+  # Absolute mobile sessions/day below which a 50-199 session day counts as
+  # low, for the band the percentage arm cannot serve. At 50-199 total
+  # sessions the flapping record (#8136) shows mobile-share percentages
+  # moving 1-2 points on 1-2 users, but an ABSOLUTE count below 2 is not
+  # sample noise in the same way: it means at most one mobile session was
+  # recorded, which is the near-zero-mobile shape the March 2026 render
+  # loop produced (~20% -> <3% share, i.e. ~5/day -> ~0/day at current
+  # volume). The count criterion keeps the crash class visible below the
+  # percentage arm's sample floor.
+  MIN_MOBILE_SESSIONS: 2
   LOOKBACK_DAYS: 7
 
 permissions: read-all  # default read; writes scoped to job below
@@ -76,6 +116,7 @@ jobs:
           GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
           INPUT_LOOKBACK_DAYS: ${{ inputs.lookback_days }}
           INPUT_MIN_MOBILE_PCT: ${{ inputs.min_mobile_pct }}
+          INPUT_MIN_DAILY_SESSIONS: ${{ inputs.min_daily_sessions }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
@@ -85,8 +126,11 @@ jobs:
             const lookbackDays = parseInt(process.env.INPUT_LOOKBACK_DAYS || process.env.LOOKBACK_DAYS);
             const minMobilePct = parseFloat(process.env.INPUT_MIN_MOBILE_PCT || process.env.MIN_MOBILE_PCT);
             const consecutiveThreshold = parseInt(process.env.CONSECUTIVE_DAYS_THRESHOLD);
-            const minDailySessions = parseInt(process.env.MIN_DAILY_SESSIONS);
+            const minDailySessions = parseInt(process.env.INPUT_MIN_DAILY_SESSIONS || process.env.MIN_DAILY_SESSIONS);
+            const pctSampleFloor = parseInt(process.env.PCT_SAMPLE_FLOOR);
+            const minMobileSessions = parseInt(process.env.MIN_MOBILE_SESSIONS);
             const tag = process.env.ISSUE_TAG;
+            const skippedTag = process.env.SKIPPED_TAG;
             const propertyId = process.env.GA4_PROPERTY_ID;
 
             if (!process.env.GA4_SERVICE_ACCOUNT_KEY || !propertyId) {
@@ -135,7 +179,22 @@ jobs:
               day.total += sessions;
             }
 
-            // ── Analyze mobile percentage trend ──
+            // ── Analyze mobile trend (two arms, issue #26882) ──
+            // Every day at or above MIN_DAILY_SESSIONS is measured; days below
+            // it stay skipped (a single visitor is 2%+ of the total at that
+            // volume, so no mobile-share reading carries information). A
+            // measured day is judged by whichever arm its volume supports:
+            //   - total >= PCT_SAMPLE_FLOOR: the percentage arm (mobilePct <
+            //     minMobilePct), the original criterion, unchanged;
+            //   - MIN_DAILY_SESSIONS <= total < PCT_SAMPLE_FLOOR: the absolute
+            //     arm (day.mobile < minMobileSessions), the count criterion
+            //     that keeps the near-zero-mobile crash class visible in the
+            //     traffic band the percentage arm's sample-size floor excludes
+            //     (79-107 sessions/day since 2026-04; before #26882 the whole
+            //     band was skipped and every run read healthy).
+            // Skipped days still reset the consecutive-low streak so they do
+            // not silently chain together low-volume days that are actually
+            // noise (see #8136).
             const sortedDates = [...dailyData.keys()].sort();
             let consecutiveLowDays = 0;
             let maxConsecutiveLow = 0;
@@ -144,17 +203,22 @@ jobs:
             for (const date of sortedDates) {
               const day = dailyData.get(date);
               if (day.total < minDailySessions) {
-                // Skip low-traffic days: sample size too small to trust the
-                // mobile %. Reset the consecutive-low streak so skipped days
-                // do not silently chain together low-volume days that are
-                // actually noise (see #8136).
                 dailyReport.push({ date, mobilePct: null, sessions: day.total, skipped: true });
                 consecutiveLowDays = 0;
                 continue;
               }
 
-              const mobilePct = (day.mobile / day.total) * 100;
-              const isLow = mobilePct < minMobilePct;
+              let mobilePct = null;
+              let isLow;
+              let arm;
+              if (day.total >= pctSampleFloor) {
+                arm = 'pct';
+                mobilePct = (day.mobile / day.total) * 100;
+                isLow = mobilePct < minMobilePct;
+              } else {
+                arm = 'count';
+                isLow = day.mobile < minMobileSessions;
+              }
 
               if (isLow) {
                 consecutiveLowDays++;
@@ -165,7 +229,8 @@ jobs:
 
               dailyReport.push({
                 date,
-                mobilePct: mobilePct.toFixed(1),
+                arm,
+                mobilePct: mobilePct === null ? null : mobilePct.toFixed(1),
                 mobile: day.mobile,
                 desktop: day.desktop,
                 sessions: day.total,
@@ -173,18 +238,26 @@ jobs:
               });
             }
 
+            const measuredDays = dailyReport.filter(d => !d.skipped);
+            const skippedDays = dailyReport.filter(d => d.skipped);
+            const allSkipped = dailyReport.length > 0 && measuredDays.length === 0;
+
             // ── Log summary ──
             console.log('\n📱 Mobile Traffic Report');
             console.log('─'.repeat(60));
             for (const d of dailyReport) {
               if (d.skipped) {
                 console.log(`  ${d.date}: skipped — ${d.sessions} sessions below ${minDailySessions} sample-size floor (mobile % unreliable)`);
+              } else if (d.arm === 'count') {
+                const flag = d.isLow ? ' ⚠️' : ' ✓';
+                console.log(`  ${d.date}: ${d.mobile} mobile sessions of ${d.sessions} total (count arm, floor ${minMobileSessions})${flag}`);
               } else {
                 const flag = d.isLow ? ' ⚠️' : ' ✓';
                 console.log(`  ${d.date}: ${d.mobilePct}% mobile (${d.mobile}/${d.sessions})${flag}`);
               }
             }
             console.log('─'.repeat(60));
+            console.log(`Days measured: ${measuredDays.length}, skipped: ${skippedDays.length} (of ${dailyReport.length})`);
             console.log(`Max consecutive low-mobile days: ${maxConsecutiveLow} (threshold: ${consecutiveThreshold})`);
 
             // ── Create or close issue ──
@@ -195,25 +268,33 @@ jobs:
               labels: 'ga4-monitor,mobile-traffic',
               per_page: 10,
             });
-            const existing = existingIssues.find(i => i.title.includes(tag));
+            // The alert tracker must not match the skipped tracker's title:
+            // SKIPPED_TAG contains ISSUE_TAG as a substring, so the alert
+            // lookup excludes it explicitly (issue #26882).
+            const existing = existingIssues.find(i => i.title.includes(tag) && !i.title.includes(skippedTag));
+            const existingSkipped = existingIssues.find(i => i.title.includes(skippedTag));
 
             if (maxConsecutiveLow >= consecutiveThreshold) {
               // Alert: mobile traffic is suspiciously low
               const tableRows = dailyReport
                 .filter(d => !d.skipped)
-                .map(d => `| ${d.date} | ${d.mobilePct}% | ${d.mobile} | ${d.desktop} | ${d.sessions} | ${d.isLow ? '⚠️' : '✓'} |`)
+                .map(d => `| ${d.date} | ${d.arm === 'count' ? `${d.mobile} of ${d.sessions} (count arm)` : `${d.mobilePct}%`} | ${d.mobile} | ${d.desktop} | ${d.sessions} | ${d.isLow ? '⚠️' : '✓'} |`)
                 .join('\n');
 
               const body = [
-                `## ⚠️ Mobile traffic below ${minMobilePct}% for ${maxConsecutiveLow} consecutive days`,
+                `## ⚠️ Mobile traffic critically low for ${maxConsecutiveLow} consecutive days`,
                 '',
                 `This may indicate a mobile-specific crash (e.g., React render loop) that prevents`,
-                `analytics from loading on mobile devices.`,
+                `analytics from loading on mobile devices. Days at or above ${pctSampleFloor} sessions are`,
+                `judged by mobile share (below ${minMobilePct}% is low); days between ${minDailySessions} and`,
+                `${pctSampleFloor - 1} sessions are judged by absolute mobile-session count (below`,
+                `${minMobileSessions} is low), the arm issue #26882 added for the traffic band the`,
+                `percentage arm's sample-size floor excludes.`,
                 '',
                 `### Daily Breakdown`,
                 '',
-                `| Date | Mobile % | Mobile | Desktop | Total | Status |`,
-                `|------|----------|--------|---------|-------|--------|`,
+                `| Date | Reading | Mobile | Desktop | Total | Status |`,
+                `|------|---------|--------|---------|-------|--------|`,
                 tableRows,
                 '',
                 `### Investigate`,
@@ -275,9 +356,118 @@ jobs:
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: existing.number,
-                body: `✅ Mobile traffic recovered above ${minMobilePct}% threshold on ${fmt(endDate)}. Auto-closing.`,
+                body: `✅ Mobile traffic recovered on ${fmt(endDate)}: no low-mobile day in the window (percentage arm threshold ${minMobilePct}%, count arm floor ${minMobileSessions} mobile sessions). Auto-closing.`,
               });
               console.log(`\n✅ Mobile traffic recovered — closed issue #${existing.number}`);
-            } else {
-              console.log(`\n✅ Mobile traffic healthy — no action needed`);
+            } else if (!allSkipped) {
+              console.log(`\n✅ Mobile traffic healthy — ${measuredDays.length} of ${dailyReport.length} days measured, no low-mobile streak`);
             }
+
+            // ── The all-skipped window tracker (issue #26882) ──
+            // A window in which every day fell below MIN_DAILY_SESSIONS was
+            // previously reported as "Mobile traffic healthy" — a green
+            // verdict about a window the monitor never measured, with no
+            // detector anywhere (the catch-all watches red runs; this was a
+            // green one). Now it files/updates a SKIPPED_TAG tracker with the
+            // structured record, and closes that tracker once any day is
+            // measured again. The tracker is the signal that the monitor is
+            // blind at current traffic, not that mobile traffic is healthy.
+            if (allSkipped) {
+              const skippedBody = [
+                `## Every day in the ${dailyReport.length}-day window was skipped`,
+                '',
+                `Total sessions stayed below the ${minDailySessions}/day measurement floor on every`,
+                `day, so no mobile-share or mobile-count reading exists for this window. This is a`,
+                `known-traffic condition, not a mobile-health verdict: the monitor's healthy/critical`,
+                `arm never ran (issue #26882). Daily totals:`,
+                '',
+                `| Date | Sessions |`,
+                `|------|----------|`,
+                ...skippedDays.map(d => `| ${d.date} | ${d.sessions} |`),
+                '',
+                `### What this is not`,
+                '',
+                `This is not the mobile-crash alert. A mobile crash at this volume is caught by the`,
+                `count arm on any day at or above ${minDailySessions} sessions (fewer than`,
+                `${minMobileSessions} mobile sessions is low), and by the percentage arm above`,
+                `${pctSampleFloor} sessions (below ${minMobilePct}% is low). Below ${minDailySessions}`,
+                `total sessions/day no reading carries information, which is exactly what this`,
+                `tracker records.`,
+                '',
+                `> Auto-generated by GA4 Mobile Traffic Monitor (issue #26882). Auto-closes when a window measures at least one day.`,
+              ].join('\n');
+
+              if (existingSkipped) {
+                await github.rest.issues.update({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: existingSkipped.number,
+                  body: skippedBody,
+                });
+                console.log(`\n⚠️ Updated existing all-skipped tracker #${existingSkipped.number}`);
+              } else {
+                // Ensure labels exist (the same ensure step the alert path
+                // carries: this tracker can be the first to use them on a
+                // repo where the alert has never fired, and
+                // issues.create with a missing label fails whole).
+                for (const label of ['ga4-monitor', 'mobile-traffic']) {
+                  try {
+                    await github.rest.issues.getLabel({ owner: context.repo.owner, repo: context.repo.repo, name: label });
+                  } catch {
+                    await github.rest.issues.createLabel({
+                      owner: context.repo.owner, repo: context.repo.repo, name: label,
+                      color: label === 'ga4-monitor' ? '0969da' : 'a333c8',
+                    });
+                  }
+                }
+
+                const { data: issue } = await github.rest.issues.create({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  title: `${skippedTag} Mobile monitor window fully skipped — no measurement (issue #26882)`,
+                  body: skippedBody,
+                  labels: ['ga4-monitor', 'mobile-traffic'],
+                });
+                console.log(`\n⚠️ Created all-skipped tracker #${issue.number}`);
+              }
+            } else if (existingSkipped) {
+              // At least one day measured again — close the skipped tracker
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existingSkipped.number,
+                state: 'closed',
+                state_reason: 'completed',
+              });
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existingSkipped.number,
+                body: `✅ A window measured ${measuredDays.length} of ${dailyReport.length} days — the monitor can see mobile traffic again. Auto-closing (issue #26882).`,
+              });
+              console.log(`\n✅ Measurement restored — closed all-skipped tracker #${existingSkipped.number}`);
+            }
+
+            // ── Structured outcome record (issue #26882, PATROL_SUMMARY shape) ──
+            // Single grep-able line on every exit path after a successful GA4
+            // query, so a silently inert window leaves a record behind instead
+            // of a green check and a "healthy" line about a window that was
+            // never measured. status: alert (streak crossed threshold) |
+            // healthy (measured, no streak) | all_skipped (zero days measured);
+            // action: issue | comment | none (what this run did about it).
+            const summaryRecord = {
+              status: maxConsecutiveLow >= consecutiveThreshold ? 'alert' : (allSkipped ? 'all_skipped' : 'healthy'),
+              window_days: dailyReport.length,
+              measured_days: measuredDays.length,
+              skipped_days: skippedDays.length,
+              max_consecutive_low: maxConsecutiveLow,
+              consecutive_threshold: consecutiveThreshold,
+              min_daily_sessions: minDailySessions,
+              pct_sample_floor: pctSampleFloor,
+              min_mobile_sessions: minMobileSessions,
+              min_mobile_pct: minMobilePct,
+              action: (maxConsecutiveLow >= consecutiveThreshold || allSkipped)
+                ? 'issue'
+                : (existing || existingSkipped ? 'comment' : 'none'),
+            };
+            console.log(`\nGA4_MOBILE_SUMMARY: ${JSON.stringify(summaryRecord)}`);

@@ -405,5 +405,20 @@ words: an incoherent binding (a stuck window with a did-nothing
 action, a filing on a clean window, a count without its status word)
 exits 1 before emission, so a green record's pairs are trustworthy.
 
+**Known alert-coverage gap, closed (2027-01-01, issue
+[#26882](https://github.com/kubestellar/console/issues/26882)):** the GA4
+mobile monitor ran green and inert for 8+ months — its 200-session
+sample-size floor sat above the site's traffic (79-107 sessions/day), every
+day in every window was skipped, and every run reported `Mobile traffic
+healthy` about a window it never measured, so the March-2026-collapse crash
+class it exists to catch was invisible below the floor. The monitor now
+carries the two-arm contract (count arm in the 50-199 sessions/day band), a
+`GA4_MOBILE_SUMMARY` record on every exit path, and a `[GA4-Mobile-Skipped]`
+tracker for the fully-skipped window, recorded in
+[`runbooks/ga4-regression-no-alert.md`](runbooks/ga4-regression-no-alert.md)
+and pinned by its drift suite; the red-run half was already covered by the
+catch-all. No SLO row rides on the mobile monitor (traffic volume is not an
+SLO); the record and tracker are the measurement.
+
 This guidance is informational only — it does not add an exporter, dashboard,
 or external data flow to this repository.
