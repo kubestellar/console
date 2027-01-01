@@ -1,1 +1,0 @@
-Added demo-data support to cards that lacked it: kubectl terminal output, kubectl AI panel, GitHub activity parts, Trestle scan profiles, KubeKart, and the enterprise-compliance suite (19 cards). Demo mode now renders realistic offline data with the demo badge across these surfaces.

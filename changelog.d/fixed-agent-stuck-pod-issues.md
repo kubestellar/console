@@ -1,1 +1,0 @@
-- Fixed Pod Issues leaving out stuck pods for clusters read through the local agent: pods that stay not ready, pending or terminating are now listed, and pods with many restarts say so, as with the console backend.

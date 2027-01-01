@@ -1,1 +1,0 @@
-- Fixed Pod Issues read through the local agent showing `Pending` instead of `InvalidImageName` as the status and reason when a container fails with `InvalidImageName`, matching the console backend.

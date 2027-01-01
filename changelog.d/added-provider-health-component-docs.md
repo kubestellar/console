@@ -1,1 +1,0 @@
-- Added a reference for the Provider Health card (`docs/components/ProviderHealth.md`) covering AI and cloud provider status rollups, `useCache` configuration, self-reported status behavior, and the unwired declarative config (#26794).
