@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"os"
 	"sync"
@@ -24,11 +25,29 @@ const (
 )
 
 type serverLifecycle struct {
+	loadingSrvMu sync.Mutex
 	loadingSrv   *http.Server
 	done         chan struct{}
 	shutdownOnce sync.Once
+	shutdownErr  error
 	shuttingDown int32
 	wg           sync.WaitGroup // tracks background goroutines that write to the data directory
+}
+
+func (lc *serverLifecycle) shutdownLoadingServer() bool {
+	lc.loadingSrvMu.Lock()
+	srv := lc.loadingSrv
+	lc.loadingSrv = nil
+	lc.loadingSrvMu.Unlock()
+	if srv == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), serverHealthTimeout)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil {
+		slog.Warn("[Server] loading server shutdown error", "error", err)
+	}
+	return true
 }
 
 type authRuntime struct {
