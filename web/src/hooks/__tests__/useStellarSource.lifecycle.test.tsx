@@ -331,9 +331,12 @@ describe('useStellarSource — Initial state and SSE messages', () => {
       await vi.advanceTimersByTimeAsync(STELLAR_TOKEN_POLL_INTERVAL_MS * 3)
     })
     // Now provide the token so waitForToken() resolves
+    tokenAvailable = true
+    // The token poll is a setInterval: it only re-checks on the next tick, so
+    // advance one interval to let waitForToken() observe the token and resolve,
+    // letting initialize() call refreshState() and hit the pending getState().
     await act(async () => {
-      tokenAvailable = true
-      await Promise.resolve()
+      await vi.advanceTimersByTimeAsync(STELLAR_TOKEN_POLL_INTERVAL_MS)
     })
     // At this point waitForToken() has resolved, refreshState() is pending on getState()
     // Unmount now - this should set cancelled = true before refreshState() completes
