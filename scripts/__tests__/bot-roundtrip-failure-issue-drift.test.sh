@@ -293,24 +293,25 @@ done
 # The streak count is a dated record the row hangs truth on (the same
 # rot class SLO 7's record-currency arms in promote-failure-streak.test.sh
 # close: #26610, #26512, #26650 all filed a record one failure behind the
-# run history). Through 2026-12-29 the row read 76 consecutive daily
-# failures; the Dec-30 run (52692848340, attribution mismatch, append
-# visible on #24337) made it 77. These arms refuse the superseded count
+# run history). Through 2026-12-30 the row read 77 consecutive daily
+# failures; the Dec-31 run (52914133093) and the Jan-1 run (53099142702,
+# both attribution mismatches with their daily appends visible on #24337)
+# made it 79. These arms refuse the superseded count
 # so the row cannot present a stale streak as current, and pin the
 # current one so the next failure fails here in the same way (the
 # movement the failure demands re-dates the record, not the arm).
-if grep -q '76 consecutive daily failures through 2026-12-29' "$SLO" 2>/dev/null; then
-  fail "SLO 6 streak count moved to the 2026-12-30 run" \
-    "docs/SLO.md's SLO 6 current state still carries the superseded 76-through-2026-12-29 count - the Dec-30 scheduled run (52692848340) failed the same attribution check (the daily append is on #24337), making it 77 consecutive; move the record in the same change"
+if grep -q '77 consecutive daily failures through 2026-12-30' "$SLO" 2>/dev/null; then
+  fail "SLO 6 streak count moved to the 2027-01-01 run" \
+    "docs/SLO.md's SLO 6 current state still carries the superseded 77-through-2026-12-30 count - the Dec-31 scheduled run (52914133093) and the Jan-1 scheduled run (53099142702) both failed the same attribution check (the daily appends are on #24337), making it 79 consecutive; move the record in the same change"
 else
-  pass "SLO 6 streak count moved to the 2026-12-30 run"
+  pass "SLO 6 streak count moved to the 2027-01-01 run"
 fi
-if grep -q '77 consecutive daily failures through 2026-12-30' "$SLO" \
-  && grep -q '52692848340' "$SLO"; then
+if grep -q '79 consecutive daily failures through 2027-01-01' "$SLO" \
+  && grep -q '53099142702' "$SLO"; then
   pass "SLO 6 streak count names the current count, end date and newest run"
 else
   fail "SLO 6 streak count names the current count, end date and newest run" \
-    "the SLO 6 current state must name the current streak (77 consecutive daily failures through 2026-12-30, newest run 52692848340) so the next advance is comparable against a recorded one instead of re-derived from scratch"
+    "the SLO 6 current state must name the current streak (79 consecutive daily failures through 2027-01-01, newest run 53099142702) so the next advance is comparable against a recorded one instead of re-derived from scratch"
 fi
 
 if grep -q "kubestellar-console-bot\[bot\]" "$SLO"; then

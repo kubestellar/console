@@ -129,10 +129,12 @@ is set; before it, points are label-derived and unaffected).
 **Objective (proposed):** 100% of scheduled runs pass.
 
 **Current state (known-red, recorded 2026-12-25; streak count moved 2026-12-28
-and 2026-12-29, corrected and moved again 2026-12-29, moved 2026-12-30):** this
+and 2026-12-29, corrected and moved again 2026-12-29, moved 2026-12-30, moved
+again 2027-01-01):** this
 SLO has been at 0%
-since 2026-10-15, 77 consecutive daily failures through 2026-12-30 (runs
-52692848340 on Dec-30, 52462576232 on Dec-29, 52238375898 on Dec-28 and
+since 2026-10-15, 79 consecutive daily failures through 2027-01-01 (runs
+53099142702 on Jan-1 and 52914133093 on Dec-31 extend the 77-through-Dec-30
+record; 52692848340 on Dec-30, 52462576232 on Dec-29, 52238375898 on Dec-28 and
 52067222786 on Dec-27 extend the 72-through-Dec-25 record), last
 success 2026-10-14T06:22:39Z (run 38521844641). The cause is known,
 owner-parked, and **must not be retried from CI**: the
@@ -172,8 +174,9 @@ release-channel outage.
 **Current state (known-red, recorded 2026-12-26; streak count and blocker
 set moved 2026-12-28, streak count moved 2026-12-29 and again 2026-12-29
 for the Dec-29 run, sweep-artifact correction and the Dec-30 run added
-2026-12-30):** the promote
-has failed 13 consecutive scheduled runs (Dec 18–30: runs 50294768415,
+2026-12-30, streak count moved 2027-01-01):** the promote
+has failed 15 consecutive scheduled runs (Dec 18–Jan-1: runs 53138199314,
+52964316084, 50294768415,
 50486883293, 50624650811, 50800329902, 51057017190, 51331873928,
 51584668792, 51784733450, 51947265067, 52108216873, 52294784433,
 52520197129, 52749702978). The
@@ -247,7 +250,16 @@ zero by granting, which is why the streak's missing list stayed
 byte-identical across every partial-grant reading. The parsing fix
 (qualify the resource in the python heredoc, read two fields) landed
 2026-12-30; from the next run the missing list is the real 94-pair set,
-and the owner grant above clears it entirely. One blocker now holds the
+and the owner grant above clears it entirely. **The Dec-31 run
+(52964316084) and the Jan-1 run (53138199314) are the streak's 14th and
+15th runs and moved nothing but the count**: both resolved the candidate
+digest, installed the `kc-live-canary` release and rolled the canary
+deployment out green, then failed only at the `Pre-flight deployer RBAC
+escalation check` with the same owner-only cause (the Jan-1 error block
+carries the post-parsing-fix missing list, 109 unique real pairs, all of
+them covered by the unchanged grant file
+`deploy/live/console-live-deployer-grant.yaml` - the blocker set did not
+move, only the streak length did). One blocker now holds the
 channel: the
 owner-only RBAC grant above. The last green promote is run 50052130038
 (2026-12-17 12:24 UTC, which deployed `main-c40f6812` — its evidence
@@ -269,7 +281,8 @@ limit, `/health` green to 13:22:30) and its restart re-pulled the Dec-22
 build (`main-d324a2b1`, a build no green promote ever tested); the restart
 chain then advanced twice more - verified 2026-12-26 02:10 UTC
 (`main-2472058e6`, the 2026-12-25 17:06 merge of #26496) and again on
-re-read 2026-12-30 02:35 UTC, `GET
+re-read 2026-12-30 02:35 UTC (unchanged on re-read 2027-01-01 15:01 UTC),
+`GET
 https://console-live.kubestellar.io/api/version` now returns
 `main-1c437a57` (the 2026-12-29 12:24 UTC merge of #26655), the third
 build past the last green promote's `main-c40f6812` - a restart that

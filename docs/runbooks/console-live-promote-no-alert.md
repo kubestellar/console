@@ -156,10 +156,10 @@ scheduled runs" with the run list, instead of a per-run comment. Manual
 retrying a promote by hand mid-streak neither resets the streak nor
 manufactures one, because a hand retry says nothing about the scheduled
 channel. The check's contract is pinned by
-`scripts/__tests__/promote-failure-streak.test.sh` (27 arms: streak
+`scripts/__tests__/promote-failure-streak.test.sh` (31 arms: streak
 counting, manual-run exclusion, the inclusive boundary, the no-false
 all-clear exit rules, the output's markdown shape, and the SLO 7
-known-red record's currency). Recovery: when a
+known-red record's currency, including its streak count). Recovery: when a
 scheduled promote succeeds again, the trailing streak drops to zero and
 the streak issue goes quiet on its own - close it once the channel has
 advanced, citing the green run.
