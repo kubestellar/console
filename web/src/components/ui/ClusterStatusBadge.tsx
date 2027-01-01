@@ -48,14 +48,14 @@ interface StateConfig {
 
 const STATE_CONFIGS: Record<ClusterState, StateConfig> = {
   healthy: {
-    color: 'text-green-400',
+    color: 'text-badge-success',
     bgColor: 'bg-green-500/10',
     borderColor: 'border-green-500/30',
     icon: CheckCircle,
     label: 'Healthy',
   },
   degraded: {
-    color: 'text-yellow-400',
+    color: 'text-badge-warning',
     bgColor: 'bg-yellow-500/10',
     borderColor: 'border-yellow-500/30',
     icon: AlertTriangle,
@@ -64,7 +64,7 @@ const STATE_CONFIGS: Record<ClusterState, StateConfig> = {
   loading: {
     // Distinct loading state (#5924) — rendered while a health probe is
     // in flight and we have no cached data yet.
-    color: 'text-blue-400',
+    color: 'text-badge-info',
     bgColor: 'bg-blue-500/10',
     borderColor: 'border-blue-500/30',
     icon: Loader2,
@@ -74,14 +74,14 @@ const STATE_CONFIGS: Record<ClusterState, StateConfig> = {
     // Distinct unknown state (#5923/#5924) — shown when the backend has
     // not yet produced an authoritative health signal so the UI no
     // longer silently pretends the cluster is healthy.
-    color: 'text-muted-foreground',
-    bgColor: 'bg-muted/30',
-    borderColor: 'border-muted/50',
+    color: 'text-foreground',
+    bgColor: 'bg-secondary/60',
+    borderColor: 'border-border',
     icon: HelpCircle,
     label: 'Unknown',
   },
   'unreachable-timeout': {
-    color: 'text-yellow-400',
+    color: 'text-badge-warning',
     bgColor: 'bg-yellow-500/10',
     borderColor: 'border-yellow-500/30',
     icon: WifiOff,
@@ -89,7 +89,7 @@ const STATE_CONFIGS: Record<ClusterState, StateConfig> = {
     suggestion: getSuggestionForErrorType('timeout'),
   },
   'unreachable-auth': {
-    color: 'text-red-400',
+    color: 'text-badge-error',
     bgColor: 'bg-red-500/10',
     borderColor: 'border-red-500/30',
     icon: Lock,
@@ -97,7 +97,7 @@ const STATE_CONFIGS: Record<ClusterState, StateConfig> = {
     suggestion: getSuggestionForErrorType('auth'),
   },
   'unreachable-network': {
-    color: 'text-red-400',
+    color: 'text-badge-error',
     bgColor: 'bg-red-500/10',
     borderColor: 'border-red-500/30',
     icon: XCircle,
@@ -105,7 +105,7 @@ const STATE_CONFIGS: Record<ClusterState, StateConfig> = {
     suggestion: getSuggestionForErrorType('network'),
   },
   'unreachable-cert': {
-    color: 'text-red-400',
+    color: 'text-badge-error',
     bgColor: 'bg-red-500/10',
     borderColor: 'border-red-500/30',
     icon: ShieldAlert,
@@ -113,7 +113,7 @@ const STATE_CONFIGS: Record<ClusterState, StateConfig> = {
     suggestion: getSuggestionForErrorType('certificate'),
   },
   'unreachable-unknown': {
-    color: 'text-red-400',
+    color: 'text-badge-error',
     bgColor: 'bg-red-500/10',
     borderColor: 'border-red-500/30',
     icon: AlertCircle,

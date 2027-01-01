@@ -95,6 +95,15 @@ export default {
           neutral: "var(--color-neutral)",
           pending: "var(--color-pending)",
         },
+        badge: {
+          success: "var(--badge-success-text)",
+          warning: "var(--badge-warning-text)",
+          error: "var(--badge-error-text)",
+          info: "var(--badge-info-text)",
+          orange: "var(--badge-orange-text)",
+          purple: "var(--badge-purple-text)",
+          cyan: "var(--badge-cyan-text)",
+        },
         linkedin: {
           DEFAULT: '#0A66C2',
           dark: '#004182',

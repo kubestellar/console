@@ -64,23 +64,38 @@ describe('ClusterStatusBadge Component', () => {
     expect(icon?.getAttribute('class') ?? '').toContain('animate-spin')
   })
 
-  it('applies green color classes for healthy state', () => {
+  it('applies high-contrast success badge classes for healthy state', () => {
     const { container } = render(<ClusterStatusBadge state="healthy" />)
     const badge = container.firstChild as HTMLElement
-    expect(badge.className).toContain('text-green-400')
+    expect(badge.className).toContain('text-badge-success')
     expect(badge.className).toContain('bg-green-500/10')
   })
 
-  it('applies yellow color classes for degraded state', () => {
+  it('applies high-contrast warning badge classes for degraded state', () => {
     const { container } = render(<ClusterStatusBadge state="degraded" />)
     const badge = container.firstChild as HTMLElement
-    expect(badge.className).toContain('text-yellow-400')
+    expect(badge.className).toContain('text-badge-warning')
   })
 
-  it('applies red color classes for auth error state', () => {
+  it('applies high-contrast error badge classes for auth error state', () => {
     const { container } = render(<ClusterStatusBadge state="unreachable-auth" />)
     const badge = container.firstChild as HTMLElement
-    expect(badge.className).toContain('text-red-400')
+    expect(badge.className).toContain('text-badge-error')
+  })
+
+  it('applies high-contrast info badge classes for loading state', () => {
+    const { container } = render(<ClusterStatusBadge state="loading" />)
+    const badge = container.firstChild as HTMLElement
+    expect(badge.className).toContain('text-badge-info')
+    expect(badge.className).toContain('bg-blue-500/10')
+  })
+
+  it('applies high-contrast neutral foreground classes for unknown state', () => {
+    const { container } = render(<ClusterStatusBadge state="unknown" />)
+    const badge = container.firstChild as HTMLElement
+    expect(badge.className).toContain('text-foreground')
+    expect(badge.className).toContain('bg-secondary/60')
+    expect(badge.className).not.toContain('text-muted-foreground')
   })
 
   it('has role="status" for accessibility', () => {
@@ -218,6 +233,16 @@ describe('ClusterStatusDot Component', () => {
     )
     const dot = container.firstChild as HTMLElement
     expect(dot.className).toContain('extra-class')
+  })
+
+  it('applies md dot size when size="md"', () => {
+    const { container } = render(
+      <ClusterStatusDot state="loading" size="md" />
+    )
+    const dot = container.firstChild as HTMLElement
+    expect(dot.className).toContain('w-3')
+    expect(dot.className).toContain('h-3')
+    expect(dot.className).toContain('bg-blue-500')
   })
 })
 
