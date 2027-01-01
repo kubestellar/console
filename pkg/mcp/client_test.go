@@ -228,6 +228,47 @@ func TestClient_ReadResponses_TooLong(t *testing.T) {
 	c.Stop()
 }
 
+func TestClient_ReadResponses_EOF_MarksNotReadyAndFailsPending(t *testing.T) {
+	outReader, outWriter := io.Pipe()
+	c := &Client{
+		name:    "test",
+		stdout:  bufio.NewReader(outReader),
+		pending: make(map[string]chan *Response),
+		done:    make(chan struct{}),
+	}
+	c.ready.Store(true)
+
+	ch := make(chan *Response, 1)
+	c.mu.Lock()
+	c.pending["1"] = ch
+	c.mu.Unlock()
+
+	exited := make(chan struct{})
+	go func() {
+		defer close(exited)
+		c.readResponses()
+	}()
+
+	require.NoError(t, outWriter.Close())
+
+	select {
+	case <-exited:
+	case <-time.After(2 * time.Second):
+		t.Fatal("readResponses did not exit after EOF")
+	}
+
+	assert.False(t, c.IsReady(), "client must not report ready after readResponses exits")
+
+	select {
+	case resp := <-ch:
+		require.NotNil(t, resp.Error)
+		assert.Equal(t, -32000, resp.Error.Code)
+		assert.Equal(t, "mcp response stream closed", resp.Error.Message)
+	default:
+		t.Fatal("pending caller was not failed after readResponses exited")
+	}
+}
+
 type blockWriter struct {
 	blocked chan struct{}
 }
@@ -590,4 +631,180 @@ func TestClient_Stop_ResetsReady(t *testing.T) {
 	c.Stop()
 
 	assert.False(t, c.IsReady())
+}
+
+type trackingBlockWriter struct {
+	started chan struct{}
+	release chan struct{}
+	once    sync.Once
+	writes  atomic.Int32
+	closes  atomic.Int32
+}
+
+func newTrackingBlockWriter() *trackingBlockWriter {
+	return &trackingBlockWriter{
+		started: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+}
+
+func (w *trackingBlockWriter) Write(p []byte) (int, error) {
+	w.writes.Add(1)
+	w.once.Do(func() { close(w.started) })
+	<-w.release
+	return len(p), nil
+}
+
+func (w *trackingBlockWriter) Close() error {
+	w.closes.Add(1)
+	select {
+	case <-w.release:
+	default:
+		close(w.release)
+	}
+	return nil
+}
+
+func TestClient_Call_PreCanceledSkipsStdinWrite(t *testing.T) {
+	w := newTrackingBlockWriter()
+	defer w.Close()
+
+	c := &Client{
+		name:    "test",
+		stdin:   w,
+		pending: make(map[string]chan *Response),
+		done:    make(chan struct{}),
+	}
+
+	t.Run("pre-canceled context", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		result, err := c.call(ctx, "test/method", nil)
+		assert.Nil(t, result)
+		assert.ErrorIs(t, err, context.Canceled)
+		assert.Equal(t, int32(0), w.writes.Load(), "pre-canceled call must not write to stdin")
+		assert.Empty(t, c.pending)
+	})
+
+	t.Run("already expired deadline", func(t *testing.T) {
+		ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+		defer cancel()
+
+		result, err := c.call(ctx, "test/method", nil)
+		assert.Nil(t, result)
+		assert.ErrorIs(t, err, context.DeadlineExceeded)
+		assert.Equal(t, int32(0), w.writes.Load(), "expired call must not write to stdin")
+	})
+}
+
+func TestClient_SendWithContext_CancellationWhileBlocked(t *testing.T) {
+	t.Run("returns context.Canceled without closing shared stdin", func(t *testing.T) {
+		w := newTrackingBlockWriter()
+		var releaseOnce sync.Once
+		unblock := func() { releaseOnce.Do(func() { close(w.release) }) }
+		defer unblock()
+
+		c := &Client{
+			name:  "test",
+			stdin: w,
+			done:  make(chan struct{}),
+		}
+
+		ctx, cancel := context.WithCancel(context.Background())
+		go func() {
+			<-w.started
+			cancel()
+		}()
+
+		start := time.Now()
+		err := c.sendWithContext(ctx, Request{JSONRPC: "2.0", Method: "test/blocked"})
+		elapsed := time.Since(start)
+
+		assert.ErrorIs(t, err, context.Canceled)
+		assert.Less(t, elapsed, time.Second, "blocked send must return promptly on ctx cancel")
+		assert.Equal(t, int32(0), w.closes.Load(), "caller cancel must not close shared stdin pipe")
+
+		// A second caller whose deadline expires while waiting for writeMu
+		// must also return promptly and skip writing after writeMu is released.
+		ctx2, cancel2 := context.WithTimeout(context.Background(), 30*time.Millisecond)
+		defer cancel2()
+
+		err2 := c.sendWithContext(ctx2, Request{JSONRPC: "2.0", Method: "test/queued"})
+		assert.ErrorIs(t, err2, context.DeadlineExceeded)
+		assert.Equal(t, int32(0), w.closes.Load())
+
+		// Unblock the first write and let queued writer observe ctx2.Err() and exit.
+		unblock()
+		time.Sleep(30 * time.Millisecond)
+		assert.Equal(t, int32(1), w.writes.Load(), "canceled queued writer should not write to stdin")
+	})
+
+	t.Run("pre-canceled and nil context handling", func(t *testing.T) {
+		inReader, inWriter := io.Pipe()
+		c := &Client{
+			name:  "test",
+			stdin: inWriter,
+			done:  make(chan struct{}),
+		}
+		defer c.Stop()
+
+		canceledCtx, cancel := context.WithCancel(context.Background())
+		cancel()
+		err := c.sendWithContext(canceledCtx, Request{JSONRPC: "2.0", Method: "test"})
+		assert.ErrorIs(t, err, context.Canceled)
+
+		// Drain pipe for nil-context send.
+		go func() {
+			buf := make([]byte, 1024)
+			_, _ = inReader.Read(buf)
+		}()
+		assert.NoError(t, c.sendWithContext(nil, Request{JSONRPC: "2.0", Method: "test"}))
+	})
+}
+
+func TestClient_Initialize_ContextCanceledOnNotify(t *testing.T) {
+	inReader, inWriter := io.Pipe()
+	outReader, outWriter := io.Pipe()
+	defer inReader.Close()
+	defer outWriter.Close()
+	c := &Client{
+		name:    "test",
+		stdin:   inWriter,
+		stdout:  bufio.NewReader(outReader),
+		pending: make(map[string]chan *Response),
+		done:    make(chan struct{}),
+	}
+	go c.readResponses()
+	defer c.Stop()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	// Respond to the initialize RPC, then leave stdin unread so the follow-on
+	// notifications/initialized write blocks until ctx is canceled.
+	go func() {
+		scanner := bufio.NewScanner(inReader)
+		if scanner.Scan() {
+			var req Request
+			_ = json.Unmarshal(scanner.Bytes(), &req)
+			resp := Response{
+				JSONRPC: "2.0",
+				ID:      req.ID,
+				Result:  json.RawMessage(`{"protocolVersion":"2024-11-05","capabilities":{},"serverInfo":{"name":"srv","version":"0.0.1"}}`),
+			}
+			data, _ := json.Marshal(resp)
+			_, _ = outWriter.Write(append(data, '\n'))
+			time.Sleep(30 * time.Millisecond)
+			cancel()
+		}
+	}()
+
+	start := time.Now()
+	err := c.initialize(ctx)
+	elapsed := time.Since(start)
+
+	require.Error(t, err)
+	assert.ErrorIs(t, err, context.Canceled)
+	assert.Less(t, elapsed, time.Second)
 }

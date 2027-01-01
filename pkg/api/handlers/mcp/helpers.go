@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 
@@ -36,17 +37,38 @@ func listClusterResources[T any](
 	cluster string,
 	fetchFn func(ctx context.Context, clusterName string) ([]T, error),
 ) ([]T, *clusterErrorTracker, error) {
+	return listClusterResourcesWithTimeout(ctx, client, cluster, resolveMCPDefaultTimeout(), fetchFn)
+}
+
+func listClusterResourcesWithTimeout[T any](
+	ctx context.Context,
+	client mcpClient,
+	cluster string,
+	timeout time.Duration,
+	fetchFn func(ctx context.Context, clusterName string) ([]T, error),
+) ([]T, *clusterErrorTracker, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if timeout <= 0 {
+		timeout = resolveMCPDefaultTimeout()
+	}
 	if cluster == "" {
-		clusters, _, err := client.HealthyClusters(ctx)
+		hcCtx, hcCancel := context.WithTimeout(ctx, timeout)
+		clusters, _, err := client.HealthyClusters(hcCtx)
+		hcCancel()
 		if err != nil {
 			return nil, nil, err
 		}
+		if err := ctx.Err(); err != nil {
+			return nil, nil, err
+		}
 
-		items, errTracker := queryAllClusters(ctx, clusters, fetchFn)
+		items, errTracker := queryAllClustersWithTimeout(ctx, clusters, timeout, fetchFn)
 		return items, errTracker, nil
 	}
 
-	itemCtx, cancel := context.WithTimeout(ctx, mcpDefaultTimeout)
+	itemCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	items, err := fetchFn(itemCtx, cluster)

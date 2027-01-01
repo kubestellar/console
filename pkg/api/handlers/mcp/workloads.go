@@ -35,7 +35,7 @@ func (h *MCPHandlers) GetPods(c *fiber.Ctx) error {
 
 	// Try MCP bridge first for its richer functionality
 	if h.bridge != nil {
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		pods, err := h.bridge.GetPods(ctx, cluster, namespace, labelSelector)
@@ -49,19 +49,21 @@ func (h *MCPHandlers) GetPods(c *fiber.Ctx) error {
 	if h.k8sClient != nil {
 		// If no cluster specified, query all clusters in parallel
 		if cluster == "" {
-			clusters, _, err := h.k8sClient.HealthyClusters(c.Context())
+			hcCtx, hcCancel := h.withRequestTimeout(c, h.defaultTimeout())
+			clusters, _, err := h.k8sClient.HealthyClusters(hcCtx)
+			hcCancel()
 			if err != nil {
 				return HandleK8sError(c, err)
 			}
 
-			allPods, errTracker := queryAllClustersWithTimeout(c.Context(), clusters, mcpExtendedTimeout,
+			allPods, errTracker := queryAllClustersWithTimeout(h.requestContext(c), clusters, mcpExtendedTimeout,
 				func(ctx context.Context, clusterName string) ([]k8s.PodInfo, error) {
 					return h.k8sClient.GetPods(ctx, clusterName, namespace)
 				})
 			return c.JSON(errTracker.annotate(fiber.Map{"pods": allPods, "source": "k8s"}))
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		pods, err := h.k8sClient.GetPods(ctx, cluster, namespace)
@@ -93,7 +95,7 @@ func (h *MCPHandlers) FindPodIssues(c *fiber.Ctx) error {
 
 	// Try MCP bridge first
 	if h.bridge != nil {
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		issues, err := h.bridge.FindPodIssues(ctx, cluster, namespace)
@@ -107,19 +109,21 @@ func (h *MCPHandlers) FindPodIssues(c *fiber.Ctx) error {
 	if h.k8sClient != nil {
 		// If no cluster specified, query all clusters in parallel
 		if cluster == "" {
-			clusters, _, err := h.k8sClient.HealthyClusters(c.Context())
+			hcCtx, hcCancel := h.withRequestTimeout(c, h.defaultTimeout())
+			clusters, _, err := h.k8sClient.HealthyClusters(hcCtx)
+			hcCancel()
 			if err != nil {
 				return HandleK8sError(c, err)
 			}
 
-			allIssues, errTracker := queryAllClustersWithTimeout(c.Context(), clusters, mcpExtendedTimeout,
+			allIssues, errTracker := queryAllClustersWithTimeout(h.requestContext(c), clusters, mcpExtendedTimeout,
 				func(ctx context.Context, clusterName string) ([]k8s.PodIssue, error) {
 					return h.k8sClient.FindPodIssues(ctx, clusterName, namespace)
 				})
 			return c.JSON(errTracker.annotate(fiber.Map{"issues": allIssues, "source": "k8s"}))
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		issues, err := h.k8sClient.FindPodIssues(ctx, cluster, namespace)
@@ -147,19 +151,22 @@ func (h *MCPHandlers) FindDeploymentIssues(c *fiber.Ctx) error {
 
 		// If no cluster specified, query all clusters in parallel
 		if cluster == "" {
-			clusters, _, err := client.HealthyClusters(c.Context())
+			timeout := h.defaultTimeout()
+			hcCtx, hcCancel := h.withRequestTimeout(c, timeout)
+			clusters, _, err := client.HealthyClusters(hcCtx)
+			hcCancel()
 			if err != nil {
 				return HandleK8sError(c, err)
 			}
 
-			allIssues, errTracker := queryAllClusters(c.Context(), clusters,
+			allIssues, errTracker := queryAllClustersWithTimeout(h.requestContext(c), clusters, timeout,
 				func(ctx context.Context, clusterName string) ([]k8s.DeploymentIssue, error) {
 					return client.FindDeploymentIssues(ctx, clusterName, namespace)
 				})
 			return c.JSON(errTracker.annotate(fiber.Map{"issues": allIssues, "source": "k8s"}))
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 		issues, err := client.FindDeploymentIssues(ctx, cluster, namespace)
 		if err != nil {
@@ -184,19 +191,22 @@ func (h *MCPHandlers) GetDeployments(c *fiber.Ctx) error {
 
 		// If no cluster specified, query all clusters in parallel
 		if cluster == "" {
-			clusters, _, err := client.HealthyClusters(c.Context())
+			timeout := h.defaultTimeout()
+			hcCtx, hcCancel := h.withRequestTimeout(c, timeout)
+			clusters, _, err := client.HealthyClusters(hcCtx)
+			hcCancel()
 			if err != nil {
 				return HandleK8sError(c, err)
 			}
 
-			allDeployments, _ := queryAllClusters(c.Context(), clusters,
+			allDeployments, _ := queryAllClustersWithTimeout(h.requestContext(c), clusters, timeout,
 				func(ctx context.Context, clusterName string) ([]k8s.Deployment, error) {
 					return client.GetDeployments(ctx, clusterName, namespace)
 				})
 			return c.JSON(fiber.Map{"deployments": allDeployments, "source": "k8s"})
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 		deployments, err := client.GetDeployments(ctx, cluster, namespace)
 		if err != nil {
@@ -220,7 +230,10 @@ func (h *MCPHandlers) GetServices(c *fiber.Ctx) error {
 		}
 
 		if cluster == "" {
-			clusters, _, err := client.HealthyClusters(c.Context())
+			clusterTimeout := h.defaultTimeout()
+			hcCtx, hcCancel := h.withRequestTimeout(c, clusterTimeout)
+			clusters, _, err := client.HealthyClusters(hcCtx)
+			hcCancel()
 			if err != nil {
 				return HandleK8sError(c, err)
 			}
@@ -239,16 +252,27 @@ func (h *MCPHandlers) GetServices(c *fiber.Ctx) error {
 			for _, cl := range clusters {
 				clusterCounts[cl.Name] = 0
 			}
-			clusterTimeout := mcpDefaultTimeout
 
-			clusterCtx, clusterCancel := context.WithCancel(c.Context())
+			clusterCtx, clusterCancel := context.WithCancel(h.requestContext(c))
 			defer clusterCancel()
 
 			sem := make(chan struct{}, maxConcurrentClusterQueries)
+		loop:
 			for _, cl := range clusters {
+				if clusterCtx.Err() != nil {
+					break
+				}
+				select {
+				case <-clusterCtx.Done():
+					break loop
+				case sem <- struct{}{}:
+				}
+				if clusterCtx.Err() != nil {
+					<-sem
+					break
+				}
 				wg.Add(1)
 				clusterName := cl.Name
-				sem <- struct{}{}
 				safego.GoWith("mcp-workloads/"+clusterName, func() {
 					defer func() { <-sem }()
 					defer wg.Done()
@@ -271,7 +295,7 @@ func (h *MCPHandlers) GetServices(c *fiber.Ctx) error {
 				})
 			}
 
-			waitWithDeadline(&wg, clusterCancel, maxResponseDeadline)
+			waitWithContextDeadline(clusterCtx, &wg, clusterCancel, MaxResponseDeadline)
 
 			// Serialize per-cluster counts as a stable slice so the
 			// frontend can iterate it without worrying about map
@@ -280,6 +304,9 @@ func (h *MCPHandlers) GetServices(c *fiber.Ctx) error {
 				Cluster  string `json:"cluster"`
 				Services int    `json:"services"`
 			}
+			mu.Lock()
+			servicesSnapshot := make([]k8s.Service, len(allServices))
+			copy(servicesSnapshot, allServices)
 			counts := make([]clusterServiceCount, 0, len(clusters))
 			for _, cl := range clusters {
 				counts = append(counts, clusterServiceCount{
@@ -287,14 +314,15 @@ func (h *MCPHandlers) GetServices(c *fiber.Ctx) error {
 					Services: clusterCounts[cl.Name],
 				})
 			}
+			mu.Unlock()
 			return c.JSON(fiber.Map{
-				"services":      allServices,
+				"services":      servicesSnapshot,
 				"clusterCounts": counts,
 				"source":        "k8s",
 			})
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		services, err := client.GetServices(ctx, cluster, namespace)
@@ -319,19 +347,22 @@ func (h *MCPHandlers) GetJobs(c *fiber.Ctx) error {
 		}
 
 		if cluster == "" {
-			clusters, _, err := client.HealthyClusters(c.Context())
+			timeout := h.defaultTimeout()
+			hcCtx, hcCancel := h.withRequestTimeout(c, timeout)
+			clusters, _, err := client.HealthyClusters(hcCtx)
+			hcCancel()
 			if err != nil {
 				return HandleK8sError(c, err)
 			}
 
-			allJobs, _ := queryAllClusters(c.Context(), clusters,
+			allJobs, _ := queryAllClustersWithTimeout(h.requestContext(c), clusters, timeout,
 				func(ctx context.Context, clusterName string) ([]k8s.Job, error) {
 					return client.GetJobs(ctx, clusterName, namespace)
 				})
 			return c.JSON(fiber.Map{"jobs": allJobs, "source": "k8s"})
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		jobs, err := client.GetJobs(ctx, cluster, namespace)
@@ -356,19 +387,22 @@ func (h *MCPHandlers) GetHPAs(c *fiber.Ctx) error {
 		}
 
 		if cluster == "" {
-			clusters, _, err := client.HealthyClusters(c.Context())
+			timeout := h.defaultTimeout()
+			hcCtx, hcCancel := h.withRequestTimeout(c, timeout)
+			clusters, _, err := client.HealthyClusters(hcCtx)
+			hcCancel()
 			if err != nil {
 				return HandleK8sError(c, err)
 			}
 
-			allHPAs, _ := queryAllClusters(c.Context(), clusters,
+			allHPAs, _ := queryAllClustersWithTimeout(h.requestContext(c), clusters, timeout,
 				func(ctx context.Context, clusterName string) ([]k8s.HPA, error) {
 					return client.GetHPAs(ctx, clusterName, namespace)
 				})
 			return c.JSON(fiber.Map{"hpas": allHPAs, "source": "k8s"})
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		hpas, err := client.GetHPAs(ctx, cluster, namespace)
@@ -393,19 +427,22 @@ func (h *MCPHandlers) GetReplicaSets(c *fiber.Ctx) error {
 		}
 
 		if cluster == "" {
-			clusters, _, err := client.HealthyClusters(c.Context())
+			timeout := h.defaultTimeout()
+			hcCtx, hcCancel := h.withRequestTimeout(c, timeout)
+			clusters, _, err := client.HealthyClusters(hcCtx)
+			hcCancel()
 			if err != nil {
 				return HandleK8sError(c, err)
 			}
 
-			allItems, _ := queryAllClusters(c.Context(), clusters,
+			allItems, _ := queryAllClustersWithTimeout(h.requestContext(c), clusters, timeout,
 				func(ctx context.Context, clusterName string) ([]k8s.ReplicaSet, error) {
 					return client.GetReplicaSets(ctx, clusterName, namespace)
 				})
 			return c.JSON(fiber.Map{"replicasets": allItems, "source": "k8s"})
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		items, err := client.GetReplicaSets(ctx, cluster, namespace)
@@ -430,19 +467,22 @@ func (h *MCPHandlers) GetStatefulSets(c *fiber.Ctx) error {
 		}
 
 		if cluster == "" {
-			clusters, _, err := client.HealthyClusters(c.Context())
+			timeout := h.defaultTimeout()
+			hcCtx, hcCancel := h.withRequestTimeout(c, timeout)
+			clusters, _, err := client.HealthyClusters(hcCtx)
+			hcCancel()
 			if err != nil {
 				return HandleK8sError(c, err)
 			}
 
-			allItems, _ := queryAllClusters(c.Context(), clusters,
+			allItems, _ := queryAllClustersWithTimeout(h.requestContext(c), clusters, timeout,
 				func(ctx context.Context, clusterName string) ([]k8s.StatefulSet, error) {
 					return client.GetStatefulSets(ctx, clusterName, namespace)
 				})
 			return c.JSON(fiber.Map{"statefulsets": allItems, "source": "k8s"})
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		items, err := client.GetStatefulSets(ctx, cluster, namespace)
@@ -467,19 +507,22 @@ func (h *MCPHandlers) GetDaemonSets(c *fiber.Ctx) error {
 		}
 
 		if cluster == "" {
-			clusters, _, err := client.HealthyClusters(c.Context())
+			timeout := h.defaultTimeout()
+			hcCtx, hcCancel := h.withRequestTimeout(c, timeout)
+			clusters, _, err := client.HealthyClusters(hcCtx)
+			hcCancel()
 			if err != nil {
 				return HandleK8sError(c, err)
 			}
 
-			allItems, _ := queryAllClusters(c.Context(), clusters,
+			allItems, _ := queryAllClustersWithTimeout(h.requestContext(c), clusters, timeout,
 				func(ctx context.Context, clusterName string) ([]k8s.DaemonSet, error) {
 					return client.GetDaemonSets(ctx, clusterName, namespace)
 				})
 			return c.JSON(fiber.Map{"daemonsets": allItems, "source": "k8s"})
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		items, err := client.GetDaemonSets(ctx, cluster, namespace)
@@ -504,19 +547,22 @@ func (h *MCPHandlers) GetCronJobs(c *fiber.Ctx) error {
 		}
 
 		if cluster == "" {
-			clusters, _, err := client.HealthyClusters(c.Context())
+			timeout := h.defaultTimeout()
+			hcCtx, hcCancel := h.withRequestTimeout(c, timeout)
+			clusters, _, err := client.HealthyClusters(hcCtx)
+			hcCancel()
 			if err != nil {
 				return HandleK8sError(c, err)
 			}
 
-			allItems, _ := queryAllClusters(c.Context(), clusters,
+			allItems, _ := queryAllClustersWithTimeout(h.requestContext(c), clusters, timeout,
 				func(ctx context.Context, clusterName string) ([]k8s.CronJob, error) {
 					return client.GetCronJobs(ctx, clusterName, namespace)
 				})
 			return c.JSON(fiber.Map{"cronjobs": allItems, "source": "k8s"})
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		items, err := client.GetCronJobs(ctx, cluster, namespace)
@@ -546,7 +592,7 @@ func (h *MCPHandlers) GetWorkloads(c *fiber.Ctx) error {
 			return err
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), maxResponseDeadline)
+		ctx, cancel := h.withRequestTimeout(c, MaxResponseDeadline)
 		defer cancel()
 
 		list, err := client.ListWorkloads(ctx, cluster, namespace, workloadType)

@@ -27,6 +27,7 @@ This index covers the Markdown and YAML documentation files in `docs/` and group
 | [ai/RETAINEDKNOWLEDGE.md](ai/RETAINEDKNOWLEDGE.md) | Describes the retained knowledge and resolution-memory system. |
 | [ai/work.md](ai/work.md) | Captures AI-related work items and planning notes. |
 | [components/ActiveAlerts.md](components/ActiveAlerts.md) | Component reference for the Active Alerts dashboard card. |
+| [components/AppStatus.md](components/AppStatus.md) | Component reference for the Workload Status dashboard card (cross-cluster grouping specimen with ghost config). |
 | [components/ArgoCDApplications.md](components/ArgoCDApplications.md) | Component reference for the ArgoCD Applications (GitOps) dashboard card. |
 | [components/ArgoCDApplicationSets.md](components/ArgoCDApplicationSets.md) | Component reference for the ArgoCD ApplicationSets (GitOps) dashboard card and its grouped-rollout view. |
 | [components/AlertRules.md](components/AlertRules.md) | Component reference for the Alert Rules dashboard card (Alerts suite configuration surface). |

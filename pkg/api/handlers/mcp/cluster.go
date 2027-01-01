@@ -53,7 +53,7 @@ func (h *MCPHandlers) ListClusters(c *fiber.Ctx) error {
 		return httputil.DemoResponse(c, "clusters", GetDemoClusters())
 	}
 
-	ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+	ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 	defer cancel()
 
 	// Try MCP bridge first if available
@@ -135,7 +135,7 @@ func (h *MCPHandlers) GetClusterHealth(c *fiber.Ctx) error {
 		return c.JSON(GetDemoClusterHealth(cluster))
 	}
 
-	ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+	ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 	defer cancel()
 
 	// Try MCP bridge first if available
@@ -168,7 +168,7 @@ func (h *MCPHandlers) GetAllClusterHealth(c *fiber.Ctx) error {
 
 	// Use direct k8s client for this as it's more efficient
 	if h.k8sClient != nil {
-		ctx, cancel := context.WithTimeout(c.Context(), mcpHealthTimeout)
+		ctx, cancel := h.withRequestTimeout(c, mcpHealthTimeout)
 		defer cancel()
 
 		health, err := h.k8sClient.GetAllClusterHealth(ctx)
@@ -196,47 +196,22 @@ func (h *MCPHandlers) GetNodes(c *fiber.Ctx) error {
 	if h.k8sClient != nil {
 		// If no cluster specified, query all clusters in parallel
 		if cluster == "" {
-			clusters, _, err := h.k8sClient.HealthyClusters(c.Context())
+			timeout := h.defaultTimeout()
+			hcCtx, hcCancel := h.withRequestTimeout(c, timeout)
+			clusters, _, err := h.k8sClient.HealthyClusters(hcCtx)
+			hcCancel()
 			if err != nil {
 				return HandleK8sError(c, err)
 			}
 
-			var wg sync.WaitGroup
-			var mu sync.Mutex
-			allNodes := make([]k8s.NodeInfo, 0)
-			clusterTimeout := mcpDefaultTimeout
-			var errTracker clusterErrorTracker
-
-			clusterCtx, clusterCancel := context.WithCancel(c.Context())
-			defer clusterCancel()
-
-			sem := make(chan struct{}, maxConcurrentClusterQueries)
-			for _, cl := range clusters {
-				wg.Add(1)
-				clusterName := cl.Name
-				sem <- struct{}{}
-				safego.GoWith("mcp-cluster/nodes/"+clusterName, func() {
-					defer func() { <-sem }()
-					defer wg.Done()
-					ctx, cancel := context.WithTimeout(clusterCtx, clusterTimeout)
-					defer cancel()
-
-					nodes, err := h.k8sClient.GetNodes(ctx, clusterName)
-					if err != nil {
-						errTracker.add(clusterName, err)
-					} else if len(nodes) > 0 {
-						mu.Lock()
-						allNodes = append(allNodes, nodes...)
-						mu.Unlock()
-					}
+			allNodes, errTracker := queryAllClustersWithTimeout(h.requestContext(c), clusters, timeout,
+				func(ctx context.Context, clusterName string) ([]k8s.NodeInfo, error) {
+					return h.k8sClient.GetNodes(ctx, clusterName)
 				})
-			}
-
-			WaitWithDeadline(&wg, clusterCancel, MaxResponseDeadline)
 			return c.JSON(errTracker.annotate(fiber.Map{"nodes": allNodes, "source": "k8s"}))
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		nodes, err := h.k8sClient.GetNodes(ctx, cluster)
@@ -272,7 +247,7 @@ func (h *MCPHandlers) GetEvents(c *fiber.Ctx) error {
 
 	// Try MCP bridge first
 	if h.bridge != nil {
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		events, err := h.bridge.GetEvents(ctx, cluster, namespace, limit)
@@ -288,7 +263,10 @@ func (h *MCPHandlers) GetEvents(c *fiber.Ctx) error {
 		if cluster == "" {
 			// Use deduplicated clusters to avoid querying the same physical cluster
 			// via multiple kubeconfig contexts (e.g. "vllm-d" and its long OpenShift name)
-			clusters, _, err := h.k8sClient.HealthyClusters(c.Context())
+			timeout := h.defaultTimeout()
+			hcCtx, hcCancel := h.withRequestTimeout(c, timeout)
+			clusters, _, err := h.k8sClient.HealthyClusters(hcCtx)
+			hcCancel()
 			if err != nil {
 				return HandleK8sError(c, err)
 			}
@@ -303,38 +281,10 @@ func (h *MCPHandlers) GetEvents(c *fiber.Ctx) error {
 			}
 
 			// Query clusters with bounded concurrency and a per-cluster timeout.
-			var wg sync.WaitGroup
-			var mu sync.Mutex
-			allEvents := make([]k8s.Event, 0)
-			clusterTimeout := mcpDefaultTimeout
-			var errTracker clusterErrorTracker
-
-			clusterCtx, clusterCancel := context.WithCancel(c.Context())
-			defer clusterCancel()
-
-			sem := make(chan struct{}, maxConcurrentClusterQueries)
-			for _, cl := range clusters {
-				wg.Add(1)
-				clusterName := cl.Name
-				sem <- struct{}{}
-				safego.GoWith("mcp-cluster/events/"+clusterName, func() {
-					defer func() { <-sem }()
-					defer wg.Done()
-					ctx, cancel := context.WithTimeout(clusterCtx, clusterTimeout)
-					defer cancel()
-
-					events, err := h.k8sClient.GetEvents(ctx, clusterName, namespace, perClusterLimit)
-					if err != nil {
-						errTracker.add(clusterName, err)
-					} else if len(events) > 0 {
-						mu.Lock()
-						allEvents = append(allEvents, events...)
-						mu.Unlock()
-					}
+			allEvents, errTracker := queryAllClustersWithTimeout(h.requestContext(c), clusters, timeout,
+				func(ctx context.Context, clusterName string) ([]k8s.Event, error) {
+					return h.k8sClient.GetEvents(ctx, clusterName, namespace, perClusterLimit)
 				})
-			}
-
-			WaitWithDeadline(&wg, clusterCancel, MaxResponseDeadline)
 
 			// Sort by LastSeen parsed as time (most recent first).
 			// Lexicographic string compare is unreliable across timezones
@@ -346,7 +296,7 @@ func (h *MCPHandlers) GetEvents(c *fiber.Ctx) error {
 			return c.JSON(errTracker.annotate(fiber.Map{"events": allEvents, "source": "k8s"}))
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		events, err := h.k8sClient.GetEvents(ctx, cluster, namespace, limit)
@@ -382,7 +332,7 @@ func (h *MCPHandlers) GetWarningEvents(c *fiber.Ctx) error {
 
 	// Try MCP bridge first
 	if h.bridge != nil {
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		events, err := h.bridge.GetWarningEvents(ctx, cluster, namespace, limit)
@@ -396,7 +346,10 @@ func (h *MCPHandlers) GetWarningEvents(c *fiber.Ctx) error {
 	if h.k8sClient != nil {
 		// If no cluster specified, query deduplicated clusters in parallel
 		if cluster == "" {
-			clusters, _, err := h.k8sClient.HealthyClusters(c.Context())
+			timeout := h.defaultTimeout()
+			hcCtx, hcCancel := h.withRequestTimeout(c, timeout)
+			clusters, _, err := h.k8sClient.HealthyClusters(hcCtx)
+			hcCancel()
 			if err != nil {
 				return HandleK8sError(c, err)
 			}
@@ -410,38 +363,10 @@ func (h *MCPHandlers) GetWarningEvents(c *fiber.Ctx) error {
 				perClusterLimit = 10
 			}
 
-			var wg sync.WaitGroup
-			var mu sync.Mutex
-			allEvents := make([]k8s.Event, 0)
-			clusterTimeout := mcpDefaultTimeout
-			var errTracker clusterErrorTracker
-
-			clusterCtx, clusterCancel := context.WithCancel(c.Context())
-			defer clusterCancel()
-
-			sem := make(chan struct{}, maxConcurrentClusterQueries)
-			for _, cl := range clusters {
-				wg.Add(1)
-				clusterName := cl.Name
-				sem <- struct{}{}
-				safego.GoWith("mcp-cluster/warnings/"+clusterName, func() {
-					defer func() { <-sem }()
-					defer wg.Done()
-					ctx, cancel := context.WithTimeout(clusterCtx, clusterTimeout)
-					defer cancel()
-
-					events, err := h.k8sClient.GetWarningEvents(ctx, clusterName, namespace, perClusterLimit)
-					if err != nil {
-						errTracker.add(clusterName, err)
-					} else if len(events) > 0 {
-						mu.Lock()
-						allEvents = append(allEvents, events...)
-						mu.Unlock()
-					}
+			allEvents, errTracker := queryAllClustersWithTimeout(h.requestContext(c), clusters, timeout,
+				func(ctx context.Context, clusterName string) ([]k8s.Event, error) {
+					return h.k8sClient.GetWarningEvents(ctx, clusterName, namespace, perClusterLimit)
 				})
-			}
-
-			WaitWithDeadline(&wg, clusterCancel, MaxResponseDeadline)
 
 			// Sort by LastSeen parsed as time (most recent first).
 			// Lexicographic string compare is unreliable across timezones
@@ -453,7 +378,7 @@ func (h *MCPHandlers) GetWarningEvents(c *fiber.Ctx) error {
 			return c.JSON(errTracker.annotate(fiber.Map{"events": allEvents, "source": "k8s"}))
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		events, err := h.k8sClient.GetWarningEvents(ctx, cluster, namespace, limit)
@@ -487,47 +412,22 @@ func (h *MCPHandlers) CheckSecurityIssues(c *fiber.Ctx) error {
 	if h.k8sClient != nil {
 		// If no cluster specified, query all clusters in parallel
 		if cluster == "" {
-			clusters, _, err := h.k8sClient.HealthyClusters(c.Context())
+			timeout := h.defaultTimeout()
+			hcCtx, hcCancel := h.withRequestTimeout(c, timeout)
+			clusters, _, err := h.k8sClient.HealthyClusters(hcCtx)
+			hcCancel()
 			if err != nil {
 				return HandleK8sError(c, err)
 			}
 
-			var wg sync.WaitGroup
-			var mu sync.Mutex
-			allIssues := make([]k8s.SecurityIssue, 0)
-			clusterTimeout := mcpDefaultTimeout
-			var errTracker clusterErrorTracker
-
-			clusterCtx, clusterCancel := context.WithCancel(c.Context())
-			defer clusterCancel()
-
-			sem := make(chan struct{}, maxConcurrentClusterQueries)
-			for _, cl := range clusters {
-				wg.Add(1)
-				clusterName := cl.Name
-				sem <- struct{}{}
-				safego.GoWith("mcp-cluster/security/"+clusterName, func() {
-					defer func() { <-sem }()
-					defer wg.Done()
-					ctx, cancel := context.WithTimeout(clusterCtx, clusterTimeout)
-					defer cancel()
-
-					issues, err := h.k8sClient.CheckSecurityIssues(ctx, clusterName, namespace)
-					if err != nil {
-						errTracker.add(clusterName, err)
-					} else if len(issues) > 0 {
-						mu.Lock()
-						allIssues = append(allIssues, issues...)
-						mu.Unlock()
-					}
+			allIssues, errTracker := queryAllClustersWithTimeout(h.requestContext(c), clusters, timeout,
+				func(ctx context.Context, clusterName string) ([]k8s.SecurityIssue, error) {
+					return h.k8sClient.CheckSecurityIssues(ctx, clusterName, namespace)
 				})
-			}
-
-			WaitWithDeadline(&wg, clusterCancel, MaxResponseDeadline)
 			return c.JSON(errTracker.annotate(fiber.Map{"issues": allIssues, "source": "k8s"}))
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		issues, err := h.k8sClient.CheckSecurityIssues(ctx, cluster, namespace)
@@ -549,7 +449,10 @@ func (h *MCPHandlers) GetNamespacesOverview(c *fiber.Ctx) error {
 	if h.k8sClient == nil {
 		return c.JSON(fiber.Map{"namespaces": []any{}})
 	}
-	clusters, _, err := h.k8sClient.HealthyClusters(c.Context())
+	timeout := h.defaultTimeout()
+	hcCtx, hcCancel := h.withRequestTimeout(c, timeout)
+	clusters, _, err := h.k8sClient.HealthyClusters(hcCtx)
+	hcCancel()
 	if err != nil {
 		return HandleK8sError(c, err)
 	}
@@ -558,37 +461,19 @@ func (h *MCPHandlers) GetNamespacesOverview(c *fiber.Ctx) error {
 		Name    string `json:"name"`
 		Cluster string `json:"cluster"`
 	}
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-	allNS := make([]nsEntry, 0)
 
-	clusterCtx, clusterCancel := context.WithCancel(c.Context())
-	defer clusterCancel()
-
-	sem := make(chan struct{}, maxConcurrentClusterQueries)
-	for _, cl := range clusters {
-		wg.Add(1)
-		clusterName := cl.Name
-		sem <- struct{}{}
-		safego.GoWith("mcp-cluster/namespaces/"+clusterName, func() {
-			defer func() { <-sem }()
-			defer wg.Done()
-			ctx, cancel := context.WithTimeout(clusterCtx, mcpDefaultTimeout)
-			defer cancel()
-
+	allNS, _ := queryAllClustersWithTimeout(h.requestContext(c), clusters, timeout,
+		func(ctx context.Context, clusterName string) ([]nsEntry, error) {
 			nsList, err := h.k8sClient.ListNamespacesWithDetails(ctx, clusterName)
 			if err != nil {
-				return
+				return nil, nil
 			}
-			mu.Lock()
+			entries := make([]nsEntry, 0, len(nsList))
 			for _, ns := range nsList {
-				allNS = append(allNS, nsEntry{Name: ns.Name, Cluster: clusterName})
+				entries = append(entries, nsEntry{Name: ns.Name, Cluster: clusterName})
 			}
-			mu.Unlock()
+			return entries, nil
 		})
-	}
-
-	WaitWithDeadline(&wg, clusterCancel, MaxResponseDeadline)
 	return c.JSON(fiber.Map{"namespaces": allNS})
 }
 
@@ -609,7 +494,9 @@ func (h *MCPHandlers) GetProviderHealthStub(c *fiber.Ctx) error {
 	if h.k8sClient == nil {
 		return c.JSON(fiber.Map{"providers": []any{}})
 	}
-	clusters, _, err := h.k8sClient.HealthyClusters(c.Context())
+	ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
+	defer cancel()
+	clusters, _, err := h.k8sClient.HealthyClusters(ctx)
 	if err != nil {
 		return c.JSON(fiber.Map{"providers": []any{}, "error": "error checking cluster health"})
 	}

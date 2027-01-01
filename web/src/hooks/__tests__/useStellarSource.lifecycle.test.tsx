@@ -302,12 +302,12 @@ describe('useStellarSource — Initial state and SSE messages', () => {
     vi.useFakeTimers()
     // Clear token so waitForToken() polls asynchronously, letting us reach refreshState()
     localStorage.clear()
-    let tokenResolve!: (value: string) => void
+    // Use a mutable flag to control token availability synchronously
+    // (safeGetItem is synchronous; returning a Promise breaks hasStellarAuthCredentials)
+    let tokenAvailable = false
     mockLocalStorage.safeGetItem.mockImplementation((key) => {
       if (key === 'token') {
-        return new Promise((resolve) => {
-          tokenResolve = resolve
-        })
+        return tokenAvailable ? 'test-token' : null
       }
       return localStorage.getItem(key)
     })
@@ -332,7 +332,7 @@ describe('useStellarSource — Initial state and SSE messages', () => {
     })
     // Now provide the token so waitForToken() resolves
     await act(async () => {
-      tokenResolve!('test-token')
+      tokenAvailable = true
       await Promise.resolve()
     })
     // At this point waitForToken() has resolved, refreshState() is pending on getState()

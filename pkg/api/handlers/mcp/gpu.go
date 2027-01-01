@@ -25,19 +25,21 @@ func (h *MCPHandlers) GetGPUNodes(c *fiber.Ctx) error {
 	if h.k8sClient != nil {
 		// If no cluster specified, query all clusters in parallel
 		if cluster == "" {
-			clusters, _, err := h.k8sClient.HealthyClusters(c.Context())
+			hcCtx, hcCancel := h.withRequestTimeout(c, h.defaultTimeout())
+			clusters, _, err := h.k8sClient.HealthyClusters(hcCtx)
+			hcCancel()
 			if err != nil {
 				return HandleK8sError(c, err)
 			}
 
-			allNodes, errTracker := queryAllClustersWithTimeout(c.Context(), clusters, mcpExtendedTimeout,
+			allNodes, errTracker := queryAllClustersWithTimeout(h.requestContext(c), clusters, mcpExtendedTimeout,
 				func(ctx context.Context, clusterName string) ([]k8s.GPUNode, error) {
 					return h.k8sClient.GetGPUNodes(ctx, clusterName)
 				})
 			return c.JSON(errTracker.annotate(fiber.Map{"nodes": allNodes, "source": "k8s"}))
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), mcpExtendedTimeout)
+		ctx, cancel := h.withRequestTimeout(c, mcpExtendedTimeout)
 		defer cancel()
 
 		nodes, err := h.k8sClient.GetGPUNodes(ctx, cluster)
@@ -66,19 +68,21 @@ func (h *MCPHandlers) GetGPUNodeHealth(c *fiber.Ctx) error {
 
 	if h.k8sClient != nil {
 		if cluster == "" {
-			clusters, _, err := h.k8sClient.HealthyClusters(c.Context())
+			hcCtx, hcCancel := h.withRequestTimeout(c, h.defaultTimeout())
+			clusters, _, err := h.k8sClient.HealthyClusters(hcCtx)
+			hcCancel()
 			if err != nil {
 				return HandleK8sError(c, err)
 			}
 
-			allNodes, errTracker := queryAllClustersWithTimeout(c.Context(), clusters, mcpExtendedTimeout,
+			allNodes, errTracker := queryAllClustersWithTimeout(h.requestContext(c), clusters, mcpExtendedTimeout,
 				func(ctx context.Context, clusterName string) ([]k8s.GPUNodeHealthStatus, error) {
 					return h.k8sClient.GetGPUNodeHealth(ctx, clusterName)
 				})
 			return c.JSON(errTracker.annotate(fiber.Map{"nodes": allNodes, "source": "k8s"}))
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), mcpExtendedTimeout)
+		ctx, cancel := h.withRequestTimeout(c, mcpExtendedTimeout)
 		defer cancel()
 
 		nodes, err := h.k8sClient.GetGPUNodeHealth(ctx, cluster)
@@ -112,7 +116,7 @@ func (h *MCPHandlers) GetGPUHealthCronJobStatus(c *fiber.Ctx) error {
 		return httputil.ErrNoClusterAccess(c)
 	}
 
-	ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+	ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 	defer cancel()
 
 	status, err := h.k8sClient.GetGPUHealthCronJobStatus(ctx, cluster)
@@ -149,7 +153,7 @@ func (h *MCPHandlers) GetGPUHealthCronJobResults(c *fiber.Ctx) error {
 		return httputil.ErrNoClusterAccess(c)
 	}
 
-	ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+	ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 	defer cancel()
 
 	status, err := h.k8sClient.GetGPUHealthCronJobStatus(ctx, cluster)
@@ -174,12 +178,15 @@ func (h *MCPHandlers) GetNVIDIAOperatorStatus(c *fiber.Ctx) error {
 	if h.k8sClient != nil {
 		// If no cluster specified, query all clusters in parallel
 		if cluster == "" {
-			clusters, _, err := h.k8sClient.HealthyClusters(c.Context())
+			timeout := h.defaultTimeout()
+			hcCtx, hcCancel := h.withRequestTimeout(c, timeout)
+			clusters, _, err := h.k8sClient.HealthyClusters(hcCtx)
+			hcCancel()
 			if err != nil {
 				return HandleK8sError(c, err)
 			}
 
-			allStatus, errTracker := queryAllClusters(c.Context(), clusters,
+			allStatus, errTracker := queryAllClustersWithTimeout(h.requestContext(c), clusters, timeout,
 				func(ctx context.Context, clusterName string) ([]*k8s.NVIDIAOperatorStatus, error) {
 					status, err := h.k8sClient.GetNVIDIAOperatorStatus(ctx, clusterName)
 					if err != nil {
@@ -193,7 +200,7 @@ func (h *MCPHandlers) GetNVIDIAOperatorStatus(c *fiber.Ctx) error {
 			return c.JSON(errTracker.annotate(fiber.Map{"operators": allStatus, "source": "k8s"}))
 		}
 
-		ctx, cancel := context.WithTimeout(c.Context(), mcpDefaultTimeout)
+		ctx, cancel := h.withRequestTimeout(c, h.defaultTimeout())
 		defer cancel()
 
 		status, err := h.k8sClient.GetNVIDIAOperatorStatus(ctx, cluster)

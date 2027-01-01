@@ -1,5 +1,5 @@
 import { Component, type ReactNode, type ErrorInfo } from 'react'
-import { AlertTriangle, RotateCcw } from 'lucide-react'
+import { AlertTriangle, RefreshCw, RotateCcw } from 'lucide-react'
 import { Button } from '../ui/Button'
 import { emitError, markErrorReported } from '../../lib/analytics'
 import { isChunkLoadError } from '../../lib/chunkErrors'
@@ -14,6 +14,8 @@ interface Props {
   fallbackMessage?: string
   fallbackRetryLabel?: (retriesLeft: number) => string
   fallbackReloadMessage?: string
+  fallbackResetLabel?: string
+  onReset?: () => void
   onError?: (error: Error, errorInfo: ErrorInfo) => void
 }
 
@@ -77,13 +79,22 @@ export class DynamicCardErrorBoundary extends Component<Props, State> {
     this.setState({ hasError: false, error: null, pendingRetry: true })
   }
 
+  handleReset = () => {
+    this.setState({ hasError: false, error: null, retryCount: 0, pendingRetry: false })
+    this.props.onReset?.()
+  }
+
   render() {
     if (this.state.hasError) {
       const retriesExhausted = this.state.retryCount >= MAX_RETRY_ATTEMPTS
       const retriesLeft = MAX_RETRY_ATTEMPTS - this.state.retryCount
+      const hasResetHandler = Boolean(this.props.onReset)
       return (
-        <div className="h-full flex flex-col items-center justify-center p-4 text-center">
-          <AlertTriangle className="w-8 h-8 text-red-400 mb-2" />
+        <div
+          role="alert"
+          className="h-full flex flex-col items-center justify-center p-4 text-center"
+        >
+          <AlertTriangle className="w-8 h-8 text-red-400 mb-2" aria-hidden="true" />
           <p className="text-sm font-medium text-red-400 mb-1">
             {this.props.fallbackTitle || 'Card Render Error'}
           </p>
@@ -91,18 +102,45 @@ export class DynamicCardErrorBoundary extends Component<Props, State> {
             {this.props.fallbackMessage || this.state.error?.message || 'An unexpected error occurred while rendering this card.'}
           </p>
           {retriesExhausted ? (
-            <p className="text-xs text-muted-foreground">
-              {this.props.fallbackReloadMessage || 'Reload the page to try again.'}
-            </p>
+            <div className="flex flex-col items-center gap-2">
+              <p className="text-xs text-muted-foreground">
+                {this.props.fallbackReloadMessage || 'Reload the page to try again.'}
+              </p>
+              {hasResetHandler && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={this.handleReset}
+                  icon={<RefreshCw className="w-3 h-3" aria-hidden="true" />}
+                >
+                  {this.props.fallbackResetLabel || 'Reset Card'}
+                </Button>
+              )}
+            </div>
           ) : (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={this.handleRetry}
-              icon={<RotateCcw className="w-3 h-3" />}
-            >
-              {this.props.fallbackRetryLabel?.(retriesLeft) || `Retry (${retriesLeft} left)`}
-            </Button>
+            <div className="flex items-center justify-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={this.handleRetry}
+                icon={<RotateCcw className="w-3 h-3" aria-hidden="true" />}
+              >
+                {this.props.fallbackRetryLabel?.(retriesLeft) || `Retry (${retriesLeft} left)`}
+              </Button>
+              {hasResetHandler && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={this.handleReset}
+                  icon={<RefreshCw className="w-3 h-3" aria-hidden="true" />}
+                >
+                  {this.props.fallbackResetLabel || 'Reset Card'}
+                </Button>
+              )}
+            </div>
           )}
         </div>
       )

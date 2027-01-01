@@ -19,6 +19,20 @@
 #      ships with GitHub's auto-generated commit-subject notes instead
 #      of the curated record - the exact gap that produced v0.4.1's
 #      one-commit release notes for a 34-commit range.
+#   3. STALE VERSION SECTION (S2, console#26866) - the tag's section
+#      exists but predates the tag range it will be published against.
+#      Both classes above check existence, not currency; a lost weekly
+#      window whose promotion PR already merged (the Dec-27 #26602
+#      shape: the promotion exists, the section exists, the tag does
+#      not, and the next weekly re-uses the same version number against
+#      a moved tree) recreates a section that passes both checks while
+#      the [Unreleased] section below it still holds bullets the tag's
+#      section does not carry - the release under-reports everything
+#      merged since the promotion. The minimal currency test: when the
+#      tag's section exists, the [Unreleased] section directly below
+#      the promoted headings must be empty of bullets (a non-empty
+#      [Unreleased] at tag time means work is in the tree that the
+#      tag's section does not carry).
 #
 # Usage (the release runner runs this between the fold and the tag, or
 # the release workflow runs it before GoReleaser; the workflow step
@@ -26,7 +40,7 @@
 #
 #   TAG=v0.4.2 bash scripts/check-release-changelog.sh
 #
-# Exit codes: 0 release-ready, 1 changelog drift of either class,
+# Exit codes: 0 release-ready, 1 changelog drift of any class,
 # 2 usage error (TAG missing or malformed).
 #
 # Requirements: bash 4+, grep. Offline and deterministic: no git
@@ -105,6 +119,20 @@ fi
 if [ "$SECTION_PRESENT" -eq 0 ]; then
   echo "check-release-changelog: CHANGELOG.md has no '${SECTION}' section - promote [Unreleased] to the version heading before tagging ${TAG} (see docs/RELEASING.md, Changelog)" >&2
   ERRORS=$((ERRORS + 1))
+else
+  # Class S2 (console#26866): the section exists - verify it is
+  # current, not merely present. A non-empty [Unreleased] section
+  # below the promoted heading means the tree carries work the tag's
+  # section does not (the lost-window shape #26602 left: the fold and
+  # the promotion both ran, but the tree moved past the promotion).
+  # Bullets are the markdown list items ('- ' / '* ' / '+ ') the
+  # assembler emits; subsection headings and prose do not count.
+  UNRELEASED_BULLETS="$(sed -n "/^## \[Unreleased\]/,/^## \[/p" "$CHANGELOG" \
+    | grep -cE '^[[:space:]]*[-*+] ' || true)"
+  if [ "$UNRELEASED_BULLETS" -gt 0 ]; then
+    echo "check-release-changelog: the '${SECTION}' section is stale - [Unreleased] holds ${UNRELEASED_BULLETS} bullet(s) the section does not carry (the lost-window shape, #26866): fold [Unreleased] into the version section before tagging ${TAG}" >&2
+    ERRORS=$((ERRORS + 1))
+  fi
 fi
 
 if [ "$ERRORS" -gt 0 ]; then

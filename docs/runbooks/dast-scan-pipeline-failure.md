@@ -97,7 +97,7 @@ build-gate.
      -t https://console.kubestellar.io -r report.html
 
    # Nuclei
-   nuclei -u https://console.kubestellar.io -severity medium,high,critical -json
+   nuclei -u https://console.kubestellar.io -severity medium,high,critical -jsonl
    ```
 3. If a previously-open `[nightly:dast-zap]` or `[nightly:dast-nuclei]` issue has a
    warning comment saying the scan itself failed (rather than a clean-scan

@@ -263,21 +263,7 @@ func (c *Client) Stop() error {
 
 		// #7398 — Actively fail all in-flight RPC calls so callers unblock
 		// immediately instead of waiting for context timeout.
-		c.mu.Lock()
-		for key, ch := range c.pending {
-			select {
-			case ch <- &Response{
-				JSONRPC: "2.0",
-				Error: &Error{
-					Code:    -32000,
-					Message: "client stopped",
-				},
-			}:
-			default:
-			}
-			delete(c.pending, key)
-		}
-		c.mu.Unlock()
+		c.failPending("client stopped")
 
 		// Close stdin pipe to send EOF to the server process
 		c.closeStdin()
@@ -368,7 +354,7 @@ func (c *Client) initialize(ctx context.Context) error {
 
 	// Send initialized notification — propagate the error so callers
 	// detect a failed write (e.g. child process died) (#6943).
-	if err := c.notify("notifications/initialized", nil); err != nil {
+	if err := c.notifyWithContext(ctx, "notifications/initialized", nil); err != nil {
 		return fmt.Errorf("failed to send initialized notification: %w", err)
 	}
 
@@ -394,6 +380,10 @@ func (c *Client) listTools(ctx context.Context) error {
 }
 
 func (c *Client) call(ctx context.Context, method string, params interface{}) (json.RawMessage, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	id := c.idSeq.Add(1)
 	key := idKey(id)
 
@@ -415,7 +405,7 @@ func (c *Client) call(ctx context.Context, method string, params interface{}) (j
 		c.mu.Unlock()
 	}()
 
-	if err := c.send(req); err != nil {
+	if err := c.sendWithContext(ctx, req); err != nil {
 		return nil, err
 	}
 
@@ -437,12 +427,16 @@ func (c *Client) call(ctx context.Context, method string, params interface{}) (j
 }
 
 func (c *Client) notify(method string, params interface{}) error {
+	return c.notifyWithContext(context.Background(), method, params)
+}
+
+func (c *Client) notifyWithContext(ctx context.Context, method string, params interface{}) error {
 	req := Request{
 		JSONRPC: "2.0",
 		Method:  method,
 		Params:  params,
 	}
-	return c.send(req)
+	return c.sendWithContext(ctx, req)
 }
 
 func (c *Client) closeStdin() {
@@ -460,6 +454,22 @@ func (c *Client) closeStdin() {
 const stdinWriteTimeout = 30 * time.Second
 
 func (c *Client) send(req Request) error {
+	return c.sendWithContext(context.Background(), req)
+}
+
+func (c *Client) sendWithContext(ctx context.Context, req Request) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	select {
+	case <-c.done:
+		return fmt.Errorf("client stopped while writing to stdin")
+	default:
+	}
+
 	data, err := json.Marshal(req)
 	if err != nil {
 		return fmt.Errorf("failed to marshal request: %w", err)
@@ -469,6 +479,9 @@ func (c *Client) send(req Request) error {
 
 	// Use a dedicated write mutex so a blocked write cannot starve
 	// callers that only need c.mu for the pending map (#6944).
+	// Acquire writeMu inside the writer goroutine so a caller waiting on
+	// an already-blocked stdin write still honors ctx cancellation, client
+	// shutdown, and stdinWriteTimeout.
 	//
 	// #7395 — If the write blocks past the timeout, close stdin to
 	// unblock the goroutine so it releases writeMu instead of holding
@@ -476,9 +489,13 @@ func (c *Client) send(req Request) error {
 	type writeResult struct{ err error }
 	ch := make(chan writeResult, 1)
 
-	c.writeMu.Lock()
 	safego.Go(func() {
+		c.writeMu.Lock()
 		defer c.writeMu.Unlock()
+		if err := ctx.Err(); err != nil {
+			ch <- writeResult{err: err}
+			return
+		}
 		if c.stdin == nil {
 			ch <- writeResult{err: fmt.Errorf("stdin is nil (connection unavailable)")}
 			return
@@ -487,13 +504,20 @@ func (c *Client) send(req Request) error {
 		ch <- writeResult{err: werr}
 	})
 
+	timer := time.NewTimer(stdinWriteTimeout)
+	defer timer.Stop()
+
 	select {
 	case res := <-ch:
 		if res.err != nil {
 			return fmt.Errorf("failed to send request: %w", res.err)
 		}
 		return nil
-	case <-time.After(stdinWriteTimeout):
+	case <-ctx.Done():
+		// Do not close stdin on caller cancellation so other concurrent RPCs
+		// sharing the stdio pipe are not disrupted.
+		return ctx.Err()
+	case <-timer.C:
 		// Close stdin to unblock the stuck Write goroutine — this causes
 		// Write to return with an error, releasing writeMu via defer.
 		c.closeStdin()
@@ -503,7 +527,34 @@ func (c *Client) send(req Request) error {
 	}
 }
 
+// failPending actively fails all in-flight RPC calls waiting in c.pending so
+// callers unblock immediately instead of waiting for context timeout.
+func (c *Client) failPending(message string) {
+	c.mu.Lock()
+	for key, ch := range c.pending {
+		select {
+		case ch <- &Response{
+			JSONRPC: "2.0",
+			Error: &Error{
+				Code:    -32000,
+				Message: message,
+			},
+		}:
+		default:
+		}
+		delete(c.pending, key)
+	}
+	c.mu.Unlock()
+}
+
 func (c *Client) readResponses() {
+	// Mark client unavailable and fail any in-flight callers whenever the
+	// reader exits (child crash, EOF, or bufio.ErrTooLong).
+	defer func() {
+		c.ready.Store(false)
+		c.failPending("mcp response stream closed")
+	}()
+
 	// #7959 — Use bufio.Scanner with a bounded buffer so a child that writes
 	// an unterminated line cannot force unbounded growth. The initial buffer
 	// is small; Scanner will grow it up to mcpMaxResponseBytes on demand and
