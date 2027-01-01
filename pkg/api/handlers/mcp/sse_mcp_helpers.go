@@ -3,44 +3,11 @@ package mcp
 import (
 	"bufio"
 	"bytes"
-	"context"
 	"encoding/json"
 	"log/slog"
-	"sync"
-	"time"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/kubestellar/console/pkg/safego"
 )
-
-// maxResponseDeadline is the maximum time any multi-cluster REST handler will
-// wait before returning whatever data has been collected. This is a fallback
-// for when SSE streaming is not used. Set to 30s to allow healthy clusters
-// time to respond (offline clusters are now skipped via HealthyClusters).
-const maxResponseDeadline = 30 * time.Second
-
-// waitWithDeadline waits for all goroutines in wg to finish, but returns
-// early if the deadline is reached. When the deadline fires, cancel is
-// called to signal the in-flight goroutines to stop, so they exit promptly
-// rather than running indefinitely in the background. Returns true if the
-// deadline was hit (partial results), false if all goroutines completed in
-// time.
-func waitWithDeadline(wg *sync.WaitGroup, cancel context.CancelFunc, deadline time.Duration) bool {
-	done := make(chan struct{})
-	safego.Go(func() {
-		wg.Wait()
-		close(done)
-	})
-	timer := time.NewTimer(deadline)
-	defer timer.Stop()
-	select {
-	case <-done:
-		return false
-	case <-timer.C:
-		cancel()
-		return true
-	}
-}
 
 // streamDemoSSE streams demo data as a single SSE event for endpoints
 // that support server-sent events.

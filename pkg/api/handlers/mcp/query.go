@@ -33,7 +33,7 @@ func queryAllClusters[T any](
 	clusters []k8s.ClusterInfo,
 	queryFn func(ctx context.Context, clusterName string) ([]T, error),
 ) ([]T, *clusterErrorTracker) {
-	return queryAllClustersWithTimeout(ctx, clusters, mcpDefaultTimeout, queryFn)
+	return queryAllClustersWithTimeout(ctx, clusters, resolveMCPDefaultTimeout(), queryFn)
 }
 
 // maxConcurrentClusterQueries bounds the number of simultaneous per-cluster
@@ -49,6 +49,9 @@ func queryAllClustersWithTimeout[T any](
 	perClusterTimeout time.Duration,
 	queryFn func(ctx context.Context, clusterName string) ([]T, error),
 ) ([]T, *clusterErrorTracker) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	results := make([]T, 0)
@@ -59,10 +62,22 @@ func queryAllClustersWithTimeout[T any](
 
 	sem := make(chan struct{}, maxConcurrentClusterQueries)
 
+loop:
 	for _, cl := range clusters {
+		if clusterCtx.Err() != nil {
+			break
+		}
+		select {
+		case <-clusterCtx.Done():
+			break loop
+		case sem <- struct{}{}: // acquire semaphore slot
+		}
+		if clusterCtx.Err() != nil {
+			<-sem
+			break
+		}
 		wg.Add(1)
 		clusterName := cl.Name
-		sem <- struct{}{} // acquire semaphore slot
 		safego.GoWith("mcp-query/"+clusterName, func() {
 			defer func() { <-sem }() // release semaphore slot
 			defer wg.Done()
@@ -79,6 +94,10 @@ func queryAllClustersWithTimeout[T any](
 		})
 	}
 
-	WaitWithDeadline(&wg, clusterCancel, MaxResponseDeadline)
-	return results, errTracker
+	waitWithContextDeadline(clusterCtx, &wg, clusterCancel, MaxResponseDeadline)
+	mu.Lock()
+	snapshot := make([]T, len(results))
+	copy(snapshot, results)
+	mu.Unlock()
+	return snapshot, errTracker
 }

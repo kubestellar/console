@@ -3,6 +3,9 @@ package mcp
 import (
 	"context"
 	"log/slog"
+	"os"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -30,14 +33,49 @@ const MaxResponseDeadline = 30 * time.Second
 // mcpHealthTimeout is the timeout for multi-cluster health check aggregation.
 const mcpHealthTimeout = 60 * time.Second
 
-// mcpDefaultTimeout is the per-cluster timeout for standard MCP data fetches.
+// mcpDefaultTimeout is the default per-cluster timeout for standard MCP data
+// fetches when MCP_K8S_TIMEOUT_SECONDS is not configured.
 const mcpDefaultTimeout = 15 * time.Second
+
+// mcpTimeoutEnvVar overrides mcpDefaultTimeout (in whole seconds) when set to
+// a valid integer within [minMCPRequestTimeout, maxMCPRequestTimeout].
+const mcpTimeoutEnvVar = "MCP_K8S_TIMEOUT_SECONDS"
+
+// minMCPRequestTimeout and maxMCPRequestTimeout bound MCP_K8S_TIMEOUT_SECONDS.
+const (
+	minMCPRequestTimeout = 1 * time.Second
+	maxMCPRequestTimeout = 5 * time.Minute
+)
 
 // mcpExtendedTimeout is the per-cluster timeout for heavier MCP operations
 // (e.g. deployments, GPU queries) that may need extra time.
 const mcpExtendedTimeout = 30 * time.Second
 
-// waitWithDeadline waits for all goroutines in wg to finish, but returns
+// resolveMCPDefaultTimeout returns the configured per-cluster timeout from
+// MCP_K8S_TIMEOUT_SECONDS, falling back to mcpDefaultTimeout when unset,
+// non-numeric, or outside [minMCPRequestTimeout, maxMCPRequestTimeout].
+func resolveMCPDefaultTimeout() time.Duration {
+	raw := strings.TrimSpace(os.Getenv(mcpTimeoutEnvVar))
+	if raw == "" {
+		return mcpDefaultTimeout
+	}
+	secs, err := strconv.Atoi(raw)
+	if err != nil {
+		slog.Warn("[MCP] invalid timeout env var, using default",
+			"env", mcpTimeoutEnvVar, "value", raw, "default", mcpDefaultTimeout)
+		return mcpDefaultTimeout
+	}
+	d := time.Duration(secs) * time.Second
+	if d < minMCPRequestTimeout || d > maxMCPRequestTimeout {
+		slog.Warn("[MCP] timeout env var out of range, using default",
+			"env", mcpTimeoutEnvVar, "value", raw,
+			"min", minMCPRequestTimeout, "max", maxMCPRequestTimeout, "default", mcpDefaultTimeout)
+		return mcpDefaultTimeout
+	}
+	return d
+}
+
+// WaitWithDeadline waits for all goroutines in wg to finish, but returns
 // early if the deadline is reached. When the deadline fires, cancel is
 // called to signal the in-flight goroutines to stop, so they exit promptly
 // rather than running indefinitely in the background. Returns true if the
@@ -54,6 +92,34 @@ func WaitWithDeadline(wg *sync.WaitGroup, cancel context.CancelFunc, deadline ti
 	select {
 	case <-done:
 		return false
+	case <-timer.C:
+		cancel()
+		return true
+	}
+}
+
+// waitWithContextDeadline waits for all goroutines in wg to finish, returning
+// early if ctx is canceled or deadline elapses. On either early exit, cancel
+// is called to signal in-flight goroutines to stop promptly. Returns true if
+// the wait ended early (canceled or timed out), false if all goroutines
+// completed in time.
+func waitWithContextDeadline(ctx context.Context, wg *sync.WaitGroup, cancel context.CancelFunc, deadline time.Duration) bool {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	done := make(chan struct{})
+	safego.Go(func() {
+		wg.Wait()
+		close(done)
+	})
+	timer := time.NewTimer(deadline)
+	defer timer.Stop()
+	select {
+	case <-done:
+		return false
+	case <-ctx.Done():
+		cancel()
+		return true
 	case <-timer.C:
 		cancel()
 		return true
@@ -97,7 +163,11 @@ func (t *clusterErrorTracker) add(cluster string, err error) {
 // cluster errors. If all clusters succeeded, the response is unchanged.
 func (t *clusterErrorTracker) annotate(resp fiber.Map) fiber.Map {
 	t.mu.Lock()
-	errs := t.errors
+	var errs []k8shandlers.ClusterError
+	if len(t.errors) > 0 {
+		errs = make([]k8shandlers.ClusterError, len(t.errors))
+		copy(errs, t.errors)
+	}
 	t.mu.Unlock()
 	if len(errs) > 0 {
 		resp["partial"] = true
@@ -163,9 +233,37 @@ type mcpClient interface {
 
 // MCPHandlers handles MCP-related API endpoints
 type MCPHandlers struct {
-	bridge    *mcp.Bridge
-	k8sClient mcpClient
-	store     store.Store
+	bridge         *mcp.Bridge
+	k8sClient      mcpClient
+	store          store.Store
+	requestTimeout time.Duration
+}
+
+// requestContext returns the request's UserContext so cancellation, deadlines,
+// and trace values propagate to downstream Kubernetes and MCP calls. Unlike
+// c.Context() (*fasthttp.RequestCtx), UserContext cancels on request context
+// cancellation and is not recycled by fasthttp on early handler return.
+func (h *MCPHandlers) requestContext(c *fiber.Ctx) context.Context {
+	if c != nil {
+		if ctx := c.UserContext(); ctx != nil {
+			return ctx
+		}
+	}
+	return context.Background()
+}
+
+// defaultTimeout returns the configured per-request timeout, falling back to
+// resolveMCPDefaultTimeout when requestTimeout is not explicitly set.
+func (h *MCPHandlers) defaultTimeout() time.Duration {
+	if h != nil && h.requestTimeout > 0 {
+		return h.requestTimeout
+	}
+	return resolveMCPDefaultTimeout()
+}
+
+// withRequestTimeout derives a bounded context from the request's UserContext.
+func (h *MCPHandlers) withRequestTimeout(c *fiber.Ctx, timeout time.Duration) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(h.requestContext(c), timeout)
 }
 
 // NewMCPHandlers creates a new MCP handlers instance.

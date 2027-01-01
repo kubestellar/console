@@ -10,8 +10,8 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
-	"github.com/kubestellar/console/pkg/api/transport"
 	"github.com/kubestellar/console/pkg/api/middleware"
+	"github.com/kubestellar/console/pkg/api/transport"
 	"github.com/kubestellar/console/pkg/k8s"
 	"github.com/kubestellar/console/pkg/safego"
 )
@@ -174,7 +174,9 @@ func streamClusters(
 	cfg sseClusterStreamConfig,
 	fetchFn func(ctx context.Context, clusterName string) (interface{}, error),
 ) error {
-	healthy, offline, err := h.k8sClient.HealthyClusters(c.Context())
+	hcCtx, hcCancel := h.withRequestTimeout(c, h.defaultTimeout())
+	healthy, offline, err := h.k8sClient.HealthyClusters(hcCtx)
+	hcCancel()
 	if err != nil {
 		slog.Error("[SSE] internal error", "error", err)
 		return c.Status(500).JSON(fiber.Map{"error": "internal server error"})
@@ -227,7 +229,7 @@ func streamClusters(
 	// to the per-cluster goroutines — contradicting the comment below. We
 	// snapshot a Done channel from the fiber.Ctx here and merge it into the
 	// stream context inside the callback.
-	requestCtx := c.UserContext()
+	requestCtx := h.requestContext(c)
 
 	c.Set("Content-Type", "text/event-stream")
 	c.Set("Cache-Control", "no-cache")
@@ -294,6 +296,9 @@ func streamClusters(
 		// Spawn goroutines only for healthy/unknown clusters
 		var wg sync.WaitGroup
 		for _, cl := range healthy {
+			if streamCtx.Err() != nil {
+				break
+			}
 			// #7044 — Include user ID in cache key to prevent cross-user data
 			// leakage between different roles (e.g. admin vs viewer).
 			// Also includes namespace to prevent cross-namespace data leakage (#4151).
