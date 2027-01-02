@@ -67,8 +67,6 @@ const (
 	drasiAllowedHostsEnv = "KC_DRASI_SERVER_ALLOWED_HOSTS"
 )
 
-
-
 func normalizeDrasiHost(host string) string {
 	host = strings.TrimSpace(host)
 	host = strings.TrimPrefix(host, "[")

@@ -572,4 +572,3 @@ func TestStreamUpstream_DoesNotCloseBodyBeforeSendStream(t *testing.T) {
 	assert.Equal(t, ssePayload, string(body))
 	assert.True(t, trackedBody.closed.Load(), "fasthttp should close resp.Body after streaming completes")
 }
-
