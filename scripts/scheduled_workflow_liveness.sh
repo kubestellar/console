@@ -190,11 +190,23 @@ stellar-ga-criterion1-verify.yml:Stellar GA Criterion 1 Verify:168:36'
     while IFS=':' read -r wf_file wf_name period_h grace_h; do
       [ -n "$wf_file" ] || continue
       # One query per watched workflow, newest-first, one run needed:
-      # the newest run's created_at is the liveness signal. A failed
-      # query is fatal (exit 1): a dead check must never report a
-      # false all-clear, and here the all-clear IS the output.
+      # the newest SCHEDULE-EVENT run's created_at is the liveness
+      # signal, filtered to event=schedule server-side. The filter is
+      # the load-bearing half: three of the watched workflows
+      # (codeql.yml, scorecard.yml, nil-safety.yml) also run on push
+      # and pull_request, and a busier event stream keeps the
+      # UNFILTERED newest run young - on 2027-01-02, scorecard's
+      # newest run of any event was 5h old (a push run, 07:29 UTC)
+      # while its newest schedule-event run was 5 days old (the
+      # Monday 06:21 cron slot). An unfiltered query would read a
+      # schedule that stopped triggering as alive for as long as the
+      # other triggers keep firing, which on scorecard (daily pushes
+      # to main) is forever - the exact never-started class this
+      # patrol is the only detector for. A failed query is fatal
+      # (exit 1): a dead check must never report a false all-clear,
+      # and here the all-clear IS the output.
       if ! newest_json="$("$gh_bin" api \
-        "repos/${REPOSITORY}/actions/workflows/${wf_file}/runs?per_page=1" \
+        "repos/${REPOSITORY}/actions/workflows/${wf_file}/runs?per_page=1&event=schedule" \
         --jq '.workflow_runs[0].created_at // empty' 2>&1)"; then
         echo "scheduled_workflow_liveness.sh: check: gh api failed for workflow=${wf_file}: ${newest_json}" >&2
         exit 1
