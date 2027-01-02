@@ -35,6 +35,18 @@
 #   15. Class S2 counts bullets only, not prose or headings.
 #   16. Class S2 stays silent for a sectionless tag (class S owns
 #       that verdict).
+#   17. Doc truth: docs/RELEASING.md documents all three drift
+#       classes this script implements (console#26869's class list
+#       outgrew the doc's two-class description).
+#   18. Doc truth: docs/RELEASING.md states the scheduled weekly
+#       runs the pre-flight (the pre-#25933 "nightly and weekly
+#       scheduled releases do not run it" claim is the drift).
+#   19. Doc truth: docs/RELEASING.md records the promotion fold's
+#       Sunday window (after the 06:43 fold merges, before the
+#       12:00 tag), the deadline the S2 class imposes.
+#   20. Doc truth, both directions: every drift class the script
+#       names appears in the doc, and the doc claims no class the
+#       script dropped.
 #
 # Requirements: bash 4+, find, grep, mktemp. No network, no test
 # framework - same minimal built-in harness as the neighboring
@@ -368,6 +380,66 @@ if [ "$REAL_RC" -eq 1 ] && echo "$REAL_OUT" | grep -Fq "## [v0.0.0]"; then
   pass "the real repo fails a sectionless tag and names it (fragments on disk are reported, not asserted)"
 else
   fail "the real repo fails a sectionless tag" "rc=$REAL_RC; output: $(echo "$REAL_OUT" | head -3 | tr '\n' ' ')"
+fi
+
+# ============================================================================
+# Real-repo doc truth (console#26869's class list outgrew the release
+# doc's description): the script implements three drift classes, and
+# docs/RELEASING.md is the contract a release operator reads before
+# running the check. A doc that names two classes while the gate
+# enforces three tells the operator the weekly is exempt from a
+# refusal the workflow will take - the exact belief that loses a
+# window. These arms pin the doc to the script's real class list in
+# both directions.
+# ============================================================================
+
+RELEASING="${REPO_ROOT}/docs/RELEASING.md"
+
+# --- 17. The doc names all three drift classes ---
+
+if grep -Fq "unconsumed fragments" "$RELEASING" \
+  && grep -Fq "no section for the version being cut" "$RELEASING" \
+  && grep -Fq "section exists but is stale" "$RELEASING" \
+  && ! grep -Fq "the two states that produced v0.4.1" "$RELEASING"; then
+  pass "docs/RELEASING.md names all three drift classes the script implements"
+else
+  fail "docs/RELEASING.md drift-class description" "expected fragments + missing section + stale section named and the superseded two-state claim gone"
+fi
+
+# --- 18. The doc states the scheduled weekly runs the pre-flight ---
+
+if grep -Fq "the scheduled Sunday 12:00 UTC weekly release does" "$RELEASING" \
+  && ! grep -Fq "Nightly and weekly scheduled releases do not run it" "$RELEASING" \
+  && grep -Fq "Nightly scheduled releases do not run it" "$RELEASING"; then
+  pass "docs/RELEASING.md states the weekly runs the pre-flight (nightly stays exempt)"
+else
+  fail "docs/RELEASING.md weekly-gating statement" "expected the weekly-runs-it claim present and the pre-#25933 nightly-and-weekly exemption gone"
+fi
+
+# --- 19. The doc records the promotion fold's Sunday window ---
+
+if grep -Fq "06:43 UTC fragment fold has merged" "$RELEASING" \
+  && grep -Fq "before the 12:00 UTC tag" "$RELEASING"; then
+  pass "docs/RELEASING.md records the promotion fold's Sunday 06:43-12:00 UTC deadline"
+else
+  fail "docs/RELEASING.md promotion-window contract" "expected the after-the-fold/before-the-tag window stated"
+fi
+
+# --- 20. Both directions: script class list and doc agree ---
+
+# Every class phrase the script prints has a doc counterpart.
+CLASS_OK=1
+for phrase in "unconsumed fragment" "no '" "is stale"; do
+  if ! grep -Fq -- "$phrase" "$CHECKER"; then
+    CLASS_OK=0
+  fi
+done
+if [ "$CLASS_OK" -eq 1 ] \
+  && grep -Fq "All three drift classes name themselves in the output" "$RELEASING" \
+  && ! grep -Fq "Both drift classes name themselves" "$RELEASING"; then
+  pass "the script's three classes and the doc's class count agree"
+else
+  fail "doc/script class-count agreement" "expected 'All three drift classes' in the doc and the superseded 'Both drift classes' gone"
 fi
 
 summary

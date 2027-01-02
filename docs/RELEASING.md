@@ -55,13 +55,13 @@ To trigger a release manually:
 
 ### Release Changelog Pre-flight
 
-Before triggering a `patch`/`minor`/`major` release, verify the changelog state with the pre-flight check (it fails when `changelog.d/` still carries unconsumed fragments or `CHANGELOG.md` has no section for the version being cut - the two states that produced v0.4.1's one-commit release notes):
+Before triggering a `patch`/`minor`/`major` release, verify the changelog state with the pre-flight check. It fails on three drift classes: when `changelog.d/` still carries unconsumed fragments or `CHANGELOG.md` has no section for the version being cut (the v0.4.1 one-commit release notes states), and when the section exists but is stale - a non-empty `[Unreleased]` below it meaning the tree carries work the section does not, the lost-window shape #26866 gated in #26869:
 
 ```bash
 TAG=v0.4.2 bash scripts/check-release-changelog.sh
 ```
 
-Run it after the fold and promotion steps in [Changelog](#changelog) below. Both drift classes name themselves in the output: the fragment count with each file listed, and the missing section heading. The check is offline and deterministic; its contract is pinned by `scripts/__tests__/check-release-changelog.test.sh` (issue #25389). Nightly and weekly scheduled releases do not run it - their notes are channel artifacts, not the curated record.
+Run it after the fold and promotion steps in [Changelog](#changelog) below. All three drift classes name themselves in the output: the fragment count with each file listed, the missing section heading, and the stale-section bullet count. The check is offline and deterministic; its contract is pinned by `scripts/__tests__/check-release-changelog.test.sh` (issues #25389 and #26866). Nightly scheduled releases do not run it - their notes are channel artifacts, not the curated record - but the scheduled Sunday 12:00 UTC weekly release does (since #25933), which is what gives the promotion fold its hard window: it must land on `main` after that morning's 06:43 UTC fragment fold has merged and before the 12:00 UTC tag, or the weekly's pre-flight refuses the window on the stale-section class rather than tagging a record that under-reports the range.
 
 ## Release Artifacts
 
@@ -69,7 +69,7 @@ Run it after the fold and promotion steps in [Changelog](#changelog) below. Both
 
 Every PR ships its change as one Markdown fragment under `changelog.d/` named `<category>-<slug>.md` (`added-`, `changed-`, `fixed-`, `improved-`, `removed-`, `security-`; `improved-` folds under Fixed and `removed-` under Changed, the subsections CHANGELOG.md uses). The fragments are the changelog-of-record between releases, and the standing recorder between releases is the scheduled fold: [`changelog-fragment-fold.yml`](https://github.com/kubestellar/console/blob/main/.github/workflows/changelog-fragment-fold.yml) folds every fragment into the `## [Unreleased]` section of `CHANGELOG.md` daily at 06:43 UTC and publishes the result through a fold PR against `main` (the #25882 PR-publish path, landed in #25821 as the fix for the v0.4.2 tag race, #25805), so a release runner normally finds `changelog.d/` empty at tag time. Its failure triage is [`docs/runbooks/changelog-fragment-fold.md`](runbooks/changelog-fragment-fold.md).
 
-Fold daily, promote never: the automation owns only the accumulating half. Promoting the whole `[Unreleased]` section to the new version heading (`## [vX.Y.Z] - YYYY-MM-DD`) and moving its compare link — the same move the v0.4.0 and v0.4.1 sections record — stays a deliberate pre-tag act, because it needs the version number and the tag-day decision.
+Fold daily, promote never: the automation owns only the accumulating half. Promoting the whole `[Unreleased]` section to the new version heading (`## [vX.Y.Z] - YYYY-MM-DD`) and moving its compare link — the same move the v0.4.0 and v0.4.1 sections record — stays a deliberate pre-tag act, because it needs the version number and the tag-day decision. For the scheduled weekly that pre-tag act has a deadline, not just a slot: the promotion fold must be the last changelog change to land before the Sunday 12:00 UTC tag, after that morning's 06:43 UTC fragment fold has merged. A promotion folded earlier is re-staled by any fragment merged after it (the daily fold moves it into `[Unreleased]`, and the pre-flight's stale-section class refuses the tag), so on an active weekend the act belongs to the Sunday 06:43-12:00 UTC window itself.
 
 The by-hand fallback, when the scheduled fold is broken or a fold is needed ahead of the next scheduled run (preview first with the `workflow_dispatch` `dry_run` input on the workflow, or with `--dry-run` locally):
 
