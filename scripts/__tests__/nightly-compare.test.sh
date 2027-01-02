@@ -592,30 +592,41 @@ fi
 # check.
 
 SHARDED_LOG_FIXTURE="$(mktemp "${TMPDIR:-/tmp}/nightly-compare-sharded-XXXXXX.log")"
-cat > "$SHARDED_LOG_FIXTURE" <<'FIXTUREEOF'
+# Fixture shape mirrors the real combined log (issue #26887's evidence,
+# run 53097972681 / nightly-test-logs-2027-01-01): 48 sequential shards,
+# the failing shard mid-log, enough green shards after it that the
+# failure block is more than 20 lines from the end - so the plain
+# tail -20 the issue body used to carry shows only green output. The
+# generated green shard bodies below reproduce that depth without a
+# 48-block hand-written heredoc: shard 43 fails, shards 44-48 run green
+# after it.
+{
+  cat <<'FIXTUREEOF'
 === Shard 42/48 ===
  ✓ src/components/deployments.test.tsx (12 tests) 300ms
  ✓ src/hooks/useCachedData.test.ts (8 tests) 150ms
 
+=== Shard 43/48 ===
+ ✓ src/components/cards.test.tsx (9 tests) 250ms
+
  ⎯⎯ Failed Tests 1 ⎯⎯
 
- FAIL  src/hooks/__tests__/useStellarSource.lifecycle.test.tsx > useStellarSource — Initial state and SSE messages > does not open EventSource if unmounted
+ FAIL  src/hooks/__tests__/useStellarSource.lifecycle.test.tsx > useStellarSource - Initial state and SSE messages > does not open EventSource if unmounted
  TypeError: resolveState is not a function
  ❯ src/hooks/useStellarSource.ts:318:31
 
  Test Files  1 failed | 58 passed (59)
       Tests  1 failed | 670 passed (671)
-
-=== Shard 43/48 ===
- ✓ src/components/cards.test.tsx (9 tests) 250ms
- Test Files  59 passed (59)
-      Tests  670 passed (670)
-
-=== Shard 48/48 ===
- ✓ src/final.test.ts (3 tests) 100ms
- Test Files  59 passed (59)
-      Tests  670 passed (670)
 FIXTUREEOF
+  for green_shard in 44 45 46 47 48; do
+    printf '=== Shard %s/48 ===\n' "$green_shard"
+    printf ' ✓ src/components/shard%s.green1.test.tsx (10 tests) 200ms\n' "$green_shard"
+    printf ' ✓ src/components/shard%s.green2.test.tsx (10 tests) 200ms\n' "$green_shard"
+    printf ' ✓ src/components/shard%s.green3.test.tsx (10 tests) 200ms\n' "$green_shard"
+    printf ' Test Files  59 passed (59)\n'
+    printf '      Tests  670 passed (670)\n'
+  done
+} > "$SHARDED_LOG_FIXTURE"
 
 # The workflow's extraction must name the failing test file and the
 # failed-count summary; the plain tail must NOT (that contrast is the
