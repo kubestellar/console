@@ -61,3 +61,80 @@ func TestHubRegisterChannelsAbortOnClose(t *testing.T) {
 		t.Fatal("register send pattern blocked after hub Close() — #6479 regression")
 	}
 }
+
+// TestHubDisconnectUserConcurrentUnregister verifies DisconnectUser does not
+// panic with "send on closed channel" when clients are concurrently
+// unregistered or the hub is closed.
+func TestHubDisconnectUserConcurrentUnregister(t *testing.T) {
+	const iterations = 100
+	for i := 0; i < iterations; i++ {
+		h := NewHub()
+		go h.Run()
+
+		userID := uuid.New()
+		client := &Client{userID: userID, send: make(chan []byte, 4)}
+		h.register <- client
+
+		// Wait until registration is visible before racing disconnect vs unregister.
+		for {
+			h.mu.RLock()
+			_, registered := h.clients[client]
+			h.mu.RUnlock()
+			if registered {
+				break
+			}
+			time.Sleep(100 * time.Microsecond)
+		}
+
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			h.DisconnectUser(userID)
+		}()
+		go func() {
+			defer wg.Done()
+			h.unregister <- client
+		}()
+		wg.Wait()
+		h.Close()
+	}
+}
+
+// TestHubBroadcastConcurrentUnregister verifies Run's broadcast handling does
+// not panic with "send on closed channel" when a client is concurrently
+// unregistered while messages are broadcast.
+func TestHubBroadcastConcurrentUnregister(t *testing.T) {
+	const iterations = 100
+	for i := 0; i < iterations; i++ {
+		h := NewHub()
+		go h.Run()
+
+		userID := uuid.New()
+		client := &Client{userID: userID, send: make(chan []byte, 4)}
+		h.register <- client
+
+		for {
+			h.mu.RLock()
+			_, registered := h.clients[client]
+			h.mu.RUnlock()
+			if registered {
+				break
+			}
+			time.Sleep(100 * time.Microsecond)
+		}
+
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			h.Broadcast(userID, Message{Type: "test", Data: "payload"})
+		}()
+		go func() {
+			defer wg.Done()
+			h.unregister <- client
+		}()
+		wg.Wait()
+		h.Close()
+	}
+}
