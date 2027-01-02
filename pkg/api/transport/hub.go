@@ -247,16 +247,11 @@ func (h *Hub) Run() {
 			slog.Info("[WebSocket] client disconnected", "user", client.userID)
 
 		case msg := <-h.broadcast:
-			// #7049 — Copy the slice contents under the lock so concurrent
-			// unregister/DisconnectUser mutations cannot modify the underlying
-			// array while we iterate.
+			// Hold RLock across the non-blocking sends so concurrent
+			// unregister/Close cannot close client.send mid-send (matching
+			// BroadcastAll's locking pattern).
 			h.mu.RLock()
-			orig := h.userIndex[msg.userID]
-			clients := make([]*Client, len(orig))
-			copy(clients, orig)
-			h.mu.RUnlock()
-
-			for _, client := range clients {
+			for _, client := range h.userIndex[msg.userID] {
 				select {
 				case client.send <- msg.data:
 				default:
@@ -282,6 +277,7 @@ func (h *Hub) Run() {
 					})
 				}
 			}
+			h.mu.RUnlock()
 
 		case <-evictionTicker.C:
 			// Periodically evict stale demo sessions to prevent unbounded map growth
@@ -377,11 +373,13 @@ func (h *Hub) GetTotalConnectionsCount() int {
 // The reader goroutine will observe the closed conn on its next read,
 // unblock, and deliver the client to the unregister channel via its defer.
 func (h *Hub) DisconnectUser(userID uuid.UUID) {
+	// Hold RLock across the non-blocking sends so concurrent unregister/Close
+	// cannot close client.send mid-send. Defer closeConn() until after unlock
+	// to avoid holding h.mu while acquiring writeMu or closing sockets.
+	var toClose []*Client
 	h.mu.RLock()
-	clients := make([]*Client, len(h.userIndex[userID]))
-	copy(clients, h.userIndex[userID])
-	h.mu.RUnlock()
-
+	clients := h.userIndex[userID]
+	count := len(clients)
 	for _, client := range clients {
 		// #7041 — Send a sentinel value through the client's send channel so the
 		// writer goroutine sends the close frame itself, maintaining single-writer
@@ -393,10 +391,15 @@ func (h *Hub) DisconnectUser(userID uuid.UUID) {
 		default:
 			// Channel full — force-close the connection so the reader/writer
 			// goroutines exit on their next I/O call.
-			client.closeConn()
+			toClose = append(toClose, client)
 		}
 	}
-	slog.Info("[WebSocket] disconnected all connections for user", "user", userID, "count", len(clients))
+	h.mu.RUnlock()
+
+	for _, client := range toClose {
+		client.closeConn()
+	}
+	slog.Info("[WebSocket] disconnected all connections for user", "user", userID, "count", count)
 }
 
 // RecordDemoSession records a heartbeat from a demo mode session.
