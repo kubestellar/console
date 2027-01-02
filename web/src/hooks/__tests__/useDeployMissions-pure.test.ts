@@ -195,6 +195,24 @@ describe('loadMissions', () => {
     expect(loadMissions()).toEqual([])
   })
 
+  // #26907 — a corrupted missions blob must be surfaced to the user
+  // (critical storage-error event ErrorToastListener toasts), not
+  // console-only.
+  it('dispatches a critical storage-error when the stored missions fail to parse', () => {
+    const onStorageError = vi.fn()
+    window.addEventListener('storage-error', onStorageError)
+    try {
+      localStorage.setItem(MISSIONS_STORAGE_KEY, 'invalid{{{')
+      expect(loadMissions()).toEqual([])
+      expect(onStorageError).toHaveBeenCalledTimes(1)
+      const detail = (onStorageError.mock.calls[0][0] as CustomEvent).detail
+      expect(detail.severity).toBe('critical')
+      expect(detail.operation).toBe('parse')
+    } finally {
+      window.removeEventListener('storage-error', onStorageError)
+    }
+  })
+
   it('caps at MAX_MISSIONS during migration', () => {
     const many = Array.from({ length: MAX_MISSIONS + 10 }, (_, i) => ({
       id: `m${i}`, status: 'orbit', workload: `w${i}`, clusterStatuses: [],

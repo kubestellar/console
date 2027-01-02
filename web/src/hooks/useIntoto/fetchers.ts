@@ -23,8 +23,28 @@ function safeJsonParse<T>(raw: string, fallback: T, context: string): T {
     return JSON.parse(raw) as T
   } catch (err) {
     console.error(`[useIntoto] Failed to parse ${context}, using default`, err)
+    reportIntotoParseError(context, err)
     return fallback
   }
+}
+
+/**
+ * #26907 — surface a corrupted in-toto supply-chain cache to the user. A
+ * malformed `kubestellar-intoto-cache` blob previously fell back to defaults
+ * with only a console log, the same silent-failure shape #25716 fixed for
+ * useCertManager's sessionStorage cache. ErrorToastListener renders the
+ * `storage-error` event as a critical toast.
+ */
+function reportIntotoParseError(context: string, err: unknown): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent('storage-error', {
+    detail: {
+      operation: 'parse',
+      key: encodeURIComponent(context),
+      error: err instanceof Error ? err.message : String(err),
+      severity: 'critical',
+    },
+  }))
 }
 
 export function loadFromCache(): CacheData | null {

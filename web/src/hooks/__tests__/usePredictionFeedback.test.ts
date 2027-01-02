@@ -32,6 +32,27 @@ describe('usePredictionFeedback', () => {
     expect(result.current).toHaveProperty('submitFeedback')
   })
 
+  // #26907 — a corrupted prediction-feedback blob must be surfaced to the
+  // user (critical storage-error event ErrorToastListener toasts), not
+  // console-only. The module reads storage at import time, so the listener
+  // is armed before the dynamic import.
+  it('dispatches a critical storage-error when the persisted blob fails to parse', async () => {
+    localStorage.setItem('kubestellar-prediction-feedback', 'NOT_VALID_JSON')
+
+    const onStorageError = vi.fn()
+    window.addEventListener('storage-error', onStorageError)
+    try {
+      vi.resetModules()
+      await import('../usePredictionFeedback')
+      expect(onStorageError).toHaveBeenCalledTimes(1)
+      const detail = (onStorageError.mock.calls[0][0] as CustomEvent).detail
+      expect(detail.severity).toBe('critical')
+      expect(detail.operation).toBe('parse')
+    } finally {
+      window.removeEventListener('storage-error', onStorageError)
+    }
+  })
+
   it('getFeedback returns null for unknown prediction', () => {
     const { result } = renderHook(() => usePredictionFeedback())
     expect(result.current.getFeedback('nonexistent')).toBeNull()

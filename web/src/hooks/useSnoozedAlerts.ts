@@ -11,8 +11,28 @@ function safeJsonParse<T>(raw: string, fallback: T, context: string): T {
     return JSON.parse(raw) as T
   } catch (err) {
     console.error(`[useSnoozedAlerts] Failed to parse ${context}, using default`, err)
+    reportSnoozedAlertsParseError(context, err)
     return fallback
   }
+}
+
+/**
+ * #26907 — surface a corrupted snoozed-alerts blob to the user. A malformed
+ * `kubestellar-snoozed-alerts` entry previously fell back to defaults with
+ * only a console log (every snooze silently dropped), the same
+ * silent-failure shape #25716/#26094 fixed elsewhere. ErrorToastListener
+ * renders the `storage-error` event as a critical toast.
+ */
+function reportSnoozedAlertsParseError(context: string, err: unknown): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent('storage-error', {
+    detail: {
+      operation: 'parse',
+      key: encodeURIComponent(context),
+      error: err instanceof Error ? err.message : String(err),
+      severity: 'critical',
+    },
+  }))
 }
 
 // Snooze duration options in milliseconds

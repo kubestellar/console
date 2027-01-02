@@ -17,8 +17,28 @@ function safeJsonParse<T>(raw: string, fallback: T, context: string): T {
     return JSON.parse(raw) as T
   } catch (err) {
     console.error(`[usePredictionFeedback] Failed to parse ${context}, using default`, err)
+    reportPredictionFeedbackParseError(context, err)
     return fallback
   }
+}
+
+/**
+ * #26907 — surface a corrupted prediction-feedback blob to the user. A
+ * malformed `kubestellar-prediction-feedback` entry previously fell back to
+ * defaults with only a console log (the user's feedback history silently
+ * dropped), the same silent-failure shape #25716/#26094 fixed elsewhere.
+ * ErrorToastListener renders the `storage-error` event as a critical toast.
+ */
+function reportPredictionFeedbackParseError(context: string, err: unknown): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent('storage-error', {
+    detail: {
+      operation: 'parse',
+      key: encodeURIComponent(context),
+      error: err instanceof Error ? err.message : String(err),
+      severity: 'critical',
+    },
+  }))
 }
 
 // Singleton state - shared across all hook instances

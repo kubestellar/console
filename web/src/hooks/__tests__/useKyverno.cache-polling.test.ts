@@ -189,6 +189,29 @@ describe('useKyverno', () => {
     unmount()
   })
 
+  // #26907 — a corrupted kyverno cache must be surfaced to the user
+  // (critical storage-error event ErrorToastListener toasts), not
+  // console-only.
+  it('dispatches a critical storage-error when the cache fails to parse', () => {
+    localStorage.setItem(STORAGE_KEY_KYVERNO_CACHE, 'NOT_VALID_JSON')
+    localStorage.setItem(STORAGE_KEY_KYVERNO_CACHE_TIME, Date.now().toString())
+
+    const onStorageError = vi.fn()
+    window.addEventListener('storage-error', onStorageError)
+    try {
+      const { result } = renderHook(() => useKyverno())
+
+      // Should fall back to empty state, not crash
+      expect(result.current.statuses).toEqual({})
+      expect(onStorageError).toHaveBeenCalledTimes(1)
+      const detail = (onStorageError.mock.calls[0][0] as CustomEvent).detail
+      expect(detail.severity).toBe('critical')
+      expect(detail.operation).toBe('parse')
+    } finally {
+      window.removeEventListener('storage-error', onStorageError)
+    }
+  })
+
   // ── 13. Auto-refresh interval ──────────────────────────────────────────
 
   it('sets up auto-refresh interval for reachable clusters and clears on unmount', () => {
