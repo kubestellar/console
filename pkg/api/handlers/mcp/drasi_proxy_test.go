@@ -518,3 +518,57 @@ func TestDrasiProxyDialContext_EmptyDNSResult(t *testing.T) {
 	}
 }
 
+type closeTrackingReadCloser struct {
+	reader io.Reader
+	closed atomic.Bool
+}
+
+func (r *closeTrackingReadCloser) Read(p []byte) (int, error) {
+	if r.closed.Load() {
+		return 0, io.ErrClosedPipe
+	}
+	return r.reader.Read(p)
+}
+
+func (r *closeTrackingReadCloser) Close() error {
+	r.closed.Store(true)
+	return nil
+}
+
+// TestStreamUpstream_DoesNotCloseBodyBeforeSendStream verifies streamUpstream
+// leaves resp.Body open for Fiber/fasthttp to read after the handler returns,
+// instead of closing it prematurely via defer resp.Body.Close().
+func TestStreamUpstream_DoesNotCloseBodyBeforeSendStream(t *testing.T) {
+	const ssePayload = "data: {\"status\":\"ok\"}\n\n"
+	trackedBody := &closeTrackingReadCloser{reader: bytes.NewBufferString(ssePayload)}
+
+	client := &http.Client{
+		Transport: RoundTripFunc(func(_ *http.Request) *http.Response {
+			header := make(http.Header)
+			header.Set("Content-Type", "text/event-stream")
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     header,
+				Body:       trackedBody,
+			}
+		}),
+	}
+
+	app := fiber.New()
+	app.Get("/stream", func(c *fiber.Ctx) error {
+		req, err := http.NewRequestWithContext(c.Context(), http.MethodGet, "http://drasi-server/events", nil)
+		require.NoError(t, err)
+		return streamUpstream(c, client, req)
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/stream", nil)
+	resp, err := app.Test(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	assert.Equal(t, ssePayload, string(body))
+	assert.True(t, trackedBody.closed.Load(), "fasthttp should close resp.Body after streaming completes")
+}

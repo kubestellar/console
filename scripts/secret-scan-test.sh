@@ -144,7 +144,7 @@ useDefault = true
     ]
     fingerprints = [
       '''Makefile:generic-api-key:27''',
-      '''pkg/api/handlers/mcp/drasi_proxy.go:generic-api-key:188''',
+      '''pkg/api/handlers/mcp/drasi_proxy.go:generic-api-key:186''',
     ]
 TOML
 

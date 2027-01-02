@@ -67,8 +67,6 @@ const (
 	drasiAllowedHostsEnv = "KC_DRASI_SERVER_ALLOWED_HOSTS"
 )
 
-
-
 func normalizeDrasiHost(host string) string {
 	host = strings.TrimSpace(host)
 	host = strings.TrimPrefix(host, "[")
@@ -151,22 +149,22 @@ var drasiHopByHopHeaders = map[string]bool{
 // inject cookies, override CSP/CORS/clickjacking protections, or weaken the
 // console's security posture (CWE-116 / #18203).
 var drasiBlockedResponseHeaders = map[string]bool{
-	"set-cookie":                    true,
-	"content-security-policy":       true,
+	"set-cookie":                          true,
+	"content-security-policy":             true,
 	"content-security-policy-report-only": true,
-	"access-control-allow-origin":   true,
-	"access-control-allow-headers":  true,
-	"access-control-allow-methods":  true,
-	"access-control-expose-headers": true,
-	"access-control-max-age":        true,
-	"access-control-allow-credentials": true,
-	"x-frame-options":               true,
-	"x-content-type-options":        true,
-	"strict-transport-security":     true,
-	"permissions-policy":            true,
-	"cross-origin-opener-policy":    true,
-	"cross-origin-embedder-policy":  true,
-	"cross-origin-resource-policy":  true,
+	"access-control-allow-origin":         true,
+	"access-control-allow-headers":        true,
+	"access-control-allow-methods":        true,
+	"access-control-expose-headers":       true,
+	"access-control-max-age":              true,
+	"access-control-allow-credentials":    true,
+	"x-frame-options":                     true,
+	"x-content-type-options":              true,
+	"strict-transport-security":           true,
+	"permissions-policy":                  true,
+	"cross-origin-opener-policy":          true,
+	"cross-origin-embedder-policy":        true,
+	"cross-origin-resource-policy":        true,
 }
 
 // ProxyDrasi is the handler registered at `/api/drasi/proxy/*`.
@@ -375,7 +373,6 @@ func streamUpstream(c *fiber.Ctx, client *http.Client, req *http.Request) error 
 		slog.Error("[drasi] upstream request failed", "url", req.URL.Redacted(), "error", err)
 		return fiber.NewError(fiber.StatusBadGateway, "upstream request failed")
 	}
-	defer resp.Body.Close()
 
 	for k, vs := range resp.Header {
 		key := strings.ToLower(k)
@@ -396,9 +393,14 @@ func streamUpstream(c *fiber.Ctx, client *http.Client, req *http.Request) error 
 	c.Status(resp.StatusCode)
 
 	// Use SendStream to forward the body without loading it into memory.
-	// Fiber will set Transfer-Encoding: chunked automatically when the body
-	// has no known length, which is correct for SSE.
-	return c.SendStream(resp.Body)
+	// Fiber/fasthttp reads the stream after the handler returns and closes
+	// io.Closer bodies when streaming completes, so do NOT defer
+	// resp.Body.Close() here (that would close the body before it is read).
+	if err := c.SendStream(resp.Body); err != nil {
+		_ = resp.Body.Close()
+		return err
+	}
+	return nil
 }
 
 // stripDrasiControlQuery removes the proxy's own control params (target, url,

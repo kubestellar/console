@@ -180,7 +180,7 @@ check_fingerprint_line() {
 }
 
 check_fingerprint_line "Makefile:generic-api-key:27" "GA4_MP_API_SECRET" "$MAKEFILE" "Makefile GA4 secret"
-check_fingerprint_line "pkg/api/handlers/mcp/drasi_proxy.go:generic-api-key:188" "drasi-system/drasi-api:8080/v1/continuousQueries" "$DRASI" "drasi_proxy.go service-path comment"
+check_fingerprint_line "pkg/api/handlers/mcp/drasi_proxy.go:generic-api-key:186" "drasi-system/drasi-api:8080/v1/continuousQueries" "$DRASI" "drasi_proxy.go service-path comment"
 
 # --- 3. The config's fingerprints include every pinned entry we check ----------
 #
@@ -189,7 +189,7 @@ check_fingerprint_line "pkg/api/handlers/mcp/drasi_proxy.go:generic-api-key:188"
 # pins this suite knows how to recompute, so removing one from either
 # side is a visible edit.
 
-for expected in "Makefile:generic-api-key:27" "pkg/api/handlers/mcp/drasi_proxy.go:generic-api-key:188"; do
+for expected in "Makefile:generic-api-key:27" "pkg/api/handlers/mcp/drasi_proxy.go:generic-api-key:186"; do
   if echo "$FINGERPRINTS" | grep -qxF "$expected"; then
     pass "config carries pin $expected"
   else
