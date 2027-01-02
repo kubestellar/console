@@ -59,9 +59,14 @@ What stays deliberately manual is the **promotion**: moving the whole
 `[Unreleased]` section into a `## [vX.Y.Z] - YYYY-MM-DD` heading is the
 pre-tag act that needs the version number and the tag-day decision
 ("fold daily, promote never", the #25821 design constraint). The weekly
-tag's changelog pre-flight (`scripts/check-release-changelog.sh`) still
-gates curated manual dispatches; the scheduled fold is what keeps the
-tree it reads clean.
+tag's changelog pre-flight (`scripts/check-release-changelog.sh`) gates
+every curated release - the manual patch/minor/major dispatches and the
+scheduled Sunday 12:00 UTC weekly alike (#25933) - and since #26869 it
+also refuses a stale section, so the promotion fold must land on `main`
+inside the Sunday 06:43-12:00 UTC window, after that morning's fragment
+fold has merged and before the tag cuts: a promotion folded earlier is
+re-staled by any fragment merged after it. The scheduled fold is what
+keeps the tree the pre-flight reads clean.
 
 ## Why This Matters
 
