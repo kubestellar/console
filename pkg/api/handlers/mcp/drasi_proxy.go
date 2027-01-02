@@ -375,7 +375,6 @@ func streamUpstream(c *fiber.Ctx, client *http.Client, req *http.Request) error 
 		slog.Error("[drasi] upstream request failed", "url", req.URL.Redacted(), "error", err)
 		return fiber.NewError(fiber.StatusBadGateway, "upstream request failed")
 	}
-	defer resp.Body.Close()
 
 	for k, vs := range resp.Header {
 		key := strings.ToLower(k)
@@ -396,9 +395,14 @@ func streamUpstream(c *fiber.Ctx, client *http.Client, req *http.Request) error 
 	c.Status(resp.StatusCode)
 
 	// Use SendStream to forward the body without loading it into memory.
-	// Fiber will set Transfer-Encoding: chunked automatically when the body
-	// has no known length, which is correct for SSE.
-	return c.SendStream(resp.Body)
+	// Fiber/fasthttp reads the stream after the handler returns and closes
+	// io.Closer bodies when streaming completes, so do NOT defer
+	// resp.Body.Close() here (that would close the body before it is read).
+	if err := c.SendStream(resp.Body); err != nil {
+		_ = resp.Body.Close()
+		return err
+	}
+	return nil
 }
 
 // stripDrasiControlQuery removes the proxy's own control params (target, url,

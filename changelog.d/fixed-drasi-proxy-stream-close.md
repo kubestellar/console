@@ -1,0 +1,1 @@
+Fixed premature `resp.Body.Close()` in the Drasi proxy (`streamUpstream`) so Fiber/fasthttp can read and stream SSE/chunked responses after the handler returns, closing `resp.Body` only if `SendStream` returns an error.
