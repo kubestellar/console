@@ -1,1 +1,0 @@
-Fixed a send-on-closed-channel panic race in WebSocket `Hub.DisconnectUser` and `Hub.Run` broadcast handling by holding `h.mu.RLock()` across non-blocking `client.send` attempts (deferring `client.closeConn()` until after unlock in `DisconnectUser`).

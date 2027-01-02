@@ -1,1 +1,0 @@
-- Isolate dynamic card render failures inside a localized error boundary with a Reset Card recovery action, and guard the Tier 1 runtime against malformed nested JSON payloads.

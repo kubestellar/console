@@ -1,1 +1,0 @@
-Fixed the useStellarSource lifecycle test's token mock: it now uses a synchronous mutable flag matching safeGetItem's real contract, so the unmount-during-pending-refreshState race is exercised without unhandled promise rejections.
