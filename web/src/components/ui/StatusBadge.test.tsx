@@ -9,17 +9,18 @@ describe('StatusBadge Component', () => {
     expect(screen.getByText('Active')).toBeInTheDocument()
   })
 
-  it('applies green color styles', () => {
+  it('applies green color styles with high-contrast badge token', () => {
     const { container } = render(<StatusBadge color="green">OK</StatusBadge>)
     const badge = container.firstChild as HTMLElement
     expect(badge.className).toContain('bg-green-500/20')
-    expect(badge.className).toContain('text-green-400')
+    expect(badge.className).toContain('text-badge-success')
   })
 
-  it('applies red color styles', () => {
+  it('applies red color styles with high-contrast badge token', () => {
     const { container } = render(<StatusBadge color="red">Error</StatusBadge>)
     const badge = container.firstChild as HTMLElement
     expect(badge.className).toContain('bg-red-500/20')
+    expect(badge.className).toContain('text-badge-error')
   })
 
   it('applies outline-solid variant with border', () => {
@@ -31,13 +32,21 @@ describe('StatusBadge Component', () => {
     expect(badge.className).toContain('border-blue-500/30')
   })
 
-  it('applies solid variant', () => {
+  it('applies solid variant with WCAG AA contrast background', () => {
     const { container } = render(
       <StatusBadge color="green" variant="solid">Solid</StatusBadge>
     )
     const badge = container.firstChild as HTMLElement
-    expect(badge.className).toContain('bg-green-600')
+    expect(badge.className).toContain('bg-green-700')
     expect(badge.className).toContain('text-white')
+  })
+
+  it('uses foreground text on gray badge instead of muted-foreground', () => {
+    const { container } = render(<StatusBadge color="gray">Neutral</StatusBadge>)
+    const badge = container.firstChild as HTMLElement
+    expect(badge.className).toContain('bg-secondary')
+    expect(badge.className).toContain('text-foreground')
+    expect(badge.className).not.toContain('text-muted-foreground')
   })
 
   it('applies full rounding', () => {

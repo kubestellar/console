@@ -217,18 +217,18 @@ export type ClusterDetailCloudProvider = 'eks' | 'gke' | 'aks' | 'openshift' | '
 
 export function getProviderInfo(provider: ClusterDetailCloudProvider): { color: string; bgColor: string } {
   switch (provider) {
-    case 'eks': return { color: 'text-orange-400', bgColor: 'bg-orange-500/20' }
-    case 'gke': return { color: 'text-blue-400', bgColor: 'bg-blue-500/20' }
-    case 'aks': return { color: 'text-cyan-400', bgColor: 'bg-cyan-500/20' }
-    case 'openshift': return { color: 'text-red-400', bgColor: 'bg-red-500/20' }
-    case 'oci': return { color: 'text-red-500', bgColor: 'bg-red-500/20' }
-    case 'alibaba': return { color: 'text-orange-300', bgColor: 'bg-orange-500/20' }
-    case 'digitalocean': return { color: 'text-blue-400', bgColor: 'bg-blue-500/20' }
-    case 'rancher': return { color: 'text-green-400', bgColor: 'bg-green-500/20' }
-    case 'coreweave': return { color: 'text-blue-400', bgColor: 'bg-blue-500/20' }
-    case 'kind': return { color: 'text-blue-300', bgColor: 'bg-blue-500/20' }
-    case 'minikube': return { color: 'text-purple-400', bgColor: 'bg-purple-500/20' }
-    case 'k3s': return { color: 'text-green-300', bgColor: 'bg-green-500/20' }
-    default: return { color: 'text-blue-400', bgColor: 'bg-blue-500/20' }
+    case 'eks': return { color: 'text-badge-orange', bgColor: 'bg-orange-500/20' }
+    case 'gke': return { color: 'text-badge-info', bgColor: 'bg-blue-500/20' }
+    case 'aks': return { color: 'text-badge-cyan', bgColor: 'bg-cyan-500/20' }
+    case 'openshift': return { color: 'text-badge-error', bgColor: 'bg-red-500/20' }
+    case 'oci': return { color: 'text-badge-error', bgColor: 'bg-red-500/20' }
+    case 'alibaba': return { color: 'text-badge-orange', bgColor: 'bg-orange-500/20' }
+    case 'digitalocean': return { color: 'text-badge-info', bgColor: 'bg-blue-500/20' }
+    case 'rancher': return { color: 'text-badge-success', bgColor: 'bg-green-500/20' }
+    case 'coreweave': return { color: 'text-badge-info', bgColor: 'bg-blue-500/20' }
+    case 'kind': return { color: 'text-badge-info', bgColor: 'bg-blue-500/20' }
+    case 'minikube': return { color: 'text-badge-purple', bgColor: 'bg-purple-500/20' }
+    case 'k3s': return { color: 'text-badge-success', bgColor: 'bg-green-500/20' }
+    default: return { color: 'text-badge-info', bgColor: 'bg-blue-500/20' }
   }
 }

@@ -6,14 +6,14 @@ type BadgeSize = 'xs' | 'sm' | 'md'
 type BadgeVariant = 'default' | 'outline' | 'solid'
 
 const COLOR_MAP: Record<BadgeColor, { bg: string; text: string; border: string; solid: string }> = {
-  green:  { bg: 'bg-green-500/20',  text: 'text-green-400',  border: 'border-green-500/30',  solid: 'bg-green-600 text-white' },
-  red:    { bg: 'bg-red-500/20',    text: 'text-red-400',    border: 'border-red-500/30',    solid: 'bg-red-600 text-white' },
-  yellow: { bg: 'bg-yellow-500/20', text: 'text-yellow-400', border: 'border-yellow-500/30', solid: 'bg-yellow-600 text-white' },
-  blue:   { bg: 'bg-blue-500/20',   text: 'text-blue-400',   border: 'border-blue-500/30',   solid: 'bg-blue-600 text-white' },
-  purple: { bg: 'bg-purple-500/20', text: 'text-purple-400', border: 'border-purple-500/30', solid: 'bg-purple-600 text-white' },
-  orange: { bg: 'bg-orange-500/20', text: 'text-orange-400', border: 'border-orange-500/30', solid: 'bg-orange-600 text-white' },
-  cyan:   { bg: 'bg-cyan-500/20',   text: 'text-cyan-400',   border: 'border-cyan-500/30',   solid: 'bg-cyan-600 text-white' },
-  gray:   { bg: 'bg-secondary',     text: 'text-muted-foreground', border: 'border-border', solid: 'bg-secondary text-foreground' },
+  green:  { bg: 'bg-green-500/20',  text: 'text-badge-success', border: 'border-green-500/30',  solid: 'bg-green-700 text-white' },
+  red:    { bg: 'bg-red-500/20',    text: 'text-badge-error',   border: 'border-red-500/30',    solid: 'bg-red-700 text-white' },
+  yellow: { bg: 'bg-yellow-500/20', text: 'text-badge-warning', border: 'border-yellow-500/30', solid: 'bg-yellow-800 text-white' },
+  blue:   { bg: 'bg-blue-500/20',   text: 'text-badge-info',    border: 'border-blue-500/30',   solid: 'bg-blue-700 text-white' },
+  purple: { bg: 'bg-purple-500/20', text: 'text-badge-purple',  border: 'border-purple-500/30', solid: 'bg-purple-700 text-white' },
+  orange: { bg: 'bg-orange-500/20', text: 'text-badge-orange',  border: 'border-orange-500/30', solid: 'bg-orange-700 text-white' },
+  cyan:   { bg: 'bg-cyan-500/20',   text: 'text-badge-cyan',    border: 'border-cyan-500/30',   solid: 'bg-cyan-700 text-white' },
+  gray:   { bg: 'bg-secondary',     text: 'text-foreground',    border: 'border-border',        solid: 'bg-secondary text-foreground' },
 }
 
 const SIZE_MAP: Record<BadgeSize, string> = {

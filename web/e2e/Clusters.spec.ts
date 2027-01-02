@@ -286,7 +286,7 @@ test.describe('Clusters Page', () => {
 
       // Wait for the filter to visually activate (button style change) before
       // asserting hidden clusters — firefox/webkit may batch the DOM update. (#10956)
-      await expect(healthyTab).toHaveClass(/bg-green-500/, { timeout: 5000 })
+      await expect(healthyTab).toHaveClass(/bg-green-700/, { timeout: 5000 })
 
       // Only healthy-cluster must be visible in the ClusterGrid.
       // Use cluster-row-* testids (rendered by ClusterGrid) instead of text
@@ -355,7 +355,7 @@ test.describe('Clusters Page', () => {
       await unhealthyTab.click()
 
       // Wait for the filter to visually activate before asserting hidden clusters. (#10956)
-      await expect(unhealthyTab).toHaveClass(/bg-orange-500/, { timeout: 5000 })
+      await expect(unhealthyTab).toHaveClass(/bg-orange-700/, { timeout: 5000 })
 
       // Only the truly unhealthy cluster row should appear in the ClusterGrid.
       // Use cluster-row-* testids — the ClusterHealth card renders cluster

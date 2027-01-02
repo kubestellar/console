@@ -69,8 +69,8 @@ const getIssueIcon = (status: string, t: TFunction<['cards', 'common']>): { icon
 /** A rollout that is under way is not a failure, so its row is blue, like progressing apps in other cards. */
 const PROGRESSING_REASON = 'Progressing'
 const ROW_STYLES = {
-  issue: { badge: 'red', row: 'bg-red-500/10', border: 'border-red-500/20', chip: 'bg-red-500/20', icon: 'text-red-400' },
-  progressing: { badge: 'blue', row: 'bg-blue-500/10', border: 'border-blue-500/20', chip: 'bg-blue-500/20', icon: 'text-blue-400' },
+  issue: { badge: 'red', row: 'bg-red-500/10', border: 'border-red-500/20', chip: 'bg-red-500/20', icon: 'text-badge-error' },
+  progressing: { badge: 'blue', row: 'bg-blue-500/10', border: 'border-blue-500/20', chip: 'bg-blue-500/20', icon: 'text-badge-info' },
 } as const
 
 function DeploymentIssuesInternal({ config }: DeploymentIssuesProps) {

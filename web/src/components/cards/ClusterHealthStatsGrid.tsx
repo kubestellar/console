@@ -30,29 +30,29 @@ export function ClusterHealthStatsGrid({
     <CardStatGrid className="@md:grid-cols-4 gap-2" data-demo={isDemoData || undefined}>
       <div className="p-3 rounded-lg bg-green-500/10 border border-green-500/20 min-w-0 overflow-hidden" title={t('clusterHealth.healthyTooltip', { count: healthyClusters })}>
         <CardStatHeader className="gap-1.5 min-w-0">
-          <CheckCircle className="w-4 h-4 text-status-success shrink-0" />
-          <span className="text-xs text-status-success truncate">{t('common:common.healthy')}</span>
+          <CheckCircle className="w-4 h-4 text-badge-success shrink-0" />
+          <span className="text-xs text-badge-success truncate">{t('common:common.healthy')}</span>
         </CardStatHeader>
         <span className="text-2xl font-bold text-foreground">{healthyClusters}</span>
       </div>
       <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 min-w-0 overflow-hidden" title={t('clusterHealth.unhealthyTooltip', { count: unhealthyClusters })}>
         <CardStatHeader className="gap-1.5 min-w-0">
-          <AlertTriangle className="w-4 h-4 text-status-error shrink-0" />
-          <span className="text-xs text-status-error truncate">{t('common:common.unhealthy')}</span>
+          <AlertTriangle className="w-4 h-4 text-badge-error shrink-0" />
+          <span className="text-xs text-badge-error truncate">{t('common:common.unhealthy')}</span>
         </CardStatHeader>
         <span className="text-2xl font-bold text-foreground">{unhealthyClusters}</span>
       </div>
       <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 min-w-0 overflow-hidden" title={t('clusterHealth.authErrorTooltip', { count: tokenExpiredClusters })}>
         <CardStatHeader className="gap-1.5 min-w-0">
-          <KeyRound className="w-4 h-4 text-status-error shrink-0" />
-          <span className="text-xs text-status-error truncate">{t('clusterHealth.authErrorLabel')}</span>
+          <KeyRound className="w-4 h-4 text-badge-error shrink-0" />
+          <span className="text-xs text-badge-error truncate">{t('clusterHealth.authErrorLabel')}</span>
         </CardStatHeader>
         <span className="text-2xl font-bold text-foreground">{tokenExpiredClusters}</span>
       </div>
       <div className="p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20 min-w-0 overflow-hidden" title={t('clusterHealth.offlineTooltip', { count: networkOfflineClusters })}>
         <CardStatHeader className="gap-1.5 min-w-0">
-          <WifiOff className="w-4 h-4 text-yellow-400 shrink-0" />
-          <span className="text-xs text-yellow-400 truncate">{t('common:common.offline')}</span>
+          <WifiOff className="w-4 h-4 text-badge-warning shrink-0" />
+          <span className="text-xs text-badge-warning truncate">{t('common:common.offline')}</span>
         </CardStatHeader>
         <span className="text-2xl font-bold text-foreground">{networkOfflineClusters}</span>
       </div>
@@ -68,8 +68,8 @@ export function ClusterHealthStatsGrid({
             title={`${getFederationProviderLabel(hub.provider)} hub: ${hub.hubContext} — ${joinedCount}/${hubClusters.length} clusters active`}
           >
             <CardStatHeader className="gap-1.5 min-w-0">
-              <Server className="w-4 h-4 text-blue-400 shrink-0" />
-              <span className="text-xs text-blue-400 truncate">{getFederationProviderLabel(hub.provider)}</span>
+              <Server className="w-4 h-4 text-badge-info shrink-0" />
+              <span className="text-xs text-badge-info truncate">{getFederationProviderLabel(hub.provider)}</span>
             </CardStatHeader>
             <span className="text-2xl font-bold text-foreground">{hubClusters.length}</span>
             <span className="text-xs text-muted-foreground ml-1">{t('clusterHealth.clustersLabel').toLowerCase()}</span>

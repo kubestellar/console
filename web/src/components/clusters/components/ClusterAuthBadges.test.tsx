@@ -17,6 +17,10 @@ describe('ClusterAuthBadges', () => {
     const badge = screen.getByText('IAM')
     expect(badge).toBeInTheDocument()
     expect(badge).toHaveClass('test-class')
+    expect(badge.className).toContain('text-foreground')
+    expect(badge.className).toContain('bg-secondary/70')
+    expect(badge.className).not.toContain('dark:')
+    expect(badge.className).not.toContain('text-muted-foreground')
   })
 
   it('renders token badge for token auth method', () => {

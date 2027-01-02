@@ -30,13 +30,13 @@ describe('DeploymentIssues row colors', () => {
   beforeEach(() => { localStorage.clear() })
 
   it.each([
-    ['rolling', 'Progressing', 'blue', 'red'],
-    ['broken', 'ReplicaFailure', 'red', 'blue'],
-  ])('shows the %s deployment (%s) in %s', (name, reason, color, otherColor) => {
+    ['rolling', 'Progressing', 'badge-info', 'blue', 'badge-error'],
+    ['broken', 'ReplicaFailure', 'badge-error', 'red', 'badge-info'],
+  ])('shows the %s deployment (%s) with high-contrast badge token', (name, reason, textColor, bgColor, otherTextColor) => {
     render(<DeploymentIssues />, { wrapper: MemoryRouter })
-    expect(screen.getByText(reason).className).toContain(`text-${color}-400`)
-    const row = screen.getByText(name).closest(`[class*="bg-${color}-500/10"]`)
+    expect(screen.getByText(reason).className).toContain(`text-${textColor}`)
+    const row = screen.getByText(name).closest(`[class*="bg-${bgColor}-500/10"]`)
     expect(row).not.toBeNull()
-    expect(row!.innerHTML).not.toContain(`${otherColor}-`)
+    expect(row!.innerHTML).not.toContain(`text-${otherTextColor}`)
   })
 })
