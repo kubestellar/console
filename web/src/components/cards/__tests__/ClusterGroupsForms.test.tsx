@@ -287,6 +287,46 @@ describe('ClusterGroupsForms', () => {
       expect(getPreviewButton()).toBeEnabled()
     })
 
+    it('a render error inside the dynamic-mode QueryBuilder is caught by the section boundary and the form survives (#26906)', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      vi.resetModules()
+      vi.doMock('../../shared/ClusterGroupsFormFields', async () => ({
+        // Only QueryBuilder crashes; the form renders StaticClusterPicker and
+        // AIAssistant from the same module, so the mock must keep them defined
+        // (a bare mock of just the crashing export fails the form's own import).
+        ...(await vi.importActual<typeof import('../../shared/ClusterGroupsFormFields')>(
+          '../../shared/ClusterGroupsFormFields',
+        )),
+        QueryBuilder: (): React.ReactElement => {
+          throw new Error('query builder render exploded')
+        },
+      }))
+      try {
+        const { CreateGroupForm: FormWithCrashingBuilder } = await import('../ClusterGroupsForms')
+        const user = userEvent.setup()
+        render(
+          <ToastProvider>
+            <FormWithCrashingBuilder
+              availableClusters={AVAILABLE_CLUSTERS}
+              clusterHealthMap={buildHealthMap()}
+              onSave={vi.fn()}
+              onCancel={vi.fn()}
+            />
+          </ToastProvider>,
+        )
+        await switchToDynamicMode(user)
+        // The crashing builder is swallowed by the CompactErrorBoundary...
+        expect(screen.queryByPlaceholderText(LABEL_SELECTOR_PLACEHOLDER)).not.toBeInTheDocument()
+        // ...while the form itself stays mounted and interactive.
+        expect(getNameInput()).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'common:common.cancel' })).toBeEnabled()
+      } finally {
+        vi.doUnmock('../../shared/ClusterGroupsFormFields')
+        vi.resetModules()
+        consoleError.mockRestore()
+      }
+    })
+
   describe('QueryBuilder', () => {
     it('fires onLabelSelectorChange when label selector input changes', async () => {
       const user = userEvent.setup()
