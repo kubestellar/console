@@ -290,7 +290,13 @@ describe('ClusterGroupsForms', () => {
     it('a render error inside the dynamic-mode QueryBuilder is caught by the section boundary and the form survives (#26906)', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
       vi.resetModules()
-      vi.doMock('../../shared/ClusterGroupsFormFields', () => ({
+      vi.doMock('../../shared/ClusterGroupsFormFields', async () => ({
+        // Only QueryBuilder crashes; the form renders StaticClusterPicker and
+        // AIAssistant from the same module, so the mock must keep them defined
+        // (a bare mock of just the crashing export fails the form's own import).
+        ...(await vi.importActual<typeof import('../../shared/ClusterGroupsFormFields')>(
+          '../../shared/ClusterGroupsFormFields',
+        )),
         QueryBuilder: (): React.ReactElement => {
           throw new Error('query builder render exploded')
         },
