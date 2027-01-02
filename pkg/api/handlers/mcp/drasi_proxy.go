@@ -149,22 +149,22 @@ var drasiHopByHopHeaders = map[string]bool{
 // inject cookies, override CSP/CORS/clickjacking protections, or weaken the
 // console's security posture (CWE-116 / #18203).
 var drasiBlockedResponseHeaders = map[string]bool{
-	"set-cookie":                    true,
-	"content-security-policy":       true,
+	"set-cookie":                          true,
+	"content-security-policy":             true,
 	"content-security-policy-report-only": true,
-	"access-control-allow-origin":   true,
-	"access-control-allow-headers":  true,
-	"access-control-allow-methods":  true,
-	"access-control-expose-headers": true,
-	"access-control-max-age":        true,
-	"access-control-allow-credentials": true,
-	"x-frame-options":               true,
-	"x-content-type-options":        true,
-	"strict-transport-security":     true,
-	"permissions-policy":            true,
-	"cross-origin-opener-policy":    true,
-	"cross-origin-embedder-policy":  true,
-	"cross-origin-resource-policy":  true,
+	"access-control-allow-origin":         true,
+	"access-control-allow-headers":        true,
+	"access-control-allow-methods":        true,
+	"access-control-expose-headers":       true,
+	"access-control-max-age":              true,
+	"access-control-allow-credentials":    true,
+	"x-frame-options":                     true,
+	"x-content-type-options":              true,
+	"strict-transport-security":           true,
+	"permissions-policy":                  true,
+	"cross-origin-opener-policy":          true,
+	"cross-origin-embedder-policy":        true,
+	"cross-origin-resource-policy":        true,
 }
 
 // ProxyDrasi is the handler registered at `/api/drasi/proxy/*`.
