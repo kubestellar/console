@@ -70,8 +70,28 @@ function safeJsonParse<T>(raw: string, fallback: T, context: string): T {
   } catch (err) {
     // Non-critical: malformed optional cache data; log for debugging and fall back to default
     console.error(`[useKyverno] Failed to parse ${context}, using default`, err)
+    reportKyvernoParseError(context, err)
     return fallback
   }
+}
+
+/**
+ * #26907 — surface a corrupted kyverno cache to the user. A malformed
+ * `kubestellar-kyverno-cache` blob previously fell back to defaults with
+ * only a console log, the same silent-failure shape #25716 fixed for
+ * useCertManager's sessionStorage cache. ErrorToastListener renders the
+ * `storage-error` event as a critical toast.
+ */
+function reportKyvernoParseError(context: string, err: unknown): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent('storage-error', {
+    detail: {
+      operation: 'parse',
+      key: encodeURIComponent(context),
+      error: err instanceof Error ? err.message : String(err),
+      severity: 'critical',
+    },
+  }))
 }
 
 // ── Cache helpers ────────────────────────────────────────────────────────

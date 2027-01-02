@@ -62,6 +62,27 @@ describe('useSnoozedAlerts', () => {
     expect(result.current.snoozedAlerts).toHaveLength(1)
   })
 
+  // #26907 — a corrupted snoozed-alerts blob must be surfaced to the user
+  // (critical storage-error event ErrorToastListener toasts), not
+  // console-only.
+  it('dispatches a critical storage-error when the persisted blob fails to parse', () => {
+    localStorage.setItem('kubestellar-snoozed-alerts', 'NOT_VALID_JSON')
+
+    const onStorageError = vi.fn()
+    window.addEventListener('storage-error', onStorageError)
+    try {
+      const { result } = renderHook(() => useSnoozedAlerts())
+      // Falls back to the default empty state, not a crash
+      expect(result.current.snoozedAlerts).toEqual([])
+      expect(onStorageError).toHaveBeenCalledTimes(1)
+      const detail = (onStorageError.mock.calls[0][0] as CustomEvent).detail
+      expect(detail.severity).toBe('critical')
+      expect(detail.operation).toBe('parse')
+    } finally {
+      window.removeEventListener('storage-error', onStorageError)
+    }
+  })
+
   // ── SNOOZE_DURATIONS constants ────────────────────────────────────────
 
   it('exports correct snooze duration values in milliseconds', () => {

@@ -89,6 +89,28 @@ describe('loadFromCache', () => {
     expect(result!.statuses).toEqual({})
   })
 
+  // #26907 — a corrupted in-toto cache must be surfaced to the user
+  // (critical storage-error event ErrorToastListener toasts), not
+  // console-only.
+  it('dispatches a critical storage-error when the cache fails to parse', () => {
+    localStorage.setItem(CACHE_KEY, '{not valid json')
+    localStorage.setItem(CACHE_TIME_KEY, '1700000000000')
+
+    const onStorageError = vi.fn()
+    window.addEventListener('storage-error', onStorageError)
+    try {
+      const result = loadFromCache()
+      expect(result).not.toBeNull()
+      expect(result!.statuses).toEqual({})
+      expect(onStorageError).toHaveBeenCalledTimes(1)
+      const detail = (onStorageError.mock.calls[0][0] as CustomEvent).detail
+      expect(detail.severity).toBe('critical')
+      expect(detail.operation).toBe('parse')
+    } finally {
+      window.removeEventListener('storage-error', onStorageError)
+    }
+  })
+
   it('returns NaN timestamp for non-numeric cache time', () => {
     localStorage.setItem(CACHE_KEY, '{}')
     localStorage.setItem(CACHE_TIME_KEY, 'not-a-number')

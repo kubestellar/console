@@ -78,8 +78,28 @@ export function safeJsonParse<T>(raw: string, fallback: T, context: string): T {
     return JSON.parse(raw) as T
   } catch (err) {
     console.error(`[useDeployMissions] Failed to parse ${context}, using default`, err)
+    reportDeployMissionsParseError(context, err)
     return fallback
   }
+}
+
+/**
+ * #26907 — surface a corrupted missions blob to the user. A malformed
+ * `kubestellar-missions` entry previously fell back to defaults with only a
+ * console log (the user's mission history silently dropped), the same
+ * silent-failure shape #25716/#26094 fixed elsewhere. ErrorToastListener
+ * renders the `storage-error` event as a critical toast.
+ */
+function reportDeployMissionsParseError(context: string, err: unknown): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent('storage-error', {
+    detail: {
+      operation: 'parse',
+      key: encodeURIComponent(context),
+      error: err instanceof Error ? err.message : String(err),
+      severity: 'critical',
+    },
+  }))
 }
 
 /** Check whether a mission status is terminal (no longer needs active polling) */
