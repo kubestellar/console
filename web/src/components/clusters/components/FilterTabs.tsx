@@ -90,7 +90,7 @@ export function FilterTabs({
         onKeyDown={(e) => handleFilterKeyDown(e, 'healthy')}
         className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
           filter === 'healthy'
-            ? 'bg-green-500 text-foreground'
+            ? 'bg-green-700 text-white'
             : 'bg-card/50 text-muted-foreground hover:text-foreground'
         }`}
       >
@@ -101,7 +101,7 @@ export function FilterTabs({
         onKeyDown={(e) => handleFilterKeyDown(e, 'unhealthy')}
         className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
           filter === 'unhealthy'
-            ? 'bg-orange-500 text-foreground'
+            ? 'bg-orange-700 text-white'
             : 'bg-card/50 text-muted-foreground hover:text-foreground'
         }`}
       >
@@ -112,7 +112,7 @@ export function FilterTabs({
         onKeyDown={(e) => handleFilterKeyDown(e, 'unreachable')}
         className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
           filter === 'unreachable'
-            ? 'bg-yellow-500 text-foreground'
+            ? 'bg-yellow-800 text-white'
             : 'bg-card/50 text-muted-foreground hover:text-foreground'
         }`}
         title="Clusters that cannot be contacted - check network connection"

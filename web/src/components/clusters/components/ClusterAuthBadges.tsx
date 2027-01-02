@@ -2,10 +2,10 @@ import type { ClusterInfo } from '../../../hooks/useMCP'
 import { CopyCommandButton, getIAMRefreshHint, isTokenExpired } from './ClusterTokenRefresh'
 
 const AUTH_BADGE_MAP: Record<string, { label: string; color: string }> = {
-  exec: { label: 'IAM', color: 'bg-black/5 dark:bg-white/5 text-muted-foreground' },
-  token: { label: 'token', color: 'bg-black/5 dark:bg-white/5 text-muted-foreground' },
-  certificate: { label: 'cert', color: 'bg-black/5 dark:bg-white/5 text-muted-foreground' },
-  'auth-provider': { label: 'IAM', color: 'bg-black/5 dark:bg-white/5 text-muted-foreground' },
+  exec: { label: 'IAM', color: 'bg-secondary/70 text-foreground border border-border/50' },
+  token: { label: 'token', color: 'bg-secondary/70 text-foreground border border-border/50' },
+  certificate: { label: 'cert', color: 'bg-secondary/70 text-foreground border border-border/50' },
+  'auth-provider': { label: 'IAM', color: 'bg-secondary/70 text-foreground border border-border/50' },
 }
 
 export function ClusterAuthBadges({
@@ -50,7 +50,7 @@ export function ClusterIAMRefreshHint({
   return (
     <span className={className}>
       {label ? <>{label} </> : null}
-      <code className="bg-black/5 dark:bg-white/5 px-1 rounded">{hint}</code>
+      <code className="bg-secondary/70 text-foreground px-1 rounded">{hint}</code>
       <CopyCommandButton text={hint} />
     </span>
   )

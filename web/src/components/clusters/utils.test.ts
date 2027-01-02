@@ -10,6 +10,8 @@ import {
   formatMetadata,
   loadClusterCards,
   saveClusterCards,
+  getProviderInfo,
+  type ClusterDetailCloudProvider,
 } from './utils'
 import type { ClusterInfo } from '../../hooks/useMCP'
 
@@ -187,5 +189,80 @@ describe('saveClusterCards', () => {
     saveClusterCards(testCards)
     const stored = localStorage.getItem('kubestellar-clusters-cards')
     expect(stored).toBe(JSON.stringify(testCards))
+  })
+})
+
+describe('getProviderInfo', () => {
+  it('returns high-contrast badge text tokens for all cloud providers', () => {
+    const providers: ClusterDetailCloudProvider[] = [
+      'eks',
+      'gke',
+      'aks',
+      'openshift',
+      'oci',
+      'alibaba',
+      'digitalocean',
+      'rancher',
+      'coreweave',
+      'kind',
+      'minikube',
+      'k3s',
+      'unknown',
+    ]
+
+    for (const provider of providers) {
+      const info = getProviderInfo(provider)
+      expect(info.color).toMatch(/^text-badge-/)
+      expect(info.bgColor).toMatch(/^bg-/)
+      expect(info.color).not.toContain('text-red-500')
+    }
+  })
+})
+
+describe('getClusterHealthState and summarizeClusterHealth edge cases', () => {
+  it('returns unknown when healthUnknown is true', () => {
+    expect(getClusterHealthState({ healthUnknown: true } as ClusterInfo)).toBe('unknown')
+  })
+
+  it('returns loading when nodeCount and reachable are both undefined', () => {
+    expect(getClusterHealthState({} as ClusterInfo)).toBe('loading')
+  })
+
+  it('returns unknown when nodeCount is present but healthy is undefined', () => {
+    expect(getClusterHealthState({ nodeCount: 3 } as ClusterInfo)).toBe('unknown')
+  })
+
+  it('summarizes all health states including tokenExpired and networkOffline', () => {
+    const summary = summarizeClusterHealth([
+      { healthy: true } as ClusterInfo,
+      { healthy: false } as ClusterInfo,
+      { reachable: false, errorType: 'auth' } as ClusterInfo,
+      { reachable: false, errorType: 'timeout' } as ClusterInfo,
+      { refreshing: true, nodeCount: 0 } as ClusterInfo,
+      { neverConnected: true } as ClusterInfo,
+    ])
+    expect(summary).toEqual({
+      healthy: 1,
+      unhealthy: 1,
+      unreachable: 2,
+      loading: 1,
+      unknown: 1,
+      tokenExpired: 1,
+      networkOffline: 1,
+    })
+  })
+
+  it('formats labels and annotations with truncation', () => {
+    const labels = { a: '1', b: '2', c: '3', d: '4', e: '5', f: '6' }
+    const annotations = {
+      a1: 'x'.repeat(60),
+      a2: 'short',
+      a3: 'ok',
+      a4: 'extra',
+    }
+    const formatted = formatMetadata(labels, annotations)
+    expect(formatted).toContain('... and 1 more')
+    expect(formatted).toContain('Annotations:')
+    expect(formatted).toContain('...')
   })
 })

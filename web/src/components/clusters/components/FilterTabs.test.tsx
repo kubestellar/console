@@ -137,4 +137,88 @@ describe('FilterTabs', () => {
     expect(createBtn.className).toContain('text-muted-foreground')
     expect(createBtn.className).not.toContain('bg-primary')
   })
+
+  it('applies WCAG AA high-contrast classes for active health filter tabs', () => {
+    const { rerender } = renderFilterTabs({ filter: 'healthy' })
+    expect(screen.getByText('Healthy (7)').className).toContain('bg-green-700')
+    expect(screen.getByText('Healthy (7)').className).toContain('text-white')
+
+    rerender(
+      <FilterTabs
+        stats={baseStats}
+        filter="unhealthy"
+        onFilterChange={vi.fn()}
+        sortBy="name"
+        onSortByChange={vi.fn()}
+        sortAsc={true}
+        onSortAscChange={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('Unhealthy (2)').className).toContain('bg-orange-700')
+    expect(screen.getByText('Unhealthy (2)').className).toContain('text-white')
+
+    rerender(
+      <FilterTabs
+        stats={baseStats}
+        filter="unreachable"
+        onFilterChange={vi.fn()}
+        sortBy="name"
+        onSortByChange={vi.fn()}
+        sortAsc={true}
+        onSortAscChange={vi.fn()}
+      />,
+    )
+    const offlineBtn = screen.getByText(/Offline \(1\)/).closest('button')!
+    expect(offlineBtn.className).toContain('bg-yellow-800')
+    expect(offlineBtn.className).toContain('text-white')
+  })
+
+  it('supports keyboard navigation across filter tabs', () => {
+    const { props } = renderFilterTabs({ filter: 'all' })
+    const allBtn = screen.getByText('All (10)')
+    const healthyBtn = screen.getByText('Healthy (7)')
+    const unhealthyBtn = screen.getByText('Unhealthy (2)')
+    const offlineBtn = screen.getByText(/Offline \(1\)/).closest('button')!
+
+    fireEvent.keyDown(allBtn, { key: 'ArrowRight' })
+    expect(props.onFilterChange).toHaveBeenCalledWith('healthy')
+
+    fireEvent.keyDown(allBtn, { key: 'ArrowLeft' })
+    expect(props.onFilterChange).toHaveBeenCalledWith('unreachable')
+
+    fireEvent.keyDown(healthyBtn, { key: 'End' })
+    expect(props.onFilterChange).toHaveBeenCalledWith('unreachable')
+
+    fireEvent.keyDown(unhealthyBtn, { key: 'Home' })
+    expect(props.onFilterChange).toHaveBeenCalledWith('all')
+
+    fireEvent.keyDown(offlineBtn, { key: 'ArrowRight' })
+    expect(props.onFilterChange).toHaveBeenCalledWith('all')
+
+    fireEvent.click(allBtn)
+    expect(props.onFilterChange).toHaveBeenCalledWith('all')
+  })
+
+  it('supports layout mode switching via click and keyboard navigation', () => {
+    const onLayoutModeChange = vi.fn()
+    renderFilterTabs({ layoutMode: 'grid', onLayoutModeChange })
+
+    const gridBtn = screen.getByRole('button', { name: 'Grid (3 columns)' })
+    const listBtn = screen.getByRole('button', { name: 'List view' })
+
+    fireEvent.click(listBtn)
+    expect(onLayoutModeChange).toHaveBeenCalledWith('list')
+
+    fireEvent.keyDown(gridBtn, { key: 'ArrowRight' })
+    expect(onLayoutModeChange).toHaveBeenCalledWith('list')
+
+    fireEvent.keyDown(gridBtn, { key: 'ArrowLeft' })
+    expect(onLayoutModeChange).toHaveBeenCalledWith('wide')
+
+    fireEvent.keyDown(listBtn, { key: 'Home' })
+    expect(onLayoutModeChange).toHaveBeenCalledWith('grid')
+
+    fireEvent.keyDown(listBtn, { key: 'End' })
+    expect(onLayoutModeChange).toHaveBeenCalledWith('wide')
+  })
 })

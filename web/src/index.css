@@ -63,6 +63,15 @@ layer(base);
     --color-neutral: #6b7280;
     --color-pending: #eab308;
 
+    /* High-contrast status badge foreground tokens (WCAG AA >= 4.5:1 on dark surfaces) */
+    --badge-success-text: #86efac;
+    --badge-warning-text: #fde047;
+    --badge-error-text: #fca5a5;
+    --badge-info-text: #93c5fd;
+    --badge-orange-text: #fdba74;
+    --badge-purple-text: #d8b4fe;
+    --badge-cyan-text: #67e8f9;
+
     /* Cloud provider brand colors */
     --provider-eks: #5B6AD4;
     --provider-eks-start: #6B7AE8;
@@ -254,6 +263,15 @@ layer(base);
     --overlay-backdrop: rgba(15, 23, 42, 0.35);
     --scrollbar-thumb: rgba(147, 51, 234, 0.25);
     --scrollbar-thumb-hover: rgba(147, 51, 234, 0.45);
+
+    /* High-contrast status badge foreground tokens (WCAG AA >= 4.5:1 on light surfaces) */
+    --badge-success-text: #166534;
+    --badge-warning-text: #854d0e;
+    --badge-error-text: #991b1b;
+    --badge-info-text: #1e40af;
+    --badge-orange-text: #9a3412;
+    --badge-purple-text: #6b21a8;
+    --badge-cyan-text: #155e75;
   }
 }
 

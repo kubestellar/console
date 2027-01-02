@@ -1,0 +1,2 @@
+- Raised WCAG AA contrast ratios (>= 4.5:1) for cluster health status badges, status summary tiles, auth badges, provider chips, and active health filter tabs across dark and light themes using theme-aware CSS badge foreground tokens (`--badge-*-text`).
+- Added automated WCAG 2.1 contrast ratio verification tests covering all cluster health badge states and solid status variants across dark and light theme definitions.
