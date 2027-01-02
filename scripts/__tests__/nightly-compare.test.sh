@@ -512,6 +512,52 @@ else
     "nightly-test-suite.yml no longer contains gh pr create - the publish step's shape changed; update this arm with the new shape and the reason (issues #26208, #26285)"
 fi
 
+# ---------- Test 15: the unit-test failure diagnosis names failing tests ----------
+#
+# Issue #26887: the nightly's auto-filed "Nightly regression: unit-test"
+# issues carried a "Log tail" of only passing output. scripts/unit-test.sh
+# runs 48 sequential vitest shards appending every shard's output to one
+# file; a failed shard's "Failed Tests N" block sits tens of thousands of
+# lines before the end, the loop keeps running past it, and the #16250
+# diagnosis block printed tail -20 of the COMBINED log - the last shard's
+# green output by construction. The workflow's issue-filing step then
+# copied that same tail into the issue body, so every regression issue
+# (#24313, #24823, #24983, #25954, #26854) ended in a green "Tests N
+# passed (N)" summary while naming no failing test.
+#
+# This arm holds both halves in place:
+# - scripts/unit-test.sh's failure diagnosis must extract the failing
+#   lines (FAIL / Failed Tests / Test Files...failed) with grep -a (the
+#   runner's grep treats the ANSI-heavy log as binary and answers only
+#   "binary file matches" without it).
+# - The extraction must land AFTER the plain tail in the script (and so
+#   at the END of the combined log the script writes) - the workflow's
+#   issue-filing step takes its own tail -20 of the suite log, so a
+#   failing-tests block ordered before the green tail would again leave
+#   the issue body ending in passing output.
+
+UNIT_TEST_SCRIPT="${REPO_ROOT}/scripts/unit-test.sh"
+
+if [ ! -f "$UNIT_TEST_SCRIPT" ]; then
+  fail "the unit-test failure diagnosis names failing tests" \
+    "scripts/unit-test.sh is missing; this arm cannot run"
+elif ! grep -q 'Last 20 lines of output' "$UNIT_TEST_SCRIPT"; then
+  fail "the unit-test failure diagnosis names failing tests" \
+    "scripts/unit-test.sh no longer prints a 'Last 20 lines of output' diagnosis block - the failure-path shape changed; update this arm with the new shape and the reason (issues #16250, #26887)"
+elif ! grep -q 'grep -aE "FAIL |Failed Tests|Test Files.*failed"' "$UNIT_TEST_SCRIPT"; then
+  fail "the unit-test failure diagnosis names failing tests" \
+    "scripts/unit-test.sh's failure diagnosis prints only tail -20 of the combined shard log, which is the LAST shard's green output - every nightly unit-test regression issue then carries a green 'Tests N passed' summary and names no failing test (issues #26887, #24983, #25954, #26854). Extract the failure lines (grep -aE 'FAIL |Failed Tests|Test Files.*failed', the -a because the log reads as binary to grep) after the plain tail so every tail-reading consumer lands on them"
+else
+  DIAG_START=$(grep -n 'Failing tests (first 20 failure lines)' "$UNIT_TEST_SCRIPT" | head -1 | cut -d: -f1)
+  TAIL_START=$(grep -n 'Last 20 lines of output' "$UNIT_TEST_SCRIPT" | head -1 | cut -d: -f1)
+  if [ -n "$DIAG_START" ] && [ -n "$TAIL_START" ] && [ "$DIAG_START" -gt "$TAIL_START" ]; then
+    pass "the unit-test failure diagnosis names failing tests"
+  else
+    fail "the unit-test failure diagnosis names failing tests" \
+      "scripts/unit-test.sh greps the failure lines but the 'Failing tests' block no longer sits after the plain tail - the workflow's issue-filing tail -20 reads the END of the suite log, so a failing-tests block ordered before the green tail leaves every issue body ending in passing output again (issue #26887)"
+  fi
+fi
+
 
 # ============================================================================
 # Summary

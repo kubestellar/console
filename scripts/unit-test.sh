@@ -138,10 +138,26 @@ if [ "$EXIT_CODE" -ne 0 ]; then
     echo "All tests passed (exit code $EXIT_CODE was a non-test error, e.g. worker cleanup timeout)"
     exit 0
   fi
-  # On failure, show more context (last 20 lines) to aid debugging (#16250)
+  # On failure, show the last 20 lines (#16250), then the failing tests
+  # (#26887): the shard loop keeps running past a failed shard, so the tail
+  # of the combined log is the LAST shard's green output - a plain tail
+  # showed a passing vitest summary inside every nightly regression issue
+  # while the `⎯⎯ Failed Tests N ⎯⎯` block sat tens of thousands of lines
+  # earlier. The failing-tests block goes LAST so every tail-reading
+  # consumer - the workflow's issue-filing tail -20 and run-all-tests'
+  # tail -3 echo - lands on the failure lines instead of the green summary.
+  # The -a flag matters: runners' grep treats the ANSI-heavy log as binary
+  # and prints only "binary file matches" without it.
   echo ""
   echo "====== Last 20 lines of output ======"
   tail -20 "$OUTPUT_FILE" 2>/dev/null || true
   echo "======================================"
+  FAILING="$(grep -aE "FAIL |Failed Tests|Test Files.*failed" "$OUTPUT_FILE" 2>/dev/null | head -20 || true)"
+  if [ -n "$FAILING" ]; then
+    echo ""
+    echo "====== Failing tests (first 20 failure lines) ======"
+    echo "$FAILING"
+    echo "====================================================="
+  fi
   exit "$EXIT_CODE"
 fi
