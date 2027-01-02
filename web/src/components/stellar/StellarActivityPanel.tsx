@@ -29,6 +29,33 @@ const FLEX_FILL_STYLE = { flex: 1, minWidth: 0 } as const
 const META_STYLE = { fontSize: 10, color: 'var(--s-text-dim)', fontFamily: 'var(--s-mono)', flexShrink: 0 } as const
 const DIM_TEXT_STYLE = { fontSize: 10, color: 'var(--s-text-dim)' } as const
 
+// Activity rows render once per log entry (visible.slice(0, 60).map), so
+// their fully-static style objects are hoisted like TIME_STYLE above them:
+// a fresh inline object per row per render defeats React's element reuse
+// (issue #26905's re-render finding, the #26109 shape).
+const ROW_TITLE_STYLE = {
+  fontSize: 10,
+  fontWeight: 600,
+  color: 'var(--s-text)',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+} as const
+const ROW_DETAIL_STYLE = {
+  fontSize: 10, color: 'var(--s-text-muted)',
+  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+} as const
+// The row container's static half; the per-row borderLeft color (kind) and
+// cursor (clickable) spread on top so the shared object itself is stable.
+const ROW_BASE_STATIC_STYLE = {
+  display: 'flex', alignItems: 'baseline',
+  borderRadius: 'var(--s-rs)',
+  background: 'var(--s-surface-2)',
+  fontSize: 11, lineHeight: 1.4,
+  border: 'none', textAlign: 'left', width: '100%',
+  font: 'inherit', color: 'inherit',
+} as const
+
 const KIND_LABEL: Record<string, { label: string; icon: string; color: string }> = {
   // Autonomous-solve narrative beats (Stellar v2):
   critical_event:      { label: 'Critical event',   icon: '🚨', color: 'var(--s-critical)' },
@@ -130,14 +157,9 @@ export function StellarActivityPanel({ activity, onOpenEvent }: Props) {
                 // sweeps with no event) render as plain rows.
                 const clickable = !!(entry.eventId && onOpenEvent)
                 const baseStyle: React.CSSProperties = {
-                  display: 'flex', alignItems: 'baseline',
-                  borderRadius: 'var(--s-rs)',
+                  ...ROW_BASE_STATIC_STYLE,
                   borderLeft: `2px solid ${k.color}`,
-                  background: 'var(--s-surface-2)',
-                  fontSize: 11, lineHeight: 1.4,
-                  border: 'none', textAlign: 'left', width: '100%',
                   cursor: clickable ? 'pointer' : 'default',
-                  font: 'inherit', color: 'inherit',
                 }
                 const body = (
                   <>
@@ -147,21 +169,11 @@ export function StellarActivityPanel({ activity, onOpenEvent }: Props) {
                     {/* ai-quality-ignore: kind color reads the --s-* stellar theme tokens */}
                     <span style={{ color: k.color, minWidth: 14, textAlign: 'center' }}>{k.icon}</span>
                     <div style={FLEX_FILL_STYLE}>
-                      <div style={{
-                        fontSize: 10,
-                        fontWeight: 600,
-                        color: 'var(--s-text)',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}>
+                      <div style={ROW_TITLE_STYLE}>
                         {entry.title}
                       </div>
                       {entry.detail && (
-                        <div style={{
-                          fontSize: 10, color: 'var(--s-text-muted)',
-                          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                        }}>
+                        <div style={ROW_DETAIL_STYLE}>
                           {entry.detail}
                         </div>
                       )}

@@ -34,6 +34,36 @@ const PROVIDER_TEXT_CONTAINER_STYLE = {
   minWidth: 0,
 } as const
 
+// The trigger button, the dropdown panel and the option rows (rendered once
+// per provider in two .map loops) previously rebuilt these fully-static
+// objects on every render, defeating React's element reuse (issue #26905's
+// re-render finding, the #26109 shape). The option rows keep only their
+// per-row dynamic members (background/color/cursor) inline.
+const PROVIDER_TRIGGER_BUTTON_STYLE = {
+  border: '1px solid var(--s-border)',
+  borderRadius: 'var(--s-rs)',
+  fontSize: 10,
+  color: 'var(--s-text-muted)',
+  background: 'var(--s-bg)',
+  cursor: 'pointer',
+  whiteSpace: 'nowrap',
+} as const
+const PROVIDER_DROPDOWN_PANEL_STYLE = {
+  position: 'absolute',
+  right: 0,
+  top: '100%',
+  minWidth: 280,
+  background: 'var(--s-surface)',
+  border: '1px solid var(--s-border)',
+  borderRadius: 'var(--s-rs)',
+  zIndex: 40,
+  boxShadow: 'var(--shadow-modal)',
+} as const
+const PROVIDER_SECTION_HEADER_STYLE = {
+  color: 'var(--s-text-dim)',
+  borderTopColor: 'var(--s-border)',
+} as const
+
 interface Props {
   session: ProviderSession | null
   onSelect: (session: ProviderSession) => void
@@ -123,31 +153,13 @@ export function ProviderSelector({ session, onSelect }: Props) {
         id="stellar-provider-selector-btn"
         onClick={() => setOpen(v => !v)}
         className="flex items-center gap-1 px-2 py-0.5"
-        style={{
-          border: '1px solid var(--s-border)',
-          borderRadius: 'var(--s-rs)',
-          fontSize: 10,
-          color: 'var(--s-text-muted)',
-          background: 'var(--s-bg)',
-          cursor: 'pointer',
-          whiteSpace: 'nowrap',
-        }}
+        style={PROVIDER_TRIGGER_BUTTON_STYLE}
       >
         {selectedLabel} ▾
       </button>
 
       {open && (
-        <div className="mt-1 max-h-[340px] overflow-y-auto p-1" style={{
-          position: 'absolute',
-          right: 0,
-          top: '100%',
-          minWidth: 280,
-          background: 'var(--s-surface)',
-          border: '1px solid var(--s-border)',
-          borderRadius: 'var(--s-rs)',
-          zIndex: 40,
-          boxShadow: 'var(--shadow-modal)',
-        }}>
+        <div className="mt-1 max-h-[340px] overflow-y-auto p-1" style={PROVIDER_DROPDOWN_PANEL_STYLE}>
 
           {/* Auto / default */}
           <button
@@ -211,10 +223,7 @@ export function ProviderSelector({ session, onSelect }: Props) {
             <>
               <div
                 className={`mt-1 px-2 pb-0.5 text-[10px] font-bold uppercase tracking-[0.08em] ${cliOptions.length > 0 ? 'border-t pt-2' : 'pt-0.5'}`}
-                style={{
-                  color: 'var(--s-text-dim)',
-                  borderTopColor: 'var(--s-border)',
-                }}
+                style={PROVIDER_SECTION_HEADER_STYLE}
               >
                 LLM Providers
               </div>
