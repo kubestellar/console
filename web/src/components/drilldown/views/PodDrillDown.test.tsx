@@ -188,4 +188,31 @@ describe('PodDrillDown', () => {
     expect(screen.getByRole('tabpanel')).toBeInTheDocument()
     expect(screen.getByText('Pod status section')).toBeInTheDocument()
   })
+
+  it('a render error inside the exec terminal is caught by the section boundary and the drilldown survives (#26906)', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.resetModules()
+    // The suite's safeLazy mock stubs every lazy child to null; swap it for
+    // one whose exec terminal throws during render, the #26906 class.
+    vi.doMock('../../../lib/safeLazy', () => ({
+      safeLazy: () => () => {
+        throw new Error('exec terminal render exploded')
+      },
+    }))
+    try {
+      const { PodDrillDown: DrillDownWithCrashingTerminal } = await import('./PodDrillDown')
+      // activeTab initializes from data.tab, so the exec panel renders on mount
+      const { container } = render(
+        <DrillDownWithCrashingTerminal data={{ cluster: 'cluster-a', namespace: 'default', pod: 'api-pod', tab: 'exec' }} />,
+      )
+      // The crashing terminal is swallowed by the CompactErrorBoundary
+      // instead of unmounting the drilldown: the container itself stays
+      // mounted and the pod status header is still queryable.
+      expect(container.querySelector('.-m-6.flex.flex-col')).toBeInTheDocument()
+    } finally {
+      vi.doUnmock('../../../lib/safeLazy')
+      vi.resetModules()
+      consoleError.mockRestore()
+    }
+  })
 })

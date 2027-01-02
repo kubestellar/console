@@ -11,6 +11,7 @@ import {
 } from '../../hooks/useClusterGroups'
 import { GROUP_COLORS } from '../cards/ClusterGroups.constants'
 import { StaticClusterPicker, QueryBuilder, AIAssistant } from './ClusterGroupsFormFields'
+import { CompactErrorBoundary } from '../CompactErrorBoundary'
 import { Input } from '../ui/Input'
 import { useToast } from '../ui/Toast'
 
@@ -226,13 +227,15 @@ export function CreateGroupForm({ availableClusters, clusterHealthMap, onSave, o
 
       {/* Static mode: cluster picker */}
       {kind === 'static' && (
-        <StaticClusterPicker
-          availableClusters={availableClusters}
-          clusterHealthMap={clusterHealthMap}
-          selectedClusters={selectedClusters}
-          onToggle={toggleCluster}
-          accentColor="blue"
-        />
+        <CompactErrorBoundary context="StaticClusterPicker">
+          <StaticClusterPicker
+            availableClusters={availableClusters}
+            clusterHealthMap={clusterHealthMap}
+            selectedClusters={selectedClusters}
+            onToggle={toggleCluster}
+            accentColor="blue"
+          />
+        </CompactErrorBoundary>
       )}
 
       {/* Dynamic mode: query builder or AI */}
@@ -267,22 +270,26 @@ export function CreateGroupForm({ availableClusters, clusterHealthMap, onSave, o
           </div>
 
           {dynamicTab === 'builder' ? (
-            <QueryBuilder
-              labelSelector={labelSelector}
-              onLabelSelectorChange={setLabelSelector}
-              filters={filters}
-              onAddFilter={addFilter}
-              onRemoveFilter={removeFilter}
-              onUpdateFilter={updateFilter}
-            />
+            <CompactErrorBoundary context="QueryBuilder">
+              <QueryBuilder
+                labelSelector={labelSelector}
+                onLabelSelectorChange={setLabelSelector}
+                filters={filters}
+                onAddFilter={addFilter}
+                onRemoveFilter={removeFilter}
+                onUpdateFilter={updateFilter}
+              />
+            </CompactErrorBoundary>
           ) : (
-            <AIAssistant
-              prompt={aiPrompt}
-              onPromptChange={setAiPrompt}
-              onGenerate={handleAIGenerate}
-              loading={aiLoading}
-              error={aiError}
-            />
+            <CompactErrorBoundary context="AIAssistant">
+              <AIAssistant
+                prompt={aiPrompt}
+                onPromptChange={setAiPrompt}
+                onGenerate={handleAIGenerate}
+                loading={aiLoading}
+                error={aiError}
+              />
+            </CompactErrorBoundary>
           )}
 
           {/* Preview button + results */}

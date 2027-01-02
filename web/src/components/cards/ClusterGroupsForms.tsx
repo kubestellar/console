@@ -12,6 +12,7 @@ import {
 import { GROUP_COLORS } from './ClusterGroups.constants'
 import { CreateGroupForm } from '../shared/ClusterGroupsCreateForm'
 import { StaticClusterPicker, QueryBuilder } from '../shared/ClusterGroupsFormFields'
+import { CompactErrorBoundary } from '../CompactErrorBoundary'
 
 // Form sub-components for ClusterGroups card.
 // demoData-exempt: demo data and loading state are handled by the parent ClusterGroups card.
@@ -147,26 +148,30 @@ function EditGroupForm({ group, availableClusters, clusterHealthMap, onSave, onC
 
       {/* Static: cluster picker */}
       {kind === 'static' && (
-        <StaticClusterPicker
-          availableClusters={availableClusters}
-          clusterHealthMap={clusterHealthMap}
-          selectedClusters={selectedClusters}
-          onToggle={toggleCluster}
-          accentColor="yellow"
-        />
+        <CompactErrorBoundary context="StaticClusterPicker">
+          <StaticClusterPicker
+            availableClusters={availableClusters}
+            clusterHealthMap={clusterHealthMap}
+            selectedClusters={selectedClusters}
+            onToggle={toggleCluster}
+            accentColor="yellow"
+          />
+        </CompactErrorBoundary>
       )}
 
       {/* Dynamic: query builder */}
       {kind === 'dynamic' && (
         <div className="space-y-2">
-          <QueryBuilder
-            labelSelector={labelSelector}
-            onLabelSelectorChange={setLabelSelector}
-            filters={filters}
-            onAddFilter={addFilter}
-            onRemoveFilter={removeFilter}
-            onUpdateFilter={updateFilter}
-          />
+          <CompactErrorBoundary context="QueryBuilder">
+            <QueryBuilder
+              labelSelector={labelSelector}
+              onLabelSelectorChange={setLabelSelector}
+              filters={filters}
+              onAddFilter={addFilter}
+              onRemoveFilter={removeFilter}
+              onUpdateFilter={updateFilter}
+            />
+          </CompactErrorBoundary>
           <button
             onClick={handlePreview}
             disabled={isPreviewing || (!labelSelector.trim() && filters.length === 0)}
