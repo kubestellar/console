@@ -1,0 +1,1 @@
+- Live Service Imports now show the number of ready endpoints, read from the imported EndpointSlices, instead of always 0. This also corrects the health of imported services in Service Topology. The Helm and Kustomize cluster roles gain read-only access to `endpointslices`.

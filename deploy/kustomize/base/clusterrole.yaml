@@ -158,3 +158,9 @@ rules:
       - serviceexports
       - serviceimports
     verbs: ["get", "list", "watch"]
+
+  # EndpointSlices - read-only (endpoint counts for imported services)
+  - apiGroups: ["discovery.k8s.io"]
+    resources:
+      - endpointslices
+    verbs: ["get", "list", "watch"]

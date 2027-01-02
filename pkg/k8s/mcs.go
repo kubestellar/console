@@ -3,15 +3,26 @@ package k8s
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/kubestellar/console/pkg/apis/v1alpha1"
 	"github.com/kubestellar/console/pkg/safego"
+	"github.com/kubestellar/console/pkg/sanitize"
+	discoveryv1 "k8s.io/api/discovery/v1"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+)
+
+const (
+	// mcsServiceNameLabel links an imported EndpointSlice to its ServiceImport,
+	// and mcsSourceClusterLabel names the cluster its endpoints run in. Both
+	// are defined by the MCS API (KEP-1645).
+	mcsServiceNameLabel   = "multicluster.kubernetes.io/service-name"
+	mcsSourceClusterLabel = "multicluster.kubernetes.io/source-cluster"
 )
 
 // isCRDNotInstalled reports whether the given error indicates that the MCS
@@ -230,7 +241,66 @@ func (m *MultiClusterClient) ListServiceImportsForCluster(ctx context.Context, c
 		return nil, err
 	}
 
-	return m.parseServiceImportsFromList(list, contextName)
+	imports, err := m.parseServiceImportsFromList(list, contextName)
+	if err != nil || len(imports) == 0 {
+		return imports, err
+	}
+
+	// Like GetServices, still return the imports if the endpoints cannot be
+	// read, but log the error so RBAC and connectivity problems are visible.
+	counts, err := m.importedEndpointCounts(ctx, contextName, namespace)
+	if err != nil {
+		slog.Error("[MCS] failed to list imported endpoint slices",
+			"cluster", sanitize.LogString(contextName), "namespace", sanitize.LogString(namespace), "error", err)
+		return imports, nil
+	}
+	for i := range imports {
+		imports[i].Endpoints = counts[imports[i].Namespace+"/"+imports[i].Name]
+	}
+	return imports, nil
+}
+
+// importedEndpointCounts returns the number of ready endpoints behind each
+// ServiceImport in a cluster, keyed by "<namespace>/<name>".
+//
+// The same backend can appear in several slices: one per address family on
+// dual-stack clusters, or one per set of ports. So addresses are counted once
+// per source cluster, and the largest address family gives the count.
+func (m *MultiClusterClient) importedEndpointCounts(ctx context.Context, contextName, namespace string) (map[string]int, error) {
+	client, err := m.GetClient(contextName)
+	if err != nil {
+		return nil, err
+	}
+	slices, err := client.DiscoveryV1().EndpointSlices(namespace).List(ctx, metav1.ListOptions{LabelSelector: mcsServiceNameLabel})
+	if err != nil {
+		return nil, err
+	}
+
+	type family struct {
+		service     string
+		addressType discoveryv1.AddressType
+	}
+	ready := make(map[family]map[string]struct{})
+	for i := range slices.Items {
+		slice := &slices.Items[i]
+		key := family{slice.Namespace + "/" + slice.Labels[mcsServiceNameLabel], slice.AddressType}
+		if ready[key] == nil {
+			ready[key] = make(map[string]struct{})
+		}
+		for _, ep := range slice.Endpoints {
+			// The EndpointSlice API says to treat an unset condition as ready.
+			isReady := ep.Conditions.Ready == nil || *ep.Conditions.Ready
+			if isReady && len(ep.Addresses) > 0 {
+				ready[key][slice.Labels[mcsSourceClusterLabel]+"/"+ep.Addresses[0]] = struct{}{}
+			}
+		}
+	}
+
+	counts := make(map[string]int)
+	for key, addresses := range ready {
+		counts[key.service] = max(counts[key.service], len(addresses))
+	}
+	return counts, nil
 }
 
 // parseServiceImportsFromList parses ServiceImports from an unstructured list
