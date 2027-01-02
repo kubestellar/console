@@ -138,10 +138,34 @@ if [ "$EXIT_CODE" -ne 0 ]; then
     echo "All tests passed (exit code $EXIT_CODE was a non-test error, e.g. worker cleanup timeout)"
     exit 0
   fi
-  # On failure, show more context (last 20 lines) to aid debugging (#16250)
+  # On failure, show more context to aid debugging (#16250). In CI the
+  # combined log ends with the LAST shard's output, which is green by
+  # definition (the shard loop runs to completion and only captures exit
+  # codes), so a plain `tail -20` shows passing output inside a failing
+  # run - the green-tail shape every nightly regression issue carried
+  # before #26887. Show the failing tests instead: each failed shard's
+  # vitest `⎯⎯ Failed Tests N ⎯⎯` block (grep -A keeps each block's
+  # error body, so the failing test's name and error are on the page),
+  # plus the per-shard summary lines that name failed counts, plus the
+  # shard markers so a reader knows which shard failed. -a because the
+  # runner's grep treats the combined log as binary (vitest emits ANSI
+  # control bytes). Fall back to the raw tail when nothing matches (a
+  # crash with no vitest failure block, e.g. a bare worker OOM) so the
+  # diagnosis section is never empty.
+  # grep -A with an unknown block size: capture 3 lines after the
+  # separator (the FAIL line plus the error head); the full error is in
+  # the log file the runner uploads.
   echo ""
-  echo "====== Last 20 lines of output ======"
-  tail -20 "$OUTPUT_FILE" 2>/dev/null || true
-  echo "======================================"
+  FAILURE_EXCERPT=$(grep -a -A 3 "Failed Tests" "$OUTPUT_FILE" 2>/dev/null || true)
+  [ -n "$FAILURE_EXCERPT" ] && FAILURE_EXCERPT="${FAILURE_EXCERPT}
+$(grep -aE "^=== Shard |Test Files.*failed|Tests +[1-9][0-9]* failed" "$OUTPUT_FILE" 2>/dev/null || true)"
+  if [ -n "${FAILURE_EXCERPT//[$' \t\n']/}" ]; then
+    echo "====== Failing tests (from $OUTPUT_FILE) ======"
+    printf '%s\n' "$FAILURE_EXCERPT" | head -60
+  else
+    echo "====== Last 20 lines of output ======"
+    tail -20 "$OUTPUT_FILE" 2>/dev/null || true
+  fi
+  echo "=============================================="
   exit "$EXIT_CODE"
 fi
