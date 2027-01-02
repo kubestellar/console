@@ -239,6 +239,7 @@ jobs:
           bash scripts/__tests__/pr-target-startup-failure-runbook-drift.test.sh
           bash scripts/__tests__/pr-reuse-forkguard-drift.test.sh
           bash scripts/__tests__/release-docs-image-name-drift.test.sh
+          bash scripts/__tests__/release-docs-related-files-drift.test.sh
           bash scripts/__tests__/check-release-changelog.test.sh
           bash scripts/__tests__/check-dual-location-tests.test.sh
           bash scripts/__tests__/check-script-suite-wiring.test.sh

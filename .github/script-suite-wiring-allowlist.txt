@@ -68,3 +68,9 @@
 # while it waited for a workflows-capable lane is dropped here rather
 # than carried, the same move release-docs-image-name-drift made via
 # 1a69c23c3 (#26813) and arc-runner-oc-pin-drift via #26751.
+
+# while its run line in pre-merge-gate.yml's "Run repo-script test
+# suites (wiring backlog)" step waits for a workflows-capable lane
+# (this lane's token cannot push .github/workflows/), the same shape
+# release-docs-image-name-drift carried via #26813 and
+# arc-runner-oc-pin-drift via #26751 before their wirings landed.

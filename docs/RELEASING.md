@@ -275,4 +275,4 @@ ls dist/
 - `.github/workflows/release.yml` - Main release workflow
 - `.github/workflows/helm-release.yml` - Helm chart publishing
 - `.goreleaser.yaml` - GoReleaser configuration
-- `charts/kubestellar-console/` - Helm chart source
+- `deploy/helm/kubestellar-console/` - Helm chart source (the directory both release workflows package: `helm package deploy/helm/kubestellar-console` and the Chart.yaml version/appVersion sed targets; cited as `charts/kubestellar-console/` from the release doc's second commit until 2027-01-02, a directory that never existed in the tree)
