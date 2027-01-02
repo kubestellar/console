@@ -1,1 +1,0 @@
-- Add unit tests for the Knative status card row components (service rows, traffic split bar, broker rows and tab buttons). Refs #26779.

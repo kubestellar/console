@@ -1,1 +1,0 @@
-- Fixed graceful shutdown ordering on `SIGINT`/`SIGTERM` so the console waits for in-flight HTTP requests and background workers to drain, clears global store references (token revocation, user validation, and audit logging), runs a bounded SQLite WAL checkpoint, and closes the SQLite connection pool cleanly before process exit.
