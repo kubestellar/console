@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "last_updated": "2027-01-01T03:04:26Z",
+  "last_updated": "2027-01-02T03:04:00Z",
   "rolling_window_days": 30,
   "categories": {
     "performance": {
@@ -11,11 +11,11 @@
       "last_evaluated": "2026-12-17T03:04:07Z"
     },
     "security": {
-      "merged": 158,
+      "merged": 159,
       "closed": 72,
       "acceptance_rate": 0.69,
       "status": "normal",
-      "last_evaluated": "2027-01-01T03:04:26Z"
+      "last_evaluated": "2027-01-02T03:04:00Z"
     },
     "a11y": {
       "merged": 140,
@@ -25,18 +25,18 @@
       "last_evaluated": "2026-12-30T03:04:03Z"
     },
     "operator": {
-      "merged": 1754,
+      "merged": 1766,
       "closed": 316,
       "acceptance_rate": 0.85,
       "status": "boosted",
-      "last_evaluated": "2027-01-01T03:04:26Z"
+      "last_evaluated": "2027-01-02T03:04:00Z"
     },
     "sre": {
-      "merged": 797,
+      "merged": 800,
       "closed": 101,
       "acceptance_rate": 0.89,
       "status": "boosted",
-      "last_evaluated": "2027-01-01T03:04:26Z"
+      "last_evaluated": "2027-01-02T03:04:00Z"
     },
     "features": {
       "merged": 111,
@@ -46,11 +46,11 @@
       "last_evaluated": "2027-01-01T03:04:26Z"
     },
     "resilience": {
-      "merged": 207,
+      "merged": 208,
       "closed": 71,
-      "acceptance_rate": 0.74,
+      "acceptance_rate": 0.75,
       "status": "normal",
-      "last_evaluated": "2027-01-01T03:04:26Z"
+      "last_evaluated": "2027-01-02T03:04:00Z"
     },
     "consistency": {
       "merged": 53,
@@ -86,17 +86,6 @@
     ]
   },
   "history": [
-    {
-      "date": "2026-12-01",
-      "total_merged": 2464,
-      "total_closed": 594,
-      "categories_blocked": [],
-      "categories_boosted": [
-        "operator",
-        "sre",
-        "features"
-      ]
-    },
     {
       "date": "2026-12-04",
       "total_merged": 2466,
@@ -438,6 +427,18 @@
         "sre",
         "features"
       ]
+    },
+    {
+      "date": "2027-01-02",
+      "total_merged": 3272,
+      "total_closed": 635,
+      "categories_blocked": [],
+      "categories_boosted": [
+        "a11y",
+        "operator",
+        "sre",
+        "features"
+      ]
     }
   ],
   "rotation_weights": {
@@ -447,7 +448,7 @@
     "operator": 2.0,
     "sre": 2.0,
     "features": 2.0,
-    "resilience": 1.11,
+    "resilience": 1.13,
     "consistency": 1.07
   },
   "max_issues_override": 5,
