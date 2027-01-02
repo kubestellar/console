@@ -428,10 +428,37 @@ jobs:
               continue
             fi
 
-            # Extract last few lines from the suite log (uploaded as artifact)
+            # Extract the failing tests from the suite log (uploaded as
+            # artifact), then the last few lines as fallback context.
+            # The log's tail alone names no failing test for the sharded
+            # suites: unit-test.sh appends 48 sequential shards into one
+            # log, only the failing shard's exit code is captured, and
+            # the loop runs to completion - so the combined log ENDS
+            # with the last shard's green output, and every pre-#26887
+            # regression issue carried a "Log tail" that read as "all
+            # passed" while the body's own summary said the suite
+            # failed. -a because the runner's grep treats the log as
+            # binary (vitest emits ANSI control bytes; the run log
+            # itself records "grep: (standard input): binary file
+            # matches").
+            FAILING_TESTS=""
             LOG_TAIL=""
             if [ -f "/tmp/suite-${suite}.log" ]; then
+              FAILING_TESTS=$(grep -aE "FAIL |Failed Tests|Test Files.*failed|Tests +[1-9][0-9]* failed" "/tmp/suite-${suite}.log" 2>/dev/null | head -20 || true)
               LOG_TAIL=$(tail -20 "/tmp/suite-${suite}.log" 2>/dev/null || true)
+            fi
+            # The issue body template below always renders the Log tail
+            # block; the Failing tests block renders only when the
+            # extraction found failure lines, so a crash-shaped failure
+            # (no vitest FAIL block, e.g. a bare worker OOM) still gets
+            # the raw tail rather than an empty section.
+            FAILING_SECTION=""
+            if [ -n "$FAILING_TESTS" ]; then
+              FAILING_SECTION="### Failing tests
+          \`\`\`
+          ${FAILING_TESTS}
+          \`\`\`
+          "
             fi
 
             gh issue create \
@@ -445,7 +472,7 @@ jobs:
           **Run:** [View workflow run](${RUN_URL})
           **Log:** Download the \`nightly-test-logs\` artifact for full output.
 
-          ### Log tail
+          ${FAILING_SECTION}### Log tail
           \`\`\`
           ${LOG_TAIL}
           \`\`\`

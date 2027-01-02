@@ -26,6 +26,12 @@
 #       GH006 - while the workflow still pushes directly, the runbook
 #       must carry the rejection caveat; when it publishes through a
 #       PR, the caveat must go)
+#   14. The results PR's create arm matches the runbook's abort caveat
+#       (issue #26285, tests 14's arm in the body below)
+#   15. The regression issue body names the failing tests (issue
+#       #26887: both the workflow's issue-body extraction and
+#       unit-test.sh's failure diagnosis must surface the failing
+#       shard's vitest block, not the last shard's green tail)
 #
 # Usage:
 #   bash scripts/__tests__/nightly-compare.test.sh
@@ -511,6 +517,135 @@ else
   fail "the results PR's create arm matches the runbook's abort caveat" \
     "nightly-test-suite.yml no longer contains gh pr create - the publish step's shape changed; update this arm with the new shape and the reason (issues #26208, #26285)"
 fi
+
+# ---------- Test 15: the regression issue body names the failing tests ----------
+#
+# Issue #26887: every auto-filed `Nightly regression: unit-test` issue
+# carried a "Log tail" block that showed only passing output. The unit
+# suite runs 48 sequential vitest shards into ONE combined log
+# (scripts/unit-test.sh appends every shard's output to
+# vitest-output.log), only the failing shard's exit code is captured,
+# and the loop runs to completion - so the combined log ENDS with the
+# last shard's output, which is green by definition. The issue-body
+# construction took `tail -20` of that log, so the body named no
+# failing test, no error, and ended with a green vitest summary
+# (`Tests  670 passed (670)`) inside a regression issue - forcing every
+# triager to download a 1 MB artifact and grep 81k lines for "Failed
+# Tests" before knowing what broke (#26854, #25954, #24983, #24823,
+# #24313 all carry the shape).
+#
+# Both halves of the fix, pinned here:
+#   a) The workflow's "File regression issues" step extracts the
+#      failure lines (FAIL / Failed Tests / failed-count summary
+#      lines) from the suite log BEFORE the tail and renders them in a
+#      "### Failing tests" section - the grep must carry -a (the
+#      runner's grep treats the log as binary; the run log itself
+#      records "grep: (standard input): binary file matches").
+#   b) scripts/unit-test.sh's own diagnosis block (the
+#      "====== Last 20 lines of output ======" banner #16250 added)
+#      prints the Failed Tests excerpt instead of the raw tail when
+#      failure lines exist, so the run log and every downstream
+#      consumer see the failing shard - the raw tail remains as the
+#      fallback for crash-shaped failures with no vitest block.
+#
+# The direction is one-way: this arm fails when EITHER half reverts to
+# a green-tail-only shape. It does not require the exact wording of the
+# banners, only that a failure-extraction command exists between the
+# log-tail variable's empty initializer and the issue-create call.
+
+REGRESSION_ISSUE_WF_ARM_PINS_DIAGNOSIS=false
+if grep -q 'FAILING_TESTS=$(grep -aE' "$NIGHTLY_WF" \
+   && grep -q 'Failing tests' "$NIGHTLY_WF"; then
+  REGRESSION_ISSUE_WF_ARM_PINS_DIAGNOSIS=true
+fi
+
+UNIT_TEST_DIAGNOSIS_PINS_FAILURES=false
+if [ -f "${REPO_ROOT}/scripts/unit-test.sh" ] \
+   && grep -q 'grep -a -A 3 "Failed Tests"' "${REPO_ROOT}/scripts/unit-test.sh"; then
+  UNIT_TEST_DIAGNOSIS_PINS_FAILURES=true
+fi
+
+if [ "$REGRESSION_ISSUE_WF_ARM_PINS_DIAGNOSIS" = true ] \
+   && [ "$UNIT_TEST_DIAGNOSIS_PINS_FAILURES" = true ]; then
+  pass "the regression issue body names the failing tests (both halves of #26887)"
+else
+  if [ "$REGRESSION_ISSUE_WF_ARM_PINS_DIAGNOSIS" = false ]; then
+    fail "the regression issue body names the failing tests (both halves of #26887)" \
+      "nightly-test-suite.yml's File-regression-issues step extracts no failure lines before its tail - the issue body again carries only the last shard's green output (the #26887 green-tail shape: no failing test name, no error, a passing vitest summary inside a regression issue); restore the FAILING_TESTS grep -aE extraction and the '### Failing tests' body section"
+  fi
+  if [ "$UNIT_TEST_DIAGNOSIS_PINS_FAILURES" = false ]; then
+    fail "unit-test.sh's failure diagnosis prints the failing tests" \
+      "scripts/unit-test.sh's diagnosis block prints only tail -20 of the combined log, which ends with the last shard's green output - the run log and every downstream consumer (the issue body, run-all-tests.sh's tail -3 echo) show passing output inside a failing run (the #26887 shape); restore the Failed Tests grep -a -A excerpt with the raw tail as the no-match fallback"
+  fi
+fi
+
+# ---------- Test 15b: the extraction shapes actually name a failing test ----------
+#
+# The same green-tail shape, verified behaviorally: run BOTH halves'
+# extraction commands against a fixture log that reproduces the real
+# failure shape (a failing shard mid-log, green shards after it, a
+# green final shard) and require each to surface the failing test's
+# name while the old tail -20 shape does not. This pins the BEHAVIOR
+# (a failing test name on the page), not the command spelling, so a
+# rewrite that keeps naming tests passes and one that restores the
+# green tail fails even if its grep line survives test 15's spelling
+# check.
+
+SHARDED_LOG_FIXTURE="$(mktemp "${TMPDIR:-/tmp}/nightly-compare-sharded-XXXXXX.log")"
+cat > "$SHARDED_LOG_FIXTURE" <<'FIXTUREEOF'
+=== Shard 42/48 ===
+ ✓ src/components/deployments.test.tsx (12 tests) 300ms
+ ✓ src/hooks/useCachedData.test.ts (8 tests) 150ms
+
+ ⎯⎯ Failed Tests 1 ⎯⎯
+
+ FAIL  src/hooks/__tests__/useStellarSource.lifecycle.test.tsx > useStellarSource — Initial state and SSE messages > does not open EventSource if unmounted
+ TypeError: resolveState is not a function
+ ❯ src/hooks/useStellarSource.ts:318:31
+
+ Test Files  1 failed | 58 passed (59)
+      Tests  1 failed | 670 passed (671)
+
+=== Shard 43/48 ===
+ ✓ src/components/cards.test.tsx (9 tests) 250ms
+ Test Files  59 passed (59)
+      Tests  670 passed (670)
+
+=== Shard 48/48 ===
+ ✓ src/final.test.ts (3 tests) 100ms
+ Test Files  59 passed (59)
+      Tests  670 passed (670)
+FIXTUREEOF
+
+# The workflow's extraction must name the failing test file and the
+# failed-count summary; the plain tail must NOT (that contrast is the
+# whole finding - it proves the tail really is green-only here).
+WF_EXTRACTION=$(grep -aE "FAIL |Failed Tests|Test Files.*failed|Tests +[1-9][0-9]* failed" "$SHARDED_LOG_FIXTURE" 2>/dev/null | head -20 || true)
+OLD_TAIL=$(tail -20 "$SHARDED_LOG_FIXTURE" 2>/dev/null || true)
+
+if echo "$WF_EXTRACTION" | grep -q "useStellarSource.lifecycle.test.tsx" \
+   && echo "$WF_EXTRACTION" | grep -q "1 failed"; then
+  if echo "$OLD_TAIL" | grep -q "useStellarSource.lifecycle.test.tsx"; then
+    fail "the issue-body extraction names a failing test the tail does not" \
+      "tail -20 of the fixture ALSO shows the failing test - the fixture no longer reproduces the green-tail shape (a failing shard followed by enough green shards to push it out of the tail window); regenerate the fixture to match the real 48-shard shape before this suite can pin the behavior"
+  else
+    pass "the issue-body extraction names a failing test the tail does not"
+  fi
+else
+  fail "the issue-body extraction names a failing test the tail does not" \
+    "grep -aE 'FAIL |Failed Tests|Test Files.*failed|Tests +[1-9][0-9]* failed' on the sharded fixture surfaces neither the failing test file nor the failed-count line - the extraction shape in nightly-test-suite.yml's File-regression-issues step drifted from what the vitest log actually prints (issue #26887); update both this fixture and the workflow's pattern to the real shape"
+fi
+
+# The script-half's diagnosis excerpt must name the failing test too.
+SCRIPT_EXCERPT=$(grep -a -A 3 "Failed Tests" "$SHARDED_LOG_FIXTURE" 2>/dev/null || true)
+if echo "$SCRIPT_EXCERPT" | grep -q "useStellarSource.lifecycle.test.tsx"; then
+  pass "unit-test.sh's diagnosis excerpt names the failing test"
+else
+  fail "unit-test.sh's diagnosis excerpt names the failing test" \
+    "grep -a -A 3 'Failed Tests' on the sharded fixture does not surface the failing test's name - the diagnosis excerpt shape in scripts/unit-test.sh drifted from what the vitest log actually prints (issue #26887); update both this fixture and the script's pattern to the real shape"
+fi
+
+rm -f "$SHARDED_LOG_FIXTURE"
 
 
 # ============================================================================

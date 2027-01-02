@@ -25,6 +25,12 @@ results tracker (#24312), but one or more of these holds:
   (`* [new branch] HEAD -> nightly-results/DATE`), but no
   `chore: nightly test results for DATE` PR is open - the create arm's
   abort (below).
+- A `Nightly regression: unit-test` issue is open, but its body names no
+  failing test: the "Log tail" block shows only passing output and ends
+  with a green vitest summary (`Tests  N passed (N)`) - the green-tail
+  shape (issue #26887). The failing test names belong in the body's
+  "Failing tests" section; the section's absence means the extraction
+  step regressed.
 
 ## Root Cause (the 190-day incident, issue #26152)
 
@@ -166,3 +172,7 @@ The tracker-level tell: the newest comment on #24312 opening with
   still lost its data).
 - `nightly-compare.test.sh` — the comparison script's own logic tests (the
   baseline selection logic was always correct; it was fed a frozen directory).
+  Its tests 15 and 15b pin the regression-issue body contract (issue #26887):
+  the body's "Failing tests" section must name the failing tests, and
+  `scripts/unit-test.sh`'s failure diagnosis must print the failing shard's
+  vitest block instead of the last shard's green tail.
