@@ -133,11 +133,24 @@ event:
 REPOSITORY=kubestellar/console bash scripts/scheduled_workflow_liveness.sh check
 ```
 
-- Prints nothing when every watched scheduled workflow's newest run is
-  within its cron period plus grace — a clean window.
+- Prints nothing when every watched scheduled workflow's newest
+  schedule-event run is within its cron period plus grace — a clean
+  window.
 - Prints one markdown line per late workflow (name, file, newest run
   timestamp, exact age, limit math) plus a header with the detection
   time and a link to this runbook.
+- The newest-run query is filtered to the schedule trigger
+  (`.../runs?per_page=1&event=schedule`). Three watched workflows
+  (codeql, scorecard, nil-safety) also run on `push` and
+  `pull_request`, and the newest run of ANY event is the wrong signal
+  for them: a busy push stream keeps that timestamp young while the
+  schedule stream is dead, so the check would read a stopped schedule
+  as alive for exactly the workflows whose other triggers are busiest
+  (scorecard gets daily pushes to `main`; measured 2027-01-02, its
+  newest run of any event was 5 hours old - a push run - while its
+  newest schedule-event run was 5 days old). Any by-hand re-check must
+  carry the same filter, or it reproduces the masking the patrol
+  fixed: `gh api "repos/kubestellar/console/actions/workflows/<file>/runs?per_page=1&event=schedule"`.
 - A workflow with zero runs ever pages only once its first cron slot
   has passed (#25594): every scheduled workflow is runless between
   landing on `main` and its first cron slot by construction, so the
@@ -153,8 +166,8 @@ REPOSITORY=kubestellar/console bash scripts/scheduled_workflow_liveness.sh check
   all-clear.
 
 The check needs `gh` authenticated with read access to this repository
-(queries `repos/kubestellar/console/actions/workflows/<file>/runs` for
-each of the 49 watched workflows, one run per query).
+(queries `repos/kubestellar/console/actions/workflows/<file>/runs?per_page=1&event=schedule`
+for each of the 49 watched workflows, one run per query).
 
 The watch table lives in the script
 (`WATCHED_SCHED`, one `file:name:period:grace` line per workflow, all

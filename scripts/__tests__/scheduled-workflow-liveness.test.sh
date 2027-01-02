@@ -191,6 +191,19 @@ for arg in "$@"; do
     repos/*/actions/workflows/*/runs*)
       file="${arg#*actions/workflows/}"
       file="${file%%/*}"
+      # The event-filter pin (case 22): the real check queries the
+      # runs endpoint with &event=schedule so the newest-run age is
+      # the schedule stream's age, never a busier push/PR stream's
+      # (the masking defect case 22 records). A query without the
+      # filter is refused here - a query-shape change in the script
+      # is caught as a failed query, not silently satisfied.
+      case "$arg" in
+        *"&event=schedule"*) ;;
+        *)
+          echo "fake gh: runs query for $file missing the &event=schedule filter: $arg" >&2
+          exit 1
+          ;;
+      esac
       if [ ! -f "$FIXTURE" ]; then
         echo "fake gh: fixture missing" >&2
         exit 1
@@ -1280,6 +1293,39 @@ else
     "the issue #26170 script half is missing - restore it or drop these cases with it"
 fi
 rm -f "$PRS"
+
+# --- 22. The liveness query is event-filtered (the dual-trigger masking defect) --------
+#
+# Three watched workflows (codeql.yml, scorecard.yml, nil-safety.yml)
+# also run on push and pull_request. The check's newest-run query
+# without an event filter reads the newest run of ANY event, so a
+# schedule that stops triggering stays "alive" for as long as the
+# other triggers keep firing: measured 2027-01-02, scorecard's newest
+# run of any event was 5h old (a push run at 07:29 UTC) while its
+# newest schedule-event run was 5 days old (the Monday 06:21 cron
+# slot) - and scorecard gets daily pushes to main, so the mask is
+# permanent. The fix routes the query through
+# ?per_page=1&event=schedule, and the fake gh above refuses a runs
+# query without the filter, so this case pins the script side (the
+# query line itself) plus the runbook's detection prose naming the
+# filtered semantics, the same two-sided pin shape cases 12-14 hold
+# for the watch table.
+if grep -qF 'runs?per_page=1&event=schedule' "$CHECK"; then
+  pass "the check queries the newest schedule-event run, not the newest run of any event"
+else
+  fail "liveness query event filter" \
+    "scripts/scheduled_workflow_liveness.sh's newest-run query must carry &event=schedule (case 22): three watched workflows (codeql, scorecard, nil-safety) also run on push/pull_request, and the unfiltered newest run reads a stopped schedule as alive while those triggers keep firing - on scorecard (daily pushes to main) the mask is permanent"
+fi
+# The inverse direction: the runbook's by-hand paragraph must teach
+# the filtered query, or an operator re-running the check by hand
+# reads the same masked all-clear the fixed script no longer
+# produces.
+if grep -qF 'event=schedule' "$RUNBOOK" 2>/dev/null; then
+  pass "runbook detection section names the event-filtered query shape"
+else
+  fail "runbook event-filter prose" \
+    "docs/runbooks/scheduled-workflow-liveness.md's by-hand check paragraph must name the &event=schedule filter (case 22): the unfiltered by-hand query reproduces the masking defect the script fixed"
+fi
 
 # ============================================================================
 summary
