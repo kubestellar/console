@@ -191,6 +191,11 @@ spec:
             timeoutSeconds: 5
           readinessProbe:
             httpGet:
+              # /watchdog/ready fronts the backend's /health/ready, which pings
+              # the SQLite store (issue #26904): an un-writable database (full
+              # disk, lost PVC, read-only or corrupted file) must fail
+              # readiness so the pod stops receiving traffic while the process
+              # stays up.
               path: /watchdog/ready
               port: http
             initialDelaySeconds: 15

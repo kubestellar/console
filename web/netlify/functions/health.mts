@@ -37,6 +37,11 @@ const KUBESTELLAR_DASHBOARDS = [
 // empty strings, so set non-empty canonical values here.
 const HEALTH_RESPONSE = {
   status: "ok",
+  // Mirrors the Go backend's /health store leg (issue #26904): "ok" when the
+  // backend's SQLite store answered its readiness ping, "unavailable" when it
+  // cannot (the Netlify deployment has no store, so it reports a constant ok
+  // for shape parity only). KEEP IN SYNC with pkg/api/routes_health.go.
+  store: "ok",
   version: "netlify",
   oauth_configured: false,
   in_cluster: false,

@@ -23,6 +23,7 @@ type Store interface {
 	KBGapStore
 	TransactionStore
 	LifecycleStore
+	HealthStore
 	StellarStore
 }
 
@@ -55,6 +56,7 @@ var (
 	_ KBGapStore                 = (*SQLiteStore)(nil)
 	_ TransactionStore           = (*SQLiteStore)(nil)
 	_ LifecycleStore             = (*SQLiteStore)(nil)
+	_ HealthStore                = (*SQLiteStore)(nil)
 	_ StellarPreferencesStore    = (*SQLiteStore)(nil)
 	_ StellarMissionStore        = (*SQLiteStore)(nil)
 	_ StellarExecutionStore      = (*SQLiteStore)(nil)

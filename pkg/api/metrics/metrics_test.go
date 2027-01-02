@@ -479,6 +479,9 @@ func TestStoreLayerMetrics(t *testing.T) {
 	RecordStorePoolStats(25, 3, 22, 0, 0)
 	RecordStoreKBGapSweep(12, false)
 	RecordStoreKBGapSweep(0, true)
+	RecordStoreReadinessPing(12*time.Millisecond, false)
+	RecordStoreReadinessPing(2*time.Second, true)
+	RecordStoreReadinessPing(3*time.Second, true)
 
 	app := fiber.New()
 	app.Get("/metrics", Handler())
@@ -514,6 +517,8 @@ func TestStoreLayerMetrics(t *testing.T) {
 		"console_store_pool_wait_duration_seconds_total 2.5",
 		"console_store_kb_gap_sweep_cycles_total 2",
 		"console_store_kb_gap_sweep_deleted_total 12",
+		`console_store_readiness_failures_total{outcome="failed"} 2`,
+		"console_store_readiness_ping_duration_seconds",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("expected metrics output to contain %q, got:\n%s", want, body)

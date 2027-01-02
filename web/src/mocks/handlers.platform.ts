@@ -199,6 +199,9 @@ export function createPlatformHandlers() {
     await delay(50)
     return HttpResponse.json({
       status: 'ok',
+      // Shape parity with the Go backend's /health store leg (#26904) and
+      // web/netlify/functions/health.mts.
+      store: 'ok',
       version: 'demo',
       oauth_configured: false,
       in_cluster: false,

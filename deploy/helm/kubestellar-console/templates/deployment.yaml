@@ -198,7 +198,12 @@ spec:
             timeoutSeconds: 5
           readinessProbe:
             httpGet:
-              path: {{ if .Values.watchdog.enabled }}/watchdog/ready{{ else }}/healthz{{ end }}
+              # /health/ready pings the SQLite store (issue #26904): a console
+              # whose database is un-writable (full disk, lost PVC, read-only or
+              # corrupted file) must stop receiving traffic even though the
+              # process is up. /healthz stays the liveness path — a store
+              # failure must not crash-loop the pod.
+              path: {{ if .Values.watchdog.enabled }}/watchdog/ready{{ else }}/health/ready{{ end }}
               port: http
             initialDelaySeconds: 15
             periodSeconds: 5

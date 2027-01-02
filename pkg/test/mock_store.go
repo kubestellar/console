@@ -26,3 +26,12 @@ func (m *MockStore) WithTransaction(ctx context.Context, fn func(tx *sql.Tx) err
 }
 
 func (m *MockStore) Close() error { return nil }
+
+// PingContext satisfies store.HealthStore (issue #26904). Default: healthy.
+func (m *MockStore) PingContext(ctx context.Context) error {
+	if m.hasExpectation("PingContext") {
+		args := m.Called(ctx)
+		return args.Error(0)
+	}
+	return nil
+}

@@ -16,6 +16,8 @@ import (
 
 	"github.com/google/uuid"
 	_ "modernc.org/sqlite" // registers the "sqlite" driver
+
+	consolemetrics "github.com/kubestellar/console/pkg/api/metrics"
 )
 
 // fkConnector wraps a sql.Driver so that every freshly-opened connection
@@ -278,6 +280,40 @@ func (s *SQLiteStore) WithTransaction(ctx context.Context, fn func(tx *sql.Tx) e
 		return err
 	}
 	return tx.Commit()
+}
+
+// storePingTimeout bounds a single readiness PingContext call. The issue
+// that added it (#26904) requires the health probe to answer within the
+// probe budget, not block on a wedged pool: 2s matches the watchdog's
+// own HealthTimeout so neither side out-waits the other.
+const storePingTimeout = 2 * time.Second
+
+// PingContext verifies the store can serve a trivial read within
+// storePingTimeout. It is the readiness half of #26904: every serving
+// path that authenticates a user or records an audit entry requires the
+// SQLite store, so a store that is un-writable (full disk, lost PVC,
+// read-only or corrupted file) must fail readiness probes instead of
+// letting them read 200 while every authenticated request returns 500.
+//
+// A closed store reports unhealthy rather than panicking, so a probe
+// racing Shutdown still gets a coherent answer. Every failure is counted
+// on console_store_readiness_failures_total (bounded "reason" labels
+// derived from the sqlite result code, never error text).
+func (s *SQLiteStore) PingContext(ctx context.Context) error {
+	if s == nil || s.db == nil {
+		return errors.New("store not initialized")
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
+	}
+	pingCtx, cancel := context.WithTimeout(ctx, storePingTimeout)
+	defer cancel()
+	start := time.Now()
+	err := s.db.PingContext(pingCtx)
+	consolemetrics.RecordStoreReadinessPing(time.Since(start), err != nil)
+	return err
 }
 
 // dbDirPerms restricts the database directory to owner-only access.

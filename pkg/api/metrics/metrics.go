@@ -452,6 +452,30 @@ var (
 		[]string{"operation"},
 	)
 
+	// storeReadinessFailuresTotal counts failed /health/ready store pings
+	// (issue #26904): the store is required to serve any authenticated
+	// request or persist an audit entry, so a rising counter here means
+	// probes are (or are about to be) failing readiness while users see
+	// 500s. outcome is the bounded ping outcome, not error text.
+	storeReadinessFailuresTotal = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "console_store_readiness_failures_total",
+			Help: "Total failed SQLite store readiness pings from /health/ready and /health, by outcome.",
+		},
+		[]string{"outcome"},
+	)
+
+	// storeReadinessPingDuration times every store readiness ping so an
+	// operator can distinguish a wedged-but-passing pool from a healthy one.
+	storeReadinessPingDuration = prometheus.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Name:    "console_store_readiness_ping_duration_seconds",
+			Help:    "Duration of SQLite store readiness pings issued by the health routes, by outcome.",
+			Buckets: prometheus.DefBuckets,
+		},
+		[]string{"outcome"},
+	)
+
 	// storePool* gauges publish database/sql pool stats for the store,
 	// refreshed by a background reflector (pkg/store/sqlite_metrics.go).
 	// All are single-series (no labels): bounded by construction, the same
@@ -591,6 +615,8 @@ func Init() {
 		prometheus.MustRegister(timelineSweepDeletedTotal)
 		prometheus.MustRegister(storeSQLErrorsTotal)
 		prometheus.MustRegister(storeSQLDuration)
+		prometheus.MustRegister(storeReadinessFailuresTotal)
+		prometheus.MustRegister(storeReadinessPingDuration)
 		prometheus.MustRegister(storePoolOpenConnections)
 		prometheus.MustRegister(storePoolInUse)
 		prometheus.MustRegister(storePoolIdle)
@@ -1044,6 +1070,31 @@ func RecordStoreSQLError(operation string, code int) {
 func RecordStoreSQLDuration(operation string, duration time.Duration) {
 	Init()
 	storeSQLDuration.WithLabelValues(operation).Observe(duration.Seconds())
+}
+
+// Store readiness ping outcomes for RecordStoreReadinessPing. This is the
+// complete, fixed set of values the "outcome" label may take — derived from
+// the ping's result shape, never from error message text.
+const (
+	// StoreReadinessOutcomeOK is a ping the store answered within its budget.
+	StoreReadinessOutcomeOK = "ok"
+	// StoreReadinessOutcomeFailed is a ping that returned any error: an
+	// un-writable or corrupted database, a wedged pool, or a timeout.
+	StoreReadinessOutcomeFailed = "failed"
+)
+
+// RecordStoreReadinessPing records one store readiness ping from the health
+// routes (issue #26904): its duration, and on failure the
+// console_store_readiness_failures_total counter. failed must reflect the
+// ping's error result verbatim (true only when err != nil).
+func RecordStoreReadinessPing(duration time.Duration, failed bool) {
+	Init()
+	outcome := StoreReadinessOutcomeOK
+	if failed {
+		outcome = StoreReadinessOutcomeFailed
+		storeReadinessFailuresTotal.WithLabelValues(outcome).Inc()
+	}
+	storeReadinessPingDuration.WithLabelValues(outcome).Observe(duration.Seconds())
 }
 
 // RecordStoreMigrationApplied records migrations newly applied to the

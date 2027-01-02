@@ -160,3 +160,12 @@ type TransactionStore interface {
 type LifecycleStore interface {
 	Close() error
 }
+
+// HealthStore verifies the store can still serve traffic. It is the
+// readiness half of issue #26904: the health routes ping the store so a
+// database that is un-writable while the process keeps running (full
+// disk, lost PVC, read-only or corrupted file) fails readiness probes
+// instead of reporting ok while every authenticated request 500s.
+type HealthStore interface {
+	PingContext(ctx context.Context) error
+}

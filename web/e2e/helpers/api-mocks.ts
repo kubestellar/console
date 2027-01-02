@@ -38,6 +38,7 @@ export const API_RESPONSES = {
   /** /health — backend health check */
   health: () => ({
     status: 'ok',
+    store: 'ok',
     version: 'dev',
     oauth_configured: false,
     in_cluster: false,

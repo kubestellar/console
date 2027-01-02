@@ -24,6 +24,7 @@ const HEALTH_PATH = "/health";
 
 interface HealthResponse {
   status: string;
+  store: string;
   version: string;
   oauth_configured: boolean;
   in_cluster: boolean;
@@ -52,6 +53,12 @@ describe("health response shape", () => {
     const res = await handler(makeNetlifyRequest(HEALTH_PATH));
     const body = await readJson<HealthResponse>(res);
     expect(body.workloads.quantum_kc_demo_available).toBe(false);
+  });
+
+  it("store = ok (shape parity with the Go backend's /health store leg, #26904)", async () => {
+    const res = await handler(makeNetlifyRequest(HEALTH_PATH));
+    const body = await readJson<HealthResponse>(res);
+    expect(body.store).toBe("ok");
   });
 
   it("enabled_dashboards includes quantum (drives sidebar promotion)", async () => {

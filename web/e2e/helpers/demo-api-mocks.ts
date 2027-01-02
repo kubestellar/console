@@ -111,6 +111,7 @@ export async function mockApiFallback(page: Page) {
       contentType: 'application/json',
       body: JSON.stringify({
         status: 'ok',
+        store: 'ok',
         version: 'dev',
         oauth_configured: false,
         in_cluster: false,
@@ -440,6 +441,7 @@ export async function mockApiFallbackStrict(page: Page) {
       contentType: 'application/json',
       body: JSON.stringify({
         status: 'ok',
+        store: 'ok',
         version: 'dev',
         oauth_configured: false,
         in_cluster: false,
